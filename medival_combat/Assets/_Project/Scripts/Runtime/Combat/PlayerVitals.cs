@@ -4,8 +4,11 @@ using UnityEngine;
 namespace MedievalCombat.Combat
 {
     /// <summary>
-    /// Player death and respawn: on death the controls lock and the view sinks to the ground;
-    /// after a delay the player is back at the spawn point with full health and stamina.
+    /// What being knocked down or killed looks like from the player's eyes, and respawning.
+    /// Knocked down (see <see cref="HitReactions"/>): the controls lock and the view drops to the
+    /// ground, tipping the way the blow pushed; it rises again as the player gets up.
+    /// Killed: the same fall, lower and further over; after a delay the player is back at the
+    /// spawn point with full health and stamina.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class PlayerVitals : MonoBehaviour
@@ -13,6 +16,13 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float respawnDelay = 3f;
         [Tooltip("Eye height while dead, metres above the feet.")]
         [SerializeField] private float deadEyeHeight = 0.35f;
+        [Tooltip("Eye height while knocked down.")]
+        [SerializeField] private float downEyeHeight = 0.45f;
+        [Tooltip("How far over the view tips when knocked down / killed (degrees).")]
+        [SerializeField, Range(0f, 90f)] private float downTilt = 45f;
+        [SerializeField, Range(0f, 90f)] private float deadTilt = 70f;
+        [Tooltip("How far the eyes travel along the push while falling (metres).")]
+        [SerializeField, Min(0f)] private float fallTravel = 0.5f;
         [SerializeField, Min(0.01f)] private float fallSeconds = 0.6f;
 
         private Health _health;
@@ -20,10 +30,19 @@ namespace MedievalCombat.Combat
         private FirstPersonMotor _motor;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
+        private HitReactions _reactions;
         private Vector3 _spawnPosition;
         private float _spawnYaw;
         private Vector3 _aliveEyePosition;
         private float _diedAt;
+
+        // 0 = standing view, 1 = lying view. Moves towards _downTarget at _downRate per second.
+        private float _down;
+        private float _downTarget;
+        private float _downRate = 1f;
+        private Vector3 _downEyePosition;
+        private Vector3 _tiltAxis = Vector3.right;
+        private float _tiltDegrees;
 
         public float RespawnDelay
         {
@@ -34,6 +53,9 @@ namespace MedievalCombat.Combat
         /// <summary>Seconds until respawn, or 0 while alive.</summary>
         public float RespawnCountdown => _health.IsDead ? Mathf.Max(0f, _diedAt + respawnDelay - Time.time) : 0f;
 
+        /// <summary>0 while the view is upright, 1 once it lies on the ground.</summary>
+        public float ViewDown => _down;
+
         private void Awake()
         {
             _health = GetComponent<Health>();
@@ -41,6 +63,7 @@ namespace MedievalCombat.Combat
             _motor = GetComponent<FirstPersonMotor>();
             _reader = GetComponent<PlayerInputReader>();
             _combatInput = GetComponent<PlayerCombatInput>();
+            _reactions = GetComponent<HitReactions>();
         }
 
         private void Start()
@@ -53,43 +76,112 @@ namespace MedievalCombat.Combat
             }
         }
 
-        private void OnEnable() => GetComponent<Health>().Died += OnDied;
+        private void OnEnable()
+        {
+            _health.Died += OnDied;
+            if (_reactions != null)
+            {
+                _reactions.Reacted += OnReacted;
+                _reactions.GettingUp += OnGettingUp;
+                _reactions.StoodUp += OnStoodUp;
+            }
+        }
 
-        private void OnDisable() => GetComponent<Health>().Died -= OnDied;
+        private void OnDisable()
+        {
+            _health.Died -= OnDied;
+            if (_reactions != null)
+            {
+                _reactions.Reacted -= OnReacted;
+                _reactions.GettingUp -= OnGettingUp;
+                _reactions.StoodUp -= OnStoodUp;
+            }
+        }
+
+        private void OnReacted(HitReaction reaction)
+        {
+            if (reaction.Tier == HitReactionTier.Knockdown)
+            {
+                SetControlsLocked(true);
+                FallView(reaction.Push, downEyeHeight, downTilt);
+            }
+        }
+
+        private void OnGettingUp(HitReactions reactions)
+        {
+            if (!_health.IsDead && _reactions != null)
+            {
+                _downTarget = 0f;
+                _downRate = 1f / Mathf.Max(0.01f, _reactions.GetUpSeconds);
+            }
+        }
+
+        private void OnStoodUp(HitReactions reactions)
+        {
+            if (!_health.IsDead)
+            {
+                SetControlsLocked(false);
+            }
+        }
 
         private void OnDied(Health health, HitInfo hit)
         {
             _diedAt = Time.time;
             SetControlsLocked(true);
+            Vector3 push = HitReactionRules.PushDirection(hit.Direction,
+                hit.Attacker != null ? hit.Attacker.transform.position : hit.Point - hit.Direction,
+                transform.position, transform.forward);
+            FallView(push, deadEyeHeight, deadTilt);
+        }
+
+        /// <summary>Starts dropping the view, tipping it towards a world push.</summary>
+        private void FallView(Vector3 worldPush, float eyeHeight, float tilt)
+        {
+            Vector3 local = transform.InverseTransformDirection(worldPush);
+            local.y = 0f;
+            local = local.sqrMagnitude > 1e-6f ? local.normalized : Vector3.back;
+
+            // Rotating about up × push tips the top of the view towards the push.
+            _tiltAxis = Vector3.Cross(Vector3.up, local);
+            _tiltDegrees = tilt;
+            _downEyePosition = new Vector3(_aliveEyePosition.x, eyeHeight, _aliveEyePosition.z) + local * fallTravel;
+            _down = 0f;
+            _downTarget = 1f;
+            _downRate = 1f / fallSeconds;
         }
 
         private void Update()
         {
-            if (!_health.IsDead)
-            {
-                return;
-            }
-
-            if (_motor != null && _motor.CameraAnchor != null)
-            {
-                float t = SwingMath.SmoothStep01((Time.time - _diedAt) / fallSeconds);
-                Vector3 dead = new Vector3(_aliveEyePosition.x, deadEyeHeight, _aliveEyePosition.z);
-                _motor.CameraAnchor.localPosition = Vector3.Lerp(_aliveEyePosition, dead, t);
-            }
-
-            if (Time.time >= _diedAt + respawnDelay)
+            UpdateView(Time.deltaTime);
+            if (_health.IsDead && Time.time >= _diedAt + respawnDelay)
             {
                 Respawn();
             }
         }
 
+        private void UpdateView(float dt)
+        {
+            if (_motor == null || _motor.CameraAnchor == null || (_down <= 0f && _downTarget <= 0f))
+            {
+                return;
+            }
+
+            _down = Mathf.MoveTowards(_down, _downTarget, _downRate * dt);
+            float s = SwingMath.SmoothStep01(_down);
+            Transform anchor = _motor.CameraAnchor;
+            anchor.localPosition = Vector3.Lerp(_aliveEyePosition, _downEyePosition, s);
+            anchor.localRotation = Quaternion.AngleAxis(_tiltDegrees * s, _tiltAxis) * Quaternion.Euler(_motor.Pitch, 0f, 0f);
+        }
+
         public void Respawn()
         {
+            _down = _downTarget = 0f;
             if (_motor != null)
             {
                 if (_motor.CameraAnchor != null)
                 {
                     _motor.CameraAnchor.localPosition = _aliveEyePosition;
+                    _motor.CameraAnchor.localRotation = Quaternion.Euler(_motor.Pitch, 0f, 0f);
                 }
 
                 _motor.Teleport(_spawnPosition, _spawnYaw);

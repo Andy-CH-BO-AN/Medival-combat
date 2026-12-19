@@ -30,6 +30,7 @@ namespace MedievalCombat.Combat
 
         private MeleeCombatant _combatant;
         private Rigidbody _body;
+        private HitReactions _reactions;
         private float _nextAttackTime;
 
         public Transform Target
@@ -48,6 +49,7 @@ namespace MedievalCombat.Combat
         {
             _combatant = GetComponent<MeleeCombatant>();
             _body = GetComponent<Rigidbody>();
+            _reactions = GetComponent<HitReactions>();
         }
 
         private void Start()
@@ -63,7 +65,9 @@ namespace MedievalCombat.Combat
 
         private void Update()
         {
-            if (target == null || _combatant.IsDead || _combatant.ViewAnchor == null)
+            // On the ground or getting up the body belongs to the ragdoll and the get-up blend.
+            bool down = _reactions != null && _reactions.IsDown;
+            if (target == null || _combatant.IsDead || _combatant.ViewAnchor == null || down)
             {
                 return;
             }

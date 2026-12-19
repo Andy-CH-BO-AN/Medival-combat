@@ -4,10 +4,12 @@ using UnityEngine;
 namespace MedievalCombat.Combat
 {
     /// <summary>
-    /// Practice target: flashes and shows the damage on every hit, topples over in the direction
-    /// of the killing blow, and stands back up after a delay.
+    /// Practice target: flashes and shows the damage on every hit, falls over in the direction of
+    /// the killing blow, and stands back up where it started after a delay.
+    /// A post dummy (one Rigidbody on the root) topples as a whole; a <see cref="Mannequin"/>
+    /// goes ragdoll (through <see cref="HitReactions"/> when it has them).
     /// </summary>
-    [RequireComponent(typeof(Health), typeof(Rigidbody))]
+    [RequireComponent(typeof(Health))]
     public sealed class TrainingDummy : MonoBehaviour
     {
         [SerializeField, Min(0f)] private float respawnDelay = 3f;
@@ -29,6 +31,7 @@ namespace MedievalCombat.Combat
         private readonly List<Popup> _popups = new List<Popup>();
         private Health _health;
         private Rigidbody _body;
+        private Mannequin _mannequin;
         private Renderer[] _renderers;
         private MaterialPropertyBlock _flashBlock;
         private Vector3 _homePosition;
@@ -43,13 +46,18 @@ namespace MedievalCombat.Combat
             set => respawnDelay = Mathf.Max(0f, value);
         }
 
-        public bool IsToppled => !_body.isKinematic;
+        public bool IsToppled => _mannequin != null ? _mannequin.IsLimp : _body != null && !_body.isKinematic;
 
         private void Awake()
         {
             _health = GetComponent<Health>();
             _body = GetComponent<Rigidbody>();
-            _body.isKinematic = true;
+            _mannequin = GetComponent<Mannequin>();
+            if (_body != null)
+            {
+                _body.isKinematic = true;
+            }
+
             _renderers = GetComponentsInChildren<Renderer>();
             _flashBlock = new MaterialPropertyBlock();
             _flashBlock.SetColor(BaseColorId, flashColor);
@@ -97,31 +105,44 @@ namespace MedievalCombat.Combat
 
         private void OnDied(Health health, HitInfo hit)
         {
-            _body.isKinematic = false;
-            // Fall the way the blade travelled; a straight-down cut knocks it away from the attacker.
-            Vector3 push = Vector3.ProjectOnPlane(hit.Direction, Vector3.up);
-            if (push.sqrMagnitude < 0.04f && hit.Attacker != null)
-            {
-                push = Vector3.ProjectOnPlane(transform.position - hit.Attacker.transform.position, Vector3.up);
-            }
-
-            if (push.sqrMagnitude < 1e-4f)
-            {
-                push = -transform.forward;
-            }
-
-            _body.AddForceAtPosition(push.normalized * toppleImpulse, hit.Point, ForceMode.Impulse);
             _reviveAt = Time.time + respawnDelay;
+            Vector3 attacker = hit.Attacker != null ? hit.Attacker.transform.position : hit.Point - hit.Direction;
+            Vector3 push = HitReactionRules.PushDirection(hit.Direction, attacker, transform.position, transform.forward);
+
+            if (_mannequin != null)
+            {
+                if (!TryGetComponent(out HitReactions _))
+                {
+                    _mannequin.GoLimp(push, 3.6f, hit.Point);
+                }
+
+                return;
+            }
+
+            if (_body != null)
+            {
+                _body.isKinematic = false;
+                _body.AddForceAtPosition(push * toppleImpulse, hit.Point, ForceMode.Impulse);
+            }
         }
 
         private void StandUp()
         {
             _reviveAt = float.PositiveInfinity;
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
-            _body.isKinematic = true;
-            _body.position = _homePosition;
-            _body.rotation = _homeRotation;
+            if (_mannequin != null)
+            {
+                _mannequin.SnapToStand(); // bones kinematic before the root moves
+            }
+
+            if (_body != null)
+            {
+                _body.linearVelocity = Vector3.zero;
+                _body.angularVelocity = Vector3.zero;
+                _body.isKinematic = true;
+                _body.position = _homePosition;
+                _body.rotation = _homeRotation;
+            }
+
             transform.SetPositionAndRotation(_homePosition, _homeRotation);
             _health.Revive();
         }
