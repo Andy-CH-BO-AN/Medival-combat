@@ -8,9 +8,13 @@ namespace MedievalCombat.Combat
     /// (or right stick) moved during the last short window before the click, snapped to 8
     /// directions: flick down for an overhead, right-to-left for a forehand, and so on.
     /// With no recent movement the last direction is reused.
+    ///
+    /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
+    /// a press during a recovery still counts): holding the button through an enemy swing is a
+    /// normal block, pressing just before it lands is a parry.
     /// </summary>
     [DefaultExecutionOrder(-90)]
-    [RequireComponent(typeof(MeleeAttacker))]
+    [RequireComponent(typeof(MeleeCombatant))]
     public sealed class PlayerCombatInput : MonoBehaviour
     {
         [Tooltip("How far back (s) mouse movement counts towards the swing direction.")]
@@ -22,6 +26,8 @@ namespace MedievalCombat.Combat
         [SerializeField] private SwingDirection defaultDirection = SwingDirection.Left;
         [Tooltip("Ignore clicks while the cursor is free (the click that re-locks it should not attack).")]
         [SerializeField] private bool requireLockedCursor = true;
+        [Tooltip("A block press is remembered this long while the weapon is busy (s).")]
+        [SerializeField, Range(0f, 0.5f)] private float blockBuffer = 0.15f;
 
         private const int HistorySize = 64;
 
@@ -29,10 +35,15 @@ namespace MedievalCombat.Combat
         private readonly float[] _times = new float[HistorySize];
         private int _head;
 
-        private MeleeAttacker _attacker;
+        private MeleeCombatant _combatant;
         private bool _cursorWasLocked;
+        private float _blockPressedAt = float.NegativeInfinity;
         private InputAction _attack;
+        private InputAction _block;
         private InputAction _look;
+
+        /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
+        public bool Suppressed { get; set; }
 
         public SwingDirection PredictedDirection { get; private set; }
 
@@ -44,7 +55,7 @@ namespace MedievalCombat.Combat
 
         private void Awake()
         {
-            _attacker = GetComponent<MeleeAttacker>();
+            _combatant = GetComponent<MeleeCombatant>();
             PredictedDirection = defaultDirection;
             if (_attack == null && InputSystem.actions != null)
             {
@@ -56,6 +67,7 @@ namespace MedievalCombat.Combat
         {
             InputActionMap player = actions.FindActionMap("Player", throwIfNotFound: true);
             _attack = player.FindAction("Attack", throwIfNotFound: true);
+            _block = player.FindAction("Block", throwIfNotFound: true);
             _look = player.FindAction("Look", throwIfNotFound: true);
             player.Enable();
         }
@@ -72,12 +84,38 @@ namespace MedievalCombat.Combat
 
             // Use last frame's lock state: the click that re-locks the cursor must not also swing.
             bool cursorOk = !requireLockedCursor || _cursorWasLocked;
-            if (cursorOk && _attack.WasPressedThisFrame())
+            _cursorWasLocked = Cursor.lockState == CursorLockMode.Locked;
+            if (Suppressed || !cursorOk)
             {
-                _attacker.TryStartAttack(PredictedDirection);
+                _combatant.EndBlock();
+                return;
             }
 
-            _cursorWasLocked = Cursor.lockState == CursorLockMode.Locked;
+            UpdateBlock();
+            if (_attack.WasPressedThisFrame())
+            {
+                _combatant.TryStartAttack(PredictedDirection);
+            }
+        }
+
+        private void UpdateBlock()
+        {
+            if (_block.WasPressedThisFrame())
+            {
+                _blockPressedAt = Time.unscaledTime;
+            }
+
+            bool held = _block.IsPressed();
+            if (!held)
+            {
+                _combatant.EndBlock();
+                return;
+            }
+
+            if (!_combatant.IsBlocking && Time.unscaledTime - _blockPressedAt <= blockBuffer && _combatant.TryStartBlock())
+            {
+                _blockPressedAt = float.NegativeInfinity;
+            }
         }
 
         private void RecordLook()

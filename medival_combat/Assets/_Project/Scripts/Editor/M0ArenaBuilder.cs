@@ -1,6 +1,7 @@
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.UI;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -27,6 +28,7 @@ namespace MedievalCombat.EditorTools
 
         public const string PlayerPrefabPath = PrefabsFolder + "/Player.prefab";
         public const string DummyPrefabPath = PrefabsFolder + "/TrainingDummy.prefab";
+        public const string SparringPrefabPath = PrefabsFolder + "/SparringDummy.prefab";
         public const string SwordPath = WeaponsFolder + "/W_ArmingSword.asset";
         public const string ScenePath = ScenesFolder + "/M0_Arena.unity";
         private const string TemplateScenePath = "Assets/Scenes/SampleScene.unity";
@@ -36,6 +38,9 @@ namespace MedievalCombat.EditorTools
         private const float CapsuleRadius = 0.3f;
         private static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
         private static readonly Vector3 PlayerSpawn = new Vector3(0f, 0f, -8f);
+        private static readonly Vector3 SparringSpot = new Vector3(6f, 0f, -4f);
+        // The sparring dummy's eyes: a little below the top of its head, slightly forward.
+        private static readonly Vector3 SparringEyePosition = new Vector3(0f, 1.78f, 0.1f);
 
         private const float ArenaHalfSize = 30f;
 
@@ -51,7 +56,9 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition sword = LoadOrCreateSword();
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword);
             GameObject dummyPrefab = BuildDummyPrefab(palette);
-            BuildScene(palette, playerPrefab, dummyPrefab);
+            GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
+            ImpactEffectLibrary effects = ImpactEffectsBuilder.Build(PrefabsFolder + "/Effects", MaterialsFolder);
+            BuildScene(palette, playerPrefab, dummyPrefab, sparringPrefab, effects);
             RemoveTemplateScene();
 
             AssetDatabase.SaveAssets();
@@ -62,13 +69,15 @@ namespace MedievalCombat.EditorTools
 
         private readonly struct Palette
         {
-            public readonly Material Ground, Sand, Wall, Wood, Straw, Tunic, Trousers, Skin, Stone, Steel, Leather;
+            public readonly Material Ground, Sand, Wall, Wood, Straw, Tunic, Trousers, Skin, Stone, Steel, Leather, SparringCloth;
 
             public Palette(Material ground, Material sand, Material wall, Material wood, Material straw,
-                Material tunic, Material trousers, Material skin, Material stone, Material steel, Material leather)
+                Material tunic, Material trousers, Material skin, Material stone, Material steel, Material leather,
+                Material sparringCloth)
             {
                 Ground = ground; Sand = sand; Wall = wall; Wood = wood; Straw = straw;
                 Tunic = tunic; Trousers = trousers; Skin = skin; Stone = stone; Steel = steel; Leather = leather;
+                SparringCloth = sparringCloth;
             }
         }
 
@@ -83,7 +92,8 @@ namespace MedievalCombat.EditorTools
             skin: LitMaterial("M_Skin", new Color(0.86f, 0.68f, 0.56f)),
             stone: LitMaterial("M_Stone", new Color(0.60f, 0.60f, 0.62f)),
             steel: LitMaterial("M_Steel", new Color(0.74f, 0.76f, 0.80f), smoothness: 0.75f, metallic: 1f),
-            leather: LitMaterial("M_Leather", new Color(0.30f, 0.18f, 0.10f), smoothness: 0.3f));
+            leather: LitMaterial("M_Leather", new Color(0.30f, 0.18f, 0.10f), smoothness: 0.3f),
+            sparringCloth: LitMaterial("M_SparringCloth", new Color(0.55f, 0.12f, 0.10f)));
 
         private static Material LitMaterial(string name, Color color, float smoothness = 0.15f, float metallic = 0f)
         {
@@ -167,14 +177,18 @@ namespace MedievalCombat.EditorTools
                 weaponRig.SetParent(anchor, false);
                 BuildSwordModel(weaponRig, palette, sword);
 
-                var attacker = root.AddComponent<MeleeAttacker>();
-                var serializedAttacker = new SerializedObject(attacker);
-                serializedAttacker.FindProperty("weapon").objectReferenceValue = sword;
-                serializedAttacker.FindProperty("viewAnchor").objectReferenceValue = anchor;
-                serializedAttacker.FindProperty("weaponRig").objectReferenceValue = weaponRig;
-                serializedAttacker.ApplyModifiedPropertiesWithoutUndo();
-
+                BuildPlayerHitZones(root.transform);
+                root.AddComponent<Health>();
+                root.AddComponent<Stamina>();
+                AddCombatant(root, sword, anchor, weaponRig);
                 root.AddComponent<PlayerCombatInput>();
+                root.AddComponent<PlayerVitals>();
+
+                var impulse = root.AddComponent<CinemachineImpulseSource>();
+                impulse.ImpulseDefinition.ImpulseType = CinemachineImpulseDefinition.ImpulseTypes.Uniform;
+                impulse.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
+                impulse.ImpulseDefinition.ImpulseDuration = 0.18f;
+                root.AddComponent<CombatFeedback>();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
@@ -182,6 +196,62 @@ namespace MedievalCombat.EditorTools
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        private static MeleeCombatant AddCombatant(GameObject root, WeaponDefinition sword, Transform anchor, Transform weaponRig)
+        {
+            var combatant = root.AddComponent<MeleeCombatant>();
+            var serialized = new SerializedObject(combatant);
+            serialized.FindProperty("weapon").objectReferenceValue = sword;
+            serialized.FindProperty("viewAnchor").objectReferenceValue = anchor;
+            serialized.FindProperty("weaponRig").objectReferenceValue = weaponRig;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return combatant;
+        }
+
+        /// <summary>
+        /// Trigger colliders matching the placeholder body, so enemy blades can hit the player.
+        /// Triggers do not push against the player's own CharacterController.
+        /// </summary>
+        private static void BuildPlayerHitZones(Transform parent)
+        {
+            Transform zones = new GameObject("HitZones").transform;
+            zones.SetParent(parent, false);
+
+            var head = TriggerZone<SphereCollider>("Head", zones, new Vector3(0f, 1.64f, 0f), BodyZone.Head, SurfaceKind.Flesh);
+            head.radius = 0.12f;
+            Capsule(TriggerZone<CapsuleCollider>("Torso", zones, new Vector3(0f, 1.2f, 0f), BodyZone.Torso, SurfaceKind.Flesh), 0.2f, 0.78f);
+            Capsule(TriggerZone<CapsuleCollider>("Arm_L", zones, new Vector3(-0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
+            Capsule(TriggerZone<CapsuleCollider>("Arm_R", zones, new Vector3(0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
+            Capsule(TriggerZone<CapsuleCollider>("Leg_L", zones, new Vector3(-0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
+            Capsule(TriggerZone<CapsuleCollider>("Leg_R", zones, new Vector3(0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
+        }
+
+        private static T TriggerZone<T>(string name, Transform parent, Vector3 localPosition, BodyZone zone, SurfaceKind surface)
+            where T : Collider
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            var collider = go.AddComponent<T>();
+            collider.isTrigger = true;
+            SetZone(go.AddComponent<HitZone>(), zone, surface);
+            return collider;
+        }
+
+        private static void Capsule(CapsuleCollider capsule, float radius, float height)
+        {
+            capsule.radius = radius;
+            capsule.height = height;
+            capsule.direction = 1;
+        }
+
+        private static void SetZone(HitZone hitZone, BodyZone zone, SurfaceKind surface)
+        {
+            var serialized = new SerializedObject(hitZone);
+            serialized.FindProperty("zone").enumValueIndex = (int)zone;
+            serialized.FindProperty("surface").enumValueIndex = (int)surface;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
@@ -216,21 +286,7 @@ namespace MedievalCombat.EditorTools
             var root = new GameObject("TrainingDummy");
             try
             {
-                var body = root.AddComponent<Rigidbody>();
-                body.mass = 30f;
-                body.isKinematic = true;
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-                root.AddComponent<Health>();
-                root.AddComponent<TrainingDummy>();
-
-                Zone(PrimitiveType.Capsule, "Leg_L", root.transform, new Vector3(-0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg);
-                Zone(PrimitiveType.Capsule, "Leg_R", root.transform, new Vector3(0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg);
-                Zone(PrimitiveType.Capsule, "Torso", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.42f, 0.4f, 0.28f), palette.Straw, BodyZone.Torso);
-                Zone(PrimitiveType.Cube, "Arm_L", root.transform, new Vector3(-0.38f, 1.5f, 0f), new Vector3(0.42f, 0.1f, 0.1f), palette.Wood, BodyZone.Arm);
-                Zone(PrimitiveType.Cube, "Arm_R", root.transform, new Vector3(0.38f, 1.5f, 0f), new Vector3(0.42f, 0.1f, 0.1f), palette.Wood, BodyZone.Arm);
-                Zone(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.86f, 0f), Vector3.one * 0.26f, palette.Straw, BodyZone.Head);
-
+                BuildDummyBody(root, palette, palette.Straw);
                 return PrefabUtility.SaveAsPrefabAsset(root, DummyPrefabPath);
             }
             finally
@@ -239,19 +295,64 @@ namespace MedievalCombat.EditorTools
             }
         }
 
+        /// <summary>
+        /// A training dummy that fights back: same body, a red tunic, eyes, a sword and a
+        /// SparringPartner that swings at the player when in reach. It never blocks.
+        /// </summary>
+        private static GameObject BuildSparringPrefab(Palette palette, WeaponDefinition sword)
+        {
+            var root = new GameObject("SparringDummy");
+            try
+            {
+                BuildDummyBody(root, palette, palette.SparringCloth);
+
+                var eye = new GameObject("ViewAnchor").transform;
+                eye.SetParent(root.transform, false);
+                eye.localPosition = SparringEyePosition;
+                var weaponRig = new GameObject("WeaponRig").transform;
+                weaponRig.SetParent(eye, false);
+                BuildSwordModel(weaponRig, palette, sword);
+
+                AddCombatant(root, sword, eye, weaponRig);
+                root.AddComponent<SparringPartner>();
+                return PrefabUtility.SaveAsPrefabAsset(root, SparringPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void BuildDummyBody(GameObject root, Palette palette, Material cloth)
+        {
+            var body = root.AddComponent<Rigidbody>();
+            body.mass = 30f;
+            body.isKinematic = true;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            root.AddComponent<Health>();
+            root.AddComponent<TrainingDummy>();
+
+            SurfaceKind torsoSurface = cloth == palette.Straw ? SurfaceKind.Straw : SurfaceKind.Flesh;
+            Zone(PrimitiveType.Capsule, "Leg_L", root.transform, new Vector3(-0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg, SurfaceKind.Wood);
+            Zone(PrimitiveType.Capsule, "Leg_R", root.transform, new Vector3(0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg, SurfaceKind.Wood);
+            Zone(PrimitiveType.Capsule, "Torso", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.42f, 0.4f, 0.28f), cloth, BodyZone.Torso, torsoSurface);
+            Zone(PrimitiveType.Cube, "Arm_L", root.transform, new Vector3(-0.38f, 1.5f, 0f), new Vector3(0.42f, 0.1f, 0.1f), palette.Wood, BodyZone.Arm, SurfaceKind.Wood);
+            Zone(PrimitiveType.Cube, "Arm_R", root.transform, new Vector3(0.38f, 1.5f, 0f), new Vector3(0.42f, 0.1f, 0.1f), palette.Wood, BodyZone.Arm, SurfaceKind.Wood);
+            Zone(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.86f, 0f), Vector3.one * 0.26f, palette.Straw, BodyZone.Head, SurfaceKind.Straw);
+        }
+
         private static void Zone(PrimitiveType type, string name, Transform parent, Vector3 localPosition,
-            Vector3 localScale, Material material, BodyZone zone)
+            Vector3 localScale, Material material, BodyZone zone, SurfaceKind surface)
         {
             GameObject go = Solid(type, name, parent, localPosition, localScale, material);
-            var hitZone = go.AddComponent<HitZone>();
-            var serialized = new SerializedObject(hitZone);
-            serialized.FindProperty("zone").enumValueIndex = (int)zone;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            SetZone(go.AddComponent<HitZone>(), zone, surface);
         }
 
         // ---------------------------------------------------------------- scene
 
-        private static void BuildScene(Palette palette, GameObject playerPrefab, GameObject dummyPrefab)
+        private static void BuildScene(Palette palette, GameObject playerPrefab, GameObject dummyPrefab,
+            GameObject sparringPrefab, ImpactEffectLibrary effects)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
@@ -259,11 +360,17 @@ namespace MedievalCombat.EditorTools
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
             app.AddComponent<CombatHud>();
+            app.AddComponent<HitStop>();
+            app.AddComponent<ImpactEffects>().Library = effects;
 
             Transform environment = new GameObject("Environment").transform;
             BuildGround(environment, palette);
             BuildWalls(environment, palette);
             BuildTrainingDummies(environment, dummyPrefab, scene);
+            var sparring = (GameObject)PrefabUtility.InstantiatePrefab(sparringPrefab, scene);
+            sparring.transform.SetParent(environment, false);
+            sparring.transform.localPosition = SparringSpot;
+            sparring.transform.LookAt(PlayerSpawn);
             BuildTraversalTests(environment, palette);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
@@ -310,6 +417,7 @@ namespace MedievalCombat.EditorTools
             GameObject ground = Solid(PrimitiveType.Plane, "Ground", parent, Vector3.zero,
                 new Vector3(ArenaHalfSize / 5f, 1f, ArenaHalfSize / 5f), palette.Ground);
             GameObjectUtility.SetStaticEditorFlags(ground, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI);
+            ground.AddComponent<Surface>().Kind = SurfaceKind.Dirt; // walls, steps and ramps default to stone
 
             // Sand duelling ring: visual only, the ground plane carries the collision.
             Visual(PrimitiveType.Cylinder, "DuelRing", parent, new Vector3(0f, 0.01f, 0f), new Vector3(16f, 0.01f, 16f), palette.Sand);
@@ -354,9 +462,9 @@ namespace MedievalCombat.EditorTools
                     new Vector3(3f, top, 0.6f), palette.Stone);
             }
 
-            Solid(PrimitiveType.Cube, "Crate_0.6m", parent, new Vector3(-10f, 0.3f, -4f), new Vector3(1.2f, 0.6f, 1.2f), palette.Wood);
-            Solid(PrimitiveType.Cube, "Crate_1.0m", parent, new Vector3(-12.5f, 0.5f, -4f), new Vector3(1.2f, 1f, 1.2f), palette.Wood);
-            Solid(PrimitiveType.Cube, "Crate_1.5m_TooHigh", parent, new Vector3(-15f, 0.75f, -4f), new Vector3(1.2f, 1.5f, 1.2f), palette.Wood);
+            Wooden(Solid(PrimitiveType.Cube, "Crate_0.6m", parent, new Vector3(-10f, 0.3f, -4f), new Vector3(1.2f, 0.6f, 1.2f), palette.Wood));
+            Wooden(Solid(PrimitiveType.Cube, "Crate_1.0m", parent, new Vector3(-12.5f, 0.5f, -4f), new Vector3(1.2f, 1f, 1.2f), palette.Wood));
+            Wooden(Solid(PrimitiveType.Cube, "Crate_1.5m_TooHigh", parent, new Vector3(-15f, 0.75f, -4f), new Vector3(1.2f, 1.5f, 1.2f), palette.Wood));
 
             GameObject ramp30 = Solid(PrimitiveType.Cube, "Ramp_30deg", parent, new Vector3(18f, 1f, 6f), new Vector3(3f, 0.2f, 6f), palette.Stone);
             ramp30.transform.rotation = Quaternion.Euler(-30f, 0f, 0f);
@@ -378,6 +486,8 @@ namespace MedievalCombat.EditorTools
             go.GetComponent<MeshRenderer>().sharedMaterial = material;
             return go;
         }
+
+        private static void Wooden(GameObject go) => go.AddComponent<Surface>().Kind = SurfaceKind.Wood;
 
         /// <summary>Primitive without a collider (looks only).</summary>
         private static GameObject Visual(PrimitiveType type, string name, Transform parent, Vector3 localPosition,

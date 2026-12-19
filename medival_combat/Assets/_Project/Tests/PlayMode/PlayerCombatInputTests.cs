@@ -18,7 +18,7 @@ namespace MedievalCombat.Tests
         private Mouse _mouse;
         private InputActionAsset _actions;
         private GameObject _player;
-        private MeleeAttacker _attacker;
+        private MeleeCombatant _attacker;
         private PlayerCombatInput _input;
         private int _previousTargetFrameRate;
 
@@ -44,7 +44,7 @@ namespace MedievalCombat.Tests
             reader.ManageCursor = false;
             reader.Bind(_actions);
 
-            _attacker = _player.GetComponent<MeleeAttacker>();
+            _attacker = _player.GetComponent<MeleeCombatant>();
             _input = _player.GetComponent<PlayerCombatInput>();
             _input.RequireLockedCursor = false;
             _input.Bind(_actions);
@@ -101,6 +101,60 @@ namespace MedievalCombat.Tests
             yield return Click();
             yield return null;
             Assert.That(_attacker.IsAttacking, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingRightMouse_Blocks_ReleasingLowersTheGuard()
+        {
+            Press(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(_attacker.IsBlocking, Is.True);
+
+            Release(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(_attacker.IsBlocking, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Clicking_WhileBlocking_AttacksOutOfTheBlock()
+        {
+            Press(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(_attacker.IsBlocking, Is.True);
+
+            yield return FlickAndClick(new Vector2(0f, -40f));
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.Windup));
+            Release(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Death_LocksControls_ThenRespawnsAtFullHealth()
+        {
+            var health = _player.GetComponent<Health>();
+            var vitals = _player.GetComponent<PlayerVitals>();
+            vitals.RespawnDelay = 0.3f;
+            yield return null; // Start() records the spawn point
+            Vector3 spawn = _player.transform.position;
+
+            health.ApplyHit(new HitInfo(BodyZone.Head, float.PositiveInfinity, true, spawn, Vector3.forward, 10f, null, null));
+            Assert.That(health.IsDead, Is.True);
+            Assert.That(_input.Suppressed, Is.True);
+
+            yield return FlickAndClick(new Vector2(0f, -40f));
+            Assert.That(_attacker.IsAttacking, Is.False, "dead players cannot swing");
+
+            // Knocked away while dead; respawn brings the player back. (No floor here: compare XZ.)
+            _player.GetComponent<FirstPersonMotor>().Teleport(new Vector3(5f, 0f, 5f), 0f);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(health.IsDead, Is.False);
+            Assert.That(health.Current, Is.EqualTo(health.Max));
+            Assert.That(_input.Suppressed, Is.False);
+            Vector3 offset = _player.transform.position - spawn;
+            Assert.That(new Vector2(offset.x, offset.z).magnitude, Is.LessThan(0.05f));
         }
 
         private IEnumerator FlickAndClick(Vector2 delta)

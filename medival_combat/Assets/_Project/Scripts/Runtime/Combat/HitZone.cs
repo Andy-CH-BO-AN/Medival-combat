@@ -7,10 +7,12 @@ namespace MedievalCombat.Combat
     public sealed class HitZone : MonoBehaviour
     {
         [SerializeField] private BodyZone zone = BodyZone.Torso;
+        [SerializeField] private SurfaceKind surface = SurfaceKind.Flesh;
 
         private Health _owner;
 
         public BodyZone Zone => zone;
+        public SurfaceKind Surface => surface;
 
         public Health Owner
         {
