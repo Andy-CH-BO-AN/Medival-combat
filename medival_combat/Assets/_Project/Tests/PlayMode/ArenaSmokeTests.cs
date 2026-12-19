@@ -34,7 +34,7 @@ namespace MedievalCombat.Tests
             Assert.That(Object.FindObjectsByType<TrainingDummy>().Length, Is.EqualTo(5),
                 "three straw dummies, the sparring mannequin and the training mannequin");
             Mannequin[] mannequins = Object.FindObjectsByType<Mannequin>();
-            Assert.That(mannequins.Length, Is.EqualTo(2));
+            Assert.That(mannequins.Length, Is.EqualTo(3), "the two mannequins and the player's own body");
             foreach (Mannequin mannequin in mannequins)
             {
                 Assert.That(mannequin.BoneCount, Is.EqualTo(11));

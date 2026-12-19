@@ -284,7 +284,11 @@ namespace MedievalCombat.Tests
             Assert.That(vitals.ViewDown, Is.EqualTo(1f));
             Assert.That(motor.CameraAnchor.localPosition.y, Is.LessThan(0.6f), "view on the ground");
             Assert.That(Quaternion.Angle(motor.CameraAnchor.localRotation, Quaternion.identity), Is.GreaterThan(30f), "tipped over");
-            Assert.That(Vector3.Distance(player.transform.position, start), Is.GreaterThan(0.2f), "knocked back");
+            var body = player.GetComponent<Mannequin>();
+            Assert.That(body.IsLimp, Is.True, "the player's own body goes ragdoll too");
+            Assert.That(Vector3.Distance(motor.CameraAnchor.position, body.HeadCenter), Is.LessThan(0.02f), "the view rides the head");
+            Vector3 pelvis = body.Pelvis.transform.position - start;
+            Assert.That(new Vector2(pelvis.x, pelvis.z).magnitude, Is.GreaterThan(0.2f), "knocked over along the push");
 
             yield return new WaitForSeconds(reactions.DownSeconds + reactions.GetUpSeconds - 0.8f + 0.2f);
             Assert.That(reactions.IsDown, Is.False);
@@ -292,6 +296,37 @@ namespace MedievalCombat.Tests
             Assert.That(combatInput.Suppressed, Is.False);
             Assert.That(motor.CameraAnchor.localPosition.y, Is.EqualTo(eye.y).Within(0.01f));
             Assert.That(Quaternion.Angle(motor.CameraAnchor.localRotation, Quaternion.Euler(motor.Pitch, 0f, 0f)), Is.LessThan(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator Player_Death_TheBodyFallsWithTheView_AndRespawnStandsItUp()
+        {
+            GameObject player = Object.Instantiate(Load<GameObject>(PlayerPrefabPath), new Vector3(0f, 0.05f, 0f), Quaternion.identity);
+            _spawned.Add(player);
+            yield return new WaitForSeconds(0.2f);
+            var motor = player.GetComponent<FirstPersonMotor>();
+            var body = player.GetComponent<Mannequin>();
+            var vitals = player.GetComponent<PlayerVitals>();
+            vitals.RespawnDelay = 2f;
+            Vector3 start = player.transform.position;
+            Vector3 eye = motor.CameraAnchor.localPosition;
+
+            // Killed by a cut travelling +X from an attacker at -X: falls towards +X.
+            player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 30f, true, start + Vector3.up * 1.68f,
+                Vector3.right, 15f, Attacker(start + new Vector3(-1.2f, 0f, 0f)), _sword));
+            Assert.That(body.IsLimp, Is.True);
+
+            yield return new WaitForSeconds(1.2f);
+            Vector3 head = body.HeadCenter;
+            Assert.That(head.y, Is.LessThan(0.5f), "the body lies on the ground");
+            Assert.That(head.x, Is.GreaterThan(start.x + 0.5f), "fell along the push");
+            Assert.That(Vector3.Distance(motor.CameraAnchor.position, head), Is.LessThan(0.02f), "the view went down with it");
+
+            yield return new WaitForSeconds(1.2f);
+            Assert.That(player.GetComponent<Health>().IsDead, Is.False, "respawned");
+            Assert.That(body.IsLimp, Is.False);
+            Assert.That(body.HeadCenter.y - player.transform.position.y, Is.GreaterThan(1.6f), "standing again");
+            Assert.That(Vector3.Distance(motor.CameraAnchor.localPosition, eye), Is.LessThan(0.001f));
         }
 
         [UnityTest]

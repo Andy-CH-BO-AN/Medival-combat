@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Characters;
 using UnityEngine;
 
 namespace MedievalCombat.Combat
@@ -11,7 +12,8 @@ namespace MedievalCombat.Combat
     /// Knocked down or killed, the bones go dynamic (ragdoll) with the upper body thrown along the
     /// push, so the body topples the way it was hit. Getting up blends every bone from where it
     /// lies back to the stand pose, with the root moved to where the pelvis landed.
-    /// Built by <see cref="MannequinFactory"/>.
+    /// On a character with a CharacterController (the player) the bones never collide with it,
+    /// and getting up teleports the controller. Built by <see cref="MannequinFactory"/>.
     /// </summary>
     [DefaultExecutionOrder(110)] // after MeleeCombatant (100) has posed the weapon this frame
     public sealed class Mannequin : MonoBehaviour
@@ -55,6 +57,16 @@ namespace MedievalCombat.Combat
         public Rigidbody Head => head;
         public Rigidbody Chest => chest;
         public Transform HandRight => handRight;
+
+        /// <summary>Centre of the head, standing or lying (where a first-person view belongs).</summary>
+        public Vector3 HeadCenter
+        {
+            get
+            {
+                Collider c = head.GetComponent<Collider>();
+                return c != null ? c.bounds.center : head.transform.position;
+            }
+        }
         public int BoneCount => _bones?.Length ?? 0;
         /// <summary>Current lean of the chest away from the stand pose, in degrees.</summary>
         public float CurrentLeanDegrees => _leanDegrees * LeanEnvelope(Time.time - _leanStart);
@@ -113,6 +125,18 @@ namespace MedievalCombat.Combat
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
             _forearmLength = Vector3.Distance(forearmRight.transform.position, handRight.position);
             SetKinematic(true);
+
+            // The player's own capsule must neither be pushed by its bones nor push the ragdoll.
+            if (TryGetComponent(out CharacterController controller))
+            {
+                foreach (Rigidbody bone in _bones)
+                {
+                    foreach (Collider c in bone.GetComponents<Collider>())
+                    {
+                        Physics.IgnoreCollision(controller, c, true);
+                    }
+                }
+            }
         }
 
         // ------------------------------------------------------------------ commands
@@ -192,7 +216,14 @@ namespace MedievalCombat.Combat
             IsLimp = false;
 
             Vector3 pelvisOnGround = new Vector3(world[0].position.x, transform.position.y, world[0].position.z);
-            transform.position = pelvisOnGround;
+            if (TryGetComponent(out FirstPersonMotor motor))
+            {
+                motor.Teleport(pelvisOnGround, transform.eulerAngles.y); // a CharacterController cannot just be moved
+            }
+            else
+            {
+                transform.position = pelvisOnGround;
+            }
 
             for (int i = 0; i < _bones.Length; i++)
             {

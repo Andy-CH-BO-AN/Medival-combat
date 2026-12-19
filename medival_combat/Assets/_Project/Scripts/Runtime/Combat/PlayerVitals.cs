@@ -7,16 +7,18 @@ namespace MedievalCombat.Combat
     /// What being knocked down or killed looks like from the player's eyes, and respawning.
     /// Knocked down (see <see cref="HitReactions"/>): the controls lock and the view drops to the
     /// ground, tipping the way the blow pushed; it rises again as the player gets up.
-    /// Killed: the same fall, lower and further over; after a delay the player is back at the
-    /// spawn point with full health and stamina.
+    /// Killed: the same fall, further over; after a delay the player is back at the spawn point
+    /// with full health and stamina.
+    /// With a <see cref="Mannequin"/> body the view rides the ragdoll's head, so the eyes go down
+    /// with the body instead of leaving it standing.
     /// </summary>
     [RequireComponent(typeof(Health))]
     public sealed class PlayerVitals : MonoBehaviour
     {
         [SerializeField, Min(0f)] private float respawnDelay = 3f;
-        [Tooltip("Eye height while dead, metres above the feet.")]
+        [Tooltip("Eye height while dead, metres above the feet (only without a Mannequin body).")]
         [SerializeField] private float deadEyeHeight = 0.35f;
-        [Tooltip("Eye height while knocked down.")]
+        [Tooltip("Eye height while knocked down (only without a Mannequin body).")]
         [SerializeField] private float downEyeHeight = 0.45f;
         [Tooltip("How far over the view tips when knocked down / killed (degrees).")]
         [SerializeField, Range(0f, 90f)] private float downTilt = 45f;
@@ -31,6 +33,7 @@ namespace MedievalCombat.Combat
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
         private HitReactions _reactions;
+        private Mannequin _body;
         private Vector3 _spawnPosition;
         private float _spawnYaw;
         private Vector3 _aliveEyePosition;
@@ -64,6 +67,7 @@ namespace MedievalCombat.Combat
             _reader = GetComponent<PlayerInputReader>();
             _combatInput = GetComponent<PlayerCombatInput>();
             _reactions = GetComponent<HitReactions>();
+            _body = GetComponent<Mannequin>();
         }
 
         private void Start()
@@ -169,13 +173,17 @@ namespace MedievalCombat.Combat
             _down = Mathf.MoveTowards(_down, _downTarget, _downRate * dt);
             float s = SwingMath.SmoothStep01(_down);
             Transform anchor = _motor.CameraAnchor;
-            anchor.localPosition = Vector3.Lerp(_aliveEyePosition, _downEyePosition, s);
+            Vector3 downEye = _body != null ? _body.HeadCenter : transform.TransformPoint(_downEyePosition);
+            anchor.position = Vector3.Lerp(transform.TransformPoint(_aliveEyePosition), downEye, s);
             anchor.localRotation = Quaternion.AngleAxis(_tiltDegrees * s, _tiltAxis) * Quaternion.Euler(_motor.Pitch, 0f, 0f);
         }
 
         public void Respawn()
         {
             _down = _downTarget = 0f;
+            // Revive first: the body stands up (bones kinematic) before the root is moved.
+            _stamina?.Refill();
+            _health.Revive();
             if (_motor != null)
             {
                 if (_motor.CameraAnchor != null)
@@ -187,8 +195,6 @@ namespace MedievalCombat.Combat
                 _motor.Teleport(_spawnPosition, _spawnYaw);
             }
 
-            _stamina?.Refill();
-            _health.Revive();
             SetControlsLocked(false);
         }
 

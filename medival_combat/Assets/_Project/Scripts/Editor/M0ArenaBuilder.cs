@@ -165,7 +165,7 @@ namespace MedievalCombat.EditorTools
                 anchor.SetParent(root.transform, false);
                 anchor.localPosition = EyePosition;
 
-                BuildPlaceholderBody(root.transform, palette);
+                BuildPlayerBody(root, palette);
 
                 var motor = root.AddComponent<FirstPersonMotor>();
                 var serializedMotor = new SerializedObject(motor);
@@ -178,7 +178,6 @@ namespace MedievalCombat.EditorTools
                 weaponRig.SetParent(anchor, false);
                 BuildSwordModel(weaponRig, palette, sword);
 
-                BuildPlayerHitZones(root.transform);
                 root.AddComponent<Health>();
                 root.AddComponent<Stamina>();
                 AddCombatant(root, sword, anchor, weaponRig);
@@ -211,43 +210,6 @@ namespace MedievalCombat.EditorTools
             return combatant;
         }
 
-        /// <summary>
-        /// Trigger colliders matching the placeholder body, so enemy blades can hit the player.
-        /// Triggers do not push against the player's own CharacterController.
-        /// </summary>
-        private static void BuildPlayerHitZones(Transform parent)
-        {
-            Transform zones = new GameObject("HitZones").transform;
-            zones.SetParent(parent, false);
-
-            var head = TriggerZone<SphereCollider>("Head", zones, new Vector3(0f, 1.64f, 0f), BodyZone.Head, SurfaceKind.Flesh);
-            head.radius = 0.12f;
-            Capsule(TriggerZone<CapsuleCollider>("Torso", zones, new Vector3(0f, 1.2f, 0f), BodyZone.Torso, SurfaceKind.Flesh), 0.2f, 0.78f);
-            Capsule(TriggerZone<CapsuleCollider>("Arm_L", zones, new Vector3(-0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
-            Capsule(TriggerZone<CapsuleCollider>("Arm_R", zones, new Vector3(0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
-            Capsule(TriggerZone<CapsuleCollider>("Leg_L", zones, new Vector3(-0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
-            Capsule(TriggerZone<CapsuleCollider>("Leg_R", zones, new Vector3(0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
-        }
-
-        private static T TriggerZone<T>(string name, Transform parent, Vector3 localPosition, BodyZone zone, SurfaceKind surface)
-            where T : Collider
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPosition;
-            var collider = go.AddComponent<T>();
-            collider.isTrigger = true;
-            SetZone(go.AddComponent<HitZone>(), zone, surface);
-            return collider;
-        }
-
-        private static void Capsule(CapsuleCollider capsule, float radius, float height)
-        {
-            capsule.radius = radius;
-            capsule.height = height;
-            capsule.direction = 1;
-        }
-
         private static void SetZone(HitZone hitZone, BodyZone zone, SurfaceKind surface)
         {
             var serialized = new SerializedObject(hitZone);
@@ -257,24 +219,17 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Primitive stand-in for the real character so that looking down shows a body.
-        /// The head only casts shadows: the camera sits inside it.
+        /// The player's body is the same jointed mannequin as the NPCs: its bones are the hit
+        /// zones, the right hand follows the sword, and knockdowns and death ragdoll it (the view
+        /// rides its head, see PlayerVitals). The head only casts shadows: the camera sits inside it.
         /// </summary>
-        private static void BuildPlaceholderBody(Transform parent, Palette palette)
+        private static void BuildPlayerBody(GameObject root, Palette palette)
         {
-            Transform body = new GameObject("PlaceholderBody").transform;
-            body.SetParent(parent, false);
-
-            Visual(PrimitiveType.Capsule, "Leg_L", body, new Vector3(-0.11f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), palette.Trousers);
-            Visual(PrimitiveType.Capsule, "Leg_R", body, new Vector3(0.11f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), palette.Trousers);
-            Visual(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 1.18f, 0f), new Vector3(0.42f, 0.38f, 0.26f), palette.Tunic);
-            Visual(PrimitiveType.Capsule, "Arm_L", body, new Vector3(-0.29f, 1.2f, 0.05f), new Vector3(0.12f, 0.3f, 0.12f), palette.Tunic, new Vector3(15f, 0f, 8f));
-            Visual(PrimitiveType.Capsule, "Arm_R", body, new Vector3(0.29f, 1.2f, 0.05f), new Vector3(0.12f, 0.3f, 0.12f), palette.Tunic, new Vector3(15f, 0f, -8f));
-            Visual(PrimitiveType.Sphere, "Hand_L", body, new Vector3(-0.33f, 0.92f, 0.14f), Vector3.one * 0.1f, palette.Skin);
-            Visual(PrimitiveType.Sphere, "Hand_R", body, new Vector3(0.33f, 0.92f, 0.14f), Vector3.one * 0.1f, palette.Skin);
-
-            GameObject head = Visual(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 1.64f, 0f), Vector3.one * 0.24f, palette.Skin);
-            head.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            Mannequin body = MannequinFactory.Build(root, palette.Tunic, palette.Skin, palette.Trousers);
+            foreach (MeshRenderer look in body.Head.GetComponentsInChildren<MeshRenderer>())
+            {
+                look.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
         }
 
         // ---------------------------------------------------------------- training dummy
