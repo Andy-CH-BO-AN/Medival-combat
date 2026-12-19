@@ -1,3 +1,4 @@
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -30,6 +31,7 @@ namespace MedievalCombat.EditorTools
         public const string DummyPrefabPath = PrefabsFolder + "/TrainingDummy.prefab";
         public const string SparringPrefabPath = PrefabsFolder + "/SparringDummy.prefab";
         public const string MannequinPrefabPath = PrefabsFolder + "/TrainingMannequin.prefab";
+        public const string DuelistPrefabPath = PrefabsFolder + "/Duelist.prefab";
         public const string SwordPath = WeaponsFolder + "/W_ArmingSword.asset";
         public const string ScenePath = ScenesFolder + "/M0_Arena.unity";
         private const string TemplateScenePath = "Assets/Scenes/SampleScene.unity";
@@ -41,6 +43,9 @@ namespace MedievalCombat.EditorTools
         private static readonly Vector3 PlayerSpawn = new Vector3(0f, 0f, -8f);
         private static readonly Vector3 SparringSpot = new Vector3(6f, 0f, -4f);
         private static readonly Vector3 MannequinSpot = new Vector3(-6f, 0f, -4f);
+        // Far end of the training ground: the duellist only engages once you walk over.
+        private static readonly Vector3 DuelistSpot = new Vector3(0f, 0f, 20f);
+        private const float TrainingDuelistAwareness = 9f;
 
         private const float ArenaHalfSize = 30f;
 
@@ -58,8 +63,9 @@ namespace MedievalCombat.EditorTools
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);
+            GameObject duelistPrefab = BuildDuelistPrefab(palette, sword);
             ImpactEffectLibrary effects = ImpactEffectsBuilder.Build(PrefabsFolder + "/Effects", MaterialsFolder);
-            BuildScene(palette, playerPrefab, dummyPrefab, sparringPrefab, mannequinPrefab, effects);
+            BuildScene(palette, playerPrefab, dummyPrefab, sparringPrefab, mannequinPrefab, duelistPrefab, effects);
             RemoveTemplateScene();
 
             AssetDatabase.SaveAssets();
@@ -70,15 +76,16 @@ namespace MedievalCombat.EditorTools
 
         private readonly struct Palette
         {
-            public readonly Material Ground, Sand, Wall, Wood, Straw, Tunic, Trousers, Skin, Stone, Steel, Leather, SparringCloth;
+            public readonly Material Ground, Sand, Wall, Wood, Straw, Tunic, Trousers, Skin, Stone, Steel, Leather, SparringCloth, DuelistCloth;
 
             public Palette(Material ground, Material sand, Material wall, Material wood, Material straw,
                 Material tunic, Material trousers, Material skin, Material stone, Material steel, Material leather,
-                Material sparringCloth)
+                Material sparringCloth, Material duelistCloth)
             {
                 Ground = ground; Sand = sand; Wall = wall; Wood = wood; Straw = straw;
                 Tunic = tunic; Trousers = trousers; Skin = skin; Stone = stone; Steel = steel; Leather = leather;
                 SparringCloth = sparringCloth;
+                DuelistCloth = duelistCloth;
             }
         }
 
@@ -94,7 +101,8 @@ namespace MedievalCombat.EditorTools
             stone: LitMaterial("M_Stone", new Color(0.60f, 0.60f, 0.62f)),
             steel: LitMaterial("M_Steel", new Color(0.74f, 0.76f, 0.80f), smoothness: 0.75f, metallic: 1f),
             leather: LitMaterial("M_Leather", new Color(0.30f, 0.18f, 0.10f), smoothness: 0.3f),
-            sparringCloth: LitMaterial("M_SparringCloth", new Color(0.55f, 0.12f, 0.10f)));
+            sparringCloth: LitMaterial("M_SparringCloth", new Color(0.55f, 0.12f, 0.10f)),
+            duelistCloth: LitMaterial("M_DuelistCloth", new Color(0.62f, 0.45f, 0.12f)));
 
         private static Material LitMaterial(string name, Color color, float smoothness = 0.15f, float metallic = 0f)
         {
@@ -151,15 +159,7 @@ namespace MedievalCombat.EditorTools
             var root = new GameObject("Player");
             try
             {
-                var controller = root.AddComponent<CharacterController>();
-                controller.height = CapsuleHeight;
-                controller.radius = CapsuleRadius;
-                controller.center = new Vector3(0f, CapsuleHeight * 0.5f, 0f);
-                controller.stepOffset = 0.35f;
-                controller.slopeLimit = 45f;
-                controller.skinWidth = 0.03f;
-                // Default 0.001 drops every Move smaller than 1 mm, i.e. all of them at high frame rates.
-                controller.minMoveDistance = 0f;
+                AddCharacterController(root);
 
                 var anchor = new GameObject("CameraAnchor").transform;
                 anchor.SetParent(root.transform, false);
@@ -302,6 +302,58 @@ namespace MedievalCombat.EditorTools
             }
         }
 
+        /// <summary>
+        /// The M3 opponent: a mannequin in an ochre tunic that walks on a CharacterController like the
+        /// player and fights with a DuelistBrain (reads your windups, blocks, parries, feints,
+        /// punishes). No respawn: the duel mode decides what happens when it dies.
+        /// </summary>
+        private static GameObject BuildDuelistPrefab(Palette palette, WeaponDefinition sword)
+        {
+            var root = new GameObject("Duelist");
+            try
+            {
+                AddCharacterController(root);
+                root.AddComponent<Health>();
+                MannequinFactory.Build(root, palette.DuelistCloth, palette.Skin, palette.Trousers);
+
+                var eye = new GameObject("ViewAnchor").transform;
+                eye.SetParent(root.transform, false);
+                eye.localPosition = MannequinFactory.EyePosition;
+                var motor = root.AddComponent<FirstPersonMotor>();
+                var serializedMotor = new SerializedObject(motor);
+                serializedMotor.FindProperty("cameraAnchor").objectReferenceValue = eye;
+                serializedMotor.ApplyModifiedPropertiesWithoutUndo();
+
+                var weaponRig = new GameObject("WeaponRig").transform;
+                weaponRig.SetParent(eye, false);
+                BuildSwordModel(weaponRig, palette, sword);
+
+                root.AddComponent<Stamina>();
+                AddCombatant(root, sword, eye, weaponRig);
+                root.AddComponent<HitReactions>();
+                root.AddComponent<DuelistBrain>();
+                return PrefabUtility.SaveAsPrefabAsset(root, DuelistPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static CharacterController AddCharacterController(GameObject root)
+        {
+            var controller = root.AddComponent<CharacterController>();
+            controller.height = CapsuleHeight;
+            controller.radius = CapsuleRadius;
+            controller.center = new Vector3(0f, CapsuleHeight * 0.5f, 0f);
+            controller.stepOffset = 0.35f;
+            controller.slopeLimit = 45f;
+            controller.skinWidth = 0.03f;
+            // Default 0.001 drops every Move smaller than 1 mm, i.e. all of them at high frame rates.
+            controller.minMoveDistance = 0f;
+            return controller;
+        }
+
         /// <summary>Health, the respawning TrainingDummy behaviour and the 11-bone body.</summary>
         private static void BuildMannequinBody(GameObject root, Material cloth, Palette palette)
         {
@@ -339,7 +391,7 @@ namespace MedievalCombat.EditorTools
         // ---------------------------------------------------------------- scene
 
         private static void BuildScene(Palette palette, GameObject playerPrefab, GameObject dummyPrefab,
-            GameObject sparringPrefab, GameObject mannequinPrefab, ImpactEffectLibrary effects)
+            GameObject sparringPrefab, GameObject mannequinPrefab, GameObject duelistPrefab, ImpactEffectLibrary effects)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
@@ -362,6 +414,7 @@ namespace MedievalCombat.EditorTools
             mannequin.transform.SetParent(environment, false);
             mannequin.transform.localPosition = MannequinSpot;
             mannequin.transform.LookAt(PlayerSpawn);
+            PlaceTrainingDuelist(environment, duelistPrefab, scene);
             BuildTraversalTests(environment, palette);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
@@ -425,6 +478,19 @@ namespace MedievalCombat.EditorTools
             Solid(PrimitiveType.Cube, "Wall_S", parent, new Vector3(0f, y, -ArenaHalfSize), new Vector3(length, height, thickness), palette.Wall);
             Solid(PrimitiveType.Cube, "Wall_E", parent, new Vector3(ArenaHalfSize, y, 0f), new Vector3(thickness, height, length), palette.Wall);
             Solid(PrimitiveType.Cube, "Wall_W", parent, new Vector3(-ArenaHalfSize, y, 0f), new Vector3(thickness, height, length), palette.Wall);
+        }
+
+        /// <summary>A duellist at the far end that respawns and only fights within a few metres.</summary>
+        private static void PlaceTrainingDuelist(Transform parent, GameObject duelistPrefab, UnityEngine.SceneManagement.Scene scene)
+        {
+            var duelist = (GameObject)PrefabUtility.InstantiatePrefab(duelistPrefab, scene);
+            duelist.transform.SetParent(parent, false);
+            duelist.transform.localPosition = DuelistSpot;
+            duelist.transform.LookAt(PlayerSpawn);
+            duelist.AddComponent<TrainingDummy>();
+            var brain = new SerializedObject(duelist.GetComponent<DuelistBrain>());
+            brain.FindProperty("awarenessRange").floatValue = TrainingDuelistAwareness;
+            brain.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Human-sized targets with head, torso, arm and leg hit zones, facing the spawn.</summary>

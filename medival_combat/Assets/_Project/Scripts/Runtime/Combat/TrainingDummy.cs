@@ -143,7 +143,14 @@ namespace MedievalCombat.Combat
                 _body.rotation = _homeRotation;
             }
 
-            transform.SetPositionAndRotation(_homePosition, _homeRotation);
+            if (TryGetComponent(out MedievalCombat.Characters.FirstPersonMotor motor))
+            {
+                motor.Teleport(_homePosition, _homeRotation.eulerAngles.y); // a CharacterController cannot just be moved
+            }
+            else
+            {
+                transform.SetPositionAndRotation(_homePosition, _homeRotation);
+            }
             _health.Revive();
         }
 

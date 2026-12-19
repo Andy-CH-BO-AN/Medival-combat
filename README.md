@@ -26,7 +26,7 @@ scripts/build-macos.sh --smoke
 
 產出 `medival_combat/Builds/macOS/MedievalCombat.app`（不進 git），用 Finder 雙擊開啟。因為沒有簽章，第一次開可能要按右鍵 > 打開。`--smoke` 會在無畫面模式跑 8 秒，log 有錯誤或例外就判定失敗；不加就只建置。建置 log 在 `medival_combat/Logs/build-macos.log`。
 
-## 怎麼玩（目前進度：M2b）
+## 怎麼玩（目前進度：M3）
 
 開 `Assets/_Project/Scenes/M0_Arena.unity` 按 Play（或 Play Maximized）。場景可以用選單 **Medieval Combat > Build M0 Arena** 重新產生。
 
@@ -53,6 +53,12 @@ scripts/build-macos.sh --smoke
 | 踉蹌 | 傷害 20–44 | 往受力方向（8 向）滑退約半公尺，僵直 0.6 秒 |
 | 擊倒 | 傷害 ≥ 45，或踉蹌還沒站穩又被砍中 | 變成布娃娃倒地 1.4 秒，再從倒下的地方爬起來（0.8 秒） |
 | 死亡 | 打頭或血量歸零 | 布娃娃順著刀勢的方向倒下，3 秒後站回原位 |
+
+訓練場最遠端（出生點正前方約 28 公尺）穿土黃色衣服的是 **M3 對決 NPC**。你走到 9 公尺內，它會走過來跟你打：
+- 會繞著你走位、保持距離。
+- 看到你蓄力，會依反應時間決定格擋、看準時機 parry、後退，或判讀失誤直接挨打。
+- 被 parry 或你收招時會馬上反擊；會換方向砍、偶爾佯攻，劈頭的機率比較低。
+- 它跟你用同一套規則：同樣的蓄力時間、耐力、格擋角度和 parry 時機。
 
 受力方向是刀的行進方向加上「遠離攻擊者」的方向。你自己被打也一樣會踉蹌被推開；被擊倒時視角會倒向受力方向、暫時不能操作，爬起來後恢復。
 

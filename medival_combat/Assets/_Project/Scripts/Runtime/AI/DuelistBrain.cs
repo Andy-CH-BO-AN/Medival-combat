@@ -1,0 +1,431 @@
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using UnityEngine;
+
+namespace MedievalCombat.AI
+{
+    /// <summary>
+    /// A 1v1 sword duellist (M3). It drives the same calls the player's input does
+    /// (FirstPersonMotor.SetMoveInput / AddLook, MeleeCombatant.TryStartAttack / TryStartBlock /
+    /// EndBlock), so it plays by the player's rules: the same windups, stamina, block cone and
+    /// parry window.
+    ///
+    /// Each frame it
+    ///  1. faces the opponent and aims at the chest;
+    ///  2. reads the opponent: a new windup in reach gets one decision after a reaction delay
+    ///     (block, parry timed to the release, step back, or misread and do nothing);
+    ///  3. keeps its preferred distance and circles;
+    ///  4. attacks: on its own rhythm, at once after a parry (riposte) or into a recovering or
+    ///     stunned opponent, avoiding the direction that was just blocked; some windups are feints.
+    /// It stops while dead or on the ground, and when the opponent is dead.
+    /// </summary>
+    [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
+    public sealed class DuelistBrain : MonoBehaviour
+    {
+        private enum Defense
+        {
+            Undecided,
+            Block,
+            Parry,
+            Backstep,
+            Ignore,
+        }
+
+        [Tooltip("Who to fight. Empty: the player (the object with PlayerCombatInput).")]
+        [SerializeField] private MeleeCombatant opponent;
+        [SerializeField] private DuelistProfile profile = DuelistProfile.Normal;
+        [Tooltip("Random seed (0: different every run).")]
+        [SerializeField] private int seed;
+        [Tooltip("Engages an opponent within this distance (metres).")]
+        [SerializeField, Min(1f)] private float awarenessRange = 30f;
+        [SerializeField, Min(10f)] private float turnSpeed = 320f;
+        [Tooltip("Turn rate while its own swing is released, so it cannot whip the blade around.")]
+        [SerializeField, Min(10f)] private float releaseTurnSpeed = 90f;
+        [Tooltip("Height above the opponent's feet to aim at.")]
+        [SerializeField] private float aimHeight = 1.25f;
+        [Tooltip("A parry is raised this long before the opponent's release.")]
+        [SerializeField, Range(0f, 0.25f)] private float parryLead = 0.1f;
+        [Tooltip("Keeps the block up this long after the blow has passed.")]
+        [SerializeField, Range(0f, 0.5f)] private float blockLinger = 0.12f;
+
+        private static readonly SwingDirection[] Directions =
+        {
+            SwingDirection.Left, SwingDirection.Right, SwingDirection.Down, SwingDirection.DownLeft,
+            SwingDirection.DownRight, SwingDirection.UpLeft, SwingDirection.UpRight, SwingDirection.Up,
+        };
+
+        // Overheads hit the head (instant kill), so they are rarer.
+        private static readonly float[] DirectionWeights = { 1f, 1f, 0.45f, 1f, 1f, 0.7f, 0.7f, 0.4f };
+
+        private MeleeCombatant _self;
+        private FirstPersonMotor _motor;
+        private HitReactions _reactions;
+        private System.Random _rng;
+
+        private bool _opponentWasWinding;
+        private float _threatSeenAt;
+        private Defense _defense = Defense.Undecided;
+        private bool _defending;
+        private float _lowerBlockAt = float.PositiveInfinity;
+        private bool _punishDecided;
+
+        private float _nextAttackAt;
+        private float _feintAt = float.PositiveInfinity;
+        private bool _feinting;
+        private SwingDirection _lastDirection = SwingDirection.Left;
+        private SwingDirection? _lastBlockedDirection;
+
+        private float _strafe;
+        private float _nextStrafeChange;
+
+        public MeleeCombatant Opponent
+        {
+            get => opponent;
+            set => opponent = value;
+        }
+
+        public DuelistProfile Profile
+        {
+            get => profile;
+            set => profile = value;
+        }
+
+        public int Seed
+        {
+            get => seed;
+            set
+            {
+                seed = value;
+                _rng = new System.Random(seed);
+            }
+        }
+
+        /// <summary>Swings it has started (feints included).</summary>
+        public int AttacksStarted { get; private set; }
+        /// <summary>Opponent swings it chose to block or parry.</summary>
+        public int DefensesChosen { get; private set; }
+
+        private void Awake()
+        {
+            _self = GetComponent<MeleeCombatant>();
+            _motor = GetComponent<FirstPersonMotor>();
+            _reactions = GetComponent<HitReactions>();
+            _rng = seed != 0 ? new System.Random(seed) : new System.Random();
+        }
+
+        private void OnEnable() => MeleeCombatant.AnyContact += OnContact;
+
+        private void OnDisable() => MeleeCombatant.AnyContact -= OnContact;
+
+        private void Start()
+        {
+            if (opponent == null)
+            {
+                PlayerCombatInput player = FindAnyObjectByType<PlayerCombatInput>();
+                opponent = player != null ? player.GetComponent<MeleeCombatant>() : null;
+            }
+
+            _nextAttackAt = Time.time + Range(profile.attackInterval);
+        }
+
+        private void OnContact(CombatContact contact)
+        {
+            // Remember which of its directions the opponent just stopped, to try another next.
+            if (contact.Attacker == _self && contact.Defender == opponent &&
+                (contact.Type == ContactType.Blocked || contact.Type == ContactType.Parried))
+            {
+                _lastBlockedDirection = _self.CurrentDirection;
+            }
+        }
+
+        private void Update()
+        {
+            bool down = _reactions != null && _reactions.IsDown;
+            if (opponent == null || opponent.IsDead || _self.IsDead || down || !InAwareness())
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                LowerBlock();
+                return;
+            }
+
+            Face(Time.deltaTime);
+            ReadOpponent();
+            Move();
+            Attack();
+        }
+
+        // ------------------------------------------------------------------ sensing
+
+        private Vector3 ToOpponent()
+        {
+            Vector3 to = opponent.transform.position - transform.position;
+            to.y = 0f;
+            return to;
+        }
+
+        private float Distance => ToOpponent().magnitude;
+
+        private bool InAwareness() => Distance <= awarenessRange;
+
+        private bool OpponentThreatens => Distance <= opponent.ApproximateReach + 0.5f;
+
+        private void Face(float dt)
+        {
+            Vector3 to = ToOpponent();
+            if (to.sqrMagnitude < 1e-4f)
+            {
+                return;
+            }
+
+            float rate = _self.CurrentPhase == MeleeCombatant.Phase.Release ? releaseTurnSpeed : turnSpeed;
+            float yaw = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            yaw = Mathf.Clamp(yaw, -rate * dt, rate * dt);
+
+            float pitchDelta = 0f;
+            if (_self.ViewAnchor != null)
+            {
+                Vector3 eye = _self.ViewAnchor.position;
+                Vector3 aim = opponent.transform.position + Vector3.up * aimHeight - eye;
+                float wanted = Mathf.Atan2(-aim.y, new Vector2(aim.x, aim.z).magnitude) * Mathf.Rad2Deg;
+                // AddLook: positive y looks up, i.e. lowers the pitch angle.
+                pitchDelta = Mathf.Clamp(_motor.Pitch - wanted, -rate * dt, rate * dt);
+            }
+
+            _motor.AddLook(new Vector2(yaw, pitchDelta));
+        }
+
+        // ------------------------------------------------------------------ defense
+
+        private void ReadOpponent()
+        {
+            MeleeCombatant.Phase phase = opponent.CurrentPhase;
+            bool winding = phase == MeleeCombatant.Phase.Windup;
+            if (winding && !_opponentWasWinding)
+            {
+                _threatSeenAt = Time.time;
+                _defense = Defense.Undecided;
+                _punishDecided = false;
+            }
+
+            _opponentWasWinding = winding;
+            bool incoming = winding || phase == MeleeCombatant.Phase.Release;
+
+            if (incoming)
+            {
+                if (_defense == Defense.Undecided && OpponentThreatens && Time.time - _threatSeenAt >= profile.reactionTime)
+                {
+                    _defense = DecideDefense();
+                }
+
+                switch (_defense)
+                {
+                    case Defense.Block:
+                        RaiseBlock();
+                        break;
+                    case Defense.Parry when opponent.WindupRemaining <= parryLead:
+                        RaiseBlock();
+                        break;
+                }
+
+                return;
+            }
+
+            // The blow is over (landed, blocked, parried or missed).
+            if (_defending && float.IsPositiveInfinity(_lowerBlockAt))
+            {
+                _lowerBlockAt = Time.time + blockLinger;
+            }
+
+            if (Time.time >= _lowerBlockAt)
+            {
+                LowerBlock();
+            }
+
+            if (phase != MeleeCombatant.Phase.Windup)
+            {
+                _defense = Defense.Undecided;
+            }
+        }
+
+        private Defense DecideDefense()
+        {
+            if (Roll() >= profile.defendChance)
+            {
+                return Defense.Ignore;
+            }
+
+            DefensesChosen++;
+            float r = Roll();
+            if (r < profile.backstepChance)
+            {
+                return Defense.Backstep;
+            }
+
+            bool tired = _self.Stamina != null && _self.Stamina.Current < _self.BlockStaminaCost;
+            // Low on stamina a held block would break the guard: only a parry is free.
+            return tired || r < profile.backstepChance + profile.parryChance ? Defense.Parry : Defense.Block;
+        }
+
+        private void RaiseBlock()
+        {
+            if (_self.IsBlocking)
+            {
+                _defending = true;
+                _lowerBlockAt = float.PositiveInfinity;
+                return;
+            }
+
+            if (_self.TryStartBlock())
+            {
+                _defending = true;
+                _feinting = false;
+                _feintAt = float.PositiveInfinity;
+                _lowerBlockAt = float.PositiveInfinity;
+            }
+        }
+
+        private void LowerBlock()
+        {
+            if (_defending || _feinting)
+            {
+                _self.EndBlock();
+            }
+
+            _defending = false;
+            _feinting = false;
+            _lowerBlockAt = float.PositiveInfinity;
+        }
+
+        // ------------------------------------------------------------------ movement
+
+        private void Move()
+        {
+            float distance = Distance;
+            float forward = 0f;
+            bool sprint = false;
+            if (_defense == Defense.Backstep && opponent.IsAttacking)
+            {
+                forward = -1f;
+            }
+            else if (distance > profile.preferredDistance + 0.35f)
+            {
+                forward = 1f;
+                sprint = distance > 6f;
+            }
+            else if (distance < profile.preferredDistance - 0.3f)
+            {
+                forward = -0.8f;
+            }
+
+            if (Time.time >= _nextStrafeChange)
+            {
+                float r = Roll();
+                _strafe = r < 0.3f ? -0.45f : r < 0.6f ? 0.45f : 0f;
+                _nextStrafeChange = Time.time + Mathf.Lerp(0.8f, 2.4f, Roll());
+            }
+
+            float strafe = distance < 3f ? _strafe : 0f;
+            float scale = _self.IsBlocking ? 0.5f : 1f;
+            _motor.SetMoveInput(new Vector2(strafe, forward) * scale, sprint);
+        }
+
+        // ------------------------------------------------------------------ offense
+
+        private void Attack()
+        {
+            // A feinted windup turns into a brief block, then the real attack follows quickly.
+            if (_self.CurrentPhase == MeleeCombatant.Phase.Windup && Time.time >= _feintAt)
+            {
+                _feintAt = float.PositiveInfinity;
+                if (_self.TryStartBlock())
+                {
+                    _feinting = true;
+                    _lowerBlockAt = Time.time + 0.12f;
+                    _nextAttackAt = Time.time + 0.2f;
+                }
+            }
+
+            if (_feinting && Time.time >= _lowerBlockAt)
+            {
+                LowerBlock();
+            }
+
+            if (!_self.CanAttack || _defending || _feinting)
+            {
+                return;
+            }
+
+            bool inReach = Distance <= _self.ApproximateReach + 0.05f;
+            if (!inReach)
+            {
+                return;
+            }
+
+            bool opening = _self.CanRiposte || opponent.CurrentPhase == MeleeCombatant.Phase.Recovery || opponent.IsStunned;
+            bool punish = false;
+            if (opening && !_punishDecided)
+            {
+                _punishDecided = true;
+                punish = Roll() < profile.punishChance;
+            }
+
+            if (!punish && Time.time < _nextAttackAt)
+            {
+                return;
+            }
+
+            SwingDirection direction = PickDirection();
+            if (_self.TryStartAttack(direction))
+            {
+                AttacksStarted++;
+                _lastDirection = direction;
+                _nextAttackAt = Time.time + Range(profile.attackInterval);
+                _feintAt = !punish && Roll() < profile.feintChance
+                    ? Time.time + _self.CurrentWindupTime * Mathf.Lerp(0.35f, 0.6f, Roll())
+                    : float.PositiveInfinity;
+            }
+        }
+
+        private SwingDirection PickDirection()
+        {
+            float total = 0f;
+            for (int i = 0; i < Directions.Length; i++)
+            {
+                total += Weight(i);
+            }
+
+            float pick = Roll() * total;
+            for (int i = 0; i < Directions.Length; i++)
+            {
+                pick -= Weight(i);
+                if (pick <= 0f)
+                {
+                    return Directions[i];
+                }
+            }
+
+            return SwingDirection.Left;
+        }
+
+        private float Weight(int i)
+        {
+            SwingDirection d = Directions[i];
+            float w = DirectionWeights[i];
+            if (d == _lastDirection)
+            {
+                w *= 0.35f; // vary the rhythm
+            }
+
+            if (_lastBlockedDirection.HasValue && d == _lastBlockedDirection.Value)
+            {
+                w *= 0.2f; // that one was just read
+            }
+
+            return w;
+        }
+
+        private float Roll() => (float)_rng.NextDouble();
+
+        private float Range(Vector2 range) => Mathf.Lerp(range.x, range.y, Roll());
+    }
+}
