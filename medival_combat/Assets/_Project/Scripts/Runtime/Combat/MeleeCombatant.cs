@@ -128,6 +128,14 @@ namespace MedievalCombat.Combat
         public float ParryStun => parryStun;
         /// <summary>Seconds the current windup takes (shorter on a riposte).</summary>
         public float CurrentWindupTime => _windupTime;
+        /// <summary>Seconds spent in the current phase.</summary>
+        public float PhaseElapsed => _phaseTime;
+        /// <summary>Seconds until the current windup releases (0 when not winding up). What an opponent reads to time a parry.</summary>
+        public float WindupRemaining => CurrentPhase == Phase.Windup ? Mathf.Max(0f, _windupTime - _phaseTime) : 0f;
+        /// <summary>The block cooldown has passed.</summary>
+        public bool BlockReady => Time.time >= _blockReadyTime;
+        /// <summary>Rough horizontal reach of a swing from the feet (metres), for brains judging distance.</summary>
+        public float ApproximateReach => weapon != null ? weapon.Reach + weapon.BladeEnd + 0.3f : 1.5f;
 
         private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended;
 

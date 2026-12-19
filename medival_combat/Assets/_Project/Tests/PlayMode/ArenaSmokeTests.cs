@@ -31,10 +31,10 @@ namespace MedievalCombat.Tests
             var player = Object.FindAnyObjectByType<PlayerCombatInput>();
             Assert.That(player, Is.Not.Null);
             Assert.That(player.GetComponent<Health>().IsDead, Is.False);
-            Assert.That(Object.FindObjectsByType<TrainingDummy>().Length, Is.EqualTo(5),
-                "three straw dummies, the sparring mannequin and the training mannequin");
+            Assert.That(Object.FindObjectsByType<TrainingDummy>().Length, Is.EqualTo(6),
+                "three straw dummies, the sparring and training mannequins and the duellist");
             Mannequin[] mannequins = Object.FindObjectsByType<Mannequin>();
-            Assert.That(mannequins.Length, Is.EqualTo(3), "the two mannequins and the player's own body");
+            Assert.That(mannequins.Length, Is.EqualTo(4), "three mannequin NPCs and the player's own body");
             foreach (Mannequin mannequin in mannequins)
             {
                 Assert.That(mannequin.BoneCount, Is.EqualTo(11));
@@ -43,6 +43,7 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(player.GetComponent<HitReactions>(), Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<MedievalCombat.AI.DuelistBrain>(), Is.Not.Null);
             Assert.That(Object.FindAnyObjectByType<SparringPartner>(), Is.Not.Null);
             var effects = Object.FindAnyObjectByType<ImpactEffects>();
             Assert.That(effects, Is.Not.Null);

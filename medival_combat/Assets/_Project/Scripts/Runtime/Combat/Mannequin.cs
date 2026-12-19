@@ -7,8 +7,9 @@ namespace MedievalCombat.Combat
     /// <summary>
     /// A jointed primitive body (11 bones, each a Rigidbody with a CharacterJoint to its parent).
     ///
-    /// Standing, every bone is kinematic and posed here: the authored stand pose, a lean away
-    /// from the last blow, and the right arm reaching for the weapon grip (two-bone IK).
+    /// Standing, every bone is kinematic and posed here: the authored stand pose, a walk cycle
+    /// driven by how fast the root moves, a lean away from the last blow, and the right arm
+    /// reaching for the weapon grip (two-bone IK).
     /// Knocked down or killed, the bones go dynamic (ragdoll) with the upper body thrown along the
     /// push, so the body topples the way it was hit. Getting up blends every bone from where it
     /// lies back to the stand pose, with the root moved to where the pelvis landed.
@@ -35,6 +36,14 @@ namespace MedievalCombat.Combat
         [Tooltip("Where the elbow points while reaching for the grip (root space, from the shoulder).")]
         [SerializeField] private Vector3 elbowHint = new Vector3(0.6f, -0.6f, -0.4f);
 
+        [Header("Walk cycle")]
+        [Tooltip("Ground covered by one full cycle (two steps), metres.")]
+        [SerializeField, Min(0.2f)] private float strideLength = 1.3f;
+        [SerializeField, Range(0f, 60f)] private float legSwingDegrees = 28f;
+        [SerializeField, Range(0f, 90f)] private float kneeBendDegrees = 40f;
+        [Tooltip("Speed (m/s) at which the swing reaches its full size.")]
+        [SerializeField, Min(0.1f)] private float fullSwingSpeed = 3f;
+
         private Rigidbody[] _bones;
         private Pose[] _stand;
         private Pose[] _getUpFrom;
@@ -47,6 +56,10 @@ namespace MedievalCombat.Combat
         private float _leanDegrees;
         private float _leanStart = float.NegativeInfinity;
         private float _leanSeconds = 1f;
+
+        private Vector3 _lastRootPosition;
+        private Vector3 _gaitVelocity;
+        private float _gaitPhase;
 
         private float _getUpStart;
         private float _getUpSeconds;
@@ -125,6 +138,7 @@ namespace MedievalCombat.Combat
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
             _forearmLength = Vector3.Distance(forearmRight.transform.position, handRight.position);
             SetKinematic(true);
+            _lastRootPosition = transform.position;
 
             // The player's own capsule must neither be pushed by its bones nor push the ragdoll.
             if (TryGetComponent(out CharacterController controller))
@@ -287,6 +301,8 @@ namespace MedievalCombat.Combat
                 _bones[i].transform.SetLocalPositionAndRotation(_stand[i].position, _stand[i].rotation);
             }
 
+            Walk(Time.deltaTime);
+
             float lean = CurrentLeanDegrees;
             if (lean > 0.01f)
             {
@@ -298,6 +314,51 @@ namespace MedievalCombat.Combat
             }
 
             ReachForGrip();
+        }
+
+        /// <summary>Normalised walk cycle (0..1 amount) for how fast the root moved since last frame.</summary>
+        public float GaitAmount => Mathf.Clamp01(_gaitVelocity.magnitude / fullSwingSpeed);
+
+        /// <summary>
+        /// Swings the legs (and the free left arm) about the axis across the direction of travel,
+        /// so walking forwards, backwards and sideways all step; knees bend on the forward swing.
+        /// </summary>
+        private void Walk(float dt)
+        {
+            Vector3 moved = transform.position - _lastRootPosition;
+            _lastRootPosition = transform.position;
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            moved.y = 0f;
+            Vector3 velocity = moved / dt;
+            if (velocity.sqrMagnitude > 100f)
+            {
+                velocity = Vector3.zero; // a teleport, not a step
+            }
+
+            _gaitVelocity = Vector3.Lerp(_gaitVelocity, transform.InverseTransformDirection(velocity), 1f - Mathf.Exp(-12f * dt));
+            float speed = _gaitVelocity.magnitude;
+            float amount = Mathf.Clamp01(speed / fullSwingSpeed);
+            if (amount < 0.02f)
+            {
+                return;
+            }
+
+            _gaitPhase = Mathf.Repeat(_gaitPhase + speed / strideLength * Mathf.PI * 2f * dt, Mathf.PI * 2f);
+            Vector3 axis = Vector3.Cross(Vector3.up, _gaitVelocity / speed);
+            float swing = Mathf.Sin(_gaitPhase) * legSwingDegrees * amount;
+            float kneeLeft = Mathf.Max(0f, Mathf.Cos(_gaitPhase)) * kneeBendDegrees * amount;
+            float kneeRight = Mathf.Max(0f, -Mathf.Cos(_gaitPhase)) * kneeBendDegrees * amount;
+
+            // Negative rotation about the travel-cross axis swings a leg towards the travel direction.
+            thighLeft.transform.localRotation = Quaternion.AngleAxis(-swing, axis) * _stand[7].rotation;
+            thighRight.transform.localRotation = Quaternion.AngleAxis(swing, axis) * _stand[9].rotation;
+            shinLeft.transform.localRotation = Quaternion.AngleAxis(kneeLeft, Vector3.right) * _stand[8].rotation;
+            shinRight.transform.localRotation = Quaternion.AngleAxis(kneeRight, Vector3.right) * _stand[10].rotation;
+            upperArmLeft.transform.localRotation = Quaternion.AngleAxis(swing * 0.6f, axis) * _stand[3].rotation;
         }
 
         /// <summary>Rises fast (first fifth), then eases back over the rest.</summary>
