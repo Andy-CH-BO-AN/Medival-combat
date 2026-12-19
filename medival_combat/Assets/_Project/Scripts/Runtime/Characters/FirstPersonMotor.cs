@@ -1,0 +1,169 @@
+using UnityEngine;
+
+namespace MedievalCombat.Characters
+{
+    /// <summary>
+    /// Moves a character with a CharacterController and turns its view.
+    /// It knows nothing about devices: the player's input reader and, later, the NPC brain
+    /// drive it through the same three calls (SetMoveInput, AddLook, RequestJump).
+    /// Yaw turns the whole body; pitch only turns the camera anchor at the eyes.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class FirstPersonMotor : MonoBehaviour
+    {
+        [Header("View")]
+        [SerializeField] private Transform cameraAnchor;
+        [SerializeField, Range(-89f, 0f)] private float minPitch = -85f;
+        [SerializeField, Range(0f, 89f)] private float maxPitch = 85f;
+
+        [Header("Ground movement (m/s, m/s²)")]
+        [SerializeField, Min(0f)] private float walkSpeed = 4f;
+        [SerializeField, Min(0f)] private float sprintSpeed = 6.5f;
+        [SerializeField, Min(0f)] private float backpedalMultiplier = 0.7f;
+        [SerializeField, Min(0f)] private float groundAcceleration = 40f;
+        [SerializeField, Min(0f)] private float airAcceleration = 8f;
+
+        [Header("Jump")]
+        [SerializeField, Min(0f)] private float jumpHeight = 1.1f;
+        [SerializeField] private float gravity = -20f;
+        [SerializeField, Min(0f)] private float coyoteTime = 0.1f;
+        [SerializeField, Min(0f)] private float jumpBufferTime = 0.12f;
+
+        private const float GroundedStickVelocity = -2f;
+        private const float SprintForwardThreshold = 0.1f;
+
+        private CharacterController _controller;
+        private Vector2 _moveInput;
+        private bool _sprintHeld;
+        private float _pitch;
+        private Vector3 _planarVelocity;
+        private float _verticalVelocity;
+        private float _timeSinceGrounded = float.PositiveInfinity;
+        private float _timeSinceJumpRequested = float.PositiveInfinity;
+
+        public Transform CameraAnchor => cameraAnchor;
+        public float Pitch => _pitch;
+        public float Yaw => transform.eulerAngles.y;
+        public bool IsGrounded => _controller != null && _controller.isGrounded;
+        public bool IsSprinting { get; private set; }
+        public Vector3 Velocity => _planarVelocity + Vector3.up * _verticalVelocity;
+        public float WalkSpeed => walkSpeed;
+        public float SprintSpeed => sprintSpeed;
+        public float MinPitch => minPitch;
+        public float MaxPitch => maxPitch;
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+            if (cameraAnchor != null)
+            {
+                _pitch = NormalizeAngle(cameraAnchor.localEulerAngles.x);
+            }
+        }
+
+        /// <summary>Local move direction: x = strafe, y = forward. Magnitude is clamped to 1.</summary>
+        public void SetMoveInput(Vector2 move, bool sprint)
+        {
+            _moveInput = Vector2.ClampMagnitude(move, 1f);
+            _sprintHeld = sprint;
+        }
+
+        /// <summary>Turns the view by (yaw, pitch) degrees. Positive pitch looks up.</summary>
+        public void AddLook(Vector2 deltaDegrees)
+        {
+            transform.Rotate(0f, deltaDegrees.x, 0f, Space.Self);
+            _pitch = Mathf.Clamp(_pitch - deltaDegrees.y, minPitch, maxPitch);
+            ApplyPitch();
+        }
+
+        /// <summary>Buffered: a press shortly before landing still jumps.</summary>
+        public void RequestJump() => _timeSinceJumpRequested = 0f;
+
+        /// <summary>Moves without carrying velocity, e.g. on spawn or respawn.</summary>
+        public void Teleport(Vector3 position, float yawDegrees)
+        {
+            _controller.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yawDegrees, 0f));
+            _controller.enabled = true;
+            _planarVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+        }
+
+        private void Update() => Simulate(Time.deltaTime);
+
+        private void Simulate(float dt)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            bool grounded = _controller.isGrounded;
+            _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + dt;
+            _timeSinceJumpRequested += dt;
+
+            UpdatePlanarVelocity(grounded, dt);
+            UpdateVerticalVelocity(grounded, dt);
+
+            _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt);
+        }
+
+        private void UpdatePlanarVelocity(bool grounded, float dt)
+        {
+            bool movingForward = _moveInput.y > SprintForwardThreshold;
+            IsSprinting = _sprintHeld && movingForward && grounded;
+
+            float speed = IsSprinting ? sprintSpeed : walkSpeed;
+            if (_moveInput.y < 0f)
+            {
+                speed *= Mathf.Lerp(1f, backpedalMultiplier, -_moveInput.y);
+            }
+
+            Vector3 wishDirection = transform.right * _moveInput.x + transform.forward * _moveInput.y;
+            Vector3 target = wishDirection * speed;
+            float acceleration = grounded ? groundAcceleration : airAcceleration;
+            _planarVelocity = Vector3.MoveTowards(_planarVelocity, target, acceleration * dt);
+        }
+
+        private void UpdateVerticalVelocity(bool grounded, float dt)
+        {
+            if (grounded && _verticalVelocity < 0f)
+            {
+                _verticalVelocity = GroundedStickVelocity;
+            }
+
+            bool canJump = _timeSinceGrounded <= coyoteTime;
+            bool wantsJump = _timeSinceJumpRequested <= jumpBufferTime;
+            if (canJump && wantsJump)
+            {
+                _verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
+                _timeSinceJumpRequested = float.PositiveInfinity;
+                _timeSinceGrounded = float.PositiveInfinity;
+            }
+
+            _verticalVelocity += gravity * dt;
+
+            // Hitting a ceiling stops the upward motion instead of sliding along it.
+            if ((_controller.collisionFlags & CollisionFlags.Above) != 0 && _verticalVelocity > 0f)
+            {
+                _verticalVelocity = 0f;
+            }
+        }
+
+        private void ApplyPitch()
+        {
+            if (cameraAnchor != null)
+            {
+                cameraAnchor.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+        }
+
+        private static float NormalizeAngle(float degrees) => Mathf.Repeat(degrees + 180f, 360f) - 180f;
+
+        private void OnValidate()
+        {
+            sprintSpeed = Mathf.Max(sprintSpeed, walkSpeed);
+            gravity = Mathf.Min(gravity, -0.01f);
+        }
+    }
+}
