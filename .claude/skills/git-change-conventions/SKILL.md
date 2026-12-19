@@ -19,7 +19,18 @@ Use this skill whenever the task includes:
 2. **Merge only when the user says so.** Do not merge, enable auto-merge, or
    delete branches unasked. After a merge: switch to `main`, `git pull --ff-only`,
    `git fetch --prune`.
-3. **One topic per PR.** Unrelated work (a docs change found while doing a
+3. **Signed commits only.** The `main` ruleset ("push to main") requires
+   signed commits, blocks force pushes and deletion, and requires a PR. This
+   repo signs with SSH (`gpg.format=ssh`, `user.signingkey=~/.ssh/id_ed25519.pub`,
+   `commit.gpgsign=true` in the repo-local git config). Before opening or
+   merging a PR, check GitHub sees every commit as verified:
+   `gh api repos/Andy-CH-BO-AN/Medival-combat/commits/<sha> -q .commit.verification`.
+   If signing fails because the key is locked, ask the user to run
+   `ssh-add --apple-use-keychain ~/.ssh/id_ed25519`; never enter the passphrase.
+   Unsigned commits on a feature branch can be re-signed with
+   `git rebase --force-rebase --gpg-sign origin/main` and
+   `git push --force-with-lease` (feature branches only, never `main`).
+4. **One topic per PR.** Unrelated work (a docs change found while doing a
    milestone, editor-generated noise) goes in its own branch/PR or stays unstaged.
 
 ## PR title format
