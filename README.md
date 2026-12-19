@@ -16,6 +16,16 @@
 - Unity 專案位於 [`medival_combat/`](medival_combat)：用 Unity Hub「Add project from disk」開這個資料夾
 - Git LFS：clone 後執行 `git lfs install`，模型、貼圖、音效走 LFS（見 `.gitattributes`）
 
+### 建 Mac 版
+
+先關掉 Unity 編輯器，然後在 repo 根目錄執行：
+
+```bash
+scripts/build-macos.sh --smoke
+```
+
+產出 `medival_combat/Builds/macOS/MedievalCombat.app`（不進 git），用 Finder 雙擊開啟。因為沒有簽章，第一次開可能要按右鍵 > 打開。`--smoke` 會在無畫面模式跑 8 秒，log 有錯誤或例外就判定失敗；不加就只建置。建置 log 在 `medival_combat/Logs/build-macos.log`。
+
 ## 怎麼玩（目前進度：M2b）
 
 開 `Assets/_Project/Scenes/M0_Arena.unity` 按 Play（或 Play Maximized）。場景可以用選單 **Medieval Combat > Build M0 Arena** 重新產生。
