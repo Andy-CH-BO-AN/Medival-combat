@@ -1,0 +1,99 @@
+using System.Collections;
+using System.Linq;
+using MedievalCombat.Arena;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>The generated Roman colosseum: plan numbers, statues, fire, and that it holds the duel in.</summary>
+    public class ColosseumTests
+    {
+        private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
+
+        [Test]
+        public void Layout_MatchesTheReferenceSection()
+        {
+            Assert.That(ColosseumLayout.GalleryY, Is.EqualTo(2.6f + 34 * 0.45f).Within(1e-3f), "34 rows of 0.45 m over the podium");
+            Assert.That(ColosseumLayout.OuterD, Is.EqualTo(38f).Within(1e-3f));
+            Assert.That(ColosseumLayout.ParapetTopY, Is.EqualTo(19f).Within(1e-3f));
+            float previous = 0f;
+            for (float d = 0f; d < ColosseumLayout.GalleryEndD; d += 0.4f)
+            {
+                float h = ColosseumLayout.StandHeight(d);
+                Assert.That(h, Is.GreaterThanOrEqualTo(previous), $"stands climb outward (d = {d})");
+                previous = h;
+            }
+
+            Vector3 p = ColosseumLayout.Point(Mathf.PI * 0.5f, 2f);
+            Assert.That(p.z, Is.EqualTo(22f).Within(1e-3f), "d is measured along the normal");
+            float[] even = ColosseumLayout.ArcParameters(0f, 64, 0f);
+            float first = Vector3.Distance(ColosseumLayout.Point(even[0], 0f), ColosseumLayout.Point(even[1], 0f));
+            float second = Vector3.Distance(ColosseumLayout.Point(even[1], 0f), ColosseumLayout.Point(even[2], 0f));
+            Assert.That(first, Is.EqualTo(second).Within(0.02f), "equal arc steps");
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_ColosseumHasMarbleStatuesFireAndHoldsTheFightIn()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            Assert.That(colosseum, Is.Not.Null);
+
+            Assert.That(colosseum.Statues.Count, Is.EqualTo(4), "two by the Imperial box, two at the main gate");
+            foreach (Transform statue in colosseum.Statues)
+            {
+                Mesh mesh = statue.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(mesh, Is.Not.Null);
+                Assert.That(mesh.vertexCount, Is.GreaterThan(1000), "the reference figures, not a placeholder");
+                Assert.That(statue.GetComponent<MeshRenderer>().sharedMaterial.name, Is.EqualTo("M_Marble"));
+                Assert.That(statue.GetComponent<MeshRenderer>().bounds.size.y, Is.GreaterThan(2.2f), "heroic size");
+            }
+
+            Assert.That(colosseum.BrazierLights.Count, Is.EqualTo(6));
+            Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Length, Is.EqualTo(10), "eight braziers and two gate bowls");
+            Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
+
+            // Sand underfoot, a wall all round.
+            Assert.That(Physics.Raycast(new Vector3(3f, 5f, 2f), Vector3.down, out RaycastHit floor, 10f), Is.True);
+            Assert.That(floor.point.y, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(Surface.Of(floor.collider), Is.EqualTo(SurfaceKind.Dirt));
+            for (int i = 0; i < 24; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 24f;
+                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                // Nearest colosseum surface along the ray (the fighters stand in the way along Z).
+                float nearest = Physics.RaycastAll(new Vector3(0f, 1.2f, 0f), direction, 40f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(h => h.collider.transform.IsChildOf(colosseum.transform))
+                    .Select(h => h.distance).DefaultIfEmpty(float.PositiveInfinity).Min();
+                Assert.That(nearest, Is.LessThan(ColosseumLayout.ArenaA + 0.5f), $"wall at {i * 15}°");
+                Assert.That(nearest, Is.GreaterThan(ColosseumLayout.ArenaB - 0.5f), $"wall at {i * 15}°");
+            }
+
+            // Rebuilding replaces, never stacks.
+            colosseum.Rebuild();
+            yield return null;
+            Assert.That(colosseum.transform.childCount, Is.EqualTo(1));
+            Assert.That(colosseum.Statues.Count, Is.EqualTo(4));
+        }
+
+        [UnityTearDown]
+        public IEnumerator UnloadScene()
+        {
+            Scene scene = SceneManager.GetSceneByPath(DuelPath);
+            if (scene.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(scene);
+            }
+        }
+    }
+}

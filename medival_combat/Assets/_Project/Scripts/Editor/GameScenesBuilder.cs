@@ -63,7 +63,7 @@ namespace MedievalCombat.EditorTools
         public static void BuildDuelScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            Camera mainCamera = SetUpSunAndCamera(new Vector3(42f, -30f, 0f));
+            Camera mainCamera = SetUpSunAndCamera();
 
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
@@ -90,7 +90,7 @@ namespace MedievalCombat.EditorTools
         public static void BuildMainMenuScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            Camera mainCamera = SetUpSunAndCamera(new Vector3(28f, -60f, 0f));
+            Camera mainCamera = SetUpSunAndCamera();
             Object.DestroyImmediate(mainCamera.GetComponent<CinemachineBrain>());
 
             var app = new GameObject("App");
@@ -112,8 +112,8 @@ namespace MedievalCombat.EditorTools
             // The camera rides a rig turning around the pair.
             var rig = new GameObject("MenuCameraRig").transform;
             mainCamera.transform.SetParent(rig, false);
-            mainCamera.transform.localPosition = new Vector3(0f, 2.4f, -6.5f);
-            mainCamera.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+            mainCamera.transform.localPosition = new Vector3(0f, 2.2f, -7.5f);
+            mainCamera.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
             mainCamera.fieldOfView = 55f;
             var serialized = new SerializedObject(menu);
             serialized.FindProperty("orbit").objectReferenceValue = rig;
@@ -124,14 +124,11 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- shared
 
-        private static Camera SetUpSunAndCamera(Vector3 sunEuler)
+        private static Camera SetUpSunAndCamera()
         {
             var sun = Object.FindAnyObjectByType<Light>();
             sun.name = "Sun";
-            sun.transform.rotation = Quaternion.Euler(sunEuler);
-            sun.color = new Color(1f, 0.89f, 0.72f);
-            sun.intensity = 1.6f;
-            sun.shadows = LightShadows.Soft;
+            ColosseumBuilder.ApplyAtmosphere(sun);
 
             Camera camera = Camera.main;
             camera.nearClipPlane = 0.05f;
