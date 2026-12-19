@@ -617,7 +617,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 79d341d703486485c8b142cf9bda9eed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Characters.PlayerInputReader
-  mouseSensitivity: 0.08
+  mouseSensitivity: 0.15
+  mouseSensitivityStep: 0.02
   stickLookSpeed: 180
   invertY: 0
   manageCursor: 1

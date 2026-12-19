@@ -1,3 +1,4 @@
+using MedievalCombat.App;
 using MedievalCombat.Characters;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -156,6 +157,7 @@ namespace MedievalCombat.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
             ConfigureSunAndCamera(out Camera mainCamera);
+            new GameObject("App").AddComponent<DisplayHotkeys>();
 
             Transform environment = new GameObject("Environment").transform;
             BuildGround(environment, palette);

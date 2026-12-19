@@ -13,19 +13,38 @@ namespace MedievalCombat.Characters
     [RequireComponent(typeof(FirstPersonMotor))]
     public sealed class PlayerInputReader : MonoBehaviour
     {
-        [Tooltip("Degrees of view rotation per pixel of mouse movement.")]
-        [SerializeField, Min(0f)] private float mouseSensitivity = 0.08f;
+        [Tooltip("Degrees of view rotation per pixel of mouse movement. In play: - and = change it, and it is remembered.")]
+        [SerializeField, Range(MinMouseSensitivity, MaxMouseSensitivity)] private float mouseSensitivity = 0.15f;
+        [SerializeField, Min(0.001f)] private float mouseSensitivityStep = 0.02f;
         [Tooltip("Degrees per second at full stick deflection.")]
         [SerializeField, Min(0f)] private float stickLookSpeed = 180f;
         [SerializeField] private bool invertY;
         [Tooltip("Lock and hide the cursor while playing; Esc releases it, a click takes it back.")]
         [SerializeField] private bool manageCursor = true;
 
+        private const float MinMouseSensitivity = 0.02f;
+        private const float MaxMouseSensitivity = 1f;
+        private const string MouseSensitivityPrefsKey = "settings.look.mouseSensitivity";
+        private const float ReadoutSeconds = 1.5f;
+
         private FirstPersonMotor _motor;
+        private float _showReadoutUntil = float.NegativeInfinity;
         private InputAction _move;
         private InputAction _look;
         private InputAction _jump;
         private InputAction _sprint;
+
+        /// <summary>Degrees per pixel of mouse movement; clamped and saved to PlayerPrefs.</summary>
+        public float MouseSensitivity
+        {
+            get => mouseSensitivity;
+            set
+            {
+                mouseSensitivity = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+                PlayerPrefs.SetFloat(MouseSensitivityPrefsKey, mouseSensitivity);
+                PlayerPrefs.Save();
+            }
+        }
 
         public bool ManageCursor
         {
@@ -36,6 +55,11 @@ namespace MedievalCombat.Characters
         private void Awake()
         {
             _motor = GetComponent<FirstPersonMotor>();
+            if (PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
+            {
+                mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(MouseSensitivityPrefsKey),
+                    MinMouseSensitivity, MaxMouseSensitivity);
+            }
             if (_move == null && InputSystem.actions != null)
             {
                 Bind(InputSystem.actions);
@@ -77,6 +101,7 @@ namespace MedievalCombat.Characters
             }
 
             UpdateCursor();
+            UpdateSensitivityKeys();
 
             _motor.SetMoveInput(_move.ReadValue<Vector2>(), _sprint.IsPressed());
 
@@ -104,6 +129,43 @@ namespace MedievalCombat.Characters
             }
 
             return degrees;
+        }
+
+        private void UpdateSensitivityKeys()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+            {
+                return;
+            }
+
+            int direction = 0;
+            if (keyboard.equalsKey.wasPressedThisFrame || keyboard.numpadPlusKey.wasPressedThisFrame)
+            {
+                direction = 1;
+            }
+            else if (keyboard.minusKey.wasPressedThisFrame || keyboard.numpadMinusKey.wasPressedThisFrame)
+            {
+                direction = -1;
+            }
+
+            if (direction != 0)
+            {
+                MouseSensitivity = mouseSensitivity + direction * mouseSensitivityStep;
+                _showReadoutUntil = Time.unscaledTime + ReadoutSeconds;
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (Time.unscaledTime > _showReadoutUntil)
+            {
+                return;
+            }
+
+            const float width = 320f;
+            var rect = new Rect((Screen.width - width) * 0.5f, Screen.height * 0.12f, width, 28f);
+            GUI.Box(rect, $"Mouse sensitivity {mouseSensitivity:0.00}   ( -  / = )");
         }
 
         private void UpdateCursor()
