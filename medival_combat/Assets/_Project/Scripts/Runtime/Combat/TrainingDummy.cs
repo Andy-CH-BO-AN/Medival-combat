@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// Practice target: flashes and shows the damage on every hit, topples over in the direction
+    /// of the killing blow, and stands back up after a delay.
+    /// </summary>
+    [RequireComponent(typeof(Health), typeof(Rigidbody))]
+    public sealed class TrainingDummy : MonoBehaviour
+    {
+        [SerializeField, Min(0f)] private float respawnDelay = 3f;
+        [SerializeField, Min(0f)] private float toppleImpulse = 60f;
+        [SerializeField] private Color flashColor = new Color(1f, 0.25f, 0.2f);
+        [SerializeField, Min(0f)] private float flashSeconds = 0.12f;
+        [SerializeField, Min(0f)] private float popupSeconds = 1.2f;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+        private struct Popup
+        {
+            public Vector3 Position;
+            public string Text;
+            public Color Color;
+            public float Born;
+        }
+
+        private readonly List<Popup> _popups = new List<Popup>();
+        private Health _health;
+        private Rigidbody _body;
+        private Renderer[] _renderers;
+        private MaterialPropertyBlock _flashBlock;
+        private Vector3 _homePosition;
+        private Quaternion _homeRotation;
+        private float _flashUntil = float.NegativeInfinity;
+        private float _reviveAt = float.PositiveInfinity;
+        private GUIStyle _popupStyle;
+
+        public float RespawnDelay
+        {
+            get => respawnDelay;
+            set => respawnDelay = Mathf.Max(0f, value);
+        }
+
+        public bool IsToppled => !_body.isKinematic;
+
+        private void Awake()
+        {
+            _health = GetComponent<Health>();
+            _body = GetComponent<Rigidbody>();
+            _body.isKinematic = true;
+            _renderers = GetComponentsInChildren<Renderer>();
+            _flashBlock = new MaterialPropertyBlock();
+            _flashBlock.SetColor(BaseColorId, flashColor);
+            _homePosition = transform.position;
+            _homeRotation = transform.rotation;
+        }
+
+        private void OnEnable()
+        {
+            _health.Damaged += OnDamaged;
+            _health.Died += OnDied;
+        }
+
+        private void OnDisable()
+        {
+            _health.Damaged -= OnDamaged;
+            _health.Died -= OnDied;
+        }
+
+        private void Update()
+        {
+            if (Time.time >= _flashUntil && _flashUntil > float.NegativeInfinity)
+            {
+                SetFlash(false);
+                _flashUntil = float.NegativeInfinity;
+            }
+
+            if (Time.time >= _reviveAt)
+            {
+                StandUp();
+            }
+
+            _popups.RemoveAll(p => Time.time - p.Born > popupSeconds);
+        }
+
+        private void OnDamaged(Health health, HitInfo hit)
+        {
+            SetFlash(true);
+            _flashUntil = Time.time + flashSeconds;
+
+            string text = hit.Lethal ? $"{hit.Zone.ToString().ToUpperInvariant()}  KILL" : $"{hit.Zone}  -{hit.Damage:0}";
+            Color color = hit.Lethal ? new Color(1f, 0.2f, 0.15f) : hit.Zone == BodyZone.Torso ? Color.white : new Color(1f, 0.85f, 0.4f);
+            _popups.Add(new Popup { Position = hit.Point, Text = text, Color = color, Born = Time.time });
+        }
+
+        private void OnDied(Health health, HitInfo hit)
+        {
+            _body.isKinematic = false;
+            // Fall the way the blade travelled; a straight-down cut knocks it away from the attacker.
+            Vector3 push = Vector3.ProjectOnPlane(hit.Direction, Vector3.up);
+            if (push.sqrMagnitude < 0.04f && hit.Attacker != null)
+            {
+                push = Vector3.ProjectOnPlane(transform.position - hit.Attacker.transform.position, Vector3.up);
+            }
+
+            if (push.sqrMagnitude < 1e-4f)
+            {
+                push = -transform.forward;
+            }
+
+            _body.AddForceAtPosition(push.normalized * toppleImpulse, hit.Point, ForceMode.Impulse);
+            _reviveAt = Time.time + respawnDelay;
+        }
+
+        private void StandUp()
+        {
+            _reviveAt = float.PositiveInfinity;
+            _body.linearVelocity = Vector3.zero;
+            _body.angularVelocity = Vector3.zero;
+            _body.isKinematic = true;
+            _body.position = _homePosition;
+            _body.rotation = _homeRotation;
+            transform.SetPositionAndRotation(_homePosition, _homeRotation);
+            _health.Revive();
+        }
+
+        private void SetFlash(bool on)
+        {
+            foreach (Renderer r in _renderers)
+            {
+                r.SetPropertyBlock(on ? _flashBlock : null);
+            }
+        }
+
+        private void OnGUI()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || _popups.Count == 0)
+            {
+                return;
+            }
+
+            _popupStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            foreach (Popup popup in _popups)
+            {
+                float age = (Time.time - popup.Born) / popupSeconds;
+                Vector3 screen = cam.WorldToScreenPoint(popup.Position + Vector3.up * (0.15f + age * 0.4f));
+                if (screen.z <= 0f)
+                {
+                    continue;
+                }
+
+                Color color = popup.Color;
+                color.a = 1f - age;
+                _popupStyle.normal.textColor = color;
+                GUI.Label(new Rect(screen.x - 120f, Screen.height - screen.y - 15f, 240f, 30f), popup.Text, _popupStyle);
+            }
+        }
+    }
+}

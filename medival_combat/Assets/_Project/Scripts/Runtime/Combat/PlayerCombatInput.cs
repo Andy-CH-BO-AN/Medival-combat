@@ -1,0 +1,124 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// Turns the Attack button into a directional swing. The direction is the way the mouse
+    /// (or right stick) moved during the last short window before the click, snapped to 8
+    /// directions: flick down for an overhead, right-to-left for a forehand, and so on.
+    /// With no recent movement the last direction is reused.
+    /// </summary>
+    [DefaultExecutionOrder(-90)]
+    [RequireComponent(typeof(MeleeAttacker))]
+    public sealed class PlayerCombatInput : MonoBehaviour
+    {
+        [Tooltip("How far back (s) mouse movement counts towards the swing direction.")]
+        [SerializeField, Range(0.03f, 0.5f)] private float directionWindow = 0.12f;
+        [Tooltip("Mouse movement (pixels) needed inside the window to pick a new direction.")]
+        [SerializeField, Min(0f)] private float minMousePixels = 6f;
+        [Tooltip("Stick deflection needed to pick a direction with a gamepad.")]
+        [SerializeField, Range(0f, 1f)] private float minStickDeflection = 0.5f;
+        [SerializeField] private SwingDirection defaultDirection = SwingDirection.Left;
+        [Tooltip("Ignore clicks while the cursor is free (the click that re-locks it should not attack).")]
+        [SerializeField] private bool requireLockedCursor = true;
+
+        private const int HistorySize = 64;
+
+        private readonly Vector2[] _deltas = new Vector2[HistorySize];
+        private readonly float[] _times = new float[HistorySize];
+        private int _head;
+
+        private MeleeAttacker _attacker;
+        private bool _cursorWasLocked;
+        private InputAction _attack;
+        private InputAction _look;
+
+        public SwingDirection PredictedDirection { get; private set; }
+
+        public bool RequireLockedCursor
+        {
+            get => requireLockedCursor;
+            set => requireLockedCursor = value;
+        }
+
+        private void Awake()
+        {
+            _attacker = GetComponent<MeleeAttacker>();
+            PredictedDirection = defaultDirection;
+            if (_attack == null && InputSystem.actions != null)
+            {
+                Bind(InputSystem.actions);
+            }
+        }
+
+        public void Bind(InputActionAsset actions)
+        {
+            InputActionMap player = actions.FindActionMap("Player", throwIfNotFound: true);
+            _attack = player.FindAction("Attack", throwIfNotFound: true);
+            _look = player.FindAction("Look", throwIfNotFound: true);
+            player.Enable();
+        }
+
+        private void Update()
+        {
+            if (_attack == null)
+            {
+                return;
+            }
+
+            RecordLook();
+            UpdatePredictedDirection();
+
+            // Use last frame's lock state: the click that re-locks the cursor must not also swing.
+            bool cursorOk = !requireLockedCursor || _cursorWasLocked;
+            if (cursorOk && _attack.WasPressedThisFrame())
+            {
+                _attacker.TryStartAttack(PredictedDirection);
+            }
+
+            _cursorWasLocked = Cursor.lockState == CursorLockMode.Locked;
+        }
+
+        private void RecordLook()
+        {
+            Vector2 value = _look.ReadValue<Vector2>();
+            if (_look.activeControl?.device is Gamepad || _look.activeControl?.device is Joystick)
+            {
+                // A stick is a held position: its direction is the intent, not its motion.
+                if (value.magnitude >= minStickDeflection)
+                {
+                    SwingDirections.TryFromScreenDelta(value, 0f, out SwingDirection stickDirection);
+                    PredictedDirection = stickDirection;
+                }
+
+                return;
+            }
+
+            _head = (_head + 1) % HistorySize;
+            _deltas[_head] = value;
+            _times[_head] = Time.unscaledTime;
+        }
+
+        private void UpdatePredictedDirection()
+        {
+            float since = Time.unscaledTime - directionWindow;
+            Vector2 sum = Vector2.zero;
+            for (int i = 0; i < HistorySize; i++)
+            {
+                int index = (_head - i + HistorySize) % HistorySize;
+                if (_times[index] < since)
+                {
+                    break;
+                }
+
+                sum += _deltas[index];
+            }
+
+            if (SwingDirections.TryFromScreenDelta(sum, minMousePixels, out SwingDirection direction))
+            {
+                PredictedDirection = direction;
+            }
+        }
+    }
+}
