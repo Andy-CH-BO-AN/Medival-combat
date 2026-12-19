@@ -12,5 +12,6 @@
 
 ## 開發環境
 
-- Unity 6（Apple Silicon）
+- Unity 6.7 LTS（6000.7.1f1，Apple Silicon），URP
+- Unity 專案位於 [`medival_combat/`](medival_combat)：用 Unity Hub「Add project from disk」開這個資料夾
 - Git LFS：clone 後執行 `git lfs install`，模型、貼圖、音效走 LFS（見 `.gitattributes`）
