@@ -285,7 +285,7 @@ namespace MedievalCombat.UI
         {
             _bigStyle.normal.textColor = Color.white;
             GUI.Label(new Rect(0f, Screen.height * 0.4f, Screen.width, 40f), "你死了", _bigStyle);
-            if (_vitals != null)
+            if (_vitals != null && _vitals.AutoRespawn)
             {
                 GUI.Label(new Rect(0f, Screen.height * 0.4f + 44f, Screen.width, 30f),
                     $"{_vitals.RespawnCountdown:0.0} 秒後重生", _labelStyle);

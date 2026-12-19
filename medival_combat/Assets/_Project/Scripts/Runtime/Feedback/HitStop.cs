@@ -68,7 +68,7 @@ namespace MedievalCombat.Feedback
 
             _active = false;
             _releaseAt = 0f;
-            Time.timeScale = 1f;
+            Time.timeScale = MedievalCombat.App.GamePause.RunningTimeScale; // stay frozen if the game was paused meanwhile
         }
     }
 }

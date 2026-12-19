@@ -401,6 +401,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<CombatHud>();
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = effects;
+            app.AddComponent<PauseMenu>();
 
             Transform environment = new GameObject("Environment").transform;
             BuildGround(environment, palette);
@@ -423,7 +424,7 @@ namespace MedievalCombat.EditorTools
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            GameScenesBuilder.ApplyBuildScenes();
         }
 
         private static void ConfigureSunAndCamera(out Camera mainCamera)

@@ -28,7 +28,12 @@ scripts/build-macos.sh --smoke
 
 ## 怎麼玩（目前進度：M3）
 
-開 `Assets/_Project/Scenes/M0_Arena.unity` 按 Play（或 Play Maximized）。場景可以用選單 **Medieval Combat > Build M0 Arena** 重新產生。
+開 `Assets/_Project/Scenes/MainMenu.unity` 按 Play（或 Play Maximized）。建置版也從主選單開始：
+- **1 vs 1 單挑**：進競技場跟一個 NPC 打到其中一方倒下。先倒數 3 秒，開打後不會重生。分出勝負後出現「勝利／敗北」，可以選再戰或回主選單，按 Esc 也會回主選單。下面的三個按鈕選對手難度（簡單／普通／困難），選擇會被記住。
+- **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。
+- 戰鬥中按 Esc 會暫停，暫停畫面可以選繼續或回主選單。
+
+三個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。
 
 | 操作 | 按鍵 |
 | --- | --- |
@@ -38,7 +43,7 @@ scripts/build-macos.sh --smoke
 | 格擋 | 按住右鍵：擋住準心前方約 60° 內來的攻擊，每擋一下扣耐力，耐力不夠就破防（僵直 1 秒） |
 | Parry | 對方刀快砍到時才按右鍵（0.25 秒內）：不扣耐力，對方僵直，你的下一刀蓄力時間減半 |
 | 佯攻 | 蓄力時按右鍵，把攻擊收回改成格擋（扣一點耐力） |
-| 放開／鎖回滑鼠 | Esc／點一下畫面 |
+| 暫停（放開滑鼠） | Esc |
 | 全螢幕（建置版） | F11 或 Cmd+Enter |
 
 木樁有頭、軀幹、手臂、腿四個部位：打頭一擊必殺，木樁會往刀勢的方向倒下，3 秒後站回來；打其他部位依部位扣血（軀幹 > 腿 > 手臂），刀速越快傷害越高。
