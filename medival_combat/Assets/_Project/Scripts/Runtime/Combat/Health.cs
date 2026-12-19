@@ -1,0 +1,47 @@
+using System;
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>Hit points of one character or target. Hit zones on its children report into it.</summary>
+    public sealed class Health : MonoBehaviour
+    {
+        [SerializeField, Min(1f)] private float maxHealth = 100f;
+
+        public float Max => maxHealth;
+        public float Current { get; private set; }
+        public bool IsDead => Current <= 0f;
+        public bool HasLastHit { get; private set; }
+        public HitInfo LastHit { get; private set; }
+
+        public event Action<Health, HitInfo> Damaged;
+        public event Action<Health, HitInfo> Died;
+        public event Action<Health> Revived;
+
+        private void Awake() => Current = maxHealth;
+
+        public void ApplyHit(in HitInfo hit)
+        {
+            if (IsDead)
+            {
+                return;
+            }
+
+            Current = hit.Lethal ? 0f : Mathf.Max(0f, Current - hit.Damage);
+            LastHit = hit;
+            HasLastHit = true;
+
+            Damaged?.Invoke(this, hit);
+            if (IsDead)
+            {
+                Died?.Invoke(this, hit);
+            }
+        }
+
+        public void Revive()
+        {
+            Current = maxHealth;
+            Revived?.Invoke(this);
+        }
+    }
+}
