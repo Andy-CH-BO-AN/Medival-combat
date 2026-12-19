@@ -40,13 +40,15 @@ namespace MedievalCombat.Characters
         private float _verticalVelocity;
         private float _timeSinceGrounded = float.PositiveInfinity;
         private float _timeSinceJumpRequested = float.PositiveInfinity;
+        private Vector3 _knockback;
+        private float _knockbackDamping;
 
         public Transform CameraAnchor => cameraAnchor;
         public float Pitch => _pitch;
         public float Yaw => transform.eulerAngles.y;
         public bool IsGrounded => _controller != null && _controller.isGrounded;
         public bool IsSprinting { get; private set; }
-        public Vector3 Velocity => _planarVelocity + Vector3.up * _verticalVelocity;
+        public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
         public float WalkSpeed => walkSpeed;
         public float SprintSpeed => sprintSpeed;
         public float MinPitch => minPitch;
@@ -79,6 +81,17 @@ namespace MedievalCombat.Characters
         /// <summary>Buffered: a press shortly before landing still jumps.</summary>
         public void RequestJump() => _timeSinceJumpRequested = 0f;
 
+        /// <summary>
+        /// Shoves the body (being hit): an extra horizontal velocity on top of walking that dies
+        /// away exponentially at <paramref name="damping"/> per second, so the total distance is
+        /// about |velocity| / damping. Walls still stop it.
+        /// </summary>
+        public void AddKnockback(Vector3 velocity, float damping)
+        {
+            _knockback = new Vector3(velocity.x, 0f, velocity.z);
+            _knockbackDamping = Mathf.Max(0.01f, damping);
+        }
+
         /// <summary>Moves without carrying velocity, e.g. on spawn or respawn.</summary>
         public void Teleport(Vector3 position, float yawDegrees)
         {
@@ -87,6 +100,7 @@ namespace MedievalCombat.Characters
             _controller.enabled = true;
             _planarVelocity = Vector3.zero;
             _verticalVelocity = 0f;
+            _knockback = Vector3.zero;
         }
 
         private void Update() => Simulate(Time.deltaTime);
@@ -105,7 +119,15 @@ namespace MedievalCombat.Characters
             UpdatePlanarVelocity(grounded, dt);
             UpdateVerticalVelocity(grounded, dt);
 
-            _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt);
+            Vector3 shove = Vector3.zero;
+            if (_knockback.sqrMagnitude > 1e-6f)
+            {
+                // Exact distance of the decaying velocity over this step.
+                shove = _knockback * ((1f - Mathf.Exp(-_knockbackDamping * dt)) / _knockbackDamping);
+                _knockback *= Mathf.Exp(-_knockbackDamping * dt);
+            }
+
+            _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt + shove);
         }
 
         private void UpdatePlanarVelocity(bool grounded, float dt)

@@ -6,7 +6,7 @@ namespace MedievalCombat.UI
     /// <summary>
     /// Debug HUD (IMGUI): crosshair with the swing direction a click would use, guard state,
     /// health and stamina bars, a call-out for blocks, parries and clashes, the last hit landed,
-    /// a red flash when hurt, and the death screen.
+    /// staggers and knockdowns, a red flash when hurt, and the death screen.
     /// </summary>
     public sealed class CombatHud : MonoBehaviour
     {
@@ -25,6 +25,8 @@ namespace MedievalCombat.UI
         private string _callout;
         private Color _calloutColor;
         private float _calloutTime = float.NegativeInfinity;
+        private int _calloutFrame = -1;
+        private int _calloutPriority;
         private float _hurtTime = float.NegativeInfinity;
 
         private GUIStyle _centerStyle;
@@ -47,6 +49,7 @@ namespace MedievalCombat.UI
 
             _combatant.HitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            HitReactions.AnyReaction += OnReaction;
             if (_health != null)
             {
                 _health.Damaged += OnHurt;
@@ -56,6 +59,7 @@ namespace MedievalCombat.UI
         private void OnDestroy()
         {
             MeleeCombatant.AnyContact -= OnContact;
+            HitReactions.AnyReaction -= OnReaction;
             if (_combatant != null)
             {
                 _combatant.HitLanded -= OnHitLanded;
@@ -108,8 +112,52 @@ namespace MedievalCombat.UI
             }
         }
 
-        private void Callout(string text, Color color)
+        private void OnReaction(HitReaction reaction)
         {
+            bool mine = reaction.Hit.Attacker != null && reaction.Hit.Attacker == _input.gameObject;
+            bool me = reaction.Target.gameObject == _input.gameObject;
+            switch (reaction.Tier)
+            {
+                case HitReactionTier.Knockdown when mine:
+                    Callout("擊倒！", new Color(0.4f, 1f, 0.5f), 2);
+                    break;
+                case HitReactionTier.Knockdown when me:
+                    Callout("被擊倒 — 爬起中", new Color(1f, 0.35f, 0.25f), 2);
+                    break;
+                case HitReactionTier.Stagger when mine:
+                    Callout($"踉蹌 {Arrow(reaction.Direction)}", new Color(1f, 0.85f, 0.4f), 1);
+                    break;
+                case HitReactionTier.Stagger when me:
+                    Callout("踉蹌", new Color(1f, 0.6f, 0.2f), 2);
+                    break;
+            }
+        }
+
+        private static string Arrow(StaggerDirection direction) => direction switch
+        {
+            StaggerDirection.Forward => "↑",
+            StaggerDirection.ForwardRight => "↗",
+            StaggerDirection.Right => "→",
+            StaggerDirection.BackRight => "↘",
+            StaggerDirection.Back => "↓",
+            StaggerDirection.BackLeft => "↙",
+            StaggerDirection.Left => "←",
+            _ => "↖",
+        };
+
+        /// <summary>
+        /// Shows a call-out. Within one frame a lower-priority call-out (e.g. "hurt") does not
+        /// replace a higher one (e.g. "knocked down") raised by the same blow.
+        /// </summary>
+        private void Callout(string text, Color color, int priority = 1)
+        {
+            if (Time.frameCount == _calloutFrame && priority < _calloutPriority)
+            {
+                return;
+            }
+
+            _calloutFrame = Time.frameCount;
+            _calloutPriority = priority;
             _callout = text;
             _calloutColor = color;
             _calloutTime = Time.unscaledTime;

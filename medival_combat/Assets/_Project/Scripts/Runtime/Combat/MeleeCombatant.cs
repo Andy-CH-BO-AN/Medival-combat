@@ -106,6 +106,12 @@ namespace MedievalCombat.Combat
 
         public WeaponDefinition Weapon => weapon;
         public Transform ViewAnchor => viewAnchor;
+        public Transform WeaponRig => weaponRig;
+        /// <summary>
+        /// While true the weapon rig is left alone (e.g. it went down with a ragdoll's hand) and
+        /// the fighter cannot attack or block.
+        /// </summary>
+        public bool WeaponPoseSuspended { get; set; }
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -123,7 +129,7 @@ namespace MedievalCombat.Combat
         /// <summary>Seconds the current windup takes (shorter on a riposte).</summary>
         public float CurrentWindupTime => _windupTime;
 
-        private bool IsReady => weapon != null && viewAnchor != null && !IsDead;
+        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;
@@ -440,7 +446,7 @@ namespace MedievalCombat.Combat
 
         private void ApplyPose(Pose pose)
         {
-            if (weaponRig != null)
+            if (weaponRig != null && !WeaponPoseSuspended)
             {
                 weaponRig.SetLocalPositionAndRotation(pose.position, pose.rotation);
             }

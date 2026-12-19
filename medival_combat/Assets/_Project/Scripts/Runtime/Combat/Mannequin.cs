@@ -1,0 +1,452 @@
+using System;
+using MedievalCombat.Characters;
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// A jointed primitive body (11 bones, each a Rigidbody with a CharacterJoint to its parent).
+    ///
+    /// Standing, every bone is kinematic and posed here: the authored stand pose, a lean away
+    /// from the last blow, and the right arm reaching for the weapon grip (two-bone IK).
+    /// Knocked down or killed, the bones go dynamic (ragdoll) with the upper body thrown along the
+    /// push, so the body topples the way it was hit. Getting up blends every bone from where it
+    /// lies back to the stand pose, with the root moved to where the pelvis landed.
+    /// On a character with a CharacterController (the player) the bones never collide with it,
+    /// and getting up teleports the controller. Built by <see cref="MannequinFactory"/>.
+    /// </summary>
+    [DefaultExecutionOrder(110)] // after MeleeCombatant (100) has posed the weapon this frame
+    public sealed class Mannequin : MonoBehaviour
+    {
+        [SerializeField] private Rigidbody pelvis;
+        [SerializeField] private Rigidbody chest;
+        [SerializeField] private Rigidbody head;
+        [SerializeField] private Rigidbody upperArmLeft;
+        [SerializeField] private Rigidbody forearmLeft;
+        [SerializeField] private Rigidbody upperArmRight;
+        [SerializeField] private Rigidbody forearmRight;
+        [SerializeField] private Rigidbody thighLeft;
+        [SerializeField] private Rigidbody shinLeft;
+        [SerializeField] private Rigidbody thighRight;
+        [SerializeField] private Rigidbody shinRight;
+        [Tooltip("Where the right hand closes: a child of the right forearm.")]
+        [SerializeField] private Transform handRight;
+
+        [Tooltip("Where the elbow points while reaching for the grip (root space, from the shoulder).")]
+        [SerializeField] private Vector3 elbowHint = new Vector3(0.6f, -0.6f, -0.4f);
+
+        private Rigidbody[] _bones;
+        private Pose[] _stand;
+        private Pose[] _getUpFrom;
+        private MeleeCombatant _combatant;
+        private Transform _weaponHome;
+        private float _upperArmLength;
+        private float _forearmLength;
+
+        private Vector3 _leanAxis;
+        private float _leanDegrees;
+        private float _leanStart = float.NegativeInfinity;
+        private float _leanSeconds = 1f;
+
+        private float _getUpStart;
+        private float _getUpSeconds;
+
+        public bool IsLimp { get; private set; }
+        public bool IsGettingUp { get; private set; }
+        public Rigidbody Pelvis => pelvis;
+        public Rigidbody Head => head;
+        public Rigidbody Chest => chest;
+        public Transform HandRight => handRight;
+
+        /// <summary>Centre of the head, standing or lying (where a first-person view belongs).</summary>
+        public Vector3 HeadCenter
+        {
+            get
+            {
+                Collider c = head.GetComponent<Collider>();
+                return c != null ? c.bounds.center : head.transform.position;
+            }
+        }
+        public int BoneCount => _bones?.Length ?? 0;
+        /// <summary>Current lean of the chest away from the stand pose, in degrees.</summary>
+        public float CurrentLeanDegrees => _leanDegrees * LeanEnvelope(Time.time - _leanStart);
+
+        public Rigidbody[] Bones => _bones;
+
+        public event Action<Mannequin> StoodUp;
+
+        // ------------------------------------------------------------------ setup
+
+        private void Awake()
+        {
+            _combatant = GetComponent<MeleeCombatant>();
+            if (pelvis != null)
+            {
+                Initialise();
+            }
+        }
+
+        /// <summary>Wires the bones from code (factory, tests). The current pose becomes the stand pose.</summary>
+        public void Configure(Rigidbody pelvisBone, Rigidbody chestBone, Rigidbody headBone,
+            Rigidbody upperArmL, Rigidbody forearmL, Rigidbody upperArmR, Rigidbody forearmR,
+            Rigidbody thighL, Rigidbody shinL, Rigidbody thighR, Rigidbody shinR, Transform handR)
+        {
+            pelvis = pelvisBone;
+            chest = chestBone;
+            head = headBone;
+            upperArmLeft = upperArmL;
+            forearmLeft = forearmL;
+            upperArmRight = upperArmR;
+            forearmRight = forearmR;
+            thighLeft = thighL;
+            shinLeft = shinL;
+            thighRight = thighR;
+            shinRight = shinR;
+            handRight = handR;
+            Initialise();
+        }
+
+        private void Initialise()
+        {
+            // Parents before children: SetBonePoses relies on this order.
+            _bones = new[]
+            {
+                pelvis, chest, head, upperArmLeft, forearmLeft, upperArmRight, forearmRight,
+                thighLeft, shinLeft, thighRight, shinRight,
+            };
+            _stand = new Pose[_bones.Length];
+            _getUpFrom = new Pose[_bones.Length];
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                Transform t = _bones[i].transform;
+                _stand[i] = new Pose(t.localPosition, t.localRotation);
+            }
+
+            _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
+            _forearmLength = Vector3.Distance(forearmRight.transform.position, handRight.position);
+            SetKinematic(true);
+
+            // The player's own capsule must neither be pushed by its bones nor push the ragdoll.
+            if (TryGetComponent(out CharacterController controller))
+            {
+                foreach (Rigidbody bone in _bones)
+                {
+                    foreach (Collider c in bone.GetComponents<Collider>())
+                    {
+                        Physics.IgnoreCollision(controller, c, true);
+                    }
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ commands
+
+        /// <summary>Bends the upper body away along a world push for a moment (flinch, stagger).</summary>
+        public void Lean(Vector3 worldPush, float degrees, float seconds)
+        {
+            Vector3 local = transform.InverseTransformDirection(worldPush);
+            local.y = 0f;
+            if (local.sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+
+            // Rotating about up × push tips the top of the body towards the push.
+            _leanAxis = Vector3.Cross(Vector3.up, local.normalized);
+            _leanDegrees = degrees;
+            _leanStart = Time.time;
+            _leanSeconds = Mathf.Max(0.05f, seconds);
+        }
+
+        /// <summary>
+        /// Ragdoll. Each bone keeps going at <paramref name="speed"/> along the push scaled by its
+        /// height, so the feet stay and the body topples that way; the bone nearest the blow gets a
+        /// little extra.
+        /// </summary>
+        public void GoLimp(Vector3 worldPush, float speed, Vector3 hitPoint)
+        {
+            IsGettingUp = false;
+            if (!IsLimp)
+            {
+                DetachWeapon();
+                SetKinematic(false);
+                IsLimp = true;
+            }
+
+            float headHeight = Mathf.Max(0.5f, head.transform.position.y - transform.position.y);
+            foreach (Rigidbody bone in _bones)
+            {
+                float height = Mathf.Clamp01((bone.transform.position.y - transform.position.y) / headHeight);
+                bone.linearVelocity = worldPush * (speed * height) + Vector3.up * (0.4f * height);
+            }
+
+            Shove(worldPush, speed * 0.5f, hitPoint);
+        }
+
+        /// <summary>Kicks the bone nearest a point (a blow on a body that is already limp).</summary>
+        public void Shove(Vector3 worldPush, float speed, Vector3 point)
+        {
+            if (!IsLimp)
+            {
+                return;
+            }
+
+            Rigidbody nearest = NearestBone(point);
+            nearest.AddForceAtPosition(worldPush * (speed * nearest.mass), point, ForceMode.Impulse);
+        }
+
+        /// <summary>
+        /// Starts standing up from wherever the body lies: the root jumps to the pelvis (keeping
+        /// its heading) and the bones blend back to the stand pose over <paramref name="seconds"/>.
+        /// </summary>
+        public void BeginGetUp(float seconds)
+        {
+            if (!IsLimp)
+            {
+                return;
+            }
+
+            Pose[] world = new Pose[_bones.Length];
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                world[i] = new Pose(_bones[i].transform.position, _bones[i].transform.rotation);
+            }
+
+            SetKinematic(true);
+            IsLimp = false;
+
+            Vector3 pelvisOnGround = new Vector3(world[0].position.x, transform.position.y, world[0].position.z);
+            if (TryGetComponent(out FirstPersonMotor motor))
+            {
+                motor.Teleport(pelvisOnGround, transform.eulerAngles.y); // a CharacterController cannot just be moved
+            }
+            else
+            {
+                transform.position = pelvisOnGround;
+            }
+
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                Transform t = _bones[i].transform;
+                t.SetPositionAndRotation(world[i].position, world[i].rotation);
+                _getUpFrom[i] = new Pose(t.localPosition, t.localRotation);
+            }
+
+            IsGettingUp = true;
+            _getUpStart = Time.time;
+            _getUpSeconds = Mathf.Max(0.01f, seconds);
+        }
+
+        /// <summary>Back to the stand pose at once (respawn, revive).</summary>
+        public void SnapToStand()
+        {
+            SetKinematic(true);
+            IsLimp = false;
+            IsGettingUp = false;
+            _leanStart = float.NegativeInfinity;
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                _bones[i].transform.SetLocalPositionAndRotation(_stand[i].position, _stand[i].rotation);
+            }
+
+            AttachWeapon();
+            Physics.SyncTransforms();
+        }
+
+        // ------------------------------------------------------------------ posing
+
+        private void LateUpdate()
+        {
+            if (_bones == null || IsLimp)
+            {
+                return;
+            }
+
+            if (IsGettingUp)
+            {
+                float t = SwingMath.SmoothStep01((Time.time - _getUpStart) / _getUpSeconds);
+                for (int i = 0; i < _bones.Length; i++)
+                {
+                    _bones[i].transform.SetLocalPositionAndRotation(
+                        Vector3.Lerp(_getUpFrom[i].position, _stand[i].position, t),
+                        Quaternion.Slerp(_getUpFrom[i].rotation, _stand[i].rotation, t));
+                }
+
+                if (t >= 1f)
+                {
+                    IsGettingUp = false;
+                    AttachWeapon();
+                    StoodUp?.Invoke(this);
+                }
+
+                return;
+            }
+
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                _bones[i].transform.SetLocalPositionAndRotation(_stand[i].position, _stand[i].rotation);
+            }
+
+            float lean = CurrentLeanDegrees;
+            if (lean > 0.01f)
+            {
+                Quaternion chestLean = Quaternion.AngleAxis(lean, _leanAxis);
+                chest.transform.localRotation = chestLean * _stand[1].rotation;
+                head.transform.localRotation = Quaternion.AngleAxis(lean * 0.4f, _leanAxis) * _stand[2].rotation;
+                // The hips give the other way a little, like being shoved in the chest.
+                pelvis.transform.localRotation = Quaternion.AngleAxis(-lean * 0.2f, _leanAxis) * _stand[0].rotation;
+            }
+
+            ReachForGrip();
+        }
+
+        /// <summary>Rises fast (first fifth), then eases back over the rest.</summary>
+        private float LeanEnvelope(float age)
+        {
+            if (age < 0f || age >= _leanSeconds)
+            {
+                return 0f;
+            }
+
+            float rise = _leanSeconds * 0.2f;
+            return age < rise
+                ? SwingMath.SmoothStep01(age / rise)
+                : 1f - SwingMath.SmoothStep01((age - rise) / (_leanSeconds - rise));
+        }
+
+        /// <summary>Two-bone IK: right shoulder → elbow → hand on the weapon grip.</summary>
+        private void ReachForGrip()
+        {
+            ResolveCombatant();
+            if (_combatant == null || _combatant.WeaponRig == null || _combatant.WeaponPoseSuspended)
+            {
+                return;
+            }
+
+            Vector3 shoulder = upperArmRight.transform.position;
+            Vector3 target = _combatant.WeaponRig.position;
+            float a = _upperArmLength;
+            float b = _forearmLength;
+            Vector3 toTarget = target - shoulder;
+            float d = Mathf.Clamp(toTarget.magnitude, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
+            if (toTarget.sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+
+            Vector3 dir = toTarget.normalized;
+            Vector3 hint = transform.TransformDirection(elbowHint);
+            Vector3 bendSide = Vector3.ProjectOnPlane(hint, dir);
+            if (bendSide.sqrMagnitude < 1e-6f)
+            {
+                bendSide = Vector3.ProjectOnPlane(-transform.up, dir);
+            }
+
+            bendSide.Normalize();
+            float cosShoulder = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+            float sinShoulder = Mathf.Sqrt(1f - cosShoulder * cosShoulder);
+            Vector3 upperDir = dir * cosShoulder + bendSide * sinShoulder;
+            Vector3 elbow = shoulder + upperDir * a;
+            Vector3 foreDir = (shoulder + dir * d - elbow).normalized;
+
+            upperArmRight.transform.rotation = BoneAlong(upperDir);
+            forearmRight.transform.rotation = BoneAlong(foreDir);
+        }
+
+        /// <summary>A bone hangs along its local -Y; keep its +Z roughly towards the body's front.</summary>
+        private Quaternion BoneAlong(Vector3 worldDirection)
+        {
+            Vector3 up = -worldDirection;
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, up);
+            if (forward.sqrMagnitude < 1e-6f)
+            {
+                forward = Vector3.ProjectOnPlane(-transform.up, up);
+            }
+
+            return Quaternion.LookRotation(forward.normalized, up);
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        /// <summary>The fighter may be added after the body (built from code), so look it up late.</summary>
+        private void ResolveCombatant()
+        {
+            if (_combatant == null)
+            {
+                _combatant = GetComponent<MeleeCombatant>();
+            }
+        }
+
+        private void SetKinematic(bool kinematic)
+        {
+            foreach (Rigidbody bone in _bones)
+            {
+                if (!kinematic)
+                {
+                    bone.isKinematic = false;
+                    bone.interpolation = RigidbodyInterpolation.Interpolate;
+                    bone.WakeUp();
+                }
+                else
+                {
+                    if (!bone.isKinematic)
+                    {
+                        bone.linearVelocity = Vector3.zero;
+                        bone.angularVelocity = Vector3.zero;
+                    }
+
+                    // Posed through the transform while kinematic: interpolation would fight it.
+                    bone.interpolation = RigidbodyInterpolation.None;
+                    bone.isKinematic = true;
+                }
+            }
+        }
+
+        private Rigidbody NearestBone(Vector3 point)
+        {
+            Rigidbody nearest = chest;
+            float best = float.PositiveInfinity;
+            foreach (Rigidbody bone in _bones)
+            {
+                Collider c = bone.GetComponent<Collider>();
+                float d = c != null ? (c.ClosestPoint(point) - point).sqrMagnitude : (bone.transform.position - point).sqrMagnitude;
+                if (d < best)
+                {
+                    best = d;
+                    nearest = bone;
+                }
+            }
+
+            return nearest;
+        }
+
+        /// <summary>The weapon leaves the view anchor and goes down with the right hand.</summary>
+        private void DetachWeapon()
+        {
+            ResolveCombatant();
+            if (_combatant == null || _combatant.WeaponRig == null || _combatant.WeaponPoseSuspended)
+            {
+                return;
+            }
+
+            Transform rig = _combatant.WeaponRig;
+            _weaponHome = rig.parent;
+            _combatant.WeaponPoseSuspended = true;
+            rig.SetParent(handRight, false);
+            // Grip in the fist, blade along the forearm's front.
+            rig.SetLocalPositionAndRotation(Vector3.zero, Quaternion.LookRotation(Vector3.forward, Vector3.up));
+        }
+
+        private void AttachWeapon()
+        {
+            ResolveCombatant();
+            if (_combatant == null || _combatant.WeaponRig == null || !_combatant.WeaponPoseSuspended)
+            {
+                return;
+            }
+
+            _combatant.WeaponRig.SetParent(_weaponHome != null ? _weaponHome : _combatant.ViewAnchor, false);
+            _combatant.WeaponPoseSuspended = false;
+        }
+    }
+}

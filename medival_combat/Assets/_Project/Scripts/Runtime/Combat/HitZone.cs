@@ -14,6 +14,13 @@ namespace MedievalCombat.Combat
         public BodyZone Zone => zone;
         public SurfaceKind Surface => surface;
 
+        /// <summary>Sets the zone from code (bodies built at runtime or by editor tools).</summary>
+        public void Configure(BodyZone bodyZone, SurfaceKind surfaceKind)
+        {
+            zone = bodyZone;
+            surface = surfaceKind;
+        }
+
         public Health Owner
         {
             get

@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.EditorTools
 {
     /// <summary>
-    /// Builds the test arena, the placeholder player and training dummy prefabs and the starter
+    /// Builds the test arena, the placeholder player, the training dummy and mannequin prefabs and the starter
     /// weapon from code, so they can be regenerated (menu: Medieval Combat > Build M0 Arena, or batch
     /// mode with -executeMethod MedievalCombat.EditorTools.M0ArenaBuilder.Build).
     /// Re-running overwrites the scene, prefabs and materials it owns. Weapon assets are created once
@@ -29,6 +29,7 @@ namespace MedievalCombat.EditorTools
         public const string PlayerPrefabPath = PrefabsFolder + "/Player.prefab";
         public const string DummyPrefabPath = PrefabsFolder + "/TrainingDummy.prefab";
         public const string SparringPrefabPath = PrefabsFolder + "/SparringDummy.prefab";
+        public const string MannequinPrefabPath = PrefabsFolder + "/TrainingMannequin.prefab";
         public const string SwordPath = WeaponsFolder + "/W_ArmingSword.asset";
         public const string ScenePath = ScenesFolder + "/M0_Arena.unity";
         private const string TemplateScenePath = "Assets/Scenes/SampleScene.unity";
@@ -39,8 +40,7 @@ namespace MedievalCombat.EditorTools
         private static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
         private static readonly Vector3 PlayerSpawn = new Vector3(0f, 0f, -8f);
         private static readonly Vector3 SparringSpot = new Vector3(6f, 0f, -4f);
-        // The sparring dummy's eyes: a little below the top of its head, slightly forward.
-        private static readonly Vector3 SparringEyePosition = new Vector3(0f, 1.78f, 0.1f);
+        private static readonly Vector3 MannequinSpot = new Vector3(-6f, 0f, -4f);
 
         private const float ArenaHalfSize = 30f;
 
@@ -57,8 +57,9 @@ namespace MedievalCombat.EditorTools
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword);
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
+            GameObject mannequinPrefab = BuildMannequinPrefab(palette);
             ImpactEffectLibrary effects = ImpactEffectsBuilder.Build(PrefabsFolder + "/Effects", MaterialsFolder);
-            BuildScene(palette, playerPrefab, dummyPrefab, sparringPrefab, effects);
+            BuildScene(palette, playerPrefab, dummyPrefab, sparringPrefab, mannequinPrefab, effects);
             RemoveTemplateScene();
 
             AssetDatabase.SaveAssets();
@@ -164,7 +165,7 @@ namespace MedievalCombat.EditorTools
                 anchor.SetParent(root.transform, false);
                 anchor.localPosition = EyePosition;
 
-                BuildPlaceholderBody(root.transform, palette);
+                BuildPlayerBody(root, palette);
 
                 var motor = root.AddComponent<FirstPersonMotor>();
                 var serializedMotor = new SerializedObject(motor);
@@ -177,11 +178,11 @@ namespace MedievalCombat.EditorTools
                 weaponRig.SetParent(anchor, false);
                 BuildSwordModel(weaponRig, palette, sword);
 
-                BuildPlayerHitZones(root.transform);
                 root.AddComponent<Health>();
                 root.AddComponent<Stamina>();
                 AddCombatant(root, sword, anchor, weaponRig);
                 root.AddComponent<PlayerCombatInput>();
+                root.AddComponent<HitReactions>();
                 root.AddComponent<PlayerVitals>();
 
                 var impulse = root.AddComponent<CinemachineImpulseSource>();
@@ -209,43 +210,6 @@ namespace MedievalCombat.EditorTools
             return combatant;
         }
 
-        /// <summary>
-        /// Trigger colliders matching the placeholder body, so enemy blades can hit the player.
-        /// Triggers do not push against the player's own CharacterController.
-        /// </summary>
-        private static void BuildPlayerHitZones(Transform parent)
-        {
-            Transform zones = new GameObject("HitZones").transform;
-            zones.SetParent(parent, false);
-
-            var head = TriggerZone<SphereCollider>("Head", zones, new Vector3(0f, 1.64f, 0f), BodyZone.Head, SurfaceKind.Flesh);
-            head.radius = 0.12f;
-            Capsule(TriggerZone<CapsuleCollider>("Torso", zones, new Vector3(0f, 1.2f, 0f), BodyZone.Torso, SurfaceKind.Flesh), 0.2f, 0.78f);
-            Capsule(TriggerZone<CapsuleCollider>("Arm_L", zones, new Vector3(-0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
-            Capsule(TriggerZone<CapsuleCollider>("Arm_R", zones, new Vector3(0.29f, 1.2f, 0.05f), BodyZone.Arm, SurfaceKind.Flesh), 0.07f, 0.6f);
-            Capsule(TriggerZone<CapsuleCollider>("Leg_L", zones, new Vector3(-0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
-            Capsule(TriggerZone<CapsuleCollider>("Leg_R", zones, new Vector3(0.11f, 0.45f, 0f), BodyZone.Leg, SurfaceKind.Flesh), 0.09f, 0.9f);
-        }
-
-        private static T TriggerZone<T>(string name, Transform parent, Vector3 localPosition, BodyZone zone, SurfaceKind surface)
-            where T : Collider
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPosition;
-            var collider = go.AddComponent<T>();
-            collider.isTrigger = true;
-            SetZone(go.AddComponent<HitZone>(), zone, surface);
-            return collider;
-        }
-
-        private static void Capsule(CapsuleCollider capsule, float radius, float height)
-        {
-            capsule.radius = radius;
-            capsule.height = height;
-            capsule.direction = 1;
-        }
-
         private static void SetZone(HitZone hitZone, BodyZone zone, SurfaceKind surface)
         {
             var serialized = new SerializedObject(hitZone);
@@ -255,24 +219,17 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Primitive stand-in for the real character so that looking down shows a body.
-        /// The head only casts shadows: the camera sits inside it.
+        /// The player's body is the same jointed mannequin as the NPCs: its bones are the hit
+        /// zones, the right hand follows the sword, and knockdowns and death ragdoll it (the view
+        /// rides its head, see PlayerVitals). The head only casts shadows: the camera sits inside it.
         /// </summary>
-        private static void BuildPlaceholderBody(Transform parent, Palette palette)
+        private static void BuildPlayerBody(GameObject root, Palette palette)
         {
-            Transform body = new GameObject("PlaceholderBody").transform;
-            body.SetParent(parent, false);
-
-            Visual(PrimitiveType.Capsule, "Leg_L", body, new Vector3(-0.11f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), palette.Trousers);
-            Visual(PrimitiveType.Capsule, "Leg_R", body, new Vector3(0.11f, 0.45f, 0f), new Vector3(0.17f, 0.45f, 0.17f), palette.Trousers);
-            Visual(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 1.18f, 0f), new Vector3(0.42f, 0.38f, 0.26f), palette.Tunic);
-            Visual(PrimitiveType.Capsule, "Arm_L", body, new Vector3(-0.29f, 1.2f, 0.05f), new Vector3(0.12f, 0.3f, 0.12f), palette.Tunic, new Vector3(15f, 0f, 8f));
-            Visual(PrimitiveType.Capsule, "Arm_R", body, new Vector3(0.29f, 1.2f, 0.05f), new Vector3(0.12f, 0.3f, 0.12f), palette.Tunic, new Vector3(15f, 0f, -8f));
-            Visual(PrimitiveType.Sphere, "Hand_L", body, new Vector3(-0.33f, 0.92f, 0.14f), Vector3.one * 0.1f, palette.Skin);
-            Visual(PrimitiveType.Sphere, "Hand_R", body, new Vector3(0.33f, 0.92f, 0.14f), Vector3.one * 0.1f, palette.Skin);
-
-            GameObject head = Visual(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 1.64f, 0f), Vector3.one * 0.24f, palette.Skin);
-            head.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            Mannequin body = MannequinFactory.Build(root, palette.Tunic, palette.Skin, palette.Trousers);
+            foreach (MeshRenderer look in body.Head.GetComponentsInChildren<MeshRenderer>())
+            {
+                look.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
         }
 
         // ---------------------------------------------------------------- training dummy
@@ -296,31 +253,61 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// A training dummy that fights back: same body, a red tunic, eyes, a sword and a
-        /// SparringPartner that swings at the player when in reach. It never blocks.
+        /// A jointed mannequin in a red tunic that fights back: eyes, a sword held in its right
+        /// hand and a SparringPartner that swings at the player when in reach. It never blocks.
+        /// Blows make it flinch, stagger or fall (ragdoll) and get up; it respawns after dying.
         /// </summary>
         private static GameObject BuildSparringPrefab(Palette palette, WeaponDefinition sword)
         {
             var root = new GameObject("SparringDummy");
             try
             {
-                BuildDummyBody(root, palette, palette.SparringCloth);
+                BuildMannequinBody(root, palette.SparringCloth, palette);
 
                 var eye = new GameObject("ViewAnchor").transform;
                 eye.SetParent(root.transform, false);
-                eye.localPosition = SparringEyePosition;
+                eye.localPosition = MannequinFactory.EyePosition;
                 var weaponRig = new GameObject("WeaponRig").transform;
                 weaponRig.SetParent(eye, false);
                 BuildSwordModel(weaponRig, palette, sword);
 
+                root.AddComponent<Stamina>();
                 AddCombatant(root, sword, eye, weaponRig);
                 root.AddComponent<SparringPartner>();
+                root.AddComponent<HitReactions>();
                 return PrefabUtility.SaveAsPrefabAsset(root, SparringPrefabPath);
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// An unarmed jointed mannequin that only takes blows: the place to try staggers from
+        /// every side, knockdowns and the ragdoll death without being hit back.
+        /// </summary>
+        private static GameObject BuildMannequinPrefab(Palette palette)
+        {
+            var root = new GameObject("TrainingMannequin");
+            try
+            {
+                BuildMannequinBody(root, palette.Sand, palette);
+                root.AddComponent<HitReactions>();
+                return PrefabUtility.SaveAsPrefabAsset(root, MannequinPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>Health, the respawning TrainingDummy behaviour and the 11-bone body.</summary>
+        private static void BuildMannequinBody(GameObject root, Material cloth, Palette palette)
+        {
+            root.AddComponent<Health>();
+            MannequinFactory.Build(root, cloth, palette.Skin, palette.Trousers);
+            root.AddComponent<TrainingDummy>();
         }
 
         private static void BuildDummyBody(GameObject root, Palette palette, Material cloth)
@@ -333,7 +320,7 @@ namespace MedievalCombat.EditorTools
             root.AddComponent<Health>();
             root.AddComponent<TrainingDummy>();
 
-            SurfaceKind torsoSurface = cloth == palette.Straw ? SurfaceKind.Straw : SurfaceKind.Flesh;
+            SurfaceKind torsoSurface = SurfaceKind.Straw;
             Zone(PrimitiveType.Capsule, "Leg_L", root.transform, new Vector3(-0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg, SurfaceKind.Wood);
             Zone(PrimitiveType.Capsule, "Leg_R", root.transform, new Vector3(0.1f, 0.45f, 0f), new Vector3(0.16f, 0.45f, 0.16f), palette.Wood, BodyZone.Leg, SurfaceKind.Wood);
             Zone(PrimitiveType.Capsule, "Torso", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(0.42f, 0.4f, 0.28f), cloth, BodyZone.Torso, torsoSurface);
@@ -352,7 +339,7 @@ namespace MedievalCombat.EditorTools
         // ---------------------------------------------------------------- scene
 
         private static void BuildScene(Palette palette, GameObject playerPrefab, GameObject dummyPrefab,
-            GameObject sparringPrefab, ImpactEffectLibrary effects)
+            GameObject sparringPrefab, GameObject mannequinPrefab, ImpactEffectLibrary effects)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
@@ -371,6 +358,10 @@ namespace MedievalCombat.EditorTools
             sparring.transform.SetParent(environment, false);
             sparring.transform.localPosition = SparringSpot;
             sparring.transform.LookAt(PlayerSpawn);
+            var mannequin = (GameObject)PrefabUtility.InstantiatePrefab(mannequinPrefab, scene);
+            mannequin.transform.SetParent(environment, false);
+            mannequin.transform.localPosition = MannequinSpot;
+            mannequin.transform.LookAt(PlayerSpawn);
             BuildTraversalTests(environment, palette);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
