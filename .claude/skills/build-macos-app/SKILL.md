@@ -1,0 +1,58 @@
+---
+name: build-macos-app
+description: Use when building the playable macOS app of the Medival-combat Unity project, whether the user asks for a Mac build ("build the Mac app", "輸出到 macos app", "建 Mac 版") or a gameplay PR is ready for its manual play-test. Covers when to build, running scripts/build-macos.sh, the headless smoke check, and what to report.
+---
+
+# Build the macOS app (Medival-combat)
+
+`scripts/build-macos.sh` builds the Unity project in `medival_combat/` in batch
+mode, producing `medival_combat/Builds/macOS/MedievalCombat.app` (git-ignored).
+
+## When to build
+
+- Whenever the user asks for a Mac build.
+- For every gameplay PR (`FEATURE:` or `FIX:` that changes how the game plays),
+  once the PR is open: build from the PR branch, so the user can do the manual
+  play-test listed under the PR's Validation.
+
+## Before building
+
+1. **The editor must be closed.** Batch mode cannot open a project the editor
+   has open, and the script stops if `medival_combat/Temp/UnityLockfile` is held.
+   Ask the user to close the editor; never kill it.
+2. **Check out what you mean to test, with a clean tree.** The build uses
+   whatever is checked out, uncommitted changes included. Note the branch and
+   commit (the script prints them).
+
+## Build
+
+From the repo root:
+
+```bash
+scripts/build-macos.sh --smoke
+```
+
+- Without `--smoke` it only builds.
+- With `--smoke` it also runs the app headless (`-batchmode -nographics`) for
+  8 s and fails if the log has any error or exception line.
+- The script reads the Unity version from `ProjectSettings/ProjectVersion.txt`
+  and finds it under Unity Hub. Set `UNITY=/path/to/Unity` to use another editor.
+- Logs: `medival_combat/Logs/build-macos.log` (build) and
+  `medival_combat/Logs/smoke-macos.log` (headless run). Read them when it fails.
+- A build takes a minute or two; run it in the foreground with a long timeout.
+
+## After building
+
+- **Report**:
+  - the app path;
+  - the branch and commit it was built from;
+  - that it is unsigned, so the first launch may need right-click > Open (打開);
+  - that the headless run only shows the app starts without errors.
+- **Leave feel and visuals to the user.** Feel, visuals and controls still need
+  their own play-test, so leave that Validation item unchecked.
+- **Files the build changed.** If the script warns that the build changed
+  tracked files, that is editor noise. Keep it out of the feature PR and put it
+  in its own `CHORE:` PR (see the `git-change-conventions` skill).
+- **The PR's Validation.** When you built for a PR, add this line:
+  `- [x] macOS build: scripts/build-macos.sh --smoke passed`.
+- **Never commit anything under `Builds/`.**
