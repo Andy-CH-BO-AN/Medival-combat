@@ -12,7 +12,7 @@ namespace MedievalCombat.Tests
     /// height picks which body part the swing plane crosses (the plane passes 0.12 m below the eye
     /// for horizontal swings).
     /// </summary>
-    public class MeleeAttackerTests
+    public class MeleeAttackTests
     {
         private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
         private const string DummyPath = "Assets/_Project/Prefabs/TrainingDummy.prefab";
@@ -20,7 +20,7 @@ namespace MedievalCombat.Tests
 
         private readonly List<Object> _spawned = new List<Object>();
         private int _previousFrameRate;
-        private MeleeAttacker _attacker;
+        private MeleeCombatant _attacker;
         private Transform _eye;
         private Health _dummyHealth;
         private TrainingDummy _dummy;
@@ -41,7 +41,7 @@ namespace MedievalCombat.Tests
             _spawned.Add(attackerGo);
             _eye = new GameObject("Eye").transform;
             _eye.SetParent(attackerGo.transform, false);
-            _attacker = attackerGo.AddComponent<MeleeAttacker>();
+            _attacker = attackerGo.AddComponent<MeleeCombatant>();
             _attacker.Configure(Load<WeaponDefinition>(SwordPath), _eye);
             _attacker.HitLanded += (hit, _) => _hits.Add(hit);
 
@@ -151,16 +151,16 @@ namespace MedievalCombat.Tests
             WeaponDefinition sword = _attacker.Weapon;
 
             Assert.That(_attacker.TryStartAttack(SwingDirection.Left), Is.True);
-            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeAttacker.Phase.Windup));
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.Windup));
             Assert.That(_attacker.TryStartAttack(SwingDirection.Down), Is.False, "no new swing while one is running");
 
             yield return new WaitForSeconds(sword.WindupTime * 0.5f);
             Assert.That(_hits, Is.Empty, "the windup cannot hit");
 
-            yield return WaitForPhase(MeleeAttacker.Phase.Release, 1f);
-            yield return WaitForPhase(MeleeAttacker.Phase.Recovery, 1f);
+            yield return WaitForPhase(MeleeCombatant.Phase.Release, 1f);
+            yield return WaitForPhase(MeleeCombatant.Phase.Recovery, 1f);
             Assert.That(_hits.Count, Is.EqualTo(1));
-            yield return WaitForPhase(MeleeAttacker.Phase.Idle, 1f);
+            yield return WaitForPhase(MeleeCombatant.Phase.Idle, 1f);
 
             Assert.That(_attacker.CanAttack, Is.True);
             Assert.That(_attacker.CurrentDirection, Is.EqualTo(SwingDirection.Left));
@@ -189,10 +189,10 @@ namespace MedievalCombat.Tests
             _eye.localPosition = new Vector3(0f, eyeHeight, 0f);
             _eye.localRotation = Quaternion.Euler(pitchDown, 0f, 0f);
             Assert.That(_attacker.TryStartAttack(direction), Is.True);
-            yield return WaitForPhase(MeleeAttacker.Phase.Idle, 3f);
+            yield return WaitForPhase(MeleeCombatant.Phase.Idle, 3f);
         }
 
-        private IEnumerator WaitForPhase(MeleeAttacker.Phase phase, float timeout)
+        private IEnumerator WaitForPhase(MeleeCombatant.Phase phase, float timeout)
         {
             float end = Time.time + timeout;
             while (_attacker.CurrentPhase != phase)

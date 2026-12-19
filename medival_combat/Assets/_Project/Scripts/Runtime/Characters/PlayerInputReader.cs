@@ -52,6 +52,9 @@ namespace MedievalCombat.Characters
             set => manageCursor = value;
         }
 
+        /// <summary>When true movement, jumping and looking are ignored (e.g. while dead).</summary>
+        public bool Suppressed { get; set; }
+
         private void Awake()
         {
             _motor = GetComponent<FirstPersonMotor>();
@@ -102,6 +105,12 @@ namespace MedievalCombat.Characters
 
             UpdateCursor();
             UpdateSensitivityKeys();
+
+            if (Suppressed)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return;
+            }
 
             _motor.SetMoveInput(_move.ReadValue<Vector2>(), _sprint.IsPressed());
 

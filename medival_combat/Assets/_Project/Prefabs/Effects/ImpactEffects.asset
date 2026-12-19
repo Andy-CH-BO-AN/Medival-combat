@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dcf9611b5a6fe4581a1b7ff62c83f80e, type: 3}
+  m_Name: ImpactEffects
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.ImpactEffectLibrary
+  entries:
+  - surface: 0
+    effects:
+    - {fileID: 1692550559122988895, guid: 302a45368d3564475bb2b34130b3394c, type: 3}
+  - surface: 1
+    effects:
+    - {fileID: 1041177246781363104, guid: ebb475c9d5f3e46dd82a07f5ea223de5, type: 3}
+    - {fileID: 3411042282632567662, guid: 56706109fe7f5465fbf7a049ca62927e, type: 3}
+  - surface: 2
+    effects:
+    - {fileID: 6006418199046246054, guid: ad499db14fd3c4d22979b7a886a2d666, type: 3}
+    - {fileID: 3411042282632567662, guid: 56706109fe7f5465fbf7a049ca62927e, type: 3}
+  - surface: 3
+    effects:
+    - {fileID: 4864911311237592713, guid: 9ec3b9f9d7e514822a825976e29aca6a, type: 3}
+  - surface: 4
+    effects:
+    - {fileID: 4864911311237592713, guid: 9ec3b9f9d7e514822a825976e29aca6a, type: 3}
+    - {fileID: 3411042282632567662, guid: 56706109fe7f5465fbf7a049ca62927e, type: 3}
+  - surface: 5
+    effects:
+    - {fileID: 3411042282632567662, guid: 56706109fe7f5465fbf7a049ca62927e, type: 3}
+  weaponContact:
+  - {fileID: 4864911311237592713, guid: 9ec3b9f9d7e514822a825976e29aca6a, type: 3}

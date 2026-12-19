@@ -4,42 +4,115 @@ using UnityEngine;
 namespace MedievalCombat.UI
 {
     /// <summary>
-    /// Minimal debug HUD (IMGUI): crosshair, the swing direction a click would use, and the last hit.
+    /// Debug HUD (IMGUI): crosshair with the swing direction a click would use, guard state,
+    /// health and stamina bars, a call-out for blocks, parries and clashes, the last hit landed,
+    /// a red flash when hurt, and the death screen.
     /// </summary>
     public sealed class CombatHud : MonoBehaviour
     {
         [SerializeField, Min(0f)] private float lastHitSeconds = 1.5f;
+        [SerializeField, Min(0f)] private float calloutSeconds = 0.9f;
+        [SerializeField, Min(0f)] private float hurtFlashSeconds = 0.35f;
 
         private PlayerCombatInput _input;
-        private MeleeAttacker _attacker;
+        private MeleeCombatant _combatant;
+        private Health _health;
+        private Stamina _stamina;
+        private PlayerVitals _vitals;
+
         private HitInfo _lastHit;
         private float _lastHitTime = float.NegativeInfinity;
-        private GUIStyle _crosshairStyle;
+        private string _callout;
+        private Color _calloutColor;
+        private float _calloutTime = float.NegativeInfinity;
+        private float _hurtTime = float.NegativeInfinity;
+
+        private GUIStyle _centerStyle;
         private GUIStyle _arrowStyle;
-        private GUIStyle _hitStyle;
+        private GUIStyle _bigStyle;
+        private GUIStyle _labelStyle;
 
         private void Start()
         {
             _input = FindAnyObjectByType<PlayerCombatInput>();
-            if (_input != null)
+            if (_input == null)
             {
-                _attacker = _input.GetComponent<MeleeAttacker>();
-                _attacker.HitLanded += OnHitLanded;
+                return;
+            }
+
+            _combatant = _input.GetComponent<MeleeCombatant>();
+            _health = _input.GetComponent<Health>();
+            _stamina = _input.GetComponent<Stamina>();
+            _vitals = _input.GetComponent<PlayerVitals>();
+
+            _combatant.HitLanded += OnHitLanded;
+            MeleeCombatant.AnyContact += OnContact;
+            if (_health != null)
+            {
+                _health.Damaged += OnHurt;
             }
         }
 
         private void OnDestroy()
         {
-            if (_attacker != null)
+            MeleeCombatant.AnyContact -= OnContact;
+            if (_combatant != null)
             {
-                _attacker.HitLanded -= OnHitLanded;
+                _combatant.HitLanded -= OnHitLanded;
+            }
+
+            if (_health != null)
+            {
+                _health.Damaged -= OnHurt;
             }
         }
 
         private void OnHitLanded(HitInfo hit, HitZone zone)
         {
             _lastHit = hit;
-            _lastHitTime = Time.time;
+            _lastHitTime = Time.unscaledTime;
+        }
+
+        private void OnHurt(Health health, HitInfo hit)
+        {
+            _hurtTime = Time.unscaledTime;
+            Callout(hit.Lethal ? $"{hit.Zone.ToString().ToUpperInvariant()} — 致命" : $"受傷 {hit.Zone} -{hit.Damage:0}",
+                new Color(1f, 0.3f, 0.25f));
+        }
+
+        private void OnContact(CombatContact contact)
+        {
+            if (!contact.Involves(_combatant))
+            {
+                return;
+            }
+
+            bool defending = contact.Defender == _combatant;
+            switch (contact.Type)
+            {
+                case ContactType.Parried:
+                    Callout(defending ? "PARRY！反擊！" : "被 PARRY — 僵直", defending ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.6f, 0.2f));
+                    break;
+                case ContactType.Blocked:
+                    Callout(defending ? "格擋" : "被擋下", new Color(0.75f, 0.85f, 1f));
+                    break;
+                case ContactType.GuardBroken:
+                    Callout(defending ? "破防！" : "破防對手", defending ? new Color(1f, 0.35f, 0.25f) : new Color(0.4f, 1f, 0.5f));
+                    break;
+                case ContactType.Clash:
+                    Callout("互撞", new Color(1f, 0.85f, 0.4f));
+                    break;
+                case ContactType.Environment:
+                    Callout("砍到障礙物", new Color(0.8f, 0.8f, 0.8f));
+                    break;
+            }
+        }
+
+        private void Callout(string text, Color color)
+        {
+            _callout = text;
+            _calloutColor = color;
+            _calloutTime = Time.unscaledTime;
         }
 
         private void OnGUI()
@@ -50,36 +123,140 @@ namespace MedievalCombat.UI
             }
 
             EnsureStyles();
+            float now = Time.unscaledTime;
             var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
-            GUI.Label(new Rect(center.x - 10f, center.y - 12f, 20f, 24f), "+", _crosshairStyle);
+            DrawHurtFlash(now);
 
-            SwingDirection shown = _attacker.IsAttacking ? _attacker.CurrentDirection : _input.PredictedDirection;
-            Vector2 offset = shown.ToVector() * 34f;
-            _arrowStyle.normal.textColor = _attacker.IsAttacking ? new Color(1f, 0.6f, 0.2f) : new Color(1f, 1f, 1f, 0.75f);
-            GUI.Label(new Rect(center.x + offset.x - 15f, center.y - offset.y - 15f, 30f, 30f), shown.Arrow(), _arrowStyle);
+            if (_health != null && _health.IsDead)
+            {
+                DrawDeath();
+                return;
+            }
 
-            if (Time.time - _lastHitTime < lastHitSeconds)
+            GUI.Label(new Rect(center.x - 10f, center.y - 12f, 20f, 24f), "+", _centerStyle);
+            DrawDirection(center);
+            DrawBars();
+
+            if (now - _calloutTime < calloutSeconds && !string.IsNullOrEmpty(_callout))
+            {
+                Color color = _calloutColor;
+                color.a = 1f - (now - _calloutTime) / calloutSeconds;
+                _bigStyle.normal.textColor = color;
+                GUI.Label(new Rect(center.x - 250f, Screen.height * 0.3f, 500f, 40f), _callout, _bigStyle);
+            }
+
+            if (now - _lastHitTime < lastHitSeconds)
             {
                 string text = _lastHit.Lethal
                     ? $"{_lastHit.Zone.ToString().ToUpperInvariant()} — KILL"
                     : $"{_lastHit.Zone}  {_lastHit.Damage:0} dmg   ({_lastHit.Speed:0.0} m/s)";
-                GUI.Label(new Rect(center.x - 200f, Screen.height * 0.68f, 400f, 30f), text, _hitStyle);
+                GUI.Label(new Rect(center.x - 200f, Screen.height * 0.68f, 400f, 30f), text, _labelStyle);
+            }
+        }
+
+        private void DrawDirection(Vector2 center)
+        {
+            string text;
+            Color color;
+            Vector2 offset;
+            switch (_combatant.CurrentPhase)
+            {
+                case MeleeCombatant.Phase.Block:
+                    text = "⛨";
+                    color = new Color(0.6f, 0.85f, 1f);
+                    offset = new Vector2(0f, -34f);
+                    break;
+                case MeleeCombatant.Phase.Stunned:
+                    text = "✶";
+                    color = new Color(1f, 0.45f, 0.3f);
+                    offset = new Vector2(0f, -34f);
+                    break;
+                default:
+                {
+                    SwingDirection shown = _combatant.IsAttacking ? _combatant.CurrentDirection : _input.PredictedDirection;
+                    text = shown.Arrow();
+                    color = _combatant.IsAttacking ? new Color(1f, 0.6f, 0.2f)
+                        : _combatant.CanRiposte ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 1f, 1f, 0.75f);
+                    offset = shown.ToVector() * 34f;
+                    break;
+                }
+            }
+
+            _arrowStyle.normal.textColor = color;
+            GUI.Label(new Rect(center.x + offset.x - 15f, center.y - offset.y - 15f, 30f, 30f), text, _arrowStyle);
+        }
+
+        private void DrawBars()
+        {
+            const float width = 220f;
+            const float height = 12f;
+            const float x = 24f;
+            float y = Screen.height - 54f;
+
+            if (_health != null)
+            {
+                Bar(new Rect(x, y, width, height), _health.Current / _health.Max, new Color(0.8f, 0.15f, 0.12f));
+            }
+
+            if (_stamina != null)
+            {
+                bool tooLow = _stamina.Current < _combatant.BlockStaminaCost;
+                Bar(new Rect(x, y + 18f, width, height), _stamina.Current / _stamina.Max,
+                    tooLow ? new Color(0.95f, 0.5f, 0.15f) : new Color(0.9f, 0.8f, 0.25f));
+            }
+        }
+
+        private static void Bar(Rect rect, float fraction, Color fill)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.55f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = fill;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(fraction), rect.height), Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private void DrawHurtFlash(float now)
+        {
+            float age = now - _hurtTime;
+            bool dead = _health != null && _health.IsDead;
+            float alpha = dead ? 0.45f : age < hurtFlashSeconds ? 0.35f * (1f - age / hurtFlashSeconds) : 0f;
+            if (alpha <= 0f)
+            {
+                return;
+            }
+
+            Color previous = GUI.color;
+            GUI.color = new Color(0.6f, 0f, 0f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private void DrawDeath()
+        {
+            _bigStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(0f, Screen.height * 0.4f, Screen.width, 40f), "你死了", _bigStyle);
+            if (_vitals != null)
+            {
+                GUI.Label(new Rect(0f, Screen.height * 0.4f + 44f, Screen.width, 30f),
+                    $"{_vitals.RespawnCountdown:0.0} 秒後重生", _labelStyle);
             }
         }
 
         private void EnsureStyles()
         {
-            if (_crosshairStyle != null)
+            if (_centerStyle != null)
             {
                 return;
             }
 
-            _crosshairStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-            _crosshairStyle.normal.textColor = new Color(1f, 1f, 1f, 0.8f);
+            _centerStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
+            _centerStyle.normal.textColor = new Color(1f, 1f, 1f, 0.8f);
             _arrowStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _hitStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _hitStyle.normal.textColor = Color.white;
+            _bigStyle = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _labelStyle.normal.textColor = Color.white;
         }
     }
 }
