@@ -1,0 +1,179 @@
+using MedievalCombat.AI;
+using MedievalCombat.App;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using MedievalCombat.Modes;
+using MedievalCombat.UI;
+using Unity.Cinemachine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace MedievalCombat.EditorTools
+{
+    /// <summary>
+    /// Builds every scene of the game and their build order:
+    ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 離開)
+    ///   1 Duel_Colosseum  the player against one duellist, to the death
+    ///   2 M0_Arena        the training ground (from M0ArenaBuilder)
+    /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
+    /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
+    /// </summary>
+    public static class GameScenesBuilder
+    {
+        private const string ScenesFolder = "Assets/_Project/Scenes";
+        public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
+        public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
+        private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
+        private const string MaterialsFolder = "Assets/_Project/Materials";
+
+        public static readonly Vector3 DuelPlayerSpawn = new Vector3(0f, 0f, -9f);
+        public static readonly Vector3 DuelOpponentSpawn = new Vector3(0f, 0f, 9f);
+
+        [MenuItem("Medieval Combat/Build All Scenes")]
+        public static void BuildAll()
+        {
+            M0ArenaBuilder.Build();
+            BuildDuelScene();
+            BuildMainMenuScene();
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum and M0_Arena");
+        }
+
+        /// <summary>Lists the game's scenes that exist, menu first.</summary>
+        public static void ApplyBuildScenes()
+        {
+            var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
+            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath })
+            {
+                if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
+                {
+                    scenes.Add(new EditorBuildSettingsScene(path, true));
+                }
+            }
+
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
+        // ---------------------------------------------------------------- duel
+
+        public static void BuildDuelScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Camera mainCamera = SetUpSunAndCamera(new Vector3(42f, -30f, 0f));
+
+            var app = new GameObject("App");
+            app.AddComponent<DisplayHotkeys>();
+            app.AddComponent<CombatHud>();
+            app.AddComponent<HitStop>();
+            app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
+            app.AddComponent<PauseMenu>();
+            app.AddComponent<DuelMatch>();
+
+            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
+
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
+            player.transform.SetPositionAndRotation(DuelPlayerSpawn, Quaternion.identity);
+            var duelist = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath), scene);
+            duelist.name = "Opponent";
+            duelist.transform.SetPositionAndRotation(DuelOpponentSpawn, Quaternion.Euler(0f, 180f, 0f));
+
+            BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
+            EditorSceneManager.SaveScene(scene, DuelScenePath);
+        }
+
+        // ---------------------------------------------------------------- main menu
+
+        public static void BuildMainMenuScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Camera mainCamera = SetUpSunAndCamera(new Vector3(28f, -60f, 0f));
+            Object.DestroyImmediate(mainCamera.GetComponent<CinemachineBrain>());
+
+            var app = new GameObject("App");
+            app.AddComponent<DisplayHotkeys>();
+            MainMenu menu = app.AddComponent<MainMenu>();
+
+            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
+
+            // Two duellists squaring up in the middle of the sand, frozen mid-guard.
+            GameObject duelistPrefab = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var duelist = (GameObject)PrefabUtility.InstantiatePrefab(duelistPrefab, scene);
+                duelist.name = side < 0 ? "DuelistWest" : "DuelistEast";
+                duelist.transform.SetPositionAndRotation(new Vector3(side * 1.1f, 0f, 0f), Quaternion.Euler(0f, side < 0 ? 90f : -90f, 0f));
+                duelist.GetComponent<DuelistBrain>().enabled = false;
+            }
+
+            // The camera rides a rig turning around the pair.
+            var rig = new GameObject("MenuCameraRig").transform;
+            mainCamera.transform.SetParent(rig, false);
+            mainCamera.transform.localPosition = new Vector3(0f, 2.4f, -6.5f);
+            mainCamera.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+            mainCamera.fieldOfView = 55f;
+            var serialized = new SerializedObject(menu);
+            serialized.FindProperty("orbit").objectReferenceValue = rig;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, MainMenuScenePath);
+        }
+
+        // ---------------------------------------------------------------- shared
+
+        private static Camera SetUpSunAndCamera(Vector3 sunEuler)
+        {
+            var sun = Object.FindAnyObjectByType<Light>();
+            sun.name = "Sun";
+            sun.transform.rotation = Quaternion.Euler(sunEuler);
+            sun.color = new Color(1f, 0.89f, 0.72f);
+            sun.intensity = 1.6f;
+            sun.shadows = LightShadows.Soft;
+
+            Camera camera = Camera.main;
+            camera.nearClipPlane = 0.05f;
+            camera.farClipPlane = 600f;
+            camera.gameObject.AddComponent<CinemachineBrain>();
+            return camera;
+        }
+
+        private static void BuildFirstPersonCamera(Transform anchor, Camera mainCamera)
+        {
+            var go = new GameObject("FirstPersonCamera");
+            var vcam = go.AddComponent<CinemachineCamera>();
+            vcam.Target.TrackingTarget = anchor;
+            vcam.Lens.FieldOfView = 70f;
+            vcam.Lens.NearClipPlane = mainCamera.nearClipPlane;
+            vcam.Lens.FarClipPlane = mainCamera.farClipPlane;
+            go.AddComponent<CinemachineHardLockToTarget>();
+            go.AddComponent<CinemachineRotateWithFollowTarget>();
+            go.AddComponent<CinemachineImpulseListener>();
+            go.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
+        }
+
+        internal static Material Material(string name)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/{name}.mat");
+            if (material == null)
+            {
+                throw new System.InvalidOperationException($"missing {name}: M0ArenaBuilder makes it");
+            }
+
+            return material;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset == null)
+            {
+                throw new System.InvalidOperationException($"missing {path}: run M0ArenaBuilder first");
+            }
+
+            return asset;
+        }
+    }
+}

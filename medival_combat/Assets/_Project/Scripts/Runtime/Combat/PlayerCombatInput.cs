@@ -79,6 +79,13 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            if (MedievalCombat.App.GamePause.IsPaused)
+            {
+                _cursorWasLocked = false; // the click on 繼續 must not also swing
+                _combatant.EndBlock();
+                return;
+            }
+
             RecordLook();
             UpdatePredictedDirection();
 

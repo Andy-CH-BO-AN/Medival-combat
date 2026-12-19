@@ -103,6 +103,12 @@ namespace MedievalCombat.Characters
                 return;
             }
 
+            if (MedievalCombat.App.GamePause.IsPaused)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return; // the pause menu owns the cursor and the keys
+            }
+
             UpdateCursor();
             UpdateSensitivityKeys();
 

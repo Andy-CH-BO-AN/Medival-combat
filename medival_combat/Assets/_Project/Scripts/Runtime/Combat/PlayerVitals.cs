@@ -15,6 +15,8 @@ namespace MedievalCombat.Combat
     [RequireComponent(typeof(Health))]
     public sealed class PlayerVitals : MonoBehaviour
     {
+        [Tooltip("Respawn at the spawn point after dying. Off in the duel, where a death ends the match.")]
+        [SerializeField] private bool autoRespawn = true;
         [SerializeField, Min(0f)] private float respawnDelay = 3f;
         [Tooltip("Eye height while dead, metres above the feet (only without a Mannequin body).")]
         [SerializeField] private float deadEyeHeight = 0.35f;
@@ -47,6 +49,12 @@ namespace MedievalCombat.Combat
         private Vector3 _tiltAxis = Vector3.right;
         private float _tiltDegrees;
 
+        public bool AutoRespawn
+        {
+            get => autoRespawn;
+            set => autoRespawn = value;
+        }
+
         public float RespawnDelay
         {
             get => respawnDelay;
@@ -54,7 +62,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>Seconds until respawn, or 0 while alive.</summary>
-        public float RespawnCountdown => _health.IsDead ? Mathf.Max(0f, _diedAt + respawnDelay - Time.time) : 0f;
+        public float RespawnCountdown => _health.IsDead && autoRespawn ? Mathf.Max(0f, _diedAt + respawnDelay - Time.time) : 0f;
 
         /// <summary>0 while the view is upright, 1 once it lies on the ground.</summary>
         public float ViewDown => _down;
@@ -157,7 +165,7 @@ namespace MedievalCombat.Combat
         private void Update()
         {
             UpdateView(Time.deltaTime);
-            if (_health.IsDead && Time.time >= _diedAt + respawnDelay)
+            if (autoRespawn && _health.IsDead && Time.time >= _diedAt + respawnDelay)
             {
                 Respawn();
             }

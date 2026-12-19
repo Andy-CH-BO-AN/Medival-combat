@@ -1,0 +1,213 @@
+using System.Collections;
+using MedievalCombat.AI;
+using MedievalCombat.App;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using MedievalCombat.Modes;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// The main menu, the 1 vs 1 duel flow (countdown, first death decides, no respawn, result)
+    /// and pausing. Scenes are loaded additively from the generated assets and unloaded after.
+    /// </summary>
+    public class DuelModeTests
+    {
+        private const string MenuPath = "Assets/_Project/Scenes/MainMenu.unity";
+        private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
+
+        private string _loaded;
+        private DuelDifficulty _savedDifficulty;
+
+        [SetUp]
+        public void SetUp() => _savedDifficulty = DuelSettings.Difficulty;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            GamePause.Reset();
+            DuelSettings.Difficulty = _savedDifficulty;
+            if (_loaded != null)
+            {
+                Scene scene = SceneManager.GetSceneByPath(_loaded);
+                if (scene.isLoaded)
+                {
+                    yield return SceneManager.UnloadSceneAsync(scene);
+                }
+
+                _loaded = null;
+            }
+        }
+
+        // ------------------------------------------------------------------ main menu
+
+        [UnityTest]
+        public IEnumerator MainMenu_LoadsFirst_WithTwoIdleDuellists()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
+            Assert.That(scenes.Length, Is.EqualTo(3));
+            Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
+            Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
+#endif
+            yield return Load(MenuPath);
+            yield return new WaitForSeconds(1f);
+
+            Assert.That(Object.FindAnyObjectByType<MainMenu>(), Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<PlayerCombatInput>(), Is.Null, "no player on the menu");
+            DuelistBrain[] brains = Object.FindObjectsByType<DuelistBrain>();
+            Assert.That(brains.Length, Is.EqualTo(2));
+            foreach (DuelistBrain brain in brains)
+            {
+                Assert.That(brain.enabled, Is.False);
+                Assert.That(brain.GetComponent<Mannequin>().IsLimp, Is.False);
+            }
+        }
+
+        [Test]
+        public void DuelSettings_RemembersTheDifficulty()
+        {
+            DuelSettings.Difficulty = DuelDifficulty.Hard;
+            Assert.That(DuelSettings.Difficulty, Is.EqualTo(DuelDifficulty.Hard));
+            Assert.That(DuelSettings.Profile(DuelDifficulty.Hard).reactionTime, Is.EqualTo(DuelistProfile.Hard.reactionTime));
+            Assert.That(DuelSettings.Profile(DuelDifficulty.Easy).defendChance, Is.LessThan(DuelSettings.Profile(DuelDifficulty.Normal).defendChance));
+        }
+
+        // ------------------------------------------------------------------ duel flow
+
+        [UnityTest]
+        public IEnumerator Duel_CountdownHoldsBoth_ThenTheFightStarts()
+        {
+            DuelSettings.Difficulty = DuelDifficulty.Hard;
+            yield return Load(DuelPath);
+            yield return null;
+
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            Assert.That(match, Is.Not.Null);
+            Assert.That(Object.FindObjectsByType<DuelistBrain>().Length, Is.EqualTo(1), "one opponent");
+            Assert.That(Object.FindAnyObjectByType<TrainingDummy>(), Is.Null, "nothing respawns in a duel");
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Countdown));
+            Assert.That(match.Opponent.enabled, Is.False);
+            Assert.That(match.Opponent.Profile.reactionTime, Is.EqualTo(DuelistProfile.Hard.reactionTime), "menu difficulty");
+            Assert.That(match.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.True);
+            Assert.That(match.Player.GetComponent<PlayerVitals>().AutoRespawn, Is.False);
+
+            float end = Time.time + match.CountdownSeconds + 1f;
+            while (match.Current == DuelMatch.State.Countdown && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Fighting));
+            Assert.That(match.Opponent.enabled, Is.True);
+            Assert.That(match.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.False);
+            Assert.That(match.Player.GetComponent<PlayerInputReader>().Suppressed, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_KillingTheOpponent_Wins_AndShowsTheResult()
+        {
+            yield return Load(DuelPath);
+            yield return null;
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            match.ResultDelay = 0.5f;
+            bool? decided = null;
+            match.Decided += won => decided = won;
+
+            Kill(match.Opponent.GetComponent<Health>(), match.Player.gameObject);
+            yield return null;
+
+            Assert.That(decided, Is.True);
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
+            Assert.That(match.PlayerWon, Is.True);
+            Assert.That(Object.FindAnyObjectByType<PauseMenu>().Allowed, Is.False, "Esc now goes to the menu");
+            Assert.That(match.Opponent.GetComponent<Mannequin>().IsLimp, Is.True, "the opponent falls");
+
+            yield return new WaitForSeconds(0.7f);
+            Assert.That(match.ShowingResult, Is.True);
+            Assert.That(match.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.True, "the winner stands down");
+            Assert.That(match.Opponent.GetComponent<Health>().IsDead, Is.True, "and the opponent stays down");
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_DyingLoses_AndThePlayerDoesNotRespawn()
+        {
+            yield return Load(DuelPath);
+            yield return null;
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            var vitals = match.Player.GetComponent<PlayerVitals>();
+
+            Kill(match.Player, match.Opponent.gameObject);
+            yield return new WaitForSeconds(vitals.RespawnDelay + 0.5f);
+
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
+            Assert.That(match.PlayerWon, Is.False);
+            Assert.That(match.Player.IsDead, Is.True, "no respawn in a duel");
+            Assert.That(vitals.RespawnCountdown, Is.EqualTo(0f));
+            Assert.That(match.ShowingResult, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_RunsAFewSecondsOfFightingWithoutErrors()
+        {
+            yield return Load(DuelPath);
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            match.CountdownSeconds = 0.2f;
+            yield return new WaitForSeconds(5f);
+
+            Assert.That(match.Current, Is.Not.EqualTo(DuelMatch.State.Countdown));
+            Vector3 gap = match.Opponent.transform.position - match.Player.transform.position;
+            Assert.That(gap.magnitude, Is.LessThan(12f), "the opponent walked over from 18 m");
+        }
+
+        // ------------------------------------------------------------------ pause
+
+        [UnityTest]
+        public IEnumerator Pause_FreezesTime_AndHitStopDoesNotUnfreezeIt()
+        {
+            yield return Load(DuelPath);
+            yield return null;
+
+            HitStop.Request(0.05f);
+            GamePause.Pause();
+            Assert.That(Time.timeScale, Is.EqualTo(0f));
+            float until = Time.unscaledTime + 0.2f;
+            while (Time.unscaledTime < until)
+            {
+                yield return null;
+            }
+
+            Assert.That(HitStop.IsActive, Is.False, "the hit-stop ran out");
+            Assert.That(Time.timeScale, Is.EqualTo(0f), "still paused");
+
+            GamePause.Resume();
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private IEnumerator Load(string path)
+        {
+#if UNITY_EDITOR
+            _loaded = path;
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load scenes by path");
+            yield break;
+#endif
+        }
+
+        private static void Kill(Health victim, GameObject attacker)
+        {
+            Vector3 point = victim.transform.position + Vector3.up * 1.6f;
+            var hit = new HitInfo(BodyZone.Head, 1000f, true, point, victim.transform.forward * -1f, 8f, attacker, null);
+            victim.ApplyHit(hit);
+        }
+    }
+}

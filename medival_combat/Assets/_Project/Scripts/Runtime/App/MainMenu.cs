@@ -1,0 +1,86 @@
+using MedievalCombat.Modes;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace MedievalCombat.App
+{
+    /// <summary>
+    /// Title screen: 1 vs 1 duel (with the opponent's difficulty), the training ground, and quit.
+    /// Drawn with IMGUI over a slowly turning camera.
+    /// </summary>
+    public sealed class MainMenu : MonoBehaviour
+    {
+        [Tooltip("Turns this transform (the camera rig) slowly for a living backdrop.")]
+        [SerializeField] private Transform orbit;
+        [SerializeField] private float orbitDegreesPerSecond = 3f;
+
+        private void Start()
+        {
+            GamePause.Reset();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void Update()
+        {
+            if (orbit != null)
+            {
+                orbit.Rotate(0f, orbitDegreesPerSecond * Time.unscaledDeltaTime, 0f, Space.World);
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+            {
+                GameScenes.Load(GameScenes.Duel);
+            }
+        }
+
+        private void OnGUI()
+        {
+            float w = Screen.width, h = Screen.height;
+            const float panelWidth = 460f;
+            float x = (w - panelWidth) * 0.5f;
+            float y = h * 0.16f;
+
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 560f));
+            GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
+            GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
+
+            y += 130f;
+            if (GUI.Button(new Rect(x, y, panelWidth, 64f), "1 vs 1  單挑", MenuStyle.Button))
+            {
+                GameScenes.Load(GameScenes.Duel);
+            }
+
+            y += 74f;
+            GUI.Label(new Rect(x, y, panelWidth, 24f), "對手難度", MenuStyle.Text);
+            y += 28f;
+            DuelDifficulty current = DuelSettings.Difficulty;
+            float third = (panelWidth - 20f) / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                var difficulty = (DuelDifficulty)i;
+                if (MenuStyle.Toggle(new Rect(x + i * (third + 10f), y, third, 40f), DuelSettings.Label(difficulty), difficulty == current))
+                {
+                    DuelSettings.Difficulty = difficulty;
+                }
+            }
+
+            y += 64f;
+            if (GUI.Button(new Rect(x, y, panelWidth, 56f), "訓練場", MenuStyle.Button))
+            {
+                GameScenes.Load(GameScenes.Training);
+            }
+
+            y += 66f;
+            if (GUI.Button(new Rect(x, y, panelWidth, 56f), "離開", MenuStyle.Button))
+            {
+                GameScenes.Quit();
+            }
+
+            y += 76f;
+            GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 50f),
+                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\n戰鬥中按 Esc 暫停", MenuStyle.Text);
+        }
+    }
+}
