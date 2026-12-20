@@ -49,3 +49,4 @@ MonoBehaviour:
   shieldStaminaScale: 2
   hooksShield: 1
   hookStun: 0.7
+  parryWindowScale: 1

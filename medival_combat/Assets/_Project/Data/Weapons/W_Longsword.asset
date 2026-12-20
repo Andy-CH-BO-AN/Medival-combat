@@ -1,0 +1,52 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
+  m_Name: W_Longsword
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
+  displayName: "\u9577\u528D"
+  handedness: 1
+  bladeStart: 0.34
+  bladeEnd: 1.29
+  bladeRadius: 0.035
+  edgeStart: 0
+  shaftDamageScale: 0.3
+  modelPrefab: {fileID: 7123239529014356790, guid: 26a67c723cb39419395d82aa2f3e0f20, type: 3}
+  modelOffset: {x: 0, y: 0, z: 0}
+  supportGrip: 0.15
+  alternateGrip: {fileID: 0}
+  gripSwitchTime: 0.35
+  overrideGuard: 1
+  guardGripPosition: {x: 0.22, y: -0.44, z: 0.3}
+  guardBladeDirection: {x: 0.15, y: 0.9, z: 0.4}
+  windupTime: 0.36
+  releaseTime: 0.24
+  recoveryTime: 0.4
+  windupAngle: -105
+  followThroughAngle: 75
+  reach: 0.35
+  cutDamage: 46
+  referenceSpeed: 22
+  speedFactorRange: {x: 0.6, y: 1.2}
+  canThrust: 1
+  thrustWindupTime: 0.3
+  thrustReleaseTime: 0.16
+  thrustRecoveryTime: 0.38
+  thrustDrawBack: 0.05
+  thrustExtension: 0.7
+  thrustDamage: 40
+  thrustReferenceSpeed: 5
+  thrustPreference: 0
+  blockStaminaScale: 1.2
+  shieldStaminaScale: 1
+  hooksShield: 0
+  hookStun: 0.7
+  parryWindowScale: 1.5
