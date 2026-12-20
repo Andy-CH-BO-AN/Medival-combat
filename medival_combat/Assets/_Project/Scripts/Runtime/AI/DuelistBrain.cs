@@ -17,6 +17,7 @@ namespace MedievalCombat.AI
     ///  3. keeps its preferred distance and circles;
     ///  4. attacks: on its own rhythm, at once after a parry (riposte) or into a recovering or
     ///     stunned opponent, avoiding the direction that was just blocked; some windups are feints.
+    ///     Some attacks are thrusts, and just outside swing reach every attack is.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
@@ -74,6 +75,7 @@ namespace MedievalCombat.AI
         private bool _feinting;
         private SwingDirection _lastDirection = SwingDirection.Left;
         private SwingDirection? _lastBlockedDirection;
+        private bool _lastBlockedThrust;
 
         private float _strafe;
         private float _nextStrafeChange;
@@ -100,8 +102,10 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>Swings it has started (feints included).</summary>
+        /// <summary>Swings and thrusts it has started (feints included).</summary>
         public int AttacksStarted { get; private set; }
+        /// <summary>Of those, the thrusts.</summary>
+        public int ThrustsStarted { get; private set; }
         /// <summary>Opponent swings it chose to block or parry.</summary>
         public int DefensesChosen { get; private set; }
 
@@ -134,7 +138,8 @@ namespace MedievalCombat.AI
             if (contact.Attacker == _self && contact.Defender == opponent &&
                 (contact.Type == ContactType.Blocked || contact.Type == ContactType.Parried))
             {
-                _lastBlockedDirection = _self.CurrentDirection;
+                _lastBlockedThrust = _self.CurrentAttack == AttackKind.Thrust;
+                _lastBlockedDirection = _lastBlockedThrust ? (SwingDirection?)null : _self.CurrentDirection;
             }
         }
 
@@ -167,7 +172,9 @@ namespace MedievalCombat.AI
 
         private bool InAwareness() => Distance <= awarenessRange;
 
-        private bool OpponentThreatens => Distance <= opponent.ApproximateReach + 0.5f;
+        private bool OpponentThreatens => Distance <= (opponent.CurrentAttack == AttackKind.Thrust
+            ? opponent.ApproximateThrustReach
+            : opponent.ApproximateReach) + 0.5f;
 
         private void Face(float dt)
         {
@@ -355,8 +362,10 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            bool inReach = Distance <= _self.ApproximateReach + 0.05f;
-            if (!inReach)
+            float distance = Distance;
+            bool swingReaches = distance <= _self.ApproximateReach + 0.05f;
+            bool thrustReaches = _self.CanThrust && distance <= _self.ApproximateThrustReach - 0.1f;
+            if (!swingReaches && !thrustReaches)
             {
                 return;
             }
@@ -374,11 +383,21 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            float thrustOdds = profile.thrustChance * (_lastBlockedThrust ? 0.4f : 1f);
+            bool thrust = thrustReaches && (!swingReaches || Roll() < thrustOdds);
             SwingDirection direction = PickDirection();
-            if (_self.TryStartAttack(direction))
+            if (thrust ? _self.TryStartThrust() : _self.TryStartAttack(direction))
             {
                 AttacksStarted++;
-                _lastDirection = direction;
+                if (thrust)
+                {
+                    ThrustsStarted++;
+                }
+                else
+                {
+                    _lastDirection = direction;
+                }
+
                 _nextAttackAt = Time.time + Range(profile.attackInterval);
                 _feintAt = !punish && Roll() < profile.feintChance
                     ? Time.time + _self.CurrentWindupTime * Mathf.Lerp(0.35f, 0.6f, Roll())

@@ -9,6 +9,8 @@ namespace MedievalCombat.Combat
     /// directions: flick down for an overhead, right-to-left for a forehand, and so on.
     /// With no recent movement the last direction is reused.
     ///
+    /// The Thrust button (Q, middle click) drives the point straight at the crosshair instead.
+    ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
     /// normal block, pressing just before it lands is a parry.
@@ -40,6 +42,7 @@ namespace MedievalCombat.Combat
         private float _blockPressedAt = float.NegativeInfinity;
         private InputAction _attack;
         private InputAction _block;
+        private InputAction _thrust;
         private InputAction _look;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
@@ -68,6 +71,7 @@ namespace MedievalCombat.Combat
             InputActionMap player = actions.FindActionMap("Player", throwIfNotFound: true);
             _attack = player.FindAction("Attack", throwIfNotFound: true);
             _block = player.FindAction("Block", throwIfNotFound: true);
+            _thrust = player.FindAction("Thrust", throwIfNotFound: false);
             _look = player.FindAction("Look", throwIfNotFound: true);
             player.Enable();
         }
@@ -102,6 +106,10 @@ namespace MedievalCombat.Combat
             if (_attack.WasPressedThisFrame())
             {
                 _combatant.TryStartAttack(PredictedDirection);
+            }
+            else if (_thrust != null && _thrust.WasPressedThisFrame())
+            {
+                _combatant.TryStartThrust();
             }
         }
 

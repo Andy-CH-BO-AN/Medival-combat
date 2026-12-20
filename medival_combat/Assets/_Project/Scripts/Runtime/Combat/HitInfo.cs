@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace MedievalCombat.Combat
 {
-    /// <summary>One weapon contact. Direction is the blade's travel direction at impact (world, unit).</summary>
+    /// <summary>
+    /// One weapon contact. Direction is the blade's travel direction at impact (world, unit): across
+    /// the swing for a cut, along the blade for a thrust.
+    /// </summary>
     public readonly struct HitInfo
     {
         public readonly BodyZone Zone;
@@ -13,9 +16,10 @@ namespace MedievalCombat.Combat
         public readonly float Speed;
         public readonly GameObject Attacker;
         public readonly WeaponDefinition Weapon;
+        public readonly AttackKind Kind;
 
         public HitInfo(BodyZone zone, float damage, bool lethal, Vector3 point, Vector3 direction, float speed,
-            GameObject attacker, WeaponDefinition weapon)
+            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing)
         {
             Zone = zone;
             Damage = damage;
@@ -25,6 +29,7 @@ namespace MedievalCombat.Combat
             Speed = speed;
             Attacker = attacker;
             Weapon = weapon;
+            Kind = kind;
         }
     }
 }
