@@ -88,6 +88,12 @@ namespace MedievalCombat.Combat
         /// <summary>Current lean of the chest away from the stand pose, in degrees.</summary>
         public float CurrentLeanDegrees => _leanDegrees * LeanEnvelope(Time.time - _leanStart);
 
+        /// <summary>The axis the current lean turns about (world), see <see cref="Lean"/>.</summary>
+        public Vector3 LeanAxis => transform.TransformDirection(_leanAxis);
+
+        /// <summary>How fast the body is walking (root's local space, smoothed), metres per second.</summary>
+        public Vector3 GaitVelocity => _gaitVelocity;
+
         public Rigidbody[] Bones => _bones;
 
         public event Action<Mannequin> StoodUp;

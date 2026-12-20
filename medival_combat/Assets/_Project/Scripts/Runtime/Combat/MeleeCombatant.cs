@@ -159,19 +159,27 @@ namespace MedievalCombat.Combat
         /// For the body: 0 when not kicking; 0..1 chambering the knee (windup), 1..2 driving the
         /// foot out (release), 2..3 bringing it back (recovery).
         /// </summary>
-        public float KickProgress
+        public float KickProgress => CurrentAttack == AttackKind.Kick ? AttackProgress : 0f;
+
+        /// <summary>
+        /// For the body, any attack (see <see cref="CurrentAttack"/>): 0 when not attacking; 0..1
+        /// through the windup, 1..2 through the release, 2..3 through the recovery.
+        /// </summary>
+        public float AttackProgress
         {
             get
             {
-                if (CurrentAttack != AttackKind.Kick)
+                float release = CurrentAttack switch
                 {
-                    return 0f;
-                }
-
+                    AttackKind.Kick => kickReleaseTime,
+                    AttackKind.Bash => shield != null ? shield.BashReleaseTime : kickReleaseTime,
+                    AttackKind.Thrust => weapon != null ? weapon.ThrustReleaseTime : kickReleaseTime,
+                    _ => weapon != null ? weapon.ReleaseTime : kickReleaseTime,
+                };
                 return CurrentPhase switch
                 {
-                    Phase.Windup => Mathf.Clamp01(_phaseTime / _windupTime),
-                    Phase.Release => 1f + Mathf.Clamp01(_phaseTime / kickReleaseTime),
+                    Phase.Windup => Mathf.Clamp01(_phaseTime / Mathf.Max(0.01f, _windupTime)),
+                    Phase.Release => 1f + Mathf.Clamp01(_phaseTime / Mathf.Max(0.01f, release)),
                     Phase.Recovery => 2f + Mathf.Clamp01(_phaseTime / Mathf.Max(0.01f, _phaseDuration)),
                     _ => 0f,
                 };
@@ -230,6 +238,24 @@ namespace MedievalCombat.Combat
             get => thrustOrigin;
             set => thrustOrigin = value;
         }
+
+        /// <summary>
+        /// What a swing turns about (view space): in front of the face for a first-person view; a
+        /// visible body swings from its right shoulder (see <see cref="SoldierBody"/>).
+        /// </summary>
+        public Vector3 ShoulderPivot
+        {
+            get => shoulderPivot;
+            set => shoulderPivot = value;
+        }
+
+        /// <summary>
+        /// Added to the weapon's reach for how far the grip swings from <see cref="ShoulderPivot"/>:
+        /// a body swinging from the shoulder holds the weapon out at the end of its arm.
+        /// </summary>
+        public float ArmReach { get; set; }
+
+        private float SwingRadius => weapon.Reach + ArmReach;
         /// <summary>Seconds until the current windup releases (0 when not winding up). What an opponent reads to time a parry.</summary>
         public float WindupRemaining => CurrentPhase == Phase.Windup ? Mathf.Max(0f, _windupTime - _phaseTime) : 0f;
         /// <summary>The block cooldown has passed.</summary>
@@ -826,7 +852,7 @@ namespace MedievalCombat.Combat
                 case Phase.Windup:
                 {
                     float t = _phaseTime / _windupTime;
-                    Pose windupPose = SwingMath.GripPose(travel, weapon.WindupAngle, shoulderPivot, weapon.Reach);
+                    Pose windupPose = SwingMath.GripPose(travel, weapon.WindupAngle, shoulderPivot, SwingRadius);
                     _currentPose = SwingMath.Blend(_blendFrom, windupPose, SwingMath.SmoothStep01(t));
                     if (t >= 1f)
                     {
@@ -845,13 +871,13 @@ namespace MedievalCombat.Combat
                     {
                         // The swing was stopped (blocked, parried, clashed, glanced): Bounce/Stun
                         // already changed the phase; leave the blade where it struck.
-                        _currentPose = SwingMath.GripPose(travel, stoppedAt, shoulderPivot, weapon.Reach);
+                        _currentPose = SwingMath.GripPose(travel, stoppedAt, shoulderPivot, SwingRadius);
                         _blendFrom = _currentPose;
                         break;
                     }
 
                     _previousAngle = angle;
-                    _currentPose = SwingMath.GripPose(travel, angle, shoulderPivot, weapon.Reach);
+                    _currentPose = SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius);
                     if (t >= 1f)
                     {
                         EnterPhase(Phase.Recovery);
@@ -1116,8 +1142,8 @@ namespace MedievalCombat.Combat
         private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed)
         {
             Vector3 blade = SwingMath.BladeDirection(travel, angle);
-            float startRadius = weapon.Reach + weapon.BladeStart;
-            float endRadius = weapon.Reach + weapon.BladeEnd;
+            float startRadius = SwingRadius + weapon.BladeStart;
+            float endRadius = SwingRadius + weapon.BladeEnd;
             Vector3 baseWorld = viewAnchor.TransformPoint(shoulderPivot + blade * startRadius);
             Vector3 tipWorld = viewAnchor.TransformPoint(shoulderPivot + blade * endRadius);
             Vector3 travelWorld = viewAnchor.TransformDirection(SwingMath.EdgeDirection(travel, angle)).normalized;

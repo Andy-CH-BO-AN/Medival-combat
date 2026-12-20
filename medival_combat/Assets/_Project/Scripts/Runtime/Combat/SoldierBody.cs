@@ -1,15 +1,23 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace MedievalCombat.Combat
 {
     /// <summary>
     /// Dresses a <see cref="Mannequin"/> in a skinned soldier (one of <see cref="looks"/>, a
-    /// Humanoid model prefab). The mannequin keeps doing everything it did — its bones are still
-    /// the hit zones, the ragdoll and the get-up — but its primitive looks are hidden and the
-    /// soldier's skeleton copies its pose every frame. Then each hand is put on what it holds
-    /// (two-bone IK onto the weapon grip, a two-handed weapon's support grip or the shield's
-    /// handle) and the fingers close round it.
+    /// Humanoid model prefab). The mannequin keeps its job — its bones are the hit zones, the
+    /// ragdoll and the get-up — but its primitive looks are hidden.
+    /// <list type="bullet">
+    /// <item>Standing, a soldier with an animator controller is animated (see
+    /// <see cref="SoldierAnimation"/>): walking from the body's speed, attacks timed by the
+    /// fighter's own phases, the mannequin's flinch added on top. The mannequin's bones then take
+    /// the soldier's pose, so the hit zones are where the body is seen.</item>
+    /// <item>Limp or getting up, the soldier copies the mannequin (the ragdoll), and blends back
+    /// to the animation once it stands.</item>
+    /// </list>
+    /// Last, each hand is put on what it holds (two-bone IK onto the weapon grip, a two-handed
+    /// weapon's support grip or the shield's handle) and the fingers close round it.
     /// </summary>
     [DefaultExecutionOrder(120)] // after the Mannequin (110) has posed its bones this frame
     public sealed class SoldierBody : MonoBehaviour
@@ -42,6 +50,16 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 40f)] private float maxGuardPitch = 4f;
         [Tooltip("Where this body chambers a thrust (view space): the right hip, so the arm pushes straight out.")]
         [SerializeField] private Vector3 thrustChamber = new Vector3(0.2f, -0.55f, -0.05f);
+        [Tooltip("What this body's swings turn about (view space): its right shoulder.")]
+        [SerializeField] private Vector3 swingShoulder = new Vector3(0.18f, -0.22f, 0f);
+        [Tooltip("How much further than a first-person swing the grip goes out, so the arm and blade make one line.")]
+        [SerializeField, Min(0f)] private float swingArmReach = 0.12f;
+
+        [Header("Animation")]
+        [Tooltip("Seconds to blend from the ragdoll's pose back to the animation once standing.")]
+        [SerializeField, Min(0.01f)] private float standBlendSeconds = 0.35f;
+        [Tooltip("Seconds to blend an attack, block or kick clip in and out over the walking.")]
+        [SerializeField, Min(0.01f)] private float actionBlendSeconds = 0.12f;
 
         private Mannequin _mannequin;
         private MeleeCombatant _combatant;
@@ -53,6 +71,18 @@ namespace MedievalCombat.Combat
         private Vector3 _hipsFromPelvis;
         private Arm _right;
         private Arm _left;
+
+        private bool _animated;
+        private float _animWeight;  // 0: copies the mannequin; 1: animated
+        private float _upperWeight;
+        private float _kickWeight;
+        private int _upperState = SoldierAnimation.EmptyStateId;
+        private int _kickState = SoldierAnimation.EmptyStateId;
+        private Follow[] _drives;   // soldier → mannequin, in the mannequin's bone order
+        private Quaternion[] _posed;
+
+        /// <summary>True while the animation (not the ragdoll) poses the soldier.</summary>
+        public bool IsAnimated => _animated && _animWeight > 0f;
 
         /// <summary>The worn model (child of this body), or null before Awake.</summary>
         public GameObject Model { get; private set; }
@@ -104,6 +134,8 @@ namespace MedievalCombat.Combat
             if (_combatant != null)
             {
                 _combatant.ThrustOrigin = thrustChamber;
+                _combatant.ShoulderPivot = swingShoulder;
+                _combatant.ArmReach = swingArmReach;
             }
         }
 
@@ -142,6 +174,18 @@ namespace MedievalCombat.Combat
 
             _right = Arm.Create(_animator, true);
             _left = Arm.Create(_animator, false);
+
+            // The soldier bone that stands for each mannequin bone, when the soldier leads.
+            HumanBodyBones[] leads =
+            {
+                HumanBodyBones.Hips, HumanBodyBones.Chest, HumanBodyBones.Head,
+                HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm,
+                HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
+            };
+            _drives = leads.Select(b => _follows.FirstOrDefault(f => f.Bone == Bone(b))).ToArray();
+            _posed = new Quaternion[_follows.Count];
+            _animated = _animator.runtimeAnimatorController != null && _drives.All(d => d.Bone != null);
+            _animWeight = _animated ? 1f : 0f;
             _bound = true;
         }
 
@@ -193,6 +237,68 @@ namespace MedievalCombat.Combat
 
         // ------------------------------------------------------------------ posing
 
+        /// <summary>Feeds the animator before it runs this frame.</summary>
+        private void Update()
+        {
+            if (!_bound || !_animated)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            Vector3 v = _mannequin.GaitVelocity;
+            _animator.SetFloat(SoldierAnimation.MoveXId, v.x, 0.1f, dt);
+            _animator.SetFloat(SoldierAnimation.MoveZId, v.z, 0.1f, dt);
+
+            float upper = 0f, kick = 0f;
+            if (_combatant != null && !_combatant.IsDead && !_mannequin.IsLimp && !_mannequin.IsGettingUp)
+            {
+                if (_combatant.IsAttacking)
+                {
+                    SoldierAnimation.Pick pick = SoldierAnimation.For(_combatant.CurrentAttack, _combatant.CurrentDirection, _combatant.Weapon);
+                    float time = pick.Time(_combatant.AttackProgress);
+                    if (_combatant.CurrentAttack == AttackKind.Kick)
+                    {
+                        Enter(SoldierAnimation.KickLayer, SoldierAnimation.KickStateId, ref _kickState);
+                        _animator.SetFloat(SoldierAnimation.KickTimeId, time);
+                        kick = 1f;
+                    }
+                    else
+                    {
+                        Enter(SoldierAnimation.UpperLayer, pick.Move.StateId, ref _upperState);
+                        _animator.SetFloat(SoldierAnimation.AttackTimeId, time);
+                        _animator.SetBool(SoldierAnimation.MirrorId, pick.Mirrored);
+                        upper = 1f;
+                    }
+                }
+                else if (_combatant.IsBlocking)
+                {
+                    Enter(SoldierAnimation.UpperLayer, SoldierAnimation.BlockStateId, ref _upperState);
+                    _animator.SetBool(SoldierAnimation.MirrorId, false);
+                    upper = 1f;
+                }
+            }
+
+            float step = dt / actionBlendSeconds;
+            _upperWeight = Mathf.MoveTowards(_upperWeight, upper, step);
+            _kickWeight = Mathf.MoveTowards(_kickWeight, kick, step);
+            _animator.SetLayerWeight(SoldierAnimation.UpperLayer, _upperWeight);
+            _animator.SetLayerWeight(SoldierAnimation.KickLayer, _kickWeight);
+        }
+
+        private void Enter(int layer, int state, ref int current)
+        {
+            if (current == state)
+            {
+                return;
+            }
+
+            // From nothing (weight 0) straight in; from another clip, a short cross-fade.
+            float fade = current == SoldierAnimation.EmptyStateId ? 0f : 0.08f;
+            current = state;
+            _animator.CrossFadeInFixedTime(state, fade, layer);
+        }
+
         private void LateUpdate()
         {
             if (!_bound)
@@ -204,8 +310,94 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            FollowMannequin();
+            if (!_animated)
+            {
+                FollowMannequin();
+                PlaceHands();
+                return;
+            }
+
+            bool standing = !_mannequin.IsLimp && !_mannequin.IsGettingUp;
+            _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, Time.deltaTime / standBlendSeconds) : 0f;
+            if (_animWeight < 1f)
+            {
+                BlendTowardsMannequin(1f - _animWeight);
+            }
+
+            if (standing)
+            {
+                AddLean();
+            }
+
             PlaceHands();
+            if (standing)
+            {
+                LeadMannequin();
+            }
+        }
+
+        /// <summary>Moves the animated pose <paramref name="amount"/> (0..1) of the way to the mannequin's.</summary>
+        private void BlendTowardsMannequin(float amount)
+        {
+            if (amount >= 1f)
+            {
+                FollowMannequin();
+                return;
+            }
+
+            // Read every animated rotation first: turning a parent turns its children.
+            for (int i = 0; i < _follows.Count; i++)
+            {
+                _posed[i] = _follows[i].Bone.rotation;
+            }
+
+            Transform pelvis = _mannequin.Bones[0].transform;
+            _hips.position = Vector3.Lerp(_hips.position, pelvis.position + pelvis.rotation * _hipsFromPelvis, amount);
+            for (int i = 0; i < _follows.Count; i++)
+            {
+                Follow f = _follows[i];
+                f.Bone.rotation = Quaternion.Slerp(_posed[i], f.Driver.rotation * f.Offset, amount);
+            }
+        }
+
+        /// <summary>The mannequin's flinch (see <see cref="Mannequin.Lean"/>), on top of the animation.</summary>
+        private void AddLean()
+        {
+            float lean = _mannequin.CurrentLeanDegrees;
+            if (lean <= 0.01f)
+            {
+                return;
+            }
+
+            Vector3 axis = _mannequin.LeanAxis;
+            Transform spine = Bone(HumanBodyBones.Spine);
+            Transform head = Bone(HumanBodyBones.Head);
+            // As the mannequin does it: the chest tips, the head a little more, the hips give back.
+            _hips.rotation = Quaternion.AngleAxis(-lean * 0.2f, axis) * _hips.rotation;
+            if (spine != null)
+            {
+                spine.rotation = Quaternion.AngleAxis(lean, axis) * spine.rotation;
+            }
+
+            if (head != null)
+            {
+                head.rotation = Quaternion.AngleAxis(lean * 0.4f, axis) * head.rotation;
+            }
+        }
+
+        /// <summary>Gives the mannequin's bones (the hit zones) the soldier's pose.</summary>
+        private void LeadMannequin()
+        {
+            Rigidbody[] bones = _mannequin.Bones;
+            for (int i = 0; i < _drives.Length && i < bones.Length; i++)
+            {
+                Transform m = bones[i].transform;
+                m.rotation = _drives[i].Bone.rotation * Quaternion.Inverse(_drives[i].Offset);
+                if (i == 0)
+                {
+                    m.position = _hips.position - m.rotation * _hipsFromPelvis;
+                }
+            }
         }
 
         private void FollowMannequin()
