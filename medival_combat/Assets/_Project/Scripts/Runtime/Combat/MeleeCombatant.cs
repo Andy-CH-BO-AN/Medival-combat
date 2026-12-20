@@ -9,7 +9,8 @@ namespace MedievalCombat.Combat
     /// Players and NPCs drive it through the same calls (TryStartAttack, TryStartBlock, EndBlock);
     /// nothing here reads input.
     ///
-    /// Phases: Idle, Windup → Release (the only phase that can hit) → Recovery, Block, Stunned.
+    /// Phases: Idle, Windup → Release (the only phase that can hit) → Recovery, Block, Stunned,
+    /// ChangingWeapon (taking another weapon, or the other grip on one that allows both).
     ///
     /// Two kinds of attack: a swing (an arc in one of eight directions) and a thrust (the point
     /// driven straight out to the crosshair). Both are posed procedurally in the view anchor's
@@ -32,6 +33,7 @@ namespace MedievalCombat.Combat
             Recovery,
             Block,
             Stunned,
+            ChangingWeapon,
         }
 
         public enum DefenseResult
@@ -86,6 +88,10 @@ namespace MedievalCombat.Combat
         [Tooltip("The thrust converges on the crosshair this far ahead (metres).")]
         [SerializeField, Min(0.5f)] private float thrustAimDistance = 2.2f;
 
+        [Header("Changing weapon")]
+        [Tooltip("Seconds to put one weapon away and take another (a grip switch uses the weapon's own time).")]
+        [SerializeField, Min(0.05f)] private float weaponChangeTime = 0.45f;
+
         [Header("Hit detection")]
         [SerializeField] private LayerMask hitMask = ~0;
         [Tooltip("Largest blade rotation between two overlap checks.")]
@@ -94,7 +100,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0.01f, 0.2f)] private float maxThrustStep = 0.04f;
 
         private const int OverlapBufferSize = 32;
-        private const int ContactSamples = 6;
+        private const int MinContactSamples = 6;
+        private const float ContactSampleSpacing = 0.1f;
 
         private static readonly List<MeleeCombatant> Active = new List<MeleeCombatant>();
 
@@ -114,6 +121,7 @@ namespace MedievalCombat.Combat
         private float _riposteUntil = float.NegativeInfinity;
         private Pose _blendFrom;
         private Pose _currentPose;
+        private GameObject _model;
 
         public WeaponDefinition Weapon => weapon;
         public Transform ViewAnchor => viewAnchor;
@@ -130,6 +138,14 @@ namespace MedievalCombat.Combat
         /// <summary>Swing or thrust: what the current (or last) attack is.</summary>
         public AttackKind CurrentAttack { get; private set; } = AttackKind.Swing;
         public bool CanThrust => weapon != null && weapon.CanThrust;
+        /// <summary>
+        /// A weapon or grip change can start: any time except while stunned, down or already
+        /// changing. It interrupts an attack or a block.
+        /// </summary>
+        public bool CanChangeWeapon => IsReady && CurrentPhase != Phase.Stunned && CurrentPhase != Phase.ChangingWeapon;
+        /// <summary>The weapon can be held the other way (one hand / two hands) right now.</summary>
+        public bool CanSwitchGrip => CanChangeWeapon && weapon.AlternateGrip != null;
+        public float WeaponChangeTime => weaponChangeTime;
         public bool IsDead => _health != null && _health.IsDead;
         public bool IsAttacking => CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release || CurrentPhase == Phase.Recovery;
         public bool IsBlocking => CurrentPhase == Phase.Block;
@@ -159,6 +175,8 @@ namespace MedievalCombat.Combat
         public event Action<HitInfo, HitZone> HitLanded;
         public event Action<SwingDirection> SwingStarted;
         public event Action ThrustStarted;
+        /// <summary>A different weapon (or grip) was equipped.</summary>
+        public event Action<WeaponDefinition> WeaponChanged;
 
         /// <summary>Every landed hit by any fighter.</summary>
         public static event Action<MeleeCombatant, HitInfo, HitZone> AnyHitLanded;
@@ -171,13 +189,16 @@ namespace MedievalCombat.Combat
             public readonly Vector3 Point;
             public readonly float Distance;
             public readonly float RadiusFromPivot;
+            /// <summary>Contact distance along the weapon from the grip.</summary>
+            public readonly float AlongBlade;
 
-            public Candidate(HitZone zone, Vector3 point, float distance, float radiusFromPivot)
+            public Candidate(HitZone zone, Vector3 point, float distance, float radiusFromPivot, float alongBlade)
             {
                 Zone = zone;
                 Point = point;
                 Distance = distance;
                 RadiusFromPivot = radiusFromPivot;
+                AlongBlade = alongBlade;
             }
         }
 
@@ -189,6 +210,7 @@ namespace MedievalCombat.Combat
             _stamina = GetComponent<Stamina>();
             _currentPose = GuardPose();
             ApplyPose(_currentPose);
+            SpawnModel();
         }
 
         private void OnEnable()
@@ -219,6 +241,104 @@ namespace MedievalCombat.Combat
             weaponRig = rig;
             _currentPose = GuardPose();
             ApplyPose(_currentPose);
+            SpawnModel();
+        }
+
+        /// <summary>
+        /// Puts another weapon in hand at once, for setting a fighter up (spawn, duel start):
+        /// only while idle. In a fight use <see cref="TryChangeWeapon"/>.
+        /// </summary>
+        public bool Equip(WeaponDefinition next)
+        {
+            if (next == null || (weapon != null && CurrentPhase != Phase.Idle) || IsDead)
+            {
+                return false;
+            }
+
+            SetWeapon(next);
+            _currentPose = GuardPose();
+            ApplyPose(_currentPose);
+            return true;
+        }
+
+        /// <summary>
+        /// Changes between one and two hands on a weapon that allows both (the spear). Takes the
+        /// weapon's switch time, during which the fighter can neither attack nor block.
+        /// </summary>
+        public bool TrySwitchGrip()
+        {
+            if (!CanSwitchGrip)
+            {
+                return false;
+            }
+
+            BeginChange(weapon.AlternateGrip, weapon.AlternateGrip.GripSwitchTime);
+            return true;
+        }
+
+        /// <summary>
+        /// Takes another weapon in the middle of a fight: interrupts an attack or a block and
+        /// leaves the fighter unable to attack or block for <see cref="WeaponChangeTime"/>.
+        /// </summary>
+        public bool TryChangeWeapon(WeaponDefinition next)
+        {
+            if (next == null || next == weapon || !CanChangeWeapon)
+            {
+                return false;
+            }
+
+            BeginChange(next, weaponChangeTime);
+            return true;
+        }
+
+        private void BeginChange(WeaponDefinition next, float seconds)
+        {
+            if (CurrentPhase == Phase.Block)
+            {
+                _blockReadyTime = Time.time + blockCooldown;
+            }
+
+            EnterPhase(Phase.ChangingWeapon);
+            _phaseDuration = seconds;
+            SetWeapon(next);
+        }
+
+        /// <summary>Where the left hand holds a two-handed weapon (world), for the body's arms.</summary>
+        public bool TryGetSupportGrip(out Vector3 world)
+        {
+            world = default;
+            if (weapon == null || weaponRig == null || !weapon.IsTwoHanded || weapon.SupportGrip <= 0f)
+            {
+                return false;
+            }
+
+            world = weaponRig.TransformPoint(0f, 0f, weapon.SupportGrip);
+            return true;
+        }
+
+        private void SetWeapon(WeaponDefinition next)
+        {
+            weapon = next;
+            SpawnModel();
+            WeaponChanged?.Invoke(next);
+        }
+
+        /// <summary>Puts the weapon's model under the rig, replacing the one spawned before.</summary>
+        private void SpawnModel()
+        {
+            if (weapon == null || weapon.ModelPrefab == null || weaponRig == null)
+            {
+                return;
+            }
+
+            if (_model != null)
+            {
+                Destroy(_model);
+            }
+
+            _model = Instantiate(weapon.ModelPrefab, weaponRig, false);
+            _model.name = weapon.ModelPrefab.name;
+            _model.transform.SetLocalPositionAndRotation(weapon.ModelOffset, Quaternion.identity);
         }
 
         // ------------------------------------------------------------------ commands
@@ -487,6 +607,18 @@ namespace MedievalCombat.Combat
                     break;
                 }
 
+                case Phase.ChangingWeapon:
+                {
+                    float t = _phaseTime / _phaseDuration;
+                    _currentPose = SwingMath.Blend(_blendFrom, GuardPose(), SwingMath.SmoothStep01(t));
+                    if (t >= 1f)
+                    {
+                        EnterPhase(Phase.Idle);
+                    }
+
+                    break;
+                }
+
                 case Phase.Stunned:
                 {
                     _currentPose = SwingMath.Blend(_currentPose, StunPose(), settle);
@@ -530,7 +662,12 @@ namespace MedievalCombat.Combat
             return new Pose(thrustOrigin + along * extension, Quaternion.LookRotation(along, Vector3.up));
         }
 
-        private Pose GuardPose() => new Pose(guardGripPosition, Quaternion.LookRotation(guardBladeDirection, Vector3.forward));
+        private Pose GuardPose()
+        {
+            return weapon != null && weapon.OverrideGuard
+                ? new Pose(weapon.GuardGripPosition, Quaternion.LookRotation(weapon.GuardBladeDirection, Vector3.up))
+                : new Pose(guardGripPosition, Quaternion.LookRotation(guardBladeDirection, Vector3.forward));
+        }
 
         private Pose BlockPose() => new Pose(blockGripPosition, Quaternion.LookRotation(blockBladeDirection, Vector3.forward));
 
@@ -687,7 +824,7 @@ namespace MedievalCombat.Combat
                     if (IsEnvironment(other))
                     {
                         ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out Vector3 envPoint,
-                            out float envDistance, out _);
+                            out float envDistance, out _, out _);
                         if (envDistance < environmentDistance)
                         {
                             environment = other;
@@ -706,10 +843,10 @@ namespace MedievalCombat.Combat
                 }
 
                 ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out Vector3 point, out float distance,
-                    out float radius);
+                    out float radius, out float along);
                 if (!_candidates.TryGetValue(owner, out Candidate best) || distance < best.Distance)
                 {
-                    _candidates[owner] = new Candidate(zone, point, distance, radius);
+                    _candidates[owner] = new Candidate(zone, point, distance, radius, along);
                 }
             }
 
@@ -781,15 +918,21 @@ namespace MedievalCombat.Combat
 
         private static void Raise(in CombatContact contact) => AnyContact?.Invoke(contact);
 
-        private static void ClosestContact(Collider other, Vector3 baseWorld, Vector3 tipWorld, float startRadius,
-            float endRadius, out Vector3 point, out float distance, out float radiusFromPivot)
+        /// <summary>
+        /// Samples the blade from base to tip and keeps the point nearest the collider; the first
+        /// (nearest the grip) wins ties, so a blade buried in a body counts where it entered first.
+        /// </summary>
+        private void ClosestContact(Collider other, Vector3 baseWorld, Vector3 tipWorld, float startRadius,
+            float endRadius, out Vector3 point, out float distance, out float radiusFromPivot, out float alongBlade)
         {
             point = tipWorld;
             distance = float.PositiveInfinity;
             radiusFromPivot = endRadius;
-            for (int s = 0; s < ContactSamples; s++)
+            alongBlade = weapon.BladeEnd;
+            int samples = Mathf.Max(MinContactSamples, Mathf.CeilToInt((endRadius - startRadius) / ContactSampleSpacing) + 1);
+            for (int s = 0; s < samples; s++)
             {
-                float u = s / (float)(ContactSamples - 1);
+                float u = s / (float)(samples - 1);
                 Vector3 onBlade = Vector3.Lerp(baseWorld, tipWorld, u);
                 Vector3 onTarget = other.ClosestPoint(onBlade);
                 float d = (onTarget - onBlade).sqrMagnitude;
@@ -798,6 +941,7 @@ namespace MedievalCombat.Combat
                     distance = d;
                     point = onTarget;
                     radiusFromPivot = Mathf.Lerp(startRadius, endRadius, u);
+                    alongBlade = Mathf.Lerp(weapon.BladeStart, weapon.BladeEnd, u);
                 }
             }
         }
@@ -808,8 +952,12 @@ namespace MedievalCombat.Combat
             bool thrust = CurrentAttack == AttackKind.Thrust;
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
-            var hit = new HitInfo(zone, DamageRules.Damage(zone, baseDamage, speedFactor), DamageRules.IsLethal(zone),
-                candidate.Point, travelWorld, contactSpeed, gameObject, weapon, CurrentAttack);
+            bool shaft = candidate.AlongBlade < weapon.EdgeStart;
+            float damage = shaft
+                ? baseDamage * weapon.ShaftDamageScale * DamageRules.Multiplier(zone) * speedFactor
+                : DamageRules.Damage(zone, baseDamage, speedFactor);
+            var hit = new HitInfo(zone, damage, !shaft && DamageRules.IsLethal(zone), candidate.Point, travelWorld,
+                contactSpeed, gameObject, weapon, CurrentAttack, shaft);
 
             _hitThisSwing.Add(owner);
             owner.ApplyHit(hit);

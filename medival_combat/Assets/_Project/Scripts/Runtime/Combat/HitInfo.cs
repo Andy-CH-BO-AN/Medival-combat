@@ -17,9 +17,11 @@ namespace MedievalCombat.Combat
         public readonly GameObject Attacker;
         public readonly WeaponDefinition Weapon;
         public readonly AttackKind Kind;
+        /// <summary>Struck with the shaft (behind a spear's head): weak and never lethal.</summary>
+        public readonly bool ShaftHit;
 
         public HitInfo(BodyZone zone, float damage, bool lethal, Vector3 point, Vector3 direction, float speed,
-            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing)
+            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing, bool shaftHit = false)
         {
             Zone = zone;
             Damage = damage;
@@ -30,6 +32,7 @@ namespace MedievalCombat.Combat
             Attacker = attacker;
             Weapon = weapon;
             Kind = kind;
+            ShaftHit = shaftHit;
         }
     }
 }

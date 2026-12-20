@@ -59,7 +59,10 @@ namespace MedievalCombat.EditorTools
 
             Palette palette = CreatePalette();
             WeaponDefinition sword = LoadOrCreateSword();
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword);
+            WeaponsBuilder.SetModel(sword, BuildSwordModelPrefab(palette, sword), "單手劍");
+            WeaponDefinition spear = WeaponsBuilder.BuildSpear();
+            WeaponsBuilder.BuildCatalog(sword, spear, spear.AlternateGrip);
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);
@@ -137,9 +140,25 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Arming sword model built along +Z from the grip, edges along ±Y (matches WeaponDefinition
-        /// blade lengths). Visual only: hit detection uses the weapon data, not colliders.
+        /// Arming sword model prefab, origin at the grip, built along +Z with the edges along ±Y
+        /// (matches the WeaponDefinition blade lengths). Visual only: hit detection uses the weapon
+        /// data, not colliders. Fighters spawn it under their weapon rig from the definition.
         /// </summary>
+        private static GameObject BuildSwordModelPrefab(Palette palette, WeaponDefinition sword)
+        {
+            EnsureFolder(WeaponsBuilder.ModelPrefabsFolder);
+            var root = new GameObject("WM_ArmingSword");
+            try
+            {
+                BuildSwordModel(root.transform, palette, sword);
+                return PrefabUtility.SaveAsPrefabAsset(root, WeaponsBuilder.ModelPrefabsFolder + "/WM_ArmingSword.prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
         private static void BuildSwordModel(Transform rig, Palette palette, WeaponDefinition sword)
         {
             float bladeLength = sword.BladeEnd - sword.BladeStart;
@@ -154,7 +173,7 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- player
 
-        private static GameObject BuildPlayerPrefab(Palette palette, WeaponDefinition sword)
+        private static GameObject BuildPlayerPrefab(Palette palette, WeaponDefinition sword, WeaponDefinition[] loadout)
         {
             var root = new GameObject("Player");
             try
@@ -176,12 +195,11 @@ namespace MedievalCombat.EditorTools
 
                 var weaponRig = new GameObject("WeaponRig").transform;
                 weaponRig.SetParent(anchor, false);
-                BuildSwordModel(weaponRig, palette, sword);
 
                 root.AddComponent<Health>();
                 root.AddComponent<Stamina>();
                 AddCombatant(root, sword, anchor, weaponRig);
-                root.AddComponent<PlayerCombatInput>();
+                root.AddComponent<PlayerCombatInput>().Loadout = loadout;
                 root.AddComponent<HitReactions>();
                 root.AddComponent<PlayerVitals>();
 
@@ -269,7 +287,6 @@ namespace MedievalCombat.EditorTools
                 eye.localPosition = MannequinFactory.EyePosition;
                 var weaponRig = new GameObject("WeaponRig").transform;
                 weaponRig.SetParent(eye, false);
-                BuildSwordModel(weaponRig, palette, sword);
 
                 root.AddComponent<Stamina>();
                 AddCombatant(root, sword, eye, weaponRig);
@@ -326,7 +343,6 @@ namespace MedievalCombat.EditorTools
 
                 var weaponRig = new GameObject("WeaponRig").transform;
                 weaponRig.SetParent(eye, false);
-                BuildSwordModel(weaponRig, palette, sword);
 
                 root.AddComponent<Stamina>();
                 AddCombatant(root, sword, eye, weaponRig);
@@ -570,7 +586,7 @@ namespace MedievalCombat.EditorTools
             }
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path))
             {

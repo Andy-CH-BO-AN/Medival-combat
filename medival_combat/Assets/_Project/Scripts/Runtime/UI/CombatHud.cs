@@ -198,7 +198,7 @@ namespace MedievalCombat.UI
             {
                 string text = _lastHit.Lethal
                     ? $"{_lastHit.Zone.ToString().ToUpperInvariant()} — KILL"
-                    : $"{_lastHit.Zone}  {_lastHit.Damage:0} dmg   ({_lastHit.Speed:0.0} m/s)";
+                    : $"{_lastHit.Zone}{(_lastHit.ShaftHit ? " (矛桿)" : "")}  {_lastHit.Damage:0} dmg   ({_lastHit.Speed:0.0} m/s)";
                 GUI.Label(new Rect(center.x - 200f, Screen.height * 0.68f, 400f, 30f), text, _labelStyle);
             }
         }
@@ -264,6 +264,30 @@ namespace MedievalCombat.UI
                 bool tooLow = _stamina.Current < _combatant.BlockStaminaCost;
                 Bar(new Rect(x, y + 18f, width, height), _stamina.Current / _stamina.Max,
                     tooLow ? new Color(0.95f, 0.5f, 0.15f) : new Color(0.9f, 0.8f, 0.25f));
+            }
+
+            WeaponDefinition weapon = _combatant.Weapon;
+            if (weapon != null)
+            {
+                string text = weapon.DisplayName;
+                if (_combatant.CurrentPhase == MeleeCombatant.Phase.ChangingWeapon)
+                {
+                    text += "  換手中…";
+                }
+                else if (weapon.AlternateGrip != null)
+                {
+                    text += weapon.IsTwoHanded ? "   F：改單手" : "   F：改雙手";
+                }
+
+                if (_input.Loadout.Length > 1)
+                {
+                    text += "   滾輪：換武器";
+                }
+
+                TextAnchor previous = _labelStyle.alignment;
+                _labelStyle.alignment = TextAnchor.MiddleLeft;
+                GUI.Label(new Rect(x, y - 30f, 520f, 24f), text, _labelStyle);
+                _labelStyle.alignment = previous;
             }
         }
 

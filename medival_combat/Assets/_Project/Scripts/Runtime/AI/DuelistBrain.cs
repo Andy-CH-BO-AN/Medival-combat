@@ -305,21 +305,26 @@ namespace MedievalCombat.AI
 
         // ------------------------------------------------------------------ movement
 
+        /// <summary>The profile's distance, or further out with a weapon that reaches further (a spear).</summary>
+        private float PreferredDistance =>
+            Mathf.Max(profile.preferredDistance, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) - 0.5f);
+
         private void Move()
         {
             float distance = Distance;
+            float preferred = PreferredDistance;
             float forward = 0f;
             bool sprint = false;
             if (_defense == Defense.Backstep && opponent.IsAttacking)
             {
                 forward = -1f;
             }
-            else if (distance > profile.preferredDistance + 0.35f)
+            else if (distance > preferred + 0.35f)
             {
                 forward = 1f;
                 sprint = distance > 6f;
             }
-            else if (distance < profile.preferredDistance - 0.3f)
+            else if (distance < preferred - 0.3f)
             {
                 forward = -0.8f;
             }
@@ -383,7 +388,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float thrustOdds = profile.thrustChance * (_lastBlockedThrust ? 0.4f : 1f);
+            float thrustOdds = Mathf.Max(profile.thrustChance, _self.Weapon.ThrustPreference) * (_lastBlockedThrust ? 0.4f : 1f);
             bool thrust = thrustReaches && (!swingReaches || Roll() < thrustOdds);
             SwingDirection direction = PickDirection();
             if (thrust ? _self.TryStartThrust() : _self.TryStartAttack(direction))

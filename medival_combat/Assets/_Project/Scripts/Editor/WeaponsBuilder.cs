@@ -1,0 +1,245 @@
+using System.Linq;
+using MedievalCombat.Combat;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace MedievalCombat.EditorTools
+{
+    /// <summary>
+    /// Imports the spear model and builds its material, model prefab and the two grip definitions
+    /// (one hand with reach about 2.0 m, two hands about 2.6 m) that name each other as
+    /// alternate grips. Called by <see cref="M0ArenaBuilder"/>. Like the sword, the definitions are
+    /// created once with these numbers and then left alone, so Inspector tuning survives a rebuild;
+    /// the model and grip links are set on every run.
+    /// </summary>
+    public static class WeaponsBuilder
+    {
+        private const string Root = "Assets/_Project";
+        public const string WeaponsFolder = Root + "/Data/Weapons";
+        public const string ModelPrefabsFolder = Root + "/Prefabs/Weapons";
+        private const string SpearModelFolder = Root + "/Models/Weapons/Spear";
+        private const string MaterialsFolder = Root + "/Materials/Weapons";
+
+        public const string SpearOneHandPath = WeaponsFolder + "/W_Spear_OneHand.asset";
+        public const string SpearTwoHandPath = WeaponsFolder + "/W_Spear_TwoHand.asset";
+        public const string SpearModelPrefabPath = ModelPrefabsFolder + "/WM_Spear.prefab";
+        public const string CatalogPath = WeaponsFolder + "/WeaponCatalog.asset";
+
+        // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
+        private const float SpearLength = 2.2f;
+        private const float SpearHeadStart = 1.82f;
+        private const float OneHandGrip = 0.85f;
+        private const float TwoHandGrip = 0.3f;
+        private const float TwoHandSupport = 0.45f;
+
+        /// <summary>Builds the spear and returns its one-hand definition (the two-hand one is its alternate).</summary>
+        public static WeaponDefinition BuildSpear()
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+
+            GameObject model = BuildSpearModel();
+            WeaponDefinition oneHand = LoadOrCreate(SpearOneHandPath, ConfigureOneHand);
+            WeaponDefinition twoHand = LoadOrCreate(SpearTwoHandPath, ConfigureTwoHand);
+            Link(oneHand, model, new Vector3(0f, 0f, -OneHandGrip), twoHand);
+            Link(twoHand, model, new Vector3(0f, 0f, -TwoHandGrip), oneHand);
+            return oneHand;
+        }
+
+        /// <summary>The weapons the duel menu offers, in order (rewritten on every rebuild).</summary>
+        public static WeaponCatalog BuildCatalog(params WeaponDefinition[] weapons)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<WeaponCatalog>();
+                AssetDatabase.CreateAsset(catalog, CatalogPath);
+            }
+
+            catalog.SetWeapons(weapons);
+            EditorUtility.SetDirty(catalog);
+            return catalog;
+        }
+
+        public static WeaponCatalog LoadCatalog() => AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
+
+        /// <summary>Gives an existing weapon its model and display name (set on every rebuild).</summary>
+        public static void SetModel(WeaponDefinition weapon, GameObject model, string displayName)
+        {
+            var so = new SerializedObject(weapon);
+            so.FindProperty("modelPrefab").objectReferenceValue = model;
+            so.FindProperty("displayName").stringValue = displayName;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(weapon);
+        }
+
+        // ------------------------------------------------------------------ definitions
+
+        private static void ConfigureOneHand(SerializedObject so)
+        {
+            so.FindProperty("displayName").stringValue = "長矛（單手）";
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
+            SetBlade(so, OneHandGrip);
+            SetSwing(so, windup: 0.36f, release: 0.26f, recovery: 0.42f, damage: 16f);
+            SetThrust(so, windup: 0.34f, release: 0.17f, recovery: 0.42f, drawBack: 0.05f, extension: 0.55f, damage: 38f);
+            SetGuard(so, new Vector3(0.26f, -0.32f, 0.22f), new Vector3(-0.05f, 0.1f, 1f));
+        }
+
+        private static void ConfigureTwoHand(SerializedObject so)
+        {
+            so.FindProperty("displayName").stringValue = "長矛（雙手）";
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.TwoHanded;
+            so.FindProperty("supportGrip").floatValue = TwoHandSupport;
+            SetBlade(so, TwoHandGrip);
+            SetSwing(so, windup: 0.34f, release: 0.24f, recovery: 0.4f, damage: 22f);
+            SetThrust(so, windup: 0.3f, release: 0.15f, recovery: 0.36f, drawBack: 0f, extension: 0.6f, damage: 46f);
+            SetGuard(so, new Vector3(0.2f, -0.36f, 0.02f), new Vector3(-0.12f, 0.12f, 1f));
+        }
+
+        /// <summary>The hit capsule runs from just ahead of the hand to the tip; only the head cuts.</summary>
+        private static void SetBlade(SerializedObject so, float grip)
+        {
+            so.FindProperty("bladeStart").floatValue = 0.1f;
+            so.FindProperty("bladeEnd").floatValue = SpearLength - grip;
+            so.FindProperty("bladeRadius").floatValue = 0.04f;
+            so.FindProperty("edgeStart").floatValue = SpearHeadStart - grip;
+            so.FindProperty("shaftDamageScale").floatValue = 0.3f;
+        }
+
+        private static void SetSwing(SerializedObject so, float windup, float release, float recovery, float damage)
+        {
+            so.FindProperty("windupTime").floatValue = windup;
+            so.FindProperty("releaseTime").floatValue = release;
+            so.FindProperty("recoveryTime").floatValue = recovery;
+            so.FindProperty("windupAngle").floatValue = -80f;
+            so.FindProperty("followThroughAngle").floatValue = 60f;
+            so.FindProperty("reach").floatValue = 0.3f;
+            so.FindProperty("cutDamage").floatValue = damage;
+        }
+
+        private static void SetThrust(SerializedObject so, float windup, float release, float recovery, float drawBack,
+            float extension, float damage)
+        {
+            so.FindProperty("canThrust").boolValue = true;
+            so.FindProperty("thrustWindupTime").floatValue = windup;
+            so.FindProperty("thrustReleaseTime").floatValue = release;
+            so.FindProperty("thrustRecoveryTime").floatValue = recovery;
+            so.FindProperty("thrustDrawBack").floatValue = drawBack;
+            so.FindProperty("thrustExtension").floatValue = extension;
+            so.FindProperty("thrustDamage").floatValue = damage;
+            so.FindProperty("thrustPreference").floatValue = 0.7f;
+        }
+
+        private static void SetGuard(SerializedObject so, Vector3 grip, Vector3 direction)
+        {
+            so.FindProperty("overrideGuard").boolValue = true;
+            so.FindProperty("guardGripPosition").vector3Value = grip;
+            so.FindProperty("guardBladeDirection").vector3Value = direction;
+        }
+
+        private static WeaponDefinition LoadOrCreate(string path, System.Action<SerializedObject> configure)
+        {
+            var weapon = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(path);
+            if (weapon != null)
+            {
+                return weapon;
+            }
+
+            weapon = ScriptableObject.CreateInstance<WeaponDefinition>();
+            AssetDatabase.CreateAsset(weapon, path);
+            var so = new SerializedObject(weapon);
+            configure(so);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(weapon);
+            return weapon;
+        }
+
+        private static void Link(WeaponDefinition weapon, GameObject model, Vector3 modelOffset, WeaponDefinition alternate)
+        {
+            var so = new SerializedObject(weapon);
+            so.FindProperty("modelPrefab").objectReferenceValue = model;
+            so.FindProperty("modelOffset").vector3Value = modelOffset;
+            so.FindProperty("alternateGrip").objectReferenceValue = alternate;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(weapon);
+        }
+
+        // ------------------------------------------------------------------ model
+
+        /// <summary>Model prefab with its origin at the butt and the shaft along +Z.</summary>
+        private static GameObject BuildSpearModel()
+        {
+            string objPath = SpearModelFolder + "/Spear.obj";
+            var importer = (ModelImporter)AssetImporter.GetAtPath(objPath);
+            if (importer != null && importer.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                importer.SaveAndReimport();
+            }
+
+            Mesh mesh = AssetDatabase.LoadAllAssetsAtPath(objPath).OfType<Mesh>().FirstOrDefault();
+            if (mesh == null)
+            {
+                throw new System.InvalidOperationException($"No mesh in {objPath}");
+            }
+
+            Material material = BuildSpearMaterial();
+            var root = new GameObject("WM_Spear");
+            try
+            {
+                var visual = new GameObject("Mesh");
+                visual.transform.SetParent(root.transform, false);
+                visual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // model +Y (shaft) → +Z
+                visual.AddComponent<MeshFilter>().sharedMesh = mesh;
+                visual.AddComponent<MeshRenderer>().sharedMaterial = material;
+                return PrefabUtility.SaveAsPrefabAsset(root, SpearModelPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static Material BuildSpearMaterial()
+        {
+            Texture2D baseColor = ImportTexture(SpearModelFolder + "/Spear_BaseColor.png", TextureImporterType.Default, sRGB: true);
+            Texture2D normal = ImportTexture(SpearModelFolder + "/Spear_Normal.png", TextureImporterType.NormalMap, sRGB: false);
+            Texture2D metallic = ImportTexture(SpearModelFolder + "/Spear_MetallicSmoothness.png", TextureImporterType.Default, sRGB: false);
+
+            string path = MaterialsFolder + "/M_Spear.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.SetColor("_BaseColor", Color.white);
+            material.SetTexture("_BaseMap", baseColor);
+            material.SetTexture("_BumpMap", normal);
+            material.EnableKeyword("_NORMALMAP");
+            material.SetTexture("_MetallicGlossMap", metallic);
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            material.SetFloat("_Smoothness", 1f); // scales the map's alpha
+            material.SetFloat("_Cull", (float)CullMode.Off); // the source material is double-sided
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Texture2D ImportTexture(string path, TextureImporterType type, bool sRGB)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer != null && (importer.textureType != type || importer.sRGBTexture != sRGB || importer.maxTextureSize != 1024))
+            {
+                importer.textureType = type;
+                importer.sRGBTexture = sRGB;
+                importer.maxTextureSize = 1024;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+    }
+}
