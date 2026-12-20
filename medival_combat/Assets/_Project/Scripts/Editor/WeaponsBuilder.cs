@@ -85,6 +85,7 @@ namespace MedievalCombat.EditorTools
             Link(greatAxe, BuildScaledModel("WM_GreatAxe", mesh, material, GreatAxeScale), Vector3.zero, null);
             SetName(handAxe, "手斧");
             SetName(greatAxe, "大斧");
+            SetFlag(greatAxe, "rightHandOnSupportGrip", true);
         }
 
         // The longsword mesh, from the lower hand: pommel at -0.045 m, guard 0.30–0.34 m, tip 1.30 m.
@@ -105,6 +106,7 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition longsword = LoadOrCreate(LongswordPath, ConfigureLongsword);
             Link(longsword, BuildScaledModel("WM_Longsword", mesh, material, 1f), Vector3.zero, null);
             SetName(longsword, "長劍");
+            SetFlag(longsword, "rightHandOnSupportGrip", true);
             return longsword;
         }
 
@@ -139,6 +141,7 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition fists = LoadOrCreate(FistsPath, ConfigureFists);
             Link(fists, BuildFistModel(skin), Vector3.zero, null);
             SetName(fists, "空手");
+            SetFlag(fists, "bareHanded", true);
             return fists;
         }
 
@@ -226,6 +229,15 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("bladeRadius").floatValue = radius;
             so.FindProperty("edgeStart").floatValue = AxeHeadStart * scale;
             so.FindProperty("shaftDamageScale").floatValue = 0.3f;
+        }
+
+        /// <summary>Sets a body flag on every run (the assets are otherwise left to the Inspector).</summary>
+        private static void SetFlag(WeaponDefinition weapon, string property, bool value)
+        {
+            var so = new SerializedObject(weapon);
+            so.FindProperty(property).boolValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(weapon);
         }
 
         private static void SetName(WeaponDefinition weapon, string displayName)

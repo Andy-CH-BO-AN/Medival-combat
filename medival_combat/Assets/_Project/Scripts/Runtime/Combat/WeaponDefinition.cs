@@ -93,7 +93,15 @@ namespace MedievalCombat.Combat
         [Tooltip("A clean head hit kills outright. Off for fists.")]
         [SerializeField] private bool headHitKills = true;
 
+        [Header("Body")]
+        [Tooltip("Bare fists: the hand closes into a fist on the knuckles instead of round a handle.")]
+        [SerializeField] private bool bareHanded;
+        [Tooltip("Two-handed, held head up (great axe, longsword): the right hand takes the support grip, nearer the head, and the left the main grip. Off for spears, where the left hand leads.")]
+        [SerializeField] private bool rightHandOnSupportGrip;
+
         public string DisplayName => displayName;
+        public bool IsBareHanded => bareHanded;
+        public bool RightHandOnSupportGrip => rightHandOnSupportGrip;
         public Handedness Handedness => handedness;
         public float BladeStart => bladeStart;
         public float BladeEnd => bladeEnd;

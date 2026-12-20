@@ -111,8 +111,11 @@ namespace MedievalCombat.Tests
 
             var axeBody = axe.GetComponent<SoldierBody>();
             Assert.That(axe.TryGetLeftHandTarget(out Vector3 support), Is.True);
-            Assert.That(Vector3.Distance(axeBody.RightGripPoint, axe.WeaponRig.position), Is.LessThan(0.02f), "right hand on the axe grip");
-            Assert.That(Vector3.Distance(axeBody.LeftGripPoint, support), Is.LessThan(0.02f), "left hand on the support grip");
+            // Held head up: the right hand nearer the head (the support grip), the left at the end of the haft.
+            Assert.That(axe.Weapon.RightHandOnSupportGrip, Is.True);
+            Assert.That(Vector3.Distance(axeBody.RightGripPoint, support), Is.LessThan(0.02f), "right hand on the upper grip");
+            Assert.That(Vector3.Distance(axeBody.LeftGripPoint, axe.WeaponRig.position), Is.LessThan(0.02f), "left hand on the lower grip");
+            Assert.That(axeBody.RightGripPoint.y, Is.GreaterThan(axeBody.LeftGripPoint.y), "right hand above the left");
 
             var shieldBody = shield.GetComponent<SoldierBody>();
             Assert.That(Vector3.Distance(shieldBody.LeftGripPoint, shield.ShieldRig.position), Is.LessThan(0.02f), "left hand on the shield handle");
@@ -128,6 +131,13 @@ namespace MedievalCombat.Tests
             var body = npc.GetComponent<SoldierBody>();
             mannequin.GoLimp(npc.transform.forward, 3f, npc.transform.position + Vector3.up * 1.4f);
             yield return new WaitForSeconds(1.5f);
+            // Let the body come to rest, so the soldier (posed last frame) and the ragdoll agree.
+            for (float waited = 0f; waited < 3f && mannequin.Pelvis.linearVelocity.magnitude > 0.05f; waited += Time.deltaTime)
+            {
+                yield return null;
+            }
+
+            yield return null;
 
             Transform hips = body.Bone(HumanBodyBones.Hips);
             Transform head = body.Bone(HumanBodyBones.Head);

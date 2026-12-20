@@ -218,6 +218,18 @@ namespace MedievalCombat.Combat
         public float CurrentWindupTime => _windupTime;
         /// <summary>Seconds spent in the current phase.</summary>
         public float PhaseElapsed => _phaseTime;
+
+        /// <summary>
+        /// Where a thrust starts and draws back to (view space). The default suits a first-person
+        /// view; a fighter with a visible body (see <see cref="SoldierBody"/>) chambers it at the
+        /// hip instead, so the arm can push straight out. Reach is unchanged: the blade still
+        /// travels the weapon's extension towards the crosshair.
+        /// </summary>
+        public Vector3 ThrustOrigin
+        {
+            get => thrustOrigin;
+            set => thrustOrigin = value;
+        }
         /// <summary>Seconds until the current windup releases (0 when not winding up). What an opponent reads to time a parry.</summary>
         public float WindupRemaining => CurrentPhase == Phase.Windup ? Mathf.Max(0f, _windupTime - _phaseTime) : 0f;
         /// <summary>The block cooldown has passed.</summary>

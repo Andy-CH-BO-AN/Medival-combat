@@ -52,3 +52,5 @@ MonoBehaviour:
   parryWindowScale: 1
   defendStaminaScale: 1
   headHitKills: 1
+  bareHanded: 0
+  rightHandOnSupportGrip: 0
