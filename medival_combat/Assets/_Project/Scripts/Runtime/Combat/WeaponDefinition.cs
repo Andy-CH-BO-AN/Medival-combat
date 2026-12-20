@@ -74,6 +74,15 @@ namespace MedievalCombat.Combat
         [Tooltip("For the AI: at least this share of its attacks are thrusts (a spear lives on thrusts).")]
         [SerializeField, Range(0f, 1f)] private float thrustPreference;
 
+        [Header("Against a defence")]
+        [Tooltip("Multiplies the stamina a weapon block costs the defender (guard-breaking power).")]
+        [SerializeField, Min(0f)] private float blockStaminaScale = 1f;
+        [Tooltip("Multiplies the stamina a shield costs the defender to stop this weapon.")]
+        [SerializeField, Min(0f)] private float shieldStaminaScale = 1f;
+        [Tooltip("A blow stopped by a shield hooks it aside: the bearer is stunned for hookStun seconds.")]
+        [SerializeField] private bool hooksShield;
+        [SerializeField, Min(0f)] private float hookStun = 0.7f;
+
         public string DisplayName => displayName;
         public Handedness Handedness => handedness;
         public float BladeStart => bladeStart;
@@ -108,6 +117,10 @@ namespace MedievalCombat.Combat
         public float ThrustDamage => thrustDamage;
         public float ThrustReferenceSpeed => thrustReferenceSpeed;
         public float ThrustPreference => thrustPreference;
+        public float BlockStaminaScale => blockStaminaScale;
+        public float ShieldStaminaScale => shieldStaminaScale;
+        public bool HooksShield => hooksShield;
+        public float HookStun => hookStun;
 
         public float SpeedFactor(float contactSpeed)
         {

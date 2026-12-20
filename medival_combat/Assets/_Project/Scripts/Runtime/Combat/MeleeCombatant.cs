@@ -195,6 +195,8 @@ namespace MedievalCombat.Combat
         public event Action<SwingDirection> SwingStarted;
         public event Action ThrustStarted;
         public event Action BashStarted;
+        /// <summary>An axe hooked a shield aside (attacker, shield bearer).</summary>
+        public static event Action<MeleeCombatant, MeleeCombatant> ShieldHooked;
         /// <summary>A different weapon (or grip) was equipped.</summary>
         public event Action<WeaponDefinition> WeaponChanged;
 
@@ -584,7 +586,7 @@ namespace MedievalCombat.Combat
 
             if (ShieldActive)
             {
-                return ShieldAbsorb(); // a shield soaks the blow but cannot parry
+                return ShieldAbsorb(attacker); // a shield soaks the blow but cannot parry
             }
 
             if (Time.time - _blockStartTime <= parryWindow)
@@ -593,7 +595,8 @@ namespace MedievalCombat.Combat
                 return DefenseResult.Parried;
             }
 
-            if (_stamina == null || _stamina.TrySpend(blockStaminaCost))
+            float cost = blockStaminaCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f);
+            if (_stamina == null || _stamina.TrySpend(cost))
             {
                 return DefenseResult.Blocked;
             }
@@ -615,12 +618,14 @@ namespace MedievalCombat.Combat
         /// </summary>
         public DefenseResult ResolveShieldContact(MeleeCombatant attacker)
         {
-            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb();
+            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb(attacker);
         }
 
-        private DefenseResult ShieldAbsorb()
+        /// <summary>The shield takes a blow: its block cost, scaled by the attacking weapon (an axe bites deeper).</summary>
+        private DefenseResult ShieldAbsorb(MeleeCombatant attacker)
         {
-            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost))
+            float scale = attacker != null && attacker.weapon != null ? attacker.weapon.ShieldStaminaScale : 1f;
+            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * scale))
             {
                 return DefenseResult.Blocked;
             }
@@ -1201,6 +1206,13 @@ namespace MedievalCombat.Combat
                 case DefenseResult.GuardBroken:
                     Bounce();
                     type = ContactType.GuardBroken;
+                    break;
+                case DefenseResult.Blocked when defender.ShieldActive && weapon.HooksShield && !defender.IsDead:
+                    // The axe's beard catches the rim and drags the shield aside: a brief opening.
+                    Bounce();
+                    defender.Stun(weapon.HookStun);
+                    type = ContactType.GuardBroken;
+                    ShieldHooked?.Invoke(this, defender);
                     break;
                 case DefenseResult.Blocked:
                     Bounce();
