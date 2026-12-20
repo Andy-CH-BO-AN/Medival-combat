@@ -30,6 +30,8 @@ namespace MedievalCombat.EditorTools
         private const string AxeModelFolder = Root + "/Models/Weapons/Axe";
         public const string LongswordPath = WeaponsFolder + "/W_Longsword.asset";
         private const string LongswordModelFolder = Root + "/Models/Weapons/Longsword";
+        public const string FistsPath = WeaponsFolder + "/W_Fists.asset";
+        public const string FistModelPrefabPath = ModelPrefabsFolder + "/WM_Fist.prefab";
         public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
         public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
         private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
@@ -123,6 +125,64 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("parryWindowScale").floatValue = 1.5f;
             so.FindProperty("blockStaminaScale").floatValue = 1.2f;
             SetGuard(so, new Vector3(0.22f, -0.44f, 0.3f), new Vector3(0.15f, 0.9f, 0.4f));
+        }
+
+        /// <summary>
+        /// Builds bare fists: a jab (thrust) and a hook (swing), short, fast and light. A punch to
+        /// the head hurts but does not kill, and blocking with bare arms costs more stamina.
+        /// Created once, then left to the Inspector; the model and name are set on every run.
+        /// </summary>
+        public static WeaponDefinition BuildFists(Material skin)
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            WeaponDefinition fists = LoadOrCreate(FistsPath, ConfigureFists);
+            Link(fists, BuildFistModel(skin), Vector3.zero, null);
+            SetName(fists, "空手");
+            return fists;
+        }
+
+        private static void ConfigureFists(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
+            so.FindProperty("bladeStart").floatValue = 0f;
+            so.FindProperty("bladeEnd").floatValue = 0.09f;
+            so.FindProperty("bladeRadius").floatValue = 0.06f;
+            so.FindProperty("edgeStart").floatValue = 0f; // the whole fist strikes
+            so.FindProperty("shaftDamageScale").floatValue = 1f;
+            SetSwing(so, windup: 0.18f, release: 0.16f, recovery: 0.26f, damage: 14f);
+            so.FindProperty("windupAngle").floatValue = -70f;
+            so.FindProperty("followThroughAngle").floatValue = 50f;
+            so.FindProperty("reach").floatValue = 0.5f;
+            so.FindProperty("referenceSpeed").floatValue = 7f;
+            so.FindProperty("speedFactorRange").vector2Value = new Vector2(0.7f, 1.2f);
+            SetThrust(so, windup: 0.12f, release: 0.12f, recovery: 0.22f, drawBack: 0f, extension: 0.62f, damage: 10f);
+            so.FindProperty("thrustReferenceSpeed").floatValue = 3f;
+            so.FindProperty("thrustPreference").floatValue = 0.5f;
+            so.FindProperty("headHitKills").boolValue = false;
+            so.FindProperty("defendStaminaScale").floatValue = 1.6f;
+            SetGuard(so, new Vector3(0.17f, -0.19f, 0.36f), new Vector3(-0.1f, 0.3f, 1f));
+        }
+
+        /// <summary>A clenched fist: origin at the grip, knuckles towards +Z.</summary>
+        private static GameObject BuildFistModel(Material skin)
+        {
+            var root = new GameObject("WM_Fist");
+            try
+            {
+                GameObject fist = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                fist.name = "Fist";
+                Object.DestroyImmediate(fist.GetComponent<Collider>());
+                fist.transform.SetParent(root.transform, false);
+                fist.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+                fist.transform.localScale = new Vector3(0.085f, 0.095f, 0.1f);
+                fist.GetComponent<MeshRenderer>().sharedMaterial = skin;
+                return PrefabUtility.SaveAsPrefabAsset(root, FistModelPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         private static void ConfigureHandAxe(SerializedObject so)

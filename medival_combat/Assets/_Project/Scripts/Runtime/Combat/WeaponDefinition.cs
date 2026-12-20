@@ -86,6 +86,12 @@ namespace MedievalCombat.Combat
         [Header("Defending with it")]
         [Tooltip("Multiplies the fighter's parry window while blocking with this weapon (a longsword controls the bind).")]
         [SerializeField, Min(0f)] private float parryWindowScale = 1f;
+        [Tooltip("Multiplies the stamina the fighter pays to block with this weapon (bare fists pay more).")]
+        [SerializeField, Min(0f)] private float defendStaminaScale = 1f;
+
+        [Header("Lethality")]
+        [Tooltip("A clean head hit kills outright. Off for fists.")]
+        [SerializeField] private bool headHitKills = true;
 
         public string DisplayName => displayName;
         public Handedness Handedness => handedness;
@@ -126,6 +132,8 @@ namespace MedievalCombat.Combat
         public bool HooksShield => hooksShield;
         public float HookStun => hookStun;
         public float ParryWindowScale => parryWindowScale;
+        public float DefendStaminaScale => defendStaminaScale;
+        public bool HeadHitKills => headHitKills;
 
         public float SpeedFactor(float contactSpeed)
         {

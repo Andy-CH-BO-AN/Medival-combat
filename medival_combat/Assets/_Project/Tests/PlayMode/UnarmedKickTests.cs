@@ -1,0 +1,224 @@
+using System.Collections;
+using System.Collections.Generic;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// Bare fists and the kick on minimal fighters. A attacks from the origin facing +Z; B stands
+    /// facing A.
+    /// </summary>
+    public class UnarmedKickTests
+    {
+        private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
+        private const string ShieldPath = "Assets/_Project/Data/Weapons/S_Shield.asset";
+        private const string FistsPath = "Assets/_Project/Data/Weapons/W_Fists.asset";
+
+        private readonly List<Object> _spawned = new List<Object>();
+        private readonly List<CombatContact> _contacts = new List<CombatContact>();
+        private readonly List<HitInfo> _hits = new List<HitInfo>();
+        private WeaponDefinition _sword;
+        private ShieldDefinition _shield;
+        private WeaponDefinition _fists;
+        private int _previousFrameRate;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+            _sword = Load<WeaponDefinition>(SwordPath);
+            _shield = Load<ShieldDefinition>(ShieldPath);
+            _fists = Load<WeaponDefinition>(FistsPath);
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(20f, 1f, 20f);
+            _spawned.Add(floor);
+
+            MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.AnyHitLanded += OnHit;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.AnyHitLanded -= OnHit;
+            foreach (Object o in _spawned)
+            {
+                Object.Destroy(o);
+            }
+
+            _spawned.Clear();
+            _contacts.Clear();
+            _hits.Clear();
+            Application.targetFrameRate = _previousFrameRate;
+        }
+
+        private void OnContact(CombatContact contact) => _contacts.Add(contact);
+
+        private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone) => _hits.Add(hit);
+
+        [Test]
+        public void Fists_AreFastAndLight_AndPunchesDoNotKill()
+        {
+            Assert.That(_fists.DisplayName, Is.EqualTo("空手"));
+            Assert.That(_fists.IsTwoHanded, Is.False);
+            Assert.That(_fists.CanThrust, Is.True, "a jab");
+            Assert.That(_fists.HeadHitKills, Is.False);
+            Assert.That(_sword.HeadHitKills, Is.True);
+            Assert.That(_fists.WindupTime, Is.LessThan(_sword.WindupTime));
+            Assert.That(_fists.CutDamage, Is.LessThan(_sword.CutDamage / 2f));
+            Assert.That(_fists.DefendStaminaScale, Is.GreaterThan(1f));
+            Assert.That(_fists.ModelPrefab, Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator APunchToTheHead_Hurts_ButDoesNotKill()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _fists);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.75f), 180f, _sword);
+            b.GetComponentInChildren<HitZone>().Configure(BodyZone.Head, SurfaceKind.Flesh);
+            var health = b.GetComponent<Health>();
+
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            yield return WaitIdle(a);
+            Assert.That(_hits.Count, Is.EqualTo(1), "the hook landed");
+            Assert.That(_hits[0].Zone, Is.EqualTo(BodyZone.Head));
+            Assert.That(_hits[0].Lethal, Is.False);
+            Assert.That(health.IsDead, Is.False);
+            Assert.That(health.Current, Is.LessThan(health.Max));
+        }
+
+        [UnityTest]
+        public IEnumerator BlockingWithBareArms_CostsMoreStamina()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f, _fists);
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            yield return WaitForContact(1.5f);
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - b.BlockStaminaCost * _fists.DefendStaminaScale).Within(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator AKick_BreaksARaisedGuard()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.8f), 180f, _sword);
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+
+            Assert.That(a.TryStartKick(), Is.True);
+            Assert.That(a.CurrentAttack, Is.EqualTo(AttackKind.Kick));
+            yield return WaitForContact(1f);
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
+            Assert.That(b.IsBlocking, Is.False);
+            Assert.That(b.IsStunned, Is.True);
+            Assert.That(_hits, Is.Empty, "a guarded kick does no harm");
+        }
+
+        [UnityTest]
+        public IEnumerator AKick_ToAnOpenFighter_Staggers_WithAnyWeapon()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _fists);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.8f), 180f, _sword);
+            float before = a.Stamina.Current;
+
+            Assert.That(a.TryStartKick(), Is.True);
+            Assert.That(a.Stamina.Current, Is.LessThan(before), "kicking costs stamina");
+            Assert.That(a.TryStartKick(), Is.False, "one kick at a time");
+            float end = Time.time + 1f;
+            while (_hits.Count == 0)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the kick never landed");
+                yield return null;
+            }
+
+            Assert.That(_hits[0].Kind, Is.EqualTo(AttackKind.Kick));
+            Assert.That(_hits[0].Lethal, Is.False);
+            Assert.That(b.IsStunned, Is.True);
+            yield return WaitIdle(a);
+        }
+
+        [UnityTest]
+        public IEnumerator AKick_FallsShort_FromSwordDistance()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);
+            Fighter("B", new Vector3(0f, 0f, 1.6f), 180f, _sword);
+            Assert.That(a.TryStartKick(), Is.True);
+            yield return WaitIdle(a);
+            Assert.That(_hits, Is.Empty);
+            Assert.That(_contacts, Is.Empty);
+            Assert.That(a.ApproximateKickReach, Is.LessThan(1.6f));
+        }
+
+        private IEnumerator WaitForContact(float timeout)
+        {
+            float end = Time.time + timeout;
+            while (_contacts.Count == 0)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"no contact happened (hits: {_hits.Count})");
+                yield return null;
+            }
+        }
+
+        private static IEnumerator WaitIdle(MeleeCombatant combatant)
+        {
+            float end = Time.time + 3f;
+            while (combatant.CurrentPhase != MeleeCombatant.Phase.Idle)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "never went idle");
+                yield return null;
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private MeleeCombatant Fighter(string name, Vector3 feet, float yaw, WeaponDefinition weapon)
+        {
+            var go = new GameObject(name);
+            _spawned.Add(go);
+            go.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
+
+            var eye = new GameObject("Eye").transform;
+            eye.SetParent(go.transform, false);
+            eye.localPosition = new Vector3(0f, 1.42f, 0f);
+
+            go.AddComponent<Health>();
+            go.AddComponent<Stamina>();
+
+            var torso = new GameObject("Torso");
+            torso.transform.SetParent(go.transform, false);
+            torso.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+            var capsule = torso.AddComponent<CapsuleCollider>();
+            capsule.radius = 0.2f;
+            capsule.height = 0.8f;
+            capsule.isTrigger = true;
+            torso.AddComponent<HitZone>();
+
+            var combatant = go.AddComponent<MeleeCombatant>();
+            combatant.Configure(weapon, eye);
+            return combatant;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+#if UNITY_EDITOR
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, $"missing {path}: run Medieval Combat > Build All Scenes");
+            return asset;
+#else
+            Assert.Ignore("needs the editor's AssetDatabase");
+            return null;
+#endif
+        }
+    }
+}

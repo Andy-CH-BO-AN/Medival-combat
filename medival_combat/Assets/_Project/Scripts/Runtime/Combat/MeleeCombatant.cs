@@ -49,6 +49,18 @@ namespace MedievalCombat.Combat
         [SerializeField] private Transform viewAnchor;
         [Tooltip("Child of the view anchor that holds the weapon model; this script poses it.")]
         [SerializeField] private Transform weaponRig;
+        [Header("Kick (any weapon)")]
+        [SerializeField, Min(0.01f)] private float kickWindupTime = 0.2f;
+        [SerializeField, Min(0.01f)] private float kickReleaseTime = 0.16f;
+        [SerializeField, Min(0.01f)] private float kickRecoveryTime = 0.5f;
+        [SerializeField, Min(0f)] private float kickStaminaCost = 15f;
+        [SerializeField, Min(0f)] private float kickDamage = 6f;
+        [Tooltip("The foot travels forward from this distance to kickReach (m, from the feet) at kickHeight.")]
+        [SerializeField, Min(0f)] private float kickStart = 0.3f;
+        [SerializeField, Min(0f)] private float kickReach = 0.85f;
+        [SerializeField, Min(0f)] private float kickHeight = 0.9f;
+        [SerializeField, Min(0.05f)] private float kickRadius = 0.28f;
+
         [Tooltip("Carried in the left hand with a one-handed weapon (optional).")]
         [SerializeField] private ShieldDefinition shield;
         [Tooltip("Child of the view anchor that holds the shield model; created when missing.")]
@@ -139,6 +151,35 @@ namespace MedievalCombat.Combat
         /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
         public bool CanBash => ShieldActive && CanAttack;
+        public bool CanKick => CanAttack;
+        /// <summary>Rough horizontal reach of a kick from the feet (metres).</summary>
+        public float ApproximateKickReach => kickReach + kickRadius + 0.2f;
+
+        /// <summary>
+        /// For the body: 0 when not kicking; 0..1 chambering the knee (windup), 1..2 driving the
+        /// foot out (release), 2..3 bringing it back (recovery).
+        /// </summary>
+        public float KickProgress
+        {
+            get
+            {
+                if (CurrentAttack != AttackKind.Kick)
+                {
+                    return 0f;
+                }
+
+                return CurrentPhase switch
+                {
+                    Phase.Windup => Mathf.Clamp01(_phaseTime / _windupTime),
+                    Phase.Release => 1f + Mathf.Clamp01(_phaseTime / kickReleaseTime),
+                    Phase.Recovery => 2f + Mathf.Clamp01(_phaseTime / Mathf.Max(0.01f, _phaseDuration)),
+                    _ => 0f,
+                };
+            }
+        }
+
+        /// <summary>A bash or a kick: a shove that breaks guards, swept by a sphere instead of the blade.</summary>
+        private bool IsShove => CurrentAttack == AttackKind.Bash || CurrentAttack == AttackKind.Kick;
         public Transform ViewAnchor => viewAnchor;
         public Transform WeaponRig => weaponRig;
         /// <summary>
@@ -197,6 +238,7 @@ namespace MedievalCombat.Combat
         public event Action<SwingDirection> SwingStarted;
         public event Action ThrustStarted;
         public event Action BashStarted;
+        public event Action KickStarted;
         /// <summary>An axe hooked a shield aside (attacker, shield bearer).</summary>
         public static event Action<MeleeCombatant, MeleeCombatant> ShieldHooked;
         /// <summary>A different weapon (or grip) was equipped.</summary>
@@ -378,6 +420,26 @@ namespace MedievalCombat.Combat
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
             BashStarted?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// Kicks straight ahead with any weapon in hand: like a bash, whoever the foot reaches is
+        /// staggered and a raised guard is broken instead of hurt. Works from idle and out of a block.
+        /// </summary>
+        public bool TryStartKick()
+        {
+            if (!CanKick || (_stamina != null && !_stamina.TrySpendIfAffordable(kickStaminaCost)))
+            {
+                return false;
+            }
+
+            CurrentAttack = AttackKind.Kick;
+            _windupTime = kickWindupTime;
+            _riposteUntil = float.NegativeInfinity;
+            EnterPhase(Phase.Windup);
+            _hitThisSwing.Clear();
+            KickStarted?.Invoke();
             return true;
         }
 
@@ -597,7 +659,8 @@ namespace MedievalCombat.Combat
                 return DefenseResult.Parried;
             }
 
-            float cost = blockStaminaCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f);
+            float cost = blockStaminaCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f)
+                * (weapon != null ? weapon.DefendStaminaScale : 1f);
             if (_stamina == null || _stamina.TrySpend(cost))
             {
                 return DefenseResult.Blocked;
@@ -683,7 +746,7 @@ namespace MedievalCombat.Combat
                     _currentPose = SwingMath.Blend(_currentPose, ShieldActive ? GuardPose() : BlockPose(), settle);
                     break;
 
-                case Phase.Windup when CurrentAttack == AttackKind.Bash:
+                case Phase.Windup when IsShove:
                 {
                     float t = _phaseTime / _windupTime;
                     _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
@@ -696,14 +759,18 @@ namespace MedievalCombat.Combat
                     break;
                 }
 
-                case Phase.Release when CurrentAttack == AttackKind.Bash:
+                case Phase.Release when IsShove:
                 {
-                    float t = Mathf.Clamp01(_phaseTime / shield.BashReleaseTime);
+                    bool bash = CurrentAttack == AttackKind.Bash;
+                    float t = Mathf.Clamp01(_phaseTime / (bash ? shield.BashReleaseTime : kickReleaseTime));
                     _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
-                    if (BashStrike() || t >= 1f)
+                    bool struck = bash
+                        ? ShoveStrike(shieldRig.TransformPoint(Vector3.forward * 0.05f), shield.BashRadius, shield.BashDamage, SurfaceKind.Wood)
+                        : ShoveStrike(KickPoint(t), kickRadius, kickDamage, SurfaceKind.Flesh);
+                    if (struck || t >= 1f)
                     {
                         EnterPhase(Phase.Recovery);
-                        _phaseDuration = shield.BashRecoveryTime;
+                        _phaseDuration = RecoveryTime;
                     }
 
                     break;
@@ -856,15 +923,21 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>Where the kicking foot is (world), t = 0..1 through the release.</summary>
+        private Vector3 KickPoint(float t)
+        {
+            Vector3 forward = transform.forward;
+            return transform.position + Vector3.up * kickHeight + forward * Mathf.Lerp(kickStart, kickReach, SwingMath.SmoothStep01(t));
+        }
+
         /// <summary>
-        /// The bash's strike: the first fighter within the sphere around the shield face is
-        /// staggered; a raised guard facing the bash is broken instead of hurting them.
+        /// A bash's or a kick's strike: the first fighter within the sphere is staggered; a raised
+        /// guard facing the attacker is broken instead of hurting them.
         /// </summary>
         /// <returns>True once something was struck.</returns>
-        private bool BashStrike()
+        private bool ShoveStrike(Vector3 face, float radius, float damage, SurfaceKind surface)
         {
-            Vector3 face = shieldRig.TransformPoint(Vector3.forward * 0.05f);
-            int count = Physics.OverlapSphereNonAlloc(face, shield.BashRadius, _overlaps, hitMask, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(face, radius, _overlaps, hitMask, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
@@ -886,12 +959,12 @@ namespace MedievalCombat.Combat
                 Vector3 point = other.ClosestPoint(face);
                 owner.TryGetComponent(out MeleeCombatant defender);
                 bool guarded = defender != null && defender.CurrentPhase == Phase.Block && defender.IsInBlockCone(viewAnchor.position);
-                var hit = new HitInfo(zone.Zone, guarded ? 0f : shield.BashDamage, false, point, push, 4f, gameObject, weapon,
-                    AttackKind.Bash);
+                var hit = new HitInfo(zone.Zone, guarded ? 0f : damage, false, point, push, 4f, gameObject, weapon,
+                    CurrentAttack);
                 if (guarded)
                 {
                     defender.EndBlock();
-                    Raise(new CombatContact(ContactType.GuardBroken, point, push, this, defender, SurfaceKind.Wood));
+                    Raise(new CombatContact(ContactType.GuardBroken, point, push, this, defender, surface));
                 }
                 else
                 {
@@ -936,6 +1009,7 @@ namespace MedievalCombat.Combat
         {
             AttackKind.Thrust => weapon.ThrustRecoveryTime,
             AttackKind.Bash => shield.BashRecoveryTime,
+            AttackKind.Kick => kickRecoveryTime,
             _ => weapon.RecoveryTime,
         };
 
@@ -1050,7 +1124,7 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                bool swinging = other.CurrentPhase == Phase.Release && other.CurrentAttack != AttackKind.Bash;
+                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove;
                 bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
                 if (!swinging && !blocking)
                 {
@@ -1272,10 +1346,12 @@ namespace MedievalCombat.Combat
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = candidate.AlongBlade < weapon.EdgeStart;
-            float damage = shaft
-                ? baseDamage * weapon.ShaftDamageScale * DamageRules.Multiplier(zone) * speedFactor
-                : DamageRules.Damage(zone, baseDamage, speedFactor);
-            var hit = new HitInfo(zone, damage, !shaft && DamageRules.IsLethal(zone), candidate.Point, travelWorld,
+            // A head hit kills, unless it is the haft or a weapon that cannot kill outright (fists).
+            bool lethal = !shaft && weapon.HeadHitKills && DamageRules.IsLethal(zone);
+            float damage = lethal
+                ? DamageRules.Damage(zone, baseDamage, speedFactor)
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * DamageRules.Multiplier(zone) * speedFactor;
+            var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
                 contactSpeed, gameObject, weapon, CurrentAttack, shaft);
 
             _hitThisSwing.Add(owner);

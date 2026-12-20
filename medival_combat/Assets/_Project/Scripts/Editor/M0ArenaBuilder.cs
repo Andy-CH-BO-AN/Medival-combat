@@ -64,8 +64,9 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition spear = WeaponsBuilder.BuildSpear();
             WeaponsBuilder.BuildAxes(out WeaponDefinition handAxe, out WeaponDefinition greatAxe);
             WeaponDefinition longsword = WeaponsBuilder.BuildLongsword();
-            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword);
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword });
+            WeaponDefinition fists = WeaponsBuilder.BuildFists(palette.Skin);
+            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists);
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);
