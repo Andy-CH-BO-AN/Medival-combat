@@ -284,6 +284,7 @@ namespace MedievalCombat.UI
                     text = $"{text}   ＋{_combatant.Shield.DisplayName}   R：盾擊";
                 }
 
+                text += "   V：踢";
                 if (_input.Loadout.Length > 1)
                 {
                     text += "   滾輪：換武器";

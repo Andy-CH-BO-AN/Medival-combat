@@ -40,6 +40,9 @@ namespace MedievalCombat.Combat
         [Tooltip("Ground covered by one full cycle (two steps), metres.")]
         [SerializeField, Min(0.2f)] private float strideLength = 1.3f;
         [SerializeField, Range(0f, 60f)] private float legSwingDegrees = 28f;
+        [Tooltip("How far the right thigh swings up in a front kick, and how far the knee chambers first.")]
+        [SerializeField, Range(0f, 120f)] private float kickThighDegrees = 85f;
+        [SerializeField, Range(0f, 150f)] private float kickKneeDegrees = 100f;
         [SerializeField, Range(0f, 90f)] private float kneeBendDegrees = 40f;
         [Tooltip("Speed (m/s) at which the swing reaches its full size.")]
         [SerializeField, Min(0.1f)] private float fullSwingSpeed = 3f;
@@ -313,7 +316,45 @@ namespace MedievalCombat.Combat
                 pelvis.transform.localRotation = Quaternion.AngleAxis(-lean * 0.2f, _leanAxis) * _stand[0].rotation;
             }
 
+            Kick();
             ReachForGrip();
+        }
+
+        /// <summary>
+        /// A front kick on the right leg: the knee chambers (windup), the foot snaps out (release)
+        /// and the leg comes back down (recovery).
+        /// </summary>
+        private void Kick()
+        {
+            float progress = _combatant != null ? _combatant.KickProgress : 0f;
+            if (progress <= 0f)
+            {
+                return;
+            }
+
+            float thigh, knee;
+            if (progress < 1f)
+            {
+                float t = SwingMath.SmoothStep01(progress);
+                thigh = 0.7f * t;
+                knee = t;
+            }
+            else if (progress < 2f)
+            {
+                float t = SwingMath.SmoothStep01(progress - 1f);
+                thigh = Mathf.Lerp(0.7f, 1f, t);
+                knee = 1f - t;
+            }
+            else
+            {
+                float t = SwingMath.SmoothStep01(progress - 2f);
+                thigh = 1f - t;
+                knee = 0f;
+            }
+
+            // Negative rotation about the local X axis swings a leg forwards (see Walk).
+            thighRight.transform.localRotation = Quaternion.AngleAxis(-thigh * kickThighDegrees, Vector3.right) * _stand[9].rotation;
+            shinRight.transform.localRotation = Quaternion.AngleAxis(knee * kickKneeDegrees, Vector3.right) * _stand[10].rotation;
         }
 
         /// <summary>Normalised walk cycle (0..1 amount) for how fast the root moved since last frame.</summary>

@@ -108,7 +108,7 @@ namespace MedievalCombat.App
 
             y += 76f;
             GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 50f),
-                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
+                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
         }
 
         /// <summary>
