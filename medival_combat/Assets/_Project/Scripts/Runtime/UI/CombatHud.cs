@@ -220,6 +220,18 @@ namespace MedievalCombat.UI
                     color = new Color(1f, 0.45f, 0.3f);
                     offset = new Vector2(0f, -34f);
                     break;
+                case MeleeCombatant.Phase.Windup:
+                case MeleeCombatant.Phase.Release:
+                case MeleeCombatant.Phase.Recovery:
+                    if (_combatant.CurrentAttack != AttackKind.Thrust)
+                    {
+                        goto default;
+                    }
+
+                    text = "刺";
+                    color = new Color(1f, 0.6f, 0.2f);
+                    offset = new Vector2(0f, -34f);
+                    break;
                 default:
                 {
                     SwingDirection shown = _combatant.IsAttacking ? _combatant.CurrentDirection : _input.PredictedDirection;

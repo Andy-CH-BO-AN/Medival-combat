@@ -127,7 +127,44 @@ namespace MedievalCombat.Tests
             Assert.That(_hits[0].Attacker, Is.EqualTo(_attacker.gameObject));
         }
 
+        [UnityTest]
+        public IEnumerator ReadsAThrust_AndBlocks()
+        {
+            DuelistProfile p = Passive();
+            p.defendChance = 1f;
+            p.parryChance = 0f;
+            // A thrust's point is already forward when the windup ends, so it meets the guard
+            // sooner than a swing does: react at once, or the fresh block is still a parry.
+            p.reactionTime = 0f;
+            yield return DefendAgainstOneSwing(p, thrust: true);
+
+            Assert.That(_contacts.Count, Is.GreaterThan(0), "the thrust was stopped");
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(_hits, Is.Empty);
+        }
+
         // ------------------------------------------------------------------ offense
+
+        [UnityTest]
+        public IEnumerator Thrusts_WhenItsProfileSaysSo()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.4f), 180f);
+            DuelistProfile p = DuelistProfile.Normal;
+            p.attackInterval = new Vector2(0.2f, 0.3f);
+            p.feintChance = 0f;
+            p.thrustChance = 1f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
+
+            float end = Time.time + 4f;
+            while (_hits.Count == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(brain.ThrustsStarted, Is.GreaterThan(0));
+            Assert.That(_hits.Count, Is.GreaterThan(0), "a thrust landed");
+            Assert.That(_hits[0].Kind, Is.EqualTo(AttackKind.Thrust));
+        }
 
         [UnityTest]
         public IEnumerator AttacksAnOpponentInReach()
@@ -192,13 +229,13 @@ namespace MedievalCombat.Tests
         private DuelistBrain _brain;
 
         /// <summary>A fighter 1.3 m in front of the duellist swings once from the side.</summary>
-        private IEnumerator DefendAgainstOneSwing(DuelistProfile profile)
+        private IEnumerator DefendAgainstOneSwing(DuelistProfile profile, bool thrust = false)
         {
             _attacker = Fighter("Attacker", new Vector3(0f, 0f, 1.3f), 180f);
             _brain = Duelist(Vector3.zero, 0f, _attacker, profile);
             yield return new WaitForSeconds(0.6f); // settles: faces, aims, holds its distance
 
-            Assert.That(_attacker.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(thrust ? _attacker.TryStartThrust() : _attacker.TryStartAttack(SwingDirection.Left), Is.True);
             float end = Time.time + 1.5f;
             while (_contacts.Count == 0 && _hits.Count == 0 && Time.time < end)
             {

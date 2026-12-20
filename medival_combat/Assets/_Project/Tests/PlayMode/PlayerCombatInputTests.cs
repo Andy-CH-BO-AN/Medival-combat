@@ -16,6 +16,7 @@ namespace MedievalCombat.Tests
         private const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
 
         private Mouse _mouse;
+        private Keyboard _keyboard;
         private InputActionAsset _actions;
         private GameObject _player;
         private MeleeCombatant _attacker;
@@ -27,7 +28,7 @@ namespace MedievalCombat.Tests
             base.Setup();
             _previousTargetFrameRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
-            InputSystem.AddDevice<Keyboard>();
+            _keyboard = InputSystem.AddDevice<Keyboard>();
             _mouse = InputSystem.AddDevice<Mouse>();
             _actions = InputActionAsset.FromJson(File.ReadAllText(ActionsPath));
 
@@ -90,6 +91,28 @@ namespace MedievalCombat.Tests
             yield return Click();
             Assert.That(_attacker.IsAttacking, Is.True);
             Assert.That(_attacker.CurrentDirection, Is.EqualTo(SwingDirection.Down));
+        }
+
+        [UnityTest]
+        public IEnumerator PressingQ_Thrusts()
+        {
+            Press(_keyboard.qKey, queueEventOnly: true);
+            yield return null;
+            Release(_keyboard.qKey, queueEventOnly: true);
+            yield return null;
+            Assert.That(_attacker.IsAttacking, Is.True);
+            Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Thrust));
+        }
+
+        [UnityTest]
+        public IEnumerator MiddleClick_Thrusts()
+        {
+            Press(_mouse.middleButton, queueEventOnly: true);
+            yield return null;
+            Release(_mouse.middleButton, queueEventOnly: true);
+            yield return null;
+            Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Thrust));
+            Assert.That(_attacker.IsAttacking, Is.True);
         }
 
         [UnityTest]

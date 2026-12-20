@@ -35,6 +35,19 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0.1f)] private float referenceSpeed = 18f;
         [SerializeField] private Vector2 speedFactorRange = new Vector2(0.6f, 1.2f);
 
+        [Header("Thrust (point driven along the line of sight)")]
+        [SerializeField] private bool canThrust = true;
+        [SerializeField, Min(0.01f)] private float thrustWindupTime = 0.32f;
+        [SerializeField, Min(0.01f)] private float thrustReleaseTime = 0.16f;
+        [SerializeField, Min(0.01f)] private float thrustRecoveryTime = 0.38f;
+        [Tooltip("Grip distance from the thrust origin when drawn back (end of the windup), metres.")]
+        [SerializeField, Min(0f)] private float thrustDrawBack = 0.05f;
+        [Tooltip("Grip distance from the thrust origin at full extension, metres.")]
+        [SerializeField, Min(0f)] private float thrustExtension = 0.85f;
+        [SerializeField, Min(0f)] private float thrustDamage = 34f;
+        [Tooltip("Point speed (m/s) at contact that deals exactly thrustDamage.")]
+        [SerializeField, Min(0.1f)] private float thrustReferenceSpeed = 5f;
+
         public string DisplayName => displayName;
         public Handedness Handedness => handedness;
         public float BladeStart => bladeStart;
@@ -49,14 +62,28 @@ namespace MedievalCombat.Combat
         public float CutDamage => cutDamage;
         public float ReferenceSpeed => referenceSpeed;
         public Vector2 SpeedFactorRange => speedFactorRange;
+        public bool CanThrust => canThrust;
+        public float ThrustWindupTime => thrustWindupTime;
+        public float ThrustReleaseTime => thrustReleaseTime;
+        public float ThrustRecoveryTime => thrustRecoveryTime;
+        public float ThrustDrawBack => thrustDrawBack;
+        public float ThrustExtension => thrustExtension;
+        public float ThrustDamage => thrustDamage;
+        public float ThrustReferenceSpeed => thrustReferenceSpeed;
 
         public float SpeedFactor(float contactSpeed)
         {
             return Mathf.Clamp(contactSpeed / referenceSpeed, speedFactorRange.x, speedFactorRange.y);
         }
 
+        public float ThrustSpeedFactor(float contactSpeed)
+        {
+            return Mathf.Clamp(contactSpeed / thrustReferenceSpeed, speedFactorRange.x, speedFactorRange.y);
+        }
+
         private void OnValidate()
         {
+            thrustExtension = Mathf.Max(thrustExtension, thrustDrawBack + 0.05f);
             bladeEnd = Mathf.Max(bladeEnd, bladeStart + 0.01f);
             speedFactorRange.y = Mathf.Max(speedFactorRange.y, speedFactorRange.x);
         }

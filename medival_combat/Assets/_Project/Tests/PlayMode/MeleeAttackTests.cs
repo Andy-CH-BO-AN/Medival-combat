@@ -182,7 +182,80 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(_dummy.transform.position, home), Is.LessThan(1e-3f));
         }
 
+        // ------------------------------------------------------------------ thrust
+
+        [UnityTest]
+        public IEnumerator ThrustAtChestHeight_HitsTorso_PushingStraightAway()
+        {
+            yield return Thrust(eyeHeight: 1.42f);
+
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            HitInfo hit = _hits[0];
+            Assert.That(hit.Kind, Is.EqualTo(AttackKind.Thrust));
+            Assert.That(hit.Zone, Is.EqualTo(BodyZone.Torso));
+            Assert.That(_dummyHealth.IsDead, Is.False);
+            Assert.That(Vector3.Dot(hit.Direction, Vector3.forward), Is.GreaterThan(0.95f), "pushes along the thrust");
+
+            WeaponDefinition sword = _attacker.Weapon;
+            float multiplier = DamageRules.Multiplier(hit.Zone);
+            Assert.That(hit.Damage, Is.InRange(sword.ThrustDamage * multiplier * sword.SpeedFactorRange.x - 1e-3f,
+                sword.ThrustDamage * multiplier * sword.SpeedFactorRange.y + 1e-3f));
+        }
+
+        [UnityTest]
+        public IEnumerator ThrustToTheHead_KillsInstantly()
+        {
+            yield return Thrust(eyeHeight: 2.0f);
+
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            Assert.That(_hits[0].Zone, Is.EqualTo(BodyZone.Head));
+            Assert.That(_dummyHealth.IsDead, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Thrust_ReachesFurtherThanASwing()
+        {
+            var far = new Vector3(0f, 0f, 1.7f);
+            _dummyHealth.GetComponent<Rigidbody>().position = far;
+            _dummyHealth.transform.position = far;
+            yield return new WaitForFixedUpdate();
+
+            yield return Swing(eyeHeight: 1.42f, SwingDirection.Left);
+            Assert.That(_hits, Is.Empty, "a swing falls short");
+
+            yield return Thrust(eyeHeight: 1.42f);
+            Assert.That(_hits.Count, Is.EqualTo(1), "the thrust reaches");
+            Assert.That(_attacker.ApproximateThrustReach, Is.GreaterThan(_attacker.ApproximateReach));
+        }
+
+        [UnityTest]
+        public IEnumerator Thrust_RunsItsOwnPhases_AndIgnoresAttacksMeanwhile()
+        {
+            _eye.localPosition = new Vector3(0f, 1.42f, 0f);
+            Assert.That(_attacker.TryStartThrust(), Is.True);
+            Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Thrust));
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.Windup));
+            Assert.That(_attacker.TryStartAttack(SwingDirection.Down), Is.False);
+            Assert.That(_attacker.TryStartThrust(), Is.False);
+
+            yield return WaitForPhase(MeleeCombatant.Phase.Release, 1f);
+            yield return WaitForPhase(MeleeCombatant.Phase.Recovery, 1f);
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            yield return WaitForPhase(MeleeCombatant.Phase.Idle, 1f);
+
+            Assert.That(_attacker.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Swing), "a later swing is a swing again");
+        }
+
         // ------------------------------------------------------------------ helpers
+
+        private IEnumerator Thrust(float eyeHeight)
+        {
+            _eye.localPosition = new Vector3(0f, eyeHeight, 0f);
+            _eye.localRotation = Quaternion.identity;
+            Assert.That(_attacker.TryStartThrust(), Is.True);
+            yield return WaitForPhase(MeleeCombatant.Phase.Idle, 3f);
+        }
 
         private IEnumerator Swing(float eyeHeight, SwingDirection direction, float pitchDown = 0f)
         {

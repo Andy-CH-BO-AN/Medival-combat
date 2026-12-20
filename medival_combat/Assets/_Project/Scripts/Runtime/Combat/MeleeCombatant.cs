@@ -11,9 +11,11 @@ namespace MedievalCombat.Combat
     ///
     /// Phases: Idle, Windup → Release (the only phase that can hit) → Recovery, Block, Stunned.
     ///
-    /// Swings are posed procedurally in the view anchor's space, so they follow where the fighter
-    /// looks. Hit detection sweeps the blade capsule in small angular steps between frames so
-    /// fast swings cannot tunnel. On every step the blade is checked, in order, against:
+    /// Two kinds of attack: a swing (an arc in one of eight directions) and a thrust (the point
+    /// driven straight out to the crosshair). Both are posed procedurally in the view anchor's
+    /// space, so they follow where the fighter looks. Hit detection sweeps the blade capsule in
+    /// small steps between frames (angular for a swing, along the blade for a thrust) so fast
+    /// attacks cannot tunnel. On every step the blade is checked, in order, against:
     ///  1. other fighters' blades: a swinging blade → Clash, a blocking blade → block or parry;
     ///  2. body hit zones: the owner's block (aim cone + timing) decides Blocked / Parried /
     ///     GuardBroken, otherwise the hit lands (each body at most once per swing);
@@ -78,10 +80,18 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float riposteWindow = 0.8f;
         [SerializeField, Range(0.1f, 1f)] private float riposteWindupScale = 0.5f;
 
+        [Header("Thrust (view space)")]
+        [Tooltip("Where the thrusting hand starts from, relative to the eyes (metres).")]
+        [SerializeField] private Vector3 thrustOrigin = new Vector3(0.16f, -0.22f, 0f);
+        [Tooltip("The thrust converges on the crosshair this far ahead (metres).")]
+        [SerializeField, Min(0.5f)] private float thrustAimDistance = 2.2f;
+
         [Header("Hit detection")]
         [SerializeField] private LayerMask hitMask = ~0;
         [Tooltip("Largest blade rotation between two overlap checks.")]
         [SerializeField, Range(0.5f, 10f)] private float maxSweepStepDegrees = 2f;
+        [Tooltip("Largest thrust advance between two overlap checks (metres).")]
+        [SerializeField, Range(0.01f, 0.2f)] private float maxThrustStep = 0.04f;
 
         private const int OverlapBufferSize = 32;
         private const int ContactSamples = 6;
@@ -97,6 +107,7 @@ namespace MedievalCombat.Combat
         private float _phaseTime;
         private float _phaseDuration;
         private float _previousAngle;
+        private float _previousExtension;
         private float _windupTime;
         private float _blockStartTime = float.NegativeInfinity;
         private float _blockReadyTime = float.NegativeInfinity;
@@ -116,6 +127,9 @@ namespace MedievalCombat.Combat
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
         public SwingDirection CurrentDirection { get; private set; } = SwingDirection.Left;
+        /// <summary>Swing or thrust: what the current (or last) attack is.</summary>
+        public AttackKind CurrentAttack { get; private set; } = AttackKind.Swing;
+        public bool CanThrust => weapon != null && weapon.CanThrust;
         public bool IsDead => _health != null && _health.IsDead;
         public bool IsAttacking => CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release || CurrentPhase == Phase.Recovery;
         public bool IsBlocking => CurrentPhase == Phase.Block;
@@ -136,12 +150,15 @@ namespace MedievalCombat.Combat
         public bool BlockReady => Time.time >= _blockReadyTime;
         /// <summary>Rough horizontal reach of a swing from the feet (metres), for brains judging distance.</summary>
         public float ApproximateReach => weapon != null ? weapon.Reach + weapon.BladeEnd + 0.3f : 1.5f;
+        /// <summary>Rough horizontal reach of a thrust from the feet (metres): longer than a swing.</summary>
+        public float ApproximateThrustReach => CanThrust ? weapon.ThrustExtension + weapon.BladeEnd + 0.1f : 0f;
 
         private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;
         public event Action<SwingDirection> SwingStarted;
+        public event Action ThrustStarted;
 
         /// <summary>Every landed hit by any fighter.</summary>
         public static event Action<MeleeCombatant, HitInfo, HitZone> AnyHitLanded;
@@ -214,11 +231,32 @@ namespace MedievalCombat.Combat
             }
 
             CurrentDirection = direction;
+            CurrentAttack = AttackKind.Swing;
             _windupTime = weapon.WindupTime * (CanRiposte ? riposteWindupScale : 1f);
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
             SwingStarted?.Invoke(direction);
+            return true;
+        }
+
+        /// <summary>
+        /// Draws the weapon back, then drives the point out to where the fighter looks. Reaches
+        /// further than a swing; blocked, parried and clashed by the same rules.
+        /// </summary>
+        public bool TryStartThrust()
+        {
+            if (!CanAttack || !weapon.CanThrust)
+            {
+                return false;
+            }
+
+            CurrentAttack = AttackKind.Thrust;
+            _windupTime = weapon.ThrustWindupTime * (CanRiposte ? riposteWindupScale : 1f);
+            _riposteUntil = float.NegativeInfinity;
+            EnterPhase(Phase.Windup);
+            _hitThisSwing.Clear();
+            ThrustStarted?.Invoke();
             return true;
         }
 
@@ -364,6 +402,41 @@ namespace MedievalCombat.Combat
                     _currentPose = SwingMath.Blend(_currentPose, BlockPose(), settle);
                     break;
 
+                case Phase.Windup when CurrentAttack == AttackKind.Thrust:
+                {
+                    float t = _phaseTime / _windupTime;
+                    _currentPose = SwingMath.Blend(_blendFrom, ThrustPose(weapon.ThrustDrawBack), SwingMath.SmoothStep01(t));
+                    if (t >= 1f)
+                    {
+                        EnterPhase(Phase.Release);
+                        _previousExtension = weapon.ThrustDrawBack;
+                    }
+
+                    break;
+                }
+
+                case Phase.Release when CurrentAttack == AttackKind.Thrust:
+                {
+                    float t = Mathf.Clamp01(_phaseTime / weapon.ThrustReleaseTime);
+                    float extension = Mathf.Lerp(weapon.ThrustDrawBack, weapon.ThrustExtension, SwingMath.SmoothStep01(t));
+                    if (SweepThrust(_previousExtension, extension, dt, out float stoppedAt))
+                    {
+                        _currentPose = ThrustPose(stoppedAt);
+                        _blendFrom = _currentPose;
+                        break;
+                    }
+
+                    _previousExtension = extension;
+                    _currentPose = ThrustPose(extension);
+                    if (t >= 1f)
+                    {
+                        EnterPhase(Phase.Recovery);
+                        _phaseDuration = RecoveryTime;
+                    }
+
+                    break;
+                }
+
                 case Phase.Windup:
                 {
                     float t = _phaseTime / _windupTime;
@@ -442,8 +515,19 @@ namespace MedievalCombat.Combat
             if (CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release)
             {
                 EnterPhase(Phase.Recovery);
-                _phaseDuration = weapon.RecoveryTime;
+                _phaseDuration = RecoveryTime;
             }
+        }
+
+        private float RecoveryTime => CurrentAttack == AttackKind.Thrust ? weapon.ThrustRecoveryTime : weapon.RecoveryTime;
+
+        /// <summary>The thrust line: from the thrust origin towards the crosshair <see cref="thrustAimDistance"/> ahead.</summary>
+        private Vector3 ThrustDirection => (Vector3.forward * thrustAimDistance - thrustOrigin).normalized;
+
+        private Pose ThrustPose(float extension)
+        {
+            Vector3 along = ThrustDirection;
+            return new Pose(thrustOrigin + along * extension, Quaternion.LookRotation(along, Vector3.up));
         }
 
         private Pose GuardPose() => new Pose(guardGripPosition, Quaternion.LookRotation(guardBladeDirection, Vector3.forward));
@@ -488,6 +572,38 @@ namespace MedievalCombat.Combat
             return false;
         }
 
+        /// <returns>True when something stopped the thrust; stoppedAt is the grip extension where it did.</returns>
+        private bool SweepThrust(float fromExtension, float toExtension, float dt, out float stoppedAt)
+        {
+            stoppedAt = toExtension;
+            float delta = toExtension - fromExtension;
+            if (Mathf.Approximately(delta, 0f) || dt <= 0f)
+            {
+                return false;
+            }
+
+            float speed = Mathf.Abs(delta) / dt;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxThrustStep));
+            Vector3 along = ThrustDirection;
+            Vector3 travelWorld = viewAnchor.TransformDirection(along).normalized;
+            for (int step = 1; step <= steps; step++)
+            {
+                float extension = Mathf.Lerp(fromExtension, toExtension, step / (float)steps);
+                float startRadius = extension + weapon.BladeStart;
+                float endRadius = extension + weapon.BladeEnd;
+                Vector3 baseWorld = viewAnchor.TransformPoint(thrustOrigin + along * startRadius);
+                Vector3 tipWorld = viewAnchor.TransformPoint(thrustOrigin + along * endRadius);
+                if (CheckBlades(baseWorld, tipWorld, travelWorld)
+                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, 0f, speed))
+                {
+                    stoppedAt = extension;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed)
         {
             Vector3 blade = SwingMath.BladeDirection(travel, angle);
@@ -498,7 +614,7 @@ namespace MedievalCombat.Combat
             Vector3 travelWorld = viewAnchor.TransformDirection(SwingMath.EdgeDirection(travel, angle)).normalized;
 
             return CheckBlades(baseWorld, tipWorld, travelWorld)
-                   || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed);
+                   || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
         }
 
         private bool CheckBlades(Vector3 baseWorld, Vector3 tipWorld, Vector3 travelWorld)
@@ -544,7 +660,7 @@ namespace MedievalCombat.Combat
         }
 
         private bool CheckBodiesAndEnvironment(Vector3 baseWorld, Vector3 tipWorld, float startRadius, float endRadius,
-            Vector3 travelWorld, float angularSpeed)
+            Vector3 travelWorld, float angularSpeed, float linearSpeed)
         {
             int count = Physics.OverlapCapsuleNonAlloc(baseWorld, tipWorld, weapon.BladeRadius, _overlaps, hitMask,
                 QueryTriggerInteraction.Collide);
@@ -611,7 +727,7 @@ namespace MedievalCombat.Combat
                     }
                 }
 
-                Land(owner, candidate, travelWorld, angularSpeed * candidate.RadiusFromPivot);
+                Land(owner, candidate, travelWorld, angularSpeed * candidate.RadiusFromPivot + linearSpeed);
             }
 
             if (environment != null)
@@ -689,9 +805,11 @@ namespace MedievalCombat.Combat
         private void Land(Health owner, Candidate candidate, Vector3 travelWorld, float contactSpeed)
         {
             BodyZone zone = candidate.Zone.Zone;
-            float speedFactor = weapon.SpeedFactor(contactSpeed);
-            var hit = new HitInfo(zone, DamageRules.Damage(zone, weapon.CutDamage, speedFactor), DamageRules.IsLethal(zone),
-                candidate.Point, travelWorld, contactSpeed, gameObject, weapon);
+            bool thrust = CurrentAttack == AttackKind.Thrust;
+            float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
+            float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
+            var hit = new HitInfo(zone, DamageRules.Damage(zone, baseDamage, speedFactor), DamageRules.IsLethal(zone),
+                candidate.Point, travelWorld, contactSpeed, gameObject, weapon, CurrentAttack);
 
             _hitThisSwing.Add(owner);
             owner.ApplyHit(hit);

@@ -20,6 +20,8 @@ namespace MedievalCombat.AI
         [Range(0f, 1f)] public float feintChance;
         [Tooltip("Chance to strike back at once after a parry or into a recovering opponent.")]
         [Range(0f, 1f)] public float punishChance;
+        [Tooltip("Share of its attacks that are thrusts when a swing would also reach (beyond swing reach it always thrusts).")]
+        [Range(0f, 1f)] public float thrustChance;
         [Tooltip("Pause between its own attacks while in reach (s, random in range).")]
         public Vector2 attackInterval;
         [Tooltip("Distance it likes to hold from the opponent (metres, feet to feet).")]
@@ -28,19 +30,19 @@ namespace MedievalCombat.AI
         public static DuelistProfile Easy => new DuelistProfile
         {
             reactionTime = 0.4f, defendChance = 0.45f, parryChance = 0.1f, backstepChance = 0.1f,
-            feintChance = 0f, punishChance = 0.3f, attackInterval = new Vector2(1.4f, 2.6f), preferredDistance = 1.5f,
+            feintChance = 0f, punishChance = 0.3f, thrustChance = 0.15f, attackInterval = new Vector2(1.4f, 2.6f), preferredDistance = 1.5f,
         };
 
         public static DuelistProfile Normal => new DuelistProfile
         {
             reactionTime = 0.24f, defendChance = 0.7f, parryChance = 0.35f, backstepChance = 0.15f,
-            feintChance = 0.15f, punishChance = 0.6f, attackInterval = new Vector2(0.7f, 1.6f), preferredDistance = 1.4f,
+            feintChance = 0.15f, punishChance = 0.6f, thrustChance = 0.3f, attackInterval = new Vector2(0.7f, 1.6f), preferredDistance = 1.4f,
         };
 
         public static DuelistProfile Hard => new DuelistProfile
         {
             reactionTime = 0.16f, defendChance = 0.9f, parryChance = 0.6f, backstepChance = 0.15f,
-            feintChance = 0.25f, punishChance = 0.9f, attackInterval = new Vector2(0.4f, 1.1f), preferredDistance = 1.35f,
+            feintChance = 0.25f, punishChance = 0.9f, thrustChance = 0.35f, attackInterval = new Vector2(0.4f, 1.1f), preferredDistance = 1.35f,
         };
     }
 }
