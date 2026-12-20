@@ -376,8 +376,8 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
-        /// Two-bone IK: right shoulder → elbow → hand on the weapon grip, and for a two-handed
-        /// weapon the left hand on its support grip.
+        /// Two-bone IK: right shoulder → elbow → hand on the weapon grip, and the left hand on a
+        /// shield's grip or a two-handed weapon's support grip.
         /// </summary>
         private void ReachForGrip()
         {
@@ -388,7 +388,7 @@ namespace MedievalCombat.Combat
             }
 
             SolveArm(upperArmRight, forearmRight, _combatant.WeaponRig.position, elbowHint);
-            if (_combatant.TryGetSupportGrip(out Vector3 support))
+            if (_combatant.TryGetLeftHandTarget(out Vector3 support))
             {
                 SolveArm(upperArmLeft, forearmLeft, support, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)));
             }

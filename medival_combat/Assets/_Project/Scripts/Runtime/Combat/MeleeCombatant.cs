@@ -49,6 +49,10 @@ namespace MedievalCombat.Combat
         [SerializeField] private Transform viewAnchor;
         [Tooltip("Child of the view anchor that holds the weapon model; this script poses it.")]
         [SerializeField] private Transform weaponRig;
+        [Tooltip("Carried in the left hand with a one-handed weapon (optional).")]
+        [SerializeField] private ShieldDefinition shield;
+        [Tooltip("Child of the view anchor that holds the shield model; created when missing.")]
+        [SerializeField] private Transform shieldRig;
 
         [Header("Poses (view space, metres)")]
         [SerializeField] private Vector3 shoulderPivot = new Vector3(0f, -0.12f, 0.05f);
@@ -122,8 +126,19 @@ namespace MedievalCombat.Combat
         private Pose _blendFrom;
         private Pose _currentPose;
         private GameObject _model;
+        private GameObject _shieldModel;
+        private Pose _shieldPose;
+        private Pose _shieldFrom;
+        private readonly Dictionary<Health, (MeleeCombatant owner, Vector3 point)> _shieldContacts =
+            new Dictionary<Health, (MeleeCombatant, Vector3)>();
 
         public WeaponDefinition Weapon => weapon;
+        /// <summary>The shield carried, whether or not it is in use (a two-handed weapon puts it away).</summary>
+        public ShieldDefinition Shield => shield;
+        public Transform ShieldRig => shieldRig;
+        /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
+        public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
+        public bool CanBash => ShieldActive && CanAttack;
         public Transform ViewAnchor => viewAnchor;
         public Transform WeaponRig => weaponRig;
         /// <summary>
@@ -144,7 +159,7 @@ namespace MedievalCombat.Combat
         /// </summary>
         public bool CanChangeWeapon => IsReady && CurrentPhase != Phase.Stunned && CurrentPhase != Phase.ChangingWeapon;
         /// <summary>The weapon can be held the other way (one hand / two hands) right now.</summary>
-        public bool CanSwitchGrip => CanChangeWeapon && weapon.AlternateGrip != null;
+        public bool CanSwitchGrip => CanChangeWeapon && weapon.AlternateGrip != null && AllowsWithShield(weapon.AlternateGrip);
         public float WeaponChangeTime => weaponChangeTime;
         public bool IsDead => _health != null && _health.IsDead;
         public bool IsAttacking => CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release || CurrentPhase == Phase.Recovery;
@@ -154,7 +169,7 @@ namespace MedievalCombat.Combat
         public bool CanRiposte => Time.time < _riposteUntil;
         public float ParryWindow => parryWindow;
         public float BlockCooldown => blockCooldown;
-        public float BlockStaminaCost => blockStaminaCost;
+        public float BlockStaminaCost => ShieldActive ? shield.BlockStaminaCost : blockStaminaCost;
         public float ParryStun => parryStun;
         /// <summary>Seconds the current windup takes (shorter on a riposte).</summary>
         public float CurrentWindupTime => _windupTime;
@@ -168,6 +183,10 @@ namespace MedievalCombat.Combat
         public float ApproximateReach => weapon != null ? weapon.Reach + weapon.BladeEnd + 0.3f : 1.5f;
         /// <summary>Rough horizontal reach of a thrust from the feet (metres): longer than a swing.</summary>
         public float ApproximateThrustReach => CanThrust ? weapon.ThrustExtension + weapon.BladeEnd + 0.1f : 0f;
+        /// <summary>Rough horizontal reach of a shield bash from the feet (metres); 0 without a shield.</summary>
+        public float ApproximateBashReach => ShieldActive
+            ? shield.BashExtendedPose.position.z + shield.BashRadius + 0.2f
+            : 0f;
 
         private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended;
 
@@ -175,6 +194,7 @@ namespace MedievalCombat.Combat
         public event Action<HitInfo, HitZone> HitLanded;
         public event Action<SwingDirection> SwingStarted;
         public event Action ThrustStarted;
+        public event Action BashStarted;
         /// <summary>A different weapon (or grip) was equipped.</summary>
         public event Action<WeaponDefinition> WeaponChanged;
 
@@ -211,6 +231,7 @@ namespace MedievalCombat.Combat
             _currentPose = GuardPose();
             ApplyPose(_currentPose);
             SpawnModel();
+            SpawnShieldModel();
         }
 
         private void OnEnable()
@@ -242,7 +263,39 @@ namespace MedievalCombat.Combat
             _currentPose = GuardPose();
             ApplyPose(_currentPose);
             SpawnModel();
+            SpawnShieldModel();
         }
+
+        /// <summary>Puts a shield in the left hand, or takes it away (null). For setting a fighter up: only while idle.</summary>
+        public bool SetShield(ShieldDefinition next)
+        {
+            if (IsDead || CurrentPhase != Phase.Idle)
+            {
+                return false;
+            }
+
+            shield = next;
+            SpawnShieldModel();
+            if (weapon != null && GripForShield(weapon) != weapon)
+            {
+                SetWeapon(GripForShield(weapon));
+                _currentPose = GuardPose();
+                ApplyPose(_currentPose);
+            }
+
+            return true;
+        }
+
+        /// <summary>With a shield, a weapon that has a one-handed grip is held in one hand.</summary>
+        public WeaponDefinition GripForShield(WeaponDefinition next)
+        {
+            return !AllowsWithShield(next) && next.AlternateGrip != null && AllowsWithShield(next.AlternateGrip)
+                ? next.AlternateGrip
+                : next;
+        }
+
+        /// <summary>A two-handed weapon needs the left hand: not while carrying a shield.</summary>
+        public bool AllowsWithShield(WeaponDefinition next) => shield == null || next == null || !next.IsTwoHanded;
 
         /// <summary>
         /// Puts another weapon in hand at once, for setting a fighter up (spawn, duel start):
@@ -255,7 +308,7 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
-            SetWeapon(next);
+            SetWeapon(GripForShield(next));
             _currentPose = GuardPose();
             ApplyPose(_currentPose);
             return true;
@@ -282,7 +335,8 @@ namespace MedievalCombat.Combat
         /// </summary>
         public bool TryChangeWeapon(WeaponDefinition next)
         {
-            if (next == null || next == weapon || !CanChangeWeapon)
+            next = next == null ? null : GripForShield(next);
+            if (next == null || next == weapon || !CanChangeWeapon || !AllowsWithShield(next))
             {
                 return false;
             }
@@ -303,6 +357,26 @@ namespace MedievalCombat.Combat
             SetWeapon(next);
         }
 
+        /// <summary>
+        /// Drives the shield forward: whoever it reaches is staggered, and a raised guard is broken
+        /// instead of hurting them. Works from idle and out of a block; costs stamina.
+        /// </summary>
+        public bool TryStartBash()
+        {
+            if (!CanBash || (_stamina != null && !_stamina.TrySpendIfAffordable(shield.BashStaminaCost)))
+            {
+                return false;
+            }
+
+            CurrentAttack = AttackKind.Bash;
+            _windupTime = shield.BashWindupTime;
+            _riposteUntil = float.NegativeInfinity;
+            EnterPhase(Phase.Windup);
+            _hitThisSwing.Clear();
+            BashStarted?.Invoke();
+            return true;
+        }
+
         /// <summary>Where the left hand holds a two-handed weapon (world), for the body's arms.</summary>
         public bool TryGetSupportGrip(out Vector3 world)
         {
@@ -316,11 +390,64 @@ namespace MedievalCombat.Combat
             return true;
         }
 
+        /// <summary>What the left hand holds (world): the shield's grip or a two-handed weapon's support grip.</summary>
+        public bool TryGetLeftHandTarget(out Vector3 world)
+        {
+            if (ShieldActive && shieldRig != null)
+            {
+                world = shieldRig.position;
+                return true;
+            }
+
+            return TryGetSupportGrip(out world);
+        }
+
         private void SetWeapon(WeaponDefinition next)
         {
             weapon = next;
             SpawnModel();
+            UpdateShieldVisibility();
             WeaponChanged?.Invoke(next);
+        }
+
+        private void SpawnShieldModel()
+        {
+            if (_shieldModel != null)
+            {
+                Destroy(_shieldModel);
+                _shieldModel = null;
+            }
+
+            if (shield == null || shield.ModelPrefab == null || viewAnchor == null)
+            {
+                return;
+            }
+
+            if (shieldRig == null)
+            {
+                shieldRig = new GameObject("ShieldRig").transform;
+                shieldRig.SetParent(viewAnchor, false);
+            }
+
+            _shieldModel = Instantiate(shield.ModelPrefab, shieldRig, false);
+            _shieldModel.name = shield.ModelPrefab.name;
+            foreach (ShieldFace face in _shieldModel.GetComponentsInChildren<ShieldFace>(true))
+            {
+                face.Owner = this;
+            }
+
+            _shieldPose = shield.RestPose;
+            ApplyShieldPose();
+            UpdateShieldVisibility();
+        }
+
+        /// <summary>A two-handed weapon needs both hands: the shield is put away meanwhile.</summary>
+        private void UpdateShieldVisibility()
+        {
+            if (_shieldModel != null)
+            {
+                _shieldModel.SetActive(ShieldActive);
+            }
         }
 
         /// <summary>Puts the weapon's model under the rig, replacing the one spawned before.</summary>
@@ -455,6 +582,11 @@ namespace MedievalCombat.Combat
                 return DefenseResult.None;
             }
 
+            if (ShieldActive)
+            {
+                return ShieldAbsorb(); // a shield soaks the blow but cannot parry
+            }
+
             if (Time.time - _blockStartTime <= parryWindow)
             {
                 _riposteUntil = Time.time + riposteWindow;
@@ -473,7 +605,28 @@ namespace MedievalCombat.Combat
         public bool IsInBlockCone(Vector3 worldPoint)
         {
             Vector3 toPoint = worldPoint - viewAnchor.position;
-            return toPoint.sqrMagnitude < 1e-6f || Vector3.Angle(viewAnchor.forward, toPoint) <= blockHalfAngle;
+            float halfAngle = ShieldActive ? shield.BlockHalfAngle : blockHalfAngle;
+            return toPoint.sqrMagnitude < 1e-6f || Vector3.Angle(viewAnchor.forward, toPoint) <= halfAngle;
+        }
+
+        /// <summary>
+        /// An attacker's blade reached this fighter's shield face. Raised or lowered, the shield
+        /// stops it for its block stamina; without the stamina the guard breaks.
+        /// </summary>
+        public DefenseResult ResolveShieldContact(MeleeCombatant attacker)
+        {
+            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb();
+        }
+
+        private DefenseResult ShieldAbsorb()
+        {
+            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost))
+            {
+                return DefenseResult.Blocked;
+            }
+
+            Stun(guardBreakStun);
+            return DefenseResult.GuardBroken;
         }
 
         /// <summary>The blade as a world-space segment (base, tip) in its current pose.</summary>
@@ -519,8 +672,35 @@ namespace MedievalCombat.Combat
                     break;
 
                 case Phase.Block:
-                    _currentPose = SwingMath.Blend(_currentPose, BlockPose(), settle);
+                    // With a shield the shield is raised and the weapon stays ready.
+                    _currentPose = SwingMath.Blend(_currentPose, ShieldActive ? GuardPose() : BlockPose(), settle);
                     break;
+
+                case Phase.Windup when CurrentAttack == AttackKind.Bash:
+                {
+                    float t = _phaseTime / _windupTime;
+                    _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
+                    if (t >= 1f)
+                    {
+                        EnterPhase(Phase.Release);
+                        _shieldFrom = _shieldPose;
+                    }
+
+                    break;
+                }
+
+                case Phase.Release when CurrentAttack == AttackKind.Bash:
+                {
+                    float t = Mathf.Clamp01(_phaseTime / shield.BashReleaseTime);
+                    _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
+                    if (BashStrike() || t >= 1f)
+                    {
+                        EnterPhase(Phase.Recovery);
+                        _phaseDuration = shield.BashRecoveryTime;
+                    }
+
+                    break;
+                }
 
                 case Phase.Windup when CurrentAttack == AttackKind.Thrust:
                 {
@@ -632,6 +812,100 @@ namespace MedievalCombat.Combat
             }
 
             ApplyPose(_currentPose);
+            TickShield(settle);
+        }
+
+        /// <summary>Poses the shield for the phase: lowered, raised to block, or driven out in a bash.</summary>
+        private void TickShield(float settle)
+        {
+            if (!ShieldActive || shieldRig == null)
+            {
+                return;
+            }
+
+            bool bashing = CurrentAttack == AttackKind.Bash;
+            if (bashing && CurrentPhase == Phase.Windup)
+            {
+                _shieldPose = SwingMath.Blend(_shieldPose, shield.BashWindupPose, 1f - Mathf.Exp(-30f * Time.deltaTime));
+            }
+            else if (bashing && CurrentPhase == Phase.Release)
+            {
+                float t = SwingMath.SmoothStep01(_phaseTime / shield.BashReleaseTime);
+                _shieldPose = SwingMath.Blend(_shieldFrom, shield.BashExtendedPose, t);
+            }
+            else
+            {
+                _shieldPose = SwingMath.Blend(_shieldPose, CurrentPhase == Phase.Block ? shield.RaisedPose : shield.RestPose, settle);
+            }
+
+            ApplyShieldPose();
+        }
+
+        private void ApplyShieldPose()
+        {
+            if (shieldRig != null && !WeaponPoseSuspended)
+            {
+                shieldRig.SetLocalPositionAndRotation(_shieldPose.position, _shieldPose.rotation);
+            }
+        }
+
+        /// <summary>
+        /// The bash's strike: the first fighter within the sphere around the shield face is
+        /// staggered; a raised guard facing the bash is broken instead of hurting them.
+        /// </summary>
+        /// <returns>True once something was struck.</returns>
+        private bool BashStrike()
+        {
+            Vector3 face = shieldRig.TransformPoint(Vector3.forward * 0.05f);
+            int count = Physics.OverlapSphereNonAlloc(face, shield.BashRadius, _overlaps, hitMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = _overlaps[i];
+                if (other.transform.IsChildOf(transform) || !other.TryGetComponent(out HitZone zone))
+                {
+                    continue;
+                }
+
+                Health owner = zone.Owner;
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner))
+                {
+                    continue;
+                }
+
+                _hitThisSwing.Add(owner);
+                Vector3 push = viewAnchor.forward;
+                push.y = 0f;
+                push = push.sqrMagnitude > 1e-6f ? push.normalized : transform.forward;
+                Vector3 point = other.ClosestPoint(face);
+                owner.TryGetComponent(out MeleeCombatant defender);
+                bool guarded = defender != null && defender.CurrentPhase == Phase.Block && defender.IsInBlockCone(viewAnchor.position);
+                var hit = new HitInfo(zone.Zone, guarded ? 0f : shield.BashDamage, false, point, push, 4f, gameObject, weapon,
+                    AttackKind.Bash);
+                if (guarded)
+                {
+                    defender.EndBlock();
+                    Raise(new CombatContact(ContactType.GuardBroken, point, push, this, defender, SurfaceKind.Wood));
+                }
+                else
+                {
+                    owner.ApplyHit(hit);
+                    HitLanded?.Invoke(hit, zone);
+                    AnyHitLanded?.Invoke(this, hit, zone);
+                }
+
+                if (owner.TryGetComponent(out HitReactions reactions))
+                {
+                    reactions.React(HitReactionTier.Stagger, hit);
+                }
+                else if (defender != null)
+                {
+                    defender.Stun(guardBreakStun);
+                }
+
+                return true;
+            }
+
+            return false;
         }
 
         private void EnterPhase(Phase phase)
@@ -651,7 +925,12 @@ namespace MedievalCombat.Combat
             }
         }
 
-        private float RecoveryTime => CurrentAttack == AttackKind.Thrust ? weapon.ThrustRecoveryTime : weapon.RecoveryTime;
+        private float RecoveryTime => CurrentAttack switch
+        {
+            AttackKind.Thrust => weapon.ThrustRecoveryTime,
+            AttackKind.Bash => shield.BashRecoveryTime,
+            _ => weapon.RecoveryTime,
+        };
 
         /// <summary>The thrust line: from the thrust origin towards the crosshair <see cref="thrustAimDistance"/> ahead.</summary>
         private Vector3 ThrustDirection => (Vector3.forward * thrustAimDistance - thrustOrigin).normalized;
@@ -764,8 +1043,8 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                bool swinging = other.CurrentPhase == Phase.Release;
-                bool blocking = other.CurrentPhase == Phase.Block;
+                bool swinging = other.CurrentPhase == Phase.Release && other.CurrentAttack != AttackKind.Bash;
+                bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
                 if (!swinging && !blocking)
                 {
                     continue;
@@ -807,6 +1086,7 @@ namespace MedievalCombat.Combat
             }
 
             _candidates.Clear();
+            _shieldContacts.Clear();
             Collider environment = null;
             float environmentDistance = float.PositiveInfinity;
             Vector3 environmentPoint = default;
@@ -816,6 +1096,18 @@ namespace MedievalCombat.Combat
                 Collider other = _overlaps[i];
                 if (other.transform.IsChildOf(transform))
                 {
+                    continue;
+                }
+
+                if (other.TryGetComponent(out ShieldFace face))
+                {
+                    MeleeCombatant bearer = face.Owner;
+                    if (bearer != null && bearer != this && bearer._health != null && !_hitThisSwing.Contains(bearer._health)
+                        && bearer.ShieldActive)
+                    {
+                        _shieldContacts[bearer._health] = (bearer, other.ClosestPoint(Vector3.Lerp(baseWorld, tipWorld, 0.5f)));
+                    }
+
                     continue;
                 }
 
@@ -850,6 +1142,17 @@ namespace MedievalCombat.Combat
                 }
             }
 
+            // A shield in the way stops the blade before it reaches the body behind it.
+            foreach (KeyValuePair<Health, (MeleeCombatant owner, Vector3 point)> pair in _shieldContacts)
+            {
+                DefenseResult result = pair.Value.owner.ResolveShieldContact(this);
+                if (result != DefenseResult.None)
+                {
+                    ApplyDefense(pair.Value.owner, result, pair.Value.point, travelWorld, SurfaceKind.Wood);
+                    return true;
+                }
+            }
+
             foreach (KeyValuePair<Health, Candidate> pair in _candidates)
             {
                 Health owner = pair.Key;
@@ -859,7 +1162,8 @@ namespace MedievalCombat.Combat
                     DefenseResult result = defender.ResolveIncoming(this, bladeContact: false);
                     if (result != DefenseResult.None)
                     {
-                        ApplyDefense(defender, result, candidate.Point, travelWorld);
+                        ApplyDefense(defender, result, candidate.Point, travelWorld,
+                            defender.ShieldActive ? SurfaceKind.Wood : SurfaceKind.Metal);
                         return true;
                     }
                 }
@@ -884,7 +1188,8 @@ namespace MedievalCombat.Combat
             return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null;
         }
 
-        private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld)
+        private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld,
+            SurfaceKind surface = SurfaceKind.Metal)
         {
             ContactType type;
             switch (result)
@@ -913,7 +1218,7 @@ namespace MedievalCombat.Combat
                 _hitThisSwing.Add(defender._health);
             }
 
-            Raise(new CombatContact(type, point, travelWorld, this, defender, SurfaceKind.Metal));
+            Raise(new CombatContact(type, point, travelWorld, this, defender, surface));
         }
 
         private static void Raise(in CombatContact contact) => AnyContact?.Invoke(contact);

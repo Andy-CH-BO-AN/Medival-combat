@@ -58,6 +58,7 @@ namespace MedievalCombat.Combat
         private InputAction _attack;
         private InputAction _block;
         private InputAction _thrust;
+        private InputAction _bash;
         private InputAction _switchGrip;
         private InputAction _cycleWeapon;
         private float _scrollSum;
@@ -99,6 +100,7 @@ namespace MedievalCombat.Combat
             _attack = player.FindAction("Attack", throwIfNotFound: true);
             _block = player.FindAction("Block", throwIfNotFound: true);
             _thrust = player.FindAction("Thrust", throwIfNotFound: false);
+            _bash = player.FindAction("Bash", throwIfNotFound: false);
             _switchGrip = player.FindAction("SwitchGrip", throwIfNotFound: false);
             _cycleWeapon = player.FindAction("CycleWeapon", throwIfNotFound: false);
             _look = player.FindAction("Look", throwIfNotFound: true);
@@ -140,6 +142,10 @@ namespace MedievalCombat.Combat
             else if (_thrust != null && _thrust.WasPressedThisFrame())
             {
                 _combatant.TryStartThrust();
+            }
+            else if (_bash != null && _bash.WasPressedThisFrame())
+            {
+                _combatant.TryStartBash();
             }
             else if (_switchGrip != null && _switchGrip.WasPressedThisFrame())
             {

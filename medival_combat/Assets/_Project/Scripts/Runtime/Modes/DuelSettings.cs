@@ -10,12 +10,14 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>The opponent difficulty and both fighters' weapons picked in the main menu, remembered between runs.</summary>
+    /// <summary>The opponent difficulty and both fighters' weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
+        private const string PlayerShieldKey = "settings.duel.playerShield";
+        private const string OpponentShieldKey = "settings.duel.opponentShield";
 
         /// <summary>Index into the weapon catalog of the player's weapon.</summary>
         public static int PlayerWeapon
@@ -29,6 +31,20 @@ namespace MedievalCombat.Modes
         {
             get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentWeaponKey, 0));
             set => SaveInt(OpponentWeaponKey, value);
+        }
+
+        /// <summary>The player carries the catalog's shield (a two-handed pick is then held in one hand).</summary>
+        public static bool PlayerShield
+        {
+            get => PlayerPrefs.GetInt(PlayerShieldKey, 0) != 0;
+            set => SaveInt(PlayerShieldKey, value ? 1 : 0);
+        }
+
+        /// <summary>The opponent carries the catalog's shield.</summary>
+        public static bool OpponentShield
+        {
+            get => PlayerPrefs.GetInt(OpponentShieldKey, 0) != 0;
+            set => SaveInt(OpponentShieldKey, value ? 1 : 0);
         }
 
         private static void SaveInt(string key, int value)

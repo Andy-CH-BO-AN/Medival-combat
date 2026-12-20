@@ -25,6 +25,8 @@ namespace MedievalCombat.Tests
         private DuelDifficulty _savedDifficulty;
         private int _savedPlayerWeapon;
         private int _savedOpponentWeapon;
+        private bool _savedPlayerShield;
+        private bool _savedOpponentShield;
 
         [SetUp]
         public void SetUp()
@@ -32,8 +34,12 @@ namespace MedievalCombat.Tests
             _savedDifficulty = DuelSettings.Difficulty;
             _savedPlayerWeapon = DuelSettings.PlayerWeapon;
             _savedOpponentWeapon = DuelSettings.OpponentWeapon;
+            _savedPlayerShield = DuelSettings.PlayerShield;
+            _savedOpponentShield = DuelSettings.OpponentShield;
             DuelSettings.PlayerWeapon = 0;
             DuelSettings.OpponentWeapon = 0;
+            DuelSettings.PlayerShield = false;
+            DuelSettings.OpponentShield = false;
         }
 
         [UnityTearDown]
@@ -43,6 +49,8 @@ namespace MedievalCombat.Tests
             DuelSettings.Difficulty = _savedDifficulty;
             DuelSettings.PlayerWeapon = _savedPlayerWeapon;
             DuelSettings.OpponentWeapon = _savedOpponentWeapon;
+            DuelSettings.PlayerShield = _savedPlayerShield;
+            DuelSettings.OpponentShield = _savedOpponentShield;
             if (_loaded != null)
             {
                 Scene scene = SceneManager.GetSceneByPath(_loaded);
@@ -109,6 +117,28 @@ namespace MedievalCombat.Tests
             DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
             Assert.That(match.Player.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(1)));
             Assert.That(match.Opponent.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(2)));
+            Assert.That(match.Player.GetComponent<MeleeCombatant>().ShieldActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_GivesTheOpponentAShield_AndItsSpearInOneHand()
+        {
+#if UNITY_EDITOR
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset");
+#else
+            WeaponCatalog catalog = null;
+#endif
+            Assert.That(catalog.Shield, Is.Not.Null);
+            Assert.That(catalog.Get(2).IsTwoHanded, Is.True);
+            DuelSettings.OpponentWeapon = 2;
+            DuelSettings.OpponentShield = true;
+            yield return Load(DuelPath);
+            yield return null;
+
+            var opponent = Object.FindAnyObjectByType<DuelMatch>().Opponent.GetComponent<MeleeCombatant>();
+            Assert.That(opponent.Shield, Is.EqualTo(catalog.Shield));
+            Assert.That(opponent.ShieldActive, Is.True);
+            Assert.That(opponent.Weapon, Is.EqualTo(catalog.Get(2).AlternateGrip), "a shield needs the other hand");
         }
 
         [Test]
@@ -118,6 +148,9 @@ namespace MedievalCombat.Tests
             DuelSettings.OpponentWeapon = 1;
             Assert.That(DuelSettings.PlayerWeapon, Is.EqualTo(2));
             Assert.That(DuelSettings.OpponentWeapon, Is.EqualTo(1));
+            DuelSettings.PlayerShield = true;
+            Assert.That(DuelSettings.PlayerShield, Is.True);
+            Assert.That(DuelSettings.OpponentShield, Is.False);
         }
 
         [UnityTest]

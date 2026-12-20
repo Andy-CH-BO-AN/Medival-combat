@@ -102,8 +102,8 @@ namespace MedievalCombat.Modes
 
             if (weapons != null && weapons.Count > 0)
             {
-                player.GetComponent<MeleeCombatant>().Equip(weapons.Get(DuelSettings.PlayerWeapon));
-                opponent.GetComponent<MeleeCombatant>().Equip(weapons.Get(DuelSettings.OpponentWeapon));
+                weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
+                weapons.Arm(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentWeapon, DuelSettings.OpponentShield);
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();

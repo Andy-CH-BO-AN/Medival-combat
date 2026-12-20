@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.EditorTools
 {
     /// <summary>
-    /// Imports the spear model and builds its material, model prefab and the two grip definitions
+    /// Imports the spear and shield models. For the spear it builds its material, model prefab and the two grip definitions
     /// (one hand with reach about 2.0 m, two hands about 2.6 m) that name each other as
     /// alternate grips. Called by <see cref="M0ArenaBuilder"/>. Like the sword, the definitions are
     /// created once with these numbers and then left alone, so Inspector tuning survives a rebuild;
@@ -25,6 +25,9 @@ namespace MedievalCombat.EditorTools
         public const string SpearTwoHandPath = WeaponsFolder + "/W_Spear_TwoHand.asset";
         public const string SpearModelPrefabPath = ModelPrefabsFolder + "/WM_Spear.prefab";
         public const string CatalogPath = WeaponsFolder + "/WeaponCatalog.asset";
+        public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
+        public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
+        private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
         private const float SpearLength = 2.2f;
@@ -48,8 +51,35 @@ namespace MedievalCombat.EditorTools
             return oneHand;
         }
 
-        /// <summary>The weapons the duel menu offers, in order (rewritten on every rebuild).</summary>
-        public static WeaponCatalog BuildCatalog(params WeaponDefinition[] weapons)
+        /// <summary>
+        /// Builds the shield: its material, a model prefab whose origin is the hand grip with a
+        /// trigger collider marked as a <see cref="ShieldFace"/>, and the definition (created once,
+        /// then left to the Inspector; the model and name are set on every run).
+        /// </summary>
+        public static ShieldDefinition BuildShield()
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+
+            GameObject model = BuildShieldModel();
+            var shield = AssetDatabase.LoadAssetAtPath<ShieldDefinition>(ShieldPath);
+            if (shield == null)
+            {
+                shield = ScriptableObject.CreateInstance<ShieldDefinition>();
+                AssetDatabase.CreateAsset(shield, ShieldPath);
+            }
+
+            var so = new SerializedObject(shield);
+            so.FindProperty("modelPrefab").objectReferenceValue = model;
+            so.FindProperty("displayName").stringValue = "盾牌";
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(shield);
+            return shield;
+        }
+
+        /// <summary>The weapons the duel menu offers, in order, and the shield (rewritten on every rebuild).</summary>
+        public static WeaponCatalog BuildCatalog(ShieldDefinition shield, params WeaponDefinition[] weapons)
         {
             var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
             if (catalog == null)
@@ -59,6 +89,7 @@ namespace MedievalCombat.EditorTools
             }
 
             catalog.SetWeapons(weapons);
+            catalog.SetShield(shield);
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
@@ -172,20 +203,9 @@ namespace MedievalCombat.EditorTools
         private static GameObject BuildSpearModel()
         {
             string objPath = SpearModelFolder + "/Spear.obj";
-            var importer = (ModelImporter)AssetImporter.GetAtPath(objPath);
-            if (importer != null && importer.materialImportMode != ModelImporterMaterialImportMode.None)
-            {
-                importer.materialImportMode = ModelImporterMaterialImportMode.None;
-                importer.SaveAndReimport();
-            }
 
-            Mesh mesh = AssetDatabase.LoadAllAssetsAtPath(objPath).OfType<Mesh>().FirstOrDefault();
-            if (mesh == null)
-            {
-                throw new System.InvalidOperationException($"No mesh in {objPath}");
-            }
-
-            Material material = BuildSpearMaterial();
+            Mesh mesh = ImportMesh(objPath);
+            Material material = BuildMaterial(SpearModelFolder, "Spear", MaterialsFolder + "/M_Spear.mat");
             var root = new GameObject("WM_Spear");
             try
             {
@@ -202,13 +222,61 @@ namespace MedievalCombat.EditorTools
             }
         }
 
-        private static Material BuildSpearMaterial()
+        /// <summary>Model prefab with its origin at the hand grip and the face towards +Z.</summary>
+        private static GameObject BuildShieldModel()
         {
-            Texture2D baseColor = ImportTexture(SpearModelFolder + "/Spear_BaseColor.png", TextureImporterType.Default, sRGB: true);
-            Texture2D normal = ImportTexture(SpearModelFolder + "/Spear_Normal.png", TextureImporterType.NormalMap, sRGB: false);
-            Texture2D metallic = ImportTexture(SpearModelFolder + "/Spear_MetallicSmoothness.png", TextureImporterType.Default, sRGB: false);
+            Mesh mesh = ImportMesh(ShieldModelFolder + "/Shield.obj");
+            Material material = BuildMaterial(ShieldModelFolder, "Shield", MaterialsFolder + "/M_Shield.mat");
+            var root = new GameObject("SM_Shield");
+            try
+            {
+                var visual = new GameObject("Mesh");
+                visual.transform.SetParent(root.transform, false);
+                visual.AddComponent<MeshFilter>().sharedMesh = mesh;
+                visual.AddComponent<MeshRenderer>().sharedMaterial = material;
 
-            string path = MaterialsFolder + "/M_Spear.mat";
+                // What blades strike: a box around the board, a little thicker than its curve.
+                var face = new GameObject("Face");
+                face.transform.SetParent(root.transform, false);
+                var box = face.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.center = mesh.bounds.center;
+                box.size = mesh.bounds.size + new Vector3(0.02f, 0.02f, 0.04f);
+                face.AddComponent<ShieldFace>();
+                return PrefabUtility.SaveAsPrefabAsset(root, ShieldModelPrefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>The mesh of an OBJ imported without materials (the prefab gets its own).</summary>
+        private static Mesh ImportMesh(string objPath)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(objPath);
+            if (importer != null && importer.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                importer.SaveAndReimport();
+            }
+
+            Mesh mesh = AssetDatabase.LoadAllAssetsAtPath(objPath).OfType<Mesh>().FirstOrDefault();
+            if (mesh == null)
+            {
+                throw new System.InvalidOperationException($"No mesh in {objPath}");
+            }
+
+            return mesh;
+        }
+
+        /// <summary>URP Lit from {name}_BaseColor / _Normal / _MetallicSmoothness PNGs in a folder.</summary>
+        private static Material BuildMaterial(string folder, string name, string path)
+        {
+            Texture2D baseColor = ImportTexture($"{folder}/{name}_BaseColor.png", TextureImporterType.Default, sRGB: true);
+            Texture2D normal = ImportTexture($"{folder}/{name}_Normal.png", TextureImporterType.NormalMap, sRGB: false);
+            Texture2D metallic = ImportTexture($"{folder}/{name}_MetallicSmoothness.png", TextureImporterType.Default, sRGB: false);
+
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {

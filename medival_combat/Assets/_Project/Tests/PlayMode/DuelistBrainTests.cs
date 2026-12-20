@@ -16,6 +16,7 @@ namespace MedievalCombat.Tests
     public class DuelistBrainTests
     {
         private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
+        private const string ShieldPath = "Assets/_Project/Data/Weapons/S_Shield.asset";
         private const string DuelistPath = "Assets/_Project/Prefabs/Duelist.prefab";
 
         private readonly List<Object> _spawned = new List<Object>();
@@ -143,7 +144,63 @@ namespace MedievalCombat.Tests
             Assert.That(_hits, Is.Empty);
         }
 
+        [UnityTest]
+        public IEnumerator WithAShield_BlocksInsteadOfParrying()
+        {
+            DuelistProfile p = Passive();
+            p.defendChance = 1f;
+            p.parryChance = 1f; // would always parry with a sword
+            _attacker = Fighter("Attacker", new Vector3(0f, 0f, 1.3f), 180f);
+            _brain = Duelist(Vector3.zero, 0f, _attacker, p);
+            var self = _brain.GetComponent<MeleeCombatant>();
+            Assert.That(self.SetShield(Load<ShieldDefinition>(ShieldPath)), Is.True);
+            yield return new WaitForSeconds(0.6f);
+
+            Assert.That(_attacker.TryStartAttack(SwingDirection.Left), Is.True);
+            float end = Time.time + 1.5f;
+            while (_contacts.Count == 0 && _hits.Count == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(_contacts.Count, Is.GreaterThan(0), "the swing was stopped");
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(_hits, Is.Empty);
+        }
+
         // ------------------------------------------------------------------ offense
+
+        [UnityTest]
+        public IEnumerator BashesAnOpponentWhoKeepsBlocking()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.2f), 180f);
+            DuelistProfile p = DuelistProfile.Normal;
+            p.attackInterval = new Vector2(100f, 100f); // no ordinary attacks
+            p.feintChance = 0f;
+            p.bashChance = 1f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
+            var self = brain.GetComponent<MeleeCombatant>();
+            Assert.That(self.SetShield(Load<ShieldDefinition>(ShieldPath)), Is.True);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(target.TryStartBlock(), Is.True);
+
+            float end = Time.time + 4f;
+            while (brain.BashesStarted == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(brain.BashesStarted, Is.GreaterThan(0), "it bashed the guard");
+            end = Time.time + 1.5f;
+            while (_contacts.Count == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(_contacts.Count, Is.GreaterThan(0));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
+            Assert.That(target.IsBlocking, Is.False);
+        }
 
         [UnityTest]
         public IEnumerator Thrusts_WhenItsProfileSaysSo()

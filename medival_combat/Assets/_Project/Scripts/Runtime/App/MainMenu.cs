@@ -47,7 +47,7 @@ namespace MedievalCombat.App
             float y = h * 0.16f;
 
             bool pickWeapons = weapons != null && weapons.Count > 1;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, pickWeapons ? 740f : 560f));
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, pickWeapons ? 744f : 560f));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
 
@@ -74,16 +74,20 @@ namespace MedievalCombat.App
             if (pickWeapons)
             {
                 y += 50f;
-                int mine = WeaponRow(x, ref y, panelWidth, "你的武器", DuelSettings.PlayerWeapon);
-                if (mine != DuelSettings.PlayerWeapon)
+                int mine = DuelSettings.PlayerWeapon;
+                bool myShield = DuelSettings.PlayerShield;
+                if (WeaponRow(x, ref y, panelWidth, "你的武器", ref mine, ref myShield))
                 {
                     DuelSettings.PlayerWeapon = mine;
+                    DuelSettings.PlayerShield = myShield;
                 }
 
-                int theirs = WeaponRow(x, ref y, panelWidth, "對手武器", DuelSettings.OpponentWeapon);
-                if (theirs != DuelSettings.OpponentWeapon)
+                int theirs = DuelSettings.OpponentWeapon;
+                bool theirShield = DuelSettings.OpponentShield;
+                if (WeaponRow(x, ref y, panelWidth, "對手武器", ref theirs, ref theirShield))
                 {
                     DuelSettings.OpponentWeapon = theirs;
+                    DuelSettings.OpponentShield = theirShield;
                 }
                 y -= 30f;
             }
@@ -102,16 +106,37 @@ namespace MedievalCombat.App
 
             y += 76f;
             GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 50f),
-                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
+                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
         }
 
-        /// <summary>A labelled row of toggles, one per catalog weapon; returns the picked index.</summary>
-        private int WeaponRow(float x, ref float y, float width, string label, int picked)
+        /// <summary>
+        /// A labelled row of toggles, one per catalog weapon, with a shield toggle beside the label.
+        /// A shield and a two-handed grip exclude each other: picking one swaps the other to the
+        /// one-handed grip or drops the shield. Returns true when something changed.
+        /// </summary>
+        private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref bool withShield)
         {
             int count = weapons.Count;
-            picked = Mathf.Clamp(picked, 0, count - 1);
+            int start = Mathf.Clamp(picked, 0, count - 1);
+            bool startShield = withShield && weapons.Shield != null;
+            picked = start;
+            withShield = startShield;
             GUI.Label(new Rect(x, y, width, 24f), label, MenuStyle.Text);
-            y += 28f;
+            if (weapons.Shield != null)
+            {
+                const float shieldWidth = 150f;
+                if (MenuStyle.Toggle(new Rect(x + width - shieldWidth, y - 8f, shieldWidth, 32f), "＋" + weapons.Shield.DisplayName, withShield))
+                {
+                    withShield = !withShield;
+                    WeaponDefinition current = weapons.Get(picked);
+                    if (withShield && current.IsTwoHanded && current.AlternateGrip != null && weapons.IndexOf(current.AlternateGrip) >= 0)
+                    {
+                        picked = weapons.IndexOf(current.AlternateGrip);
+                    }
+                }
+            }
+
+            y += 30f;
             float cell = (width - 10f * (count - 1)) / count;
             for (int i = 0; i < count; i++)
             {
@@ -119,11 +144,12 @@ namespace MedievalCombat.App
                 if (MenuStyle.Toggle(new Rect(x + i * (cell + 10f), y, cell, 40f), weapon.DisplayName, i == picked) && i != picked)
                 {
                     picked = i;
+                    withShield &= !weapon.IsTwoHanded;
                 }
             }
 
             y += 52f;
-            return picked;
+            return picked != start || withShield != startShield;
         }
     }
 }
