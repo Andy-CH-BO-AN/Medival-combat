@@ -25,6 +25,16 @@ namespace MedievalCombat.Combat
         public int IndexOf(WeaponDefinition weapon) => System.Array.IndexOf(weapons, weapon);
 
         /// <summary>
+        /// A random pick: any weapon, and for a one-handed one the shield half the time.
+        /// </summary>
+        public void PickRandom(System.Random rng, out int weaponIndex, out bool withShield)
+        {
+            weaponIndex = weapons.Length == 0 ? 0 : rng.Next(weapons.Length);
+            WeaponDefinition weapon = Get(weaponIndex);
+            withShield = shield != null && weapon != null && !weapon.IsTwoHanded && rng.NextDouble() < 0.5;
+        }
+
+        /// <summary>
         /// Arms a fighter with a pick from the menu: the shield first (or none), then the weapon,
         /// which a shield turns to its one-handed grip.
         /// </summary>

@@ -18,6 +18,10 @@ namespace MedievalCombat.Tests
         private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
         private const string ShieldPath = "Assets/_Project/Data/Weapons/S_Shield.asset";
         private const string DuelistPath = "Assets/_Project/Prefabs/Duelist.prefab";
+        private const string FistsPath = "Assets/_Project/Data/Weapons/W_Fists.asset";
+        private const string HandAxePath = "Assets/_Project/Data/Weapons/W_HandAxe.asset";
+        private const string SpearTwoHandPath = "Assets/_Project/Data/Weapons/W_Spear_TwoHand.asset";
+        private const string CatalogPath = "Assets/_Project/Data/Weapons/WeaponCatalog.asset";
 
         private readonly List<Object> _spawned = new List<Object>();
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
@@ -300,7 +304,144 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>Never attacks on its own (very long interval), never feints, no backsteps.</summary>
+        // ------------------------------------------------------------------ weapons and reach
+
+        [UnityTest]
+        public IEnumerator WithFists_PressesInsideItsOwnReach()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 4f), 180f);
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, Passive());
+            var self = brain.GetComponent<MeleeCombatant>();
+            Assert.That(self.Equip(Load<WeaponDefinition>(FistsPath)), Is.True);
+            yield return new WaitForSeconds(3f);
+
+            Assert.That(brain.PreferredDistance, Is.LessThan(brain.Profile.preferredDistance), "a short reach stands closer");
+            Assert.That(Distance(brain, target), Is.LessThan(self.ApproximateReach), "inside its own reach");
+        }
+
+        [UnityTest]
+        public IEnumerator WithTheTwoHandedSpear_HoldsTheOpponentOff()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.2f), 180f);
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, Passive());
+            var self = brain.GetComponent<MeleeCombatant>();
+            Assert.That(self.Equip(Load<WeaponDefinition>(SpearTwoHandPath)), Is.True);
+            yield return new WaitForSeconds(3f);
+
+            Assert.That(brain.PreferredDistance, Is.GreaterThan(brain.Profile.preferredDistance + 0.4f));
+            Assert.That(Distance(brain, target), Is.GreaterThan(brain.Profile.preferredDistance + 0.3f), "backed off");
+        }
+
+        [UnityTest]
+        public IEnumerator ClosesIn_AndKicks_AnOpponentWhoKeepsBlocking()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.5f), 180f);
+            DuelistProfile p = Passive();
+            p.kickChance = 1f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(target.TryStartBlock(), Is.True);
+
+            float end = Time.time + 4f;
+            while (brain.KicksStarted == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(brain.KicksStarted, Is.GreaterThan(0), "it kicked the guard");
+            end = Time.time + 1.5f;
+            while (_contacts.Count == 0 && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(_contacts.Count, Is.GreaterThan(0));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
+            Assert.That(target.IsBlocking, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator WithAHandAxe_StrikesARaisedShield_AndHooksIt()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.2f), 180f);
+            Assert.That(target.SetShield(Load<ShieldDefinition>(ShieldPath)), Is.True);
+            DuelistProfile p = Passive();
+            p.punishChance = 1f; // takes the opening the moment it sees it
+            p.kickChance = 0f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
+            Assert.That(brain.GetComponent<MeleeCombatant>().Equip(Load<WeaponDefinition>(HandAxePath)), Is.True);
+            int hooked = 0;
+            void OnHooked(MeleeCombatant attacker, MeleeCombatant defender) => hooked++;
+            MeleeCombatant.ShieldHooked += OnHooked;
+            try
+            {
+                yield return new WaitForSeconds(0.6f);
+                Assert.That(target.TryStartBlock(), Is.True);
+
+                float end = Time.time + 4f;
+                while (hooked == 0 && Time.time < end)
+                {
+                    yield return null;
+                }
+
+                Assert.That(brain.AttacksStarted, Is.GreaterThan(0), "it attacked the shield wall");
+                Assert.That(hooked, Is.GreaterThan(0), "and dragged the shield aside");
+                Assert.That(target.IsStunned, Is.True);
+            }
+            finally
+            {
+                MeleeCombatant.ShieldHooked -= OnHooked;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StepsBack_FromAKick()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.6f), 180f);
+            DuelistProfile p = Passive();
+            p.defendChance = 1f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
+            yield return new WaitForSeconds(0.8f);
+            float before = Distance(brain, target);
+
+            Assert.That(target.TryStartKick(), Is.True);
+            yield return new WaitForSeconds(0.35f);
+            Assert.That(brain.DefensesChosen, Is.EqualTo(1));
+            Assert.That(brain.GetComponent<MeleeCombatant>().IsBlocking, Is.False, "a block would only be broken");
+            Assert.That(Distance(brain, target), Is.GreaterThan(before + 0.1f), "it stepped back");
+        }
+
+        [Test]
+        public void ARandomOpponent_DrawsEveryWeapon_AndNeverAShieldWithTwoHands()
+        {
+            var catalog = Load<WeaponCatalog>(CatalogPath);
+            var rng = new System.Random(3);
+            var seen = new HashSet<int>();
+            int shields = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                catalog.PickRandom(rng, out int index, out bool withShield);
+                Assert.That(index, Is.InRange(0, catalog.Count - 1));
+                seen.Add(index);
+                if (withShield)
+                {
+                    shields++;
+                    Assert.That(catalog.Get(index).IsTwoHanded, Is.False);
+                }
+            }
+
+            Assert.That(seen.Count, Is.EqualTo(catalog.Count), "every weapon comes up");
+            Assert.That(shields, Is.InRange(40, 300), "a shield sometimes");
+        }
+
+        private static float Distance(DuelistBrain brain, MeleeCombatant target)
+        {
+            Vector3 to = target.transform.position - brain.transform.position;
+            to.y = 0f;
+            return to.magnitude;
+        }
+
+        /// <summary>Never attacks on its own (very long interval), never feints or kicks, no backsteps.</summary>
         private static DuelistProfile Passive()
         {
             DuelistProfile p = DuelistProfile.Normal;
@@ -309,6 +450,7 @@ namespace MedievalCombat.Tests
             p.feintChance = 0f;
             p.backstepChance = 0f;
             p.punishChance = 0f;
+            p.kickChance = 0f;
             return p;
         }
 

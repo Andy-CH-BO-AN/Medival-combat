@@ -47,8 +47,9 @@ namespace MedievalCombat.App
             float y = h * 0.16f;
 
             bool pickWeapons = weapons != null && weapons.Count > 1;
-            float weaponRows = pickWeapons ? Mathf.Ceil(weapons.Count / (float)PerRow) : 0f;
-            float pickHeight = pickWeapons ? 20f + 2f * (34f + weaponRows * RowHeight) : 0f;
+            float pickHeight = pickWeapons
+                ? 20f + 2f * 34f + (Rows(weapons.Count) + Rows(weapons.Count + 1)) * RowHeight
+                : 0f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 560f + pickHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
@@ -78,7 +79,8 @@ namespace MedievalCombat.App
                 y += 50f;
                 int mine = DuelSettings.PlayerWeapon;
                 bool myShield = DuelSettings.PlayerShield;
-                if (WeaponRow(x, ref y, panelWidth, "你的武器", ref mine, ref myShield))
+                bool noRandom = false;
+                if (WeaponRow(x, ref y, panelWidth, "你的武器", ref mine, ref myShield, false, ref noRandom))
                 {
                     DuelSettings.PlayerWeapon = mine;
                     DuelSettings.PlayerShield = myShield;
@@ -86,10 +88,12 @@ namespace MedievalCombat.App
 
                 int theirs = DuelSettings.OpponentWeapon;
                 bool theirShield = DuelSettings.OpponentShield;
-                if (WeaponRow(x, ref y, panelWidth, "對手武器", ref theirs, ref theirShield))
+                bool random = DuelSettings.OpponentRandom;
+                if (WeaponRow(x, ref y, panelWidth, "對手武器", ref theirs, ref theirShield, true, ref random))
                 {
                     DuelSettings.OpponentWeapon = theirs;
                     DuelSettings.OpponentShield = theirShield;
+                    DuelSettings.OpponentRandom = random;
                 }
                 y -= 30f;
             }
@@ -111,23 +115,29 @@ namespace MedievalCombat.App
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
         }
 
-        /// <summary>
-        /// A labelled row of toggles, one per catalog weapon, with a shield toggle beside the label.
-        /// A shield and a two-handed grip exclude each other: picking one swaps the other to the
-        /// one-handed grip or drops the shield. Returns true when something changed.
-        /// </summary>
         private const int PerRow = 4;
         private const float RowHeight = 48f;
 
-        private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref bool withShield)
+        private static float Rows(int toggles) => Mathf.Ceil(toggles / (float)PerRow);
+
+        /// <summary>
+        /// A labelled row of toggles, one per catalog weapon (plus 「隨機」 when allowed), with a
+        /// shield toggle beside the label. A shield and a two-handed grip exclude each other:
+        /// picking one swaps the other to the one-handed grip or drops the shield. A random pick
+        /// draws its own shield, so the shield toggle hides. Returns true when something changed.
+        /// </summary>
+        private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref bool withShield,
+            bool allowRandom, ref bool random)
         {
             int count = weapons.Count;
             int start = Mathf.Clamp(picked, 0, count - 1);
             bool startShield = withShield && weapons.Shield != null;
+            bool startRandom = allowRandom && random;
             picked = start;
             withShield = startShield;
+            random = startRandom;
             GUI.Label(new Rect(x, y, width, 24f), label, MenuStyle.Text);
-            if (weapons.Shield != null)
+            if (weapons.Shield != null && !random)
             {
                 const float shieldWidth = 150f;
                 if (MenuStyle.Toggle(new Rect(x + width - shieldWidth, y - 8f, shieldWidth, 32f), "＋" + weapons.Shield.DisplayName, withShield))
@@ -142,21 +152,33 @@ namespace MedievalCombat.App
             }
 
             y += 30f;
-            int perRow = Mathf.Min(count, PerRow);
+            int toggles = count + (allowRandom ? 1 : 0);
+            int perRow = Mathf.Min(toggles, PerRow);
             float cell = (width - 10f * (perRow - 1)) / perRow;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < toggles; i++)
             {
-                WeaponDefinition weapon = weapons.Get(i);
                 var rect = new Rect(x + i % perRow * (cell + 10f), y + i / perRow * RowHeight, cell, 40f);
-                if (MenuStyle.Toggle(rect, weapon.DisplayName, i == picked) && i != picked)
+                if (i == count)
+                {
+                    if (MenuStyle.Toggle(rect, "隨機", random))
+                    {
+                        random = true;
+                    }
+
+                    continue;
+                }
+
+                WeaponDefinition weapon = weapons.Get(i);
+                if (MenuStyle.Toggle(rect, weapon.DisplayName, !random && i == picked) && (random || i != picked))
                 {
                     picked = i;
+                    random = false;
                     withShield &= !weapon.IsTwoHanded;
                 }
             }
 
-            y += Mathf.Ceil(count / (float)perRow) * RowHeight + 4f;
-            return picked != start || withShield != startShield;
+            y += Rows(toggles) * RowHeight + 4f;
+            return picked != start || withShield != startShield || random != startRandom;
         }
     }
 }
