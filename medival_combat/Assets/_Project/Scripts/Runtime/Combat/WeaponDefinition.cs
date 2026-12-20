@@ -83,6 +83,10 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool hooksShield;
         [SerializeField, Min(0f)] private float hookStun = 0.7f;
 
+        [Header("Defending with it")]
+        [Tooltip("Multiplies the fighter's parry window while blocking with this weapon (a longsword controls the bind).")]
+        [SerializeField, Min(0f)] private float parryWindowScale = 1f;
+
         public string DisplayName => displayName;
         public Handedness Handedness => handedness;
         public float BladeStart => bladeStart;
@@ -121,6 +125,7 @@ namespace MedievalCombat.Combat
         public float ShieldStaminaScale => shieldStaminaScale;
         public bool HooksShield => hooksShield;
         public float HookStun => hookStun;
+        public float ParryWindowScale => parryWindowScale;
 
         public float SpeedFactor(float contactSpeed)
         {

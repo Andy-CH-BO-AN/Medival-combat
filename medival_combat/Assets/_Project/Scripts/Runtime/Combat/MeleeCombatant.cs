@@ -168,6 +168,8 @@ namespace MedievalCombat.Combat
         public bool CanAttack => IsReady && (CurrentPhase == Phase.Idle || CurrentPhase == Phase.Block);
         public bool CanRiposte => Time.time < _riposteUntil;
         public float ParryWindow => parryWindow;
+        /// <summary>The parry window with the weapon in hand (a longsword's is wider).</summary>
+        public float CurrentParryWindow => weapon != null ? parryWindow * weapon.ParryWindowScale : parryWindow;
         public float BlockCooldown => blockCooldown;
         public float BlockStaminaCost => ShieldActive ? shield.BlockStaminaCost : blockStaminaCost;
         public float ParryStun => parryStun;
@@ -589,7 +591,7 @@ namespace MedievalCombat.Combat
                 return ShieldAbsorb(attacker); // a shield soaks the blow but cannot parry
             }
 
-            if (Time.time - _blockStartTime <= parryWindow)
+            if (Time.time - _blockStartTime <= CurrentParryWindow)
             {
                 _riposteUntil = Time.time + riposteWindow;
                 return DefenseResult.Parried;

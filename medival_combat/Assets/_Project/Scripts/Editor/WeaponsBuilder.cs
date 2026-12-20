@@ -28,6 +28,8 @@ namespace MedievalCombat.EditorTools
         public const string HandAxePath = WeaponsFolder + "/W_HandAxe.asset";
         public const string GreatAxePath = WeaponsFolder + "/W_GreatAxe.asset";
         private const string AxeModelFolder = Root + "/Models/Weapons/Axe";
+        public const string LongswordPath = WeaponsFolder + "/W_Longsword.asset";
+        private const string LongswordModelFolder = Root + "/Models/Weapons/Longsword";
         public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
         public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
         private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
@@ -81,6 +83,46 @@ namespace MedievalCombat.EditorTools
             Link(greatAxe, BuildScaledModel("WM_GreatAxe", mesh, material, GreatAxeScale), Vector3.zero, null);
             SetName(handAxe, "手斧");
             SetName(greatAxe, "大斧");
+        }
+
+        // The longsword mesh, from the lower hand: pommel at -0.045 m, guard 0.30–0.34 m, tip 1.30 m.
+        private const float LongswordGuard = 0.34f;
+        private const float LongswordTip = 1.29f;
+
+        /// <summary>
+        /// Builds the longsword: two hands, long reach, cuts and thrusts, a wider parry window.
+        /// Created once, then left to the Inspector; the model and name are set on every run.
+        /// </summary>
+        public static WeaponDefinition BuildLongsword()
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+            Mesh mesh = ImportMesh(LongswordModelFolder + "/Longsword.obj");
+            Material material = BuildMaterial(LongswordModelFolder, "Longsword", MaterialsFolder + "/M_Longsword.mat");
+            WeaponDefinition longsword = LoadOrCreate(LongswordPath, ConfigureLongsword);
+            Link(longsword, BuildScaledModel("WM_Longsword", mesh, material, 1f), Vector3.zero, null);
+            SetName(longsword, "長劍");
+            return longsword;
+        }
+
+        private static void ConfigureLongsword(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.TwoHanded;
+            so.FindProperty("supportGrip").floatValue = 0.15f; // the upper hand, under the guard
+            so.FindProperty("bladeStart").floatValue = LongswordGuard;
+            so.FindProperty("bladeEnd").floatValue = LongswordTip;
+            so.FindProperty("bladeRadius").floatValue = 0.035f;
+            SetSwing(so, windup: 0.36f, release: 0.24f, recovery: 0.4f, damage: 46f);
+            so.FindProperty("windupAngle").floatValue = -105f;
+            so.FindProperty("followThroughAngle").floatValue = 75f;
+            so.FindProperty("reach").floatValue = 0.35f;
+            so.FindProperty("referenceSpeed").floatValue = 22f;
+            SetThrust(so, windup: 0.3f, release: 0.16f, recovery: 0.38f, drawBack: 0.05f, extension: 0.7f, damage: 40f);
+            so.FindProperty("thrustPreference").floatValue = 0f;
+            so.FindProperty("parryWindowScale").floatValue = 1.5f;
+            so.FindProperty("blockStaminaScale").floatValue = 1.2f;
+            SetGuard(so, new Vector3(0.22f, -0.44f, 0.3f), new Vector3(0.15f, 0.9f, 0.4f));
         }
 
         private static void ConfigureHandAxe(SerializedObject so)
