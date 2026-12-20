@@ -262,6 +262,12 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>Back to the stand pose at once (respawn, revive).</summary>
+        /// <summary>
+        /// Walks in place at this velocity (body space, m/s) instead of the root's own movement,
+        /// like a treadmill: for viewing the gait without the body travelling. Null: off.
+        /// </summary>
+        public Vector3? TreadmillVelocity { get; set; }
+
         public void SnapToStand()
         {
             SetKinematic(true);
@@ -385,6 +391,11 @@ namespace MedievalCombat.Combat
             if (velocity.sqrMagnitude > 100f)
             {
                 velocity = Vector3.zero; // a teleport, not a step
+            }
+
+            if (TreadmillVelocity.HasValue)
+            {
+                velocity = transform.TransformDirection(TreadmillVelocity.Value);
             }
 
             _gaitVelocity = Vector3.Lerp(_gaitVelocity, transform.InverseTransformDirection(velocity), 1f - Mathf.Exp(-12f * dt));

@@ -7,7 +7,7 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Title screen: 1 vs 1 duel (with the opponent's difficulty and both fighters' weapons), the
-    /// training ground, and quit.
+    /// training ground, the animation studio, and quit.
     /// Drawn with IMGUI over a slowly turning camera.
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
@@ -50,7 +50,7 @@ namespace MedievalCombat.App
             float pickHeight = pickWeapons
                 ? 20f + 2f * 34f + (Rows(weapons.Count) + Rows(weapons.Count + 1)) * RowHeight
                 : 0f;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 560f + pickHeight));
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 626f + pickHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
 
@@ -102,6 +102,12 @@ namespace MedievalCombat.App
             if (GUI.Button(new Rect(x, y, panelWidth, 56f), "訓練場", MenuStyle.Button))
             {
                 GameScenes.Load(GameScenes.Training);
+            }
+
+            y += 66f;
+            if (GUI.Button(new Rect(x, y, panelWidth, 56f), "動畫檢視室", MenuStyle.Button))
+            {
+                GameScenes.Load(GameScenes.Studio);
             }
 
             y += 66f;
