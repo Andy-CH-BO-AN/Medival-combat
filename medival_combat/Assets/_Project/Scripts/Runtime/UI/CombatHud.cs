@@ -274,9 +274,14 @@ namespace MedievalCombat.UI
                 {
                     text += "  換手中…";
                 }
-                else if (weapon.AlternateGrip != null)
+                else if (weapon.AlternateGrip != null && _combatant.AllowsWithShield(weapon.AlternateGrip))
                 {
                     text += weapon.IsTwoHanded ? "   F：改單手" : "   F：改雙手";
+                }
+
+                if (_combatant.ShieldActive)
+                {
+                    text = $"{text}   ＋{_combatant.Shield.DisplayName}   R：盾擊";
                 }
 
                 if (_input.Loadout.Length > 1)
@@ -286,7 +291,7 @@ namespace MedievalCombat.UI
 
                 TextAnchor previous = _labelStyle.alignment;
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
-                GUI.Label(new Rect(x, y - 30f, 520f, 24f), text, _labelStyle);
+                GUI.Label(new Rect(x, y - 30f, 720f, 24f), text, _labelStyle);
                 _labelStyle.alignment = previous;
             }
         }

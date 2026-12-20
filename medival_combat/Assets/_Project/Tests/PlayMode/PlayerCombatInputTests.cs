@@ -137,6 +137,23 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator PressingR_WithAShield_Bashes()
+        {
+            yield return Tap(_keyboard.rKey);
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.Idle), "no shield, no bash");
+
+#if UNITY_EDITOR
+            var shield = UnityEditor.AssetDatabase.LoadAssetAtPath<ShieldDefinition>("Assets/_Project/Data/Weapons/S_Shield.asset");
+#else
+            ShieldDefinition shield = null;
+#endif
+            Assert.That(_attacker.SetShield(shield), Is.True);
+            yield return Tap(_keyboard.rKey);
+            Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Bash));
+            Assert.That(_attacker.CurrentPhase, Is.Not.EqualTo(MeleeCombatant.Phase.Idle));
+        }
+
+        [UnityTest]
         public IEnumerator TrackpadScrolling_AddsUp_ToOneChange()
         {
             WeaponDefinition sword = _attacker.Weapon;

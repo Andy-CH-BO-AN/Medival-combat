@@ -76,6 +76,7 @@ namespace MedievalCombat.AI
         private SwingDirection _lastDirection = SwingDirection.Left;
         private SwingDirection? _lastBlockedDirection;
         private bool _lastBlockedThrust;
+        private bool _bashDecided;
 
         private float _strafe;
         private float _nextStrafeChange;
@@ -106,6 +107,8 @@ namespace MedievalCombat.AI
         public int AttacksStarted { get; private set; }
         /// <summary>Of those, the thrusts.</summary>
         public int ThrustsStarted { get; private set; }
+        /// <summary>Shield bashes started (counted for tests).</summary>
+        public int BashesStarted { get; private set; }
         /// <summary>Opponent swings it chose to block or parry.</summary>
         public int DefensesChosen { get; private set; }
 
@@ -262,10 +265,22 @@ namespace MedievalCombat.AI
             }
 
             DefensesChosen++;
+            // A bash breaks a guard: the only answer is to step out of its way.
+            if (opponent.CurrentAttack == AttackKind.Bash)
+            {
+                return Defense.Backstep;
+            }
+
             float r = Roll();
             if (r < profile.backstepChance)
             {
                 return Defense.Backstep;
+            }
+
+            // A shield cannot parry, but it blocks a wide arc: just raise it.
+            if (_self.ShieldActive)
+            {
+                return Defense.Block;
             }
 
             bool tired = _self.Stamina != null && _self.Stamina.Current < _self.BlockStaminaCost;
@@ -362,12 +377,36 @@ namespace MedievalCombat.AI
                 LowerBlock();
             }
 
-            if (!_self.CanAttack || _defending || _feinting)
+            if (!opponent.IsBlocking)
+            {
+                _bashDecided = false;
+            }
+
+            if (!_self.CanAttack || _feinting || (_defending && !_self.CanBash))
             {
                 return;
             }
 
             float distance = Distance;
+            // An opponent hiding behind a block within reach of the shield: bash the guard open.
+            if (_self.CanBash && opponent.IsBlocking && !_bashDecided && distance <= _self.ApproximateBashReach)
+            {
+                _bashDecided = true;
+                if (Roll() < profile.bashChance && _self.TryStartBash())
+                {
+                    _defending = false;
+                    BashesStarted++;
+                    AttacksStarted++;
+                    _nextAttackAt = Time.time + Range(profile.attackInterval) * 0.5f;
+                    return;
+                }
+            }
+
+            if (_defending)
+            {
+                return;
+            }
+
             bool swingReaches = distance <= _self.ApproximateReach + 0.05f;
             bool thrustReaches = _self.CanThrust && distance <= _self.ApproximateThrustReach - 0.1f;
             if (!swingReaches && !thrustReaches)

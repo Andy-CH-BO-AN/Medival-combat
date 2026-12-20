@@ -3,6 +3,7 @@ using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Modes;
 using MedievalCombat.UI;
 using Unity.Cinemachine;
 using UnityEditor;
@@ -61,7 +62,7 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition sword = LoadOrCreateSword();
             WeaponsBuilder.SetModel(sword, BuildSwordModelPrefab(palette, sword), "單手劍");
             WeaponDefinition spear = WeaponsBuilder.BuildSpear();
-            WeaponsBuilder.BuildCatalog(sword, spear, spear.AlternateGrip);
+            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip);
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
@@ -418,6 +419,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = effects;
             app.AddComponent<PauseMenu>();
+            app.AddComponent<MenuLoadout>().Weapons = WeaponsBuilder.LoadCatalog();
 
             Transform environment = new GameObject("Environment").transform;
             BuildGround(environment, palette);

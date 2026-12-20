@@ -51,6 +51,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Bash",
+                    "type": "Button",
+                    "id": "c303b856-1899-46e4-b1f5-f425edd0ea87",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "SwitchGrip",
                     "type": "Button",
                     "id": "229b5970-6919-438a-8a95-c4a07963fe05",
@@ -396,6 +405,28 @@
                     "processors": "",
                     "groups": ";Gamepad",
                     "action": "Thrust",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "1e958d8f-c36e-4c60-802b-3dcae72ca2fc",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Bash",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c7b4febd-2d38-4e28-a086-8b80725ea519",
+                    "path": "<Gamepad>/rightStickPress",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "Bash",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
