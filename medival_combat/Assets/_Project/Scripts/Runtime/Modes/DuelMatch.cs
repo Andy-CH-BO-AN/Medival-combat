@@ -103,7 +103,14 @@ namespace MedievalCombat.Modes
             if (weapons != null && weapons.Count > 0)
             {
                 weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
-                weapons.Arm(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentWeapon, DuelSettings.OpponentShield);
+                int theirs = DuelSettings.OpponentWeapon;
+                bool theirShield = DuelSettings.OpponentShield;
+                if (DuelSettings.OpponentRandom)
+                {
+                    weapons.PickRandom(new System.Random(), out theirs, out theirShield);
+                }
+
+                weapons.Arm(opponent.GetComponent<MeleeCombatant>(), theirs, theirShield);
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();

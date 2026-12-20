@@ -18,6 +18,7 @@ namespace MedievalCombat.Modes
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
         private const string PlayerShieldKey = "settings.duel.playerShield";
         private const string OpponentShieldKey = "settings.duel.opponentShield";
+        private const string OpponentRandomKey = "settings.duel.opponentRandom";
 
         /// <summary>Index into the weapon catalog of the player's weapon.</summary>
         public static int PlayerWeapon
@@ -45,6 +46,13 @@ namespace MedievalCombat.Modes
         {
             get => PlayerPrefs.GetInt(OpponentShieldKey, 0) != 0;
             set => SaveInt(OpponentShieldKey, value ? 1 : 0);
+        }
+
+        /// <summary>The opponent draws a random weapon (and maybe a shield) each match.</summary>
+        public static bool OpponentRandom
+        {
+            get => PlayerPrefs.GetInt(OpponentRandomKey, 0) != 0;
+            set => SaveInt(OpponentRandomKey, value ? 1 : 0);
         }
 
         private static void SaveInt(string key, int value)

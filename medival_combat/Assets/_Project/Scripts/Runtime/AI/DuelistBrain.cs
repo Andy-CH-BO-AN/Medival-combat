@@ -18,6 +18,10 @@ namespace MedievalCombat.AI
     ///  4. attacks: on its own rhythm, at once after a parry (riposte) or into a recovering or
     ///     stunned opponent, avoiding the direction that was just blocked; some windups are feints.
     ///     Some attacks are thrusts, and just outside swing reach every attack is.
+    ///     A guard it cannot bash open, it may close in on and kick; a hooking axe treats a raised
+    ///     shield as an opening.
+    /// Its distance follows the reach of both weapons: a long weapon holds the opponent off, a
+    /// short one presses inside its own reach, and rushes in past a weapon that outreaches it.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
@@ -77,6 +81,8 @@ namespace MedievalCombat.AI
         private SwingDirection? _lastBlockedDirection;
         private bool _lastBlockedThrust;
         private bool _bashDecided;
+        private bool _kickDecided;
+        private bool _kickPlanned;
 
         private float _strafe;
         private float _nextStrafeChange;
@@ -109,6 +115,8 @@ namespace MedievalCombat.AI
         public int ThrustsStarted { get; private set; }
         /// <summary>Shield bashes started (counted for tests).</summary>
         public int BashesStarted { get; private set; }
+        /// <summary>Kicks started (counted for tests).</summary>
+        public int KicksStarted { get; private set; }
         /// <summary>Opponent swings it chose to block or parry.</summary>
         public int DefensesChosen { get; private set; }
 
@@ -265,8 +273,8 @@ namespace MedievalCombat.AI
             }
 
             DefensesChosen++;
-            // A bash breaks a guard: the only answer is to step out of its way.
-            if (opponent.CurrentAttack == AttackKind.Bash)
+            // A bash or a kick breaks a guard: the only answer is to step out of its way.
+            if (opponent.CurrentAttack == AttackKind.Bash || opponent.CurrentAttack == AttackKind.Kick)
             {
                 return Defense.Backstep;
             }
@@ -283,7 +291,14 @@ namespace MedievalCombat.AI
                 return Defense.Block;
             }
 
-            bool tired = _self.Stamina != null && _self.Stamina.Current < _self.BlockStaminaCost;
+            // A heavy weapon (a great axe) drains a block: step back from it more often.
+            float heavy = opponent.Weapon != null ? opponent.Weapon.BlockStaminaScale : 1f;
+            if (heavy > 1.5f && r < profile.backstepChance * 3f)
+            {
+                return Defense.Backstep;
+            }
+
+            bool tired = _self.Stamina != null && _self.Stamina.Current < _self.BlockStaminaCost * heavy;
             // Low on stamina a held block would break the guard: only a parry is free.
             return tired || r < profile.backstepChance + profile.parryChance ? Defense.Parry : Defense.Block;
         }
@@ -320,9 +335,26 @@ namespace MedievalCombat.AI
 
         // ------------------------------------------------------------------ movement
 
-        /// <summary>The profile's distance, or further out with a weapon that reaches further (a spear).</summary>
-        private float PreferredDistance =>
-            Mathf.Max(profile.preferredDistance, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) - 0.5f);
+        private float OwnReach => Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach);
+
+        private float OpponentReach => Mathf.Max(opponent.ApproximateReach, opponent.ApproximateThrustReach);
+
+        /// <summary>The opponent's weapon reaches clearly further than its own.</summary>
+        private bool Outreached => OpponentReach > OwnReach + 0.4f;
+
+        /// <summary>
+        /// The profile's distance, further out with a weapon that reaches further (a spear), and
+        /// always inside its own reach, closer still when the opponent outreaches it.
+        /// </summary>
+        public float PreferredDistance
+        {
+            get
+            {
+                float reach = OwnReach;
+                float preferred = Mathf.Min(Mathf.Max(profile.preferredDistance, reach - 0.5f), reach - 0.15f);
+                return Outreached ? Mathf.Min(preferred, reach - 0.3f) : preferred;
+            }
+        }
 
         private void Move()
         {
@@ -334,10 +366,15 @@ namespace MedievalCombat.AI
             {
                 forward = -1f;
             }
+            else if (_kickPlanned && distance > _self.ApproximateKickReach - 0.3f)
+            {
+                forward = 1f; // step in to kick the guard open
+            }
             else if (distance > preferred + 0.35f)
             {
                 forward = 1f;
-                sprint = distance > 6f;
+                // Rush through the stretch where only the longer weapon reaches.
+                sprint = distance > 6f || (Outreached && distance <= OpponentReach + 0.3f);
             }
             else if (distance < preferred - 0.3f)
             {
@@ -380,9 +417,11 @@ namespace MedievalCombat.AI
             if (!opponent.IsBlocking)
             {
                 _bashDecided = false;
+                _kickDecided = false;
+                _kickPlanned = false;
             }
 
-            if (!_self.CanAttack || _feinting || (_defending && !_self.CanBash))
+            if (!_self.CanAttack || _feinting || (_defending && !_self.CanBash && !_kickPlanned))
             {
                 return;
             }
@@ -402,7 +441,27 @@ namespace MedievalCombat.AI
                 }
             }
 
-            if (_defending)
+            // A guard it cannot bash open: decide once per guard whether to close in and kick it.
+            if (!_self.CanBash && opponent.IsBlocking && !_kickDecided && distance <= OwnReach + 0.5f)
+            {
+                _kickDecided = true;
+                _kickPlanned = Roll() < profile.kickChance;
+            }
+
+            if (_kickPlanned && distance <= _self.ApproximateKickReach - 0.2f)
+            {
+                _kickPlanned = false;
+                if (_self.TryStartKick())
+                {
+                    _defending = false;
+                    KicksStarted++;
+                    AttacksStarted++;
+                    _nextAttackAt = Time.time + Range(profile.attackInterval) * 0.5f;
+                    return;
+                }
+            }
+
+            if (_defending || _kickPlanned)
             {
                 return;
             }
@@ -414,7 +473,9 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            bool opening = _self.CanRiposte || opponent.CurrentPhase == MeleeCombatant.Phase.Recovery || opponent.IsStunned;
+            // A hooking axe turns a raised shield into an opening: hit it and drag it aside.
+            bool hookable = _self.Weapon.HooksShield && opponent.ShieldActive && opponent.IsBlocking;
+            bool opening = _self.CanRiposte || opponent.CurrentPhase == MeleeCombatant.Phase.Recovery || opponent.IsStunned || hookable;
             bool punish = false;
             if (opening && !_punishDecided)
             {
