@@ -12,11 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
   m_Name: W_ArmingSword
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
-  displayName: Arming Sword
+  displayName: "\u55AE\u624B\u528D"
   handedness: 0
   bladeStart: 0.1
   bladeEnd: 0.93
   bladeRadius: 0.035
+  edgeStart: 0
+  shaftDamageScale: 0.3
+  modelPrefab: {fileID: 1059060927993368901, guid: 1020a4fc0f5764f5f876b16c9e7d9b72, type: 3}
+  modelOffset: {x: 0, y: 0, z: 0}
+  supportGrip: 0
+  alternateGrip: {fileID: 0}
+  gripSwitchTime: 0.35
+  overrideGuard: 0
+  guardGripPosition: {x: 0.24, y: -0.34, z: 0.36}
+  guardBladeDirection: {x: 0.18, y: 0.95, z: 0.28}
   windupTime: 0.3
   releaseTime: 0.22
   recoveryTime: 0.35
@@ -26,3 +36,11 @@ MonoBehaviour:
   cutDamage: 40
   referenceSpeed: 18
   speedFactorRange: {x: 0.6, y: 1.2}
+  canThrust: 1
+  thrustWindupTime: 0.32
+  thrustReleaseTime: 0.16
+  thrustRecoveryTime: 0.38
+  thrustDrawBack: 0.05
+  thrustExtension: 0.85
+  thrustDamage: 34
+  thrustReferenceSpeed: 5

@@ -375,7 +375,10 @@ namespace MedievalCombat.Combat
                 : 1f - SwingMath.SmoothStep01((age - rise) / (_leanSeconds - rise));
         }
 
-        /// <summary>Two-bone IK: right shoulder → elbow → hand on the weapon grip.</summary>
+        /// <summary>
+        /// Two-bone IK: right shoulder → elbow → hand on the weapon grip, and for a two-handed
+        /// weapon the left hand on its support grip.
+        /// </summary>
         private void ReachForGrip()
         {
             ResolveCombatant();
@@ -384,8 +387,16 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            Vector3 shoulder = upperArmRight.transform.position;
-            Vector3 target = _combatant.WeaponRig.position;
+            SolveArm(upperArmRight, forearmRight, _combatant.WeaponRig.position, elbowHint);
+            if (_combatant.TryGetSupportGrip(out Vector3 support))
+            {
+                SolveArm(upperArmLeft, forearmLeft, support, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)));
+            }
+        }
+
+        private void SolveArm(Rigidbody upperArm, Rigidbody forearm, Vector3 target, Vector3 localElbowHint)
+        {
+            Vector3 shoulder = upperArm.transform.position;
             float a = _upperArmLength;
             float b = _forearmLength;
             Vector3 toTarget = target - shoulder;
@@ -396,7 +407,7 @@ namespace MedievalCombat.Combat
             }
 
             Vector3 dir = toTarget.normalized;
-            Vector3 hint = transform.TransformDirection(elbowHint);
+            Vector3 hint = transform.TransformDirection(localElbowHint);
             Vector3 bendSide = Vector3.ProjectOnPlane(hint, dir);
             if (bendSide.sqrMagnitude < 1e-6f)
             {
@@ -410,8 +421,8 @@ namespace MedievalCombat.Combat
             Vector3 elbow = shoulder + upperDir * a;
             Vector3 foreDir = (shoulder + dir * d - elbow).normalized;
 
-            upperArmRight.transform.rotation = BoneAlong(upperDir);
-            forearmRight.transform.rotation = BoneAlong(foreDir);
+            upperArm.transform.rotation = BoneAlong(upperDir);
+            forearm.transform.rotation = BoneAlong(foreDir);
         }
 
         /// <summary>A bone hangs along its local -Y; keep its +Z roughly towards the body's front.</summary>

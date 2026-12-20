@@ -8,7 +8,11 @@ namespace MedievalCombat.Combat
         TwoHanded,
     }
 
-    /// <summary>Tuning data for one melee weapon. Lengths are metres along the weapon's +Z from the grip.</summary>
+    /// <summary>
+    /// Tuning data for one melee weapon held one way. Lengths are metres along the weapon's +Z from
+    /// the (main) grip. A weapon that can be held two ways, like the spear, is two definitions that
+    /// name each other as <see cref="AlternateGrip"/>: switching grip swaps the definition.
+    /// </summary>
     [CreateAssetMenu(menuName = "Medieval Combat/Weapon Definition", fileName = "W_NewWeapon")]
     public sealed class WeaponDefinition : ScriptableObject
     {
@@ -19,6 +23,26 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float bladeStart = 0.1f;
         [SerializeField, Min(0f)] private float bladeEnd = 0.93f;
         [SerializeField, Min(0.001f)] private float bladeRadius = 0.035f;
+        [Tooltip("Contacts nearer the grip than this hit with the shaft: weak, never lethal. 0: the whole blade cuts.")]
+        [SerializeField, Min(0f)] private float edgeStart;
+        [SerializeField, Range(0f, 1f)] private float shaftDamageScale = 0.3f;
+
+        [Header("Model and grip")]
+        [Tooltip("Visual model placed under the weapon rig. Optional: fighters built with a model keep it.")]
+        [SerializeField] private GameObject modelPrefab;
+        [Tooltip("Model position under the rig (the rig origin is the grip).")]
+        [SerializeField] private Vector3 modelOffset;
+        [Tooltip("Where the left hand holds a two-handed weapon, metres along +Z from the grip.")]
+        [SerializeField, Min(0f)] private float supportGrip;
+        [Tooltip("The same weapon held the other way (one hand / two hands), or none.")]
+        [SerializeField] private WeaponDefinition alternateGrip;
+        [SerializeField, Min(0.05f)] private float gripSwitchTime = 0.35f;
+
+        [Header("Guard pose (view space)")]
+        [Tooltip("Hold this weapon in its own guard pose instead of the fighter's.")]
+        [SerializeField] private bool overrideGuard;
+        [SerializeField] private Vector3 guardGripPosition = new Vector3(0.24f, -0.34f, 0.36f);
+        [SerializeField] private Vector3 guardBladeDirection = new Vector3(0.18f, 0.95f, 0.28f);
 
         [Header("Swing timing (s) and arc (degrees)")]
         [SerializeField, Min(0.01f)] private float windupTime = 0.3f;
@@ -53,6 +77,17 @@ namespace MedievalCombat.Combat
         public float BladeStart => bladeStart;
         public float BladeEnd => bladeEnd;
         public float BladeRadius => bladeRadius;
+        public float EdgeStart => edgeStart;
+        public float ShaftDamageScale => shaftDamageScale;
+        public GameObject ModelPrefab => modelPrefab;
+        public Vector3 ModelOffset => modelOffset;
+        public float SupportGrip => supportGrip;
+        public bool IsTwoHanded => handedness == Handedness.TwoHanded;
+        public WeaponDefinition AlternateGrip => alternateGrip;
+        public float GripSwitchTime => gripSwitchTime;
+        public bool OverrideGuard => overrideGuard;
+        public Vector3 GuardGripPosition => guardGripPosition;
+        public Vector3 GuardBladeDirection => guardBladeDirection;
         public float WindupTime => windupTime;
         public float ReleaseTime => releaseTime;
         public float RecoveryTime => recoveryTime;
@@ -84,6 +119,10 @@ namespace MedievalCombat.Combat
         private void OnValidate()
         {
             thrustExtension = Mathf.Max(thrustExtension, thrustDrawBack + 0.05f);
+            if (alternateGrip == this)
+            {
+                alternateGrip = null;
+            }
             bladeEnd = Mathf.Max(bladeEnd, bladeStart + 0.01f);
             speedFactorRange.y = Mathf.Max(speedFactorRange.y, speedFactorRange.x);
         }

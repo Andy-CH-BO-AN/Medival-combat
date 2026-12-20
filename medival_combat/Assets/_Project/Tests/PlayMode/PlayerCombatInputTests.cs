@@ -116,6 +116,33 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator PressingTwo_TakesTheSpear_ThenF_SwitchesToTwoHands()
+        {
+            Assert.That(_input.Loadout.Length, Is.GreaterThanOrEqualTo(2), "the player carries a loadout");
+            WeaponDefinition sword = _attacker.Weapon;
+            yield return Tap(_keyboard.digit2Key);
+            Assert.That(_attacker.Weapon, Is.Not.EqualTo(sword));
+            Assert.That(_attacker.Weapon.AlternateGrip, Is.Not.Null, "the spear can be held two ways");
+            Assert.That(_attacker.Weapon.IsTwoHanded, Is.False);
+
+            yield return Tap(_keyboard.fKey);
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.SwitchingGrip));
+            Assert.That(_attacker.Weapon.IsTwoHanded, Is.True);
+
+            yield return new WaitForSeconds(_attacker.Weapon.GripSwitchTime + 0.1f);
+            yield return Tap(_keyboard.digit1Key);
+            Assert.That(_attacker.Weapon, Is.EqualTo(sword), "1 steps back to the sword from either grip");
+        }
+
+        private IEnumerator Tap(UnityEngine.InputSystem.Controls.KeyControl key)
+        {
+            Press(key, queueEventOnly: true);
+            yield return null;
+            Release(key, queueEventOnly: true);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ClickWhileCursorIsFree_DoesNotSwing()
         {
             _input.RequireLockedCursor = true;

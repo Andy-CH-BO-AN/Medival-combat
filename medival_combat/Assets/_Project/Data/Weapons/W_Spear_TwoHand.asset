@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
+  m_Name: W_Spear_TwoHand
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
+  displayName: "\u9577\u77DB\uFF08\u96D9\u624B\uFF09"
+  handedness: 1
+  bladeStart: 0.1
+  bladeEnd: 1.9000001
+  bladeRadius: 0.04
+  edgeStart: 1.52
+  shaftDamageScale: 0.3
+  modelPrefab: {fileID: 6021152352425163599, guid: 74316fa60b0f14008a769f76d8da6f29, type: 3}
+  modelOffset: {x: 0, y: 0, z: -0.3}
+  supportGrip: 0.45
+  alternateGrip: {fileID: 11400000, guid: a3e1e18f0951b43a8a7f09453949ca2d, type: 2}
+  gripSwitchTime: 0.35
+  overrideGuard: 1
+  guardGripPosition: {x: 0.2, y: -0.36, z: 0.02}
+  guardBladeDirection: {x: -0.12, y: 0.12, z: 1}
+  windupTime: 0.34
+  releaseTime: 0.24
+  recoveryTime: 0.4
+  windupAngle: -80
+  followThroughAngle: 60
+  reach: 0.3
+  cutDamage: 22
+  referenceSpeed: 18
+  speedFactorRange: {x: 0.6, y: 1.2}
+  canThrust: 1
+  thrustWindupTime: 0.3
+  thrustReleaseTime: 0.15
+  thrustRecoveryTime: 0.36
+  thrustDrawBack: 0
+  thrustExtension: 0.6
+  thrustDamage: 46
+  thrustReferenceSpeed: 5

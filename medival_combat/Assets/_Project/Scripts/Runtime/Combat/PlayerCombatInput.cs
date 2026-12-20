@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,6 +11,8 @@ namespace MedievalCombat.Combat
     /// With no recent movement the last direction is reused.
     ///
     /// The Thrust button (Q, middle click) drives the point straight at the crosshair instead.
+    /// SwitchGrip (F) changes between one and two hands on a weapon that allows both, and
+    /// Previous / Next (1 / 2) step through the loadout while idle.
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
@@ -30,6 +33,8 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool requireLockedCursor = true;
         [Tooltip("A block press is remembered this long while the weapon is busy (s).")]
         [SerializeField, Range(0f, 0.5f)] private float blockBuffer = 0.15f;
+        [Tooltip("Weapons 1 / 2 step through. A two-way weapon is listed once, by either grip.")]
+        [SerializeField] private WeaponDefinition[] loadout = new WeaponDefinition[0];
 
         private const int HistorySize = 64;
 
@@ -43,12 +48,21 @@ namespace MedievalCombat.Combat
         private InputAction _attack;
         private InputAction _block;
         private InputAction _thrust;
+        private InputAction _switchGrip;
+        private InputAction _previous;
+        private InputAction _next;
         private InputAction _look;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
         public SwingDirection PredictedDirection { get; private set; }
+
+        public WeaponDefinition[] Loadout
+        {
+            get => loadout;
+            set => loadout = value ?? new WeaponDefinition[0];
+        }
 
         public bool RequireLockedCursor
         {
@@ -72,6 +86,9 @@ namespace MedievalCombat.Combat
             _attack = player.FindAction("Attack", throwIfNotFound: true);
             _block = player.FindAction("Block", throwIfNotFound: true);
             _thrust = player.FindAction("Thrust", throwIfNotFound: false);
+            _switchGrip = player.FindAction("SwitchGrip", throwIfNotFound: false);
+            _previous = player.FindAction("Previous", throwIfNotFound: false);
+            _next = player.FindAction("Next", throwIfNotFound: false);
             _look = player.FindAction("Look", throwIfNotFound: true);
             player.Enable();
         }
@@ -111,6 +128,41 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TryStartThrust();
             }
+            else if (_switchGrip != null && _switchGrip.WasPressedThisFrame())
+            {
+                _combatant.TrySwitchGrip();
+            }
+            else if (_next != null && _next.WasPressedThisFrame())
+            {
+                StepLoadout(+1);
+            }
+            else if (_previous != null && _previous.WasPressedThisFrame())
+            {
+                StepLoadout(-1);
+            }
+        }
+
+        /// <summary>Equips the next (or previous) weapon in the loadout; only while idle.</summary>
+        public bool StepLoadout(int step)
+        {
+            if (loadout.Length == 0)
+            {
+                return false;
+            }
+
+            int current = Array.FindIndex(loadout, w => w != null
+                && (w == _combatant.Weapon || w.AlternateGrip == _combatant.Weapon));
+            int count = loadout.Length;
+            for (int i = 1; i <= count; i++)
+            {
+                WeaponDefinition next = loadout[(((current < 0 ? 0 : current) + step * i) % count + count) % count];
+                if (next != null && next != _combatant.Weapon && next.AlternateGrip != _combatant.Weapon)
+                {
+                    return _combatant.Equip(next);
+                }
+            }
+
+            return false;
         }
 
         private void UpdateBlock()
