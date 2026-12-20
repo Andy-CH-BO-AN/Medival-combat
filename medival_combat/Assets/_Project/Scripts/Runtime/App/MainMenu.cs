@@ -47,7 +47,9 @@ namespace MedievalCombat.App
             float y = h * 0.16f;
 
             bool pickWeapons = weapons != null && weapons.Count > 1;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, pickWeapons ? 744f : 560f));
+            float weaponRows = pickWeapons ? Mathf.Ceil(weapons.Count / (float)PerRow) : 0f;
+            float pickHeight = pickWeapons ? 20f + 2f * (34f + weaponRows * RowHeight) : 0f;
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 560f + pickHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
 
@@ -114,6 +116,9 @@ namespace MedievalCombat.App
         /// A shield and a two-handed grip exclude each other: picking one swaps the other to the
         /// one-handed grip or drops the shield. Returns true when something changed.
         /// </summary>
+        private const int PerRow = 4;
+        private const float RowHeight = 48f;
+
         private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref bool withShield)
         {
             int count = weapons.Count;
@@ -137,18 +142,20 @@ namespace MedievalCombat.App
             }
 
             y += 30f;
-            float cell = (width - 10f * (count - 1)) / count;
+            int perRow = Mathf.Min(count, PerRow);
+            float cell = (width - 10f * (perRow - 1)) / perRow;
             for (int i = 0; i < count; i++)
             {
                 WeaponDefinition weapon = weapons.Get(i);
-                if (MenuStyle.Toggle(new Rect(x + i * (cell + 10f), y, cell, 40f), weapon.DisplayName, i == picked) && i != picked)
+                var rect = new Rect(x + i % perRow * (cell + 10f), y + i / perRow * RowHeight, cell, 40f);
+                if (MenuStyle.Toggle(rect, weapon.DisplayName, i == picked) && i != picked)
                 {
                     picked = i;
                     withShield &= !weapon.IsTwoHanded;
                 }
             }
 
-            y += 52f;
+            y += Mathf.Ceil(count / (float)perRow) * RowHeight + 4f;
             return picked != start || withShield != startShield;
         }
     }

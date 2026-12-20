@@ -208,7 +208,9 @@ namespace MedievalCombat.Combat
             for (int i = 1; i <= count; i++)
             {
                 WeaponDefinition next = loadout[(((current < 0 ? 0 : current) + step * i) % count + count) % count];
-                if (next != null && next != _combatant.Weapon && next.AlternateGrip != _combatant.Weapon)
+                // Skip the weapon in hand (either grip) and a two-handed one the shield rules out.
+                if (next != null && next != _combatant.Weapon && next.AlternateGrip != _combatant.Weapon
+                    && _combatant.AllowsWithShield(_combatant.GripForShield(next)))
                 {
                     return _combatant.TryChangeWeapon(next);
                 }

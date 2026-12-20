@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
+  m_Name: W_HandAxe
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
+  displayName: "\u624B\u65A7"
+  handedness: 0
+  bladeStart: 0.1
+  bladeEnd: 0.595
+  bladeRadius: 0.05
+  edgeStart: 0.30625
+  shaftDamageScale: 0.3
+  modelPrefab: {fileID: 3411387303803876181, guid: f14dfa9822c2849db99f7facbe7abcb5, type: 3}
+  modelOffset: {x: 0, y: 0, z: 0}
+  supportGrip: 0
+  alternateGrip: {fileID: 0}
+  gripSwitchTime: 0.35
+  overrideGuard: 0
+  guardGripPosition: {x: 0.24, y: -0.34, z: 0.36}
+  guardBladeDirection: {x: 0.18, y: 0.95, z: 0.28}
+  windupTime: 0.3
+  releaseTime: 0.2
+  recoveryTime: 0.42
+  windupAngle: -100
+  followThroughAngle: 70
+  reach: 0.4
+  cutDamage: 38
+  referenceSpeed: 12
+  speedFactorRange: {x: 0.6, y: 1.2}
+  canThrust: 0
+  thrustWindupTime: 0.32
+  thrustReleaseTime: 0.16
+  thrustRecoveryTime: 0.38
+  thrustDrawBack: 0.05
+  thrustExtension: 0.85
+  thrustDamage: 34
+  thrustReferenceSpeed: 5
+  thrustPreference: 0
+  blockStaminaScale: 1.2
+  shieldStaminaScale: 2
+  hooksShield: 1
+  hookStun: 0.7

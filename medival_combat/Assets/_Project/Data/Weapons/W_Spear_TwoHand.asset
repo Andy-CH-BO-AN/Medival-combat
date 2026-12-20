@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
   m_Name: W_Spear_TwoHand
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
-  displayName: "\u9577\u77DB\uFF08\u96D9\u624B\uFF09"
+  displayName: "\u96D9\u624B\u77DB"
   handedness: 1
   bladeStart: 0.1
   bladeEnd: 1.9000001
@@ -45,3 +45,7 @@ MonoBehaviour:
   thrustDamage: 46
   thrustReferenceSpeed: 5
   thrustPreference: 0.7
+  blockStaminaScale: 1
+  shieldStaminaScale: 1
+  hooksShield: 0
+  hookStun: 0.7

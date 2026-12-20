@@ -25,6 +25,9 @@ namespace MedievalCombat.EditorTools
         public const string SpearTwoHandPath = WeaponsFolder + "/W_Spear_TwoHand.asset";
         public const string SpearModelPrefabPath = ModelPrefabsFolder + "/WM_Spear.prefab";
         public const string CatalogPath = WeaponsFolder + "/WeaponCatalog.asset";
+        public const string HandAxePath = WeaponsFolder + "/W_HandAxe.asset";
+        public const string GreatAxePath = WeaponsFolder + "/W_GreatAxe.asset";
+        private const string AxeModelFolder = Root + "/Models/Weapons/Axe";
         public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
         public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
         private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
@@ -48,7 +51,110 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition twoHand = LoadOrCreate(SpearTwoHandPath, ConfigureTwoHand);
             Link(oneHand, model, new Vector3(0f, 0f, -OneHandGrip), twoHand);
             Link(twoHand, model, new Vector3(0f, 0f, -TwoHandGrip), oneHand);
+            SetName(oneHand, "單手矛");
+            SetName(twoHand, "雙手矛");
             return oneHand;
+        }
+
+        // The axe mesh (grip at the origin, 1.6 m overall, head from 0.70 m to 1.36 m) at two sizes.
+        private const float HandAxeScale = 0.4375f;  // 0.70 m overall
+        private const float GreatAxeScale = 0.9375f; // 1.50 m overall
+        private const float AxeHeadStart = 0.70f;
+        private const float AxeHeadEnd = 1.36f;
+
+        /// <summary>
+        /// Builds the hand axe (one hand: hooks shields aside, bites into them) and the great axe
+        /// (two hands: slow, heavy, knocks down). Definitions are created once, then left to the
+        /// Inspector; models, names and the shield numbers are set on every run.
+        /// </summary>
+        public static void BuildAxes(out WeaponDefinition handAxe, out WeaponDefinition greatAxe)
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+            Mesh mesh = ImportMesh(AxeModelFolder + "/Axe.obj");
+            Material material = BuildMaterial(AxeModelFolder, "Axe", MaterialsFolder + "/M_Axe.mat");
+
+            handAxe = LoadOrCreate(HandAxePath, ConfigureHandAxe);
+            greatAxe = LoadOrCreate(GreatAxePath, ConfigureGreatAxe);
+            Link(handAxe, BuildScaledModel("WM_HandAxe", mesh, material, HandAxeScale), Vector3.zero, null);
+            Link(greatAxe, BuildScaledModel("WM_GreatAxe", mesh, material, GreatAxeScale), Vector3.zero, null);
+            SetName(handAxe, "手斧");
+            SetName(greatAxe, "大斧");
+        }
+
+        private static void ConfigureHandAxe(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
+            SetAxeBlade(so, HandAxeScale, radius: 0.05f);
+            SetSwing(so, windup: 0.3f, release: 0.2f, recovery: 0.42f, damage: 38f);
+            so.FindProperty("windupAngle").floatValue = -100f;
+            so.FindProperty("followThroughAngle").floatValue = 70f;
+            so.FindProperty("reach").floatValue = 0.4f;
+            so.FindProperty("referenceSpeed").floatValue = 12f;
+            so.FindProperty("canThrust").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.2f;
+            so.FindProperty("shieldStaminaScale").floatValue = 2f;
+            so.FindProperty("hooksShield").boolValue = true;
+            so.FindProperty("hookStun").floatValue = 0.7f;
+        }
+
+        private static void ConfigureGreatAxe(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.TwoHanded;
+            so.FindProperty("supportGrip").floatValue = 0.35f;
+            SetAxeBlade(so, GreatAxeScale, radius: 0.07f);
+            SetSwing(so, windup: 0.55f, release: 0.3f, recovery: 0.75f, damage: 62f);
+            so.FindProperty("windupAngle").floatValue = -120f;
+            so.FindProperty("followThroughAngle").floatValue = 80f;
+            so.FindProperty("reach").floatValue = 0.3f;
+            so.FindProperty("referenceSpeed").floatValue = 16f;
+            so.FindProperty("speedFactorRange").vector2Value = new Vector2(0.75f, 1.3f);
+            so.FindProperty("canThrust").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.8f;
+            so.FindProperty("shieldStaminaScale").floatValue = 1.8f;
+            SetGuard(so, new Vector3(0.26f, -0.52f, 0.32f), new Vector3(0.2f, 0.8f, 0.55f));
+        }
+
+        /// <summary>Only the head cuts; the haft hits weakly.</summary>
+        private static void SetAxeBlade(SerializedObject so, float scale, float radius)
+        {
+            so.FindProperty("bladeStart").floatValue = 0.1f;
+            so.FindProperty("bladeEnd").floatValue = AxeHeadEnd * scale;
+            so.FindProperty("bladeRadius").floatValue = radius;
+            so.FindProperty("edgeStart").floatValue = AxeHeadStart * scale;
+            so.FindProperty("shaftDamageScale").floatValue = 0.3f;
+        }
+
+        private static void SetName(WeaponDefinition weapon, string displayName)
+        {
+            var so = new SerializedObject(weapon);
+            so.FindProperty("displayName").stringValue = displayName;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(weapon);
+        }
+
+        /// <summary>
+        /// A prefab of an attachment-space mesh (long axis +Y, broad face XY, grip at the origin),
+        /// turned so the long axis runs along +Z and the broad face along ±Y, like the sword.
+        /// </summary>
+        private static GameObject BuildScaledModel(string name, Mesh mesh, Material material, float scale)
+        {
+            var root = new GameObject(name);
+            try
+            {
+                var visual = new GameObject("Mesh");
+                visual.transform.SetParent(root.transform, false);
+                visual.transform.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.forward);
+                visual.transform.localScale = Vector3.one * scale;
+                visual.AddComponent<MeshFilter>().sharedMesh = mesh;
+                visual.AddComponent<MeshRenderer>().sharedMaterial = material;
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{ModelPrefabsFolder}/{name}.prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         /// <summary>
