@@ -71,7 +71,9 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
             app.AddComponent<PauseMenu>();
-            app.AddComponent<DuelMatch>();
+            var match = new SerializedObject(app.AddComponent<DuelMatch>());
+            match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
+            match.ApplyModifiedPropertiesWithoutUndo();
 
             ColosseumBuilder.Build(new GameObject("Colosseum").transform);
 
@@ -117,6 +119,7 @@ namespace MedievalCombat.EditorTools
             mainCamera.fieldOfView = 55f;
             var serialized = new SerializedObject(menu);
             serialized.FindProperty("orbit").objectReferenceValue = rig;
+            serialized.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);

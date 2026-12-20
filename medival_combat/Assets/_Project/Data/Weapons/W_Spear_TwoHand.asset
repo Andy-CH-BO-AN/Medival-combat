@@ -44,3 +44,4 @@ MonoBehaviour:
   thrustExtension: 0.6
   thrustDamage: 46
   thrustReferenceSpeed: 5
+  thrustPreference: 0.7

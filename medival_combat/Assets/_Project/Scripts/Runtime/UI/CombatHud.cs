@@ -270,9 +270,9 @@ namespace MedievalCombat.UI
             if (weapon != null)
             {
                 string text = weapon.DisplayName;
-                if (_combatant.CurrentPhase == MeleeCombatant.Phase.SwitchingGrip)
+                if (_combatant.CurrentPhase == MeleeCombatant.Phase.ChangingWeapon)
                 {
-                    text += "  換握法中…";
+                    text += "  換手中…";
                 }
                 else if (weapon.AlternateGrip != null)
                 {
@@ -281,7 +281,7 @@ namespace MedievalCombat.UI
 
                 if (_input.Loadout.Length > 1)
                 {
-                    text += "   1／2：換武器";
+                    text += "   滾輪：換武器";
                 }
 
                 TextAnchor previous = _labelStyle.alignment;

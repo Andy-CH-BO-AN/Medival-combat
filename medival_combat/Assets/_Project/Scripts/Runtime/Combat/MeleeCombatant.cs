@@ -10,7 +10,7 @@ namespace MedievalCombat.Combat
     /// nothing here reads input.
     ///
     /// Phases: Idle, Windup → Release (the only phase that can hit) → Recovery, Block, Stunned,
-    /// SwitchingGrip (changing between one and two hands on a weapon that allows both).
+    /// ChangingWeapon (taking another weapon, or the other grip on one that allows both).
     ///
     /// Two kinds of attack: a swing (an arc in one of eight directions) and a thrust (the point
     /// driven straight out to the crosshair). Both are posed procedurally in the view anchor's
@@ -33,7 +33,7 @@ namespace MedievalCombat.Combat
             Recovery,
             Block,
             Stunned,
-            SwitchingGrip,
+            ChangingWeapon,
         }
 
         public enum DefenseResult
@@ -88,6 +88,10 @@ namespace MedievalCombat.Combat
         [Tooltip("The thrust converges on the crosshair this far ahead (metres).")]
         [SerializeField, Min(0.5f)] private float thrustAimDistance = 2.2f;
 
+        [Header("Changing weapon")]
+        [Tooltip("Seconds to put one weapon away and take another (a grip switch uses the weapon's own time).")]
+        [SerializeField, Min(0.05f)] private float weaponChangeTime = 0.45f;
+
         [Header("Hit detection")]
         [SerializeField] private LayerMask hitMask = ~0;
         [Tooltip("Largest blade rotation between two overlap checks.")]
@@ -134,8 +138,14 @@ namespace MedievalCombat.Combat
         /// <summary>Swing or thrust: what the current (or last) attack is.</summary>
         public AttackKind CurrentAttack { get; private set; } = AttackKind.Swing;
         public bool CanThrust => weapon != null && weapon.CanThrust;
+        /// <summary>
+        /// A weapon or grip change can start: any time except while stunned, down or already
+        /// changing. It interrupts an attack or a block.
+        /// </summary>
+        public bool CanChangeWeapon => IsReady && CurrentPhase != Phase.Stunned && CurrentPhase != Phase.ChangingWeapon;
         /// <summary>The weapon can be held the other way (one hand / two hands) right now.</summary>
-        public bool CanSwitchGrip => IsReady && CurrentPhase == Phase.Idle && weapon.AlternateGrip != null;
+        public bool CanSwitchGrip => CanChangeWeapon && weapon.AlternateGrip != null;
+        public float WeaponChangeTime => weaponChangeTime;
         public bool IsDead => _health != null && _health.IsDead;
         public bool IsAttacking => CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release || CurrentPhase == Phase.Recovery;
         public bool IsBlocking => CurrentPhase == Phase.Block;
@@ -235,8 +245,8 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
-        /// Takes another weapon in hand (a loadout change, not a grip switch): only while idle,
-        /// and it is ready at once.
+        /// Puts another weapon in hand at once, for setting a fighter up (spawn, duel start):
+        /// only while idle. In a fight use <see cref="TryChangeWeapon"/>.
         /// </summary>
         public bool Equip(WeaponDefinition next)
         {
@@ -262,11 +272,35 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
-            WeaponDefinition next = weapon.AlternateGrip;
-            EnterPhase(Phase.SwitchingGrip);
-            _phaseDuration = next.GripSwitchTime;
-            SetWeapon(next);
+            BeginChange(weapon.AlternateGrip, weapon.AlternateGrip.GripSwitchTime);
             return true;
+        }
+
+        /// <summary>
+        /// Takes another weapon in the middle of a fight: interrupts an attack or a block and
+        /// leaves the fighter unable to attack or block for <see cref="WeaponChangeTime"/>.
+        /// </summary>
+        public bool TryChangeWeapon(WeaponDefinition next)
+        {
+            if (next == null || next == weapon || !CanChangeWeapon)
+            {
+                return false;
+            }
+
+            BeginChange(next, weaponChangeTime);
+            return true;
+        }
+
+        private void BeginChange(WeaponDefinition next, float seconds)
+        {
+            if (CurrentPhase == Phase.Block)
+            {
+                _blockReadyTime = Time.time + blockCooldown;
+            }
+
+            EnterPhase(Phase.ChangingWeapon);
+            _phaseDuration = seconds;
+            SetWeapon(next);
         }
 
         /// <summary>Where the left hand holds a two-handed weapon (world), for the body's arms.</summary>
@@ -573,7 +607,7 @@ namespace MedievalCombat.Combat
                     break;
                 }
 
-                case Phase.SwitchingGrip:
+                case Phase.ChangingWeapon:
                 {
                     float t = _phaseTime / _phaseDuration;
                     _currentPose = SwingMath.Blend(_blendFrom, GuardPose(), SwingMath.SmoothStep01(t));

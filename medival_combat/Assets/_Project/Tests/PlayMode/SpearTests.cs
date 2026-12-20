@@ -96,7 +96,7 @@ namespace MedievalCombat.Tests
             Assert.That(model.localPosition, Is.EqualTo(_oneHand.ModelOffset));
 
             Assert.That(_fighter.TrySwitchGrip(), Is.True);
-            Assert.That(_fighter.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.SwitchingGrip));
+            Assert.That(_fighter.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.ChangingWeapon));
             Assert.That(_fighter.Weapon, Is.EqualTo(_twoHand));
             Assert.That(_fighter.TryStartThrust(), Is.False, "no attack while changing hands");
             Assert.That(_fighter.TryStartBlock(), Is.False, "no block either");
@@ -144,6 +144,23 @@ namespace MedievalCombat.Tests
             Assert.That(_dummy.IsDead, Is.False);
             Assert.That(hit.Damage, Is.LessThanOrEqualTo(_twoHand.ThrustDamage * _twoHand.ShaftDamageScale
                 * _twoHand.SpeedFactorRange.y + 1e-3f));
+        }
+
+        [UnityTest]
+        public IEnumerator ChangingWeapon_InterruptsAnAttack_ButNotAStun()
+        {
+            var sword = Load<WeaponDefinition>(SwordPath);
+            Assert.That(_fighter.TryStartThrust(), Is.True);
+            Assert.That(_fighter.TryChangeWeapon(sword), Is.True, "mid-windup");
+            Assert.That(_fighter.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.ChangingWeapon));
+            Assert.That(_fighter.TryChangeWeapon(_oneHand), Is.False, "one change at a time");
+            yield return new WaitForSeconds(_fighter.WeaponChangeTime + 0.1f);
+            Assert.That(_fighter.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.Idle));
+            Assert.That(_fighter.Weapon, Is.EqualTo(sword));
+
+            _fighter.Stun(1f);
+            Assert.That(_fighter.TryChangeWeapon(_oneHand), Is.False, "not while stunned");
+            Assert.That(_fighter.TrySwitchGrip(), Is.False);
         }
 
         [Test]

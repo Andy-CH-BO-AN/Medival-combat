@@ -10,10 +10,32 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>The opponent difficulty picked in the main menu, remembered between runs.</summary>
+    /// <summary>The opponent difficulty and both fighters' weapons picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
+        private const string PlayerWeaponKey = "settings.duel.playerWeapon";
+        private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
+
+        /// <summary>Index into the weapon catalog of the player's weapon.</summary>
+        public static int PlayerWeapon
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(PlayerWeaponKey, 0));
+            set => SaveInt(PlayerWeaponKey, value);
+        }
+
+        /// <summary>Index into the weapon catalog of the opponent's weapon.</summary>
+        public static int OpponentWeapon
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentWeaponKey, 0));
+            set => SaveInt(OpponentWeaponKey, value);
+        }
+
+        private static void SaveInt(string key, int value)
+        {
+            PlayerPrefs.SetInt(key, Mathf.Max(0, value));
+            PlayerPrefs.Save();
+        }
 
         public static DuelDifficulty Difficulty
         {

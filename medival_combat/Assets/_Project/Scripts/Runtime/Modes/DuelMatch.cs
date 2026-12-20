@@ -32,6 +32,8 @@ namespace MedievalCombat.Modes
         [SerializeField, Min(0f)] private float resultDelay = 1.8f;
         [Tooltip("Use the difficulty picked in the main menu.")]
         [SerializeField] private bool useMenuDifficulty = true;
+        [Tooltip("Weapons the menu indexes into; with none set, both keep the weapons they were built with.")]
+        [SerializeField] private WeaponCatalog weapons;
 
         private Health _opponentHealth;
         private PlayerInputReader _reader;
@@ -96,6 +98,12 @@ namespace MedievalCombat.Modes
             if (useMenuDifficulty)
             {
                 opponent.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+            }
+
+            if (weapons != null && weapons.Count > 0)
+            {
+                player.GetComponent<MeleeCombatant>().Equip(weapons.Get(DuelSettings.PlayerWeapon));
+                opponent.GetComponent<MeleeCombatant>().Equip(weapons.Get(DuelSettings.OpponentWeapon));
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();

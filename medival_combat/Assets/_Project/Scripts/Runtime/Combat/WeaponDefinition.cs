@@ -71,6 +71,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float thrustDamage = 34f;
         [Tooltip("Point speed (m/s) at contact that deals exactly thrustDamage.")]
         [SerializeField, Min(0.1f)] private float thrustReferenceSpeed = 5f;
+        [Tooltip("For the AI: at least this share of its attacks are thrusts (a spear lives on thrusts).")]
+        [SerializeField, Range(0f, 1f)] private float thrustPreference;
 
         public string DisplayName => displayName;
         public Handedness Handedness => handedness;
@@ -105,6 +107,7 @@ namespace MedievalCombat.Combat
         public float ThrustExtension => thrustExtension;
         public float ThrustDamage => thrustDamage;
         public float ThrustReferenceSpeed => thrustReferenceSpeed;
+        public float ThrustPreference => thrustPreference;
 
         public float SpeedFactor(float contactSpeed)
         {

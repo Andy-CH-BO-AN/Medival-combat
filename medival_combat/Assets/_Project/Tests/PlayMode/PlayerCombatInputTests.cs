@@ -116,22 +116,83 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator PressingTwo_TakesTheSpear_ThenF_SwitchesToTwoHands()
+        public IEnumerator ScrollingDown_TakesTheSpear_ThenF_SwitchesToTwoHands()
         {
             Assert.That(_input.Loadout.Length, Is.GreaterThanOrEqualTo(2), "the player carries a loadout");
             WeaponDefinition sword = _attacker.Weapon;
-            yield return Tap(_keyboard.digit2Key);
+            yield return Scroll(-1f);
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.ChangingWeapon));
             Assert.That(_attacker.Weapon, Is.Not.EqualTo(sword));
             Assert.That(_attacker.Weapon.AlternateGrip, Is.Not.Null, "the spear can be held two ways");
             Assert.That(_attacker.Weapon.IsTwoHanded, Is.False);
+            yield return new WaitForSeconds(_attacker.WeaponChangeTime + 0.1f);
 
             yield return Tap(_keyboard.fKey);
-            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.SwitchingGrip));
+            Assert.That(_attacker.CurrentPhase, Is.EqualTo(MeleeCombatant.Phase.ChangingWeapon));
             Assert.That(_attacker.Weapon.IsTwoHanded, Is.True);
+            yield return new WaitForSeconds(_attacker.Weapon.GripSwitchTime + 0.4f);
 
-            yield return new WaitForSeconds(_attacker.Weapon.GripSwitchTime + 0.1f);
-            yield return Tap(_keyboard.digit1Key);
-            Assert.That(_attacker.Weapon, Is.EqualTo(sword), "1 steps back to the sword from either grip");
+            yield return Scroll(1f);
+            Assert.That(_attacker.Weapon, Is.EqualTo(sword), "scrolling steps back to the sword from either grip");
+        }
+
+        [UnityTest]
+        public IEnumerator TrackpadScrolling_AddsUp_ToOneChange()
+        {
+            WeaponDefinition sword = _attacker.Weapon;
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Scroll(-0.2f);
+            }
+
+            Assert.That(_attacker.Weapon, Is.EqualTo(sword), "a little two-finger movement does not change weapon");
+            for (int i = 0; i < 4; i++)
+            {
+                yield return Scroll(-0.2f);
+            }
+
+            Assert.That(_attacker.Weapon, Is.Not.EqualTo(sword), "a longer swipe does");
+            WeaponDefinition spear = _attacker.Weapon;
+            for (int i = 0; i < 6; i++)
+            {
+                yield return Scroll(-0.4f);
+            }
+
+            Assert.That(_attacker.Weapon, Is.EqualTo(spear), "one swipe is one change");
+        }
+
+        [UnityTest]
+        public IEnumerator ScrollingWhileBlocking_DoesNotChangeWeapon()
+        {
+            WeaponDefinition sword = _attacker.Weapon;
+            Press(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(_attacker.IsBlocking, Is.True);
+
+            yield return Scroll(-2f);
+            Assert.That(_attacker.Weapon, Is.EqualTo(sword), "two fingers resting for a two-finger click");
+            Release(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Scrolling_InTheMiddleOfASwing_ChangesWeapon()
+        {
+            yield return FlickAndClick(new Vector2(0f, -40f));
+            Assert.That(_attacker.IsAttacking, Is.True);
+            WeaponDefinition sword = _attacker.Weapon;
+
+            yield return Scroll(-1f);
+            Assert.That(_attacker.Weapon, Is.Not.EqualTo(sword));
+            Assert.That(_attacker.IsAttacking, Is.False, "the swing was dropped");
+        }
+
+        private IEnumerator Scroll(float y)
+        {
+            Set(_mouse.scroll, new Vector2(0f, y), queueEventOnly: true);
+            yield return null;
+            yield return null;
         }
 
         private IEnumerator Tap(UnityEngine.InputSystem.Controls.KeyControl key)

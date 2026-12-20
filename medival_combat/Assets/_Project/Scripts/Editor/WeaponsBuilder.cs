@@ -24,6 +24,7 @@ namespace MedievalCombat.EditorTools
         public const string SpearOneHandPath = WeaponsFolder + "/W_Spear_OneHand.asset";
         public const string SpearTwoHandPath = WeaponsFolder + "/W_Spear_TwoHand.asset";
         public const string SpearModelPrefabPath = ModelPrefabsFolder + "/WM_Spear.prefab";
+        public const string CatalogPath = WeaponsFolder + "/WeaponCatalog.asset";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
         private const float SpearLength = 2.2f;
@@ -46,6 +47,23 @@ namespace MedievalCombat.EditorTools
             Link(twoHand, model, new Vector3(0f, 0f, -TwoHandGrip), oneHand);
             return oneHand;
         }
+
+        /// <summary>The weapons the duel menu offers, in order (rewritten on every rebuild).</summary>
+        public static WeaponCatalog BuildCatalog(params WeaponDefinition[] weapons)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<WeaponCatalog>();
+                AssetDatabase.CreateAsset(catalog, CatalogPath);
+            }
+
+            catalog.SetWeapons(weapons);
+            EditorUtility.SetDirty(catalog);
+            return catalog;
+        }
+
+        public static WeaponCatalog LoadCatalog() => AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
 
         /// <summary>Gives an existing weapon its model and display name (set on every rebuild).</summary>
         public static void SetModel(WeaponDefinition weapon, GameObject model, string displayName)
@@ -111,6 +129,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("thrustDrawBack").floatValue = drawBack;
             so.FindProperty("thrustExtension").floatValue = extension;
             so.FindProperty("thrustDamage").floatValue = damage;
+            so.FindProperty("thrustPreference").floatValue = 0.7f;
         }
 
         private static void SetGuard(SerializedObject so, Vector3 grip, Vector3 direction)

@@ -61,6 +61,7 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition sword = LoadOrCreateSword();
             WeaponsBuilder.SetModel(sword, BuildSwordModelPrefab(palette, sword), "單手劍");
             WeaponDefinition spear = WeaponsBuilder.BuildSpear();
+            WeaponsBuilder.BuildCatalog(sword, spear, spear.AlternateGrip);
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);

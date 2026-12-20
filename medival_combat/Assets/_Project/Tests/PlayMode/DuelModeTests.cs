@@ -23,15 +23,26 @@ namespace MedievalCombat.Tests
 
         private string _loaded;
         private DuelDifficulty _savedDifficulty;
+        private int _savedPlayerWeapon;
+        private int _savedOpponentWeapon;
 
         [SetUp]
-        public void SetUp() => _savedDifficulty = DuelSettings.Difficulty;
+        public void SetUp()
+        {
+            _savedDifficulty = DuelSettings.Difficulty;
+            _savedPlayerWeapon = DuelSettings.PlayerWeapon;
+            _savedOpponentWeapon = DuelSettings.OpponentWeapon;
+            DuelSettings.PlayerWeapon = 0;
+            DuelSettings.OpponentWeapon = 0;
+        }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
             GamePause.Reset();
             DuelSettings.Difficulty = _savedDifficulty;
+            DuelSettings.PlayerWeapon = _savedPlayerWeapon;
+            DuelSettings.OpponentWeapon = _savedOpponentWeapon;
             if (_loaded != null)
             {
                 Scene scene = SceneManager.GetSceneByPath(_loaded);
@@ -79,6 +90,35 @@ namespace MedievalCombat.Tests
         }
 
         // ------------------------------------------------------------------ duel flow
+
+        [UnityTest]
+        public IEnumerator Duel_GivesBothFighters_TheWeaponsPickedInTheMenu()
+        {
+#if UNITY_EDITOR
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset");
+#else
+            WeaponCatalog catalog = null;
+#endif
+            Assert.That(catalog, Is.Not.Null);
+            Assert.That(catalog.Count, Is.GreaterThanOrEqualTo(3), "sword, spear one hand, spear two hands");
+            DuelSettings.PlayerWeapon = 1;
+            DuelSettings.OpponentWeapon = 2;
+            yield return Load(DuelPath);
+            yield return null;
+
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            Assert.That(match.Player.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(1)));
+            Assert.That(match.Opponent.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(2)));
+        }
+
+        [Test]
+        public void DuelSettings_RemembersTheWeapons()
+        {
+            DuelSettings.PlayerWeapon = 2;
+            DuelSettings.OpponentWeapon = 1;
+            Assert.That(DuelSettings.PlayerWeapon, Is.EqualTo(2));
+            Assert.That(DuelSettings.OpponentWeapon, Is.EqualTo(1));
+        }
 
         [UnityTest]
         public IEnumerator Duel_CountdownHoldsBoth_ThenTheFightStarts()

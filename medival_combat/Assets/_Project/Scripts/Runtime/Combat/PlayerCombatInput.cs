@@ -11,8 +11,10 @@ namespace MedievalCombat.Combat
     /// With no recent movement the last direction is reused.
     ///
     /// The Thrust button (Q, middle click) drives the point straight at the crosshair instead.
-    /// SwitchGrip (F) changes between one and two hands on a weapon that allows both, and
-    /// Previous / Next (1 / 2) step through the loadout while idle.
+    /// SwitchGrip (F) changes between one and two hands on a weapon that allows both. Scrolling
+    /// (mouse wheel, or two fingers up / down on a trackpad) steps through the loadout, at any
+    /// time except while stunned; scrolling is ignored while the block is held and just after,
+    /// so fingers resting for a two-finger click do not change weapon.
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
@@ -33,8 +35,16 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool requireLockedCursor = true;
         [Tooltip("A block press is remembered this long while the weapon is busy (s).")]
         [SerializeField, Range(0f, 0.5f)] private float blockBuffer = 0.15f;
-        [Tooltip("Weapons 1 / 2 step through. A two-way weapon is listed once, by either grip.")]
+        [Tooltip("Weapons scrolling steps through. A two-way weapon is listed once, by either grip.")]
         [SerializeField] private WeaponDefinition[] loadout = new WeaponDefinition[0];
+        [Tooltip("Scroll (in wheel notches) that changes weapon once; trackpad scrolling adds up to it.")]
+        [SerializeField, Min(0.01f)] private float scrollPerWeapon = 1f;
+        [Tooltip("After a change, further scrolling is ignored this long (s).")]
+        [SerializeField, Range(0f, 1f)] private float scrollCooldown = 0.3f;
+        [Tooltip("Partial scrolling is forgotten after this long without scrolling (s).")]
+        [SerializeField, Range(0.05f, 1f)] private float scrollForget = 0.25f;
+        [Tooltip("Scrolling is ignored while blocking and this long after (s).")]
+        [SerializeField, Range(0f, 1f)] private float scrollBlockGuard = 0.3f;
 
         private const int HistorySize = 64;
 
@@ -49,8 +59,11 @@ namespace MedievalCombat.Combat
         private InputAction _block;
         private InputAction _thrust;
         private InputAction _switchGrip;
-        private InputAction _previous;
-        private InputAction _next;
+        private InputAction _cycleWeapon;
+        private float _scrollSum;
+        private float _lastScrollTime = float.NegativeInfinity;
+        private float _nextScrollChange = float.NegativeInfinity;
+        private float _blockHeldUntil = float.NegativeInfinity;
         private InputAction _look;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
@@ -87,8 +100,7 @@ namespace MedievalCombat.Combat
             _block = player.FindAction("Block", throwIfNotFound: true);
             _thrust = player.FindAction("Thrust", throwIfNotFound: false);
             _switchGrip = player.FindAction("SwitchGrip", throwIfNotFound: false);
-            _previous = player.FindAction("Previous", throwIfNotFound: false);
-            _next = player.FindAction("Next", throwIfNotFound: false);
+            _cycleWeapon = player.FindAction("CycleWeapon", throwIfNotFound: false);
             _look = player.FindAction("Look", throwIfNotFound: true);
             player.Enable();
         }
@@ -120,6 +132,7 @@ namespace MedievalCombat.Combat
             }
 
             UpdateBlock();
+            UpdateScroll();
             if (_attack.WasPressedThisFrame())
             {
                 _combatant.TryStartAttack(PredictedDirection);
@@ -132,17 +145,50 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TrySwitchGrip();
             }
-            else if (_next != null && _next.WasPressedThisFrame())
+        }
+
+        private void UpdateScroll()
+        {
+            if (_cycleWeapon == null)
             {
-                StepLoadout(+1);
+                return;
             }
-            else if (_previous != null && _previous.WasPressedThisFrame())
+
+            float now = Time.unscaledTime;
+            if (_block.IsPressed())
             {
-                StepLoadout(-1);
+                _blockHeldUntil = now;
+            }
+
+            float scroll = _cycleWeapon.ReadValue<float>();
+            if (now - _lastScrollTime > scrollForget)
+            {
+                _scrollSum = 0f;
+            }
+
+            if (Mathf.Approximately(scroll, 0f))
+            {
+                return;
+            }
+
+            _lastScrollTime = now;
+            if (now - _blockHeldUntil < scrollBlockGuard || now < _nextScrollChange)
+            {
+                _scrollSum = 0f;
+                return;
+            }
+
+            _scrollSum += scroll;
+            if (Mathf.Abs(_scrollSum) >= scrollPerWeapon)
+            {
+                // Scrolling down (negative) takes the next weapon, like a weapon wheel.
+                StepLoadout(_scrollSum < 0f ? +1 : -1);
+                _scrollSum = 0f;
+                _nextScrollChange = now + scrollCooldown;
             }
         }
 
-        /// <summary>Equips the next (or previous) weapon in the loadout; only while idle.</summary>
+        /// <summary>Takes the next (or previous) weapon in the loadout, mid-fight (see MeleeCombatant.TryChangeWeapon).</summary>
         public bool StepLoadout(int step)
         {
             if (loadout.Length == 0)
@@ -158,7 +204,7 @@ namespace MedievalCombat.Combat
                 WeaponDefinition next = loadout[(((current < 0 ? 0 : current) + step * i) % count + count) % count];
                 if (next != null && next != _combatant.Weapon && next.AlternateGrip != _combatant.Weapon)
                 {
-                    return _combatant.Equip(next);
+                    return _combatant.TryChangeWeapon(next);
                 }
             }
 
