@@ -213,35 +213,38 @@ namespace MedievalCombat.Combat
 
             Transform rig = _combatant != null ? _combatant.WeaponRig : null;
             bool holding = rig != null && _combatant.Weapon != null && rig.gameObject.activeInHierarchy;
-            // Only the handle's line is fixed (a weapon's blade runs along the rig's +Z); the
-            // hand turns round it to line up with the forearm, as a relaxed wrist does.
+            // A weapon's blade runs along the rig's +Z and its edges (the cross-guard, an axe's
+            // bit) along the rig's Y: the knuckles line up with the edge, as in a proper grip.
             Vector3 rightShaft = holding ? rig.forward : Vector3.forward;
+            Vector3 edge = holding ? rig.up : Vector3.zero;
             Vector3 rightTarget = holding ? rig.position : default;
 
             Vector3 leftTarget = default;
             bool leftHolds = holding && _combatant.TryGetLeftHandTarget(out leftTarget);
             Vector3 leftShaft = rightShaft;
+            Vector3 leftEdge = edge;
             if (leftHolds && _combatant.ShieldActive && _combatant.ShieldRig != null)
             {
-                // A shield's handle runs across its back (the rig's X).
+                // A shield's handle runs across its back (the rig's X); the fist lines up with the forearm.
                 leftShaft = _combatant.ShieldRig.right;
+                leftEdge = Vector3.zero;
             }
 
             if (holding && !_mannequin.IsLimp)
             {
                 ReachWithBody(
-                    _right.WristFor(rightTarget, rightShaft, transform), true,
-                    leftHolds ? _left.WristFor(leftTarget, leftShaft, transform) : default, leftHolds);
+                    _right.WristFor(rightTarget, rightShaft, edge, transform), true,
+                    leftHolds ? _left.WristFor(leftTarget, leftShaft, leftEdge, transform) : default, leftHolds);
             }
 
             if (holding)
             {
-                _right.Reach(rightTarget, rightShaft, transform, elbowHint, forearmTwistShare);
+                _right.Reach(rightTarget, rightShaft, edge, transform, elbowHint, forearmTwistShare);
             }
 
             if (leftHolds)
             {
-                _left.Reach(leftTarget, leftShaft, transform, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)), forearmTwistShare);
+                _left.Reach(leftTarget, leftShaft, leftEdge, transform, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)), forearmTwistShare);
             }
 
             _right.Curl(holding ? gripCurl : relaxedCurl, thumbCurl);
@@ -340,13 +343,24 @@ namespace MedievalCombat.Combat
             private Vector3 WristFor(Vector3 target, Quaternion grip) =>
                 target - grip * Quaternion.Inverse(_gripFrameLocal) * Vector3.Scale(_gripLocal, _hand.lossyScale);
 
-            /// <summary>The wrist for a handle along <paramref name="shaft"/>, the hand in line with the arm.</summary>
-            public Vector3 WristFor(Vector3 target, Vector3 shaft, Transform body) =>
-                WristFor(target, GripFrame(shaft, target - _upper.position, body));
+            /// <summary>The wrist for a handle along <paramref name="shaft"/> (see <see cref="GripFrame"/>).</summary>
+            public Vector3 WristFor(Vector3 target, Vector3 shaft, Vector3 edge, Transform body) =>
+                WristFor(target, GripFrame(shaft, edge, target - _upper.position, body));
 
-            /// <summary>Handle along +Z; the knuckles as close to <paramref name="fingers"/> as the handle allows.</summary>
-            private static Quaternion GripFrame(Vector3 shaft, Vector3 fingers, Transform body)
+            /// <summary>
+            /// Handle along +Z. The knuckles point along the weapon's edge (whichever way of it is
+            /// nearer the forearm), or, with no edge (a shield handle), as close to the forearm as
+            /// the handle allows.
+            /// </summary>
+            private static Quaternion GripFrame(Vector3 shaft, Vector3 edge, Vector3 forearm, Transform body)
             {
+                Vector3 fingers = forearm;
+                Vector3 e = Vector3.ProjectOnPlane(edge, shaft);
+                if (e.sqrMagnitude > 1e-6f)
+                {
+                    fingers = Vector3.Dot(e, forearm) >= 0f ? e : -e;
+                }
+
                 Vector3 up = Vector3.ProjectOnPlane(fingers, shaft);
                 if (up.sqrMagnitude < 1e-6f)
                 {
@@ -449,12 +463,12 @@ namespace MedievalCombat.Combat
             /// Closes the hand on a handle along <paramref name="shaft"/> at <paramref name="target"/>:
             /// the arm is solved, then the hand turned in line with the forearm and the arm solved again.
             /// </summary>
-            public void Reach(Vector3 target, Vector3 shaft, Transform body, Vector3 localElbowHint, float twistShare)
+            public void Reach(Vector3 target, Vector3 shaft, Vector3 edge, Transform body, Vector3 localElbowHint, float twistShare)
             {
                 Vector3 fingers = target - _upper.position;
                 for (int pass = 0; pass < 2; pass++)
                 {
-                    Quaternion grip = GripFrame(shaft, fingers, body);
+                    Quaternion grip = GripFrame(shaft, edge, fingers, body);
                     Solve(WristFor(target, grip), body, localElbowHint);
                     _hand.rotation = grip * Quaternion.Inverse(_gripFrameLocal);
                     fingers = _hand.position - _lower.position;
