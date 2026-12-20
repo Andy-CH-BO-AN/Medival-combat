@@ -52,6 +52,7 @@ namespace MedievalCombat.Combat
         private Pose[] _getUpFrom;
         private MeleeCombatant _combatant;
         private Transform _weaponHome;
+        private Transform _shieldHome;
         private float _upperArmLength;
         private float _forearmLength;
 
@@ -533,7 +534,7 @@ namespace MedievalCombat.Combat
             return nearest;
         }
 
-        /// <summary>The weapon leaves the view anchor and goes down with the right hand.</summary>
+        /// <summary>The weapon (and any shield) leaves the view anchor and goes down with the hands.</summary>
         private void DetachWeapon()
         {
             ResolveCombatant();
@@ -548,6 +549,16 @@ namespace MedievalCombat.Combat
             rig.SetParent(handRight, false);
             // Grip in the fist, blade along the forearm's front.
             rig.SetLocalPositionAndRotation(Vector3.zero, Quaternion.LookRotation(Vector3.forward, Vector3.up));
+
+            Transform shield = _combatant.ShieldRig;
+            Transform handLeft = forearmLeft != null ? forearmLeft.transform.Find("Hand") : null;
+            if (shield != null && handLeft != null)
+            {
+                _shieldHome = shield.parent;
+                shield.SetParent(handLeft, false);
+                // Face out from the forearm's outer side, handle across the fist.
+                shield.SetLocalPositionAndRotation(Vector3.zero, Quaternion.LookRotation(Vector3.left, Vector3.down));
+            }
         }
 
         private void AttachWeapon()
@@ -559,6 +570,11 @@ namespace MedievalCombat.Combat
             }
 
             _combatant.WeaponRig.SetParent(_weaponHome != null ? _weaponHome : _combatant.ViewAnchor, false);
+            if (_shieldHome != null && _combatant.ShieldRig != null)
+            {
+                _combatant.ShieldRig.SetParent(_shieldHome, false);
+                _shieldHome = null;
+            }
             _combatant.WeaponPoseSuspended = false;
         }
     }

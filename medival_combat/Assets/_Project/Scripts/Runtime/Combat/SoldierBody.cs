@@ -1,0 +1,548 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// Dresses a <see cref="Mannequin"/> in a skinned soldier (one of <see cref="looks"/>, a
+    /// Humanoid model prefab). The mannequin keeps doing everything it did — its bones are still
+    /// the hit zones, the ragdoll and the get-up — but its primitive looks are hidden and the
+    /// soldier's skeleton copies its pose every frame. Then each hand is put on what it holds
+    /// (two-bone IK onto the weapon grip, a two-handed weapon's support grip or the shield's
+    /// handle) and the fingers close round it.
+    /// </summary>
+    [DefaultExecutionOrder(120)] // after the Mannequin (110) has posed its bones this frame
+    public sealed class SoldierBody : MonoBehaviour
+    {
+        [Tooltip("Humanoid soldier prefabs; one is picked when the body spawns.")]
+        [SerializeField] private GameObject[] looks;
+        [Tooltip("Which look to wear; -1 picks one at random.")]
+        [SerializeField] private int look = -1;
+
+        [Header("Hands")]
+        [Tooltip("How far the finger joints (base, middle, tip) close round a grip, degrees.")]
+        [SerializeField] private Vector3 gripCurl = new Vector3(60f, 80f, 50f);
+        [Tooltip("How far an empty hand's finger joints bend.")]
+        [SerializeField] private Vector3 relaxedCurl = new Vector3(12f, 18f, 10f);
+        [Tooltip("The thumb's share of the finger curl.")]
+        [SerializeField, Range(0f, 1f)] private float thumbCurl = 0.5f;
+        [Tooltip("Share of the hand's twist the forearm takes, so the wrist does not wring.")]
+        [SerializeField, Range(0f, 1f)] private float forearmTwistShare = 0.6f;
+        [Tooltip("Where an elbow points while reaching (body space, right arm; the left is mirrored).")]
+        [SerializeField] private Vector3 elbowHint = new Vector3(0.35f, -0.9f, -0.25f);
+        [Tooltip("Most the upper body turns (yaw) and bends forward (pitch) to bring the hands to far grips.")]
+        [SerializeField, Range(0f, 60f)] private float maxTorsoYaw = 40f;
+        [SerializeField, Range(0f, 40f)] private float maxTorsoPitch = 24f;
+        [Tooltip("Most a shoulder comes forward (clavicle) to reach a grip.")]
+        [SerializeField, Range(0f, 45f)] private float maxShoulderReach = 25f;
+
+        private Mannequin _mannequin;
+        private MeleeCombatant _combatant;
+        private Animator _animator;
+        private bool _bound;
+
+        private readonly List<Follow> _follows = new List<Follow>();
+        private Transform _hips;
+        private Vector3 _hipsFromPelvis;
+        private Arm _right;
+        private Arm _left;
+
+        /// <summary>The worn model (child of this body), or null before Awake.</summary>
+        public GameObject Model { get; private set; }
+        public Animator Animator => _animator;
+        public int LookIndex { get; private set; } = -1;
+
+        /// <summary>One bone of the worn soldier (null if the rig lacks it).</summary>
+        public Transform Bone(HumanBodyBones bone) => _animator != null ? _animator.GetBoneTransform(bone) : null;
+
+        /// <summary>Where the right fist closes (world), for checks.</summary>
+        public Vector3 RightGripPoint => _right != null ? _right.GripWorld : transform.position;
+        public Vector3 LeftGripPoint => _left != null ? _left.GripWorld : transform.position;
+
+        /// <summary>Chooses the look before Awake (code-built bodies, tests).</summary>
+        public void Configure(GameObject[] lookPrefabs, int index)
+        {
+            looks = lookPrefabs;
+            look = index;
+            if (Model == null && isActiveAndEnabled)
+            {
+                Spawn();
+            }
+        }
+
+        private void Awake() => Spawn();
+
+        private void Spawn()
+        {
+            if (Model != null || looks == null || looks.Length == 0)
+            {
+                return;
+            }
+
+            LookIndex = look >= 0 && look < looks.Length ? look : Random.Range(0, looks.Length);
+            GameObject prefab = looks[LookIndex];
+            if (prefab == null)
+            {
+                return;
+            }
+
+            Model = Instantiate(prefab, transform, false);
+            Model.name = "Soldier";
+            _animator = Model.GetComponentInChildren<Animator>();
+        }
+
+        private void Start() => Bind();
+
+        /// <summary>Pairs the soldier's bones with the mannequin's while both stand in their rest poses.</summary>
+        private void Bind()
+        {
+            _mannequin = GetComponent<Mannequin>();
+            _combatant = GetComponent<MeleeCombatant>();
+            if (_bound || _animator == null || _mannequin == null || _mannequin.Bones == null)
+            {
+                return;
+            }
+
+            HideMannequinLooks();
+            Rigidbody[] m = _mannequin.Bones; // pelvis, chest, head, upper arm L, forearm L, upper arm R, forearm R, thigh L, shin L, thigh R, shin R
+            Vector3 fwd = transform.forward;
+
+            _hips = Bone(HumanBodyBones.Hips);
+            Transform pelvis = m[0].transform;
+            _hipsFromPelvis = Quaternion.Inverse(pelvis.rotation) * (_hips.position - pelvis.position);
+
+            AddFollow(HumanBodyBones.Hips, HumanBodyBones.Spine, m[0], pelvis.up, fwd);
+            AddFollow(HumanBodyBones.Spine, HumanBodyBones.Chest, m[1], m[1].transform.up, fwd);
+            AddFollow(HumanBodyBones.Chest, HumanBodyBones.UpperChest, m[1], m[1].transform.up, fwd);
+            AddFollow(HumanBodyBones.UpperChest, HumanBodyBones.Neck, m[1], m[1].transform.up, fwd);
+            AddFollow(HumanBodyBones.Neck, HumanBodyBones.Head, m[1], m[1].transform.up, fwd);
+            AddFollow(HumanBodyBones.Head, HumanBodyBones.LastBone, m[2], m[2].transform.up, fwd);
+            AddFollow(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, m[3], -m[3].transform.up, fwd);
+            AddFollow(HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, m[4], -m[4].transform.up, fwd);
+            AddFollow(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, m[5], -m[5].transform.up, fwd);
+            AddFollow(HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, m[6], -m[6].transform.up, fwd);
+            AddFollow(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, m[7], -m[7].transform.up, fwd);
+            AddFollow(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, m[8], -m[8].transform.up, fwd);
+            AddFollow(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, m[9], -m[9].transform.up, fwd);
+            AddFollow(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, m[10], -m[10].transform.up, fwd);
+
+            _right = Arm.Create(_animator, true);
+            _left = Arm.Create(_animator, false);
+            _bound = true;
+        }
+
+        private void HideMannequinLooks()
+        {
+            foreach (Rigidbody bone in _mannequin.Bones)
+            {
+                foreach (MeshRenderer r in bone.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.gameObject.name == "Look")
+                    {
+                        r.enabled = false;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The soldier bone keeps the same relation to its mannequin bone as in the rest poses once
+        /// both are lined up along their length (child direction) with their fronts to the body's front.
+        /// </summary>
+        private void AddFollow(HumanBodyBones bone, HumanBodyBones child, Rigidbody driver, Vector3 driverAlong, Vector3 fwd)
+        {
+            Transform t = Bone(bone);
+            if (t == null)
+            {
+                return;
+            }
+
+            Transform c = child != HumanBodyBones.LastBone ? Bone(child) : null;
+            Vector3 along = c != null ? c.position - t.position : t.position - t.parent.position;
+            Quaternion frameDriver = Frame(driverAlong, fwd);
+            Quaternion frameSoldier = Frame(along, fwd);
+            Quaternion offset = Quaternion.Inverse(driver.transform.rotation) * frameDriver *
+                                Quaternion.Inverse(frameSoldier) * t.rotation;
+            _follows.Add(new Follow { Bone = t, Driver = driver.transform, Offset = offset });
+        }
+
+        private static Quaternion Frame(Vector3 along, Vector3 fwd)
+        {
+            Vector3 up = Vector3.ProjectOnPlane(fwd, along);
+            if (up.sqrMagnitude < 1e-6f)
+            {
+                up = Vector3.ProjectOnPlane(Vector3.up, along);
+            }
+
+            return Quaternion.LookRotation(along.normalized, up.normalized);
+        }
+
+        // ------------------------------------------------------------------ posing
+
+        private void LateUpdate()
+        {
+            if (!_bound)
+            {
+                Bind();
+                if (!_bound)
+                {
+                    return;
+                }
+            }
+
+            FollowMannequin();
+            PlaceHands();
+        }
+
+        private void FollowMannequin()
+        {
+            Transform pelvis = _mannequin.Bones[0].transform;
+            _hips.position = pelvis.position + pelvis.rotation * _hipsFromPelvis;
+            foreach (Follow f in _follows)
+            {
+                f.Bone.rotation = f.Driver.rotation * f.Offset;
+            }
+        }
+
+        private void PlaceHands()
+        {
+            if (_combatant == null)
+            {
+                _combatant = GetComponent<MeleeCombatant>();
+            }
+
+            Transform rig = _combatant != null ? _combatant.WeaponRig : null;
+            bool holding = rig != null && _combatant.Weapon != null && rig.gameObject.activeInHierarchy;
+            // Only the handle's line is fixed (a weapon's blade runs along the rig's +Z); the
+            // hand turns round it to line up with the forearm, as a relaxed wrist does.
+            Vector3 rightShaft = holding ? rig.forward : Vector3.forward;
+            Vector3 rightTarget = holding ? rig.position : default;
+
+            Vector3 leftTarget = default;
+            bool leftHolds = holding && _combatant.TryGetLeftHandTarget(out leftTarget);
+            Vector3 leftShaft = rightShaft;
+            if (leftHolds && _combatant.ShieldActive && _combatant.ShieldRig != null)
+            {
+                // A shield's handle runs across its back (the rig's X).
+                leftShaft = _combatant.ShieldRig.right;
+            }
+
+            if (holding && !_mannequin.IsLimp)
+            {
+                ReachWithBody(
+                    _right.WristFor(rightTarget, rightShaft, transform), true,
+                    leftHolds ? _left.WristFor(leftTarget, leftShaft, transform) : default, leftHolds);
+            }
+
+            if (holding)
+            {
+                _right.Reach(rightTarget, rightShaft, transform, elbowHint, forearmTwistShare);
+            }
+
+            if (leftHolds)
+            {
+                _left.Reach(leftTarget, leftShaft, transform, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)), forearmTwistShare);
+            }
+
+            _right.Curl(holding ? gripCurl : relaxedCurl, thumbCurl);
+            _left.Curl(leftHolds ? gripCurl : relaxedCurl, thumbCurl);
+        }
+
+        /// <summary>
+        /// When a grip is out of an arm's reach, turns and bends the upper body (from the spine)
+        /// and brings the shoulders forward, the way a person reaches with a long weapon. The head
+        /// keeps looking where it did.
+        /// </summary>
+        private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left)
+        {
+            Transform spine = Bone(HumanBodyBones.Spine);
+            Transform head = Bone(HumanBodyBones.Head);
+            if (spine == null)
+            {
+                return;
+            }
+
+            Vector3 pivot = spine.position;
+            Vector3 up = transform.up;
+            Vector3 side = transform.right;
+            Vector3 rs = _right.Shoulder - pivot;
+            Vector3 ls = _left.Shoulder - pivot;
+            float Shortfall(Quaternion turn) =>
+                (right ? Mathf.Max(0f, Vector3.Distance(pivot + turn * rs, rightWrist) - _right.Length) : 0f) +
+                (left ? Mathf.Max(0f, Vector3.Distance(pivot + turn * ls, leftWrist) - _left.Length) : 0f);
+
+            Quaternion best = Quaternion.identity;
+            float bestCost = Shortfall(best);
+            if (bestCost <= 1e-4f)
+            {
+                return;
+            }
+
+            for (float yaw = -maxTorsoYaw; yaw <= maxTorsoYaw + 0.01f; yaw += 5f)
+            {
+                for (float pitch = 0f; pitch <= maxTorsoPitch + 0.01f; pitch += 4f)
+                {
+                    Quaternion turn = Quaternion.AngleAxis(yaw, up) * Quaternion.AngleAxis(pitch, side);
+                    // A little cost per degree, so the body turns no more than it must.
+                    float cost = Shortfall(turn) + (Mathf.Abs(yaw) + pitch) * 2e-4f;
+                    if (cost < bestCost)
+                    {
+                        bestCost = cost;
+                        best = turn;
+                    }
+                }
+            }
+
+            Quaternion headWas = head != null ? head.rotation : Quaternion.identity;
+            spine.rotation = best * spine.rotation;
+            if (right)
+            {
+                _right.Protract(rightWrist, maxShoulderReach);
+            }
+
+            if (left)
+            {
+                _left.Protract(leftWrist, maxShoulderReach);
+            }
+
+            if (head != null)
+            {
+                head.rotation = headWas;
+            }
+        }
+
+        private struct Follow
+        {
+            public Transform Bone;
+            public Transform Driver;
+            public Quaternion Offset;
+        }
+
+        /// <summary>
+        /// One arm of the soldier: shoulder, elbow, wrist, and the hand's grip frame measured in its
+        /// rest pose: the handle runs from the little finger's knuckle to the index finger's, under
+        /// the palm, with the knuckles towards the frame's up.
+        /// </summary>
+        private sealed class Arm
+        {
+            private Transform _clavicle, _upper, _lower, _hand;
+            private float _upperLength, _lowerLength;
+            private Vector3 _gripLocal;          // grip point in hand space
+            private Quaternion _gripFrameLocal;  // grip frame in hand space
+            private Quaternion _handRest;        // hand's rest rotation in forearm space
+            private Finger[] _fingers;
+
+            public Vector3 GripWorld => _hand.TransformPoint(_gripLocal);
+            public Vector3 Shoulder => _upper.position;
+            public float Length => _upperLength + _lowerLength;
+
+            /// <summary>Where the wrist must be for the grip frame to sit on <paramref name="grip"/> at <paramref name="target"/>.</summary>
+            private Vector3 WristFor(Vector3 target, Quaternion grip) =>
+                target - grip * Quaternion.Inverse(_gripFrameLocal) * Vector3.Scale(_gripLocal, _hand.lossyScale);
+
+            /// <summary>The wrist for a handle along <paramref name="shaft"/>, the hand in line with the arm.</summary>
+            public Vector3 WristFor(Vector3 target, Vector3 shaft, Transform body) =>
+                WristFor(target, GripFrame(shaft, target - _upper.position, body));
+
+            /// <summary>Handle along +Z; the knuckles as close to <paramref name="fingers"/> as the handle allows.</summary>
+            private static Quaternion GripFrame(Vector3 shaft, Vector3 fingers, Transform body)
+            {
+                Vector3 up = Vector3.ProjectOnPlane(fingers, shaft);
+                if (up.sqrMagnitude < 1e-6f)
+                {
+                    up = Vector3.ProjectOnPlane(body.forward, shaft);
+                }
+
+                return Quaternion.LookRotation(shaft.normalized, up.normalized);
+            }
+
+            /// <summary>Swings the clavicle (at most <paramref name="maxDegrees"/>) to bring the shoulder towards a wrist out of reach.</summary>
+            public void Protract(Vector3 wrist, float maxDegrees)
+            {
+                if (_clavicle == null)
+                {
+                    return;
+                }
+
+                float shortfall = Vector3.Distance(_upper.position, wrist) - Length;
+                Vector3 from = _upper.position - _clavicle.position;
+                Vector3 to = wrist - _clavicle.position;
+                if (shortfall <= 0f || from.sqrMagnitude < 1e-6f || to.sqrMagnitude < 1e-6f)
+                {
+                    return;
+                }
+
+                float degrees = Mathf.Min(maxDegrees, shortfall / from.magnitude * Mathf.Rad2Deg, Vector3.Angle(from, to));
+                Vector3 axis = Vector3.Cross(from, to);
+                if (axis.sqrMagnitude > 1e-8f)
+                {
+                    _clavicle.rotation = Quaternion.AngleAxis(degrees, axis.normalized) * _clavicle.rotation;
+                }
+            }
+
+            public static Arm Create(Animator animator, bool right)
+            {
+                HumanBodyBones upper = right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm;
+                HumanBodyBones lower = right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm;
+                HumanBodyBones hand = right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand;
+                var arm = new Arm
+                {
+                    _clavicle = animator.GetBoneTransform(right ? HumanBodyBones.RightShoulder : HumanBodyBones.LeftShoulder),
+                    _upper = animator.GetBoneTransform(upper),
+                    _lower = animator.GetBoneTransform(lower),
+                    _hand = animator.GetBoneTransform(hand),
+                };
+                arm._handRest = arm._hand.localRotation;
+                arm._upperLength = Vector3.Distance(arm._upper.position, arm._lower.position);
+                arm._lowerLength = Vector3.Distance(arm._lower.position, arm._hand.position);
+
+                Transform index = animator.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
+                Transform middle = animator.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
+                Transform little = animator.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
+                Vector3 handPos = arm._hand.position;
+                Vector3 fingers = (middle != null ? middle.position : handPos + (handPos - arm._lower.position)) - handPos;
+                Vector3 shaft = index != null && little != null ? index.position - little.position : animator.transform.forward;
+                // Palms face down in the rest (T) pose.
+                Vector3 palm = Vector3.down;
+                Vector3 knuckles = index != null && little != null ? (index.position + little.position) * 0.5f : handPos + fingers;
+                // The handle's centre: under the base finger bones, a fist's depth below the knuckles.
+                Vector3 grip = knuckles + fingers.normalized * 0.02f + palm * 0.028f;
+                arm._gripLocal = arm._hand.InverseTransformPoint(grip);
+                Quaternion frame = Quaternion.LookRotation(shaft.normalized, Vector3.ProjectOnPlane(fingers, shaft).normalized);
+                arm._gripFrameLocal = Quaternion.Inverse(arm._hand.rotation) * frame;
+
+                var list = new List<Finger>();
+                HumanBodyBones first = right ? HumanBodyBones.RightThumbProximal : HumanBodyBones.LeftThumbProximal;
+                for (int i = 0; i < 15; i++)
+                {
+                    Transform t = animator.GetBoneTransform(first + i);
+                    if (t == null || t.childCount == 0)
+                    {
+                        continue;
+                    }
+
+                    Vector3 along = t.GetChild(0).position - t.position;
+                    if (along.sqrMagnitude < 1e-8f)
+                    {
+                        continue;
+                    }
+
+                    bool thumb = i < 3;
+                    int joint = i % 3; // proximal, intermediate, distal
+                    // Rotating about along × palm turns the finger towards the palm.
+                    Vector3 axis = Vector3.Cross(along.normalized, palm);
+                    list.Add(new Finger
+                    {
+                        Bone = t,
+                        Rest = t.localRotation,
+                        Axis = Quaternion.Inverse(t.rotation) * axis.normalized,
+                        Joint = joint,
+                        Thumb = thumb,
+                    });
+                }
+
+                arm._fingers = list.ToArray();
+                return arm;
+            }
+
+            /// <summary>
+            /// Closes the hand on a handle along <paramref name="shaft"/> at <paramref name="target"/>:
+            /// the arm is solved, then the hand turned in line with the forearm and the arm solved again.
+            /// </summary>
+            public void Reach(Vector3 target, Vector3 shaft, Transform body, Vector3 localElbowHint, float twistShare)
+            {
+                Vector3 fingers = target - _upper.position;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    Quaternion grip = GripFrame(shaft, fingers, body);
+                    Solve(WristFor(target, grip), body, localElbowHint);
+                    _hand.rotation = grip * Quaternion.Inverse(_gripFrameLocal);
+                    fingers = _hand.position - _lower.position;
+                }
+
+                ShareTwist(twistShare);
+            }
+
+            private void Solve(Vector3 wrist, Transform body, Vector3 localElbowHint)
+            {
+                Vector3 shoulder = _upper.position;
+                float a = _upperLength;
+                float b = _lowerLength;
+                Vector3 toWrist = wrist - shoulder;
+                if (toWrist.sqrMagnitude < 1e-6f)
+                {
+                    return;
+                }
+
+                float d = Mathf.Clamp(toWrist.magnitude, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
+                Vector3 dir = toWrist.normalized;
+                Vector3 bend = Vector3.ProjectOnPlane(body.TransformDirection(localElbowHint), dir);
+                if (bend.sqrMagnitude < 1e-6f)
+                {
+                    bend = Vector3.ProjectOnPlane(-body.up, dir);
+                }
+
+                bend.Normalize();
+                float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+                Vector3 elbow = shoulder + (dir * cos + bend * Mathf.Sqrt(1f - cos * cos)) * a;
+
+                Quaternion hand = _hand.rotation;
+                AimAt(_upper, _lower.position, elbow);
+                AimAt(_lower, _hand.position, shoulder + dir * d);
+                _hand.rotation = hand;
+            }
+
+            /// <summary>
+            /// Moves part of the hand's twist (about the forearm) into the forearm, so the wrist
+            /// does not wring; the hand keeps its world rotation.
+            /// </summary>
+            private void ShareTwist(float share)
+            {
+                Quaternion rel = Quaternion.Inverse(_lower.rotation) * _hand.rotation * Quaternion.Inverse(_handRest);
+                Vector3 axis = _hand.localPosition.normalized; // forearm's length, in its own space
+                Vector3 v = Vector3.Project(new Vector3(rel.x, rel.y, rel.z), axis);
+                var twist = new Quaternion(v.x, v.y, v.z, rel.w);
+                float m = Mathf.Sqrt(twist.x * twist.x + twist.y * twist.y + twist.z * twist.z + twist.w * twist.w);
+                if (m < 1e-6f)
+                {
+                    return;
+                }
+
+                twist = new Quaternion(twist.x / m, twist.y / m, twist.z / m, twist.w / m);
+                Quaternion hand = _hand.rotation;
+                _lower.rotation = _lower.rotation * Quaternion.Slerp(Quaternion.identity, twist, share);
+                _hand.rotation = hand;
+            }
+
+            /// <summary>Turns a bone the shortest way so that its child moves from one point's direction to the other's.</summary>
+            private static void AimAt(Transform bone, Vector3 childNow, Vector3 childWanted)
+            {
+                Vector3 from = childNow - bone.position;
+                Vector3 to = childWanted - bone.position;
+                if (from.sqrMagnitude > 1e-8f && to.sqrMagnitude > 1e-8f)
+                {
+                    bone.rotation = Quaternion.FromToRotation(from, to) * bone.rotation;
+                }
+            }
+
+            /// <summary>Bends each finger joint (x base, y middle, z tip, degrees); the thumb a share of that.</summary>
+            public void Curl(Vector3 degrees, float thumbShare)
+            {
+                foreach (Finger f in _fingers)
+                {
+                    float angle = degrees[f.Joint] * (f.Thumb ? thumbShare : 1f);
+                    f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(angle, f.Axis);
+                }
+            }
+
+            private struct Finger
+            {
+                public Transform Bone;
+                public Quaternion Rest;
+                public Vector3 Axis; // in the bone's own space
+                public int Joint;
+                public bool Thumb;
+            }
+        }
+    }
+}
