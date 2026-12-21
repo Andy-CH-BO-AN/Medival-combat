@@ -1,0 +1,421 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// How a soldier moves its weapon and arms: weapons stay out of its own body and within its
+    /// arms' reach, no bone turns over from one frame to the next, the hands stay on their grips,
+    /// each weapon attacks the way it can (fists punch, a one-handed spear stabs, axes do not
+    /// cut upwards), a windup never starts inside the floor, the shield and the spear rest where
+    /// a soldier holds them, and a kick lands only where the foot gets.
+    /// </summary>
+    public class SoldierMotionTests
+    {
+        private const string DuelistPrefabPath = "Assets/_Project/Prefabs/Duelist.prefab";
+        private static readonly string[] SoldierPrefabs =
+        {
+            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierA.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierB.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierA.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierB.prefab",
+        };
+
+        private static readonly HumanBodyBones[] TrackedBones =
+        {
+            HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+            HumanBodyBones.Spine, HumanBodyBones.Chest,
+        };
+
+        private GameObject _holder;
+        private readonly List<GameObject> _spawned = new List<GameObject>();
+        private readonly List<CombatContact> _contacts = new List<CombatContact>();
+        private readonly List<MeleeCombatant> _hitters = new List<MeleeCombatant>();
+        private readonly List<string> _hitLog = new List<string>();
+
+        [SetUp]
+        public void SetUp()
+        {
+            _contacts.Clear();
+            _hitters.Clear();
+            _hitLog.Clear();
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.name = "Floor";
+            floor.transform.position = new Vector3(-50f, -0.5f, 60f);
+            floor.transform.localScale = new Vector3(60f, 1f, 20f);
+            _spawned.Add(floor);
+            MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.AnyHitLanded += OnHit;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.AnyHitLanded -= OnHit;
+            Time.captureFramerate = 0;
+            if (_holder != null)
+            {
+                Object.Destroy(_holder);
+            }
+
+            foreach (GameObject go in _spawned)
+            {
+                if (go != null)
+                {
+                    Object.Destroy(go);
+                }
+            }
+
+            foreach (MeleeCombatant f in Object.FindObjectsByType<MeleeCombatant>())
+            {
+                Object.Destroy(f.gameObject);
+            }
+        }
+
+        private void OnContact(CombatContact contact) => _contacts.Add(contact);
+
+        private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone)
+        {
+            _hitters.Add(attacker);
+            _hitLog.Add($"{(attacker != null ? attacker.Weapon.name : "?")} hit {(zone.Owner != null ? zone.Owner.name : "?")} {zone.Zone} at {hit.Point}");
+        }
+
+        // ------------------------------------------------------------------ body clearance
+
+        [Test]
+        public void BodyClearance_PushesABladeThroughTheHeadOutInFront()
+        {
+            BodyClearance body = BodyClearance.Soldier();
+            // A blade lying level across the face, grip at the right shoulder.
+            var pose = new Pose(new Vector3(0.25f, -0.1f, 0f), Quaternion.LookRotation(Vector3.left, Vector3.up));
+            Pose cleared = body.Clear(pose, -0.1f, 0.9f, 0f, null);
+
+            Assert.That(cleared.position.z, Is.GreaterThan(pose.position.z + 0.1f), "pushed forward");
+            Assert.That(cleared.rotation, Is.EqualTo(pose.rotation), "turned no differently");
+            Vector3 along = cleared.rotation * Vector3.forward;
+            for (float z = -0.1f; z <= 0.9f; z += 0.05f)
+            {
+                Vector3 p = cleared.position + along * z;
+                Assert.That(Vector3.Distance(p, new Vector3(0f, -0.07f, -0.05f)), Is.GreaterThan(0.18f), $"blade at {z:F2} out of the head");
+            }
+        }
+
+        [Test]
+        public void BodyClearance_PushesNoFurtherThanItMust_AndNeverJumps()
+        {
+            BodyClearance body = BodyClearance.Soldier();
+            // A blade carried level across the chest, slid from the right side to the left: the
+            // push grows and shrinks smoothly, a little per step.
+            float last = float.NaN;
+            for (float x = 0.8f; x >= -0.8f; x -= 0.01f)
+            {
+                var pose = new Pose(new Vector3(x, -0.45f, 0.05f), Quaternion.LookRotation(Vector3.left, Vector3.up));
+                float push = body.Clear(pose, -0.1f, 0.8f, 0f, null).position.z - pose.position.z;
+                Assert.That(push, Is.GreaterThanOrEqualTo(0f));
+                if (!float.IsNaN(last))
+                {
+                    Assert.That(Mathf.Abs(push - last), Is.LessThan(0.05f), $"push jumped at x {x:F2}");
+                }
+
+                last = push;
+            }
+
+            var clear = new Pose(new Vector3(0.3f, -0.4f, 0.6f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            Assert.That(body.Clear(clear, -0.1f, 0.8f, 0f, null).position, Is.EqualTo(clear.position), "a pose already clear stays");
+        }
+
+        [Test]
+        public void BodyClearance_DrawsBothGripsIntoReach()
+        {
+            BodyClearance body = BodyClearance.Soldier();
+            body.RightReach = 0.6f;
+            body.LeftReach = 0.6f;
+            // A two-handed haft held far out to the right: the left hand could not get there.
+            var pose = new Pose(new Vector3(0.9f, -0.3f, 0.5f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            Pose held = body.Clear(pose, -0.2f, 1.2f, 0f, 0.4f);
+            Vector3 along = held.rotation * Vector3.forward;
+            Assert.That(Vector3.Distance(held.position, body.RightShoulder), Is.LessThanOrEqualTo(0.61f), "right grip in reach");
+            Assert.That(Vector3.Distance(held.position + along * 0.4f, body.LeftShoulder), Is.LessThanOrEqualTo(0.61f), "left grip in reach");
+        }
+
+        // ------------------------------------------------------------------ swings
+
+        [UnityTest]
+        public IEnumerator Swings_EveryDirection_NoBoneTurnsOver_AndTheHandsStayOnTheGrips()
+        {
+            string[] weapons = { "W_ArmingSword", "W_HandAxe", "W_GreatAxe", "W_Longsword", "W_Spear_TwoHand" };
+            var fighters = weapons.Select((w, i) => Spawn(0, w, false, i)).ToArray();
+            yield return null;
+            yield return null;
+            Time.captureFramerate = 60;
+
+            for (int d = 0; d < 8; d++)
+            {
+                var direction = (SwingDirection)d;
+                foreach (MeleeCombatant f in fighters)
+                {
+                    Assert.That(f.TryStartAttack(direction), Is.True, $"{f.Weapon.name} {direction}");
+                }
+
+                var last = new Dictionary<(int, HumanBodyBones), Quaternion>();
+                for (int frame = 0; frame < 240 && fighters.Any(f => f.IsAttacking); frame++)
+                {
+                    yield return null;
+                    for (int i = 0; i < fighters.Length; i++)
+                    {
+                        MeleeCombatant f = fighters[i];
+                        var body = f.GetComponent<SoldierBody>();
+                        foreach (HumanBodyBones b in TrackedBones)
+                        {
+                            Quaternion local = Quaternion.Inverse(f.transform.rotation) * body.Bone(b).rotation;
+                            if (last.TryGetValue((i, b), out Quaternion before))
+                            {
+                                Assert.That(Quaternion.Angle(before, local), Is.LessThan(60f),
+                                    $"{f.Weapon.name} {direction}: {b} turned over in one frame (frame {frame}, {f.CurrentPhase}; contacts: "
+                                    + string.Join(", ", _contacts.Where(c => c.Attacker == f).Select(c => $"{c.Type} {(c.Defender != null ? c.Defender.name : "-")}"))
+                                    + "; hits: " + string.Join(", ", _hitLog) + ")");
+                            }
+
+                            last[(i, b)] = local;
+                        }
+
+                        AssertOnGrips(f, body, $"{f.Weapon.name} {direction} frame {frame}");
+                    }
+                }
+
+                // Back to the guard before the next direction.
+                for (int frame = 0; frame < 30; frame++)
+                {
+                    yield return null;
+                }
+            }
+        }
+
+        private static void AssertOnGrips(MeleeCombatant f, SoldierBody body, string what)
+        {
+            WeaponDefinition w = f.Weapon;
+            Vector3 rightGrip = f.WeaponRig.position;
+            Vector3 leftGrip = default;
+            bool left = f.TryGetLeftHandTarget(out leftGrip);
+            if (w.IsTwoHanded && w.RightHandOnSupportGrip)
+            {
+                (rightGrip, leftGrip) = (leftGrip, rightGrip);
+            }
+
+            Assert.That(Vector3.Distance(body.RightGripPoint, rightGrip), Is.LessThan(0.1f), $"{what}: right hand on its grip");
+            if (left && w.IsTwoHanded)
+            {
+                Assert.That(Vector3.Distance(body.LeftGripPoint, leftGrip), Is.LessThan(0.1f), $"{what}: left hand on its grip");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Fists_OnlyPunch_AndShowNoWeaponModel()
+        {
+            MeleeCombatant f = Spawn(0, "W_Fists", false);
+            yield return null;
+            yield return null;
+            Assert.That(f.TryStartAttack(SwingDirection.UpLeft), Is.True);
+            Assert.That(f.CurrentAttack, Is.EqualTo(AttackKind.Thrust), "a punch whatever the direction");
+            if (f.WeaponModel != null)
+            {
+                Assert.That(f.WeaponModel.GetComponentsInChildren<Renderer>().All(r => !r.enabled), Is.True, "the fist's stand-in block is hidden");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OneHandedSpear_OnlyThrusts_TwoHandedSpearSwings()
+        {
+            MeleeCombatant oneHand = Spawn(0, "W_Spear_OneHand", false);
+            MeleeCombatant twoHand = Spawn(1, "W_Spear_TwoHand", false);
+            yield return null;
+            yield return null;
+            Assert.That(oneHand.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(oneHand.CurrentAttack, Is.EqualTo(AttackKind.Thrust), "held at mid-shaft, it only stabs");
+            Assert.That(twoHand.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(twoHand.CurrentAttack, Is.EqualTo(AttackKind.Swing));
+        }
+
+        [UnityTest]
+        public IEnumerator Axes_CutNoRisingSwings_SwordsDo()
+        {
+            MeleeCombatant axe = Spawn(0, "W_HandAxe", false);
+            MeleeCombatant greatAxe = Spawn(1, "W_GreatAxe", false);
+            MeleeCombatant sword = Spawn(2, "W_ArmingSword", false);
+            yield return null;
+            foreach (MeleeCombatant f in new[] { axe, greatAxe })
+            {
+                Assert.That(f.SwingFor(SwingDirection.UpLeft), Is.EqualTo(SwingDirection.Left));
+                Assert.That(f.SwingFor(SwingDirection.UpRight), Is.EqualTo(SwingDirection.Right));
+                Assert.That(f.SwingFor(SwingDirection.Up), Is.EqualTo(SwingDirection.Down));
+                Assert.That(f.SwingFor(SwingDirection.DownLeft), Is.EqualTo(SwingDirection.DownLeft));
+            }
+
+            Assert.That(sword.SwingFor(SwingDirection.UpLeft), Is.EqualTo(SwingDirection.UpLeft));
+        }
+
+        [UnityTest]
+        public IEnumerator RisingSwings_WindUpAboveTheGround()
+        {
+            string[] weapons = { "W_Spear_TwoHand", "W_Longsword", "W_ArmingSword" };
+            var fighters = weapons.Select((w, i) => Spawn(0, w, false, i)).ToArray();
+            yield return null;
+            yield return null;
+            foreach (SwingDirection d in new[] { SwingDirection.Up, SwingDirection.UpLeft, SwingDirection.UpRight })
+            {
+                foreach (MeleeCombatant f in fighters)
+                {
+                    Assert.That(f.TryStartAttack(d), Is.True);
+                }
+
+                while (fighters.Any(f => f.CurrentPhase == MeleeCombatant.Phase.Windup))
+                {
+                    foreach (MeleeCombatant f in fighters.Where(f => f.CurrentPhase == MeleeCombatant.Phase.Windup))
+                    {
+                        Vector2 extent = f.WeaponExtent;
+                        float butt = f.WeaponRig.TransformPoint(0f, 0f, extent.x).y;
+                        float tip = f.WeaponRig.TransformPoint(0f, 0f, extent.y).y;
+                        Assert.That(Mathf.Min(butt, tip), Is.GreaterThan(f.transform.position.y + 0.03f), $"{f.Weapon.name} {d}: wound up into the floor");
+                    }
+
+                    yield return null;
+                }
+
+                while (fighters.Any(f => f.IsAttacking))
+                {
+                    yield return null;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ guards
+
+        [UnityTest]
+        public IEnumerator Shield_RestsInFrontOfTheBody_FacingForward()
+        {
+            MeleeCombatant f = Spawn(0, "W_ArmingSword", true);
+            yield return new WaitForSeconds(1f); // settled into the guard
+
+            Vector3 at = f.transform.InverseTransformPoint(f.ShieldRig.position);
+            Vector3 facing = f.transform.InverseTransformDirection(f.ShieldRig.forward);
+            Assert.That(Mathf.Abs(at.x), Is.LessThan(0.15f), "across the middle of the body, not out at the side");
+            Assert.That(at.z, Is.GreaterThan(0.2f), "in front of the chest");
+            Assert.That(at.y, Is.InRange(0.9f, 1.3f), "from the belly up");
+            Assert.That(facing.z, Is.GreaterThan(0.85f), "its face forward, not along the body");
+        }
+
+        [UnityTest]
+        public IEnumerator Spear_RestsInTheHandAtTheWaist_PointForward()
+        {
+            MeleeCombatant f = Spawn(0, "W_Spear_OneHand", false);
+            yield return new WaitForSeconds(1f); // settled into the guard
+
+            var body = f.GetComponent<SoldierBody>();
+            float hips = body.Bone(HumanBodyBones.Hips).position.y;
+            Assert.That(body.RightGripPoint.y, Is.InRange(hips - 0.15f, hips + 0.25f), "the hand hangs at the waist");
+            Vector3 point = f.transform.InverseTransformDirection(f.WeaponRig.forward);
+            Assert.That(point.z, Is.GreaterThan(0.9f), "point forward");
+        }
+
+        // ------------------------------------------------------------------ kick
+
+        [UnityTest]
+        public IEnumerator Kick_LandsOnlyWhereTheFootGets()
+        {
+            MeleeCombatant near = Spawn(0, "W_ArmingSword", false, 0);
+            MeleeCombatant far = Spawn(1, "W_ArmingSword", false, 1);
+            Target(near.transform.position + near.transform.forward * 0.75f, near.transform.rotation);
+            Target(far.transform.position + far.transform.forward * 1.6f, far.transform.rotation);
+            yield return null;
+            yield return null;
+            Assert.That(near.KickFoot, Is.Not.Null, "the soldier kicks with its own foot");
+            Assert.That(Vector3.Distance(near.transform.position, new Vector3(-60f, 0f, 60f)), Is.LessThan(0.1f), "stands where it was put");
+            Assert.That(near.ApproximateKickReach, Is.LessThan(1.3f), "brains judge the kick by the foot's real reach");
+
+            Assert.That(near.TryStartKick(), Is.True);
+            Assert.That(far.TryStartKick(), Is.True);
+            while (near.IsAttacking || far.IsAttacking)
+            {
+                yield return null;
+            }
+
+            Assert.That(_hitters.Contains(near) || _contacts.Any(c => c.Attacker == near), Is.True, "the foot reached the near one");
+            Assert.That(_hitters.Contains(far) || _contacts.Any(c => c.Attacker == far), Is.False, "the far one was out of the foot's reach");
+        }
+
+        /// <summary>A fighter standing still: legs and torso a kick can land on.</summary>
+        private void Target(Vector3 feet, Quaternion facingAway)
+        {
+            var go = new GameObject("Target");
+            _spawned.Add(go);
+            go.transform.SetPositionAndRotation(feet, facingAway * Quaternion.Euler(0f, 180f, 0f));
+            go.AddComponent<Health>();
+            go.AddComponent<Stamina>();
+            var eye = new GameObject("Eye").transform;
+            eye.SetParent(go.transform, false);
+            eye.localPosition = new Vector3(0f, 1.6f, 0f);
+            // As the training mannequin is built: two legs and a torso.
+            foreach ((string name, Vector3 at, float radius, float height, BodyZone zone) in new[]
+            {
+                ("Leg_L", new Vector3(-0.1f, 0.45f, 0f), 0.08f, 0.9f, BodyZone.Leg),
+                ("Leg_R", new Vector3(0.1f, 0.45f, 0f), 0.08f, 0.9f, BodyZone.Leg),
+                ("Torso", new Vector3(0f, 1.3f, 0f), 0.21f, 0.8f, BodyZone.Torso),
+            })
+            {
+                var part = new GameObject(name);
+                part.transform.SetParent(go.transform, false);
+                part.transform.localPosition = at;
+                var capsule = part.AddComponent<CapsuleCollider>();
+                capsule.radius = radius;
+                capsule.height = height;
+                capsule.isTrigger = true;
+                part.AddComponent<HitZone>().Configure(zone, SurfaceKind.Flesh);
+            }
+
+            go.AddComponent<MeleeCombatant>().Configure(Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_ArmingSword.asset"), eye);
+        }
+
+        // ------------------------------------------------------------------ setup
+
+        /// <summary>A duellist (brain off) wearing look <paramref name="look"/>, facing −Z, in its own lane.</summary>
+        private MeleeCombatant Spawn(int look, string weapon, bool shield, int lane = -1)
+        {
+            if (_holder == null)
+            {
+                _holder = new GameObject("Holder");
+                _holder.SetActive(false);
+            }
+
+            // Made where it stands: a character controller does not follow its transform being
+            // moved afterwards, and would walk on from where it was made.
+            int x = lane >= 0 ? lane : look;
+            var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), new Vector3(x * 4f - 60f, 0f, 60f), Quaternion.Euler(0f, 180f, 0f), _holder.transform);
+            go.GetComponent<SoldierBody>().Configure(SoldierPrefabs.Select(Load<GameObject>).ToArray(), look);
+            go.transform.SetParent(null, true);
+            go.GetComponent<DuelistBrain>().enabled = false;
+            var fighter = go.GetComponent<MeleeCombatant>();
+            if (shield)
+            {
+                fighter.SetShield(Load<ShieldDefinition>("Assets/_Project/Data/Weapons/S_Shield.asset"));
+            }
+
+            fighter.Equip(Load<WeaponDefinition>($"Assets/_Project/Data/Weapons/{weapon}.asset"));
+            return fighter;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, $"Missing {path}: run Medieval Combat > Build M0 Arena");
+            return asset;
+        }
+    }
+}

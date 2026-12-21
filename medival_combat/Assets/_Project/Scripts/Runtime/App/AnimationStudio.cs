@@ -192,6 +192,9 @@ namespace MedievalCombat.App
         private bool Shown(Slot slot) => _lookFilter < 0 || slot.Look == _lookFilter;
 
         /// <summary>Shows one look's row only, or every row for −1.</summary>
+        /// <summary>Plays the move once or over and over.</summary>
+        public void SetRepeat(bool repeat) => _repeat = repeat;
+
         public void ShowLook(int look)
         {
             _lookFilter = look;
@@ -551,8 +554,8 @@ namespace MedievalCombat.App
             y += 24f;
             y = Buttons(Locomotion, x, y, width);
 
-            GUI.Label(new Rect(x, y, width, 22f), "揮砍：刀的走向（角色自己的左右，正面看是相反的）", _small);
-            y += 24f;
+            GUI.Label(new Rect(x, y, width, 44f), "揮砍：刀的走向\n（角色自己的左右，從正面看是相反的）", _small);
+            y += 46f;
             float compassCell = 52f;
             float compassX = x + (width - compassCell * 3f - 16f) * 0.5f;
             for (int r = 0; r < 3; r++)
@@ -579,7 +582,9 @@ namespace MedievalCombat.App
                 }
             }
 
-            y += 3f * (compassCell * 0.75f + 6f) + 6f;
+            y += 3f * (compassCell * 0.75f + 6f) + 2f;
+            GUI.Label(new Rect(x, y, width, 44f), "空手只出拳，單手矛只刺。斧頭不由下往上砍：\n↖ ↗ 改成 ← →，↑ 改成 ↓。", _small);
+            y += 48f;
 
             GUI.Label(new Rect(x, y, width, 22f), "其他", _small);
             y += 24f;
@@ -657,30 +662,51 @@ namespace MedievalCombat.App
                 return;
             }
 
+            // Nearest first; a label that would overlap one already drawn is left out.
+            _labelOrder.Clear();
             foreach (Slot slot in _slots)
             {
-                if (!Shown(slot))
+                if (Shown(slot))
                 {
-                    continue;
+                    _labelOrder.Add(slot);
                 }
+            }
 
+            Vector3 eye = view.transform.position;
+            _labelOrder.Sort((a, b) => a == b ? 0
+                : a == _focused ? -1
+                : b == _focused ? 1
+                : (a.Home - eye).sqrMagnitude.CompareTo((b.Home - eye).sqrMagnitude));
+            _drawnLabels.Clear();
+            foreach (Slot slot in _labelOrder)
+            {
                 Vector3 top = slot.Home + Vector3.up * 2.15f;
                 Vector3 screen = view.WorldToScreenPoint(top);
-                float far = Vector3.Distance(view.transform.position, top);
+                float far = Vector3.Distance(eye, top);
                 if (screen.z <= 0f || far > 32f)
                 {
                     continue;
                 }
 
-                var rect = new Rect(screen.x - 110f, Screen.height - screen.y - 40f, 220f, 22f);
                 bool near = slot == _focused || far < 9f;
-                Shadowed(rect, near ? LookName(slot.Look) + "・" + slot.Label : slot.Label, _label);
-                if (far < 14f)
+                string name = near ? LookName(slot.Look) + "・" + slot.Label : slot.Label;
+                string clip = far < 14f || slot == _focused ? ClipLine(slot) : string.Empty;
+                float w = Mathf.Max(_label.CalcSize(new GUIContent(name)).x, string.IsNullOrEmpty(clip) ? 0f : _clip.CalcSize(new GUIContent(clip)).x) + 8f;
+                float h = string.IsNullOrEmpty(clip) ? 22f : 42f;
+                var box = new Rect(screen.x - w * 0.5f, Screen.height - screen.y - 40f, w, h);
+                if (_drawnLabels.Exists(r => r.Overlaps(box)))
                 {
-                    Shadowed(new Rect(rect.x - 30f, rect.y + 20f, rect.width + 60f, 20f), ClipLine(slot), _clip);
+                    continue;
                 }
+
+                _drawnLabels.Add(box);
+                Shadowed(new Rect(box.x, box.y, w, 22f), name, _label);
+                Shadowed(new Rect(box.x, box.y + 20f, w, 20f), clip, _clip);
             }
         }
+
+        private readonly List<Slot> _labelOrder = new List<Slot>();
+        private readonly List<Rect> _drawnLabels = new List<Rect>();
 
         /// <summary>What this fighter plays for the current move.</summary>
         public string ClipLine(Slot slot)
@@ -690,7 +716,19 @@ namespace MedievalCombat.App
             switch (_move)
             {
                 case MoveKind.Swing:
-                case MoveKind.AllSwings: kind = AttackKind.Swing; break;
+                case MoveKind.AllSwings:
+                    if (weapon.IsBareHanded)
+                    {
+                        return "（空手只出拳）" + SoldierAnimation.Punch.Clip;
+                    }
+
+                    if (!weapon.AllowsSwings)
+                    {
+                        return "（只刺）" + SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, weapon).Move.Clip;
+                    }
+
+                    kind = AttackKind.Swing;
+                    break;
                 case MoveKind.Thrust:
                     if (!slot.Fighter.CanThrust) return "（這把不能刺）";
                     kind = AttackKind.Thrust;
@@ -704,8 +742,14 @@ namespace MedievalCombat.App
                 default: return string.Empty;
             }
 
-            SoldierAnimation.Pick pick = SoldierAnimation.For(kind, _direction, weapon);
+            SwingDirection direction = slot.Fighter.SwingFor(_direction);
+            SoldierAnimation.Pick pick = SoldierAnimation.For(kind, direction, weapon);
             string clip = pick.Move.Clip;
+            if (kind == AttackKind.Swing && direction != _direction)
+            {
+                clip = "（不由下往上：改 " + direction.Arrow() + "）" + clip;
+            }
+
             if (pick.Mirrored) clip += "・鏡像";
             if (pick.Reversed) clip += "・倒放";
             return clip;

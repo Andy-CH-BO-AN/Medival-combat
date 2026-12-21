@@ -202,6 +202,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("shieldStaminaScale").floatValue = 2f;
             so.FindProperty("hooksShield").boolValue = true;
             so.FindProperty("hookStun").floatValue = 0.7f;
+            so.FindProperty("risingSwings").boolValue = false;
         }
 
         private static void ConfigureGreatAxe(SerializedObject so)
@@ -219,6 +220,9 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("blockStaminaScale").floatValue = 1.8f;
             so.FindProperty("shieldStaminaScale").floatValue = 1.8f;
             SetGuard(so, new Vector3(0.26f, -0.52f, 0.32f), new Vector3(0.2f, 0.8f, 0.55f));
+            so.FindProperty("risingSwings").boolValue = false;
+            // The long haft turns in the hands as it swings.
+            so.FindProperty("haftRoll").floatValue = 120f;
         }
 
         /// <summary>Only the head cuts; the haft hits weakly.</summary>
@@ -336,6 +340,10 @@ namespace MedievalCombat.EditorTools
             SetSwing(so, windup: 0.36f, release: 0.26f, recovery: 0.42f, damage: 16f);
             SetThrust(so, windup: 0.34f, release: 0.17f, recovery: 0.42f, drawBack: 0.05f, extension: 0.55f, damage: 38f);
             SetGuard(so, new Vector3(0.26f, -0.32f, 0.22f), new Vector3(-0.05f, 0.1f, 1f));
+            SetBodyGuard(so, new Vector3(0.27f, -0.76f, 0.08f), new Vector3(0f, 0.12f, 1f));
+            // Held at mid-shaft, a swing sweeps the butt through the wielder's own head and chest.
+            so.FindProperty("swings").boolValue = false;
+            so.FindProperty("haftRoll").floatValue = 160f;
         }
 
         private static void ConfigureTwoHand(SerializedObject so)
@@ -347,6 +355,13 @@ namespace MedievalCombat.EditorTools
             SetSwing(so, windup: 0.34f, release: 0.24f, recovery: 0.4f, damage: 22f);
             SetThrust(so, windup: 0.3f, release: 0.15f, recovery: 0.36f, drawBack: 0f, extension: 0.6f, damage: 46f);
             SetGuard(so, new Vector3(0.2f, -0.36f, 0.02f), new Vector3(-0.12f, 0.12f, 1f));
+            // The right hand hangs by the hip, a little behind it, and the shaft runs forward and
+            // across the body (left side leading), as a spearman stands: so the left hand, 0.45 m
+            // up the shaft, is within reach in front of the belly. Pointed straight ahead from
+            // the hip, the left hand could not get there and the whole spear went up to the chest.
+            SetBodyGuard(so, new Vector3(0.2f, -0.64f, -0.1f), new Vector3(-0.5f, 0.15f, 1f));
+            // A round shaft: the hands turn round it as it swings across.
+            so.FindProperty("haftRoll").floatValue = 160f;
         }
 
         /// <summary>The hit capsule runs from just ahead of the hand to the tip; only the head cuts.</summary>
@@ -381,6 +396,14 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("thrustExtension").floatValue = extension;
             so.FindProperty("thrustDamage").floatValue = damage;
             so.FindProperty("thrustPreference").floatValue = 0.7f;
+        }
+
+        /// <summary>A visible body rests the spear in the right hand at the waist, point forward.</summary>
+        private static void SetBodyGuard(SerializedObject so, Vector3 grip, Vector3 direction)
+        {
+            so.FindProperty("overrideBodyGuard").boolValue = true;
+            so.FindProperty("bodyGuardGripPosition").vector3Value = grip;
+            so.FindProperty("bodyGuardBladeDirection").vector3Value = direction;
         }
 
         private static void SetGuard(SerializedObject so, Vector3 grip, Vector3 direction)
