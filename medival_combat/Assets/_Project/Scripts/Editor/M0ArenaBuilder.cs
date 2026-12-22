@@ -40,7 +40,7 @@ namespace MedievalCombat.EditorTools
         // Player proportions (metres). The eyes sit slightly in front of the head centre.
         private const float CapsuleHeight = 1.8f;
         private const float CapsuleRadius = 0.3f;
-        private static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
+        internal static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
         private static readonly Vector3 PlayerSpawn = new Vector3(0f, 0f, -8f);
         private static readonly Vector3 SparringSpot = new Vector3(6f, 0f, -4f);
         private static readonly Vector3 MannequinSpot = new Vector3(-6f, 0f, -4f);

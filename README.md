@@ -45,6 +45,8 @@ scripts/build-macos.sh --smoke
 
 三個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。
 
+要比較畫面改動前後，開 **Medieval Combat > Capture Comparison Shots**：它會從五個固定視角（第一人稱、對手近照、從沙地看觀眾席、從看台看、空拍）各渲染一張 1600×900 的 PNG，存到 `medival_combat/Screenshots/<日期時間>/`（不進 git），可以直接附到 PR 上。請在編輯模式下用（Play 模式會被拒絕），截圖時火盆亮度固定，同一個 commit 截兩次會一樣。截圖用 SMAA，遊戲裡是 TAA，所以觀眾席條紋的閃爍要進遊戲看。
+
 | 操作 | 按鍵 |
 | --- | --- |
 | 移動／衝刺／跳 | WASD／Shift／Space |
