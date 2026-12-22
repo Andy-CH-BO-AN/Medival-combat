@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
-using MedievalCombat.Characters;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,15 +18,15 @@ namespace MedievalCombat.EditorTools
     /// <c>medival_combat/Screenshots/&lt;date-time&gt;/</c>, which git ignores; attach them to the PR.
     ///
     /// Run it in edit mode from the menu (Medieval Combat > Capture Comparison Shots): it opens
-    /// Duel_Colosseum if needed, waits a few editor frames so the arena's reflection probe has
-    /// rendered, captures, and reopens the scenes you had. Play mode is refused, because the
-    /// fighters move away from the views. Each still is one render with SMAA (TAA needs earlier
-    /// frames), and the brazier flames are held at their steady brightness, so two captures of the
-    /// same commit match.
+    /// Duel_Colosseum on its own, re-renders the arena's reflection probe and waits for it,
+    /// captures, and reopens the scenes you had. Play mode is refused, because the fighters move
+    /// away from the views. To make two captures of the same commit match, the views come from the
+    /// spawn points, each still is one render with SMAA (TAA needs earlier frames), the brazier
+    /// flames are held at their steady brightness, and the PC quality level is used.
     ///
-    /// Batch mode: -executeMethod MedievalCombat.EditorTools.ComparisonShots.CaptureAll (without
-    /// -nographics). It captures straight after opening the scene, so metal and marble may show
-    /// the sky instead of the colosseum: use the menu for PR images.
+    /// Batch mode: -batchmode -quit -executeMethod MedievalCombat.EditorTools.ComparisonShots.CaptureAll
+    /// (without -nographics). It captures straight after opening the scene, so metal and marble may
+    /// show the sky instead of the colosseum: use the menu for PR images.
     /// </summary>
     public static class ComparisonShots
     {
@@ -35,7 +34,11 @@ namespace MedievalCombat.EditorTools
         public const int Height = 900;
         private const string OutputFolder = "Screenshots";
         private const float EyeHeight = 1.69f;
-        private const int SettleFrames = 30;
+        private const int SettleFrames = 10;
+        private const int ProbeTimeoutFrames = 600;
+        private const string QualityLevel = "PC";
+
+        private static bool s_busy;
 
         private readonly struct View
         {
@@ -56,35 +59,61 @@ namespace MedievalCombat.EditorTools
         [MenuItem("Medieval Combat/Capture Comparison Shots")]
         public static void CaptureFromMenu()
         {
-            if (Application.isPlaying)
+            if (s_busy)
+            {
+                Debug.LogWarning("[ComparisonShots] a capture is already waiting");
+                return;
+            }
+
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 Debug.LogError("[ComparisonShots] leave play mode first: the views assume the fighters at their spawns");
                 return;
             }
 
             SceneSetup[] setup = EditorSceneManager.GetSceneManagerSetup();
-            bool opened = SceneManager.GetActiveScene().path != GameScenesBuilder.DuelScenePath;
-            if (opened)
+            bool opened = !OnlyDuelSceneOpen();
+            if (opened && (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo() || !OpenDuelScene()))
             {
-                if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo() || !OpenDuelScene())
-                {
-                    return;
-                }
+                return;
             }
 
-            // Let the editor run a few frames so the freshly built reflection probe is rendered.
+            // Re-render the arena's reflection probe and wait (a few frames at least) until it is done.
+            ReflectionProbe probe = Object.FindAnyObjectByType<Colosseum>()?.ReflectionProbe;
+            int renderId = probe != null ? probe.RenderProbe() : -1;
             int frames = 0;
+            s_busy = true;
             EditorApplication.CallbackFunction wait = null;
             wait = () =>
             {
-                if (++frames < SettleFrames)
+                frames++;
+                bool probeDone = probe == null || probe.IsFinishedRendering(renderId);
+                if (!EditorApplication.isPlayingOrWillChangePlaymode && (frames < SettleFrames || !probeDone) && frames < ProbeTimeoutFrames)
                 {
                     SceneView.RepaintAll();
                     return;
                 }
 
                 EditorApplication.update -= wait;
-                string folder = null;
+                s_busy = false;
+                if (EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    Debug.LogError("[ComparisonShots] play mode started while waiting: nothing captured");
+                    return;
+                }
+
+                if (!OnlyDuelSceneOpen())
+                {
+                    Debug.LogError("[ComparisonShots] the open scenes changed while waiting: nothing captured");
+                    return;
+                }
+
+                if (!probeDone)
+                {
+                    Debug.LogWarning("[ComparisonShots] the reflection probe did not finish; reflections may show the sky");
+                }
+
+                string folder;
                 try
                 {
                     folder = Capture();
@@ -106,13 +135,17 @@ namespace MedievalCombat.EditorTools
         /// <summary>Batch-mode entry point: opens the duel scene and saves the five views.</summary>
         public static void CaptureAll()
         {
-            if (SceneManager.GetActiveScene().path != GameScenesBuilder.DuelScenePath && !OpenDuelScene())
+            if (!OnlyDuelSceneOpen() && !OpenDuelScene())
             {
                 throw new InvalidOperationException("[ComparisonShots] could not open " + GameScenesBuilder.DuelScenePath);
             }
 
             Capture();
         }
+
+        /// <summary>True when the duel scene is the one and only open scene.</summary>
+        private static bool OnlyDuelSceneOpen() =>
+            SceneManager.sceneCount == 1 && SceneManager.GetActiveScene().path == GameScenesBuilder.DuelScenePath;
 
         private static bool OpenDuelScene()
         {
@@ -122,11 +155,9 @@ namespace MedievalCombat.EditorTools
 
         private static List<View> Views()
         {
-            // The player's eye: the camera anchor when the player is in the scene, else the spawn.
-            FirstPersonMotor player = Object.FindAnyObjectByType<FirstPersonMotor>();
-            Vector3 eye = player != null && player.CameraAnchor != null
-                ? player.CameraAnchor.position
-                : GameScenesBuilder.DuelPlayerSpawn + Vector3.up * EyeHeight;
+            // Every view comes from the spawn points, so a fighter moved in the saved scene cannot
+            // shift one view and not another.
+            Vector3 eye = GameScenesBuilder.DuelPlayerSpawn + Vector3.up * EyeHeight;
             Vector3 opponent = GameScenesBuilder.DuelOpponentSpawn;
             Vector3 towardPlayer = (GameScenesBuilder.DuelPlayerSpawn - opponent).normalized;
 
@@ -140,7 +171,8 @@ namespace MedievalCombat.EditorTools
                 new View("2_opponent_close", opponent + towardPlayer * 2.2f + Vector3.up * 1.6f, opponent + Vector3.up * 1.3f, 45f),
                 new View("3_stands_from_sand", new Vector3(0f, 1.7f, -4f), new Vector3(0f, 9f, ColosseumLayout.ArenaB + 6f), 70f),
                 new View("4_from_the_stands", seat, new Vector3(0f, 1f, 0f), 70f),
-                // Close enough (about 105 m to the far sand) to stay inside the 110 m shadow distance.
+                // Close enough that the sand (up to about 105 m away) is inside the 110 m shadow
+                // distance; the top of the far stands is just past it.
                 new View("5_aerial", new Vector3(0f, 55f, -70f), Vector3.zero, 55f),
             };
         }
@@ -168,8 +200,19 @@ namespace MedievalCombat.EditorTools
             RenderTexture rt = null;
             Texture2D texture = null;
             RenderTexture previous = RenderTexture.active;
+            int quality = QualitySettings.GetQualityLevel();
             try
             {
+                int pc = Array.IndexOf(QualitySettings.names, QualityLevel);
+                if (pc >= 0)
+                {
+                    QualitySettings.SetQualityLevel(pc, true);
+                }
+                else
+                {
+                    Debug.LogWarning($"[ComparisonShots] no '{QualityLevel}' quality level; using the current one");
+                }
+
                 go = new GameObject("~ComparisonCamera") { hideFlags = HideFlags.HideAndDontSave };
                 rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
@@ -197,6 +240,7 @@ namespace MedievalCombat.EditorTools
             finally
             {
                 RenderTexture.active = previous;
+                QualitySettings.SetQualityLevel(quality, true);
                 if (go != null)
                 {
                     Object.DestroyImmediate(go);
