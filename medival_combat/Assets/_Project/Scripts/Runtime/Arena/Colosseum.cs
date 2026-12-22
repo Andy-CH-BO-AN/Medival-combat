@@ -229,6 +229,22 @@ namespace MedievalCombat.Arena
             _probe.resolution = 256;
             _probe.hdr = true;
             _probe.RenderProbe();
+            if (Application.isPlaying)
+            {
+                // The skybox ambient is recomputed just after the scene loads (RenderQuality), after
+                // this first render; render again once it has settled.
+                StartCoroutine(RenderProbeAgain(_probe));
+            }
+        }
+
+        private static System.Collections.IEnumerator RenderProbeAgain(ReflectionProbe probe)
+        {
+            yield return null;
+            yield return null;
+            if (probe != null)
+            {
+                probe.RenderProbe();
+            }
         }
 
         private Material MaterialFor(Part part)

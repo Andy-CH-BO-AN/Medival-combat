@@ -87,6 +87,9 @@ namespace MedievalCombat.EditorTools
             // reload during the wait would drop it, so reloads wait too.
             var steady = new Steady();
             EditorApplication.LockReloadAssemblies();
+            // Opening a scene in the editor does not recompute skybox lighting (the game does it on
+            // load, see RenderQuality), so do it here before the probe renders.
+            DynamicGI.UpdateEnvironment();
             ReflectionProbe probe = Object.FindAnyObjectByType<Colosseum>()?.ReflectionProbe;
             int renderId = probe != null ? probe.RenderProbe() : -1;
             int frames = 0;
@@ -154,6 +157,7 @@ namespace MedievalCombat.EditorTools
 
             using (new Steady())
             {
+                DynamicGI.UpdateEnvironment();
                 Capture();
             }
         }

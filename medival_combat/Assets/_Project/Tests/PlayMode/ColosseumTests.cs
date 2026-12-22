@@ -115,6 +115,14 @@ namespace MedievalCombat.Tests
             Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.Exponential));
             Assert.That(Mathf.Exp(-RenderSettings.fogDensity * 80f), Is.InRange(0.75f, 0.95f), "some haze on the far stands");
 
+            // The HDRI sky, which also lights the scene.
+            Material sky = RenderSettings.skybox;
+            Assert.That(sky, Is.Not.Null);
+            Assert.That(sky.shader.name, Is.EqualTo("Skybox/Panoramic"));
+            Assert.That(sky.GetTexture("_MainTex"), Is.Not.Null, "the HDRI");
+            Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Skybox));
+            Assert.That(RenderSettings.ambientIntensity, Is.EqualTo(0.7f).Within(0.01f));
+
             // Shadows reach the far stands.
             var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             Assert.That(pipeline.shadowDistance, Is.GreaterThanOrEqualTo(100f));

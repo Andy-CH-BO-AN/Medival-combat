@@ -19,6 +19,17 @@ namespace MedievalCombat.EditorTools
         private const string StatuesFolder = "Assets/_Project/Models/Statues";
         private const string FireMaterialPath = "Assets/_Project/Materials/M_FX_Additive.mat";
         private const string TexturesFolder = "Assets/_Project/Textures/Colosseum";
+        private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
+
+        /// <summary>
+        /// Turns the sky so its sun lines up in azimuth with the directional light (yaw -30°).
+        /// Skybox/Panoramic draws texture direction d at R_y(_Rotation)·d, and a texture's sun at
+        /// u (0.5999 for this HDRI) has longitude atan2(z, x) = (0.5 - u)·360° = -36°, while the
+        /// light's sun direction has atan2(z, x) = -60°, so _Rotation = -60 - (-36) = -24 → 336.
+        /// The HDRI's sun stands at 38°, a little above the 28° light: it only shows over the
+        /// stands from some places, and the shadows come from the light.
+        /// </summary>
+        private const float SkyRotation = 336f;
 
         /// <summary>
         /// A CC0 PBR texture set (Textures/Colosseum/&lt;name&gt;, see its ATTRIBUTION.md) and the
@@ -81,9 +92,10 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// Late-afternoon sun, low enough (28°) that the stands throw long shadows across the
-        /// sand, warm (about 5200 K); a blue sky ambient above and warm sand bounce below; and an
-        /// exponential haze that softens the far stands (about 16 % at 80 m) instead of a linear
-        /// fog that only started past the colosseum.
+        /// sand, warm (about 5200 K); a CC0 partly cloudy HDRI sky (Textures/Sky) that also lights
+        /// the scene as skybox ambient, scaled to about the old sky / sand ambient; and an
+        /// exponential haze that softens the far stands (about 16 % at 80 m), coloured like the
+        /// HDRI's horizon so they fade into the sky.
         /// </summary>
         public static void ApplyAtmosphere(Light sun)
         {
@@ -91,14 +103,14 @@ namespace MedievalCombat.EditorTools
             sun.color = new Color(1f, 0.9f, 0.78f);
             sun.intensity = 1.7f;
             sun.shadows = LightShadows.Soft;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.5f, 0.62f, 0.82f);
-            RenderSettings.ambientEquatorColor = new Color(0.66f, 0.6f, 0.52f);
-            RenderSettings.ambientGroundColor = new Color(0.48f, 0.4f, 0.29f);
+            RenderSettings.skybox = SkyMaterial();
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+            RenderSettings.ambientIntensity = 0.7f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogColor = new Color(0.8f, 0.8f, 0.78f);
+            RenderSettings.fogColor = new Color(0.66f, 0.682f, 0.699f);
             RenderSettings.fogDensity = 0.0022f;
+            DynamicGI.UpdateEnvironment();
         }
 
         /// <summary>
@@ -156,6 +168,43 @@ namespace MedievalCombat.EditorTools
             {
                 material.DisableKeyword(keyword);
             }
+        }
+
+        /// <summary>The panoramic skybox material for the HDRI, made or refreshed in place.</summary>
+        private static Material SkyMaterial()
+        {
+            EnsureFolder(MaterialsFolder);
+            var hdri = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyTexturePath);
+            if (hdri == null)
+            {
+                throw new System.InvalidOperationException($"[ColosseumBuilder] missing sky {SkyTexturePath} (run git lfs pull)");
+            }
+
+            string path = $"{MaterialsFolder}/M_Col_Sky.mat";
+            Shader panoramic = Shader.Find("Skybox/Panoramic");
+            if (panoramic == null)
+            {
+                throw new System.InvalidOperationException("[ColosseumBuilder] no Skybox/Panoramic shader");
+            }
+
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(panoramic);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = panoramic;
+            material.SetTexture("_MainTex", hdri);
+            material.SetFloat("_Mapping", 1f); // latitude-longitude
+            material.SetFloat("_ImageType", 0f); // 360°
+            material.SetFloat("_MirrorOnBack", 0f);
+            material.SetFloat("_Layout", 0f);
+            material.SetFloat("_Exposure", 1f);
+            material.SetFloat("_Rotation", SkyRotation);
+            material.SetColor("_Tint", new Color(0.5f, 0.5f, 0.5f, 0.5f)); // neutral
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static Mesh StatueMesh(string name)
