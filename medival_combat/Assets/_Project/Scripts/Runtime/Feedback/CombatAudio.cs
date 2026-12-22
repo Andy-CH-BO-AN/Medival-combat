@@ -22,7 +22,7 @@ namespace MedievalCombat.Feedback
         [SerializeField] private SoundLibrary library;
         [Tooltip("Metres walked between two footsteps.")]
         [SerializeField, Min(0.2f)] private float stride = 0.75f;
-        [Tooltip("Positional sounds fade out by this distance (m).")]
+        [Tooltip("Positional sounds stop getting quieter at this distance (m); they are faint well before it.")]
         [SerializeField, Min(5f)] private float audibleDistance = 45f;
 
         private const int PoolSize = 24;
@@ -192,10 +192,13 @@ namespace MedievalCombat.Feedback
             switch (contact.Type)
             {
                 case ContactType.Parried:
-                    Play(SoundId.Parry, contact.Point);
+                    // Steel on steel rings; a parry on a wooden shield knocks like any blow on wood.
+                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Parry : ImpactFor(contact.Surface), contact.Point);
                     break;
                 case ContactType.Blocked:
                 case ContactType.GuardBroken:
+                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Block : ImpactFor(contact.Surface), contact.Point);
+                    break;
                 case ContactType.Clash:
                     Play(SoundId.Block, contact.Point);
                     break;
@@ -213,6 +216,8 @@ namespace MedievalCombat.Feedback
             Play(playerWon ? SoundId.Victory : SoundId.Defeat, transform.position);
             if (_crowd != null)
             {
+                // The end of the duel gets the full roar, even over a cheer for an earlier blow.
+                Stop(Kind.Cheer);
                 Play(SoundId.CrowdCheer, transform.position);
             }
         }
@@ -430,6 +435,17 @@ namespace MedievalCombat.Feedback
         }
 
         // ------------------------------------------------------------------ voices
+
+        private void Stop(Kind kind)
+        {
+            foreach (Voice voice in _voices)
+            {
+                if (voice.Kind == kind && voice.Source.isPlaying)
+                {
+                    voice.Source.Stop();
+                }
+            }
+        }
 
         private Voice FreeVoice(Kind kind)
         {

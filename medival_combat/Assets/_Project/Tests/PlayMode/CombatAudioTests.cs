@@ -16,10 +16,13 @@ namespace MedievalCombat.Tests
         private readonly List<Object> _spawned = new List<Object>();
         private readonly List<SoundId> _played = new List<SoundId>();
         private CombatAudio _audio;
+        private int _previousFrameRate;
 
         [SetUp]
         public void SetUp()
         {
+            _previousFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
             // Sand from x = -10 to 10, stone from 10 to 30; both tops at y = 0.
             GameObject sand = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sand.transform.position = new Vector3(0f, -0.5f, 0f);
@@ -47,6 +50,7 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             _played.Clear();
+            Application.targetFrameRate = _previousFrameRate;
         }
 
         [UnityTest]
@@ -102,6 +106,13 @@ namespace MedievalCombat.Tests
 
             Assert.That(_played.FindAll(id => id == SoundId.StepSand).Count, Is.GreaterThanOrEqualTo(3), "a step every 0.75 m on sand");
             Assert.That(_played, Has.No.Member(SoundId.StepStone));
+
+            // Let the sand steps finish, so the stone steps have voices free.
+            float until = Time.realtimeSinceStartup + 1f;
+            while (_audio.ActiveVoices > 0 && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
 
             int before = _played.Count;
             walker.transform.position = new Vector3(20f, 0f, -6f);
