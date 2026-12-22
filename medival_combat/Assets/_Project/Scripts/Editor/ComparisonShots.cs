@@ -33,7 +33,6 @@ namespace MedievalCombat.EditorTools
         public const int Width = 1600;
         public const int Height = 900;
         private const string OutputFolder = "Screenshots";
-        private const float EyeHeight = 1.69f;
         private const int SettleFrames = 10;
         private const int ProbeTimeoutFrames = 600;
         private const string QualityLevel = "PC";
@@ -78,7 +77,16 @@ namespace MedievalCombat.EditorTools
                 return;
             }
 
-            // Re-render the arena's reflection probe and wait (a few frames at least) until it is done.
+            if (!opened && SceneManager.GetActiveScene().isDirty)
+            {
+                Debug.LogWarning("[ComparisonShots] the duel scene has unsaved changes; they are in the shots");
+            }
+
+            // Hold the flames and the quality level first, so the probe sees what the shots see;
+            // then re-render the probe and wait (a few frames at least) until it is done. A script
+            // reload during the wait would drop it, so reloads wait too.
+            var steady = new Steady();
+            EditorApplication.LockReloadAssemblies();
             ReflectionProbe probe = Object.FindAnyObjectByType<Colosseum>()?.ReflectionProbe;
             int renderId = probe != null ? probe.RenderProbe() : -1;
             int frames = 0;
@@ -90,38 +98,42 @@ namespace MedievalCombat.EditorTools
                 bool probeDone = probe == null || probe.IsFinishedRendering(renderId);
                 if (!EditorApplication.isPlayingOrWillChangePlaymode && (frames < SettleFrames || !probeDone) && frames < ProbeTimeoutFrames)
                 {
+                    EditorApplication.QueuePlayerLoopUpdate();
                     SceneView.RepaintAll();
                     return;
                 }
 
                 EditorApplication.update -= wait;
                 s_busy = false;
-                if (EditorApplication.isPlayingOrWillChangePlaymode)
-                {
-                    Debug.LogError("[ComparisonShots] play mode started while waiting: nothing captured");
-                    return;
-                }
-
-                if (!OnlyDuelSceneOpen())
-                {
-                    Debug.LogError("[ComparisonShots] the open scenes changed while waiting: nothing captured");
-                    return;
-                }
-
-                if (!probeDone)
-                {
-                    Debug.LogWarning("[ComparisonShots] the reflection probe did not finish; reflections may show the sky");
-                }
-
-                string folder;
+                string folder = null;
                 try
                 {
+                    if (EditorApplication.isPlayingOrWillChangePlaymode)
+                    {
+                        Debug.LogError("[ComparisonShots] play mode started while waiting: nothing captured");
+                        return;
+                    }
+
+                    if (!OnlyDuelSceneOpen())
+                    {
+                        Debug.LogError("[ComparisonShots] the open scenes changed while waiting: nothing captured");
+                        return;
+                    }
+
+                    if (!probeDone)
+                    {
+                        Debug.LogWarning("[ComparisonShots] the reflection probe did not finish; reflections may show the sky");
+                    }
+
                     folder = Capture();
                 }
                 finally
                 {
-                    // An unsaved (untitled) scene cannot be reopened; leave the duel scene open then.
-                    if (opened && setup.Length > 0 && Array.TrueForAll(setup, s => !string.IsNullOrEmpty(s.path)))
+                    steady.Dispose();
+                    EditorApplication.UnlockReloadAssemblies();
+                    // Reopen the user's scenes (not in play mode, and not when one was unsaved).
+                    if (opened && !EditorApplication.isPlayingOrWillChangePlaymode && setup.Length > 0
+                        && Array.TrueForAll(setup, s => !string.IsNullOrEmpty(s.path)))
                     {
                         EditorSceneManager.RestoreSceneManagerSetup(setup);
                     }
@@ -140,7 +152,10 @@ namespace MedievalCombat.EditorTools
                 throw new InvalidOperationException("[ComparisonShots] could not open " + GameScenesBuilder.DuelScenePath);
             }
 
-            Capture();
+            using (new Steady())
+            {
+                Capture();
+            }
         }
 
         /// <summary>True when the duel scene is the one and only open scene.</summary>
@@ -157,7 +172,7 @@ namespace MedievalCombat.EditorTools
         {
             // Every view comes from the spawn points, so a fighter moved in the saved scene cannot
             // shift one view and not another.
-            Vector3 eye = GameScenesBuilder.DuelPlayerSpawn + Vector3.up * EyeHeight;
+            Vector3 eye = GameScenesBuilder.DuelPlayerSpawn + M0ArenaBuilder.EyePosition; // the player faces +Z
             Vector3 opponent = GameScenesBuilder.DuelOpponentSpawn;
             Vector3 towardPlayer = (GameScenesBuilder.DuelPlayerSpawn - opponent).normalized;
 
@@ -177,32 +192,19 @@ namespace MedievalCombat.EditorTools
             };
         }
 
-        /// <summary>Renders every view of the open scene and returns the folder they were saved in.</summary>
-        private static string Capture()
+        /// <summary>
+        /// While alive: the brazier flames held at their steady brightness (FireFlicker restores it
+        /// when disabled) and the PC quality level in use. Dispose puts both back.
+        /// </summary>
+        private sealed class Steady : IDisposable
         {
-            string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), OutputFolder,
-                DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
-            Directory.CreateDirectory(folder);
-            List<View> views = Views();
+            private readonly List<FireFlicker> _flames = new List<FireFlicker>();
+            private readonly int _quality;
+            private bool _disposed;
 
-            // Hold the flames at their steady brightness (FireFlicker restores it when disabled).
-            var flames = new List<FireFlicker>();
-            foreach (FireFlicker flame in Object.FindObjectsByType<FireFlicker>(FindObjectsSortMode.None))
+            public Steady()
             {
-                if (flame.enabled)
-                {
-                    flame.enabled = false;
-                    flames.Add(flame);
-                }
-            }
-
-            GameObject go = null;
-            RenderTexture rt = null;
-            Texture2D texture = null;
-            RenderTexture previous = RenderTexture.active;
-            int quality = QualitySettings.GetQualityLevel();
-            try
-            {
+                _quality = QualitySettings.GetQualityLevel();
                 int pc = Array.IndexOf(QualitySettings.names, QualityLevel);
                 if (pc >= 0)
                 {
@@ -213,6 +215,50 @@ namespace MedievalCombat.EditorTools
                     Debug.LogWarning($"[ComparisonShots] no '{QualityLevel}' quality level; using the current one");
                 }
 
+                foreach (FireFlicker flame in Object.FindObjectsByType<FireFlicker>(FindObjectsSortMode.None))
+                {
+                    if (flame.enabled)
+                    {
+                        flame.enabled = false;
+                        _flames.Add(flame);
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                foreach (FireFlicker flame in _flames)
+                {
+                    if (flame != null)
+                    {
+                        flame.enabled = true;
+                    }
+                }
+
+                QualitySettings.SetQualityLevel(_quality, true);
+            }
+        }
+
+        /// <summary>Renders every view of the open scene (hold a <see cref="Steady"/> around it) and returns the folder.</summary>
+        private static string Capture()
+        {
+            string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), OutputFolder,
+                DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+            Directory.CreateDirectory(folder);
+            List<View> views = Views();
+
+            GameObject go = null;
+            RenderTexture rt = null;
+            Texture2D texture = null;
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
                 go = new GameObject("~ComparisonCamera") { hideFlags = HideFlags.HideAndDontSave };
                 rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
                 texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
@@ -240,7 +286,6 @@ namespace MedievalCombat.EditorTools
             finally
             {
                 RenderTexture.active = previous;
-                QualitySettings.SetQualityLevel(quality, true);
                 if (go != null)
                 {
                     Object.DestroyImmediate(go);
@@ -257,13 +302,6 @@ namespace MedievalCombat.EditorTools
                     Object.DestroyImmediate(texture);
                 }
 
-                foreach (FireFlicker flame in flames)
-                {
-                    if (flame != null)
-                    {
-                        flame.enabled = true;
-                    }
-                }
             }
 
             Debug.Log($"[ComparisonShots] saved {views.Count} views to {folder}");
