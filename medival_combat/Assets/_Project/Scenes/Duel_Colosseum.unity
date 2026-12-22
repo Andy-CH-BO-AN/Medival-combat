@@ -461,7 +461,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.Colosseum
   materials:
   - part: 0
-    material: {fileID: 2100000, guid: ca86d089cec92403a9cc5e741ba38111, type: 2}
+    material: {fileID: 2100000, guid: 0f9957f7b89846e8b42eeefbc0b36de5, type: 2}
   - part: 1
     material: {fileID: 2100000, guid: e8e1d0fc9f0c7480a9c7d575aa27c2a9, type: 2}
   - part: 2
