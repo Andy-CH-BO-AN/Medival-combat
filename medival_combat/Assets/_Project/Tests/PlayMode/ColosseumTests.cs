@@ -134,8 +134,11 @@ namespace MedievalCombat.Tests
             Assert.That(pipeline.renderScale, Is.EqualTo(0.75f).Within(0.001f));
 #if UNITY_EDITOR
             var settings = new UnityEditor.SerializedObject(pipeline);
-            Assert.That(settings.FindProperty("m_ScalingMode").intValue, Is.EqualTo(1), "scaling mode: Upscaling");
+            UnityEditor.SerializedProperty scalingMode = settings.FindProperty("m_ScalingMode");
             UnityEditor.SerializedProperty priority = settings.FindProperty("m_UpscalerPriority");
+            Assert.That(scalingMode, Is.Not.Null, "URP asset field m_ScalingMode");
+            Assert.That(priority, Is.Not.Null, "URP asset field m_UpscalerPriority");
+            Assert.That(scalingMode.intValue, Is.EqualTo(1), "scaling mode: Upscaling");
             Assert.That(priority.arraySize, Is.GreaterThan(0));
             Assert.That(priority.GetArrayElementAtIndex(0).FindPropertyRelative("upscalerId").stringValue, Is.EqualTo("unity.stp"));
 #endif
