@@ -7,6 +7,11 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// Accumulates triangles for one procedural mesh: quads that face a requested direction,
     /// boxes, cylinders and cones, prisms and flat arch panels.
+    ///
+    /// UVs are in metres everywhere, so a tiling texture keeps one scale across the whole
+    /// colosseum: a quad's UVs run along its edges from its first corner, a cylinder's around its
+    /// circumference and up its side, and a triangle's are a planar projection along its normal.
+    /// The mesh gets tangents, so normal maps work.
     /// </summary>
     public sealed class MeshBuilder
     {
@@ -44,12 +49,20 @@ namespace MedievalCombat.Arena
             Quad(a, b, c, d, normal, normal, normal, normal, normal, Vector2.zero, new Vector2(w, h));
         }
 
+        /// <summary>
+        /// A flat triangle. Its UVs are a planar projection in metres whose axes depend only on the
+        /// normal (U horizontal, V up the face; X and Z on a level face), so triangles sharing a
+        /// plane, like an arch head's fan or a cylinder's caps, tile without seams.
+        /// </summary>
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal)
         {
             int i = _vertices.Count;
             _vertices.Add(a); _vertices.Add(b); _vertices.Add(c);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
-            _uvs.Add(Vector2.zero); _uvs.Add(Vector2.right); _uvs.Add(Vector2.up);
+            PlanarAxes(normal, out Vector3 u, out Vector3 v);
+            _uvs.Add(new Vector2(Vector3.Dot(a, u), Vector3.Dot(a, v)));
+            _uvs.Add(new Vector2(Vector3.Dot(b, u), Vector3.Dot(b, v)));
+            _uvs.Add(new Vector2(Vector3.Dot(c, u), Vector3.Dot(c, v)));
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) >= 0f)
             {
                 Add(i, i + 1, i + 2);
@@ -87,6 +100,9 @@ namespace MedievalCombat.Arena
             Vector3 side2 = Vector3.Cross(axis, side);
             Vector3 top = baseCenter + axis * height;
             float slope = (radiusBottom - radiusTop) / Mathf.Max(0.0001f, height);
+            // UVs in metres: U round the mean circumference, V up the slanted side.
+            float uStep = Mathf.PI * (radiusBottom + radiusTop) / segments;
+            float slant = Mathf.Sqrt(height * height + (radiusBottom - radiusTop) * (radiusBottom - radiusTop));
             for (int i = 0; i < segments; i++)
             {
                 float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
@@ -96,7 +112,7 @@ namespace MedievalCombat.Arena
                 Vector3 b0 = baseCenter + d0 * radiusBottom, b1 = baseCenter + d1 * radiusBottom;
                 Vector3 t0 = top + d0 * radiusTop, t1 = top + d1 * radiusTop;
                 Vector3 mid = (d0 + d1).normalized;
-                Quad(b0, b1, t1, t0, n0, n1, n1, n0, mid, new Vector2(i / (float)segments, 0f), new Vector2((i + 1) / (float)segments, 1f));
+                Quad(b0, b1, t1, t0, n0, n1, n1, n0, mid, new Vector2(i * uStep, 0f), new Vector2((i + 1) * uStep, slant));
                 if (caps)
                 {
                     Triangle(baseCenter, b1, b0, -axis);
@@ -156,7 +172,23 @@ namespace MedievalCombat.Arena
             mesh.SetUVs(0, _uvs);
             mesh.SetTriangles(_triangles, 0);
             mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
             return mesh;
+        }
+
+        /// <summary>UV axes for a planar projection onto a face with <paramref name="normal"/>.</summary>
+        private static void PlanarAxes(Vector3 normal, out Vector3 u, out Vector3 v)
+        {
+            Vector3 n = normal.normalized;
+            if (Mathf.Abs(n.y) > 0.9f)
+            {
+                u = Vector3.right;
+                v = Vector3.forward;
+                return;
+            }
+
+            u = Vector3.Cross(Vector3.up, n).normalized;
+            v = Vector3.Cross(n, u);
         }
 
         private void Add(int a, int b, int c)
