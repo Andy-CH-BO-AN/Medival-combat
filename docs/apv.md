@@ -8,14 +8,15 @@ APV（Adaptive Probe Volumes）把間接光存在空間中的探針裡，執行�
 
 ## 在 Mac 上要做的事
 
-1. 拉下 `feat/17-visual-realism`，用 Unity 6000.7.1f1 開專案，等編譯完成，Console 沒有錯誤。
+1. 拉下 `feat/17-visual-realism`（這個工具併入後才會在那裡；之前請用 `feat/17-apv-helper`），用 Unity 6000.7.1f1 開專案，等編譯完成，Console 沒有錯誤。
+   - 品質等級要是 PC（**Edit > Project Settings > Quality**），否則工具會報錯並停下。
+   - 保持 Scene 或 Game 視窗開著：切換到 APV 後，管線要先畫一幀才會準備好 APV，工具會等它（最多 30 秒）再開始烘焙。
 2. 選單 **Medieval Combat > Lighting > Bake APV (Duel Colosseum)**，在對話框按 **Bake**。它會：
    - 把 `Assets/Settings/PC_RPAsset.asset` 的 Light Probe System 改成 Adaptive Probe Volumes（只改 PC，Mobile 不動）。
    - 給 `Duel_Colosseum` 一個 lighting settings 資產 `Assets/_Project/Scenes/Duel_Colosseum_Lighting.lighting`：開 Baked GI、關 Realtime GI、Mixed Lighting 用 Baked Indirect、GPU lightmapper。
    - 把太陽改成 Mixed 光（直射光和陰影仍是即時的，只多烘焙它的反彈光）。
    - 加一個 Global 模式的 Probe Volume，然後開始烘焙。
-3. 等烘焙跑完。進度在編輯器右下角，或 **Window > Rendering > Lighting**。完成後 Console 會出現 `[ApvBake] bake finished`，場景會自動存檔。烘焙中按 Ctrl+S 沒關係，工具會先拿掉暫時的網格再存。若烘焙被取消或失敗，Console 會出現警告，場景不會自動存檔。
-   - 品質等級要是 PC（**Edit > Project Settings > Quality**），否則 Console 會警告 APV 可能不會烘焙。
+3. 等烘焙跑完。進度在編輯器右下角，或 **Window > Rendering > Lighting**。完成後 Console 會出現 `[ApvBake] bake finished`，場景會自動存檔。**烘焙中請不要存檔或切換場景**（工具會盡量把暫時的網格排除在存檔外，但存檔可能讓烘焙重新開始或失敗）。若烘焙被取消或失敗，Console 會出現警告，場景不會自動存檔；這時 PC_RPAsset 已經切到 APV、lighting settings 資產也已存檔，不想保留就用 git 還原。
 4. 檢查結果：
    - **Window > Rendering > Lighting > Adaptive Probe Volumes** 有烘焙資料。
    - 開 **Window > Analysis > Rendering Debugger**，在 Probe Volume 分頁打開 Display Probes，探針應該布滿沙地和看台。同一分頁的探針有效性（validity）顯示，牆裡面的探針應標成無效。

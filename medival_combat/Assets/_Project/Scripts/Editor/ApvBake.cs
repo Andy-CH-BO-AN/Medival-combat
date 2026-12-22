@@ -40,21 +40,26 @@ namespace MedievalCombat.EditorTools
         /// <summary>URP's LightProbeSystem.ProbeVolumes.</summary>
         private const int ProbeVolumesSystem = 1;
 
-        /// <summary>Update ticks to wait for the bake to start before giving up.</summary>
-        private const int StartTimeoutTicks = 600;
+        private const string ProbeReferenceVolumeTypeName = "UnityEngine.Rendering.ProbeReferenceVolume, Unity.RenderPipelines.Core.Runtime";
+        /// <summary>Seconds to wait for the pipeline to set APV up, and then for the bake to start.</summary>
+        private const double StartTimeoutSeconds = 30.0;
+        /// <summary>Seconds a stopped bake may wait for Unity's completed / cancelled event.</summary>
+        private const double EndGraceSeconds = 5.0;
+
+        private enum Phase { Idle, Initialising, Starting, Baking, Stopping }
 
         private static GameObject s_proxies;
         private static readonly List<Mesh> s_proxyMeshes = new List<Mesh>();
         private static Colosseum s_colosseum;
         private static Scene s_scene;
-        private static bool s_started;
-        private static bool s_completed;
-        private static int s_waitTicks;
+        private static Phase s_phase;
+        private static double s_deadline;
+        private static bool? s_result;
 
         [MenuItem("Medieval Combat/Lighting/Bake APV (Duel Colosseum)")]
         public static void BakeDuel()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode || Lightmapping.isRunning)
+            if (EditorApplication.isPlayingOrWillChangePlaymode || Lightmapping.isRunning || s_phase != Phase.Idle)
             {
                 EditorUtility.DisplayDialog("Bake APV", "Leave Play mode and wait for any bake to finish first.", "OK");
                 return;
@@ -89,37 +94,44 @@ namespace MedievalCombat.EditorTools
                 return;
             }
 
-            UseLightingSettings();
-            Light sun = Object.FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
-            if (sun != null)
+            try
             {
-                Undo.RecordObject(sun, "Bake APV");
-                sun.lightmapBakeType = LightmapBakeType.Mixed;
+                UseLightingSettings();
+                Light sun = Object.FindObjectsByType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
+                if (sun != null)
+                {
+                    Undo.RecordObject(sun, "Bake APV");
+                    sun.lightmapBakeType = LightmapBakeType.Mixed;
+                }
+                else
+                {
+                    Debug.LogWarning("[ApvBake] no directional light: only the sky's light gets baked");
+                }
+
+                EnsureProbeVolume(probeVolumeType);
+                s_colosseum = colosseum;
+                s_scene = scene;
+                BuildProxies();
+                EditorSceneManager.MarkSceneDirty(scene);
             }
-            else
+            catch
             {
-                Debug.LogWarning("[ApvBake] no directional light: only the sky's light gets baked");
+                DestroyProxies();
+                throw;
             }
 
-            EnsureProbeVolume(probeVolumeType);
-            s_colosseum = colosseum;
-            s_scene = scene;
-            BuildProxies();
-            EditorSceneManager.MarkSceneDirty(scene);
-
-            s_started = false;
-            s_completed = false;
-            s_waitTicks = 0;
             // A script reload would forget the proxies; a save while baking must not write them.
             EditorApplication.LockReloadAssemblies();
             Lightmapping.bakeCompleted += OnBakeCompleted;
+            Lightmapping.bakeCancelled += OnBakeCancelled;
             EditorSceneManager.sceneSaving += OnSceneSaving;
             EditorSceneManager.sceneSaved += OnSceneSaved;
-            EditorApplication.update += WaitForBake;
-            if (!Lightmapping.BakeAsync())
-            {
-                Finish(false, "the bake did not start; see the Lighting window");
-            }
+            // Switching the asset only flags the pipeline for rebuilding; APV is set up when it next
+            // renders, and a bake started before that bakes no probes. So render, wait, then bake.
+            s_result = null;
+            s_phase = Phase.Initialising;
+            s_deadline = EditorApplication.timeSinceStartup + StartTimeoutSeconds;
+            EditorApplication.update += Step;
         }
 
         /// <summary>Switches the PC pipeline asset to Adaptive Probe Volumes (through its serialized field).</summary>
@@ -149,7 +161,9 @@ namespace MedievalCombat.EditorTools
 
             if (GraphicsSettings.currentRenderPipeline != asset)
             {
-                Debug.LogWarning("[ApvBake] the active quality level does not use PC_RPAsset, so APV may not bake: switch to the PC quality level");
+                Debug.LogError("[ApvBake] the active quality level does not use PC_RPAsset, so APV would not bake: "
+                    + "switch to the PC quality level (Edit > Project Settings > Quality) and run it again");
+                return false;
             }
 
             return true;
@@ -233,9 +247,11 @@ namespace MedievalCombat.EditorTools
             }
         }
 
-        private static void OnBakeCompleted() => s_completed = true;
+        private static void OnBakeCompleted() => s_result = true;
 
-        /// <summary>Keeps the proxies out of any save of the duel scene while the bake runs.</summary>
+        private static void OnBakeCancelled() => s_result = false;
+
+        /// <summary>Keeps the proxies out of any save of the duel scene while the tool runs.</summary>
         private static void OnSceneSaving(Scene scene, string path)
         {
             if (scene == s_scene)
@@ -246,39 +262,108 @@ namespace MedievalCombat.EditorTools
 
         private static void OnSceneSaved(Scene scene)
         {
-            if (scene == s_scene && Lightmapping.isRunning)
+            if (scene == s_scene)
             {
-                BuildProxies();
+                BuildProxies(); // these handlers are removed when the tool finishes
             }
         }
 
-        private static void WaitForBake()
+        private static void Step()
         {
-            if (Lightmapping.isRunning)
+            if (s_phase == Phase.Idle)
             {
-                s_started = true;
                 return;
             }
 
-            if (!s_started && !s_completed)
+            double now = EditorApplication.timeSinceStartup;
+            switch (s_phase)
             {
-                if (++s_waitTicks > StartTimeoutTicks)
-                {
-                    Finish(false, "the bake never started; see the Lighting window");
-                }
+                case Phase.Initialising:
+                    bool? ready = ApvReady();
+                    if (ready ?? true)
+                    {
+                        if (ready == null)
+                        {
+                            Debug.LogWarning("[ApvBake] could not check whether APV is set up; baking anyway");
+                        }
 
-                return;
+                        s_phase = Phase.Starting;
+                        s_deadline = now + StartTimeoutSeconds;
+                        if (!Lightmapping.BakeAsync())
+                        {
+                            Finish(false, "the bake did not start; see the Lighting window");
+                        }
+                    }
+                    else if (now > s_deadline)
+                    {
+                        Finish(false, "APV was not set up in time: keep a Scene or Game view open so the pipeline renders, and run it again");
+                    }
+                    else
+                    {
+                        SceneView.RepaintAll();
+                        EditorApplication.QueuePlayerLoopUpdate();
+                    }
+
+                    break;
+                case Phase.Starting:
+                    if (s_result.HasValue)
+                    {
+                        Finish(s_result.Value, "the bake was cancelled or failed");
+                    }
+                    else if (Lightmapping.isRunning)
+                    {
+                        s_phase = Phase.Baking;
+                    }
+                    else if (now > s_deadline)
+                    {
+                        Finish(false, "the bake never started; see the Lighting window");
+                    }
+
+                    break;
+                case Phase.Baking:
+                    if (s_result.HasValue)
+                    {
+                        Finish(s_result.Value, "the bake was cancelled or failed");
+                    }
+                    else if (!Lightmapping.isRunning)
+                    {
+                        // Stopped without an event yet: give Unity a moment, then call it failed.
+                        s_phase = Phase.Stopping;
+                        s_deadline = now + EndGraceSeconds;
+                    }
+
+                    break;
+                case Phase.Stopping:
+                    if (s_result.HasValue)
+                    {
+                        Finish(s_result.Value, "the bake was cancelled or failed");
+                    }
+                    else if (now > s_deadline)
+                    {
+                        Finish(false, "the bake stopped without finishing");
+                    }
+
+                    break;
             }
+        }
 
-            Finish(s_completed, "the bake was cancelled or failed; the scene was left unsaved");
+        /// <summary>Whether the render pipeline has set up APV (null when that can't be read).</summary>
+        private static bool? ApvReady()
+        {
+            Type type = Type.GetType(ProbeReferenceVolumeTypeName);
+            object instance = type?.GetProperty("instance")?.GetValue(null);
+            object ready = instance?.GetType().GetProperty("isInitialized")?.GetValue(instance);
+            return ready as bool?;
         }
 
         private static void Finish(bool succeeded, string failure)
         {
             try
             {
-                EditorApplication.update -= WaitForBake;
+                s_phase = Phase.Idle;
+                EditorApplication.update -= Step;
                 Lightmapping.bakeCompleted -= OnBakeCompleted;
+                Lightmapping.bakeCancelled -= OnBakeCancelled;
                 EditorSceneManager.sceneSaving -= OnSceneSaving;
                 EditorSceneManager.sceneSaved -= OnSceneSaved;
                 DestroyProxies();
@@ -290,7 +375,8 @@ namespace MedievalCombat.EditorTools
 
             if (!succeeded)
             {
-                Debug.LogWarning($"[ApvBake] {failure}");
+                Debug.LogWarning($"[ApvBake] {failure}. Duel_Colosseum was left unsaved; PC_RPAsset already uses "
+                    + "Adaptive Probe Volumes and Duel_Colosseum_Lighting.lighting was saved (see docs/apv.md to undo).");
                 return;
             }
 
