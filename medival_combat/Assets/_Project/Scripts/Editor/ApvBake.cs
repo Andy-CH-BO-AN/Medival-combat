@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.Arena;
 using UnityEditor;
@@ -39,8 +40,16 @@ namespace MedievalCombat.EditorTools
         /// <summary>URP's LightProbeSystem.ProbeVolumes.</summary>
         private const int ProbeVolumesSystem = 1;
 
+        /// <summary>Update ticks to wait for the bake to start before giving up.</summary>
+        private const int StartTimeoutTicks = 600;
+
         private static GameObject s_proxies;
+        private static readonly List<Mesh> s_proxyMeshes = new List<Mesh>();
+        private static Colosseum s_colosseum;
+        private static Scene s_scene;
         private static bool s_started;
+        private static bool s_completed;
+        private static int s_waitTicks;
 
         [MenuItem("Medieval Combat/Lighting/Bake APV (Duel Colosseum)")]
         public static void BakeDuel()
@@ -93,18 +102,23 @@ namespace MedievalCombat.EditorTools
             }
 
             EnsureProbeVolume(probeVolumeType);
-            BuildProxies(colosseum);
+            s_colosseum = colosseum;
+            s_scene = scene;
+            BuildProxies();
             EditorSceneManager.MarkSceneDirty(scene);
 
             s_started = false;
-            // A script reload would forget the proxies and could save them with the scene.
+            s_completed = false;
+            s_waitTicks = 0;
+            // A script reload would forget the proxies; a save while baking must not write them.
             EditorApplication.LockReloadAssemblies();
-            EditorApplication.update -= WaitForBake;
+            Lightmapping.bakeCompleted += OnBakeCompleted;
+            EditorSceneManager.sceneSaving += OnSceneSaving;
+            EditorSceneManager.sceneSaved += OnSceneSaved;
             EditorApplication.update += WaitForBake;
             if (!Lightmapping.BakeAsync())
             {
-                Debug.LogError("[ApvBake] the bake did not start; see the Lighting window");
-                Finish(false);
+                Finish(false, "the bake did not start; see the Lighting window");
             }
         }
 
@@ -131,6 +145,11 @@ namespace MedievalCombat.EditorTools
                 system.intValue = ProbeVolumesSystem;
                 serialized.ApplyModifiedProperties();
                 AssetDatabase.SaveAssetIfDirty(asset);
+            }
+
+            if (GraphicsSettings.currentRenderPipeline != asset)
+            {
+                Debug.LogWarning("[ApvBake] the active quality level does not use PC_RPAsset, so APV may not bake: switch to the PC quality level");
             }
 
             return true;
@@ -182,11 +201,16 @@ namespace MedievalCombat.EditorTools
         /// Static, GI-contributing copies of the generated colosseum (crowd and dust left out), lit
         /// by probes so they need no lightmap UVs. Deleted when the bake ends; never saved.
         /// </summary>
-        private static void BuildProxies(Colosseum colosseum)
+        private static void BuildProxies()
         {
             DestroyProxies();
+            if (s_colosseum == null || s_colosseum.Generated == null)
+            {
+                return;
+            }
+
             s_proxies = new GameObject(ProxyRootName);
-            foreach (MeshRenderer source in colosseum.Generated.GetComponentsInChildren<MeshRenderer>())
+            foreach (MeshRenderer source in s_colosseum.Generated.GetComponentsInChildren<MeshRenderer>())
             {
                 var filter = source.GetComponent<MeshFilter>();
                 if (filter == null || filter.sharedMesh == null || source.name == nameof(Colosseum.Part.Crowd))
@@ -198,11 +222,33 @@ namespace MedievalCombat.EditorTools
                 copy.transform.SetParent(s_proxies.transform, false);
                 copy.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
                 copy.transform.localScale = source.transform.lossyScale;
-                copy.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                // Own copies, so a rebuild of the colosseum mid-bake can't pull the meshes away.
+                Mesh mesh = Object.Instantiate(filter.sharedMesh);
+                s_proxyMeshes.Add(mesh);
+                copy.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = copy.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = source.sharedMaterials;
                 renderer.receiveGI = ReceiveGI.LightProbes;
                 GameObjectUtility.SetStaticEditorFlags(copy, StaticEditorFlags.ContributeGI);
+            }
+        }
+
+        private static void OnBakeCompleted() => s_completed = true;
+
+        /// <summary>Keeps the proxies out of any save of the duel scene while the bake runs.</summary>
+        private static void OnSceneSaving(Scene scene, string path)
+        {
+            if (scene == s_scene)
+            {
+                DestroyProxies();
+            }
+        }
+
+        private static void OnSceneSaved(Scene scene)
+        {
+            if (scene == s_scene && Lightmapping.isRunning)
+            {
+                BuildProxies();
             }
         }
 
@@ -214,25 +260,49 @@ namespace MedievalCombat.EditorTools
                 return;
             }
 
-            if (!s_started)
+            if (!s_started && !s_completed)
             {
-                return; // not begun yet
+                if (++s_waitTicks > StartTimeoutTicks)
+                {
+                    Finish(false, "the bake never started; see the Lighting window");
+                }
+
+                return;
             }
 
-            Finish(true);
+            Finish(s_completed, "the bake was cancelled or failed; the scene was left unsaved");
         }
 
-        private static void Finish(bool ran)
+        private static void Finish(bool succeeded, string failure)
         {
-            EditorApplication.update -= WaitForBake;
-            EditorApplication.UnlockReloadAssemblies();
-            DestroyProxies();
-            Scene scene = SceneManager.GetActiveScene();
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            if (ran)
+            try
             {
-                Debug.Log("[ApvBake] bake finished; check the Lighting window, then run Capture Comparison Shots");
+                EditorApplication.update -= WaitForBake;
+                Lightmapping.bakeCompleted -= OnBakeCompleted;
+                EditorSceneManager.sceneSaving -= OnSceneSaving;
+                EditorSceneManager.sceneSaved -= OnSceneSaved;
+                DestroyProxies();
+            }
+            finally
+            {
+                EditorApplication.UnlockReloadAssemblies();
+            }
+
+            if (!succeeded)
+            {
+                Debug.LogWarning($"[ApvBake] {failure}");
+                return;
+            }
+
+            if (s_scene.IsValid() && s_scene.isLoaded)
+            {
+                EditorSceneManager.MarkSceneDirty(s_scene);
+                EditorSceneManager.SaveScene(s_scene);
+                Debug.Log("[ApvBake] bake finished and Duel_Colosseum saved; check the Lighting window, then run Capture Comparison Shots");
+            }
+            else
+            {
+                Debug.LogWarning("[ApvBake] bake finished, but Duel_Colosseum is no longer open: open it and save it by hand");
             }
         }
 
@@ -248,6 +318,16 @@ namespace MedievalCombat.EditorTools
                 Object.DestroyImmediate(s_proxies);
                 s_proxies = null;
             }
+
+            foreach (Mesh mesh in s_proxyMeshes)
+            {
+                if (mesh != null)
+                {
+                    Object.DestroyImmediate(mesh);
+                }
+            }
+
+            s_proxyMeshes.Clear();
         }
     }
 }
