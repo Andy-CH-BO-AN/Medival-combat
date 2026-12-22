@@ -38,6 +38,7 @@ scripts/build-macos.sh --smoke
   - 30 × 20 公尺的橢圓沙地，外圍 2.6 公尺高的石牆，四個方位各有一道鐵柵門。
   - 三層石階看台，加上三層羅馬拱廊外牆、主門柱廊、皇帝包廂。
   - 包廂兩側和主門外各有一對大理石雕像，雕像改自 SagaBurst 的羅馬角色模型（來源見 `Assets/_Project/Models/Statues/ATTRIBUTION.md`）。
+  - 沙地、石材、布料和外圍草地用 Poly Haven 的 CC0 貼圖，天空是 Poly Haven 的 CC0 HDRI（來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md` 和 `Assets/_Project/Textures/Sky/ATTRIBUTION.md`）。
   - 還有火盆、紅色旗幟、紅白相間的遮陽篷（velarium）、外圍石板廣場和柏樹。
   - 建築在場景載入時由 `Colosseum` 元件產生，不另存網格檔。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。你拿的武器和盾牌跟主選單選的一樣。

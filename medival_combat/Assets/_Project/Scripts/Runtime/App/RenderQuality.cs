@@ -11,7 +11,8 @@ namespace MedievalCombat.App
     ///
     /// The scene builders save these settings on each scene's camera. They are also applied to the
     /// MainCamera-tagged cameras of every scene as it loads, so a scene saved before they existed
-    /// gets them too.
+    /// gets them too. A scene lit by its skybox (the colosseum's HDRI sky) has no baked lighting
+    /// data, so its ambient light and default reflection are recomputed from the sky as it loads.
     /// </summary>
     public static class RenderQuality
     {
@@ -25,6 +26,12 @@ namespace MedievalCombat.App
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            // RenderSettings are the active scene's; recomputing them is harmless when it is another.
+            if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox && RenderSettings.skybox != null)
+            {
+                DynamicGI.UpdateEnvironment();
+            }
+
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 foreach (Camera camera in root.GetComponentsInChildren<Camera>(true))
