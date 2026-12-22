@@ -54,6 +54,7 @@ namespace MedievalCombat.EditorTools
         private static readonly TextureSet Stone = new TextureSet("Stone", 1.23f);
         private static readonly TextureSet Linen = new TextureSet("Linen", 0.2707f);
         private static readonly TextureSet Grass = new TextureSet("Grass", 2.51f);
+        private static readonly TextureSet Marble = new TextureSet("Marble", 1.5f);
 
         public static Colosseum Build(Transform root)
         {
@@ -73,7 +74,12 @@ namespace MedievalCombat.EditorTools
                 Part(Colosseum.Part.Facade, Lit("M_Col_Facade", new Color(1.068f, 0.99f, 0.936f), 0.505f, texture: Stone)), // (0.78, 0.71, 0.58), 0.08
                 Part(Colosseum.Part.Trim, Lit("M_Col_Trim", new Color(1.175f, 1.127f, 1.124f), 0.947f, texture: Stone)), // (0.86, 0.81, 0.70), 0.15
                 Part(Colosseum.Part.Opening, Lit("M_Col_Opening", new Color(0.07f, 0.05f, 0.035f), 0f)),
-                Part(Colosseum.Part.Marble, Lit("M_Marble", new Color(0.93f, 0.92f, 0.89f), 0.55f)),
+                // Marble stonework (Imperial box, pedestals) is textured; the statues keep smooth,
+                // untextured marble, since a slab texture would draw joint lines across the figures.
+                Part(Colosseum.Part.Marble, Lit("M_Col_Marble", new Color(1.47f, 1.455f, 1.408f), 1f, texture: Marble)), // (0.93, 0.92, 0.89), 0.55
+                Part(Colosseum.Part.Statue, Lit("M_Marble", new Color(0.93f, 0.92f, 0.89f), 0.55f)),
+                // Gold, bronze and iron stay flat: Poly Haven's CC0 metals are rusted or painted
+                // plates, which neither keep these colours nor read as polished or forged metal.
                 Part(Colosseum.Part.Gold, Lit("M_Gold", new Color(0.78f, 0.62f, 0.27f), 0.65f, 0.8f)),
                 Part(Colosseum.Part.Cloth, Lit("M_Col_RedCloth", new Color(0.935f, 0.216f, 0.143f), 0.355f, cull: CullMode.Off, texture: Linen)), // (0.62, 0.13, 0.08), 0.1
                 Part(Colosseum.Part.ClothLight, Lit("M_Col_CreamCloth", new Color(1.316f, 1.199f, 0.964f), 0.355f, cull: CullMode.Off, texture: Linen)), // (0.88, 0.80, 0.64), 0.1

@@ -45,6 +45,8 @@ namespace MedievalCombat.Arena
             Foliage,
             Bark,
             Crowd,
+            /// <summary>The statues' own marble: smooth and untextured (Marble is the textured stonework).</summary>
+            Statue,
         }
 
         [Serializable]
@@ -613,7 +615,8 @@ namespace MedievalCombat.Arena
             float s = StatueFigureHeight * scale / Mathf.Max(0.01f, figure.bounds.max.y);
             statue.transform.localScale = new Vector3(mirror ? -s : s, s, s);
             statue.AddComponent<MeshFilter>().sharedMesh = figure;
-            statue.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Marble);
+            // Scenes built before Part.Statue existed fall back to the stonework's marble.
+            statue.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Statue) ?? MaterialFor(Part.Marble);
             _statues.Add(statue.transform);
         }
 

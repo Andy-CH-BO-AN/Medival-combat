@@ -567,7 +567,7 @@ MonoBehaviour:
   - part: 6
     material: {fileID: 2100000, guid: 74ba79bd7877a41528975be1fa4c7bff, type: 2}
   - part: 7
-    material: {fileID: 2100000, guid: d0c40d31e0e0e493ba44da8c9fe8ae53, type: 2}
+    material: {fileID: 2100000, guid: 8eaccabc6f9c49f4b87366ae01704526, type: 2}
   - part: 8
     material: {fileID: 2100000, guid: 822d364b5010f461d8d1bf8f04ba7c48, type: 2}
   - part: 9
@@ -588,6 +588,8 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: 9fc93d8e79607463dbd7ec60e78cdc23, type: 2}
   - part: 17
     material: {fileID: 2100000, guid: 469bb121f1734692a4031423298f28e6, type: 2}
+  - part: 18
+    material: {fileID: 2100000, guid: d0c40d31e0e0e493ba44da8c9fe8ae53, type: 2}
   fireMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
   oratorStatue: {fileID: -2432090755550338912, guid: 208578af60d6e45b0bc5ee3124864b52, type: 3}
   legionaryStatue: {fileID: -2432090755550338912, guid: 8034d371134cb47789d1367eb9472acf, type: 3}

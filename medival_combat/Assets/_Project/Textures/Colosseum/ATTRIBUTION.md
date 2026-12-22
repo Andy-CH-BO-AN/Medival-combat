@@ -8,6 +8,7 @@ All from [Poly Haven](https://polyhaven.com), licensed **CC0** (public domain, n
 | Stone | rough_concrete | 2K | 1.23 m | roughness packed into the smoothness map |
 | Linen | rough_linen | 1K | 0.27 m | albedo converted to greyscale (the material tints it); roughness packed |
 | Grass | grass_ground | 1K | 2.51 m | roughness packed into the smoothness map |
+| Marble | marble_01 | 2K | 1.5 m | albedo converted to greyscale (the material tints it white); roughness packed |
 
 Each folder holds `T_<Name>_BaseColor.jpg` (Poly Haven diffuse), `T_<Name>_Normal.jpg` (Poly Haven OpenGL normal, `nor_gl`) and `T_<Name>_MetallicSmoothness.png` (URP Lit metallic/smoothness map: metallic 0 in RGB, smoothness = 1 - Poly Haven roughness in alpha).
 
