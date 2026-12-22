@@ -131,6 +131,49 @@ namespace MedievalCombat.Tests
             Assert.That(probe.cullingMask, Is.EqualTo(1 << arenaLayer), "the probe sees the colosseum, not the fighters");
         }
 
+        [UnityTest]
+        public IEnumerator Duel_SandStoneClothAndGrassAreTextured()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            Assert.That(colosseum, Is.Not.Null);
+
+            // Part name, material and metres per texture tile (the meshes' UVs are in metres).
+            var textured = new (Colosseum.Part part, string material, float tile)[]
+            {
+                (Colosseum.Part.Sand, "M_Col_Sand", 1.8f),
+                (Colosseum.Part.Tread, "M_Col_Tread", 1.23f),
+                (Colosseum.Part.Riser, "M_Col_Riser", 1.23f),
+                (Colosseum.Part.Walkway, "M_Col_Walkway", 1.23f),
+                (Colosseum.Part.Facade, "M_Col_Facade", 1.23f),
+                (Colosseum.Part.Trim, "M_Col_Trim", 1.23f),
+                (Colosseum.Part.Paving, "M_Col_Paving", 1.23f),
+                (Colosseum.Part.Cloth, "M_Col_RedCloth", 0.2707f),
+                (Colosseum.Part.ClothLight, "M_Col_CreamCloth", 0.2707f),
+                (Colosseum.Part.Grass, "M_Col_Grass", 2.51f),
+            };
+            foreach ((Colosseum.Part part, string name, float tile) in textured)
+            {
+                Transform child = colosseum.Generated.Find(part.ToString());
+                Assert.That(child, Is.Not.Null, $"{part} mesh");
+                Material material = child.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.That(material.name, Is.EqualTo(name));
+                Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, $"{name} base colour");
+                Assert.That(material.GetTexture("_BumpMap"), Is.Not.Null, $"{name} normal map");
+                Assert.That(material.GetTexture("_MetallicGlossMap"), Is.Not.Null, $"{name} smoothness map");
+                Assert.That(material.IsKeywordEnabled("_NORMALMAP"), Is.True, $"{name} uses its normal map");
+                Assert.That(material.IsKeywordEnabled("_METALLICSPECGLOSSMAP"), Is.True, $"{name} uses its smoothness map");
+                Assert.That(material.GetTextureScale("_BaseMap").x, Is.EqualTo(1f / tile).Within(0.01f), $"{name} tiling");
+                Assert.That(child.GetComponent<MeshFilter>().sharedMesh.tangents.Length, Is.GreaterThan(0), $"{part} has tangents");
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator UnloadScene()
         {

@@ -18,27 +18,56 @@ namespace MedievalCombat.EditorTools
         private const string MaterialsFolder = "Assets/_Project/Materials/Colosseum";
         private const string StatuesFolder = "Assets/_Project/Models/Statues";
         private const string FireMaterialPath = "Assets/_Project/Materials/M_FX_Additive.mat";
+        private const string TexturesFolder = "Assets/_Project/Textures/Colosseum";
+
+        /// <summary>
+        /// A CC0 PBR texture set (Textures/Colosseum/&lt;name&gt;, see its ATTRIBUTION.md) and the
+        /// size in metres of one tile. The colosseum meshes have UVs in metres, so the tiling is
+        /// 1 / size.
+        /// </summary>
+        private readonly struct TextureSet
+        {
+            public readonly string Name;
+            public readonly float TileMetres;
+
+            public TextureSet(string name, float tileMetres)
+            {
+                Name = name;
+                TileMetres = tileMetres;
+            }
+        }
+
+        private static readonly TextureSet Sand = new TextureSet("Sand", 1.8f);
+        private static readonly TextureSet Stone = new TextureSet("Stone", 1.23f);
+        private static readonly TextureSet Linen = new TextureSet("Linen", 0.2707f);
+        private static readonly TextureSet Grass = new TextureSet("Grass", 2.51f);
 
         public static Colosseum Build(Transform root)
         {
             EnsureFolder(MaterialsFolder);
+            // Textured parts: the colour tints the texture and the smoothness scales its smoothness
+            // map. Both were set so each part's average colour and smoothness stay what they were
+            // as flat colours (noted after each line), keeping the two-tone stands. Tints above 1
+            // make up for textures darker than the old colour. The sand is the exception on
+            // smoothness: its map averages about 0.02, so even at full scale it is matte, which
+            // suits raked sand better than the old 0.15.
             var parts = new[]
             {
-                Part(Colosseum.Part.Sand, GameScenesBuilder.Material("M_Sand")),
-                Part(Colosseum.Part.Tread, Lit("M_Col_Tread", new Color(0.90f, 0.87f, 0.80f), 0.1f)),
-                Part(Colosseum.Part.Riser, Lit("M_Col_Riser", new Color(0.56f, 0.51f, 0.45f), 0.08f)),
-                Part(Colosseum.Part.Walkway, Lit("M_Col_Walkway", new Color(0.78f, 0.73f, 0.63f), 0.1f)),
-                Part(Colosseum.Part.Facade, Lit("M_Col_Facade", new Color(0.78f, 0.71f, 0.58f), 0.08f)),
-                Part(Colosseum.Part.Trim, Lit("M_Col_Trim", new Color(0.86f, 0.81f, 0.70f), 0.15f)),
+                Part(Colosseum.Part.Sand, Lit("M_Col_Sand", new Color(1.236f, 1.217f, 1.138f), 1f, texture: Sand)), // was M_Sand (0.72, 0.62, 0.45)
+                Part(Colosseum.Part.Tread, Lit("M_Col_Tread", new Color(1.229f, 1.209f, 1.28f), 0.631f, texture: Stone)), // (0.90, 0.87, 0.80), 0.1
+                Part(Colosseum.Part.Riser, Lit("M_Col_Riser", new Color(0.772f, 0.717f, 0.733f), 0.505f, texture: Stone)), // (0.56, 0.51, 0.45), 0.08
+                Part(Colosseum.Part.Walkway, Lit("M_Col_Walkway", new Color(1.068f, 1.017f, 1.014f), 0.631f, texture: Stone)), // (0.78, 0.73, 0.63), 0.1
+                Part(Colosseum.Part.Facade, Lit("M_Col_Facade", new Color(1.068f, 0.99f, 0.936f), 0.505f, texture: Stone)), // (0.78, 0.71, 0.58), 0.08
+                Part(Colosseum.Part.Trim, Lit("M_Col_Trim", new Color(1.175f, 1.127f, 1.124f), 0.947f, texture: Stone)), // (0.86, 0.81, 0.70), 0.15
                 Part(Colosseum.Part.Opening, Lit("M_Col_Opening", new Color(0.07f, 0.05f, 0.035f), 0f)),
                 Part(Colosseum.Part.Marble, Lit("M_Marble", new Color(0.93f, 0.92f, 0.89f), 0.55f)),
                 Part(Colosseum.Part.Gold, Lit("M_Gold", new Color(0.78f, 0.62f, 0.27f), 0.65f, 0.8f)),
-                Part(Colosseum.Part.Cloth, Lit("M_Col_RedCloth", new Color(0.62f, 0.13f, 0.08f), 0.1f, cull: CullMode.Off)),
-                Part(Colosseum.Part.ClothLight, Lit("M_Col_CreamCloth", new Color(0.88f, 0.80f, 0.64f), 0.1f, cull: CullMode.Off)),
+                Part(Colosseum.Part.Cloth, Lit("M_Col_RedCloth", new Color(0.935f, 0.216f, 0.143f), 0.355f, cull: CullMode.Off, texture: Linen)), // (0.62, 0.13, 0.08), 0.1
+                Part(Colosseum.Part.ClothLight, Lit("M_Col_CreamCloth", new Color(1.316f, 1.199f, 0.964f), 0.355f, cull: CullMode.Off, texture: Linen)), // (0.88, 0.80, 0.64), 0.1
                 Part(Colosseum.Part.Bronze, Lit("M_Bronze", new Color(0.45f, 0.31f, 0.16f), 0.55f, 0.85f)),
                 Part(Colosseum.Part.Iron, Lit("M_Iron", new Color(0.17f, 0.16f, 0.15f), 0.4f, 0.6f)),
-                Part(Colosseum.Part.Paving, Lit("M_Col_Paving", new Color(0.66f, 0.62f, 0.55f), 0.1f)),
-                Part(Colosseum.Part.Grass, Lit("M_Col_Grass", new Color(0.40f, 0.46f, 0.27f), 0.05f)),
+                Part(Colosseum.Part.Paving, Lit("M_Col_Paving", new Color(0.906f, 0.867f, 0.89f), 0.631f, texture: Stone)), // (0.66, 0.62, 0.55), 0.1
+                Part(Colosseum.Part.Grass, Lit("M_Col_Grass", new Color(0.926f, 1.195f, 1.085f), 0.79f, texture: Grass)), // (0.40, 0.46, 0.27), 0.05
                 Part(Colosseum.Part.Foliage, Lit("M_Col_Cypress", new Color(0.17f, 0.27f, 0.15f), 0.05f)),
                 Part(Colosseum.Part.Bark, Lit("M_Col_Bark", new Color(0.33f, 0.25f, 0.18f), 0.05f)),
             };
@@ -72,6 +101,63 @@ namespace MedievalCombat.EditorTools
             RenderSettings.fogDensity = 0.0022f;
         }
 
+        /// <summary>
+        /// Puts <paramref name="set"/>'s base colour, normal and metallic/smoothness maps on
+        /// <paramref name="material"/> with a tiling of one tile per <see cref="TextureSet.TileMetres"/>,
+        /// or clears them when there is no set.
+        /// </summary>
+        private static void ApplyTextures(Material material, TextureSet? set)
+        {
+            Texture2D baseColor = null, normal = null, metallic = null;
+            float tiling = 1f;
+            if (set.HasValue)
+            {
+                string folder = $"{TexturesFolder}/{set.Value.Name}";
+                baseColor = LoadTexture($"{folder}/T_{set.Value.Name}_BaseColor.jpg");
+                normal = LoadTexture($"{folder}/T_{set.Value.Name}_Normal.jpg");
+                metallic = LoadTexture($"{folder}/T_{set.Value.Name}_MetallicSmoothness.png");
+                tiling = 1f / set.Value.TileMetres;
+            }
+
+            var scale = new Vector2(tiling, tiling);
+            material.SetTexture("_BaseMap", baseColor);
+            material.SetTextureScale("_BaseMap", scale);
+            material.SetTexture("_MainTex", baseColor);
+            material.SetTextureScale("_MainTex", scale);
+            material.SetTexture("_BumpMap", normal);
+            material.SetTexture("_MetallicGlossMap", metallic);
+            SetKeyword(material, "_NORMALMAP", normal != null);
+            SetKeyword(material, "_METALLICSPECGLOSSMAP", metallic != null);
+        }
+
+        /// <summary>
+        /// Loads a texture or stops the build: the part's tint and smoothness are tuned for the
+        /// texture, so without it the part would come out washed out and glossy, not flat.
+        /// (A missing file usually means Git LFS objects were not pulled.)
+        /// </summary>
+        private static Texture2D LoadTexture(string path)
+        {
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null)
+            {
+                throw new System.InvalidOperationException($"[ColosseumBuilder] missing texture {path} (run git lfs pull)");
+            }
+
+            return texture;
+        }
+
+        private static void SetKeyword(Material material, string keyword, bool on)
+        {
+            if (on)
+            {
+                material.EnableKeyword(keyword);
+            }
+            else
+            {
+                material.DisableKeyword(keyword);
+            }
+        }
+
         private static Mesh StatueMesh(string name)
         {
             string path = $"{StatuesFolder}/{name}.obj";
@@ -87,7 +173,8 @@ namespace MedievalCombat.EditorTools
         private static Colosseum.PartMaterial Part(Colosseum.Part part, Material material) =>
             new Colosseum.PartMaterial { part = part, material = material };
 
-        private static Material Lit(string name, Color color, float smoothness, float metallic = 0f, CullMode cull = CullMode.Back)
+        private static Material Lit(string name, Color color, float smoothness, float metallic = 0f, CullMode cull = CullMode.Back,
+            TextureSet? texture = null)
         {
             string path = $"{MaterialsFolder}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -104,6 +191,7 @@ namespace MedievalCombat.EditorTools
             material.SetFloat("_Cull", (float)cull);
             material.doubleSidedGI = cull == CullMode.Off;
             material.enableInstancing = true;
+            ApplyTextures(material, texture);
             EditorUtility.SetDirty(material);
             return material;
         }

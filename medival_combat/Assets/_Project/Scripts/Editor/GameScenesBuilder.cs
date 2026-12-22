@@ -27,7 +27,6 @@ namespace MedievalCombat.EditorTools
         public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
         public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
-        private const string MaterialsFolder = "Assets/_Project/Materials";
 
         public static readonly Vector3 DuelPlayerSpawn = new Vector3(0f, 0f, -9f);
         public static readonly Vector3 DuelOpponentSpawn = new Vector3(0f, 0f, 9f);
@@ -153,17 +152,6 @@ namespace MedievalCombat.EditorTools
             go.AddComponent<CinemachineRotateWithFollowTarget>();
             go.AddComponent<CinemachineImpulseListener>();
             go.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
-        }
-
-        internal static Material Material(string name)
-        {
-            var material = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/{name}.mat");
-            if (material == null)
-            {
-                throw new System.InvalidOperationException($"missing {name}: M0ArenaBuilder makes it");
-            }
-
-            return material;
         }
 
         private static T Load<T>(string path) where T : Object
