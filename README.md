@@ -44,6 +44,7 @@ scripts/build-macos.sh --smoke
   - 對決時，砍到肉會在沙地留下血跡，走動會留下腳印，舊的痕跡會被重複使用（`SandMarks` 元件，可在 App 物件上關掉血跡）。
   - 建築在場景載入時由 `Colosseum` 元件產生，不另存網格檔。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。你拿的武器和盾牌跟主選單選的一樣。
+- **音效**：揮砍、格擋、招架、打中不同材質、痛叫、倒地、依地面變化的腳步聲，競技場裡有觀眾聲和勝負音效，暫停時全部靜音。音檔都是 OpenGameArt 的 CC0 素材（來源見 `Assets/_Project/Audio/ATTRIBUTION.md`），由 `CombatAudio` 元件播放，缺音檔時就安靜不報錯。
 - 戰鬥中按 Esc 會暫停，暫停畫面可以選繼續或回主選單。
 
 三個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。

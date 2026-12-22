@@ -1,0 +1,59 @@
+# Sound effects
+
+Every clip here is **CC0** (public domain), taken from [OpenGameArt](https://opengameart.org). Each clip's own OpenGameArt page states CC0; it is listed here for reference, since CC0 asks no attribution.
+
+Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS (`Gain` is the change in dB); short combat clips were mixed to mono, the crowd and the result stingers kept in stereo, and the applause was cut to its first 7 seconds with a 1-second fade.
+
+| Sound | File | Source page | Author | Original file | Gain (dB) |
+| --- | --- | --- | --- | --- | --- |
+| HitFlesh | `Clips/HitFlesh/hit_flesh_1.ogg` | https://opengameart.org/content/squish-sounds-effects | EZduzziteh | `squish_01_0.mp3` | +5.3 |
+| HitFlesh | `Clips/HitFlesh/hit_flesh_2.ogg` | https://opengameart.org/content/squish-sounds-effects | EZduzziteh | `squish_02.mp3` | +3.3 |
+| HitFlesh | `Clips/HitFlesh/hit_flesh_3.ogg` | https://opengameart.org/content/squish-sounds-effects | EZduzziteh | `squish_03.mp3` | +5.3 |
+| HitMetal | `Clips/HitMetal/hit_metal_1.ogg` | https://opengameart.org/content/metal-impact-sounds | BMacZero | `clink1_0.wav` | +1.6 |
+| HitMetal | `Clips/HitMetal/hit_metal_2.ogg` | https://opengameart.org/content/metal-impact-sounds | BMacZero | `clink2.wav` | +0.6 |
+| HitMetal | `Clips/HitMetal/hit_metal_3.ogg` | https://opengameart.org/content/metal-impact-sounds | BMacZero | `clink3.wav` | +0.6 |
+| HitWood | `Clips/HitWood/hit_wood_1.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.1.ogg` | -1.0 |
+| HitWood | `Clips/HitWood/hit_wood_2.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.2.ogg` | -1.0 |
+| HitWood | `Clips/HitWood/hit_wood_3.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.3.ogg` | -1.0 |
+| HitWood | `Clips/HitWood/hit_wood_4.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.4.ogg` | -1.0 |
+| Thud | `Clips/Thud/thud_1.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.6.ogg` | -1.0 |
+| Thud | `Clips/Thud/thud_2.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.7.ogg` | -1.0 |
+| Thud | `Clips/Thud/thud_3.ogg` | https://opengameart.org/content/10-impactshield-blocks | StarNinjas | `impact.8.ogg` | -1.0 |
+| HitStone | `Clips/HitStone/hit_stone_1.ogg` | https://opengameart.org/content/metal-impact-sounds | BMacZero | `thud2.wav` | +5.7 |
+| HitStone | `Clips/HitStone/hit_stone_2.ogg` | https://opengameart.org/content/metal-impact-sounds | BMacZero | `thud3.wav` | +1.3 |
+| Block | `Clips/Block/block_1.ogg` | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | StarNinjas | `sword_clash.1.ogg` | -1.0 |
+| Block | `Clips/Block/block_2.ogg` | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | StarNinjas | `sword_clash.2.ogg` | -1.0 |
+| Block | `Clips/Block/block_3.ogg` | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | StarNinjas | `sword_clash.3.ogg` | -1.0 |
+| Block | `Clips/Block/block_4.ogg` | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | StarNinjas | `sword_clash.4.ogg` | -1.0 |
+| Parry | `Clips/Parry/parry_1.ogg` | https://opengameart.org/content/4-metal-dingsrings | StarNinjas | `ding.1.ogg` | -0.4 |
+| Parry | `Clips/Parry/parry_2.ogg` | https://opengameart.org/content/4-metal-dingsrings | StarNinjas | `ding.2.ogg` | +0.2 |
+| Parry | `Clips/Parry/parry_3.ogg` | https://opengameart.org/content/4-metal-dingsrings | StarNinjas | `ding.3.ogg` | +1.3 |
+| Whoosh | `Clips/Whoosh/whoosh_1.ogg` | https://opengameart.org/content/swishes-sound-pack | artisticdude | `swish-1.wav` | -0.7 |
+| Whoosh | `Clips/Whoosh/whoosh_2.ogg` | https://opengameart.org/content/swishes-sound-pack | artisticdude | `swish-2.wav` | -0.8 |
+| Whoosh | `Clips/Whoosh/whoosh_3.ogg` | https://opengameart.org/content/swishes-sound-pack | artisticdude | `swish-3.wav` | -0.7 |
+| Whoosh | `Clips/Whoosh/whoosh_4.ogg` | https://opengameart.org/content/swishes-sound-pack | artisticdude | `swish-4.wav` | -0.9 |
+| Pain | `Clips/Pain/pain_1.ogg` | https://opengameart.org/content/pain-sounds-by-emopreben | EmoPreben | `Painsounds v2 - Track 1 - Arrrch.ogg` | -0.3 |
+| Pain | `Clips/Pain/pain_2.ogg` | https://opengameart.org/content/pain-sounds-by-emopreben | EmoPreben | `Painsounds v2 - Track 2 - Hurgh.ogg` | -0.8 |
+| Pain | `Clips/Pain/pain_3.ogg` | https://opengameart.org/content/pain-sounds-by-emopreben | EmoPreben | `Painsounds v2 - Track 3 - Huuurh.ogg` | -0.4 |
+| Pain | `Clips/Pain/pain_4.ogg` | https://opengameart.org/content/pain-sounds-by-emopreben | EmoPreben | `Painsounds v2 - Track 5 - Urggh.ogg` | -0.8 |
+| Death | `Clips/Death/death_1.ogg` | https://opengameart.org/content/death-sounds-0 | Exewin | `1.ogg` | +15.8 |
+| Death | `Clips/Death/death_2.ogg` | https://opengameart.org/content/death-sounds-0 | Exewin | `2.ogg` | +13.6 |
+| Death | `Clips/Death/death_3.ogg` | https://opengameart.org/content/death-sounds-0 | Exewin | `4.ogg` | +15.0 |
+| StepSand | `Clips/StepSand/step_sand_1.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-SandL1.ogg` | -0.1 |
+| StepSand | `Clips/StepSand/step_sand_2.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-SandR1.ogg` | -0.6 |
+| StepSand | `Clips/StepSand/step_sand_3.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-SandL2.ogg` | +0.1 |
+| StepSand | `Clips/StepSand/step_sand_4.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-SandR2.ogg` | -0.2 |
+| StepStone | `Clips/StepStone/step_stone_1.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-StoneL1.ogg` | -1.0 |
+| StepStone | `Clips/StepStone/step_stone_2.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-StoneR1.ogg` | +0.1 |
+| StepStone | `Clips/StepStone/step_stone_3.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-StoneL2.ogg` | -0.5 |
+| StepStone | `Clips/StepStone/step_stone_4.ogg` | https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | qubodup (recorded by Fantozzi) | `Fantozzi-StoneR2.ogg` | -1.0 |
+| CrowdLoop | `Clips/CrowdLoop/crowd_loop.ogg` | https://opengameart.org/content/crowd-shoutingspeaking-ambience | StarNinjas | `crowd_shouting_0.ogg` | +5.7 |
+| CrowdCheer | `Clips/CrowdCheer/crowd_cheer.ogg` | https://opengameart.org/content/applause-in-a-large-hall-or-church | eXpl0it3r | `applause-clapping-church-crowd-immersive.wav` | +0.4 |
+| Victory | `Clips/Victory/victory.ogg` | https://opengameart.org/content/classic-fanfare-lick | fvcalderan | `fanfare_3.ogg` | +2.3 |
+| Defeat | `Clips/Defeat/defeat.ogg` | https://opengameart.org/content/game-over-trumpet-sfx | 0new4y | `losetrumpet_0.ogg` | +10.2 |
+
+## Sounds with no clip yet
+
+- **HitStraw** (a blade striking a training dummy's straw): no CC0 clip that fits was found, so it is silent.
+
+Any sound with no clip simply plays nothing (`SoundLibrary`). To add or replace one, put CC0 clips in `Clips/<SoundId>/`, list them here, and run **Medieval Combat > Build Sound Library**.

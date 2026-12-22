@@ -71,6 +71,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<CombatHud>();
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
+            app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
             var marks = new SerializedObject(app.AddComponent<SandMarks>());
             marks.FindProperty("bloodMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Blood.mat",
                 $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
@@ -105,6 +106,7 @@ namespace MedievalCombat.EditorTools
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
             MainMenu menu = app.AddComponent<MainMenu>();
+            app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load(); // the crowd
 
             ColosseumBuilder.Build(new GameObject("Colosseum").transform);
 

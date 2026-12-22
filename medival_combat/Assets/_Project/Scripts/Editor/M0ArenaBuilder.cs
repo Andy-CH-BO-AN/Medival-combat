@@ -421,6 +421,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<CombatHud>();
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = effects;
+            app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
             app.AddComponent<PauseMenu>();
             app.AddComponent<MenuLoadout>().Weapons = WeaponsBuilder.LoadCatalog();
 
