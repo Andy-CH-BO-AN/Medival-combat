@@ -54,6 +54,6 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 
 ## Sounds with no clip yet
 
-- **HitStraw** (a blade striking a training dummy's straw): no CC0 clip that fits was found, so it is silent.
+- **HitStraw** (a blade striking a training dummy's straw): no CC0 clip that fits was found, so it plays the HitWood clips until it has its own.
 
 Any sound with no clip simply plays nothing (`SoundLibrary`). To add or replace one, put CC0 clips in `Clips/<SoundId>/`, list them here, and run **Medieval Combat > Build Sound Library**.
