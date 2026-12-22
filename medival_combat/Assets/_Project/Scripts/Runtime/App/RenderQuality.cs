@@ -1,0 +1,41 @@
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace MedievalCombat.App
+{
+    /// <summary>
+    /// The game's camera image settings: post-processing on (the PC render pipeline asset's volume
+    /// profile: ACES tonemapping, HDR colour grading, bloom, vignette and SSAO) and temporal
+    /// anti-aliasing, which the thin stripes of the stands need to stop shimmering.
+    ///
+    /// The scene builders save these settings on each scene's camera. They are also applied to the
+    /// main camera of every scene as it loads, so a scene saved before they existed gets them too.
+    /// </summary>
+    public static class RenderQuality
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Install()
+        {
+            // Unsubscribe first: with domain reload off, statics survive between play sessions.
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Apply(Camera.main);
+
+        /// <summary>Turns on post-processing and high-quality TAA for <paramref name="camera"/>.</summary>
+        public static void Apply(Camera camera)
+        {
+            if (camera == null)
+            {
+                return;
+            }
+
+            UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.TemporalAntiAliasing;
+            data.antialiasingQuality = AntialiasingQuality.High;
+        }
+    }
+}

@@ -4,6 +4,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -84,6 +85,45 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(colosseum.transform.childCount, Is.EqualTo(1));
             Assert.That(colosseum.Statues.Count, Is.EqualTo(4));
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_HasTheVisualBaseline()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+
+            // Post-processing and TAA on the camera that renders the duel.
+            Camera camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
+            Assert.That(cameraData.renderPostProcessing, Is.True);
+            Assert.That(cameraData.antialiasing, Is.EqualTo(AntialiasingMode.TemporalAntiAliasing));
+
+            // A low, warm sun and a haze that starts inside the colosseum.
+            Light sun = Object.FindObjectsByType<Light>().First(l => l.type == LightType.Directional);
+            Assert.That(sun.transform.eulerAngles.x, Is.InRange(25f, 30f), "sun elevation");
+            Assert.That(sun.shadows, Is.EqualTo(LightShadows.Soft));
+            Assert.That(RenderSettings.fog, Is.True);
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.Exponential));
+            Assert.That(Mathf.Exp(-RenderSettings.fogDensity * 80f), Is.InRange(0.75f, 0.95f), "some haze on the far stands");
+
+            // Shadows reach the far stands.
+            var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            Assert.That(pipeline.shadowDistance, Is.GreaterThanOrEqualTo(100f));
+
+            // A reflection probe over the sand, rendered once.
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            ReflectionProbe probe = colosseum.ReflectionProbe;
+            Assert.That(probe, Is.Not.Null);
+            Assert.That(probe.mode, Is.EqualTo(UnityEngine.Rendering.ReflectionProbeMode.Realtime));
+            Assert.That(probe.boxProjection, Is.True);
+            Assert.That(probe.bounds.Contains(new Vector3(0f, 1.7f, 0f)), Is.True);
         }
 
         [UnityTearDown]

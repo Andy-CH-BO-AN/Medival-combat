@@ -12,7 +12,8 @@ namespace MedievalCombat.Arena
     /// walkways, the top parapet, an outer facade of three storeys of Roman arches with
     /// half-columns and cornices, the main-gate portico, the Imperial box (pulvinar), marble
     /// statues on pedestals, braziers with fire, red banners, the velarium awning on its masts,
-    /// a paved apron and distant cypresses.
+    /// a paved apron and distant cypresses, and a reflection probe over the sand so metal and
+    /// marble reflect the stands instead of the default sky.
     ///
     /// Everything is built when the component is enabled (in the editor too) and never saved, so
     /// the scene holds only this component, its materials and the two statue meshes. One mesh
@@ -74,9 +75,11 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Transform> Statues => _statues;
         public IReadOnlyList<Light> BrazierLights => _lights;
         public Transform Generated => _generated;
+        public ReflectionProbe ReflectionProbe => _probe;
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
+        private ReflectionProbe _probe;
 
         public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary)
         {
@@ -129,6 +132,7 @@ namespace MedievalCombat.Arena
             var collision = new GameObject("Collision") { hideFlags = HideFlags.DontSave };
             collision.transform.SetParent(_generated, false);
             collision.AddComponent<MeshCollider>().sharedMesh = _collision.ToMesh("Colosseum_Collision");
+            BuildReflectionProbe();
 
             _parts = null;
             _collision = null;
@@ -138,6 +142,7 @@ namespace MedievalCombat.Arena
         {
             _statues.Clear();
             _lights.Clear();
+            _probe = null;
             if (_generated == null)
             {
                 Transform found = transform.Find(GeneratedName);
@@ -179,6 +184,30 @@ namespace MedievalCombat.Arena
             {
                 DestroyImmediate(o);
             }
+        }
+
+        /// <summary>
+        /// A box-projected reflection probe filling the arena at eye height. It is realtime but
+        /// rendered once, here, after the meshes exist: the colosseum never changes, and its
+        /// geometry is generated at load, so there is nothing to bake it from in the editor.
+        /// </summary>
+        private void BuildReflectionProbe()
+        {
+            const float probeHeight = 1.7f;
+            const float boxHeight = L.ParapetTopY + 5f;
+            var go = new GameObject("ReflectionProbe") { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(_generated, false);
+            go.transform.localPosition = new Vector3(0f, probeHeight, 0f);
+            _probe = go.AddComponent<ReflectionProbe>();
+            _probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            _probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            _probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            _probe.boxProjection = true;
+            _probe.size = new Vector3(2f * L.ArenaA, boxHeight, 2f * L.ArenaB);
+            _probe.center = new Vector3(0f, boxHeight * 0.5f - probeHeight, 0f);
+            _probe.resolution = 256;
+            _probe.hdr = true;
+            _probe.RenderProbe();
         }
 
         private Material MaterialFor(Part part)
