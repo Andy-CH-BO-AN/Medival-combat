@@ -40,6 +40,8 @@ scripts/build-macos.sh --smoke
   - 包廂兩側和主門外各有一對大理石雕像，雕像改自 SagaBurst 的羅馬角色模型（來源見 `Assets/_Project/Models/Statues/ATTRIBUTION.md`）。
   - 沙地、石材、布料和外圍草地用 Poly Haven 的 CC0 貼圖，天空是 Poly Haven 的 CC0 HDRI（來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md` 和 `Assets/_Project/Textures/Sky/ATTRIBUTION.md`）。
   - 還有火盆、紅色旗幟、紅白相間的遮陽篷（velarium）、外圍石板廣場和柏樹。
+  - 看台上坐著七、八千名觀眾（剪影貼片，一個網格），沙地上有飄浮的沙塵。
+  - 對決時，砍到肉會在沙地留下血跡，走動會留下腳印，舊的痕跡會被重複使用（`SandMarks` 元件，可在 App 物件上關掉血跡）。
   - 建築在場景載入時由 `Colosseum` 元件產生，不另存網格檔。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。你拿的武器和盾牌跟主選單選的一樣。
 - 戰鬥中按 Esc 會暫停，暫停畫面可以選繼續或回主選單。

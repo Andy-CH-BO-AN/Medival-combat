@@ -134,6 +134,7 @@ GameObject:
   - component: {fileID: 358178532}
   - component: {fileID: 358178531}
   - component: {fileID: 358178530}
+  - component: {fileID: 358178537}
   m_Layer: 0
   m_Name: App
   m_TagString: Untagged
@@ -141,6 +142,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &358178537
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 358178529}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b84c33508be649e9bf080b672b29e3f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.SandMarks
+  blood: 1
+  bloodMaterial: {fileID: 2100000, guid: 892afba022f94392aa7f8e50cd1759a0, type: 2}
+  maxBlood: 48
+  footprints: 1
+  footprintMaterial: {fileID: 2100000, guid: dbcc85cef0d5451eb123329002431037, type: 2}
+  maxFootprints: 96
+  stride: 0.75
 --- !u!114 &358178530
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -494,6 +514,8 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: a2fa6b97514d34a98adf57da1c4ada0c, type: 2}
   - part: 16
     material: {fileID: 2100000, guid: 9fc93d8e79607463dbd7ec60e78cdc23, type: 2}
+  - part: 17
+    material: {fileID: 2100000, guid: 469bb121f1734692a4031423298f28e6, type: 2}
   fireMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
   oratorStatue: {fileID: -2432090755550338912, guid: 208578af60d6e45b0bc5ee3124864b52, type: 3}
   legionaryStatue: {fileID: -2432090755550338912, guid: 8034d371134cb47789d1367eb9472acf, type: 3}
@@ -501,6 +523,10 @@ MonoBehaviour:
   treeSeed: 7
   treeCount: 70
   braziersLit: 1
+  crowd: 1
+  crowdFill: 0.62
+  crowdSeed: 17
+  dustMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
 --- !u!4 &916038457
 Transform:
   m_ObjectHideFlags: 0

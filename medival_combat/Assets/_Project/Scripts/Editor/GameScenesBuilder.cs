@@ -27,6 +27,8 @@ namespace MedievalCombat.EditorTools
         public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
         public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
+        private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
+        private const string MaterialsFolder = "Assets/_Project/Materials";
 
         public static readonly Vector3 DuelPlayerSpawn = new Vector3(0f, 0f, -9f);
         public static readonly Vector3 DuelOpponentSpawn = new Vector3(0f, 0f, 9f);
@@ -69,6 +71,12 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<CombatHud>();
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
+            var marks = new SerializedObject(app.AddComponent<SandMarks>());
+            marks.FindProperty("bloodMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Blood.mat",
+                $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
+            marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Footprint.mat",
+                $"{MarksTexturesFolder}/T_Footprint.png", new Color(0.78f, 0.66f, 0.5f), 0.05f, UnityEngine.Rendering.CullMode.Back);
+            marks.ApplyModifiedPropertiesWithoutUndo();
             app.AddComponent<PauseMenu>();
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();

@@ -18,6 +18,8 @@ namespace MedievalCombat.EditorTools
         private const string MaterialsFolder = "Assets/_Project/Materials/Colosseum";
         private const string StatuesFolder = "Assets/_Project/Models/Statues";
         private const string FireMaterialPath = "Assets/_Project/Materials/M_FX_Additive.mat";
+        private const string DustMaterialPath = "Assets/_Project/Materials/M_FX_Alpha.mat";
+        private const string CrowdTexturePath = "Assets/_Project/Textures/Colosseum/Crowd/T_Crowd_Atlas.png";
         private const string TexturesFolder = "Assets/_Project/Textures/Colosseum";
         private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
 
@@ -81,11 +83,13 @@ namespace MedievalCombat.EditorTools
                 Part(Colosseum.Part.Grass, Lit("M_Col_Grass", new Color(0.926f, 1.195f, 1.085f), 0.79f, texture: Grass)), // (0.40, 0.46, 0.27), 0.05
                 Part(Colosseum.Part.Foliage, Lit("M_Col_Cypress", new Color(0.17f, 0.27f, 0.15f), 0.05f)),
                 Part(Colosseum.Part.Bark, Lit("M_Col_Bark", new Color(0.33f, 0.25f, 0.18f), 0.05f)),
+                Part(Colosseum.Part.Crowd, Cutout($"{MaterialsFolder}/M_Col_Crowd.mat", CrowdTexturePath, Color.white, 0.12f, CullMode.Off)),
             };
 
             var colosseum = root.gameObject.AddComponent<Colosseum>();
             colosseum.Configure(parts, AssetDatabase.LoadAssetAtPath<Material>(FireMaterialPath),
-                StatueMesh("Statue_Orator"), StatueMesh("Statue_Legionary"));
+                StatueMesh("Statue_Orator"), StatueMesh("Statue_Legionary"),
+                AssetDatabase.LoadAssetAtPath<Material>(DustMaterialPath));
             AssetDatabase.SaveAssets();
             return colosseum;
         }
@@ -241,6 +245,44 @@ namespace MedievalCombat.EditorTools
             material.doubleSidedGI = cull == CullMode.Off;
             material.enableInstancing = true;
             ApplyTextures(material, texture);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// A URP Lit alpha-clip material at <paramref name="path"/> (made if missing) whose base map
+        /// is one texture, untiled: for cut-out sprites such as the crowd and the marks on the sand.
+        /// </summary>
+        internal static Material Cutout(string path, string texturePath, Color color, float smoothness, CullMode cull)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            Texture2D texture = LoadTexture(texturePath);
+            material.SetTexture("_BaseMap", texture);
+            material.SetTextureScale("_BaseMap", Vector2.one);
+            material.SetTexture("_MainTex", texture);
+            material.SetTextureScale("_MainTex", Vector2.one);
+            material.SetTexture("_BumpMap", null);
+            material.SetTexture("_MetallicGlossMap", null);
+            SetKeyword(material, "_NORMALMAP", false);
+            SetKeyword(material, "_METALLICSPECGLOSSMAP", false);
+            material.SetColor("_BaseColor", color);
+            material.SetColor("_Color", color);
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Cull", (float)cull);
+            material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", 0.5f);
+            SetKeyword(material, "_ALPHATEST_ON", true);
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.renderQueue = (int)RenderQueue.AlphaTest;
+            material.doubleSidedGI = cull == CullMode.Off;
+            material.enableInstancing = true;
             EditorUtility.SetDirty(material);
             return material;
         }
