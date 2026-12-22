@@ -10,7 +10,8 @@ namespace MedievalCombat.App
     /// anti-aliasing, which the thin stripes of the stands need to stop shimmering.
     ///
     /// The scene builders save these settings on each scene's camera. They are also applied to the
-    /// main camera of every scene as it loads, so a scene saved before they existed gets them too.
+    /// MainCamera-tagged cameras of every scene as it loads, so a scene saved before they existed
+    /// gets them too.
     /// </summary>
     public static class RenderQuality
     {
@@ -22,7 +23,19 @@ namespace MedievalCombat.App
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
-        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Apply(Camera.main);
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Camera camera in root.GetComponentsInChildren<Camera>(true))
+                {
+                    if (camera.CompareTag("MainCamera"))
+                    {
+                        Apply(camera);
+                    }
+                }
+            }
+        }
 
         /// <summary>Turns on post-processing and high-quality TAA for <paramref name="camera"/>.</summary>
         public static void Apply(Camera camera)

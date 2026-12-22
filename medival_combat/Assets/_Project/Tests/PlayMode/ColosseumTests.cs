@@ -97,6 +97,8 @@ namespace MedievalCombat.Tests
             Assert.Ignore("needs the editor to load the scene by path");
 #endif
             yield return null;
+            // RenderSettings (fog) are the active scene's.
+            SceneManager.SetActiveScene(SceneManager.GetSceneByPath(DuelPath));
 
             // Post-processing and TAA on the camera that renders the duel.
             Camera camera = Camera.main;
@@ -124,6 +126,9 @@ namespace MedievalCombat.Tests
             Assert.That(probe.mode, Is.EqualTo(UnityEngine.Rendering.ReflectionProbeMode.Realtime));
             Assert.That(probe.boxProjection, Is.True);
             Assert.That(probe.bounds.Contains(new Vector3(0f, 1.7f, 0f)), Is.True);
+            int arenaLayer = LayerMask.NameToLayer(Colosseum.ArenaLayerName);
+            Assert.That(arenaLayer, Is.GreaterThanOrEqualTo(0), "the Arena layer exists");
+            Assert.That(probe.cullingMask, Is.EqualTo(1 << arenaLayer), "the probe sees the colosseum, not the fighters");
         }
 
         [UnityTearDown]
