@@ -37,8 +37,12 @@ namespace MedievalCombat.App
             }
         }
 
-        /// <summary>Turns on post-processing and high-quality TAA for <paramref name="camera"/>.</summary>
-        public static void Apply(Camera camera)
+        /// <summary>
+        /// Turns on post-processing and high-quality anti-aliasing for <paramref name="camera"/>:
+        /// TAA, or SMAA when <paramref name="singleFrame"/> (a still rendered once, where TAA has no
+        /// earlier frames to resolve against).
+        /// </summary>
+        public static void Apply(Camera camera, bool singleFrame = false)
         {
             if (camera == null)
             {
@@ -47,7 +51,7 @@ namespace MedievalCombat.App
 
             UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
-            data.antialiasing = AntialiasingMode.TemporalAntiAliasing;
+            data.antialiasing = singleFrame ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : AntialiasingMode.TemporalAntiAliasing;
             data.antialiasingQuality = AntialiasingQuality.High;
         }
     }
