@@ -192,6 +192,7 @@ namespace MedievalCombat.Tests
                 (Colosseum.Part.Cloth, "M_Col_RedCloth", 0.2707f),
                 (Colosseum.Part.ClothLight, "M_Col_CreamCloth", 0.2707f),
                 (Colosseum.Part.Grass, "M_Col_Grass", 2.51f),
+                (Colosseum.Part.Marble, "M_Col_Marble", 1.5f),
             };
             foreach ((Colosseum.Part part, string name, float tile) in textured)
             {

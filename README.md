@@ -38,7 +38,7 @@ scripts/build-macos.sh --smoke
   - 30 × 20 公尺的橢圓沙地，外圍 2.6 公尺高的石牆，四個方位各有一道鐵柵門。
   - 三層石階看台，加上三層羅馬拱廊外牆、主門柱廊、皇帝包廂。
   - 包廂兩側和主門外各有一對大理石雕像，雕像改自 SagaBurst 的羅馬角色模型（來源見 `Assets/_Project/Models/Statues/ATTRIBUTION.md`）。
-  - 沙地、石材、布料和外圍草地用 Poly Haven 的 CC0 貼圖，天空是 Poly Haven 的 CC0 HDRI（來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md` 和 `Assets/_Project/Textures/Sky/ATTRIBUTION.md`）。
+  - 沙地、石材、包廂的大理石、布料和外圍草地用 Poly Haven 的 CC0 貼圖（雕像維持光滑無貼圖，金、青銅、鐵維持純色），天空是 Poly Haven 的 CC0 HDRI（來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md` 和 `Assets/_Project/Textures/Sky/ATTRIBUTION.md`）。
   - 還有火盆、紅色旗幟、紅白相間的遮陽篷（velarium）、外圍石板廣場和柏樹。
   - 看台上坐著七、八千名觀眾（剪影貼片，一個網格），沙地上有飄浮的沙塵。
   - 對決時，砍到肉會在沙地留下血跡，走動會留下腳印，舊的痕跡會被重複使用（`SandMarks` 元件，可在 App 物件上關掉血跡）。
