@@ -65,6 +65,38 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
+        public void Arch_PanelAndHeadShareUvsAtTheSpringLine()
+        {
+            var builder = new MeshBuilder();
+            builder.Arch(new Vector3(3f, 0.7f, 5f), Vector3.right, Vector3.forward, 2f, 3f, 8);
+            Mesh mesh = builder.ToMesh("Test");
+            try
+            {
+                Vector3[] vertices = mesh.vertices;
+                var uvs = new System.Collections.Generic.List<Vector2>();
+                mesh.GetUVs(0, uvs);
+                int shared = 0;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    for (int j = i + 1; j < vertices.Length; j++)
+                    {
+                        if (Vector3.Distance(vertices[i], vertices[j]) < 1e-4f)
+                        {
+                            shared++;
+                            Assert.That(Vector2.Distance(uvs[i], uvs[j]), Is.LessThan(1e-3f), $"no seam at {vertices[i]}");
+                        }
+                    }
+                }
+
+                Assert.That(shared, Is.GreaterThan(2), "the panel's top corners meet the head's fan");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
         public void Cylinder_UvsRunRoundTheCircumferenceAndUpTheSide()
         {
             const float radius = 0.5f, height = 3f;
