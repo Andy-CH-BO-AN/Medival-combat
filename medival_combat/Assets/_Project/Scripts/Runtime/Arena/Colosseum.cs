@@ -134,7 +134,7 @@ namespace MedievalCombat.Arena
 
             var collision = new GameObject("Collision") { hideFlags = HideFlags.DontSave };
             collision.transform.SetParent(_generated, false);
-            collision.AddComponent<MeshCollider>().sharedMesh = _collision.ToMesh("Colosseum_Collision");
+            collision.AddComponent<MeshCollider>().sharedMesh = _collision.ToMesh("Colosseum_Collision", tangents: false);
 
             int arenaLayer = LayerMask.NameToLayer(ArenaLayerName);
             if (arenaLayer >= 0)
@@ -272,13 +272,15 @@ namespace MedievalCombat.Arena
 
             facing.Normalize();
             float v = new Vector2(d1 - d0, y1 - y0).magnitude;
+            float u = 0f; // metres along the d0 edge, summed so neighbouring sectors meet exactly
             for (int i = 0; i < count; i++)
             {
                 float t0 = Mathf.Lerp(from, to, i / (float)count), t1 = Mathf.Lerp(from, to, (i + 1) / (float)count);
                 Vector3 a = L.Point(t0, d0, y0), b = L.Point(t1, d0, y0), c = L.Point(t1, d1, y1), d = L.Point(t0, d1, y1);
                 Vector3 n0 = L.Normal(t0) * facing.x + Vector3.up * facing.y;
                 Vector3 n1 = L.Normal(t1) * facing.x + Vector3.up * facing.y;
-                float u0 = i * Vector3.Distance(a, b), u1 = u0 + Vector3.Distance(a, b);
+                float u0 = u, u1 = u + Vector3.Distance(a, b);
+                u = u1;
                 builder.Quad(a, b, c, d, n0, n1, n1, n0, (n0 + n1) * 0.5f, new Vector2(u0, 0f), new Vector2(u1, v));
                 if (twoSided)
                 {
