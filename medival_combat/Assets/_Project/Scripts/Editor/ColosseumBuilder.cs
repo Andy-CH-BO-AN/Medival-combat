@@ -47,7 +47,10 @@ namespace MedievalCombat.EditorTools
             EnsureFolder(MaterialsFolder);
             // Textured parts: the colour tints the texture and the smoothness scales its smoothness
             // map. Both were set so each part's average colour and smoothness stay what they were
-            // as flat colours (noted after each line), keeping the two-tone stands.
+            // as flat colours (noted after each line), keeping the two-tone stands. Tints above 1
+            // make up for textures darker than the old colour. The sand is the exception on
+            // smoothness: its map averages about 0.02, so even at full scale it is matte, which
+            // suits raked sand better than the old 0.15.
             var parts = new[]
             {
                 Part(Colosseum.Part.Sand, Lit("M_Col_Sand", new Color(1.236f, 1.217f, 1.138f), 1f, texture: Sand)), // was M_Sand (0.72, 0.62, 0.45)
@@ -127,12 +130,17 @@ namespace MedievalCombat.EditorTools
             SetKeyword(material, "_METALLICSPECGLOSSMAP", metallic != null);
         }
 
+        /// <summary>
+        /// Loads a texture or stops the build: the part's tint and smoothness are tuned for the
+        /// texture, so without it the part would come out washed out and glossy, not flat.
+        /// (A missing file usually means Git LFS objects were not pulled.)
+        /// </summary>
         private static Texture2D LoadTexture(string path)
         {
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (texture == null)
             {
-                Debug.LogWarning($"[ColosseumBuilder] no texture at {path}; the part stays a flat colour");
+                throw new System.InvalidOperationException($"[ColosseumBuilder] missing texture {path} (run git lfs pull)");
             }
 
             return texture;

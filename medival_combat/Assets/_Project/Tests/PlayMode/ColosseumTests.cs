@@ -150,8 +150,12 @@ namespace MedievalCombat.Tests
                 (Colosseum.Part.Sand, "M_Col_Sand", 1.8f),
                 (Colosseum.Part.Tread, "M_Col_Tread", 1.23f),
                 (Colosseum.Part.Riser, "M_Col_Riser", 1.23f),
+                (Colosseum.Part.Walkway, "M_Col_Walkway", 1.23f),
                 (Colosseum.Part.Facade, "M_Col_Facade", 1.23f),
+                (Colosseum.Part.Trim, "M_Col_Trim", 1.23f),
+                (Colosseum.Part.Paving, "M_Col_Paving", 1.23f),
                 (Colosseum.Part.Cloth, "M_Col_RedCloth", 0.2707f),
+                (Colosseum.Part.ClothLight, "M_Col_CreamCloth", 0.2707f),
                 (Colosseum.Part.Grass, "M_Col_Grass", 2.51f),
             };
             foreach ((Colosseum.Part part, string name, float tile) in textured)
