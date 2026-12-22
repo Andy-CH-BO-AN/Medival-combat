@@ -30,12 +30,14 @@ namespace MedievalCombat.Feedback
         private const float GroundRay = 1.5f;
         /// <summary>Hits at or above this damage make the crowd roar.</summary>
         private const float BigHitDamage = 40f;
+        /// <summary>A fighter moved further than this in one frame was placed (spawn, respawn), not walking.</summary>
+        private const float TeleportDistance = 3f;
 
-        private enum Kind { Impact, Block, Whoosh, Cry, Step, Stinger }
+        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result }
 
         private static readonly Dictionary<Kind, int> MaxVoices = new Dictionary<Kind, int>
         {
-            { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Stinger, 2 },
+            { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 },
         };
 
         private sealed class Voice
@@ -138,9 +140,15 @@ namespace MedievalCombat.Feedback
 
         private bool Play(SoundId id, Vector3 position, float volumeScale)
         {
-            if (library == null || !library.TryPick(id, out AudioClip clip, out float volume, out float spread))
+            if (library == null)
             {
                 return false;
+            }
+
+            if (!library.TryPick(id, out AudioClip clip, out float volume, out float spread)
+                && !(id == SoundId.HitStraw && library.TryPick(SoundId.HitWood, out clip, out volume, out spread)))
+            {
+                return false; // straw falls back to wood until it has a clip of its own
             }
 
             Kind kind = KindOf(id);
@@ -152,7 +160,7 @@ namespace MedievalCombat.Feedback
 
             AudioSource source = voice.Source;
             voice.Kind = kind;
-            bool positional = kind != Kind.Stinger;
+            bool positional = kind != Kind.Cheer && kind != Kind.Result;
             source.transform.position = position;
             source.spatialBlend = positional ? 1f : 0f;
             source.clip = clip;
@@ -171,7 +179,9 @@ namespace MedievalCombat.Feedback
             bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.ShaftHit;
             SoundId id = blunt ? SoundId.Thud : ImpactFor(surface);
             Play(id, hit.Point);
-            if (surface == SurfaceKind.Flesh && (hit.Lethal || hit.Damage >= BigHitDamage) && _crowd != null)
+            // Health has taken the blow before this event, so a kill reads as dead here.
+            bool killed = zone != null && zone.Owner != null && zone.Owner.IsDead;
+            if (surface == SurfaceKind.Flesh && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
             {
                 Play(SoundId.CrowdCheer, transform.position, 0.8f);
             }
@@ -215,6 +225,7 @@ namespace MedievalCombat.Feedback
                 case SurfaceKind.Metal: return SoundId.HitMetal;
                 case SurfaceKind.Wood: return SoundId.HitWood;
                 case SurfaceKind.Straw: return SoundId.HitStraw;
+                case SurfaceKind.Dirt: return SoundId.Thud; // the sand
                 default: return SoundId.HitStone;
             }
         }
@@ -236,9 +247,10 @@ namespace MedievalCombat.Feedback
                     return Kind.Step;
                 case SoundId.Victory:
                 case SoundId.Defeat:
+                    return Kind.Result;
                 case SoundId.CrowdCheer:
                 case SoundId.CrowdLoop:
-                    return Kind.Stinger;
+                    return Kind.Cheer;
                 default:
                     return Kind.Impact;
             }
@@ -282,7 +294,8 @@ namespace MedievalCombat.Feedback
             }
 
             bool inColosseum = FindAnyObjectByType<Colosseum>() != null;
-            if (inColosseum && (_crowd == null || !_crowd.isPlaying))
+            // While paused the crowd is only paused with the listener; don't restart it.
+            if (inColosseum && !GamePause.IsPaused && (_crowd == null || !_crowd.isPlaying))
             {
                 StartCrowd();
             }
@@ -304,7 +317,7 @@ namespace MedievalCombat.Feedback
             {
                 fighter.Damaged = (health, hit) =>
                 {
-                    if (!hit.Lethal)
+                    if (!health.IsDead) // a killing blow cries out once, as a death
                     {
                         Play(SoundId.Pain, health.transform.position + Vector3.up * 1.5f);
                     }
@@ -374,6 +387,11 @@ namespace MedievalCombat.Feedback
                 }
 
                 pair.Value.LastStep = position;
+                if (moved.magnitude > TeleportDistance)
+                {
+                    continue; // placed, not walking
+                }
+
                 if (Ground(position, out SurfaceKind surface))
                 {
                     Play(surface == SurfaceKind.Dirt ? SoundId.StepSand : SoundId.StepStone, position);

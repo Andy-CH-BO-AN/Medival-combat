@@ -89,7 +89,8 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Footsteps_FollowTheGroundUnderfoot()
         {
-            _audio.Library = Library(SoundId.StepSand, SoundId.StepStone);
+            // Short steps, so earlier steps have finished before the next ones need a voice.
+            _audio.Library = Library(0.05f, SoundId.StepSand, SoundId.StepStone);
             MeleeCombatant walker = Fighter("Walker", new Vector3(0f, 0f, -6f), 0f);
             yield return null;
             yield return null;
@@ -102,8 +103,10 @@ namespace MedievalCombat.Tests
             Assert.That(_played.FindAll(id => id == SoundId.StepSand).Count, Is.GreaterThanOrEqualTo(3), "a step every 0.75 m on sand");
             Assert.That(_played, Has.No.Member(SoundId.StepStone));
 
+            int before = _played.Count;
             walker.transform.position = new Vector3(20f, 0f, -6f);
             yield return null;
+            Assert.That(_played.Count, Is.EqualTo(before), "being placed 20 m away is not a step");
             _played.Clear();
             for (int i = 0; i < 10; i++)
             {
@@ -137,14 +140,17 @@ namespace MedievalCombat.Tests
         }
 
         /// <summary>A library with a one-second silent clip for each of <paramref name="ids"/>.</summary>
-        private SoundLibrary Library(params SoundId[] ids)
+        private SoundLibrary Library(params SoundId[] ids) => Library(1f, ids);
+
+        /// <summary>A library with a silent clip of <paramref name="seconds"/> for each of <paramref name="ids"/>.</summary>
+        private SoundLibrary Library(float seconds, params SoundId[] ids)
         {
             var library = ScriptableObject.CreateInstance<SoundLibrary>();
             _spawned.Add(library);
             var entries = new SoundLibrary.Entry[ids.Length];
             for (int i = 0; i < ids.Length; i++)
             {
-                AudioClip clip = AudioClip.Create(ids[i].ToString(), 44100, 1, 44100, false);
+                AudioClip clip = AudioClip.Create(ids[i].ToString(), Mathf.Max(1, Mathf.RoundToInt(44100 * seconds)), 1, 44100, false);
                 _spawned.Add(clip);
                 entries[i] = new SoundLibrary.Entry { id = ids[i], clips = new[] { clip }, volume = 0.5f, pitchSpread = 0f };
             }
