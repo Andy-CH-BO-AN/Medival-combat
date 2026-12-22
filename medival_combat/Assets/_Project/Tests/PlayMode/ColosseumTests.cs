@@ -127,9 +127,18 @@ namespace MedievalCombat.Tests
             var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             Assert.That(pipeline.shadowDistance, Is.GreaterThanOrEqualTo(100f));
 
-            // Rendered at 75 % and upscaled with STP (temporal, so it also anti-aliases).
+            // Rendered at 75 % and upscaled with STP (temporal, so it also anti-aliases). In URP for
+            // Unity 6.3+ the upscaler is the scaling mode plus the first entry of the priority list;
+            // the older upscalingFilter field is obsolete and no longer read, so the serialized
+            // fields are checked directly.
             Assert.That(pipeline.renderScale, Is.EqualTo(0.75f).Within(0.001f));
-            Assert.That(pipeline.upscalingFilter, Is.EqualTo(UpscalingFilterSelection.STP));
+#if UNITY_EDITOR
+            var settings = new UnityEditor.SerializedObject(pipeline);
+            Assert.That(settings.FindProperty("m_ScalingMode").intValue, Is.EqualTo(1), "scaling mode: Upscaling");
+            UnityEditor.SerializedProperty priority = settings.FindProperty("m_UpscalerPriority");
+            Assert.That(priority.arraySize, Is.GreaterThan(0));
+            Assert.That(priority.GetArrayElementAtIndex(0).FindPropertyRelative("upscalerId").stringValue, Is.EqualTo("unity.stp"));
+#endif
 
             // A reflection probe over the sand, rendered once.
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
