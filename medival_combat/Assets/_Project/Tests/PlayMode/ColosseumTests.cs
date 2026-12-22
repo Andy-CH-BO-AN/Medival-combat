@@ -127,6 +127,10 @@ namespace MedievalCombat.Tests
             var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             Assert.That(pipeline.shadowDistance, Is.GreaterThanOrEqualTo(100f));
 
+            // Rendered at 75 % and upscaled with STP (temporal, so it also anti-aliases).
+            Assert.That(pipeline.renderScale, Is.EqualTo(0.75f).Within(0.001f));
+            Assert.That(pipeline.upscalingFilter, Is.EqualTo(UpscalingFilterSelection.STP));
+
             // A reflection probe over the sand, rendered once.
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
             ReflectionProbe probe = colosseum.ReflectionProbe;
