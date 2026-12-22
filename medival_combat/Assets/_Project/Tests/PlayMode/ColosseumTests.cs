@@ -61,8 +61,19 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(colosseum.BrazierLights.Count, Is.EqualTo(6));
-            Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Length, Is.EqualTo(10), "eight braziers and two gate bowls");
+            Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Count(p => p.name == "Fire"), Is.EqualTo(10), "eight braziers and two gate bowls");
             Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
+
+            // A seated crowd in one mesh, and dust over the sand.
+            Transform crowd = colosseum.Generated.Find("Crowd");
+            Assert.That(crowd, Is.Not.Null, "the crowd");
+            int spectators = crowd.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4;
+            Assert.That(spectators, Is.InRange(3000, 15000), "thousands of spectators");
+            Assert.That(crowd.GetComponent<MeshRenderer>().sharedMaterial.name, Is.EqualTo("M_Col_Crowd"));
+            Assert.That(crowd.GetComponent<MeshRenderer>().bounds.min.y, Is.GreaterThan(ColosseumLayout.PodiumHeight), "on the stands, not the sand");
+            ParticleSystem dust = colosseum.GetComponentsInChildren<ParticleSystem>().FirstOrDefault(p => p.name == "Dust");
+            Assert.That(dust, Is.Not.Null, "dust over the sand");
+            Assert.That(dust.isPlaying, Is.True);
 
             // Sand underfoot, a wall all round.
             Assert.That(Physics.Raycast(new Vector3(3f, 5f, 2f), Vector3.down, out RaycastHit floor, 10f), Is.True);
