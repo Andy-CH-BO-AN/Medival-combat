@@ -6,6 +6,7 @@ using MedievalCombat.Arena;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
@@ -21,8 +22,9 @@ namespace MedievalCombat.EditorTools
     /// Duel_Colosseum on its own, re-renders the arena's reflection probe and waits for it,
     /// captures, and reopens the scenes you had. Play mode is refused, because the fighters move
     /// away from the views. To make two captures of the same commit match, the views come from the
-    /// spawn points, each still is one render with SMAA (TAA needs earlier frames), the brazier
-    /// flames are held at their steady brightness, and the PC quality level is used.
+    /// spawn points, each still is one render with SMAA at full resolution (TAA and the game's STP
+    /// upscaling need earlier frames, so they are off while capturing), the brazier flames are held
+    /// at their steady brightness, and the PC quality level is used.
     ///
     /// Batch mode: -batchmode -quit -executeMethod MedievalCombat.EditorTools.ComparisonShots.CaptureAll
     /// (without -nographics). It captures straight after opening the scene, so metal and marble may
@@ -198,12 +200,18 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// While alive: the brazier flames held at their steady brightness (FireFlicker restores it
-        /// when disabled) and the PC quality level in use. Dispose puts both back.
+        /// when disabled), the PC quality level in use, and its pipeline asset rendering at full
+        /// scale with no upscaler. The game upscales a 75 % render with STP, which is temporal: URP
+        /// then forces TAA on every camera, so a single-frame still would be an STP resolve of one
+        /// frame mixed with the previous view's history. Dispose puts all of it back.
         /// </summary>
         private sealed class Steady : IDisposable
         {
             private readonly List<FireFlicker> _flames = new List<FireFlicker>();
             private readonly int _quality;
+            private RenderPipelineAsset _pipeline;
+            private int _scalingMode;
+            private float _renderScale;
             private bool _disposed;
 
             public Steady()
@@ -217,6 +225,14 @@ namespace MedievalCombat.EditorTools
                 else
                 {
                     Debug.LogWarning($"[ComparisonShots] no '{QualityLevel}' quality level; using the current one");
+                }
+
+                // Full resolution, no upscaler (URP's m_ScalingMode 0 = None), so the camera's SMAA is used.
+                // Set through the serialized asset: this assembly does not reference URP.
+                _pipeline = GraphicsSettings.currentRenderPipeline;
+                if (_pipeline != null)
+                {
+                    (_scalingMode, _renderScale) = SetScaling(_pipeline, 0, 1f);
                 }
 
                 foreach (FireFlicker flame in Object.FindObjectsByType<FireFlicker>(FindObjectsSortMode.None))
@@ -245,7 +261,31 @@ namespace MedievalCombat.EditorTools
                     }
                 }
 
+                if (_pipeline != null)
+                {
+                    SetScaling(_pipeline, _scalingMode, _renderScale);
+                }
+
                 QualitySettings.SetQualityLevel(_quality, true);
+            }
+
+            /// <summary>Sets the URP asset's scaling mode and render scale, and returns the old ones.</summary>
+            private static (int mode, float scale) SetScaling(RenderPipelineAsset asset, int mode, float scale)
+            {
+                var serialized = new SerializedObject(asset);
+                SerializedProperty modeProperty = serialized.FindProperty("m_ScalingMode");
+                SerializedProperty scaleProperty = serialized.FindProperty("m_RenderScale");
+                if (modeProperty == null || scaleProperty == null)
+                {
+                    Debug.LogWarning("[ComparisonShots] the pipeline asset is not URP's; stills may be upscaled");
+                    return (mode, scale);
+                }
+
+                (int mode, float scale) previous = (modeProperty.intValue, scaleProperty.floatValue);
+                modeProperty.intValue = mode;
+                scaleProperty.floatValue = scale;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                return previous;
             }
         }
 
