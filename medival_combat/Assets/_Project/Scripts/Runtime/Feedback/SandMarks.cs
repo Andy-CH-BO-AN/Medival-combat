@@ -111,7 +111,7 @@ namespace MedievalCombat.Feedback
             if (Time.time >= _nextRefresh)
             {
                 _nextRefresh = Time.time + RefreshSeconds;
-                foreach (MeleeCombatant fighter in FindObjectsByType<MeleeCombatant>(FindObjectsSortMode.None))
+                foreach (MeleeCombatant fighter in FindObjectsByType<MeleeCombatant>())
                 {
                     if (!_walkers.ContainsKey(fighter))
                     {
@@ -141,10 +141,15 @@ namespace MedievalCombat.Feedback
                 pair.Value.LastStep = position;
                 bool left = pair.Value.LeftNext;
                 pair.Value.LeftNext = !left;
-                Vector3 side = Vector3.Cross(Vector3.up, heading) * (left ? -FootSpacing : FootSpacing);
+                // Toes point where the fighter faces, so backing off or side-stepping leaves prints
+                // that still point at the opponent, and left and right are the fighter's own.
+                Vector3 facing = pair.Key.transform.forward;
+                facing.y = 0f;
+                facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : heading;
+                Vector3 side = Vector3.Cross(Vector3.up, facing) * (left ? -FootSpacing : FootSpacing);
                 if (OnSand(position + side, out Vector3 ground))
                 {
-                    PlaceFootprint(ground, heading, left);
+                    PlaceFootprint(ground, facing, left);
                 }
             }
 

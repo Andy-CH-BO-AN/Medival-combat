@@ -102,7 +102,7 @@ namespace MedievalCombat.Tests
             Assert.That(prints.Count(p => p.position.x < 0f), Is.EqualTo(2), "left and right feet alternate");
             foreach (Transform print in prints)
             {
-                Assert.That(Vector3.Dot(print.forward, Vector3.forward), Is.GreaterThan(0.99f), "pointing the way walked");
+                Assert.That(Vector3.Dot(print.forward, Vector3.forward), Is.GreaterThan(0.99f), "pointing the way the walker faces");
                 Assert.That(print.position.y, Is.InRange(0.001f, 0.02f));
             }
 

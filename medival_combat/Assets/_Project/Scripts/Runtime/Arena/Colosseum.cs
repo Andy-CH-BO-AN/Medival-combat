@@ -220,7 +220,7 @@ namespace MedievalCombat.Arena
         private void BuildReflectionProbe(int arenaLayer)
         {
             const float probeHeight = 1.7f;
-            const float boxHeight = L.ParapetTopY + 5f;
+            float boxHeight = L.ParapetTopY + 5f; // ParapetTopY is computed, not a constant
             const float beyondWall = 3f;
             var go = new GameObject("ReflectionProbe") { hideFlags = HideFlags.DontSave };
             go.transform.SetParent(_generated, false);
@@ -790,11 +790,13 @@ namespace MedievalCombat.Arena
         private const float SeatSpacing = 0.62f;
         /// <summary>Top of the Imperial box's pediment (see <see cref="BuildPulvinar"/>), plus a seated figure.</summary>
         private const float ImperialBoxRoofY = 8.85f + 2.2f + 1f;
+        /// <summary>Half the Imperial box's width with its trim (see <see cref="BuildPulvinar"/>).</summary>
+        private const float ImperialBoxHalfWidth = 5.6f;
 
         /// <summary>
         /// One cut-out figure per seat on a share of the seats, standing on each tread and facing the
-        /// sand. All of them are one mesh (one draw call); aisles and the rows walled off by the
-        /// Imperial box stay empty.
+        /// sand. All of them are one mesh (one draw call); aisles and the seats the Imperial box
+        /// stands on stay empty.
         /// Seeded, so the crowd is the same on every load.
         /// </summary>
         private void BuildCrowd()
@@ -819,8 +821,10 @@ namespace MedievalCombat.Arena
                     for (int seat = 0; seat < seats; seat++)
                     {
                         float theta = thetas[seat];
-                        // Rows level with the Imperial box (up to its roof) are walled off behind it.
-                        bool behindBox = y < ImperialBoxRoofY && NearAny(theta, 90f, 14f);
+                        // Seats inside the Imperial box's footprint, up to its roof, are taken by the box.
+                        Vector3 seatPoint = L.Point(theta, seatD);
+                        bool behindBox = y < ImperialBoxRoofY && seatPoint.z > 0f
+                            && Mathf.Abs(seatPoint.x) < ImperialBoxHalfWidth + SpectatorWidth;
                         if (random.NextDouble() > crowdFill || behindBox || NearAisle(theta, seatD))
                         {
                             continue;
@@ -849,8 +853,10 @@ namespace MedievalCombat.Arena
             float u0 = (look % CrowdAtlasColumns) / (float)CrowdAtlasColumns;
             float v0 = (look / CrowdAtlasColumns) / (float)CrowdAtlasRows;
             // Atlas row 0 is the top of the image, so flip V.
-            var uvMin = new Vector2(u0, 1f - v0 - 1f / CrowdAtlasRows);
-            var uvMax = new Vector2(u0 + 1f / CrowdAtlasColumns, 1f - v0);
+            // Inset by half a texel of the 512 x 256 atlas so filtering never reads the next cell.
+            var inset = new Vector2(0.5f / 512f, 0.5f / 256f);
+            var uvMin = new Vector2(u0, 1f - v0 - 1f / CrowdAtlasRows) + inset;
+            var uvMax = new Vector2(u0 + 1f / CrowdAtlasColumns, 1f - v0) - inset;
             people.Quad(foot - right, foot + right, foot + right + up, foot - right + up,
                 facing, facing, facing, facing, facing, uvMin, uvMax);
         }
@@ -870,7 +876,7 @@ namespace MedievalCombat.Arena
             return arc < 0.9f;
         }
 
-        /// <summary>Fine dust drifting in the low sun over the sand (soft particles, world space).</summary>
+        /// <summary>Fine dust drifting in the low sun over the sand (alpha particles, world space).</summary>
         private void BuildDust()
         {
             if (dustMaterial == null)
