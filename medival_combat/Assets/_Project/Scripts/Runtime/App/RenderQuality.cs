@@ -22,15 +22,25 @@ namespace MedievalCombat.App
             // Unsubscribe first: with domain reload off, statics survive between play sessions.
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        }
+
+        private static void OnActiveSceneChanged(Scene previous, Scene next) => UpdateSkyLighting();
+
+        /// <summary>Recomputes the ambient light and default reflection from the active scene's skybox.</summary>
+        private static void UpdateSkyLighting()
+        {
+            if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox && RenderSettings.skybox != null)
+            {
+                DynamicGI.UpdateEnvironment();
+            }
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             // RenderSettings are the active scene's; recomputing them is harmless when it is another.
-            if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox && RenderSettings.skybox != null)
-            {
-                DynamicGI.UpdateEnvironment();
-            }
+            UpdateSkyLighting();
 
             foreach (GameObject root in scene.GetRootGameObjects())
             {

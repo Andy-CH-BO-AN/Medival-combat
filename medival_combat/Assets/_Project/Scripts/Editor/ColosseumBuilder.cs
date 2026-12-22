@@ -110,6 +110,7 @@ namespace MedievalCombat.EditorTools
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogColor = new Color(0.66f, 0.682f, 0.699f);
             RenderSettings.fogDensity = 0.0022f;
+            DynamicGI.UpdateEnvironment();
         }
 
         /// <summary>
@@ -181,6 +182,11 @@ namespace MedievalCombat.EditorTools
 
             string path = $"{MaterialsFolder}/M_Col_Sky.mat";
             Shader panoramic = Shader.Find("Skybox/Panoramic");
+            if (panoramic == null)
+            {
+                throw new System.InvalidOperationException("[ColosseumBuilder] no Skybox/Panoramic shader");
+            }
+
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {

@@ -121,6 +121,7 @@ namespace MedievalCombat.Tests
             Assert.That(sky.shader.name, Is.EqualTo("Skybox/Panoramic"));
             Assert.That(sky.GetTexture("_MainTex"), Is.Not.Null, "the HDRI");
             Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Skybox));
+            Assert.That(RenderSettings.ambientIntensity, Is.EqualTo(0.7f).Within(0.01f));
 
             // Shadows reach the far stands.
             var pipeline = (UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
