@@ -137,6 +137,7 @@ namespace MedievalCombat.EditorTools
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 600f;
             camera.gameObject.AddComponent<CinemachineBrain>();
+            RenderQuality.Apply(camera);
             return camera;
         }
 

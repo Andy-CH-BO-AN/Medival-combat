@@ -459,6 +459,7 @@ namespace MedievalCombat.EditorTools
             mainCamera.nearClipPlane = 0.05f;
             mainCamera.farClipPlane = 500f;
             mainCamera.gameObject.AddComponent<CinemachineBrain>();
+            RenderQuality.Apply(mainCamera);
         }
 
         private static void BuildFirstPersonCamera(Transform anchor, Camera mainCamera)
