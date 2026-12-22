@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MedievalCombat.Arena
 {
-    /// <summary>Makes a point light flicker like an open flame (smooth noise on intensity and range).</summary>
+    /// <summary>Makes a point light flicker like an open flame (smooth noise on its intensity).</summary>
     [ExecuteAlways]
     [RequireComponent(typeof(Light))]
     public sealed class FireFlicker : MonoBehaviour
@@ -19,6 +19,16 @@ namespace MedievalCombat.Arena
             _light = GetComponent<Light>();
             _baseIntensity = _light.intensity;
             _seed = Random.value * 100f;
+        }
+
+        // Back to the steady intensity, so the next OnEnable reads the real base and a disabled
+        // flame (as during a comparison shot) shows it.
+        private void OnDisable()
+        {
+            if (_light != null)
+            {
+                _light.intensity = _baseIntensity;
+            }
         }
 
         private void Update()
