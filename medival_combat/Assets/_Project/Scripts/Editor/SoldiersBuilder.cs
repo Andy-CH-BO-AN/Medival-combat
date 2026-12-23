@@ -366,7 +366,9 @@ namespace MedievalCombat.EditorTools
             }
 
             material.SetFloat("_Smoothness", 1f); // scales the map's alpha
-            material.SetFloat("_Cull", (float)CullMode.Off); // the source material is double-sided
+            // Fronts only: in a pose the inside of armour and cloth comes through the outside, and drawn from
+            // behind it is lit the wrong way round, a white patch. add_backs.py gave single sheets a back.
+            material.SetFloat("_Cull", (float)CullMode.Back);
             EditorUtility.SetDirty(material);
             return material;
         }

@@ -78,6 +78,19 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Drawn from both sides, the inside of armour that comes through in a pose shows as white patches.</summary>
+        [Test]
+        public void SoldierMaterials_DrawFrontsOnly()
+        {
+            foreach (GameObject prefab in Soldiers)
+            {
+                foreach (Material m in prefab.GetComponentsInChildren<SkinnedMeshRenderer>().SelectMany(r => r.sharedMaterials))
+                {
+                    Assert.That(m.GetFloat("_Cull"), Is.EqualTo((float)UnityEngine.Rendering.CullMode.Back), $"{prefab.name}: {m.name}");
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator Duelist_WearsSoldier_KeepsHitZones_HidesPrimitives()
         {
@@ -89,6 +102,8 @@ namespace MedievalCombat.Tests
             Assert.That(body, Is.Not.Null);
             Assert.That(body.Model, Is.Not.Null);
             Assert.That(npc.GetComponentsInChildren<SkinnedMeshRenderer>().Length, Is.GreaterThan(0));
+            Assert.That(npc.GetComponentsInChildren<SkinnedMeshRenderer>().All(r => r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.TwoSided),
+                Is.True, "fronts alone let light through the shadow");
             Assert.That(npc.GetComponentsInChildren<HitZone>().Length, Is.EqualTo(11), "the mannequin's bones are still the hit zones");
             Assert.That(npc.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Look").All(r => !r.enabled), Is.True,
                 "primitive looks hidden");

@@ -49,8 +49,19 @@ namespace MedievalCombat.Tests
             SkinnedMeshRenderer[] skins = body.Model.GetComponentsInChildren<SkinnedMeshRenderer>();
             SkinnedMeshRenderer seen = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.Off);
             SkinnedMeshRenderer shadow = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
-            Assert.That(seen.sharedMesh.triangles.Length, Is.LessThan(shadow.sharedMesh.triangles.Length), "the head is left out");
-            Assert.That(seen.sharedMesh.triangles.Length, Is.GreaterThan(shadow.sharedMesh.triangles.Length / 2), "only the head");
+            Assert.That(shadow.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Off), "fronts alone let light through the shadow");
+            Assert.That(seen.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Back));
+            int[] drawn = seen.sharedMesh.triangles;
+            int outside = drawn.Length / 2; // each face, then its inside: the wearer looks into the open neck
+            Assert.That(outside, Is.LessThan(shadow.sharedMesh.triangles.Length), "the head is left out");
+            Assert.That(outside, Is.GreaterThan(shadow.sharedMesh.triangles.Length / 2), "only the head");
+            Vector3[] at = seen.sharedMesh.vertices, normals = seen.sharedMesh.normals;
+            for (int i = 0; i < outside; i += 3)
+            {
+                Assert.That(new[] { at[drawn[outside + i]], at[drawn[outside + i + 2]], at[drawn[outside + i + 1]] },
+                    Is.EqualTo(new[] { at[drawn[i]], at[drawn[i + 1]], at[drawn[i + 2]] }), "the same face the other way round");
+                Assert.That(normals[drawn[outside + i]], Is.EqualTo(-normals[drawn[i]]), "lit from its own side");
+            }
         }
 
         [UnityTest]

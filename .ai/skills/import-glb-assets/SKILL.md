@@ -71,6 +71,11 @@ fails half way, the old file stays and the test measures the old model.
   in the sheet, open and bent. The thumb must start inside the palm near the wrist, or it looks cut off.
 - **Sleeves that are loose pieces under a cloak** stick out when the arm moves: `--tuck-sleeves`.
 - **Props or parts by others in the mesh:** `--drop NAME`.
+- **Pale patches on armour or cloth that are not in the texture:** the inner skin of the shell comes
+  through the outer one in a pose, and drawn from both sides its back is lit the wrong way round.
+  Soldiers are therefore drawn from the front only, and a single sheet would then be a hole. Run
+  `scripts/add_backs.py -- NAME.fbx` on every new character; with a cloak of loose strips that still
+  tears open in motion, add `--all`. Check it in poses, not only at rest.
 
 ### Animation clips
 

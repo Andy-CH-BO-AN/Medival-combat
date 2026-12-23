@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace MedievalCombat.Combat
 {
@@ -225,6 +226,11 @@ namespace MedievalCombat.Combat
             Model.name = "Soldier";
             _animator = Model.GetComponentInChildren<Animator>();
             ForearmTwist.TryApply(_animator, out _rightTwist, out _leftTwist);
+            foreach (SkinnedMeshRenderer skin in Model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                skin.shadowCastingMode = ShadowCastingMode.TwoSided; // drawn from the front only, but fronts alone leak light
+            }
+
             if (firstPerson)
             {
                 HeadlessView.Apply(_animator);
