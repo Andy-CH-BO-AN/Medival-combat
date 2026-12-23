@@ -41,8 +41,8 @@ namespace MedievalCombat.Lobby
         private static readonly Vector3 GongPlace = new Vector3(1.3f, 0f, -7.1f);
         /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
         private const float GongSeconds = 0.55f;
-        /// <summary>E let go within this time is a tap (s); well before holding it gets a rider off.</summary>
-        private const float TapSeconds = 0.25f;
+        /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
+        private const float TapSeconds = 0.38f;
 
         private readonly List<Gate> _gates = new List<Gate>();
         private readonly List<Spot> _spots = new List<Spot>();
@@ -204,10 +204,7 @@ namespace MedievalCombat.Lobby
             Spawn(at, yaw, pitch);
             Hold(_quick.IsOpen || IsAsking);
             _interact?.Reset(); // the E that put him in the saddle, still held, must not take him out again
-            foreach (Gate gate in _gates)
-            {
-                gate.Settle(at, _mount != null);
-            }
+            SettleGates(at);
         }
 
         /// <summary>
@@ -223,6 +220,16 @@ namespace MedievalCombat.Lobby
             FighterPick pick = Picks.Mine;
             pick.Mount = 0;
             Picks.SetMine(pick);
+            SettleGates(_player.transform.position);
+        }
+
+        /// <summary>Standing here is no walking into a gate.</summary>
+        private void SettleGates(Vector3 feet)
+        {
+            foreach (Gate gate in _gates)
+            {
+                gate.Settle(feet, _mount != null);
+            }
         }
 
         /// <summary>Scrolled to another weapon, or changed the grip: what is in the hand is the pick.</summary>
@@ -311,7 +318,7 @@ namespace MedievalCombat.Lobby
             {
                 Focus.UseTheirs();
             }
-            else
+            else if (_player.Ride == null || _player.Ride.Rider == null || _player.Ride.Rider.IsRiding) // not while getting on or off
             {
                 foreach (Gate gate in _gates)
                 {
@@ -365,14 +372,18 @@ namespace MedievalCombat.Lobby
 
         private void OnGong(MeleeCombatant by)
         {
+            if (_audio != null)
+            {
+                _audio.Play(SoundId.Parry, Gong.Point);
+            }
+
             if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)
             {
-                return; // the last of a blow that landed as he opened the list starts nothing under it
+                return; // a blow that lands as he opens the list starts nothing under it
             }
 
             if (_audio != null)
             {
-                _audio.Play(SoundId.Parry, Gong.Point);
                 _audio.Play(SoundId.CrowdCheer, transform.position);
             }
 
