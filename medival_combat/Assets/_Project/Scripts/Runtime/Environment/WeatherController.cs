@@ -31,6 +31,15 @@ namespace MedievalCombat.Environment
         [SerializeField] private Material starMaterial;
         [Tooltip("Read WeatherSettings on Start and listen to WeatherSettings.Changed.")]
         [SerializeField] private bool followSettings = true;
+        [Tooltip("An open field instead of the arena: clear weather is the light the scene was built with, the haze is thinner over the long views, and there is more light from the sky.")]
+        [SerializeField] private bool openField;
+
+        /// <summary>The presets' haze is made for the arena, 80 m across; the far woods stand 200 m away.</summary>
+        private const float OpenFieldFog = 0.45f;
+        /// <summary>No stands around that keep the sky's light out.</summary>
+        private const float OpenFieldAmbient = 1.4f;
+        /// <summary>No fire bowls either: at night the moon and the sky have to show the opponent.</summary>
+        private const float OpenFieldNight = 2.4f;
 
         private const string WeatherRootName = "~Weather";
         private const uint WeatherSeed = 73u;
@@ -43,6 +52,11 @@ namespace MedievalCombat.Environment
 
         private static readonly string[] TintedArenaObjects = { "Ground", "DuelRing" };
 
+        private bool _hasBuiltLight;
+        private Quaternion _builtSunTurn;
+        private Color _builtSunColor;
+        private float _builtSunIntensity, _builtShadowStrength, _builtAmbient, _builtFog;
+        private Terrain _terrain;
         private Material _originalSkybox;
         private bool _capturedOriginalSkybox;
         private Material _skyInstance;
@@ -90,6 +104,8 @@ namespace MedievalCombat.Environment
             starMaterial = stars;
             followSettings = follow;
         }
+
+        public void SetOpenField(bool open) => openField = open;
 
         private void OnEnable()
         {
@@ -237,9 +253,27 @@ namespace MedievalCombat.Environment
                 return;
             }
 
+            if (!_hasBuiltLight)
+            {
+                _hasBuiltLight = true;
+                _builtSunTurn = sun.transform.rotation;
+                _builtSunColor = sun.color;
+                _builtSunIntensity = sun.intensity;
+                _builtShadowStrength = sun.shadowStrength;
+            }
+
+            if (openField && preset.Kind == WeatherKind.Clear)
+            {
+                sun.transform.rotation = _builtSunTurn;
+                sun.color = _builtSunColor;
+                sun.intensity = _builtSunIntensity;
+                sun.shadowStrength = _builtShadowStrength;
+                return;
+            }
+
             sun.transform.rotation = Quaternion.Euler(preset.SunEuler);
             sun.color = preset.SunColor;
-            sun.intensity = preset.SunIntensity;
+            sun.intensity = preset.SunIntensity * (openField && preset.Kind == WeatherKind.Night ? OpenFieldNight : 1f);
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = preset.ShadowStrength;
         }
@@ -249,6 +283,8 @@ namespace MedievalCombat.Environment
             if (!_capturedOriginalSkybox)
             {
                 _originalSkybox = RenderSettings.skybox;
+                _builtAmbient = RenderSettings.ambientIntensity;
+                _builtFog = RenderSettings.fogDensity;
                 _capturedOriginalSkybox = true;
             }
 
@@ -300,6 +336,18 @@ namespace MedievalCombat.Environment
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogColor = preset.FogColor;
             RenderSettings.fogDensity = preset.FogDensity;
+            if (openField)
+            {
+                bool clear = preset.Kind == WeatherKind.Clear;
+                RenderSettings.fogDensity = clear ? _builtFog : preset.FogDensity * OpenFieldFog;
+                RenderSettings.ambientIntensity = clear ? _builtAmbient : preset.AmbientIntensity * OpenFieldAmbient;
+                if (preset.UseTrilightAmbient)
+                {
+                    RenderSettings.ambientSkyColor = preset.AmbientSky * OpenFieldNight;
+                    RenderSettings.ambientEquatorColor = preset.AmbientEquator * OpenFieldNight;
+                    RenderSettings.ambientGroundColor = preset.AmbientGround * OpenFieldNight;
+                }
+            }
         }
 
         /// <summary>Snow lifts deep shade; under an overcast sky, where the shade is bright already, hardly.</summary>
@@ -597,7 +645,7 @@ namespace MedievalCombat.Environment
                 _precipFollow.gameObject.SetActive(outdoors);
             }
 
-            _precipFollow.position = new Vector3(camera.x, scenery != null ? scenery.GroundHeight(camera) : 0f, camera.z);
+            _precipFollow.position = new Vector3(camera.x, scenery != null ? scenery.GroundHeight(camera) : GroundHeight(camera), camera.z);
         }
 
         private static void SetParticleActive(ParticleSystem system, bool active, bool simulateNow, float simulateSeconds)
@@ -897,6 +945,28 @@ namespace MedievalCombat.Environment
         }
 
         // ------------------------------------------------------------------ scene lookups
+
+        /// <summary>Rain falls to the ground under the camera: the field has slopes, the arena is flat.</summary>
+        private float GroundHeight(Vector3 at)
+        {
+            if (!openField)
+            {
+                return 0f;
+            }
+
+            if (_terrain == null)
+            {
+                foreach (Terrain terrain in Terrain.activeTerrains)
+                {
+                    if (terrain.gameObject.scene == gameObject.scene)
+                    {
+                        _terrain = terrain;
+                    }
+                }
+            }
+
+            return _terrain != null ? _terrain.transform.position.y + _terrain.SampleHeight(at) : 0f;
+        }
 
         private Light FindDirectionalLight()
         {

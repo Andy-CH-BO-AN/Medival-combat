@@ -175,6 +175,7 @@ namespace MedievalCombat.Combat
                 case AttackKind.Shot:
                     return new Pick(BowDraw);
                 case AttackKind.Thrust:
+                case AttackKind.Lance:
                     return new Pick(bare ? Punch : twoHanded ? Stab2H : Stab1H);
             }
 

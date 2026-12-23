@@ -1,10 +1,14 @@
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace MedievalCombat.Characters
 {
     /// <summary>
-    /// Reads the Player action map and feeds a FirstPersonMotor.
+    /// Reads the Player action map and feeds a FirstPersonMotor, or the mount while riding one:
+    /// W / S its speed, A / D its head, Shift flat out, Space jumps. Interact (E, held) gets on a
+    /// mount in reach and off again.
     /// Uses the project-wide actions (Assets/InputSystem_Actions.inputactions) unless
     /// Bind() hands it another asset, which tests use.
     /// Runs before the motor so the motor sees this frame's input.
@@ -33,6 +37,8 @@ namespace MedievalCombat.Characters
         private InputAction _look;
         private InputAction _jump;
         private InputAction _sprint;
+        private InputAction _interact;
+        private MeleeCombatant _fighter;
 
         /// <summary>Degrees per pixel of mouse movement; clamped and saved to PlayerPrefs.</summary>
         public float MouseSensitivity
@@ -61,6 +67,7 @@ namespace MedievalCombat.Characters
         private void Awake()
         {
             _motor = GetComponent<FirstPersonMotor>();
+            _fighter = GetComponent<MeleeCombatant>();
             if (PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
             {
                 mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(MouseSensitivityPrefsKey),
@@ -80,6 +87,7 @@ namespace MedievalCombat.Characters
             _look = player.FindAction("Look", throwIfNotFound: true);
             _jump = player.FindAction("Jump", throwIfNotFound: true);
             _sprint = player.FindAction("Sprint", throwIfNotFound: true);
+            _interact = player.FindAction("Interact", throwIfNotFound: false);
             player.Enable();
         }
 
@@ -108,7 +116,7 @@ namespace MedievalCombat.Characters
 
             if (MedievalCombat.App.GamePause.IsPaused)
             {
-                _motor.SetMoveInput(Vector2.zero, false);
+                Hold();
                 return; // the pause menu owns the cursor and the keys
             }
 
@@ -117,20 +125,73 @@ namespace MedievalCombat.Characters
 
             if (Suppressed)
             {
-                _motor.SetMoveInput(Vector2.zero, false);
+                Hold();
                 return;
             }
 
-            _motor.SetMoveInput(_move.ReadValue<Vector2>(), _sprint.IsPressed());
+            if (_interact != null && _interact.WasPerformedThisFrame())
+            {
+                GetOnOrOff();
+            }
+
+            Mount mount = _fighter != null ? _fighter.Ride : null;
+            Vector2 move = _move.ReadValue<Vector2>();
+            if (mount == null)
+            {
+                _motor.SetMoveInput(move, _sprint.IsPressed());
+            }
+            else if (mount.Rider != null && !mount.Rider.IsRiding)
+            {
+                mount.Motor.Steer(0f, 0f, false); // still getting on, or off already
+            }
+            else
+            {
+                mount.Motor.Steer(move.y, move.x, _sprint.IsPressed());
+            }
 
             if (_jump.WasPressedThisFrame())
             {
-                _motor.RequestJump();
+                if (mount != null)
+                {
+                    mount.Motor.RequestJump();
+                }
+                else
+                {
+                    _motor.RequestJump();
+                }
             }
 
             if (!manageCursor || Cursor.lockState == CursorLockMode.Locked)
             {
                 _motor.AddLook(ReadLookDegrees());
+            }
+        }
+
+        /// <summary>No movement keys: he stands, or his mount runs out.</summary>
+        private void Hold()
+        {
+            _motor.SetMoveInput(Vector2.zero, false);
+            if (_fighter != null && _fighter.Ride != null)
+            {
+                _fighter.Ride.Motor.Steer(0f, 0f, false);
+            }
+        }
+
+        private void GetOnOrOff()
+        {
+            if (_fighter == null)
+            {
+                return;
+            }
+
+            Rider rider = Rider.Of(_fighter);
+            if (_fighter.Ride != null)
+            {
+                rider.TryDismount();
+            }
+            else
+            {
+                rider.Mount(rider.FindMount());
             }
         }
 

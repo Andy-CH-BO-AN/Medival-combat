@@ -3,6 +3,7 @@ using MedievalCombat.AI;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,7 +12,7 @@ namespace MedievalCombat.App
     /// <summary>
     /// Title screen, one page at a time. First the modes: 1 vs 1 duel, the training ground, the
     /// animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
-    /// page to pick the fighters on (you, and in a duel the opponent and the difficulty), who
+    /// page to pick the fighters on (you, and in a duel the opponent, the field and the difficulty), who
     /// stand between the panels as picked. Enter goes on, Esc goes back. The sound switch is in
     /// the top right corner, with the blood, motion blur and depth of field switches under it on
     /// the first page. Drawn with IMGUI.
@@ -24,6 +25,7 @@ namespace MedievalCombat.App
         [Tooltip("Weapons to pick from.")]
         [SerializeField] private WeaponCatalog weapons;
         [SerializeField] private SoldierRoster soldiers;
+        [SerializeField] private MountRoster mounts;
         [Tooltip("The NPC fighter that shows what is picked (its brain is switched off).")]
         [SerializeField] private GameObject fighterPrefab;
 
@@ -35,6 +37,9 @@ namespace MedievalCombat.App
         [Tooltip("How far each duellist stands from the middle, and how much he turns towards the other.")]
         [SerializeField] private float pickSpacing = 0.72f;
         [SerializeField] private float pickTurn = 25f;
+        [Tooltip("The camera's place, and how far apart they stand, when one of them rides.")]
+        [SerializeField] private Vector3 pickMountedCameraPosition = new Vector3(0f, 1.9f, -8.6f);
+        [SerializeField] private float pickMountedSpacing = 1.05f;
 
         public enum Page
         {
@@ -119,7 +124,6 @@ namespace MedievalCombat.App
             if (picking)
             {
                 orbit.rotation = Quaternion.identity;
-                _camera.transform.localPosition = pickCameraPosition;
                 _camera.transform.localRotation = Quaternion.Euler(pickCameraPitch, 0f, 0f);
                 _camera.fieldOfView = pickCameraFieldOfView;
             }
@@ -135,14 +139,17 @@ namespace MedievalCombat.App
                 Look = DuelSettings.PlayerLook,
                 Weapon = DuelSettings.PlayerWeapon,
                 Shield = DuelSettings.PlayerShield,
-            }.Checked(soldiers, weapons);
+                Mount = DuelSettings.PlayerMount,
+            }.Checked(soldiers, weapons, mounts);
             _theirs = new FighterPick
             {
                 Look = DuelSettings.OpponentLook,
                 Weapon = DuelSettings.OpponentWeapon,
                 Shield = DuelSettings.OpponentShield,
                 RandomGear = DuelSettings.OpponentRandom,
-            }.Checked(soldiers, weapons);
+                Mount = DuelSettings.OpponentMount,
+            }.Checked(soldiers, weapons, mounts);
+            StandBack();
             ShowMine();
             ShowTheirs();
         }
@@ -150,22 +157,47 @@ namespace MedievalCombat.App
         /// <summary>Your own pick: remembered, and shown.</summary>
         public void PickMine(FighterPick pick)
         {
-            _mine = pick.Checked(soldiers, weapons);
+            bool moved = pick.Mount > 0 != _mine.Mount > 0;
+            _mine = pick.Checked(soldiers, weapons, mounts);
             DuelSettings.PlayerLook = _mine.Look;
             DuelSettings.PlayerWeapon = _mine.Weapon;
             DuelSettings.PlayerShield = _mine.Shield;
+            DuelSettings.PlayerMount = _mine.Mount;
+            StandBack();
             ShowMine();
+            if (moved)
+            {
+                ShowTheirs(); // they stand further apart
+            }
         }
 
         /// <summary>The opponent's pick: remembered, and shown.</summary>
         public void PickTheirs(FighterPick pick)
         {
-            _theirs = pick.Checked(soldiers, weapons);
+            bool moved = pick.Mount > 0 != _theirs.Mount > 0;
+            _theirs = pick.Checked(soldiers, weapons, mounts);
             DuelSettings.OpponentLook = _theirs.Look;
             DuelSettings.OpponentWeapon = _theirs.Weapon;
             DuelSettings.OpponentShield = _theirs.Shield;
             DuelSettings.OpponentRandom = _theirs.RandomGear;
+            DuelSettings.OpponentMount = _theirs.Mount;
+            StandBack();
             ShowTheirs();
+            if (moved)
+            {
+                ShowMine();
+            }
+        }
+
+        /// <summary>Someone shown rides: he needs more room.</summary>
+        private bool ShowsMount => _mine.Mount > 0 || (Current == Page.Duel && _theirs.Mount > 0);
+
+        private void StandBack()
+        {
+            if (Current != Page.Modes)
+            {
+                _camera.transform.localPosition = ShowsMount ? pickMountedCameraPosition : pickCameraPosition;
+            }
         }
 
         private void ShowMine() => Mine = Show(Mine, Current != Page.Modes, _mine, Current == Page.Duel ? -1 : 0);
@@ -175,30 +207,21 @@ namespace MedievalCombat.App
         /// <summary>Puts a fighter on his side (−1 left, 0 the middle, 1 right), in place of the one shown before.</summary>
         private MeleeCombatant Show(MeleeCombatant before, bool shown, FighterPick pick, int side)
         {
-            if (before != null)
-            {
-                before.gameObject.SetActive(false); // Destroy waits for the end of the frame
-                Destroy(before.gameObject);
-            }
-
+            FighterPick.Remove(before);
             return shown
-                ? pick.Stand(fighterPrefab, soldiers, weapons, transform, Spot(side), Quaternion.Euler(0f, 180f + side * pickTurn, 0f))
+                ? pick.Stand(fighterPrefab, soldiers, weapons, transform, Spot(side), Quaternion.Euler(0f, 180f + side * pickTurn, 0f), mounts)
                 : null;
         }
 
-        private Vector3 Spot(int side) => new Vector3(side * pickSpacing, 0f, 0f);
+        private Vector3 Spot(int side) => new Vector3(side * (ShowsMount ? pickMountedSpacing : pickSpacing), 0f, 0f);
 
         /// <summary>Starts the mode whose fighters are being picked.</summary>
-        private void Go()
+        private void Go() => GameScenes.Load(Current switch
         {
-            string scene = Current switch
-            {
-                Page.Training => GameScenes.Training,
-                Page.Town => GameScenes.TownExplore,
-                _ => DuelSettings.ArenaScene(DuelSettings.Arena),
-            };
-            GameScenes.Load(scene);
-        }
+            Page.Training => DuelSettings.TrainingScene,
+            Page.Town => GameScenes.TownExplore,
+            _ => DuelSettings.Scene,
+        });
 
         // ------------------------------------------------------------------ drawing
 
@@ -278,7 +301,7 @@ namespace MedievalCombat.App
             }
 
             GUI.Label(new Rect(x - 20f, y + 436f, width + 40f, 110f),
-                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下", MenuStyle.Text);
+                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下\n騎馬：W 加速、S 減速、A D 轉彎、Shift 全速、長按 E 上下馬", MenuStyle.Text);
         }
 
         private void DrawPicking(bool duel)
@@ -286,7 +309,7 @@ namespace MedievalCombat.App
             const float margin = 28f, top = 84f;
             float w = MenuStyle.Width, h = MenuStyle.Height;
             FighterPick mine = _mine;
-            if (FighterPicker.Draw(margin, top, "你", ref mine, soldiers, weapons, false))
+            if (FighterPicker.Draw(margin, top, "你", ref mine, soldiers, weapons, mounts, false))
             {
                 PickMine(mine);
             }
@@ -301,7 +324,7 @@ namespace MedievalCombat.App
                 }
 
                 FighterPick theirs = _theirs;
-                if (FighterPicker.Draw(w - margin - FighterPicker.Width, top, "對手", ref theirs, soldiers, weapons, true))
+                if (FighterPicker.Draw(w - margin - FighterPicker.Width, top, "對手", ref theirs, soldiers, weapons, mounts, true))
                 {
                     PickTheirs(theirs);
                 }
@@ -316,14 +339,14 @@ namespace MedievalCombat.App
             string goLabel = Current switch
             {
                 Page.Duel => "開始決鬥",
-                Page.Town => "進入城鎮",
+                Page.Town => _mine.Mount > 0 ? "步行進入城鎮" : "進入城鎮", // nobody rides in the town
                 _ => "進入訓練場",
             };
 
             MenuStyle.Panel(new Rect(w * 0.5f - 200f, 10f, 400f, 68f));
             GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), pageTitle, MenuStyle.Title);
 
-            // Between the panels, at the bottom: weather, arena + difficulty (duel), back and go.
+            // Between the panels, at the bottom: weather, field and difficulty (duel), back and go.
             float width = Mathf.Min(560f, w - 2f * (margin + FighterPicker.Width + 20f));
             float x = (w - width) * 0.5f;
             float y = h - 28f - 64f;
@@ -357,19 +380,22 @@ namespace MedievalCombat.App
                 }
 
                 GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
-
                 y -= 84f;
-                float half = (width - 10f) * 0.5f;
-                for (int i = 0; i < 2; i++)
+                DuelField[] fields = DuelSettings.Fields;
+                float cell = (width - 10f * (fields.Length - 1)) / fields.Length;
+                bool ride = DuelSettings.AnyMounted;
+                GUI.enabled = !ride;
+                for (int i = 0; i < fields.Length; i++)
                 {
-                    var arena = (DuelArena)i;
-                    if (MenuStyle.Toggle(new Rect(x + i * (half + 10f), y, half, 42f), DuelSettings.Label(arena), arena == DuelSettings.Arena))
+                    bool on = fields[i] == (ride ? DuelField.Grassland : DuelSettings.Field);
+                    if (MenuStyle.Toggle(new Rect(x + i * (cell + 10f), y, cell, 42f), DuelSettings.Label(fields[i]), on))
                     {
-                        DuelSettings.Arena = arena;
+                        DuelSettings.Field = fields[i];
                     }
                 }
 
-                GUI.Label(new Rect(x, y - 32f, width, 28f), "決鬥場地", MenuStyle.Text);
+                GUI.enabled = true;
+                GUI.Label(new Rect(x, y - 32f, width, 28f), ride ? "場地（有人騎馬就用草地）" : "場地", MenuStyle.Text);
                 y -= 42f;
             }
             else

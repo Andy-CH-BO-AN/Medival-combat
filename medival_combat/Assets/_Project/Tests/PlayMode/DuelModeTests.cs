@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
@@ -25,7 +26,7 @@ namespace MedievalCombat.Tests
 
         private string _loaded;
         private DuelDifficulty _savedDifficulty;
-        private DuelArena _savedArena;
+        private DuelField _savedField;
         private int _savedPlayerWeapon;
         private int _savedOpponentWeapon;
         private int _savedPlayerShield;
@@ -38,7 +39,7 @@ namespace MedievalCombat.Tests
         public void SetUp()
         {
             _savedDifficulty = DuelSettings.Difficulty;
-            _savedArena = DuelSettings.Arena;
+            _savedField = DuelSettings.Field;
             _savedPlayerWeapon = DuelSettings.PlayerWeapon;
             _savedOpponentWeapon = DuelSettings.OpponentWeapon;
             _savedPlayerShield = DuelSettings.PlayerShield;
@@ -59,7 +60,7 @@ namespace MedievalCombat.Tests
         {
             GamePause.Reset();
             DuelSettings.Difficulty = _savedDifficulty;
-            DuelSettings.Arena = _savedArena;
+            DuelSettings.Field = _savedField;
             DuelSettings.PlayerWeapon = _savedPlayerWeapon;
             DuelSettings.OpponentWeapon = _savedOpponentWeapon;
             DuelSettings.PlayerShield = _savedPlayerShield;
@@ -86,11 +87,11 @@ namespace MedievalCombat.Tests
         {
 #if UNITY_EDITOR
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(6));
+            Assert.That(scenes.Length, Is.EqualTo(8));
             Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
-            Assert.That(scenes[2].path, Is.EqualTo("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
-            Assert.That(scenes[5].path, Is.EqualTo("Assets/_Project/Scenes/MedievalTown.unity"));
+            Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
+            Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/MedievalTown.unity"));
 #endif
             yield return Load(MenuPath);
             yield return new WaitForSeconds(1f);
@@ -183,13 +184,25 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
-        public void DuelSettings_RemembersTheArena()
+        public void DuelSettings_RemembersTheField()
         {
-            DuelSettings.Arena = DuelArena.MedievalTown;
-            Assert.That(DuelSettings.Arena, Is.EqualTo(DuelArena.MedievalTown));
-            Assert.That(DuelSettings.ArenaScene(DuelArena.MedievalTown), Is.EqualTo(GameScenes.DuelTown));
-            DuelSettings.Arena = DuelArena.Colosseum;
-            Assert.That(DuelSettings.ArenaScene(DuelArena.Colosseum), Is.EqualTo(GameScenes.Duel));
+            (int mine, int theirs) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
+            try
+            {
+                DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
+                DuelSettings.Field = DuelField.MedievalTown;
+                Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.MedievalTown));
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelTown));
+                DuelSettings.OpponentMount = 1;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel), "nobody rides in the town");
+                DuelSettings.OpponentMount = 0;
+                DuelSettings.Field = DuelField.Colosseum;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
+            }
+            finally
+            {
+                (DuelSettings.PlayerMount, DuelSettings.OpponentMount) = (mine, theirs);
+            }
         }
 
         [Test]

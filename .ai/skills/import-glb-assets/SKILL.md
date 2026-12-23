@@ -1,6 +1,6 @@
 ---
 name: import-glb-assets
-description: Use when bringing a GLB/glTF model or animation into the Medival-combat Unity project (a weapon, shield, character or animation clip, for example from SagaBurst or Meshy; "把這個 glb 搬進來", "加新角色", "加新武器", "接這段動畫"). Covers the licence check, conversion scripts, Humanoid setup, rigs without fingers or with bad arm proportions, builders, and avoiding noisy diffs.
+description: Use when bringing a GLB/glTF model or animation into the Medival-combat Unity project (a weapon, shield, character, mount or animation clip, for example from SagaBurst or Meshy; "把這個 glb 搬進來", "加新角色", "加新武器", "加新坐騎", "接這段動畫"). Covers the licence check, conversion scripts, Humanoid setup, rigs without fingers or with bad arm proportions, builders, and avoiding noisy diffs.
 ---
 
 # Import GLB assets (Medival-combat)
@@ -44,6 +44,11 @@ $BLENDER -b --factory-startup -P scripts/prop_to_obj.py -- png/NAME.glb OUT NAME
 
 # character, with a picture sheet to check by eye
 $BLENDER -b --factory-startup -P scripts/character_to_fbx.py -- png/NAME.glb OUT NAME --head 1.58 --sheet sheets
+
+# animal to ride, three levels of detail and its clips; keep the clips in step one
+python3 -I scripts/glb_to_png_textures.py --keep-animations IN.glb png/NAME.glb work/NAME
+$BLENDER -b --factory-startup -P scripts/mount_to_fbx.py -- png/NAME.glb OUT NAME --lod0 BODY,SADDLE \
+  --lod1 … --lod2 … --clips idle,walk,trot,gallop,hit,death --fall death --sheet sheets
 ```
 
 Run at most two Blender or Unity processes at once on a 16 GB machine.
@@ -77,6 +82,27 @@ fails half way, the old file stays and the test measures the old model.
   `scripts/add_backs.py -- NAME.fbx` on every new character; with a cloak of loose strips that still
   tears open in motion, add `--all`. Check it in poses, not only at rest.
 
+### Mounts
+
+- **Clips of another animal:** `--gaits DONOR.glb:walk=…,trot=…` puts them on this skeleton
+  (`four_leg_gaits.py`): paws follow the donor's path scaled to these legs, by IK. `--supple` is how
+  much of the back's bending to keep. The script prints the ground speed each gait is made for; put
+  those into the recipe, or the feet slide.
+- **Blend gaits over a short range of speeds.** Half a walk mixed with half a trot sets each foot
+  down twice. `MountFeedbackTests` counts the footfalls in a stride.
+- **Harness made for another pose** floats or sinks in when the back bends: `--stiff` ties a saddle to
+  the back's bones, `--cling` lets straps follow the skin beside them.
+- **A saddle made for a wider back** stands off the spine: `--fit MESH,MESH` (`saddle_fit.py`) wraps
+  the harness onto this back in every level of detail, `--girth FORWARD,WIDTH` adds a girth. Then
+  move the rider's `foot` in the recipe to where the stirrups went. Look at it without a rider, from
+  the side, above and below; with one on top the gap is hidden.
+- **A fall made for another build** ends in the air or in the ground: `--fall`. Photograph the dead
+  animal level with the ground; from above it looks fine.
+- **Inside-out meshes** look right in viewers that draw both sides; the script turns them and says so.
+- Then a recipe in `MountsBuilder` (at the end: the menu saves the number): seat, stirrups, zones by
+  bone, the last bone of each leg for the footfalls, speeds. The seat is right when hips, knees and
+  boots look right from both sides with a sword, a great axe and a bow, standing and at a gallop.
+
 ### Animation clips
 
 - Export the skeleton only: no mesh, no textures, only the body bones.
@@ -94,6 +120,7 @@ Assets are made by editor code in `Assets/_Project/Scripts/Editor/`, not by hand
 | --- | --- |
 | Character | files in `Models/Characters/Soldiers/<Name>/`, one line in `SoldiersBuilder.Roster` (**at the end**: the menu saves the index) |
 | Weapon, shield | files in `Models/Weapons/<Name>/`, its definition in the arena builder, then the weapon catalogue |
+| Mount | files in `Models/Mounts/<Name>/`, a recipe in `MountsBuilder`, then `MountsBuilder.BuildAll` |
 | Clip | `SoldierAnimationBuilder`: a bone map for its rig, a state in the controller, `Loops` if it repeats |
 
 Things that go wrong:

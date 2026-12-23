@@ -3,9 +3,9 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.Modes
 {
@@ -37,8 +37,11 @@ namespace MedievalCombat.Modes
         [SerializeField] private WeaponCatalog weapons;
         [Tooltip("The bodies picked in the main menu.")]
         [SerializeField] private SoldierRoster soldiers;
+        [Tooltip("The mounts picked in the main menu. Empty where there is no room to ride.")]
+        [SerializeField] private MountRoster mounts;
 
         private Health _opponentHealth;
+        private MeleeCombatant _opponentFighter;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
         private PauseMenu _pauseMenu;
@@ -102,6 +105,7 @@ namespace MedievalCombat.Modes
             _combatInput = player.GetComponent<PlayerCombatInput>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             _opponentHealth = opponent.GetComponent<Health>();
+            _opponentFighter = opponent.GetComponent<MeleeCombatant>();
             if (player.TryGetComponent(out PlayerVitals vitals))
             {
                 vitals.AutoRespawn = false;
@@ -123,6 +127,12 @@ namespace MedievalCombat.Modes
                 }
 
                 weapons.Arm(opponent.GetComponent<MeleeCombatant>(), theirs, theirShield);
+            }
+
+            if (mounts != null)
+            {
+                mounts.GiveMount(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerMount);
+                mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentMount);
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();
@@ -281,9 +291,21 @@ namespace MedievalCombat.Modes
             GUI.color = new Color(0.75f, 0.15f, 0.12f);
             float fill = Mathf.Clamp01(_opponentHealth.Current / _opponentHealth.Max);
             GUI.DrawTexture(new Rect(back.x + 2f, back.y + 2f, (width - 4f) * fill, back.height - 4f), Texture2D.whiteTexture);
+            float below = back.yMax;
+            Mount mount = _opponentFighter != null ? _opponentFighter.Ride : null;
+            if (mount != null)
+            {
+                var under = new Rect(back.x + width * 0.2f, below + 3f, width * 0.6f, 10f);
+                GUI.color = new Color(0f, 0f, 0f, 0.6f);
+                GUI.DrawTexture(under, Texture2D.whiteTexture);
+                GUI.color = new Color(0.62f, 0.42f, 0.22f);
+                GUI.DrawTexture(new Rect(under.x + 2f, under.y + 2f, (under.width - 4f) * Mathf.Clamp01(mount.Health.Current / mount.Health.Max), under.height - 4f), Texture2D.whiteTexture);
+                below = under.yMax;
+            }
+
             GUI.color = previous;
             _bar.normal.textColor = Color.white;
-            GUI.Label(new Rect(back.x, back.y + 18f, width, 22f), "對手", _bar);
+            GUI.Label(new Rect(back.x, below, width, 22f), mount != null ? "對手和坐騎" : "對手", _bar);
         }
 
         private void DrawResult()
@@ -296,11 +318,11 @@ namespace MedievalCombat.Modes
             _big.normal.textColor = PlayerWon ? MenuStyle.Gold : new Color(0.85f, 0.25f, 0.2f);
             GUI.Label(new Rect(x, y, width, 90f), PlayerWon ? "勝利" : "敗北", _big);
             GUI.Label(new Rect(x, y + 90f, width, 30f),
-                PlayerWon ? "你擊敗了對手" : "你倒在了競技場上", MenuStyle.Text);
+                PlayerWon ? "你擊敗了對手" : $"你倒在了{(gameObject.scene.name == GameScenes.FieldDuel ? "草地" : "競技場")}上", MenuStyle.Text);
 
             if (GUI.Button(new Rect(x, y + 140f, width, 56f), "再戰", MenuStyle.Button))
             {
-                GameScenes.Load(SceneManager.GetActiveScene().name);
+                GameScenes.Load(gameObject.scene.name); // the same field again
             }
 
             if (GUI.Button(new Rect(x, y + 206f, width, 56f), "回主選單", MenuStyle.Button))

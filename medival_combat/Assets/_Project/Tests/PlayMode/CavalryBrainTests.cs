@@ -1,0 +1,208 @@
+using System.Collections;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>The duelist in the saddle and against riders, on the real prefabs in a walled field.</summary>
+    public class CavalryBrainTests
+    {
+        private const float Half = 60f;
+        private MountTestWorld _world;
+
+        [SetUp]
+        public void SetUp()
+        {
+            // Every frame is a sixtieth of a second of play however busy the machine is, so a seed always plays the same duel.
+            Time.captureDeltaTime = 1f / 60f;
+            _world = new MountTestWorld();
+            Application.targetFrameRate = -1;
+            for (int i = 0; i < 4; i++)
+            {
+                bool ns = i < 2;
+                float at = i % 2 == 0 ? Half : -Half;
+                _world.Box("Wall", ns ? new Vector3(0f, 2f, at) : new Vector3(at, 2f, 0f),
+                    ns ? new Vector3(Half * 2f, 4f, 1f) : new Vector3(1f, 4f, Half * 2f));
+            }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.captureDeltaTime = 0f;
+            _world.Clear();
+        }
+
+        private static Health HealthOf(MeleeCombatant man) => man.GetComponent<Health>();
+
+        private static DuelistBrain Wake(MeleeCombatant man, MeleeCombatant opponent, int seed)
+        {
+            var brain = man.GetComponent<DuelistBrain>();
+            brain.Opponent = opponent;
+            brain.Seed = seed;
+            var so = new UnityEditor.SerializedObject(brain);
+            so.FindProperty("awarenessRange").floatValue = 400f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            brain.enabled = true;
+            return brain;
+        }
+
+        [UnityTest]
+        public IEnumerator ARiderChargesPast_StrikesAndTurnsRound()
+        {
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -35f), 0f, mount: 1);
+            MeleeCombatant target = _world.Fighter(Vector3.zero, 180f);
+            HealthOf(target).ApplyHit(new HitInfo(BodyZone.Torso, 0f, false, Vector3.zero, Vector3.forward, 0f, null, null));
+            DuelistBrain brain = Wake(rider, target, 7);
+            Mount mount = rider.Ride;
+            float farthest = 0f, fastest = 0f;
+            int passes = 0;
+            bool near = false;
+            for (float t = 0f; t < 24f && passes < 3; t += Time.deltaTime)
+            {
+                float d = Vector3.Distance(mount.transform.position, target.transform.position);
+                if (d < 4f && !near)
+                {
+                    near = true;
+                    passes++;
+                }
+                else if (d > 10f)
+                {
+                    near = false;
+                }
+
+                farthest = passes > 0 ? Mathf.Max(farthest, d) : farthest;
+                fastest = Mathf.Max(fastest, mount.Motor.Speed);
+                HealthOf(target).Revive(); // a post that is struck again and again
+                yield return null;
+            }
+
+            Assert.That(passes, Is.EqualTo(3), "comes back for more");
+            Assert.That(brain.AttacksStarted, Is.GreaterThan(0));
+            Assert.That(farthest, Is.GreaterThan(14f), "rides out before he turns");
+            Assert.That(fastest, Is.GreaterThan(9f));
+        }
+
+        [UnityTest]
+        public IEnumerator HeLevelsHisLanceForTheCharge()
+        {
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -40f), 0f, "W_BannerLance", 1);
+            MeleeCombatant target = _world.Fighter(Vector3.zero, 180f);
+            int struck = 0;
+            rider.HitLanded += (hit, _) => struck += hit.Kind == AttackKind.Lance ? 1 : 0;
+            DuelistBrain brain = Wake(rider, target, 3);
+            for (float t = 0f; t < 25f && struck == 0; t += Time.deltaTime)
+            {
+                yield return null;
+            }
+
+            Assert.That(brain.LancesLevelled, Is.GreaterThan(0));
+            Assert.That(struck, Is.GreaterThan(0), "and it finds its mark within a few charges");
+        }
+
+        [UnityTest]
+        public IEnumerator AMountedArcherKeepsMovingAtADistance()
+        {
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -25f), 0f, "W_Bow", 1);
+            MeleeCombatant target = _world.Fighter(Vector3.zero, 180f);
+            DuelistBrain brain = Wake(rider, target, 5);
+            float nearest = float.PositiveInfinity, moved = 0f;
+            Vector3 was = rider.transform.position;
+            for (float t = 0f; t < 12f; t += Time.deltaTime)
+            {
+                yield return null;
+                HealthOf(target).Revive();
+                nearest = Mathf.Min(nearest, Vector3.Distance(rider.transform.position, target.transform.position));
+                moved += Vector3.Distance(rider.transform.position, was);
+                was = rider.transform.position;
+            }
+
+            Assert.That(brain.ShotsLoosed, Is.GreaterThan(1));
+            Assert.That(nearest, Is.GreaterThan(8f));
+            Assert.That(moved, Is.GreaterThan(45f));
+        }
+
+        [UnityTest]
+        public IEnumerator OnFoot_HeStepsOutOfTheWayOfACharge()
+        {
+            int trampled = 0;
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                MeleeCombatant rider = _world.Fighter(new Vector3(-20f + seed * 10f, 0f, -35f), 0f, mount: 1);
+                MeleeCombatant footman = _world.Fighter(new Vector3(-20f + seed * 10f, 0f, 0f), 180f);
+                HealthOf(footman).Damaged += (_, hit) => trampled += hit.Kind == AttackKind.Trample ? 1 : 0;
+                Wake(footman, rider, seed);
+                for (float t = 0f; t < 6f && rider.Ride != null && rider.Ride.transform.position.z < 10f; t += Time.deltaTime)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, true);
+                    yield return null;
+                }
+
+                footman.gameObject.SetActive(false);
+                rider.gameObject.SetActive(false);
+            }
+
+            Assert.That(trampled, Is.LessThan(2));
+        }
+
+        /// <summary>Two brains, each way of meeting: someone wins in time and nobody is left stuck at the edge.</summary>
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator EveryPairingIsDecided(
+            [Values("rider-rider", "rider-foot", "lance-rider", "bow-rider", "rider-bow", "lance-spear")] string pairing)
+        {
+            string[] sides = pairing.Split('-');
+            MeleeCombatant Side(string what, Vector3 at, float yaw) => what switch
+            {
+                "rider" => _world.Fighter(at, yaw, "W_ArmingSword", 1),
+                "lance" => _world.Fighter(at, yaw, "W_Spear_TwoHand", 2),
+                "bow" => _world.Fighter(at, yaw, "W_Bow", pairing.StartsWith("bow") ? 1 : 0),
+                "spear" => _world.Fighter(at, yaw, "W_Spear_TwoHand"),
+                _ => _world.Fighter(at, yaw, "W_ArmingSword"),
+            };
+            MeleeCombatant a = Side(sides[0], new Vector3(0f, 0f, -30f), 0f);
+            MeleeCombatant b = Side(sides[1], new Vector3(0f, 0f, 30f), 180f);
+            DuelistBrain first = Wake(a, b, 11), second = Wake(b, a, 23);
+            int blocked = 0, parried = 0;
+            string hits = "";
+            void Contact(CombatContact c)
+            {
+                blocked += c.Type == ContactType.Blocked ? 1 : 0;
+                parried += c.Type == ContactType.Parried ? 1 : 0;
+            }
+
+            void Hit(MeleeCombatant who, HitInfo hit, HitZone zone) => hits += $" {(who == a ? "a" : "b")}:{hit.Damage:0}{(zone != null && zone.GetComponentInParent<Mount>() != null ? "m" : "")}";
+            MeleeCombatant.AnyContact += Contact;
+            MeleeCombatant.AnyHitLanded += Hit;
+            float still = 0f, longestStill = 0f, clock = 0f;
+            while (clock < 150f && !a.IsDead && !b.IsDead)
+            {
+                clock += Time.deltaTime;
+                foreach (MeleeCombatant man in new[] { a, b })
+                {
+                    if (man.Ride != null && man.Ride.Motor.Speed < 0.5f)
+                    {
+                        still += Time.deltaTime;
+                        longestStill = Mathf.Max(longestStill, still);
+                    }
+                    else if (man.Ride != null)
+                    {
+                        still = 0f;
+                    }
+                }
+
+                yield return null;
+            }
+
+            MeleeCombatant.AnyContact -= Contact;
+            MeleeCombatant.AnyHitLanded -= Hit;
+            Debug.Log($"{pairing}: {clock:0} s, {(a.IsDead ? sides[1] : b.IsDead ? sides[0] : "nobody")} wins; attacks {first.AttacksStarted}/{second.AttacksStarted}, lances {first.LancesLevelled}/{second.LancesLevelled}, shots {first.ShotsLoosed}/{second.ShotsLoosed}, health {HealthOf(a).Current:0}/{HealthOf(b).Current:0}, riding {a.Ride != null}/{b.Ride != null}, stood {longestStill:0.0} s, blocked {blocked}, parried {parried}, hits{hits}");
+            Assert.That(a.IsDead || b.IsDead, Is.True, $"after {clock:0} s nobody has won");
+            Assert.That(longestStill, Is.LessThan(6f), "a mount stood stuck");
+        }
+    }
+}

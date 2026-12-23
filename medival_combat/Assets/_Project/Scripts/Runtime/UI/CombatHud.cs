@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.UI
@@ -34,6 +35,7 @@ namespace MedievalCombat.UI
         private GUIStyle _arrowStyle;
         private GUIStyle _bigStyle;
         private GUIStyle _labelStyle;
+        private GUIStyle _leftStyle;
 
         private void Start()
         {
@@ -266,12 +268,12 @@ namespace MedievalCombat.UI
                 case MeleeCombatant.Phase.Windup:
                 case MeleeCombatant.Phase.Release:
                 case MeleeCombatant.Phase.Recovery:
-                    if (_combatant.CurrentAttack != AttackKind.Thrust)
+                    if (_combatant.CurrentAttack is not (AttackKind.Thrust or AttackKind.Lance))
                     {
                         goto default;
                     }
 
-                    text = "刺";
+                    text = _combatant.CurrentAttack == AttackKind.Lance ? "槍" : "刺";
                     color = new Color(1f, 0.6f, 0.2f);
                     offset = new Vector2(0f, -34f);
                     break;
@@ -288,6 +290,27 @@ namespace MedievalCombat.UI
 
             _arrowStyle.normal.textColor = color;
             GUI.Label(new Rect(center.x + offset.x - 15f, center.y - offset.y - 15f, 30f, 30f), text, _arrowStyle);
+        }
+
+        /// <summary>The mount's hit points over the rider's, and how to get on or off.</summary>
+        private void DrawMount(float x, float y, float width, float height)
+        {
+            Mount mount = _combatant.Ride;
+            string hint = null;
+            if (mount != null)
+            {
+                Bar(new Rect(x, y - 18f, width, height), mount.Health.Current / mount.Health.Max, new Color(0.62f, 0.42f, 0.22f));
+                hint = $"坐騎  {Mathf.Abs(mount.Motor.Speed) * 3.6f:0} km/h{(Mathf.Abs(mount.Motor.Speed) < Rider.SlowEnough ? "   長按 E：下馬" : _combatant.CanCouch ? "   按住 Q：平舉騎槍" : "")}";
+            }
+            else if (_combatant.TryGetComponent(out Rider rider) && !rider.IsMounted && rider.FindMount() != null)
+            {
+                hint = "長按 E：上馬";
+            }
+
+            if (hint != null)
+            {
+                GUI.Label(new Rect(x, y - (mount != null ? 74f : 56f), 420f, 24f), hint, _leftStyle ??= new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleLeft });
+            }
         }
 
         private void DrawBars()
@@ -309,6 +332,7 @@ namespace MedievalCombat.UI
                     tooLow ? new Color(0.95f, 0.5f, 0.15f) : new Color(0.9f, 0.8f, 0.25f));
             }
 
+            DrawMount(x, y, width, height);
             WeaponDefinition weapon = _combatant.Weapon;
             if (weapon != null)
             {
@@ -324,7 +348,7 @@ namespace MedievalCombat.UI
 
                 if (_combatant.ShieldActive)
                 {
-                    text = $"{text}   ＋{_combatant.Shield.DisplayName}   R：盾擊";
+                    text = $"{text}   ＋{_combatant.Shield.DisplayName}{(_combatant.Ride == null ? "   R：盾擊" : "")}";
                 }
 
                 if (_combatant.HasBow)
@@ -332,7 +356,11 @@ namespace MedievalCombat.UI
                     text += _combatant.IsDrawing ? "   放開：射箭   右鍵：放下弓" : "   按住左鍵或 Q：拉弓";
                 }
 
-                text += "   V：踢";
+                if (_combatant.Ride == null)
+                {
+                    text += "   V：踢";
+                }
+
                 if (_input.Loadout.Length > 1)
                 {
                     text += "   滾輪：換武器";
@@ -340,7 +368,7 @@ namespace MedievalCombat.UI
 
                 TextAnchor previous = _labelStyle.alignment;
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
-                GUI.Label(new Rect(x, y - 30f, 720f, 24f), text, _labelStyle);
+                GUI.Label(new Rect(x, y - (_combatant.Ride != null ? 48f : 30f), 720f, 24f), text, _labelStyle);
                 _labelStyle.alignment = previous;
             }
         }

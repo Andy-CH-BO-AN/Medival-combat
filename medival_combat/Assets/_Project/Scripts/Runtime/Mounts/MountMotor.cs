@@ -1,0 +1,253 @@
+using System;
+using MedievalCombat.Combat;
+using UnityEngine;
+
+namespace MedievalCombat.Mounts
+{
+    /// <summary>
+    /// Moves a mount over the ground: it has weight. It gathers speed and loses it over metres,
+    /// turns in a wider circle the faster it goes, and pulls up before a wall. Whoever rides it,
+    /// player or NPC, steers with the same two calls (<see cref="Steer"/>, <see cref="RequestJump"/>).
+    /// </summary>
+    [DefaultExecutionOrder(20)] // after whoever steers it this frame
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class MountMotor : MonoBehaviour
+    {
+        [SerializeField] private MountDefinition definition;
+
+        private const float Gravity = -20f;
+        private const float JumpBuffer = 0.2f;
+        /// <summary>How hard it pulls up in front of a wall, whatever the rider wants (m/s²).</summary>
+        private const float RefusalBraking = 26f;
+        /// <summary>It stops this far short: touching someone would shove him along step by step (m).</summary>
+        private const float StandOff = 0.2f;
+        /// <summary>How quickly a turn builds up (degrees per second, per second).</summary>
+        private const float TurnGathering = 420f;
+        /// <summary>Ground steeper than this ahead is a wall.</summary>
+        private const float WallNormal = 0.55f;
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[64];
+
+        private CharacterController _controller;
+        private float _drive;
+        private float _turnInput;
+        private bool _full;
+        private float _vertical;
+        private float _jumpAsked = float.PositiveInfinity;
+
+        public MountDefinition Definition => definition;
+        /// <summary>Along its nose, m/s; negative going backwards.</summary>
+        public float Speed { get; private set; }
+        /// <summary>Degrees per second, to the right positive.</summary>
+        public float TurnRate { get; private set; }
+        /// <summary>How far it turned in its last step (degrees).</summary>
+        public float LastTurn { get; private set; }
+        public float VerticalSpeed => _vertical;
+        public Vector3 Velocity => transform.forward * Speed + Vector3.up * (IsGrounded ? 0f : _vertical);
+        public bool IsGrounded { get; private set; } = true;
+        public bool Halted { get; private set; }
+
+        public event Action Jumped;
+        public event Action Landed;
+
+        private void Awake() => _controller = GetComponent<CharacterController>();
+
+        /// <summary>
+        /// What the rider wants: <paramref name="drive"/> 1 on, 0 let it run out, −1 brake and then
+        /// back; <paramref name="turn"/> −1 left, 1 right; <paramref name="full"/> flat out.
+        /// </summary>
+        public void Steer(float drive, float turn, bool full)
+        {
+            _drive = Mathf.Clamp(drive, -1f, 1f);
+            _turnInput = Mathf.Clamp(turn, -1f, 1f);
+            _full = full;
+        }
+
+        public void RequestJump() => _jumpAsked = 0f;
+
+        /// <summary>Loses speed at once (it ran into something): this share of it is left.</summary>
+        public void Check(float share) => Speed *= Mathf.Clamp01(share);
+
+        /// <summary>It will not move again (it is dead). What pushed it no longer bars the way.</summary>
+        public void Halt()
+        {
+            Halted = true;
+            Speed = 0f;
+            TurnRate = 0f;
+            _controller.enabled = false;
+        }
+
+        /// <summary>Puts it somewhere, standing.</summary>
+        public void Place(Vector3 position, float yaw)
+        {
+            _controller.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            _controller.enabled = !Halted;
+            Speed = TurnRate = _vertical = 0f;
+        }
+
+        private void Update() => Simulate(Time.deltaTime);
+
+        private void Simulate(float dt)
+        {
+            LastTurn = 0f;
+            if (dt <= 0f || definition == null)
+            {
+                return;
+            }
+
+            if (Halted)
+            {
+                Settle(dt);
+                return;
+            }
+
+            _jumpAsked += dt;
+            Turn(dt);
+            if (IsGrounded)
+            {
+                Drive(dt);
+            }
+
+            HoldBeforeWalls(dt);
+            Vector3 before = transform.position;
+            bool was = IsGrounded;
+            Fall(dt);
+            // Down a slope at speed it must be pressed on, or it would sail off every rise.
+            float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical;
+            _controller.Move((transform.forward * Speed + Vector3.up * press) * dt);
+            IsGrounded = _controller.isGrounded;
+            if (IsGrounded && !was)
+            {
+                _vertical = 0f;
+                Landed?.Invoke();
+            }
+            else if (!IsGrounded && was && _vertical <= 0f)
+            {
+                _vertical = 0f; // over an edge
+            }
+
+            // Stopped by something it could not see coming: it does not run on the spot.
+            Vector3 moved = transform.position - before;
+            float along = Vector3.Dot(moved, transform.forward) / dt;
+            if (Mathf.Abs(Speed) > 0.5f && (_controller.collisionFlags & CollisionFlags.Sides) != 0 && Mathf.Abs(along) < Mathf.Abs(Speed) * 0.6f)
+            {
+                Speed = Mathf.MoveTowards(Speed, along, 60f * dt);
+            }
+        }
+
+        private void Turn(float dt)
+        {
+            float wanted = _turnInput * definition.TurnAt(Speed);
+            TurnRate = Mathf.MoveTowards(TurnRate, wanted, TurnGathering * dt);
+            LastTurn = TurnRate * dt;
+            transform.Rotate(0f, LastTurn, 0f, Space.World);
+        }
+
+        private void Drive(float dt)
+        {
+            float target, rate;
+            if (_drive > 0.05f)
+            {
+                target = (_full ? definition.TopSpeed : definition.CruiseSpeed) * _drive;
+                rate = Speed < target ? definition.Acceleration : definition.Easing;
+            }
+            else if (_drive < -0.05f)
+            {
+                target = Speed > 0.05f ? 0f : definition.BackSpeed * _drive;
+                rate = Speed > 0.05f ? definition.Braking : definition.Acceleration * 0.5f;
+            }
+            else
+            {
+                target = 0f;
+                rate = definition.Easing;
+            }
+
+            Speed = Mathf.MoveTowards(Speed, target, rate * dt);
+        }
+
+        /// <summary>A capsule in its middle is all that stops it: the nose looks out for walls itself.</summary>
+        private void HoldBeforeWalls(float dt)
+        {
+            if (Mathf.Abs(Speed) < 0.05f)
+            {
+                return;
+            }
+
+            float way = Mathf.Sign(Speed);
+            float half = definition.Length * 0.5f;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff;
+            const float radius = 0.25f;
+            Vector3 from = transform.position + Vector3.up * (definition.Height * 0.55f);
+            int count = Physics.SphereCastNonAlloc(from, radius, transform.forward * way, Hits, half + look - radius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = Hits[i];
+                if (hit.distance <= 0f || hit.normal.y > WallNormal || !IsWall(hit.collider))
+                {
+                    continue;
+                }
+
+                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
+                // Along a wall rather than at it: only what goes into it is held.
+                float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
+                float most = Mathf.Sqrt(2f * RefusalBraking * gap) / into;
+                Speed = Mathf.Clamp(Speed, -most, most);
+            }
+        }
+
+        /// <summary>Scenery, another mount, and people while it is too slow to run them down.</summary>
+        private bool IsWall(Collider c)
+        {
+            if (c.transform.IsChildOf(transform))
+            {
+                return false;
+            }
+
+            if (c.GetComponentInParent<MountMotor>() != null)
+            {
+                return true;
+            }
+
+            return c is CharacterController
+                ? Speed < definition.TrampleFrom
+                : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
+        }
+
+        private void Fall(float dt)
+        {
+            if (IsGrounded && _jumpAsked <= JumpBuffer)
+            {
+                _jumpAsked = float.PositiveInfinity;
+                _vertical = Mathf.Sqrt(2f * definition.JumpHeight * -Gravity);
+                IsGrounded = false;
+                Jumped?.Invoke();
+            }
+
+            if (!IsGrounded)
+            {
+                _vertical += Gravity * dt;
+            }
+        }
+
+        /// <summary>Dead in the air: it still comes down.</summary>
+        private void Settle(float dt)
+        {
+            if (IsGrounded || !MountGround.Below(transform.position, out Vector3 ground))
+            {
+                return;
+            }
+
+            _vertical += Gravity * dt;
+            Vector3 p = transform.position + Vector3.up * (_vertical * dt);
+            if (p.y <= ground.y)
+            {
+                p.y = ground.y;
+                IsGrounded = true;
+            }
+
+            transform.position = p;
+        }
+    }
+}

@@ -1,10 +1,11 @@
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.App
 {
     /// <summary>
-    /// One fighter as picked on a menu: body, weapon and shield. A two-handed grip and a shield
+    /// One fighter as picked on a menu: body, weapon, shield and mount. A two-handed grip and a shield
     /// exclude each other: taking one turns the weapon to its one-handed grip or puts the shield down.
     /// </summary>
     public struct FighterPick
@@ -18,15 +19,19 @@ namespace MedievalCombat.App
         /// <summary>Weapon and shield are drawn at random for each match.</summary>
         public bool RandomGear;
 
+        /// <summary>The number of the mount in the roster, 0 on foot.</summary>
+        public int Mount;
+
         public const int Random = -1;
 
         /// <summary>The same pick with everything in range, and no shield where the weapon leaves no hand for it.</summary>
-        public FighterPick Checked(SoldierRoster soldiers, WeaponCatalog weapons)
+        public FighterPick Checked(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts = null)
         {
             FighterPick pick = this;
             pick.Look = Mathf.Clamp(Look, Random, soldiers.Count - 1);
             pick.Weapon = Mathf.Clamp(Weapon, 0, weapons.Count - 1);
             pick.Shield = weapons.Shield(Shield) != null && CanCarryShield(weapons, pick.Weapon) ? Shield : 0;
+            pick.Mount = mounts != null && mounts.Prefab(Mount) != null ? Mount : 0;
             return pick;
         }
 
@@ -68,7 +73,7 @@ namespace MedievalCombat.App
         /// random gear leaves the hands empty.
         /// </summary>
         public MeleeCombatant Stand(GameObject fighterPrefab, SoldierRoster soldiers, WeaponCatalog weapons,
-            Transform parent, Vector3 position, Quaternion rotation)
+            Transform parent, Vector3 position, Quaternion rotation, MountRoster mounts = null)
         {
             if (Look < 0)
             {
@@ -98,7 +103,30 @@ namespace MedievalCombat.App
             }
 
             weapons.Arm(fighter, RandomGear ? fists : Weapon, RandomGear ? 0 : Shield);
+            if (mounts != null)
+            {
+                mounts.GiveMount(fighter, Mount);
+            }
+
             return fighter;
+        }
+
+        /// <summary>Takes away a fighter stood by <see cref="Stand"/>, and the mount under him.</summary>
+        public static void Remove(MeleeCombatant fighter)
+        {
+            if (fighter == null)
+            {
+                return;
+            }
+
+            GameObject mount = fighter.Ride != null ? fighter.Ride.gameObject : null;
+            fighter.gameObject.SetActive(false); // Destroy waits for the end of the frame
+            Object.Destroy(fighter.gameObject);
+            if (mount != null)
+            {
+                mount.SetActive(false);
+                Object.Destroy(mount);
+            }
         }
     }
 }

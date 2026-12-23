@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Town_WheatTufts
-  m_Shader: {fileID: 4800000, guid: 0347dda3941fb4470a50b1195c954ca3, type: 3}
+  m_Shader: {fileID: 4800000, guid: e714bbb1f340e402ca6f44a87b345228, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:

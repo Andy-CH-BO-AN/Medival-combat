@@ -172,8 +172,9 @@ namespace MedievalCombat.Combat
         public Transform ShieldRig => shieldRig;
         /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
-        public bool CanBash => ShieldActive && CanAttack;
-        public bool CanKick => CanAttack;
+        /// <summary>From the saddle there is no bash, nor a kick.</summary>
+        public bool CanBash => ShieldActive && CanAttack && Ride == null;
+        public bool CanKick => CanAttack && Ride == null;
         /// <summary>Rough horizontal reach of a kick from the feet (metres).</summary>
         /// <summary>
         /// Rough horizontal reach of a kick from the feet (metres), for brains judging distance:
@@ -203,6 +204,7 @@ namespace MedievalCombat.Combat
                     AttackKind.Kick => kickReleaseTime,
                     AttackKind.Bash => shield != null ? shield.BashReleaseTime : kickReleaseTime,
                     AttackKind.Thrust => weapon != null ? weapon.ThrustReleaseTime : kickReleaseTime,
+                    AttackKind.Lance => 1f,
                     _ => weapon != null ? weapon.ReleaseTime : kickReleaseTime,
                 };
                 return CurrentPhase switch
@@ -756,6 +758,7 @@ namespace MedievalCombat.Combat
 
             direction = SwingFor(direction);
             CurrentDirection = direction;
+            PlanSaddleTurn();
             PlanSwing(direction.ToVector());
             CurrentAttack = AttackKind.Swing;
             _windupTime = weapon.WindupTime * (CanRiposte ? riposteWindupScale : 1f);
@@ -947,6 +950,7 @@ namespace MedievalCombat.Combat
             }
 
             _phaseTime += dt;
+            TickSaddle(dt);
             TickBodySwing(dt);
             TickSway();
             Vector2 travel = CurrentDirection.ToVector();
@@ -966,6 +970,11 @@ namespace MedievalCombat.Combat
                 case Phase.Windup when CurrentAttack == AttackKind.Shot:
                 case Phase.Release when CurrentAttack == AttackKind.Shot:
                     TickShot(dt, settle);
+                    break;
+
+                case Phase.Windup when CurrentAttack == AttackKind.Lance:
+                case Phase.Release when CurrentAttack == AttackKind.Lance:
+                    TickLance(dt);
                     break;
 
                 case Phase.Windup when IsShove:
@@ -1301,7 +1310,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
-                if (other.transform.IsChildOf(transform) || !other.TryGetComponent(out HitZone zone))
+                if (IsOwn(other.transform) || !other.TryGetComponent(out HitZone zone))
                 {
                     continue;
                 }
@@ -1373,7 +1382,7 @@ namespace MedievalCombat.Combat
 
         private float RecoveryTime => CurrentAttack switch
         {
-            AttackKind.Thrust => weapon.ThrustRecoveryTime,
+            AttackKind.Thrust or AttackKind.Lance => weapon.ThrustRecoveryTime,
             AttackKind.Bash => shield.BashRecoveryTime,
             AttackKind.Kick => kickRecoveryTime,
             _ => weapon.RecoveryTime,
@@ -1444,7 +1453,9 @@ namespace MedievalCombat.Combat
         private Pose StunPose() => new Pose(stunGripPosition, Quaternion.LookRotation(stunBladeDirection, Vector3.forward));
 
         /// <summary>The pose as the weapon is held: kept out of a visible body (see <see cref="BodyClearance"/>).</summary>
-        private Pose Shown(Pose pose)
+        private Pose Shown(Pose pose) => Turned(HeldClear(pose));
+
+        private Pose HeldClear(Pose pose)
         {
             if (BodyClearance == null || weapon == null)
             {
@@ -1487,7 +1498,7 @@ namespace MedievalCombat.Combat
         /// </summary>
         private void PlanSwing(Vector2 travel)
         {
-            float floor = transform.position.y + groundClearance;
+            float floor = GroundLevel + groundClearance;
             float windup = weapon.WindupAngle;
             // Left hand leading, the spear's head out to the right carries the right hand across
             // the body: further round than this, its wrist would fold. Drawn down further for a
@@ -1505,9 +1516,14 @@ namespace MedievalCombat.Combat
             }
 
             _swingFollow = travel.y > 0.1f ? ClearOfGround(travel, follow, floor) : follow;
+            if (Ride != null)
+            {
+                _swingWindup = ClearOfGround(travel, _swingWindup, floor, ofMount: true);
+                _swingFollow = ClearOfGround(travel, _swingFollow, floor, ofMount: true);
+            }
         }
 
-        private float ClearOfGround(Vector2 travel, float end, float floor)
+        private float ClearOfGround(Vector2 travel, float end, float floor, bool ofMount = false)
         {
             const float step = 5f;
             float safe = 0f;
@@ -1517,9 +1533,9 @@ namespace MedievalCombat.Combat
                 float angle = i == steps ? end : Mathf.Sign(end) * step * i;
                 Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
                 Vector3 along = pose.rotation * Vector3.forward;
-                float butt = viewAnchor.TransformPoint(pose.position + along * _weaponButt).y;
-                float tip = viewAnchor.TransformPoint(pose.position + along * _weaponTip).y;
-                if (Mathf.Min(butt, tip) < floor)
+                Vector3 butt = viewAnchor.TransformPoint(pose.position + along * _weaponButt);
+                Vector3 tip = viewAnchor.TransformPoint(pose.position + along * _weaponTip);
+                if (ofMount ? Ride.IsNeckNear(butt, tip) : Mathf.Min(butt.y, tip.y) < floor)
                 {
                     return safe;
                 }
@@ -1551,12 +1567,12 @@ namespace MedievalCombat.Combat
             }
 
             float angularSpeed = Mathf.Abs(delta) * Mathf.Deg2Rad / dt;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxSweepStepDegrees));
+            int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxSweepStepDegrees)));
 
             for (int step = 1; step <= steps; step++)
             {
                 float angle = Mathf.Lerp(fromAngle, toAngle, step / (float)steps);
-                if (CheckBladeAt(travel, angle, angularSpeed))
+                if (CheckBladeAt(travel, angle, angularSpeed, CarryAt(step, steps)))
                 {
                     stoppedAt = angle;
                     return true;
@@ -1587,12 +1603,13 @@ namespace MedievalCombat.Combat
             float baseSpeed = baseTravel.magnitude / dt;
             float perMetre = (tipTravel.magnitude / dt - baseSpeed) / Mathf.Max(0.01f, weapon.BladeEnd - weapon.BladeStart);
             Vector3 travelWorld = (tipTravel.sqrMagnitude > 1e-8f ? tipTravel : baseTravel).normalized;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(travelled / maxThrustStep));
+            int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(travelled / maxThrustStep)));
             for (int step = 1; step <= steps; step++)
             {
                 Pose pose = SwingMath.Blend(from, to, step / (float)steps);
-                Vector3 baseWorld = Along(pose, weapon.BladeStart);
-                Vector3 tipWorld = Along(pose, weapon.BladeEnd);
+                Vector3 carry = CarryAt(step, steps);
+                Vector3 baseWorld = Along(pose, weapon.BladeStart) + carry;
+                Vector3 tipWorld = Along(pose, weapon.BladeEnd) + carry;
                 if (CheckBlades(baseWorld, tipWorld, travelWorld)
                     || CheckBodiesAndEnvironment(baseWorld, tipWorld, weapon.BladeStart, weapon.BladeEnd, travelWorld,
                         perMetre, baseSpeed - perMetre * weapon.BladeStart))
@@ -1616,7 +1633,7 @@ namespace MedievalCombat.Combat
             }
 
             float speed = Mathf.Abs(delta) / dt;
-            int steps = Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxThrustStep));
+            int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxThrustStep)));
             Vector3 along = ThrustDirection;
             Vector3 travelWorld = viewAnchor.TransformDirection(along).normalized;
             for (int step = 1; step <= steps; step++)
@@ -1625,8 +1642,9 @@ namespace MedievalCombat.Combat
                 float startRadius = extension + weapon.BladeStart;
                 float endRadius = extension + weapon.BladeEnd;
                 Pose pose = Shown(ThrustPose(extension));
-                Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeStart);
-                Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd);
+                Vector3 carry = CarryAt(step, steps);
+                Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeStart) + carry;
+                Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd) + carry;
                 if (CheckBlades(baseWorld, tipWorld, travelWorld)
                     || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, 0f, speed))
                 {
@@ -1638,16 +1656,16 @@ namespace MedievalCombat.Combat
             return false;
         }
 
-        private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed)
+        private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed, Vector3 carry)
         {
             // The blade where it is held: the same pose the model shows, kept out of the body.
             Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
             Vector3 blade = pose.rotation * Vector3.forward;
             float startRadius = SwingRadius + weapon.BladeStart;
             float endRadius = SwingRadius + weapon.BladeEnd;
-            Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeStart);
-            Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeEnd);
-            Vector3 travelWorld = viewAnchor.TransformDirection(SwingMath.EdgeDirection(travel, angle)).normalized;
+            Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeStart) + carry;
+            Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeEnd) + carry;
+            Vector3 travelWorld = Quaternion.AngleAxis(SaddleTurn, Vector3.up) * viewAnchor.TransformDirection(SwingMath.EdgeDirection(travel, angle)).normalized;
 
             return CheckBlades(baseWorld, tipWorld, travelWorld)
                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
@@ -1663,7 +1681,8 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove && other.CurrentAttack != AttackKind.Shot;
+                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove
+                    && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance;
                 bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
                 if (!swinging && !blocking)
                 {
@@ -1698,7 +1717,7 @@ namespace MedievalCombat.Combat
         private bool CheckBodiesAndEnvironment(Vector3 baseWorld, Vector3 tipWorld, float startRadius, float endRadius,
             Vector3 travelWorld, float angularSpeed, float linearSpeed)
         {
-            int count = Physics.OverlapCapsuleNonAlloc(baseWorld, tipWorld, weapon.BladeRadius, _overlaps, hitMask,
+            int count = Physics.OverlapCapsuleNonAlloc(baseWorld, tipWorld, weapon.BladeRadius + (CurrentAttack == AttackKind.Lance ? LanceSpread : 0f), _overlaps, hitMask,
                 QueryTriggerInteraction.Collide);
             if (count == 0)
             {
@@ -1714,7 +1733,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
-                if (other.transform.IsChildOf(transform))
+                if (IsOwn(other.transform))
                 {
                     continue;
                 }
@@ -1749,7 +1768,8 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner))
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner)
+                    || (CurrentAttack == AttackKind.Lance && IsAimedOver(owner, tipWorld, travelWorld)))
                 {
                     continue;
                 }
@@ -1777,6 +1797,11 @@ namespace MedievalCombat.Combat
             {
                 Health owner = pair.Key;
                 Candidate candidate = pair.Value;
+                if (_hitThisSwing.Contains(owner) || ReachesPartnerFirst(owner, candidate))
+                {
+                    continue;
+                }
+
                 if (owner.TryGetComponent(out MeleeCombatant defender))
                 {
                     DefenseResult result = defender.ResolveIncoming(this, bladeContact: false);
@@ -1884,20 +1909,33 @@ namespace MedievalCombat.Combat
         private void Land(Health owner, Candidate candidate, Vector3 travelWorld, float contactSpeed)
         {
             BodyZone zone = candidate.Zone.Zone;
-            bool thrust = CurrentAttack == AttackKind.Thrust;
+            bool thrust = CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
+            float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust);
+            contactSpeed = Mathf.Max(0f, contactSpeed + ride);
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
+            speedFactor *= RideDamageFactor(ride);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
-            bool shaft = candidate.AlongBlade < weapon.EdgeStart;
+            bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             // A head hit kills, unless it is the haft or a weapon that cannot kill outright (fists).
-            bool lethal = !shaft && weapon.HeadHitKills && DamageRules.IsLethal(zone);
+            bool lethal = !shaft && weapon.HeadHitKills && candidate.Zone.IsLethal;
             float damage = lethal
-                ? DamageRules.Damage(zone, baseDamage, speedFactor)
-                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * DamageRules.Multiplier(zone) * speedFactor;
+                ? float.PositiveInfinity
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * candidate.Zone.Multiplier * speedFactor;
             var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
                 contactSpeed, gameObject, weapon, CurrentAttack, shaft);
 
             _hitThisSwing.Add(owner);
+            if (PartnerOf(owner) is { } partner)
+            {
+                _hitThisSwing.Add(partner);
+            }
+
             owner.ApplyHit(hit);
+            if (CurrentAttack == AttackKind.Lance)
+            {
+                Unseat(owner, hit);
+            }
+
             HitLanded?.Invoke(hit, candidate.Zone);
             AnyHitLanded?.Invoke(this, hit, candidate.Zone);
         }

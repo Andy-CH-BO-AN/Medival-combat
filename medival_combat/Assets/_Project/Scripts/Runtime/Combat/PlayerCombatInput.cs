@@ -16,6 +16,8 @@ namespace MedievalCombat.Combat
     /// time except while stunned; scrolling is ignored while the block is held and just after,
     /// so fingers resting for a two-finger click do not change weapon.
     ///
+    /// Riding fast with a spear, holding Thrust levels it like a lance (see <see cref="UpdateThrust"/>).
+    ///
     /// With a bow, hold Attack (or Thrust) to draw and let go to shoot; Block lets the string down.
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
@@ -71,6 +73,7 @@ namespace MedievalCombat.Combat
         private InputAction _look;
         private bool _wantsDraw;
         private bool _drawing;
+        private bool _wantsLance;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
@@ -124,6 +127,7 @@ namespace MedievalCombat.Combat
             {
                 _cursorWasLocked = false; // the click on 繼續 must not also swing
                 _combatant.EndBlock();
+                _combatant.LowerLance();
                 LetDown();
                 return;
             }
@@ -137,6 +141,7 @@ namespace MedievalCombat.Combat
             if (Suppressed || !cursorOk)
             {
                 _combatant.EndBlock();
+                _combatant.LowerLance();
                 LetDown();
                 return;
             }
@@ -151,9 +156,9 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TryStartAttack(PredictedDirection);
             }
-            else if (_thrust != null && _thrust.WasPressedThisFrame())
+            else if (_thrust != null)
             {
-                _combatant.TryStartThrust();
+                UpdateThrust();
             }
 
             if (_bash != null && _bash.WasPressedThisFrame())
@@ -167,6 +172,33 @@ namespace MedievalCombat.Combat
             else if (_switchGrip != null && _switchGrip.WasPressedThisFrame())
             {
                 _combatant.TrySwitchGrip();
+            }
+        }
+
+        /// <summary>
+        /// A press thrusts. Riding fast with a long weapon, holding it levels the weapon like a lance
+        /// instead (also when the mount only gathers speed while it is held); letting go raises it.
+        /// One hold is one lance: after it has struck, a new press is needed.
+        /// </summary>
+        private void UpdateThrust()
+        {
+            if (_thrust.WasPressedThisFrame())
+            {
+                _wantsLance = true;
+                if (!_combatant.CanCouch)
+                {
+                    _combatant.TryStartThrust();
+                }
+            }
+
+            if (!_thrust.IsPressed())
+            {
+                _wantsLance = false;
+                _combatant.LowerLance();
+            }
+            else if (_wantsLance && _combatant.CanCouch && _combatant.TryCouchLance())
+            {
+                _wantsLance = false;
             }
         }
 
