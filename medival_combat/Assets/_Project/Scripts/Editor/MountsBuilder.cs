@@ -160,6 +160,12 @@ namespace MedievalCombat.EditorTools
                 tilt.SetParent(root.transform, false);
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, tilt);
                 instance.name = "Model";
+                // The importer makes its own group from the _LOD names; the root's below replaces it.
+                if (instance.TryGetComponent(out LODGroup imported))
+                {
+                    Object.DestroyImmediate(imported);
+                }
+
                 instance.transform.SetLocalPositionAndRotation(Vector3.zero, instance.transform.localRotation);
                 Animator animator = instance.TryGetComponent(out Animator own) ? own : instance.AddComponent<Animator>();
                 animator.avatar = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Avatar>().FirstOrDefault();

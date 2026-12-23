@@ -890,7 +890,8 @@ PrefabInstance:
       propertyPath: m_CullingMode
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 4742473837712756890, guid: 9a696ddbffb7a46a29ce86f07623b85d, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -1191941338690516855, guid: 9a696ddbffb7a46a29ce86f07623b85d, type: 3}

@@ -120,6 +120,7 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
+            MeleeCombatant.SyncBodies();
             Vector3 along = way / distance;
             int count = Physics.RaycastNonAlloc(from, along, Hits, distance, hitMask, QueryTriggerInteraction.Collide);
             System.Array.Sort(Hits, 0, count, ByDistance);

@@ -178,7 +178,7 @@ namespace MedievalCombat.Feedback
         private void OnHitLanded(MeleeCombatant attacker, HitInfo hit, HitZone zone)
         {
             SurfaceKind surface = zone != null ? zone.Surface : SurfaceKind.Flesh;
-            bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.ShaftHit;
+            bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.Kind == AttackKind.Trample || hit.ShaftHit;
             SoundId id = blunt ? SoundId.Thud
                 : hit.Kind == AttackKind.Shot && surface != SurfaceKind.Flesh ? SoundId.ArrowHit
                 : ImpactFor(surface);

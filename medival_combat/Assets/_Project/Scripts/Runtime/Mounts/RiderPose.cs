@@ -10,11 +10,13 @@ namespace MedievalCombat.Mounts
     {
         private Rider _rider;
         private SoldierBody _body;
+        private MeleeCombatant _fighter;
 
         private void Awake()
         {
             _rider = GetComponent<Rider>();
             _body = GetComponent<SoldierBody>();
+            _fighter = GetComponent<MeleeCombatant>();
         }
 
         private void LateUpdate()
@@ -26,7 +28,7 @@ namespace MedievalCombat.Mounts
             }
 
             MountDefinition d = mount.Definition;
-            _body.Sit(mount.Saddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _rider.Seated);
+            _body.Sit(mount.Saddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _fighter.SaddleTurn, _rider.Seated);
         }
     }
 }

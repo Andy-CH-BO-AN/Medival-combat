@@ -12,7 +12,7 @@ namespace MedievalCombat.Mounts
     /// </summary>
     [DefaultExecutionOrder(25)] // after MountMotor
     [RequireComponent(typeof(Health), typeof(MountMotor), typeof(MountBody))]
-    public sealed class Mount : MonoBehaviour
+    public sealed partial class Mount : MonoBehaviour
     {
         [Tooltip("The bone the rider sits on, turned and moved by the gait.")]
         [SerializeField] private Transform saddle;
@@ -72,6 +72,8 @@ namespace MedievalCombat.Mounts
             {
                 Physics.IgnoreCollision(GetComponent<CharacterController>(), bulk, true);
             }
+
+            FindNeck();
         }
 
         private void OnEnable()
