@@ -84,6 +84,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<PauseMenu>();
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
+            match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
 
             ColosseumBuilder.Build(new GameObject("Colosseum").transform);
@@ -132,6 +133,7 @@ namespace MedievalCombat.EditorTools
             var serialized = new SerializedObject(menu);
             serialized.FindProperty("orbit").objectReferenceValue = rig;
             serialized.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
+            serialized.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
@@ -157,22 +159,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<DisplayHotkeys>();
             var studio = new SerializedObject(app.AddComponent<AnimationStudio>());
             studio.FindProperty("fighterPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
-            GameObject[] looks = SoldiersBuilder.LoadPrefabs();
-            SerializedProperty lookList = studio.FindProperty("looks");
-            lookList.arraySize = looks.Length;
-            for (int i = 0; i < looks.Length; i++)
-            {
-                lookList.GetArrayElementAtIndex(i).objectReferenceValue = looks[i];
-            }
-
-            string[] names = { "羅馬兵 A", "羅馬兵 B", "維京兵 A", "維京兵 B" };
-            SerializedProperty nameList = studio.FindProperty("lookNames");
-            nameList.arraySize = looks.Length;
-            for (int i = 0; i < looks.Length; i++)
-            {
-                nameList.GetArrayElementAtIndex(i).stringValue = i < names.Length ? names[i] : looks[i].name;
-            }
-
+            studio.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             studio.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             studio.FindProperty("studioCamera").objectReferenceValue = studioCamera;
             studio.ApplyModifiedPropertiesWithoutUndo();

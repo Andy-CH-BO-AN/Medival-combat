@@ -4,17 +4,33 @@ using UnityEngine;
 namespace MedievalCombat.Modes
 {
     /// <summary>
-    /// Outside the duel (the training ground), arms the player with the weapon and shield picked
-    /// in the main menu, so both can be tried on the dummies.
+    /// Outside the duel (the training ground), dresses and arms the player as picked
+    /// in the main menu, so it can all be tried on the dummies.
     /// </summary>
     public sealed class MenuLoadout : MonoBehaviour
     {
         [SerializeField] private WeaponCatalog weapons;
+        [SerializeField] private SoldierRoster soldiers;
 
         public WeaponCatalog Weapons
         {
             get => weapons;
             set => weapons = value;
+        }
+
+        public SoldierRoster Soldiers
+        {
+            get => soldiers;
+            set => soldiers = value;
+        }
+
+        private void Awake()
+        {
+            var player = FindAnyObjectByType<PlayerCombatInput>();
+            if (soldiers != null)
+            {
+                soldiers.Dress(player, DuelSettings.PlayerLook);
+            }
         }
 
         private void Start()

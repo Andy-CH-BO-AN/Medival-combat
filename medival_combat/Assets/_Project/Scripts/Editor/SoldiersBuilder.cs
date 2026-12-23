@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using MedievalCombat.Combat;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,7 +8,7 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.EditorTools
 {
     /// <summary>
-    /// Imports the four soldier models (SagaBurst ordinary infantry, see the folder's
+    /// Imports the soldier models (SagaBurst characters, see the folder's
     /// ATTRIBUTION.md) as Humanoid with an explicit bone map, gives each a URP Lit material and
     /// saves one prefab per soldier, facing +Z with the feet on the origin, animated by the
     /// KayKit controller (<see cref="SoldierAnimationBuilder"/>). The NPC bodies
@@ -19,9 +20,33 @@ namespace MedievalCombat.EditorTools
         public const string PrefabsFolder = "Assets/_Project/Prefabs/Soldiers";
         private const string MaterialsFolder = "Assets/_Project/Materials";
 
-        public static readonly string[] Names = { "RomanSoldierA", "RomanSoldierB", "VikingSoldierA", "VikingSoldierB" };
+        public const string RosterPath = "Assets/_Project/Data/SoldierRoster.asset";
 
-        /// <summary>Humanoid bone → bone name in the soldier rig (all four share it).</summary>
+        /// <summary>Folder and menu name. New ones last: the menu saves its pick by the place in the list.</summary>
+        public static readonly (string folder, string displayName)[] Roster =
+        {
+            ("RomanSoldierA", "羅馬兵 A"),
+            ("RomanSoldierB", "羅馬兵 B"),
+            ("VikingSoldierA", "維京兵 A"),
+            ("VikingSoldierB", "維京兵 B"),
+            ("RomanInfantry", "羅馬步兵"),
+            ("RomanCenturion", "百夫長"),
+            ("MaskedRoman", "面具羅馬人"),
+            ("RomanStatesman", "元老"),
+            ("ByzantineCataphract", "拜占庭鐵騎"),
+            ("VikingInfantry", "維京步兵"),
+            ("VikingChampion", "維京勇士"),
+            ("VarangianCaptain", "瓦良格隊長"),
+            ("DragonOathguard", "龍誓衛士"),
+            ("IronbloodWarlord", "鐵血戰王"),
+            ("NordicWarrior", "北地平民"),
+            ("ShadowWarden", "暗影守望者"),
+            ("Bandit", "強盜"),
+        };
+
+        public static readonly string[] Names = Roster.Select(r => r.folder).ToArray();
+
+        /// <summary>Humanoid bone → bone name in the soldier rigs (a rig may lack an upper chest).</summary>
         private static readonly (HumanBodyBones human, string bone)[] BoneMap =
         {
             (HumanBodyBones.Hips, "hips"),
@@ -84,7 +109,25 @@ namespace MedievalCombat.EditorTools
             M0ArenaBuilder.EnsureFolder(PrefabsFolder);
             M0ArenaBuilder.EnsureFolder(MaterialsFolder);
             RuntimeAnimatorController controller = SoldierAnimationBuilder.Build();
-            return Names.Select(n => BuildOne(n, controller)).ToArray();
+            GameObject[] prefabs = Names.Select(n => BuildOne(n, controller)).ToArray();
+            BuildRoster(prefabs);
+            return prefabs;
+        }
+
+        public static SoldierRoster LoadRoster() => AssetDatabase.LoadAssetAtPath<SoldierRoster>(RosterPath);
+
+        /// <summary>The list the menus read (rewritten on every rebuild).</summary>
+        private static void BuildRoster(GameObject[] prefabs)
+        {
+            SoldierRoster roster = LoadRoster();
+            if (roster == null)
+            {
+                roster = ScriptableObject.CreateInstance<SoldierRoster>();
+                AssetDatabase.CreateAsset(roster, RosterPath);
+            }
+
+            roster.SetEntries(Roster.Select((r, i) => new SoldierRoster.Entry { displayName = r.displayName, prefab = prefabs[i] }).ToArray());
+            EditorUtility.SetDirty(roster);
         }
 
         /// <summary>The soldier prefabs already built, in <see cref="Names"/> order.</summary>
@@ -196,7 +239,8 @@ namespace MedievalCombat.EditorTools
             }
 
             HumanDescription description = importer.humanDescription;
-            HumanBone[] wanted = BoneMap.Select(p => new HumanBone
+            var bones = new HashSet<string>(AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Transform>(true).Select(t => t.name));
+            HumanBone[] wanted = BoneMap.Where(p => bones.Contains(p.bone)).Select(p => new HumanBone
             {
                 humanName = HumanTrait.BoneName[(int)p.human],
                 boneName = p.bone,
@@ -205,6 +249,12 @@ namespace MedievalCombat.EditorTools
             if (!SameMap(description.human, wanted))
             {
                 description.human = wanted;
+                SkeletonBone[] tPose = TPose(AssetDatabase.LoadAssetAtPath<GameObject>(path));
+                if (tPose != null)
+                {
+                    description.skeleton = tPose;
+                }
+
                 importer.humanDescription = description;
                 dirty = true;
             }
@@ -214,6 +264,67 @@ namespace MedievalCombat.EditorTools
                 importer.SaveAndReimport();
             }
         }
+
+        /// <summary>
+        /// The skeleton with its arms out to the sides, palms down and fingers straight: the pose
+        /// a Humanoid avatar measures its muscles from. Null for a model that already stands so
+        /// (its arms at most <see cref="HangingArm"/> below level).
+        /// </summary>
+        private static SkeletonBone[] TPose(GameObject model)
+        {
+            GameObject go = Object.Instantiate(model);
+            go.name = model.name;
+            try
+            {
+                Dictionary<string, Transform> all = go.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+                Vector3 across = Vector3.ProjectOnPlane(all["upper_arm_r"].position - all["upper_arm_l"].position, Vector3.up).normalized;
+                Vector3 hanging = (all["hand_r"].position - all["upper_arm_r"].position).normalized;
+                if (Mathf.Asin(-hanging.y) * Mathf.Rad2Deg < HangingArm)
+                {
+                    return null;
+                }
+
+                foreach (string side in new[] { "_r", "_l" })
+                {
+                    Vector3 outwards = side == "_r" ? across : -across;
+                    void Straighten(string bone, string next)
+                    {
+                        if (all.TryGetValue(bone + side, out Transform t) && all.TryGetValue(next + side, out Transform n))
+                        {
+                            t.rotation = Quaternion.FromToRotation(n.position - t.position, outwards) * t.rotation;
+                        }
+                    }
+
+                    Straighten("upper_arm", "lower_arm");
+                    Straighten("lower_arm", "hand");
+                    Straighten("hand", "middle_01");
+                    Transform hand = all["hand" + side];
+                    Vector3 knuckles = all["pinky_01" + side].position - all["index_01" + side].position;
+                    Vector3 palm = Vector3.Cross(knuckles, outwards) * (side == "_r" ? 1f : -1f);
+                    hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(Vector3.ProjectOnPlane(palm, outwards), Vector3.down, outwards), outwards) * hand.rotation;
+                    foreach (string finger in new[] { "index", "middle", "ring", "pinky" })
+                    {
+                        Straighten(finger + "_01", finger + "_02");
+                        Straighten(finger + "_02", finger + "_03");
+                    }
+                }
+
+                return go.GetComponentsInChildren<Transform>(true).Select(t => new SkeletonBone
+                {
+                    name = t.name,
+                    position = t.localPosition,
+                    rotation = t.localRotation,
+                    scale = t.localScale,
+                }).ToArray();
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>Arms that hang more than this below level are no T pose, degrees.</summary>
+        private const float HangingArm = 35f;
 
         private static bool SameMap(HumanBone[] current, HumanBone[] wanted)
         {
@@ -235,6 +346,7 @@ namespace MedievalCombat.EditorTools
         {
             Texture2D baseColor = ImportTexture($"{folder}/{name}_BaseColor.png", true, 2048);
             Texture2D metallic = ImportTexture($"{folder}/{name}_MetallicSmoothness.png", false, 1024);
+            Texture2D normal = ImportTexture($"{folder}/{name}_Normal.png", false, 1024, TextureImporterType.NormalMap); // some have none
             string path = $"{MaterialsFolder}/M_{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
@@ -247,18 +359,24 @@ namespace MedievalCombat.EditorTools
             material.SetTexture("_BaseMap", baseColor);
             material.SetTexture("_MetallicGlossMap", metallic);
             material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (normal != null)
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.EnableKeyword("_NORMALMAP");
+            }
+
             material.SetFloat("_Smoothness", 1f); // scales the map's alpha
             material.SetFloat("_Cull", (float)CullMode.Off); // the source material is double-sided
             EditorUtility.SetDirty(material);
             return material;
         }
 
-        private static Texture2D ImportTexture(string path, bool sRGB, int maxSize)
+        private static Texture2D ImportTexture(string path, bool sRGB, int maxSize, TextureImporterType type = TextureImporterType.Default)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer != null && (importer.sRGBTexture != sRGB || importer.maxTextureSize != maxSize))
+            if (importer != null && (importer.textureType != type || importer.sRGBTexture != sRGB || importer.maxTextureSize != maxSize))
             {
-                importer.textureType = TextureImporterType.Default;
+                importer.textureType = type;
                 importer.sRGBTexture = sRGB;
                 importer.maxTextureSize = maxSize;
                 importer.SaveAndReimport();

@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6268dc685199e4343b7bf43753cd22cb, type: 3}
+  m_Name: SoldierRoster
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierRoster
+  entries:
+  - displayName: "\u7F85\u99AC\u5175 A"
+    prefab: {fileID: 7306860367873031197, guid: 638a077df65124882b85618e62cf453d, type: 3}
+  - displayName: "\u7F85\u99AC\u5175 B"
+    prefab: {fileID: 5413341718392354729, guid: 447cbc61329e0461b978c93d004ff113, type: 3}
+  - displayName: "\u7DAD\u4EAC\u5175 A"
+    prefab: {fileID: 42487247146650007, guid: 2efafe843b95d414bb1ea34c4a5987c6, type: 3}
+  - displayName: "\u7DAD\u4EAC\u5175 B"
+    prefab: {fileID: 3924547763890696311, guid: 03f837c57e67e45feb5149cca8de0626, type: 3}
+  - displayName: "\u7F85\u99AC\u6B65\u5175"
+    prefab: {fileID: 8017948064400896626, guid: 03412a39865184826afb50911a407e22, type: 3}
+  - displayName: "\u767E\u592B\u9577"
+    prefab: {fileID: 6876602605477134771, guid: 419961201d36f49028a87e0932f73844, type: 3}
+  - displayName: "\u9762\u5177\u7F85\u99AC\u4EBA"
+    prefab: {fileID: 112168570416710572, guid: 0228d941d8cdc438284649966ead81be, type: 3}
+  - displayName: "\u5143\u8001"
+    prefab: {fileID: 4719744484295712898, guid: 0f792666a31c340a9833ce02a0d28216, type: 3}
+  - displayName: "\u62DC\u5360\u5EAD\u9435\u9A0E"
+    prefab: {fileID: 8705122067240429725, guid: 1b96036aea9d347a6b0c2bd0be01a4d5, type: 3}
+  - displayName: "\u7DAD\u4EAC\u6B65\u5175"
+    prefab: {fileID: 2525712092521662166, guid: af18938d894d644c1846c81346e29811, type: 3}
+  - displayName: "\u7DAD\u4EAC\u52C7\u58EB"
+    prefab: {fileID: 1615721234455165472, guid: 71bf1de8cbd7b40b283b570e11385f78, type: 3}
+  - displayName: "\u74E6\u826F\u683C\u968A\u9577"
+    prefab: {fileID: 7078115891143920649, guid: 042ac0cc42ddf4b97bc0ebbfec22d91e, type: 3}
+  - displayName: "\u9F8D\u8A93\u885B\u58EB"
+    prefab: {fileID: 782501181408836255, guid: 6bff21960cfce43c0b55727d907b5bfc, type: 3}
+  - displayName: "\u9435\u8840\u6230\u738B"
+    prefab: {fileID: 41936815922606886, guid: 56121bc9f52d040cda1dcf6e542c7ed9, type: 3}
+  - displayName: "\u5317\u5730\u5E73\u6C11"
+    prefab: {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
+  - displayName: "\u6697\u5F71\u5B88\u671B\u8005"
+    prefab: {fileID: 7069988107645059053, guid: 8ce65da8d68af45bbb98b91251b43b14, type: 3}
+  - displayName: "\u5F37\u76DC"
+    prefab: {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}

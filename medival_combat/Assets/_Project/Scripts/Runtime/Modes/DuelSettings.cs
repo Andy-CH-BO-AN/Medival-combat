@@ -10,7 +10,7 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>The opponent difficulty and both fighters' weapons and shields picked in the main menu, remembered between runs.</summary>
+    /// <summary>The opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
@@ -19,6 +19,8 @@ namespace MedievalCombat.Modes
         private const string PlayerShieldKey = "settings.duel.playerShield";
         private const string OpponentShieldKey = "settings.duel.opponentShield";
         private const string OpponentRandomKey = "settings.duel.opponentRandom";
+        private const string PlayerLookKey = "settings.duel.playerLook";
+        private const string OpponentLookKey = "settings.duel.opponentLook";
 
         /// <summary>Index into the weapon catalog of the player's weapon.</summary>
         public static int PlayerWeapon
@@ -53,6 +55,20 @@ namespace MedievalCombat.Modes
         {
             get => PlayerPrefs.GetInt(OpponentRandomKey, 0) != 0;
             set => SaveInt(OpponentRandomKey, value ? 1 : 0);
+        }
+
+        /// <summary>Index into the soldier roster of the player's body.</summary>
+        public static int PlayerLook
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(PlayerLookKey, 0));
+            set => SaveInt(PlayerLookKey, value);
+        }
+
+        /// <summary>Index into the soldier roster of the opponent's body, −1 for a random one each match.</summary>
+        public static int OpponentLook
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentLookKey, 0)) - 1;
+            set => SaveInt(OpponentLookKey, value + 1);
         }
 
         private static void SaveInt(string key, int value)

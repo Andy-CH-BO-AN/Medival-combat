@@ -168,6 +168,7 @@ MonoBehaviour:
   orbit: {fileID: 896499469}
   orbitDegreesPerSecond: 3
   weapons: {fileID: 11400000, guid: c306e85fa21494aad92a3440c22abc79, type: 2}
+  soldiers: {fileID: 11400000, guid: 65c9014f13f9540e88fad4a082edc9d4, type: 2}
 --- !u!114 &261961533
 MonoBehaviour:
   m_ObjectHideFlags: 0

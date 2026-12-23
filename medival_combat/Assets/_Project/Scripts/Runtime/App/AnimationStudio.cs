@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 namespace MedievalCombat.App
 {
     /// <summary>
-    /// The animation studio: every soldier look (rows) holding every weapon of the menu, with and
+    /// The animation studio: the soldier looks (rows, four at a time) holding every weapon of the menu, with and
     /// without the shield (columns), all playing the move picked on the panel together, so the
     /// same move can be compared across weapons and bodies. Moves repeat; time can be slowed or
     /// paused. Walking plays in place (a treadmill). The fighters have no brains and nobody gets
@@ -18,9 +18,8 @@ namespace MedievalCombat.App
     {
         [Tooltip("The NPC fighter to fill the studio with (its brain is switched off).")]
         [SerializeField] private GameObject fighterPrefab;
-        [Tooltip("Soldier looks, one row each.")]
-        [SerializeField] private GameObject[] looks = new GameObject[0];
-        [SerializeField] private string[] lookNames = new string[0];
+        [Tooltip("The soldier looks, one row each, a few rows at a time.")]
+        [SerializeField] private SoldierRoster soldiers;
         [Tooltip("The weapons (and shield) to show, one column per weapon and per weapon with the shield.")]
         [SerializeField] private WeaponCatalog weapons;
         [SerializeField] private StudioCamera studioCamera;
@@ -50,6 +49,9 @@ namespace MedievalCombat.App
 
         private const float HoldBow = 0.7f;
 
+        /// <summary>Rows on the floor together: the whole roster would be over two hundred fighters.</summary>
+        public const int RowsAtOnce = 4;
+
         /// <summary>One fighter in the grid.</summary>
         public sealed class Slot
         {
@@ -74,6 +76,7 @@ namespace MedievalCombat.App
         private float _speed = 1f;
         private bool _paused;
         private int _lookFilter = -1;
+        private int _firstLook;
         private Slot _focused;
         private Rect _panel;      // screen pixels, y down
         private float _panelHeight = 760f;
@@ -127,10 +130,20 @@ namespace MedievalCombat.App
 
         private void Spawn()
         {
-            if (fighterPrefab == null || weapons == null || looks.Length == 0)
+            if (fighterPrefab == null || weapons == null || Looks == 0)
             {
                 return;
             }
+
+            foreach (Slot old in _slots)
+            {
+                old.Fighter.gameObject.SetActive(false);
+                Destroy(old.Fighter.gameObject);
+            }
+
+            _slots.Clear();
+            _columnLabels.Clear();
+            GameObject[] looks = soldiers.Prefabs;
 
             // Columns: each weapon, and each one-handed weapon again with the shield beside it.
             var columns = new List<(WeaponDefinition weapon, bool shield)>();
@@ -151,14 +164,14 @@ namespace MedievalCombat.App
             var holder = new GameObject("Spawning");
             holder.SetActive(false);
             float width = (columns.Count - 1) * columnSpacing;
-            for (int look = 0; look < looks.Length; look++)
+            for (int look = _firstLook; look < Mathf.Min(_firstLook + RowsAtOnce, looks.Length); look++)
             {
                 for (int column = 0; column < columns.Count; column++)
                 {
                     GameObject go = Instantiate(fighterPrefab, holder.transform);
                     go.name = $"{LookName(look)} {_columnLabels[column]}";
                     go.GetComponent<SoldierBody>()?.Configure(looks, look);
-                    var home = new Vector3(column * columnSpacing - width * 0.5f, 0f, look * rowSpacing);
+                    var home = new Vector3(column * columnSpacing - width * 0.5f, 0f, (look - _firstLook) * rowSpacing);
                     Quaternion facing = Quaternion.Euler(0f, 180f, 0f); // towards the camera (−Z)
                     go.transform.SetParent(transform, false);
                     go.transform.SetPositionAndRotation(home, facing);
@@ -191,17 +204,27 @@ namespace MedievalCombat.App
             Destroy(holder);
         }
 
-        private string LookName(int look) => look < lookNames.Length && !string.IsNullOrEmpty(lookNames[look]) ? lookNames[look] : $"#{look + 1}";
+        private int Looks => soldiers != null ? soldiers.Count : 0;
+
+        private string LookName(int look) => soldiers.Name(look);
 
         private bool Shown(Slot slot) => _lookFilter < 0 || slot.Look == _lookFilter;
 
-        /// <summary>Shows one look's row only, or every row for −1.</summary>
         /// <summary>Plays the move once or over and over.</summary>
         public void SetRepeat(bool repeat) => _repeat = repeat;
 
+        /// <summary>Shows one look's row only (bringing in its group of rows), or the whole group for −1.</summary>
         public void ShowLook(int look)
         {
             _lookFilter = look;
+            int first = look < 0 ? _firstLook : look / RowsAtOnce * RowsAtOnce;
+            bool bringIn = first != _firstLook;
+            if (bringIn)
+            {
+                _firstLook = first;
+                Spawn();
+            }
+
             foreach (Slot slot in _slots)
             {
                 slot.Fighter.gameObject.SetActive(Shown(slot));
@@ -209,6 +232,27 @@ namespace MedievalCombat.App
 
             _focused = null;
             FrameVisible();
+            if (bringIn)
+            {
+                StartCoroutine(PlayOnceTheyStand());
+            }
+            else
+            {
+                Play(_move);
+            }
+        }
+
+        /// <summary>New fighters pair their bones and take their weapons in their first frame.</summary>
+        private IEnumerator PlayOnceTheyStand()
+        {
+            if (_running != null)
+            {
+                StopCoroutine(_running);
+                _running = null;
+            }
+
+            yield return null;
+            yield return null;
             Play(_move);
         }
 
@@ -557,17 +601,17 @@ namespace MedievalCombat.App
             y += 24f;
             int perRow = 3;
             float cell = (width - 8f * (perRow - 1)) / perRow;
-            for (int i = -1; i < looks.Length; i++)
+            for (int i = -1; i < Looks; i++)
             {
                 int k = i + 1;
                 var rect = new Rect(x + k % perRow * (cell + 8f), y + k / perRow * 40f, cell, 34f);
-                if (MenuStyle.Toggle(rect, i < 0 ? "全部" : LookName(i), _lookFilter == i) && _lookFilter != i)
+                if (MenuStyle.Toggle(rect, i < 0 ? "這四排" : LookName(i), _lookFilter == i) && _lookFilter != i)
                 {
                     ShowLook(i);
                 }
             }
 
-            y += Mathf.Ceil((looks.Length + 1) / (float)perRow) * 40f + 6f;
+            y += Mathf.Ceil((Looks + 1) / (float)perRow) * 40f + 6f;
 
             GUI.Label(new Rect(x, y, width, 22f), "移動（原地）", _small);
             y += 24f;
