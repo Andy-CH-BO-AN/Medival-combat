@@ -38,12 +38,18 @@ scripts/build-macos.sh --smoke
   - 30 × 20 公尺的橢圓沙地，外圍 2.6 公尺高的石牆，四個方位各有一道鐵柵門。
   - 三層石階看台，加上三層羅馬拱廊外牆、主門柱廊、皇帝包廂。
   - 包廂兩側和主門外各有一對大理石雕像，雕像改自 SagaBurst 的羅馬角色模型（來源見 `Assets/_Project/Models/Statues/ATTRIBUTION.md`）。
+  - 沙地、石材、包廂的大理石、布料和外圍草地用 Poly Haven 的 CC0 貼圖（雕像維持光滑無貼圖，金、青銅、鐵維持純色），天空是 Poly Haven 的 CC0 HDRI（來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md` 和 `Assets/_Project/Textures/Sky/ATTRIBUTION.md`）。
   - 還有火盆、紅色旗幟、紅白相間的遮陽篷（velarium）、外圍石板廣場和柏樹。
+  - 看台上坐著七、八千名觀眾（剪影貼片，一個網格），沙地上有飄浮的沙塵。
+  - 對決時，砍到肉會在沙地留下血跡，走動會留下腳印，舊的痕跡會被重複使用（`SandMarks` 元件，可在 App 物件上關掉血跡）。
   - 建築在場景載入時由 `Colosseum` 元件產生，不另存網格檔。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。你拿的武器和盾牌跟主選單選的一樣。
+- **音效**：揮砍、格擋、招架、打中不同材質、痛叫、倒地、依地面變化的腳步聲，競技場裡有觀眾聲和勝負音效，暫停時全部靜音。音檔都是 OpenGameArt 的 CC0 素材（來源見 `Assets/_Project/Audio/ATTRIBUTION.md`），由 `CombatAudio` 元件播放，缺音檔時就安靜不報錯。
 - 戰鬥中按 Esc 會暫停，暫停畫面可以選繼續或回主選單。
 
 三個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。
+
+要比較畫面改動前後，開 **Medieval Combat > Capture Comparison Shots**：它會從五個固定視角（第一人稱、對手近照、從沙地看觀眾席、從看台看、空拍）各渲染一張 1600×900 的 PNG，存到 `medival_combat/Screenshots/<日期時間>/`（不進 git），可以直接附到 PR 上。請在編輯模式下用（Play 模式會被拒絕），截圖時火盆亮度固定，同一個 commit 截兩次會一樣。截圖用 SMAA，遊戲裡是 TAA，所以觀眾席條紋的閃爍要進遊戲看。
 
 | 操作 | 按鍵 |
 | --- | --- |

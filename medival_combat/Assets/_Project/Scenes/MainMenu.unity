@@ -15,18 +15,18 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.74, g: 0.8, b: 0.86, a: 1}
-  m_FogMode: 1
-  m_FogDensity: 0.01
+  m_FogColor: {r: 0.66, g: 0.682, b: 0.699, a: 1}
+  m_FogMode: 2
+  m_FogDensity: 0.0022
   m_LinearFogStart: 150
   m_LinearFogEnd: 700
-  m_AmbientSkyColor: {r: 0.55, g: 0.65, b: 0.78, a: 1}
-  m_AmbientEquatorColor: {r: 0.68, g: 0.62, b: 0.52, a: 1}
-  m_AmbientGroundColor: {r: 0.42, g: 0.35, b: 0.25, a: 1}
-  m_AmbientIntensity: 1
-  m_AmbientMode: 1
+  m_AmbientSkyColor: {r: 0.5, g: 0.62, b: 0.82, a: 1}
+  m_AmbientEquatorColor: {r: 0.66, g: 0.6, b: 0.52, a: 1}
+  m_AmbientGroundColor: {r: 0.48, g: 0.4, b: 0.29, a: 1}
+  m_AmbientIntensity: 0.7
+  m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 8622be7340b24e0aa5df6916c3cd410c, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 133605310}
   - component: {fileID: 133605309}
   - component: {fileID: 133605308}
+  - component: {fileID: 133605311}
   m_Layer: 0
   m_Name: App
   m_TagString: Untagged
@@ -137,6 +138,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &133605311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 133605307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e01a8719d1648c09ee2a62800b5704c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.CombatAudio
+  library: {fileID: 11400000, guid: 4e0185852fdc4af3b2b9a6204d272cde, type: 2}
+  stride: 0.75
+  audibleDistance: 45
 --- !u!114 &133605308
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -359,8 +375,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
-  m_Color: {r: 1, g: 0.94, b: 0.84, a: 1}
-  m_Intensity: 1.45
+  m_Color: {r: 1, g: 0.9, b: 0.78, a: 1}
+  m_Intensity: 1.7
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.802082
@@ -422,13 +438,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1033147157}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3461569, y: -0.2416284, z: 0.09275246, w: 0.90176946}
+  m_LocalRotation: {x: 0.23367861, y: -0.25113100, z: 0.06261399, w: 0.9372337}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
+  m_LocalEulerAnglesHint: {x: 28, y: -30, z: 0}
 --- !u!1 &1446878380
 GameObject:
   m_ObjectHideFlags: 0
@@ -553,7 +569,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.Colosseum
   materials:
   - part: 0
-    material: {fileID: 2100000, guid: ca86d089cec92403a9cc5e741ba38111, type: 2}
+    material: {fileID: 2100000, guid: 0f9957f7b89846e8b42eeefbc0b36de5, type: 2}
   - part: 1
     material: {fileID: 2100000, guid: e8e1d0fc9f0c7480a9c7d575aa27c2a9, type: 2}
   - part: 2
@@ -567,7 +583,7 @@ MonoBehaviour:
   - part: 6
     material: {fileID: 2100000, guid: 74ba79bd7877a41528975be1fa4c7bff, type: 2}
   - part: 7
-    material: {fileID: 2100000, guid: d0c40d31e0e0e493ba44da8c9fe8ae53, type: 2}
+    material: {fileID: 2100000, guid: 8eaccabc6f9c49f4b87366ae01704526, type: 2}
   - part: 8
     material: {fileID: 2100000, guid: 822d364b5010f461d8d1bf8f04ba7c48, type: 2}
   - part: 9
@@ -586,6 +602,10 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: a2fa6b97514d34a98adf57da1c4ada0c, type: 2}
   - part: 16
     material: {fileID: 2100000, guid: 9fc93d8e79607463dbd7ec60e78cdc23, type: 2}
+  - part: 17
+    material: {fileID: 2100000, guid: 469bb121f1734692a4031423298f28e6, type: 2}
+  - part: 18
+    material: {fileID: 2100000, guid: d0c40d31e0e0e493ba44da8c9fe8ae53, type: 2}
   fireMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
   oratorStatue: {fileID: -2432090755550338912, guid: 208578af60d6e45b0bc5ee3124864b52, type: 3}
   legionaryStatue: {fileID: -2432090755550338912, guid: 8034d371134cb47789d1367eb9472acf, type: 3}
@@ -593,6 +613,10 @@ MonoBehaviour:
   treeSeed: 7
   treeCount: 70
   braziersLit: 1
+  crowd: 1
+  crowdFill: 0.62
+  crowdSeed: 17
+  dustMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
 --- !u!4 &2011774611
 Transform:
   m_ObjectHideFlags: 0

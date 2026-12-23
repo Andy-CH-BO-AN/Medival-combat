@@ -7,6 +7,11 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// Accumulates triangles for one procedural mesh: quads that face a requested direction,
     /// boxes, cylinders and cones, prisms and flat arch panels.
+    ///
+    /// UVs are in metres everywhere, so a tiling texture keeps one scale across the whole
+    /// colosseum: a quad's UVs run along its edges from its first corner, a cylinder's around its
+    /// circumference and up its side, and a triangle's (and an arch panel's) are a planar
+    /// projection along its normal. The mesh gets tangents, so normal maps work.
     /// </summary>
     public sealed class MeshBuilder
     {
@@ -44,12 +49,17 @@ namespace MedievalCombat.Arena
             Quad(a, b, c, d, normal, normal, normal, normal, normal, Vector2.zero, new Vector2(w, h));
         }
 
+        /// <summary>
+        /// A flat triangle. Its UVs are a planar projection in metres whose axes depend only on the
+        /// normal (U horizontal to the viewer's right, V up the face; X and Z on a level face), so
+        /// triangles sharing a plane, like an arch head's fan or a cylinder's caps, tile without seams.
+        /// </summary>
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 normal)
         {
             int i = _vertices.Count;
             _vertices.Add(a); _vertices.Add(b); _vertices.Add(c);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
-            _uvs.Add(Vector2.zero); _uvs.Add(Vector2.right); _uvs.Add(Vector2.up);
+            _uvs.Add(PlanarUv(a, normal)); _uvs.Add(PlanarUv(b, normal)); _uvs.Add(PlanarUv(c, normal));
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) >= 0f)
             {
                 Add(i, i + 1, i + 2);
@@ -87,6 +97,9 @@ namespace MedievalCombat.Arena
             Vector3 side2 = Vector3.Cross(axis, side);
             Vector3 top = baseCenter + axis * height;
             float slope = (radiusBottom - radiusTop) / Mathf.Max(0.0001f, height);
+            // UVs in metres: U round the mean circumference, V up the slanted side.
+            float uStep = Mathf.PI * (radiusBottom + radiusTop) / segments;
+            float slant = Mathf.Sqrt(height * height + (radiusBottom - radiusTop) * (radiusBottom - radiusTop));
             for (int i = 0; i < segments; i++)
             {
                 float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
@@ -96,7 +109,7 @@ namespace MedievalCombat.Arena
                 Vector3 b0 = baseCenter + d0 * radiusBottom, b1 = baseCenter + d1 * radiusBottom;
                 Vector3 t0 = top + d0 * radiusTop, t1 = top + d1 * radiusTop;
                 Vector3 mid = (d0 + d1).normalized;
-                Quad(b0, b1, t1, t0, n0, n1, n1, n0, mid, new Vector2(i / (float)segments, 0f), new Vector2((i + 1) / (float)segments, 1f));
+                Quad(b0, b1, t1, t0, n0, n1, n1, n0, mid, new Vector2(i * uStep, 0f), new Vector2((i + 1) * uStep, slant));
                 if (caps)
                 {
                     Triangle(baseCenter, b1, b0, -axis);
@@ -139,7 +152,10 @@ namespace MedievalCombat.Arena
             float r = width * 0.5f;
             float spring = Mathf.Max(0f, height - r);
             Vector3 bl = bottomCenter - right * r, br = bottomCenter + right * r;
-            Quad(bl, br, br + up * spring, bl + up * spring, normal);
+            // The panel takes the same planar UVs as the head's triangles, so there is no seam
+            // at the spring line (right is horizontal and up vertical, so it stays a UV rectangle).
+            Vector3 tr = br + up * spring;
+            Quad(bl, br, tr, bl + up * spring, normal, normal, normal, normal, normal, PlanarUv(bl, normal), PlanarUv(tr, normal));
             Vector3 c = bottomCenter + up * spring;
             for (int i = 0; i < segments; i++)
             {
@@ -148,7 +164,8 @@ namespace MedievalCombat.Arena
             }
         }
 
-        public Mesh ToMesh(string name)
+        /// <param name="tangents">Leave on for anything rendered; a collision mesh needs none.</param>
+        public Mesh ToMesh(string name, bool tangents = true)
         {
             var mesh = new Mesh { name = name, indexFormat = _vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
             mesh.SetVertices(_vertices);
@@ -156,7 +173,31 @@ namespace MedievalCombat.Arena
             mesh.SetUVs(0, _uvs);
             mesh.SetTriangles(_triangles, 0);
             mesh.RecalculateBounds();
+            if (tangents)
+            {
+                mesh.RecalculateTangents();
+            }
+
             return mesh;
+        }
+
+        /// <summary>
+        /// Planar UV (metres) of <paramref name="p"/> on a face with <paramref name="normal"/>: U is
+        /// horizontal, to the right of someone looking at the face, and V runs up the face. A level
+        /// face uses X and Z.
+        /// </summary>
+        private static Vector2 PlanarUv(Vector3 p, Vector3 normal)
+        {
+            Vector3 n = normal.normalized;
+            Vector3 u = Vector3.Cross(n, Vector3.up);
+            if (u.sqrMagnitude < 1e-6f)
+            {
+                return new Vector2(p.x, p.z);
+            }
+
+            u.Normalize();
+            Vector3 v = Vector3.Cross(u, n);
+            return new Vector2(Vector3.Dot(p, u), Vector3.Dot(p, v));
         }
 
         private void Add(int a, int b, int c)

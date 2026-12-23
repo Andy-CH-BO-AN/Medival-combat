@@ -40,7 +40,7 @@ namespace MedievalCombat.EditorTools
         // Player proportions (metres). The eyes sit slightly in front of the head centre.
         private const float CapsuleHeight = 1.8f;
         private const float CapsuleRadius = 0.3f;
-        private static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
+        internal static readonly Vector3 EyePosition = new Vector3(0f, 1.66f, 0.08f);
         private static readonly Vector3 PlayerSpawn = new Vector3(0f, 0f, -8f);
         private static readonly Vector3 SparringSpot = new Vector3(6f, 0f, -4f);
         private static readonly Vector3 MannequinSpot = new Vector3(-6f, 0f, -4f);
@@ -421,6 +421,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<CombatHud>();
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = effects;
+            app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
             app.AddComponent<PauseMenu>();
             app.AddComponent<MenuLoadout>().Weapons = WeaponsBuilder.LoadCatalog();
 
@@ -459,6 +460,7 @@ namespace MedievalCombat.EditorTools
             mainCamera.nearClipPlane = 0.05f;
             mainCamera.farClipPlane = 500f;
             mainCamera.gameObject.AddComponent<CinemachineBrain>();
+            RenderQuality.Apply(mainCamera);
         }
 
         private static void BuildFirstPersonCamera(Transform anchor, Camera mainCamera)
