@@ -12,12 +12,33 @@ namespace MedievalCombat.Arena
 
         private Light _light;
         private float _baseIntensity;
+        private bool _hasBase;
+        private float _intensityScale = 1f;
         private float _seed;
+
+        /// <summary>Multiplies the steady flame brightness (e.g. boosted at dusk or night by the weather system).</summary>
+        public float IntensityScale
+        {
+            get => _intensityScale;
+            set
+            {
+                _intensityScale = Mathf.Max(0f, value);
+                if (_light != null && _hasBase)
+                {
+                    _light.intensity = _baseIntensity * _intensityScale;
+                }
+            }
+        }
 
         private void OnEnable()
         {
             _light = GetComponent<Light>();
-            _baseIntensity = _light.intensity;
+            if (!_hasBase)
+            {
+                _baseIntensity = _light.intensity;
+                _hasBase = true;
+            }
+
             _seed = Random.value * 100f;
         }
 
@@ -25,16 +46,16 @@ namespace MedievalCombat.Arena
         // flame (as during a comparison shot) shows it.
         private void OnDisable()
         {
-            if (_light != null)
+            if (_light != null && _hasBase)
             {
-                _light.intensity = _baseIntensity;
+                _light.intensity = _baseIntensity * _intensityScale;
             }
         }
 
         private void Update()
         {
             float n = Mathf.PerlinNoise(_seed, Time.time * speed) * 2f - 1f;
-            _light.intensity = _baseIntensity * (1f + n * amount);
+            _light.intensity = _baseIntensity * _intensityScale * (1f + n * amount);
         }
     }
 }

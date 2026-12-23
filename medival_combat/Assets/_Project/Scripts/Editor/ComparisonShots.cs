@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Environment;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -164,6 +165,56 @@ namespace MedievalCombat.EditorTools
             }
         }
 
+        /// <summary>
+        /// Renders two representative duel views (first-person and stands/sky) for every
+        /// <see cref="WeatherKind"/> preset into <c>Screenshots/weather-&lt;timestamp&gt;/</c>.
+        /// Callable from the menu or in batch mode (<c>-executeMethod MedievalCombat.EditorTools.ComparisonShots.CaptureWeather</c>).
+        /// </summary>
+        [MenuItem("Medieval Combat/Capture Weather Shots")]
+        public static void CaptureWeather()
+        {
+            if (!OnlyDuelSceneOpen() && !OpenDuelScene())
+            {
+                throw new InvalidOperationException("[ComparisonShots] could not open " + GameScenesBuilder.DuelScenePath);
+            }
+
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            if (weather == null)
+            {
+                throw new InvalidOperationException("[ComparisonShots] Duel_Colosseum has no WeatherController");
+            }
+
+            string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), OutputFolder,
+                "weather-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            Directory.CreateDirectory(folder);
+
+            List<View> allViews = Views();
+            View firstPerson = allViews[0];
+            View stands = allViews[2];
+
+            using (new Steady())
+            {
+                try
+                {
+                    foreach (WeatherKind kind in WeatherSettings.All)
+                    {
+                        weather.Apply(kind, simulateParticles: true);
+                        CaptureViews(folder, new[]
+                        {
+                            new View($"{(int)kind}_{kind}_fp", firstPerson.Position, firstPerson.LookAt, firstPerson.FieldOfView),
+                            new View($"{(int)kind}_{kind}_stands", stands.Position, stands.LookAt, stands.FieldOfView),
+                        });
+                    }
+                }
+                finally
+                {
+                    weather.Apply(WeatherKind.Clear, simulateParticles: false);
+                }
+            }
+
+            Debug.Log($"[ComparisonShots] saved weather shots to {folder}");
+        }
+
         /// <summary>True when the duel scene is the one and only open scene.</summary>
         private static bool OnlyDuelSceneOpen() =>
             SceneManager.sceneCount == 1 && SceneManager.GetActiveScene().path == GameScenesBuilder.DuelScenePath;
@@ -296,7 +347,13 @@ namespace MedievalCombat.EditorTools
                 DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
             Directory.CreateDirectory(folder);
             List<View> views = Views();
+            CaptureViews(folder, views);
+            Debug.Log($"[ComparisonShots] saved {views.Count} views to {folder}");
+            return folder;
+        }
 
+        private static void CaptureViews(string folder, IReadOnlyList<View> views)
+        {
             GameObject go = null;
             RenderTexture rt = null;
             Texture2D texture = null;
@@ -345,11 +402,7 @@ namespace MedievalCombat.EditorTools
                 {
                     Object.DestroyImmediate(texture);
                 }
-
             }
-
-            Debug.Log($"[ComparisonShots] saved {views.Count} views to {folder}");
-            return folder;
         }
     }
 }
