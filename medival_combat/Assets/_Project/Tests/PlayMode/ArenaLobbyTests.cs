@@ -149,7 +149,7 @@ namespace MedievalCombat.Tests
         // ------------------------------------------------------------------ taking things
 
         [UnityTest]
-        public IEnumerator EverythingInTheCatalogs_HasItsPlace_InReachOfTheRack()
+        public IEnumerator EverythingInTheCatalogs_HasItsPlace_InReachOfTheStart()
         {
             yield return Load();
             Picks picks = _lobby.Picks;
@@ -168,9 +168,59 @@ namespace MedievalCombat.Tests
                 if (spot is WeaponSlot || spot is ShieldSlot)
                 {
                     Vector3 eye = ArenaLobby.StartPlace + Vector3.up * 1.66f;
-                    Assert.That(Vector3.Distance(eye, spot.Point), Is.LessThan(spot.Reach + 1f), spot.Title + ": a step away at most");
+                    Assert.That(Vector3.Distance(eye, spot.Point), Is.LessThan(spot.Reach), spot.Title);
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator WhereverYouLookFromTheStart_ThatIsWhatYouUse()
+        {
+            yield return Load();
+            Vector3 eye = ArenaLobby.StartPlace + Vector3.up * 1.66f;
+            var spots = new List<Spot>(Spot.All);
+            var targets = new List<Gaze.Target>();
+            foreach (Spot spot in spots)
+            {
+                targets.Add(new Gaze.Target(spot.Point, spot.Size, spot.Reach));
+            }
+
+            foreach (Spot spot in spots)
+            {
+                if (Vector3.Distance(eye, spot.Point) < spot.Reach)
+                {
+                    int looked = Gaze.Pick(eye, (spot.Point - eye).normalized, targets, -1);
+                    Assert.That(spots[looked].Title, Is.EqualTo(spot.Title));
+                }
+            }
+
+            foreach (Gate gate in _lobby.Gates) // and nothing stands in the way there
+            {
+                bool blocked = Physics.Linecast(eye, gate.Point - (gate.Point - eye).normalized * 2f, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                Assert.That(blocked, Is.False, gate.Title + " behind " + (blocked ? hit.collider.name : null));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheMountsInTheStable_ShowOneLevelOfDetailAtATime()
+        {
+            yield return Load();
+            int stalls = 0;
+            foreach (Spot spot in Spot.All)
+            {
+                if (spot is MountStall stall)
+                {
+                    stalls++;
+                    var group = stall.GetComponentInChildren<LODGroup>();
+                    Assert.That(group, Is.Not.Null, stall.Title);
+                    foreach (LOD level in group.GetLODs())
+                    {
+                        Assert.That(level.renderers.Length, Is.GreaterThan(0), stall.Title);
+                    }
+                }
+            }
+
+            Assert.That(stalls, Is.EqualTo(_lobby.Picks.Mounts.Count));
         }
 
         [UnityTest]

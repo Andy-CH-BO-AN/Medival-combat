@@ -8,19 +8,24 @@ using UnityEngine;
 namespace MedievalCombat.Lobby
 {
     /// <summary>
-    /// Builds what is taken by hand before a fight: the weapon rack to the left of where the player
-    /// starts, the shields to the right, both a look and a step away, and the stable beyond. Each
-    /// thing gets as much room as its model needs, so another in the catalog finds its own place.
+    /// Builds what is taken by hand before a fight, round the place where the player starts and
+    /// facing it, so that he sees it at once: the weapon rack ahead to the left, the shields ahead
+    /// to the right, the stable farther off. The gates are to be seen past them. Each thing gets as
+    /// much room as its model needs, so another in the catalog finds its own place.
     /// </summary>
     public static class Armoury
     {
-        private static readonly Vector3 WeaponsPlace = new Vector3(-4.6f, 0f, -8.6f);
-        private static readonly Vector3 ShieldsPlace = new Vector3(4.6f, 0f, -9.2f);
-        /// <summary>Between the start and the gate to the grassland; the way there runs through its middle.</summary>
-        private static readonly Vector3 StablePlace = new Vector3(13.5f, 0f, 0f);
+        /// <summary>From the start: which way (degrees, to the right) and how far (m). The gates stand at ±73°.</summary>
+        private const float WeaponsWay = -46.5f, ShieldsWay = 55f, RackDistance = 6.5f;
+        /// <summary>On the straight way from the start to the gate to the grassland, which goes through its middle.</summary>
+        private static readonly Vector3 StablePlace = new Vector3(13.5f, 0f, -4.95f);
         private const float StableWay = 3.4f, StallWidth = 1.9f;
-        /// <summary>Where the name stands and the eye goes (m).</summary>
-        private const float WeaponsHeight = 1.4f, ShieldsHeight = 1.25f;
+        /// <summary>Where a weapon's name stands and the eye goes (m).</summary>
+        private const float WeaponsHeight = 1.4f;
+
+        /// <summary>A place this way and this far from where the player starts.</summary>
+        public static Vector3 FromStart(float degrees, float distance) =>
+            ArenaLobby.StartPlace + Quaternion.Euler(0f, degrees, 0f) * Vector3.forward * distance;
 
         public static void Build(Transform parent, Picks picks, PropMaterials materials)
         {
@@ -33,7 +38,7 @@ namespace MedievalCombat.Lobby
 
         private static void Weapons(Transform parent, Picks picks, PropMaterials materials)
         {
-            Transform rack = Stand(parent, "Weapon rack", WeaponsPlace, Vector3.right);
+            Transform rack = Stand(parent, "Weapon rack", FromStart(WeaponsWay, RackDistance));
             List<List<int>> kinds = Kinds(picks.Weapons);
             var models = new List<GameObject>();
             var turned = new List<Quaternion>();
@@ -87,9 +92,9 @@ namespace MedievalCombat.Lobby
 
             wood.Box(new Vector3(0f, 0.07f, 0.08f), new Vector3(width + 0.3f, 0.1f, 0.42f)); // what the long ones stand on
             Posts(wood, width, 1.85f);
-            Finish(rack, wood, materials.Wood, new Vector3(width + 0.3f, 1.1f, 0.42f));
+            Finish(rack, wood, materials.Wood, new Vector3(width + 0.3f, 1.8f, 0.36f));
             Props.Piece(rack, "Bandages", cloth, materials.Cloth);
-            Crate(rack, picks, materials, new Vector3(-width * 0.5f - 0.85f, 0f, 0.25f));
+            Crate(rack, picks, materials, new Vector3(-width * 0.5f - 0.85f, 0f, 0.1f));
         }
 
         /// <summary>The catalog's weapons, the grips of one weapon together.</summary>
@@ -142,52 +147,56 @@ namespace MedievalCombat.Lobby
 
         private static void Shields(Transform parent, Picks picks, PropMaterials materials)
         {
-            Transform rack = Stand(parent, "Shield rack", ShieldsPlace, Vector3.left);
-            int count = picks.Weapons.Shields.Count;
+            Transform rack = Stand(parent, "Shield rack", FromStart(ShieldsWay, RackDistance));
+            int count = picks.Weapons.Shields.Count, columns = (count + 1) / 2; // in two rows
             var models = new GameObject[count];
             var boxes = new Bounds[count];
-            var widths = new float[count];
+            var widths = new float[columns];
+            float tallest = 0f;
             for (int i = 0; i < count; i++)
             {
                 GameObject prefab = picks.Weapons.Shields[i].ModelPrefab;
                 models[i] = prefab != null ? Display.Copy(prefab, rack) : null;
                 boxes[i] = models[i] != null ? Display.BoundsOf(models[i]) : new Bounds(Vector3.zero, Vector3.one * 0.6f);
-                widths[i] = boxes[i].size.x + 0.14f;
+                widths[i % columns] = Mathf.Max(widths[i % columns], boxes[i].size.x + 0.14f);
+                tallest = Mathf.Max(tallest, boxes[i].size.y);
             }
 
             float[] places = InARow(widths, out float width);
-            for (int i = 0; i < count; i++)
-            {
-                if (models[i] != null) // its face (+Z) to whoever stands before it
-                {
-                    Bounds box = boxes[i];
-                    models[i].transform.localPosition = new Vector3(places[i] - box.center.x, ShieldsHeight - box.center.y, 0.02f - box.min.z);
-                }
-
-                var slot = Place<ShieldSlot>(rack, picks.Weapons.Shields[i].DisplayName);
-                slot.Configure(picks, i + 1, models[i], rack.TransformPoint(new Vector3(places[i], ShieldsHeight, 0.1f)));
-            }
-
             var wood = new MeshBuilder();
-            foreach (float height in new[] { 0.95f, 1.45f })
+            for (int row = 0; row < 2; row++)
             {
+                float height = 0.2f + (1.5f - row) * (tallest + 0.1f); // the first ones on top
                 wood.Box(new Vector3(0f, height, -0.06f), new Vector3(width + 0.3f, 0.12f, 0.07f));
+                for (int i = row * columns; i < Mathf.Min(count, (row + 1) * columns); i++)
+                {
+                    float x = places[i % columns];
+                    if (models[i] != null) // its face (+Z) to whoever stands before it
+                    {
+                        Bounds box = boxes[i];
+                        models[i].transform.localPosition = new Vector3(x - box.center.x, height - box.center.y, 0.02f - box.min.z);
+                    }
+
+                    var slot = Place<ShieldSlot>(rack, picks.Weapons.Shields[i].DisplayName);
+                    slot.Configure(picks, i + 1, models[i], rack.TransformPoint(new Vector3(x, height, 0.1f)));
+                }
             }
 
-            Posts(wood, width, 1.8f);
-            Finish(rack, wood, materials.Wood, new Vector3(width + 0.3f, 1.6f, 0.3f));
+            float top = 0.3f + 2f * (tallest + 0.1f);
+            Posts(wood, width, top);
+            Finish(rack, wood, materials.Wood, new Vector3(width + 0.3f, top, 0.3f));
         }
 
         // ------------------------------------------------------------------ the stable
 
         private static void Stable(Transform parent, Picks picks, PropMaterials materials)
         {
-            Transform stable = Stand(parent, "Stable", StablePlace, Vector3.left);
-            int count = picks.Mounts.Count, half = (count + 1) / 2;
+            Transform stable = Stand(parent, "Stable", StablePlace);
+            int count = picks.Mounts.Count, half = count / 2;
             for (int side = 0; side < 2; side++)
             {
                 int first = side == 0 ? 0 : half, stalls = side == 0 ? half : count - half;
-                float way = side == 0 ? -1f : 1f; // the first half to the south (−X here), nearer the start
+                float way = side == 0 ? -1f : 1f; // the first half to the right of the way (−X here)
                 var wood = new MeshBuilder();
                 for (int i = 0; i < stalls; i++)
                 {
@@ -221,7 +230,9 @@ namespace MedievalCombat.Lobby
                 height = shape.Height;
                 model = new GameObject(prefab.name);
                 model.transform.SetParent(stall.transform, false);
-                GameObject body = Display.Copy(prefab.GetComponent<MountBody>().Tilt.gameObject, model.transform);
+                Transform tilt = prefab.GetComponent<MountBody>().Tilt;
+                GameObject body = Display.Copy(tilt.gameObject, model.transform);
+                Display.CopyLevels(prefab.GetComponent<LODGroup>(), tilt, body, model);
                 foreach (Animator animator in body.GetComponentsInChildren<Animator>())
                 {
                     animator.keepAnimatorStateOnDisable = true; // it is hidden while you ride it
@@ -237,12 +248,12 @@ namespace MedievalCombat.Lobby
 
         // ------------------------------------------------------------------ shared
 
-        /// <summary>A place facing <paramref name="towards"/>; its X runs along the row.</summary>
-        private static Transform Stand(Transform parent, string name, Vector3 at, Vector3 towards)
+        /// <summary>A place facing where the player starts; its X runs along the row, to his left.</summary>
+        private static Transform Stand(Transform parent, string name, Vector3 at)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(towards));
+            go.transform.SetPositionAndRotation(at, Quaternion.LookRotation(ArenaLobby.StartPlace - at));
             return go.transform;
         }
 

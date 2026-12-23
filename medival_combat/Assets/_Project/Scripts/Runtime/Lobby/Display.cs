@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -38,6 +39,44 @@ namespace MedievalCombat.Lobby
             copy.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             Object.Destroy(holder);
             return copy;
+        }
+
+        /// <summary>
+        /// Gives a copy the levels of detail of the prefab it was taken from, whose group stands above
+        /// the part that was copied. Without one, all its levels would be drawn at once.
+        /// </summary>
+        /// <param name="part">What was copied, in the prefab.</param>
+        /// <param name="to">Gets the group: an object above the copy.</param>
+        public static void CopyLevels(LODGroup from, Transform part, GameObject copy, GameObject to)
+        {
+            if (from == null)
+            {
+                return;
+            }
+
+            // The same tree, so the same renderers in the same order.
+            Renderer[] theirs = part.GetComponentsInChildren<Renderer>(true), ours = copy.GetComponentsInChildren<Renderer>(true);
+            LOD[] levels = from.GetLODs();
+            for (int i = 0; i < levels.Length; i++)
+            {
+                var renderers = new List<Renderer>();
+                foreach (Renderer renderer in levels[i].renderers)
+                {
+                    int at = System.Array.IndexOf(theirs, renderer);
+                    if (at >= 0 && at < ours.Length)
+                    {
+                        renderers.Add(ours[at]);
+                    }
+                }
+
+                levels[i].renderers = renderers.ToArray();
+            }
+
+            var group = to.AddComponent<LODGroup>();
+            group.fadeMode = from.fadeMode;
+            group.animateCrossFading = from.animateCrossFading;
+            group.SetLODs(levels);
+            group.RecalculateBounds();
         }
 
         /// <summary>The box round its meshes, in its own space. What is switched off does not count.</summary>

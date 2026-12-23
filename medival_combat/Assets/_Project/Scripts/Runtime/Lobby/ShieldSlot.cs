@@ -18,7 +18,7 @@ namespace MedievalCombat.Lobby
         public override bool IsMine => Picks.Mine.Shield == _number;
         public override bool IsTheirs => !Picks.Theirs.RandomGear && Picks.Theirs.Shield == _number;
         public override float Size => 0.32f;
-        public override float Reach => 5.6f;
+        public override float Reach => 7.8f; // from where he starts
         public override float NameHeight => 0.5f;
         public override string Title => Picks.Weapons.Shield(_number).DisplayName;
 
