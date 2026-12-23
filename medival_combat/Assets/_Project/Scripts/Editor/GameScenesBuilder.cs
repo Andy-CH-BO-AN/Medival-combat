@@ -2,6 +2,7 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using MedievalCombat.UI;
@@ -75,6 +76,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
+            AddWeather(app);
             var marks = new SerializedObject(app.AddComponent<SandMarks>());
             marks.FindProperty("bloodMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Blood.mat",
                 $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
@@ -111,6 +113,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<DisplayHotkeys>();
             MainMenu menu = app.AddComponent<MainMenu>();
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load(); // the crowd
+            AddWeather(app);
 
             ColosseumBuilder.Build(new GameObject("Colosseum").transform);
 
@@ -169,6 +172,19 @@ namespace MedievalCombat.EditorTools
         }
 
         // ---------------------------------------------------------------- shared
+
+        internal static WeatherController AddWeather(GameObject app)
+        {
+            var weather = app.AddComponent<WeatherController>();
+            var serialized = new SerializedObject(weather);
+            serialized.FindProperty("sun").objectReferenceValue = Object.FindAnyObjectByType<Light>();
+            serialized.FindProperty("skyMaterial").objectReferenceValue = ColosseumBuilder.SkyMaterial();
+            serialized.FindProperty("particleMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/M_FX_Alpha.mat");
+            serialized.FindProperty("starMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/M_FX_Additive.mat");
+            serialized.FindProperty("followSettings").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return weather;
+        }
 
         private static Camera SetUpSunAndCamera()
         {

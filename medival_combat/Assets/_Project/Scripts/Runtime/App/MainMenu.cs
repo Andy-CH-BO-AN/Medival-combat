@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Modes;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -294,12 +295,13 @@ namespace MedievalCombat.App
             MenuStyle.Panel(new Rect(w * 0.5f - 200f, 10f, 400f, 68f));
             GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), duel ? "1 vs 1  單挑" : "訓練場", MenuStyle.Title);
 
-            // Between the panels, at the bottom: the difficulty, back and go.
+            // Between the panels, at the bottom: weather, difficulty (duel), back and go.
             float width = Mathf.Min(560f, w - 2f * (margin + FighterPicker.Width + 20f));
             float x = (w - width) * 0.5f;
             float y = h - 28f - 64f;
             float back = width * 0.3f;
-            float panelTop = duel ? y - 94f : y - 14f;
+            const float weatherHeight = 114f;
+            float panelTop = (duel ? y - 94f : y - 14f) - weatherHeight;
             MenuStyle.Panel(new Rect(x - 14f, panelTop, width + 28f, y + 64f + 14f - panelTop));
             if (GUI.Button(new Rect(x, y, back, 64f), "返回", MenuStyle.Button))
             {
@@ -313,23 +315,57 @@ namespace MedievalCombat.App
                 return;
             }
 
-            if (!duel)
+            if (duel)
             {
-                return;
+                y -= 54f;
+                float third = (width - 20f) / 3f;
+                for (int i = 0; i < 3; i++)
+                {
+                    var difficulty = (DuelDifficulty)i;
+                    if (MenuStyle.Toggle(new Rect(x + i * (third + 10f), y, third, 42f), DuelSettings.Label(difficulty), difficulty == DuelSettings.Difficulty))
+                    {
+                        DuelSettings.Difficulty = difficulty;
+                    }
+                }
+
+                GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
+                y -= 42f;
+            }
+            else
+            {
+                y -= 10f;
             }
 
-            y -= 54f;
-            float third = (width - 20f) / 3f;
-            for (int i = 0; i < 3; i++)
+            DrawWeatherPicker(x, y - weatherHeight + 8f, width);
+        }
+
+        private static void DrawWeatherPicker(float x, float top, float width)
+        {
+            GUI.Label(new Rect(x, top, width, 26f), "天氣", MenuStyle.Text);
+            const int cols = 4;
+            const float gap = 6f;
+            const float cellH = 36f;
+            float cellW = (width - gap * (cols - 1)) / cols;
+            float rowY = top + 28f;
+            bool isRandom = WeatherSettings.Random;
+            WeatherKind selected = WeatherSettings.Selected;
+
+            for (int i = 0; i < WeatherSettings.All.Length; i++)
             {
-                var difficulty = (DuelDifficulty)i;
-                if (MenuStyle.Toggle(new Rect(x + i * (third + 10f), y, third, 42f), DuelSettings.Label(difficulty), difficulty == DuelSettings.Difficulty))
+                WeatherKind kind = WeatherSettings.All[i];
+                var rect = new Rect(x + (i % cols) * (cellW + gap), rowY + (i / cols) * (cellH + gap), cellW, cellH);
+                if (MenuStyle.Toggle(rect, WeatherSettings.Label(kind), !isRandom && selected == kind))
                 {
-                    DuelSettings.Difficulty = difficulty;
+                    WeatherSettings.Selected = kind;
                 }
             }
 
-            GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
+            int rIdx = WeatherSettings.All.Length;
+            var randomRect = new Rect(x + (rIdx % cols) * (cellW + gap), rowY + (rIdx / cols) * (cellH + gap), cellW, cellH);
+            if (MenuStyle.Toggle(randomRect, "隨機", isRandom))
+            {
+                WeatherSettings.Random = true;
+            }
         }
     }
 }
