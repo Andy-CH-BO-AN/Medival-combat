@@ -17,13 +17,13 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.67, g: 0.7, b: 0.71, a: 1}
   m_FogMode: 2
-  m_FogDensity: 0.0017
+  m_FogDensity: 0.0024
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
-  m_AmbientIntensity: 0.78
+  m_AmbientIntensity: 1.4
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
   m_SkyboxMaterial: {fileID: 2100000, guid: cd06f5811364e438d8265a8bc166e4e8, type: 2}
@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &292115021
+--- !u!1 &276844937
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,11 +127,253 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 292115026}
-  - component: {fileID: 292115025}
-  - component: {fileID: 292115024}
-  - component: {fileID: 292115023}
-  - component: {fileID: 292115022}
+  - component: {fileID: 276844939}
+  - component: {fileID: 276844938}
+  m_Layer: 0
+  m_Name: MedievalTown
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &276844938
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 276844937}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a43d5dae5a07d4cc7a5caa3a4a2f5606, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.MedievalTown
+  materials:
+  - part: 0
+    material: {fileID: 2100000, guid: 46a4abf3f0f074c48816fcd36fcfbae9, type: 2}
+  - part: 1
+    material: {fileID: 2100000, guid: ea477cf90964d4bc6bde5d6ab3be3b20, type: 2}
+  - part: 2
+    material: {fileID: 2100000, guid: df92d104a65074391a72463570943479, type: 2}
+  - part: 5
+    material: {fileID: 2100000, guid: 2d2452fc1032f492498abec4f8626a0e, type: 2}
+  - part: 6
+    material: {fileID: 2100000, guid: e882981af78ab454f99c4b123b04c1c3, type: 2}
+  - part: 7
+    material: {fileID: 2100000, guid: 855b08ecb18d6485aa0be70f2ba70c5d, type: 2}
+  - part: 8
+    material: {fileID: 2100000, guid: e566a6a795fbe453f96e1a2c39d57e0a, type: 2}
+  - part: 9
+    material: {fileID: 2100000, guid: e84bd0c780ebf4dd88941f096b4b7175, type: 2}
+  - part: 10
+    material: {fileID: 2100000, guid: 554bd09ffb2ff4f5dbe6f240a7b15714, type: 2}
+  - part: 25
+    material: {fileID: 2100000, guid: 73b48b89f0e564f608a9391cda1779c0, type: 2}
+  - part: 11
+    material: {fileID: 2100000, guid: f9bb67e011c19407882d2826e3672698, type: 2}
+  - part: 12
+    material: {fileID: 2100000, guid: 7a7a111b0e3194aeda11ed6f8e767ed0, type: 2}
+  - part: 13
+    material: {fileID: 2100000, guid: 7ea685f36f86341c88ef7766880e6de3, type: 2}
+  - part: 14
+    material: {fileID: 2100000, guid: d5391093ee7e542d786788b5e59b751c, type: 2}
+  - part: 15
+    material: {fileID: 2100000, guid: dbce9bb14312742e6a9554e31d554128, type: 2}
+  - part: 16
+    material: {fileID: 2100000, guid: dbc33a36202154b19b012b4c441e88c3, type: 2}
+  - part: 17
+    material: {fileID: 2100000, guid: 0a5faa8950e2b4d01bf920723a3c71bd, type: 2}
+  - part: 18
+    material: {fileID: 2100000, guid: 47241c79e581f493e88090b6845b39a7, type: 2}
+  - part: 19
+    material: {fileID: 2100000, guid: 69b38a9d1f8784bf688d010397efca51, type: 2}
+  - part: 20
+    material: {fileID: 2100000, guid: 075888c0adad64c20986b469b28b0ecd, type: 2}
+  - part: 24
+    material: {fileID: 2100000, guid: c80ac376af433405ea2d92ecccdef85e, type: 2}
+  - part: 21
+    material: {fileID: 2100000, guid: 7a6bde7d1616b4e3c953927f54dab06c, type: 2}
+  - part: 26
+    material: {fileID: 2100000, guid: 7c948df9a9ac34d5aa0d293e322906aa, type: 2}
+  - part: 22
+    material: {fileID: 2100000, guid: 6d55e74395dd04841896a612ed81f558, type: 2}
+  - part: 23
+    material: {fileID: 2100000, guid: 0f6f4858d54194c34beabc1a69e275f9, type: 2}
+  leavesMaterial: {fileID: 2100000, guid: 07e51c1059c294a3ba77c9c1871db97e, type: 2}
+  grassMaterial: {fileID: 2100000, guid: 02305dd8aa73547b8880ca164d8de601, type: 2}
+  tuftsMaterial: {fileID: 2100000, guid: 0d8357df8b15a4d73880a7a1e68e441c, type: 2}
+  wheatMaterial: {fileID: 2100000, guid: c3edbea184fd84e949ea74467a1f8c88, type: 2}
+  wheatTuftsMaterial: {fileID: 2100000, guid: 17f301c5edb6941d7ac2de1b2af7356f, type: 2}
+  cropMaterial: {fileID: 2100000, guid: 5f3da92bfa5a849e9b7ab023fcd2f89e, type: 2}
+  reedsMaterial: {fileID: 2100000, guid: babe5634ee43c4cb1b957434ae9c8316, type: 2}
+  smokeMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
+  villagerPrefabs:
+  - {fileID: 2038312808522868867, guid: 72bb6d27bffa44109a0d3d29b762a0f7, type: 3}
+  - {fileID: 6148019116581076864, guid: d270d6dc6fc0c4bb99579999492b8c10, type: 3}
+  - {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
+  - {fileID: 3048354833156088698, guid: ed4374848a0be4339b7da9ee61f478e0, type: 3}
+  - {fileID: 6127274419822496725, guid: 1574b8cc45f724cf5a85320c102a1779, type: 3}
+  - {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
+  fistsWeapon: {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
+  seed: 1047
+  chimneySmoke: 1
+  ambientDust: 1
+--- !u!4 &276844939
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 276844937}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &343566702
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 343566707}
+  - component: {fileID: 343566706}
+  - component: {fileID: 343566705}
+  - component: {fileID: 343566704}
+  - component: {fileID: 343566703}
+  m_Layer: 0
+  m_Name: FirstPersonCamera
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &343566703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 343566702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b2d199b96b516448144ab30fb26aed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseListener
+  ApplyAfter: 2
+  ChannelMask: 1
+  Gain: 1
+  Use2DDistance: 0
+  UseCameraSpace: 1
+  SignalCombinationMode: 0
+  ReactionSettings:
+    m_SecondaryNoise: {fileID: 0}
+    AmplitudeGain: 1
+    FrequencyGain: 1
+    Duration: 1
+    m_NoiseOffsets: {x: 0, y: 0, z: 0}
+--- !u!114 &343566704
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 343566702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4afa82ae3200b82408d605c3dbdd1e38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotateWithFollowTarget
+  Damping: 0
+--- !u!114 &343566705
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 343566702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36d1163fa822e8b418a0a603ec078d5c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLockToTarget
+  Damping: 0
+--- !u!114 &343566706
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 343566702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera
+  Priority:
+    Enabled: 0
+    m_Value: 0
+  OutputChannel: 1
+  StandbyUpdate: 2
+  m_StreamingVersion: 0
+  m_LegacyPriority: 0
+  Target:
+    TrackingTarget: {fileID: 1699096088}
+    LookAtTarget: {fileID: 0}
+    CustomLookAtTarget: 0
+  Lens:
+    FieldOfView: 70
+    OrthographicSize: 10
+    NearClipPlane: 0.05
+    FarClipPlane: 600
+    Dutch: 0
+    ModeOverride: 0
+    PhysicalProperties:
+      GateFit: 2
+      SensorSize: {x: 21.946, y: 16.002}
+      LensShift: {x: 0, y: 0}
+      FocusDistance: 10
+      Iso: 200
+      ShutterSpeed: 0.005
+      Aperture: 16
+      BladeCount: 5
+      Curvature: {x: 2, y: 11}
+      BarrelClipping: 0.25
+      Anamorphism: 0
+  BlendHint: 0
+--- !u!4 &343566707
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 343566702}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.27234325, z: -0, w: 0.96220016}
+  m_LocalPosition: {x: -15.958073, y: 1.66, z: -25.931868}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &728642199
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 728642204}
+  - component: {fileID: 728642203}
+  - component: {fileID: 728642202}
+  - component: {fileID: 728642201}
+  - component: {fileID: 728642200}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -139,13 +381,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &292115022
+--- !u!114 &728642200
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 292115021}
+  m_GameObject: {fileID: 728642199}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
@@ -183,13 +425,13 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &292115023
+--- !u!114 &728642201
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 292115021}
+  m_GameObject: {fileID: 728642199}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 72ece51f2901e7445ab60da3685d6b5f, type: 3}
@@ -215,21 +457,21 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
---- !u!81 &292115024
+--- !u!81 &728642202
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 292115021}
+  m_GameObject: {fileID: 728642199}
   m_Enabled: 1
---- !u!20 &292115025
+--- !u!20 &728642203
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 292115021}
+  m_GameObject: {fileID: 728642199}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 1
@@ -274,13 +516,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &292115026
+--- !u!4 &728642204
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 292115021}
+  m_GameObject: {fileID: 728642199}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1, z: -10}
@@ -289,7 +531,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &813163546
+--- !u!1 &943384829
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -297,93 +539,161 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 813163548}
-  - component: {fileID: 813163547}
+  - component: {fileID: 943384839}
+  - component: {fileID: 943384838}
+  - component: {fileID: 943384837}
+  - component: {fileID: 943384836}
+  - component: {fileID: 943384835}
+  - component: {fileID: 943384834}
+  - component: {fileID: 943384833}
+  - component: {fileID: 943384832}
+  - component: {fileID: 943384831}
+  - component: {fileID: 943384830}
   m_Layer: 0
-  m_Name: MedievalTown
+  m_Name: App
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &813163547
+--- !u!114 &943384830
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 813163546}
+  m_GameObject: {fileID: 943384829}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a43d5dae5a07d4cc7a5caa3a4a2f5606, type: 3}
+  m_Script: {fileID: 11500000, guid: fc0cc1210a2494c249497860e8192599, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.MedievalTown
-  materials:
-  - part: 0
-    material: {fileID: 2100000, guid: 46a4abf3f0f074c48816fcd36fcfbae9, type: 2}
-  - part: 1
-    material: {fileID: 2100000, guid: ea477cf90964d4bc6bde5d6ab3be3b20, type: 2}
-  - part: 2
-    material: {fileID: 2100000, guid: df92d104a65074391a72463570943479, type: 2}
-  - part: 3
-    material: {fileID: 2100000, guid: 277c2d6ca948e43e4a90cee237c9f326, type: 2}
-  - part: 4
-    material: {fileID: 2100000, guid: 1b4c3afdef9224972922555f5d4b786a, type: 2}
-  - part: 5
-    material: {fileID: 2100000, guid: 2d2452fc1032f492498abec4f8626a0e, type: 2}
-  - part: 6
-    material: {fileID: 2100000, guid: e882981af78ab454f99c4b123b04c1c3, type: 2}
-  - part: 7
-    material: {fileID: 2100000, guid: 855b08ecb18d6485aa0be70f2ba70c5d, type: 2}
-  - part: 8
-    material: {fileID: 2100000, guid: e566a6a795fbe453f96e1a2c39d57e0a, type: 2}
-  - part: 9
-    material: {fileID: 2100000, guid: e84bd0c780ebf4dd88941f096b4b7175, type: 2}
-  - part: 10
-    material: {fileID: 2100000, guid: 554bd09ffb2ff4f5dbe6f240a7b15714, type: 2}
-  - part: 11
-    material: {fileID: 2100000, guid: f9bb67e011c19407882d2826e3672698, type: 2}
-  - part: 12
-    material: {fileID: 2100000, guid: 7a7a111b0e3194aeda11ed6f8e767ed0, type: 2}
-  - part: 13
-    material: {fileID: 2100000, guid: 7ea685f36f86341c88ef7766880e6de3, type: 2}
-  - part: 14
-    material: {fileID: 2100000, guid: d5391093ee7e542d786788b5e59b751c, type: 2}
-  - part: 15
-    material: {fileID: 2100000, guid: dbce9bb14312742e6a9554e31d554128, type: 2}
-  - part: 16
-    material: {fileID: 2100000, guid: dbc33a36202154b19b012b4c441e88c3, type: 2}
-  - part: 17
-    material: {fileID: 2100000, guid: 0a5faa8950e2b4d01bf920723a3c71bd, type: 2}
-  - part: 18
-    material: {fileID: 2100000, guid: 47241c79e581f493e88090b6845b39a7, type: 2}
-  - part: 19
-    material: {fileID: 2100000, guid: 69b38a9d1f8784bf688d010397efca51, type: 2}
-  - part: 20
-    material: {fileID: 2100000, guid: 075888c0adad64c20986b469b28b0ecd, type: 2}
-  - part: 21
-    material: {fileID: 2100000, guid: 7a6bde7d1616b4e3c953927f54dab06c, type: 2}
-  - part: 22
-    material: {fileID: 2100000, guid: 6d55e74395dd04841896a612ed81f558, type: 2}
-  - part: 23
-    material: {fileID: 2100000, guid: 0f6f4858d54194c34beabc1a69e275f9, type: 2}
-  leavesMaterial: {fileID: 2100000, guid: 07e51c1059c294a3ba77c9c1871db97e, type: 2}
-  smokeMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
-  villagerPrefabs:
-  - {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
-  - {fileID: 4719744484295712898, guid: 0f792666a31c340a9833ce02a0d28216, type: 3}
-  - {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
-  fistsWeapon: {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
-  seed: 1047
-  chimneySmoke: 1
-  ambientDust: 1
---- !u!4 &813163548
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Modes.MenuLoadout
+  weapons: {fileID: 11400000, guid: c306e85fa21494aad92a3440c22abc79, type: 2}
+  soldiers: {fileID: 11400000, guid: 65c9014f13f9540e88fad4a082edc9d4, type: 2}
+--- !u!114 &943384831
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc48ed1fee4bc43ef9f3b6ece43a65a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.App.PauseMenu
+  hint: 
+--- !u!114 &943384832
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b84c33508be649e9bf080b672b29e3f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.SandMarks
+  blood: 1
+  bloodMaterial: {fileID: 2100000, guid: 892afba022f94392aa7f8e50cd1759a0, type: 2}
+  maxBlood: 48
+  footprints: 1
+  footprintMaterial: {fileID: 2100000, guid: dbcc85cef0d5451eb123329002431037, type: 2}
+  maxFootprints: 96
+  stride: 0.75
+--- !u!114 &943384833
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 16df4df41bc494ec08c0ffa4c7fb301c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Environment.WeatherController
+  sun: {fileID: 1821906804}
+  skyMaterial: {fileID: 2100000, guid: 8622be7340b24e0aa5df6916c3cd410c, type: 2}
+  particleMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
+  starMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
+  followSettings: 1
+--- !u!114 &943384834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e01a8719d1648c09ee2a62800b5704c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.CombatAudio
+  library: {fileID: 11400000, guid: 4e0185852fdc4af3b2b9a6204d272cde, type: 2}
+  stride: 0.75
+  audibleDistance: 45
+--- !u!114 &943384835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 086f4b14570ee44e4aeeaf8592b7e987, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.ImpactEffects
+  library: {fileID: 11400000, guid: 5ef90048c855b42779975a2e546cc891, type: 2}
+--- !u!114 &943384836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35a94fa27c15f4ee785277ec3afc6791, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.HitStop
+  frozenTimeScale: 0.02
+--- !u!114 &943384837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab2be39b2516141edbf620aea13b07c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.UI.CombatHud
+  lastHitSeconds: 1.5
+  calloutSeconds: 0.9
+  hurtFlashSeconds: 0.35
+--- !u!114 &943384838
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 943384829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ec313c57d2814ad79e113699a451980, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.App.DisplayHotkeys
+--- !u!4 &943384839
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 813163546}
+  m_GameObject: {fileID: 943384829}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -392,7 +702,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1809726354
+--- !u!1001 &1699096087
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -449,12 +759,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 16cc39ede572c437d924d82e82e01eee, type: 3}
---- !u!4 &1809726355 stripped
+--- !u!4 &1699096088 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3507284509539700546, guid: 16cc39ede572c437d924d82e82e01eee, type: 3}
-  m_PrefabInstance: {fileID: 1809726354}
+  m_PrefabInstance: {fileID: 1699096087}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1814193081
+--- !u!1 &1821906803
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -462,8 +772,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1814193083}
-  - component: {fileID: 1814193082}
+  - component: {fileID: 1821906805}
+  - component: {fileID: 1821906804}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -471,13 +781,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &1814193082
+--- !u!108 &1821906804
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1814193081}
+  m_GameObject: {fileID: 1821906803}
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 1
@@ -536,13 +846,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &1814193083
+--- !u!4 &1821906805
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1814193081}
+  m_GameObject: {fileID: 1821906803}
   serializedVersion: 2
   m_LocalRotation: {x: 0.26062024, y: -0.31295618, z: 0.08973874, w: 0.9088908}
   m_LocalPosition: {x: 0, y: 3, z: 0}
@@ -551,312 +861,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 50, y: -30, z: 0}
---- !u!1 &1944177386
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1944177391}
-  - component: {fileID: 1944177390}
-  - component: {fileID: 1944177389}
-  - component: {fileID: 1944177388}
-  - component: {fileID: 1944177387}
-  m_Layer: 0
-  m_Name: FirstPersonCamera
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1944177387
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1944177386}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00b2d199b96b516448144ab30fb26aed, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseListener
-  ApplyAfter: 2
-  ChannelMask: 1
-  Gain: 1
-  Use2DDistance: 0
-  UseCameraSpace: 1
-  SignalCombinationMode: 0
-  ReactionSettings:
-    m_SecondaryNoise: {fileID: 0}
-    AmplitudeGain: 1
-    FrequencyGain: 1
-    Duration: 1
-    m_NoiseOffsets: {x: 0, y: 0, z: 0}
---- !u!114 &1944177388
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1944177386}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4afa82ae3200b82408d605c3dbdd1e38, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineRotateWithFollowTarget
-  Damping: 0
---- !u!114 &1944177389
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1944177386}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 36d1163fa822e8b418a0a603ec078d5c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLockToTarget
-  Damping: 0
---- !u!114 &1944177390
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1944177386}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera
-  Priority:
-    Enabled: 0
-    m_Value: 0
-  OutputChannel: 1
-  StandbyUpdate: 2
-  m_StreamingVersion: 0
-  m_LegacyPriority: 0
-  Target:
-    TrackingTarget: {fileID: 1809726355}
-    LookAtTarget: {fileID: 0}
-    CustomLookAtTarget: 0
-  Lens:
-    FieldOfView: 70
-    OrthographicSize: 10
-    NearClipPlane: 0.05
-    FarClipPlane: 600
-    Dutch: 0
-    ModeOverride: 0
-    PhysicalProperties:
-      GateFit: 2
-      SensorSize: {x: 21.946, y: 16.002}
-      LensShift: {x: 0, y: 0}
-      FocusDistance: 10
-      Iso: 200
-      ShutterSpeed: 0.005
-      Aperture: 16
-      BladeCount: 5
-      Curvature: {x: 2, y: 11}
-      BarrelClipping: 0.25
-      Anamorphism: 0
-  BlendHint: 0
---- !u!4 &1944177391
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1944177386}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.27234325, z: -0, w: 0.96220016}
-  m_LocalPosition: {x: -15.958073, y: 1.66, z: -25.931868}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1983566919
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1983566929}
-  - component: {fileID: 1983566928}
-  - component: {fileID: 1983566927}
-  - component: {fileID: 1983566926}
-  - component: {fileID: 1983566925}
-  - component: {fileID: 1983566924}
-  - component: {fileID: 1983566923}
-  - component: {fileID: 1983566922}
-  - component: {fileID: 1983566921}
-  - component: {fileID: 1983566920}
-  m_Layer: 0
-  m_Name: App
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1983566920
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fc0cc1210a2494c249497860e8192599, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Modes.MenuLoadout
-  weapons: {fileID: 11400000, guid: c306e85fa21494aad92a3440c22abc79, type: 2}
-  soldiers: {fileID: 11400000, guid: 65c9014f13f9540e88fad4a082edc9d4, type: 2}
---- !u!114 &1983566921
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fc48ed1fee4bc43ef9f3b6ece43a65a7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.App.PauseMenu
-  hint: 
---- !u!114 &1983566922
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b84c33508be649e9bf080b672b29e3f1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.SandMarks
-  blood: 1
-  bloodMaterial: {fileID: 2100000, guid: 892afba022f94392aa7f8e50cd1759a0, type: 2}
-  maxBlood: 48
-  footprints: 1
-  footprintMaterial: {fileID: 2100000, guid: dbcc85cef0d5451eb123329002431037, type: 2}
-  maxFootprints: 96
-  stride: 0.75
---- !u!114 &1983566923
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 16df4df41bc494ec08c0ffa4c7fb301c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Environment.WeatherController
-  sun: {fileID: 1814193082}
-  skyMaterial: {fileID: 2100000, guid: 8622be7340b24e0aa5df6916c3cd410c, type: 2}
-  particleMaterial: {fileID: 2100000, guid: 80964285033234749b71b5d03c164750, type: 2}
-  starMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
-  followSettings: 1
---- !u!114 &1983566924
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e01a8719d1648c09ee2a62800b5704c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.CombatAudio
-  library: {fileID: 11400000, guid: 4e0185852fdc4af3b2b9a6204d272cde, type: 2}
-  stride: 0.75
-  audibleDistance: 45
---- !u!114 &1983566925
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 086f4b14570ee44e4aeeaf8592b7e987, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.ImpactEffects
-  library: {fileID: 11400000, guid: 5ef90048c855b42779975a2e546cc891, type: 2}
---- !u!114 &1983566926
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 35a94fa27c15f4ee785277ec3afc6791, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.HitStop
-  frozenTimeScale: 0.02
---- !u!114 &1983566927
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ab2be39b2516141edbf620aea13b07c1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.UI.CombatHud
-  lastHitSeconds: 1.5
-  calloutSeconds: 0.9
-  hurtFlashSeconds: 0.35
---- !u!114 &1983566928
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5ec313c57d2814ad79e113699a451980, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.App.DisplayHotkeys
---- !u!4 &1983566929
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1983566919}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 292115026}
-  - {fileID: 1814193083}
-  - {fileID: 1983566929}
-  - {fileID: 813163548}
-  - {fileID: 1809726354}
-  - {fileID: 1944177391}
+  - {fileID: 728642204}
+  - {fileID: 1821906805}
+  - {fileID: 943384839}
+  - {fileID: 276844939}
+  - {fileID: 1699096087}
+  - {fileID: 343566707}

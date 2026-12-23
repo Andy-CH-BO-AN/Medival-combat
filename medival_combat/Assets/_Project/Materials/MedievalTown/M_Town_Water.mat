@@ -106,16 +106,16 @@ Material:
     - _ClearCoatSmoothness: 0
     - _Cull: 2
     - _Cutoff: 0.5
-    - _DepthMax: 2
+    - _DepthMax: 1.5
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _EdgeSoftness: 0.28
+    - _EdgeSoftness: 0.4
     - _EnvironmentReflections: 1
     - _FlowSpeed: 0.42
     - _FoamDepth: 0.38
-    - _FoamStrength: 0.55
+    - _FoamStrength: 0.22
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
@@ -126,15 +126,15 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _ReflectStrength: 1
+    - _ReflectStrength: 0.8
     - _Refraction: 0.018
-    - _RippleScale: 0.085
+    - _RippleScale: 0.24
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _Smoothness: 0.92
     - _SmoothnessTextureChannel: 0
-    - _SpecIntensity: 1.25
-    - _SpecPower: 340
+    - _SpecIntensity: 1.2
+    - _SpecPower: 1400
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
@@ -146,10 +146,10 @@ Material:
     m_Colors:
     - _BaseColor: {r: 0.1, g: 0.19, b: 0.2, a: 1}
     - _Color: {r: 0.09999997, g: 0.18999997, b: 0.19999996, a: 1}
-    - _DeepColor: {r: 0.05, g: 0.12, b: 0.13, a: 1}
+    - _DeepColor: {r: 0.1, g: 0.12, b: 0.08, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _FoamColor: {r: 0.88, g: 0.91, b: 0.9, a: 1}
-    - _ShallowColor: {r: 0.28, g: 0.37, b: 0.28, a: 1}
+    - _FoamColor: {r: 0.7, g: 0.7, b: 0.64, a: 1}
+    - _ShallowColor: {r: 0.27, g: 0.28, b: 0.17, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

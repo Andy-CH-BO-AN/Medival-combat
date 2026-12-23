@@ -21,7 +21,7 @@ namespace MedievalCombat.Arena
     /// impacts react to what they strike.
     /// </summary>
     [ExecuteAlways]
-    public sealed partial class MedievalTown : MonoBehaviour
+    public sealed partial class MedievalTown : MonoBehaviour, IWeatherScenery
     {
         public enum Part
         {
@@ -49,6 +49,9 @@ namespace MedievalCombat.Arena
             Iron,
             Wool,
             Hide,
+            Glass,
+            Rock,
+            Goods,
         }
 
         [Serializable]
@@ -61,6 +64,13 @@ namespace MedievalCombat.Arena
         [SerializeField] private PartMaterial[] materials = Array.Empty<PartMaterial>();
         [Tooltip("Alpha-clipped Vegetation shader material for oak leaf-spray crowns and bushes.")]
         [SerializeField] private Material leavesMaterial;
+        [SerializeField] private Material grassMaterial;
+        [Tooltip("Grass seen from far away: crossed cards.")]
+        [SerializeField] private Material tuftsMaterial;
+        [SerializeField] private Material wheatMaterial;
+        [SerializeField] private Material wheatTuftsMaterial;
+        [SerializeField] private Material cropMaterial;
+        [SerializeField] private Material reedsMaterial;
         [Tooltip("Soft alpha particle material for chimney smoke and sunlit dust.")]
         [SerializeField] private Material smokeMaterial;
         [Tooltip("Character prefabs (SagaBurst civilians) placed around the market square and lanes.")]
@@ -87,18 +97,45 @@ namespace MedievalCombat.Arena
         private readonly List<Transform> _villagers = new List<Transform>();
         private readonly List<Mesh> _ownedMeshes = new List<Mesh>();
 
+        private Dictionary<Part, TownMesh> _fine;
+        private Texture2D _fieldMap;
+
         public Transform Generated => _generated;
         public Transform Waterwheel => _waterwheel;
         public ReflectionProbe ReflectionProbe => _probe;
         public ReflectionProbe RiverReflectionProbe => _riverProbe;
+        public IReadOnlyList<Light> BrazierLights => Array.Empty<Light>();
+        public IReadOnlyList<string> GroundParts => WetParts;
+        private static readonly string[] WetParts = { "Grass", "Dirt", "DirtDark", "RoofTile", "RoofTileDark", "RoofThatch", "RoofSlate", "Rock" };
+        /// <summary>Pale walls and ground throw light back into the shade, which skybox light alone leaves out.</summary>
+        public float AmbientScale => 1.75f;
+        public float GroundHeight(Vector3 position)
+        {
+            Vector3 p = position - transform.position;
+            return transform.position.y + (_groundHeights != null ? Ground(p.x, p.z) : 0f);
+        }
+
+        public bool Sheltered(Vector3 position) => false;
         public int ChimneyCount => _chimneyTops.Count;
         public IReadOnlyList<Transform> Villagers => _villagers;
 
-        public void Configure(PartMaterial[] partMaterials, Material leaves, Material smoke = null,
+        /// <summary>The materials of what grows here.</summary>
+        public struct PlantMaterials
+        {
+            public Material Leaves, Grass, Tufts, Wheat, WheatTufts, Crop, Reeds;
+        }
+
+        public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke = null,
             GameObject[] villagers = null, WeaponDefinition fists = null)
         {
             materials = partMaterials;
-            leavesMaterial = leaves;
+            leavesMaterial = plants.Leaves;
+            grassMaterial = plants.Grass;
+            tuftsMaterial = plants.Tufts;
+            wheatMaterial = plants.Wheat;
+            wheatTuftsMaterial = plants.WheatTufts;
+            cropMaterial = plants.Crop;
+            reedsMaterial = plants.Reeds;
             smokeMaterial = smoke;
             villagerPrefabs = villagers ?? Array.Empty<GameObject>();
             fistsWeapon = fists;
@@ -135,35 +172,40 @@ namespace MedievalCombat.Arena
             _colStone = new MeshBuilder();
             _chimneyTops.Clear();
 
-            var random = new System.Random(seed);
-            BuildTerrainAndRoads(random);
-            BuildPalisade(random);
-            BuildChurchAndGraveyard(random);
-            BuildHouses(random);
-            BuildMarketSquare(random);
-            BuildBridgeAndWatermill(random);
-            BuildFarmsAndPastures(random);
-            BuildTreesAndForests(random);
+            _fine = new Dictionary<Part, TownMesh>();
+            _detail = new System.Random(seed);
+            AtTown();
+            SurveyGround();
+            BuildPalisade();
+            BuildChurchAndGraveyard();
+            BuildHouses();
+            BuildMarketSquare();
+            BuildBridgeAndWatermill();
+            BuildFarmsAndPastures();
+            BuildRiver();
+            BuildGround(); // after everything that stands on it
+            BuildMeadow();
+            BuildTreesAndForests();
             BuildWorldBoundary();
             BuildAtmosphereParticles();
 
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)
             {
-                if (pair.Value.VertexCount == 0)
+                if (pair.Key != Part.Water && pair.Value.VertexCount > 0)
                 {
-                    continue;
-                }
-
-                var go = new GameObject(pair.Key.ToString()) { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(_generated, false);
-                go.AddComponent<MeshFilter>().sharedMesh = pair.Value.ToMesh($"Town_{pair.Key}");
-                var renderer = go.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = MaterialFor(pair.Key);
-                if (pair.Key == Part.Water)
-                {
-                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    pair.Value.CopyTo(Fine(pair.Key));
                 }
             }
+
+            foreach (KeyValuePair<Part, TownMesh> pair in _fine)
+            {
+                if (pair.Value.VertexCount > 0)
+                {
+                    AddPart(pair.Key, pair.Value.ToMesh($"Town_{pair.Key}"));
+                }
+            }
+
+            AddPart(Part.Water, Mesh(Part.Water).ToMesh("Town_Water")).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             AddCollisionMesh("Collision_Dirt", _colDirt, SurfaceKind.Dirt);
             AddCollisionMesh("Collision_Wood", _colWood, SurfaceKind.Wood);
@@ -179,13 +221,24 @@ namespace MedievalCombat.Arena
             }
 
             // Spawn animated SagaBurst villagers outside the Arena layer so reflection probes see only static architecture.
-            BuildVillagers(random);
+            BuildVillagers(_detail);
             BuildReflectionProbes(arenaLayer);
 
             _parts = null;
+            _fine = null;
             _colDirt = null;
             _colWood = null;
             _colStone = null;
+        }
+
+        private MeshRenderer AddPart(Part part, Mesh mesh)
+        {
+            var go = new GameObject(part.ToString()) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(_generated, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = MaterialFor(part);
+            return renderer;
         }
 
         private void AddCollisionMesh(string name, MeshBuilder builder, SurfaceKind kind)
@@ -217,6 +270,12 @@ namespace MedievalCombat.Arena
             }
 
             _ownedMeshes.Clear();
+            if (_fieldMap != null)
+            {
+                DestroyAsset(_fieldMap);
+                _fieldMap = null;
+            }
+
             if (_generated == null)
             {
                 _generated = transform.Find(GeneratedName);
@@ -229,8 +288,7 @@ namespace MedievalCombat.Arena
 
             foreach (MeshFilter filter in _generated.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.sharedMesh != null && filter.sharedMesh.name.StartsWith("Town_", StringComparison.Ordinal)
-                    && !filter.sharedMesh.name.StartsWith("Town_Tree_", StringComparison.Ordinal))
+                if (filter.sharedMesh != null && filter.sharedMesh.name.StartsWith("Town_", StringComparison.Ordinal))
                 {
                     DestroyAsset(filter.sharedMesh);
                 }
@@ -277,11 +335,23 @@ namespace MedievalCombat.Arena
         {
             if (!_parts.TryGetValue(part, out MeshBuilder builder))
             {
-                builder = new MeshBuilder();
+                builder = new MeshBuilder { Vary = part == Part.Water ? null : _detail, GrainAlong = part == Part.Timber || part == Part.WoodPlanks };
                 _parts[part] = builder;
             }
 
             return builder;
+        }
+
+        /// <summary>The mesh of a part, for shapes in the space set by <see cref="At"/> and <see cref="Within"/>.</summary>
+        private TownMesh Fine(Part part)
+        {
+            if (!_fine.TryGetValue(part, out TownMesh mesh))
+            {
+                _fine[part] = mesh = new TownMesh();
+            }
+
+            mesh.Place = _place;
+            return mesh;
         }
 
         // ------------------------------------------------------------------ reflection probes
@@ -455,21 +525,20 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>An unseen ring that keeps wanderers on the land; blades and arrows pass through it.</summary>
         private void BuildWorldBoundary()
         {
-            // Invisible outer ring well outside the village & river so free-roam players stay on the sculpted terrain.
-            const int segs = 48;
-            const float h = 8f;
-            for (int i = 0; i < segs; i++)
+            const int pieces = 48;
+            var ring = new MeshBuilder();
+            for (int i = 0; i < pieces; i++)
             {
-                float a0 = i * Mathf.PI * 2f / segs;
-                float a1 = (i + 1) * Mathf.PI * 2f / segs;
-                Vector3 p0 = new Vector3(Mathf.Cos(a0) * L.WorldWalkRadius, -4f, Mathf.Sin(a0) * L.WorldWalkRadius);
-                Vector3 p1 = new Vector3(Mathf.Cos(a1) * L.WorldWalkRadius, -4f, Mathf.Sin(a1) * L.WorldWalkRadius);
-                Vector3 inward = -(p0 + p1).normalized;
-                inward.y = 0f;
-                _colDirt.Quad(p0, p1, p1 + Vector3.up * (h + 26f), p0 + Vector3.up * (h + 26f), inward.normalized);
+                float a0 = i * Mathf.PI * 2f / pieces, a1 = (i + 1) * Mathf.PI * 2f / pieces;
+                Vector3 p0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * L.WorldWalkRadius + Vector3.down * 4f, p1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * L.WorldWalkRadius + Vector3.down * 4f;
+                ring.Quad(p0, p1, p1 + Vector3.up * 44f, p0 + Vector3.up * 44f, -new Vector3(p0.x + p1.x, 0f, p0.z + p1.z).normalized);
             }
+
+            AddCollisionMesh("Boundary", ring, SurfaceKind.Dirt);
+            _generated.Find("Boundary").gameObject.AddComponent<InvisibleWall>();
         }
     }
 }

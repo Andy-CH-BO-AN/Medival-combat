@@ -178,10 +178,18 @@ namespace MedievalCombat.Arena
             float h1 = Mathf.Sin(x * 0.022f + 0.6f) * Mathf.Cos(z * 0.019f - 0.3f);
             float h2 = Mathf.Sin((x + z) * 0.013f - 1.1f) * 0.6f;
             float h3 = Mathf.Cos(x * 0.041f - z * 0.033f) * 0.25f;
-            float hills = (6.5f + 12f * northBias + (h1 + h2 + h3) * 5.8f) * flatFactor;
+            float rise = 6.5f + 12f * northBias + (h1 + h2 + h3) * 5.8f;
+            float hills = 0.5f * (rise + Mathf.Sqrt(rise * rise + 3f)) * flatFactor; // never a hollow below the river
 
-            // Carve the river valley down below the water surface everywhere along the stream.
+            // Carve the river valley down below the water surface everywhere along the stream. The
+            // shore wanders in and out, except at the bridge's abutments and the mill.
             float rDist = RiverDistance(x, z);
+            if (rDist > RiverHalfWidth - 2f && rDist < RiverHalfWidth + BankWidth + 2f)
+            {
+                float built = Mathf.Min(Mathf.Abs(z - BridgeZ) - 4f, Mathf.Abs(z - WatermillPosition.z) - 7f);
+                rDist += (Noise(x, z, 5.5f) - 0.5f) * 2.6f * Mathf.Clamp01(built / 4f);
+            }
+
             if (rDist < RiverHalfWidth + BankWidth + 14f)
             {
                 // Flatten nearby valley floor toward water level as we approach the river.
@@ -207,48 +215,130 @@ namespace MedievalCombat.Arena
             return x * x + z * z <= edge.x * edge.x + edge.z * edge.z;
         }
 
-        /// <summary>
-        /// True when (x, z) is on a packed-dirt surface (the central market square, inner ring lane,
-        /// or radial gate roads).
-        /// </summary>
-        public static bool IsDirtRoad(float x, float z)
+        // ---- Roads ----
+
+        private readonly struct Road
         {
-            // Central market square (softly rounded rectangle)
-            float mx = Mathf.Abs(x) / (MarketHalfX + 1.5f);
-            float mz = Mathf.Abs(z) / (MarketHalfZ + 1.5f);
-            if (mx * mx + mz * mz <= 1.05f)
-            {
-                return true;
-            }
+            public readonly Vector2 From, To;
+            public readonly float HalfWidth;
 
-            // Roads radiating from the market square through the 4 gates
-            Vector2 p = new Vector2(x, z);
-            if (SegmentDistance(p, new Vector2(-4f, -8f), new Vector2(-58f, -88f)) < 3.4f) return true; // SW road
-            if (SegmentDistance(p, new Vector2(5f, -8f), new Vector2(68f, -82f)) < 3.4f) return true;  // SE road
-            if (SegmentDistance(p, new Vector2(10f, 2f), new Vector2(44f, 5f)) < 3.1f) return true;    // East gate approach
-            if (SegmentDistance(p, new Vector2(72f, 6f), new Vector2(130f, 20f)) < 3.1f) return true;  // Beyond bridge
-            if (SegmentDistance(p, new Vector2(-8f, 8f), new Vector2(-78f, 75f)) < 3.0f) return true;  // NW road
-            // Ring lane inside the palisade
-            float r = Mathf.Sqrt((x * x) / (37f * 37f) + (z * z) / (33.5f * 33.5f));
-            if (Mathf.Abs(r - 1f) < 0.065f)
+            public Road(float x0, float z0, float x1, float z1, float width)
             {
-                return true;
+                From = new Vector2(x0, z0);
+                To = new Vector2(x1, z1);
+                HalfWidth = width * 0.5f;
             }
-
-            return false;
         }
 
-        public static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        private static readonly Road[] Roads =
         {
-            Vector2 ab = b - a;
-            float lenSq = ab.sqrMagnitude;
-            if (lenSq < 1e-6f)
+            new Road(-3f, -8f, -24f, -38f, 4.8f),
+            new Road(-24f, -38f, -62f, -92f, 4.4f),
+            new Road(-62f, -92f, -98f, -128f, 4f),
+            new Road(4f, -8f, 28f, -35f, 4.8f),
+            new Road(28f, -35f, 72f, -86f, 4.4f),
+            new Road(72f, -86f, 108f, -118f, 4f),
+            new Road(10f, 1.5f, BridgeRampWest, BridgeZ, 4.4f),
+            new Road(BridgeRampEast, BridgeZ, 125f, 18f, 4.2f),
+            new Road(125f, 18f, 168f, 14f, 4f),
+            new Road(-8f, 8f, -32f, 29f, 4f),
+            new Road(-32f, 29f, -85f, 82f, 3.8f),
+            new Road(-85f, 82f, -124f, 106f, 3.6f),
+            new Road(4f, 8f, 5.5f, 15.5f, 3.4f), // to the churchyard
+        };
+
+        private const float BridgeRampWest = 48.8f;
+        private const float BridgeRampEast = 70f;
+        private const float RingRx = 38.5f, RingRz = 34.5f, RingHalfWidth = 1.85f;
+
+        /// <summary>How far (x, z) is outside the nearest road, lane or the market square, metres; negative on it.</summary>
+        public static float RoadGap(float x, float z)
+        {
+            var p = new Vector2(x, z);
+            float square = (Mathf.Sqrt(Sq(x / (MarketHalfX + 3.2f)) + Sq(z / (MarketHalfZ + 3f))) - 1f) * MarketHalfZ;
+            float ring = Mathf.Abs(Mathf.Sqrt(Sq(x / RingRx) + Sq(z / RingRz)) - 1f) * RingRz - RingHalfWidth;
+            float gap = Mathf.Min(square, ring);
+            foreach (Road road in Roads)
             {
-                return Vector2.Distance(p, a);
+                // Out in the country a road bends a little between its ends.
+                Vector2 along = road.To - road.From;
+                float t = Mathf.Clamp01(Vector2.Dot(p - road.From, along) / along.sqrMagnitude);
+                Vector2 aside = new Vector2(-along.y, along.x).normalized * (Mathf.Sin(t * Mathf.PI) * 1.1f);
+                gap = Mathf.Min(gap, Vector2.Distance(p, road.From + along * t + aside) - road.HalfWidth);
             }
 
-            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
-            return Vector2.Distance(p, a + ab * t);
+            return gap;
         }
+
+        /// <summary>True when (x, z) is on a packed-dirt road, lane or the market square.</summary>
+        public static bool IsDirtRoad(float x, float z) => RoadGap(x, z) < 0.4f;
+
+        // ---- Fields ----
+
+        public enum Crop { Wheat, Green, Fallow }
+
+        public readonly struct Field
+        {
+            public readonly Vector2 Center;
+            public readonly float Yaw, Width, Depth;
+            public readonly Crop Crop;
+
+            public Field(float x, float z, float yaw, float width, float depth, Crop crop)
+            {
+                (Center, Yaw, Width, Depth, Crop) = (new Vector2(x, z), yaw, width, depth, crop);
+            }
+
+            /// <summary>How far inside the field's edge a point is, metres; negative outside.</summary>
+            public float Inside(float x, float z)
+            {
+                float c = Mathf.Cos(Yaw * Mathf.Deg2Rad), s = Mathf.Sin(Yaw * Mathf.Deg2Rad);
+                float dx = x - Center.x, dz = z - Center.y;
+                return Mathf.Min(Width * 0.5f - Mathf.Abs(dx * c - dz * s), Depth * 0.5f - Mathf.Abs(dx * s + dz * c));
+            }
+        }
+
+        public static readonly Field[] Fields =
+        {
+            // The hillside north of the village and the river
+            new Field(-48f, 72f, 12f, 22f, 15f, Crop.Wheat),
+            new Field(-24f, 78f, 10f, 20f, 16f, Crop.Green),
+            new Field(-4f, 92f, 14f, 18f, 15f, Crop.Fallow),
+            new Field(28f, 90f, -15f, 24f, 14f, Crop.Wheat),
+            new Field(52f, 78f, -18f, 22f, 15f, Crop.Green),
+            new Field(76f, 64f, -16f, 20f, 14f, Crop.Wheat),
+            new Field(94f, 46f, -12f, 22f, 16f, Crop.Fallow),
+            // West of the palisade
+            new Field(-66f, -10f, 8f, 18f, 16f, Crop.Green),
+            new Field(-68f, -30f, 10f, 18f, 15f, Crop.Fallow),
+            new Field(-74f, 12f, 5f, 16f, 14f, Crop.Wheat),
+            // Outside the south-east gate
+            new Field(28f, -66f, -22f, 16f, 14f, Crop.Fallow),
+            new Field(70f, -56f, -22f, 16f, 14f, Crop.Green),
+            new Field(-14f, -66f, 6f, 24f, 18f, Crop.Wheat),
+        };
+
+        /// <summary>Smooth noise from 0 to 1 with features about <paramref name="size"/> metres across. Safe on any thread.</summary>
+        public static float Noise(float x, float z, float size)
+        {
+            x = x / size + 4096f;
+            z = z / size + 4096f;
+            int ix = (int)x, iz = (int)z;
+            float fx = x - ix, fz = z - iz;
+            fx = fx * fx * (3f - 2f * fx);
+            fz = fz * fz * (3f - 2f * fz);
+            return Mathf.Lerp(Mathf.Lerp(Hash(ix, iz), Hash(ix + 1, iz), fx), Mathf.Lerp(Hash(ix, iz + 1), Hash(ix + 1, iz + 1), fx), fz);
+        }
+
+        private static float Hash(int x, int z)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + z * 668265263);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return ((h ^ (h >> 16)) & 0xffffff) / (float)0xffffff;
+            }
+        }
+
+        private static float Sq(float v) => v * v;
     }
 }

@@ -58,14 +58,13 @@ namespace MedievalCombat.Tests
             Assert.That(town, Is.Not.Null);
             Assert.That(Object.FindAnyObjectByType<DuelMatch>(), Is.Not.Null);
 
-            // Generated meshes have finite bounds and clean tangents.
+            // Generated meshes have finite bounds.
             Assert.That(town.Generated.childCount, Is.GreaterThan(15));
             foreach (MeshFilter mf in town.Generated.GetComponentsInChildren<MeshFilter>())
             {
                 Assert.That(mf.sharedMesh, Is.Not.Null, mf.name);
                 Vector3 size = mf.sharedMesh.bounds.size;
                 Assert.That(float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(size.z), Is.False, $"{mf.name} finite bounds");
-                Assert.That(mf.sharedMesh.tangents.Length, Is.EqualTo(mf.sharedMesh.vertexCount), $"{mf.name} tangents");
             }
 
             // Real SagaBurst character villagers (skinned meshes + animators + slashable hit zones & ragdoll!).
@@ -93,12 +92,14 @@ namespace MedievalCombat.Tests
             // River water uses our custom animated URP RiverWater shader.
             Transform water = town.Generated.Find("Water");
             Assert.That(water, Is.Not.Null, "river water mesh");
+            Mesh waterMesh = water.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(waterMesh.tangents.Length, Is.EqualTo(waterMesh.vertexCount), "the ripples need tangents");
             Material waterMat = water.GetComponent<MeshRenderer>().sharedMaterial;
             Assert.That(waterMat.shader.name, Is.EqualTo("MedievalCombat/RiverWater"));
             Assert.That(waterMat.GetTexture("_BumpMap"), Is.Not.Null);
 
             // Realistic branching 3-LOD oak trees & bushes using MedievalCombat/Vegetation.
-            LODGroup[] treeLods = town.Generated.GetComponentsInChildren<LODGroup>();
+            LODGroup[] treeLods = town.Generated.GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("TownTree_")).ToArray();
             Assert.That(treeLods.Length, Is.GreaterThan(80), "village oaks, bushes and hillside woods");
             Assert.That(treeLods[0].lodCount, Is.EqualTo(TownTreeMesh.Levels));
             Material leafMat = treeLods[0].GetLODs()[0].renderers[0].sharedMaterial;
@@ -184,10 +185,82 @@ namespace MedievalCombat.Tests
                 Material material = child.GetComponent<MeshRenderer>().sharedMaterial;
                 Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, $"{part} base map");
                 Assert.That(material.GetTexture("_BumpMap"), Is.Not.Null, $"{part} normal map");
-                Assert.That(material.GetTexture("_MetallicGlossMap"), Is.Not.Null, $"{part} smoothness map");
-                Assert.That(material.IsKeywordEnabled("_NORMALMAP"), Is.True, $"{part} normal keyword");
-                Assert.That(material.IsKeywordEnabled("_METALLICSPECGLOSSMAP"), Is.True, $"{part} smoothness keyword");
+                bool ground = part == MedievalTown.Part.Grass;
+                Assert.That(material.shader.name, Is.EqualTo(ground ? "MedievalCombat/TownGround" : "MedievalCombat/TownLit"), $"{part} shader");
+                Assert.That(material.GetTexture(ground ? "_EarthMap" : "_MetallicGlossMap"), Is.Not.Null, $"{part} second map");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Town_ClosesItsGablesGrowsGrassAndTakesTheWeather()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+
+            // Every gable triangle stands on its wall: plaster reaches up under the ridges.
+            Mesh plaster = town.Generated.Find("Plaster").GetComponent<MeshFilter>().sharedMesh;
+            Mesh thatch = town.Generated.Find("RoofThatch").GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(plaster.bounds.max.y, Is.GreaterThan(thatch.bounds.max.y * 0.6f), "gables rise into the roof");
+            Assert.That(plaster.bounds.min.y, Is.GreaterThan(-0.5f), "and do not hang below the ground");
+
+            // Real blades of grass in the fields.
+            LODGroup[] meadow = town.Generated.Find("Meadow").GetComponentsInChildren<LODGroup>();
+            Assert.That(meadow.Length, Is.GreaterThan(200));
+            Assert.That(meadow[0].GetLODs()[0].renderers[0].sharedMaterial.IsKeywordEnabled("_FIELD_GRASS"), Is.True);
+
+            // The weather finds what it wets and where the ground is.
+            IWeatherScenery scenery = town;
+            foreach (string part in scenery.GroundParts)
+            {
+                Assert.That(town.Generated.Find(part), Is.Not.Null, part);
+            }
+
+            Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 0f)), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 140f)), Is.GreaterThan(4f));
+
+            // The edge of the world stops feet, but is no surface to hit.
+            Assert.That(town.Generated.Find("Boundary").GetComponent<InvisibleWall>(), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator TownVillagers_RestTheirArms_AndCalmDownOnceTheirEnemyIsDead()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return new WaitForSeconds(0.5f);
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            TownVillagerBrain[] brains = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
+            foreach (TownVillagerBrain brain in brains)
+            {
+                Animator animator = brain.GetComponentInChildren<Animator>();
+                Vector3 arm = animator.GetBoneTransform(HumanBodyBones.LeftHand).position - animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
+                Assert.That(Vector3.Angle(arm, Vector3.down), Is.LessThan(40f), $"{brain.name} lets the arms hang");
+            }
+
+            brains[0].GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, brains[0].transform.position + Vector3.up * 1.6f,
+                Vector3.forward, 8f, player.gameObject, null));
+            yield return null;
+            Assert.That(brains[1].IsProvoked, Is.True);
+            player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 10000f, true, player.transform.position + Vector3.up * 1.6f,
+                Vector3.forward, 8f, brains[1].gameObject, null));
+            float deadline = Time.time + 9f;
+            while (Time.time < deadline && brains.Skip(1).Any(b => b.IsProvoked))
+            {
+                yield return null;
+            }
+
+            Assert.That(brains.Skip(1).Any(b => b.IsProvoked), Is.False, "the town settles once its enemy is down");
         }
 
         [UnityTest]

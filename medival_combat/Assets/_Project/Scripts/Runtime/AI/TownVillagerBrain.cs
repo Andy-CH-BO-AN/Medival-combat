@@ -71,6 +71,12 @@ namespace MedievalCombat.AI
         private float _nextOrbitFlipAt;
         private SwingDirection _lastHook = SwingDirection.Left;
 
+        /// <summary>How long the town stays roused after its enemy is down: less than the 3 s until a player is back on their feet.</summary>
+        private const float CalmAfter = 2f;
+        private Vector3 _homeAt;
+        private Quaternion _homeFacing;
+        private float _wonAt = float.PositiveInfinity;
+
         public bool IsProvoked { get; private set; }
         public Transform Target { get; private set; }
         public int AttacksStarted { get; private set; }
@@ -81,6 +87,8 @@ namespace MedievalCombat.AI
         public void Configure(Transform townScope, int slotIndex, int totalSlots, int seed)
         {
             _townScope = townScope;
+            _homeAt = transform.position;
+            _homeFacing = transform.rotation;
             _slotIndex = Mathf.Max(0, slotIndex);
             _totalSlots = Mathf.Max(1, totalSlots);
             _rng = seed != 0 ? new System.Random(seed) : new System.Random();
@@ -200,7 +208,7 @@ namespace MedievalCombat.AI
         {
             if (!IsProvoked)
             {
-                _motor.SetMoveInput(Vector2.zero, false);
+                GoHome(Time.deltaTime);
                 return;
             }
 
@@ -211,14 +219,57 @@ namespace MedievalCombat.AI
             {
                 _motor.SetMoveInput(Vector2.zero, false);
                 LowerBlock();
+                if (targetGone && !incapacitated)
+                {
+                    _wonAt = Mathf.Min(_wonAt, Time.time);
+                    if (Time.time > _wonAt + CalmAfter)
+                    {
+                        Calm();
+                    }
+                }
+
                 return;
             }
 
+            _wonAt = float.PositiveInfinity;
             float dt = Time.deltaTime;
             Face(dt);
             UpdateDefense();
             Move(dt);
             Attack();
+        }
+
+        private void Calm()
+        {
+            IsProvoked = false;
+            Target = null;
+            _targetHealth = null;
+            _targetCombatant = null;
+            _wonAt = float.PositiveInfinity;
+            SetWeaponRigVisible(false);
+        }
+
+        /// <summary>Walks back to where they stood before the fight, and turns the way they faced.</summary>
+        private void GoHome(float dt)
+        {
+            if (_townScope == null || _health.IsDead)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return;
+            }
+
+            Vector3 to = _homeAt - transform.position;
+            to.y = 0f;
+            bool away = to.magnitude > 0.5f;
+            Vector3 way = away ? to : _homeFacing * Vector3.forward;
+            float yaw = Vector3.SignedAngle(transform.forward, way, Vector3.up);
+            if (Mathf.Abs(yaw) > 1f)
+            {
+                _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -160f * dt, 160f * dt), 0f));
+            }
+
+            _motor.SpeedScale = 1f;
+            _motor.SetMoveInput(new Vector2(0f, away && Mathf.Abs(yaw) < 50f ? 0.45f : 0f), false);
         }
 
         // ------------------------------------------------------------------ sensing & facing

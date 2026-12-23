@@ -19,12 +19,16 @@ namespace MedievalCombat.EditorTools
         private const string SmokeMaterialPath = "Assets/_Project/Materials/M_FX_Alpha.mat";
         private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
         private const string FistsWeaponPath = "Assets/_Project/Data/Weapons/W_Fists.asset";
-        /// <summary>SagaBurst civilian / commoner prefabs already imported in Prefabs/Soldiers.</summary>
+        private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
+        /// <summary>The people of the town, by turns.</summary>
         private static readonly string[] VillagerPrefabPaths =
         {
-            SoldiersBuilder.PrefabsFolder + "/Soldier_NordicWarrior.prefab",   // SagaBurst viking-civilian (北地平民)
-            SoldiersBuilder.PrefabsFolder + "/Soldier_RomanStatesman.prefab",  // SagaBurst roman-civilian (市民/元老)
-            SoldiersBuilder.PrefabsFolder + "/Soldier_Bandit.prefab",          // SagaBurst bandit (布衣平民)
+            VillagersFolder + "/VillagerMan.prefab",
+            VillagersFolder + "/VillagerWoman.prefab",
+            SoldiersBuilder.PrefabsFolder + "/Soldier_NordicWarrior.prefab",
+            VillagersFolder + "/VillagerWoman_B.prefab",
+            VillagersFolder + "/VillagerMan_B.prefab",
+            SoldiersBuilder.PrefabsFolder + "/Soldier_Bandit.prefab",
         };
 
         /// <summary>
@@ -58,6 +62,8 @@ namespace MedievalCombat.EditorTools
         private static readonly TextureSet Thatch = new TextureSet(TownTexturesFolder, "Thatch", 2.50f, 2048);
         private static readonly TextureSet StoneWall = new TextureSet(TownTexturesFolder, "StoneWall", 2.00f, 2048);
         private static readonly TextureSet RoofSlate = new TextureSet(TownTexturesFolder, "RoofSlate", 3.00f, 1024);
+        private static readonly TextureSet Beam = new TextureSet(TownTexturesFolder, "Beam", 1.60f, 1024);
+        private static readonly TextureSet Rock = new TextureSet(TownTexturesFolder, "Rock", 2.20f, 1024);
 
         // Shared CC0 sets from Textures/Colosseum
         private static readonly TextureSet Grass = new TextureSet(ColosseumTexturesFolder, "Grass", 2.51f, 1024);
@@ -68,38 +74,44 @@ namespace MedievalCombat.EditorTools
             EnsureFolder(MaterialsFolder);
             ConfigureTownTextureImporters();
 
-            // Tints & smoothness scales calibrated from the textures' linear average albedo and
-            // roughness maps (see unity-scene-realism) to match the warm sunlit countryside palette.
+            // Tints bring each texture's average to the colour of the real thing; see Weathering for the ageing.
+            var limewash = new Weathering { Splash = 0.85f, Streaks = 0.5f, Moss = 0.1f, Drift = 0.55f };
+            var timber = new Weathering { Splash = 0.4f, Streaks = 0.35f, Moss = 0.12f, Drift = 0.35f };
+            var masonry = new Weathering { Splash = 0.5f, Streaks = 0.6f, Moss = 0.42f, Drift = 0.4f };
+            var roofing = new Weathering { Moss = 0.42f, Drift = 0.5f };
+            var cloth = new Weathering { Streaks = 0.12f, Drift = 0.28f, Through = 0.42f };
+            var plain = new Weathering { Drift = 0.2f };
             var parts = new[]
             {
-                Part(MedievalTown.Part.Grass, Lit("M_Town_Grass", new Color(0.95f, 1.18f, 0.92f), 0.75f, texture: Grass)),
-                Part(MedievalTown.Part.Dirt, Lit("M_Town_Dirt", new Color(0.84f, 0.88f, 0.92f), 1.0f, texture: Dirt)),
-                Part(MedievalTown.Part.DirtDark, Lit("M_Town_DirtDark", new Color(0.55f, 0.52f, 0.50f), 1.0f, texture: Dirt)),
-                Part(MedievalTown.Part.WheatField, Lit("M_Town_WheatField", new Color(1.22f, 1.15f, 0.78f), 1.0f, texture: Thatch)),
-                Part(MedievalTown.Part.CropGreen, Lit("M_Town_CropGreen", new Color(0.76f, 1.12f, 0.68f), 0.65f, texture: Grass)),
+                Part(MedievalTown.Part.Grass, GroundMaterial()),
+                Part(MedievalTown.Part.Dirt, Lit("M_Town_Dirt", new Color(0.6f, 0.6f, 0.6f), 0.4f, Dirt, new Weathering { Drift = 0.4f }, saturation: 0.62f)),
+                Part(MedievalTown.Part.DirtDark, Lit("M_Town_DirtDark", new Color(0.42f, 0.41f, 0.4f), 0.3f, Dirt, new Weathering { Drift = 0.4f }, saturation: 0.55f, bump: 1.8f)),
 
-                Part(MedievalTown.Part.Plaster, Lit("M_Town_Plaster", new Color(1.30f, 1.38f, 1.36f), 0.26f, texture: Plaster)),
-                Part(MedievalTown.Part.PlasterWarm, Lit("M_Town_PlasterWarm", new Color(1.34f, 1.32f, 1.18f), 0.26f, texture: Plaster)),
-                Part(MedievalTown.Part.Timber, Lit("M_Town_Timber", new Color(0.72f, 0.68f, 0.63f), 0.35f, texture: Wood)),
-                Part(MedievalTown.Part.WoodPlanks, Lit("M_Town_WoodPlanks", new Color(1.04f, 0.98f, 0.90f), 0.40f, texture: Wood)),
-                Part(MedievalTown.Part.Bark, Lit("M_Town_Bark", new Color(0.92f, 0.86f, 0.80f), 0.90f, texture: Bark)),
-                Part(MedievalTown.Part.StoneWall, Lit("M_Town_StoneWall", new Color(1.18f, 1.24f, 1.32f), 1.0f, texture: StoneWall)),
+                Part(MedievalTown.Part.Plaster, Lit("M_Town_Plaster", new Color(1.16f, 1.19f, 1.15f), 0.2f, Plaster, limewash, bump: 1.8f)),
+                Part(MedievalTown.Part.PlasterWarm, Lit("M_Town_PlasterWarm", new Color(1.14f, 1.07f, 0.94f), 0.2f, Plaster, limewash, bump: 1.8f)),
+                Part(MedievalTown.Part.Timber, Lit("M_Town_Timber", new Color(1.5f, 1.22f, 0.98f), 0.45f, Beam, timber)),
+                Part(MedievalTown.Part.WoodPlanks, Lit("M_Town_WoodPlanks", new Color(1.12f, 1.1f, 1.04f), 0.4f, Wood, timber, saturation: 0.62f)),
+                Part(MedievalTown.Part.Bark, Lit("M_Town_Bark", new Color(0.86f, 0.8f, 0.74f), 0.6f, Bark, timber, saturation: 0.62f)),
+                Part(MedievalTown.Part.StoneWall, Lit("M_Town_StoneWall", new Color(1.12f, 1.14f, 1.14f), 0.7f, StoneWall, masonry, saturation: 0.75f)),
+                Part(MedievalTown.Part.Rock, Lit("M_Town_Rock", new Color(1.1f, 1.08f, 1.02f), 0.6f, Rock, masonry)),
 
-                Part(MedievalTown.Part.RoofTile, Lit("M_Town_RoofTile", new Color(1.04f, 1.06f, 1.10f), 1.0f, texture: RoofTile)),
-                Part(MedievalTown.Part.RoofTileDark, Lit("M_Town_RoofTileDark", new Color(0.76f, 0.76f, 0.78f), 1.0f, texture: RoofTile)),
-                Part(MedievalTown.Part.RoofThatch, Lit("M_Town_RoofThatch", new Color(1.06f, 1.03f, 0.90f), 1.0f, texture: Thatch)),
-                Part(MedievalTown.Part.RoofSlate, Lit("M_Town_RoofSlate", new Color(1.02f, 1.04f, 1.08f), 1.0f, texture: RoofSlate)),
+                Part(MedievalTown.Part.RoofTile, Lit("M_Town_RoofTile", new Color(0.88f, 0.92f, 0.96f), 0.7f, RoofTile, roofing, saturation: 0.72f)),
+                Part(MedievalTown.Part.RoofTileDark, Lit("M_Town_RoofTileDark", new Color(0.68f, 0.68f, 0.7f), 0.7f, RoofTile, roofing, saturation: 0.55f)),
+                Part(MedievalTown.Part.RoofThatch, Lit("M_Town_RoofThatch", new Color(0.86f, 0.84f, 0.8f), 0.6f, Thatch, roofing, saturation: 0.8f)),
+                Part(MedievalTown.Part.RoofSlate, Lit("M_Town_RoofSlate", new Color(0.86f, 0.88f, 0.92f), 0.9f, RoofSlate, roofing)),
 
-                Part(MedievalTown.Part.ClothCream, Lit("M_Town_ClothCream", new Color(1.26f, 1.16f, 0.96f), 0.35f, cull: CullMode.Off, texture: Linen)),
-                Part(MedievalTown.Part.ClothRed, Lit("M_Town_ClothRed", new Color(0.86f, 0.30f, 0.22f), 0.35f, cull: CullMode.Off, texture: Linen)),
-                Part(MedievalTown.Part.ClothOchre, Lit("M_Town_ClothOchre", new Color(1.12f, 0.82f, 0.40f), 0.35f, cull: CullMode.Off, texture: Linen)),
-                Part(MedievalTown.Part.ClothBlue, Lit("M_Town_ClothBlue", new Color(0.32f, 0.44f, 0.58f), 0.35f, cull: CullMode.Off, texture: Linen)),
+                Part(MedievalTown.Part.ClothCream, Lit("M_Town_ClothCream", new Color(1.02f, 0.94f, 0.78f), 0.2f, Linen, cloth, CullMode.Off)),
+                Part(MedievalTown.Part.ClothRed, Lit("M_Town_ClothRed", new Color(0.62f, 0.27f, 0.2f), 0.2f, Linen, cloth, CullMode.Off)),
+                Part(MedievalTown.Part.ClothOchre, Lit("M_Town_ClothOchre", new Color(0.86f, 0.64f, 0.34f), 0.2f, Linen, cloth, CullMode.Off)),
+                Part(MedievalTown.Part.ClothBlue, Lit("M_Town_ClothBlue", new Color(0.36f, 0.45f, 0.54f), 0.2f, Linen, cloth, CullMode.Off)),
 
                 Part(MedievalTown.Part.Water, WaterMaterial()),
-                Part(MedievalTown.Part.Opening, Lit("M_Town_Opening", new Color(0.06f, 0.05f, 0.04f), 0.04f)),
-                Part(MedievalTown.Part.Iron, Lit("M_Town_Iron", new Color(0.18f, 0.17f, 0.16f), 0.45f, metallic: 0.72f)),
-                Part(MedievalTown.Part.Wool, Lit("M_Town_Wool", new Color(0.88f, 0.85f, 0.78f), 0.08f)),
-                Part(MedievalTown.Part.Hide, Lit("M_Town_Hide", new Color(0.48f, 0.32f, 0.21f), 0.14f)),
+                Part(MedievalTown.Part.Opening, Lit("M_Town_Opening", new Color(0.05f, 0.045f, 0.04f), 0.05f, null, default)),
+                Part(MedievalTown.Part.Glass, Lit("M_Town_Glass", new Color(0.09f, 0.11f, 0.1f), 0.86f, null, default)),
+                Part(MedievalTown.Part.Iron, Lit("M_Town_Iron", new Color(0.2f, 0.18f, 0.17f), 0.42f, null, plain, metallic: 0.6f)),
+                Part(MedievalTown.Part.Goods, Lit("M_Town_Goods", new Color(0.86f, 0.86f, 0.86f), 0.2f, null, plain)),
+                Part(MedievalTown.Part.Wool, Lit("M_Town_Wool", new Color(0.7f, 0.68f, 0.62f), 0.05f, null, new Weathering { Splash = 0.4f, Drift = 0.35f })),
+                Part(MedievalTown.Part.Hide, Lit("M_Town_Hide", new Color(0.72f, 0.72f, 0.72f), 0.25f, null, new Weathering { Splash = 0.3f, Drift = 0.2f })),
             };
 
             var villagers = new System.Collections.Generic.List<GameObject>();
@@ -123,7 +135,7 @@ namespace MedievalCombat.EditorTools
             }
 
             var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(parts, LeavesMaterial(), AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath), villagers.ToArray(), fists);
+            town.Configure(parts, PlantMaterials(), AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath), villagers.ToArray(), fists);
             AssetDatabase.SaveAssets();
             return town;
         }
@@ -141,17 +153,17 @@ namespace MedievalCombat.EditorTools
             sun.shadows = LightShadows.Soft;
             RenderSettings.skybox = SkyMaterial();
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.78f;
+            RenderSettings.ambientIntensity = 1.4f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogColor = new Color(0.67f, 0.70f, 0.71f);
-            RenderSettings.fogDensity = 0.0017f;
+            RenderSettings.fogDensity = 0.0024f;
             DynamicGI.UpdateEnvironment();
         }
 
         private static void ConfigureTownTextureImporters()
         {
-            TextureSet[] sets = { Dirt, Wood, Bark, Plaster, RoofTile, Thatch, StoneWall, RoofSlate };
+            TextureSet[] sets = { Dirt, Wood, Bark, Plaster, RoofTile, Thatch, StoneWall, RoofSlate, Beam, Rock };
             foreach (TextureSet set in sets)
             {
                 string folder = $"{set.Root}/{set.Name}";
@@ -161,10 +173,11 @@ namespace MedievalCombat.EditorTools
             }
 
             ConfigureImporter($"{TownTexturesFolder}/Water/T_Water_Normal.png", 512, isNormal: true, sRGB: false, hasAlpha: false);
-            ConfigureLeavesImporter($"{TownTexturesFolder}/Foliage/T_Town_Leaves.png");
+            ConfigureLeavesImporter($"{TownTexturesFolder}/Foliage/T_Town_Leaves.png", 2048);
+            ConfigureLeavesImporter($"{TownTexturesFolder}/Foliage/T_Town_Tufts.png", 1024);
         }
 
-        private static void ConfigureLeavesImporter(string path)
+        private static void ConfigureLeavesImporter(string path, int maxSize)
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null)
@@ -178,7 +191,7 @@ namespace MedievalCombat.EditorTools
                 && importer.mipMapsPreserveCoverage
                 && Mathf.Approximately(importer.alphaTestReferenceValue, 0.45f)
                 && importer.anisoLevel == 4
-                && importer.maxTextureSize == 1024)
+                && importer.maxTextureSize == maxSize)
             {
                 return;
             }
@@ -191,41 +204,92 @@ namespace MedievalCombat.EditorTools
             importer.mipMapsPreserveCoverage = true;
             importer.alphaTestReferenceValue = 0.45f;
             importer.anisoLevel = 4;
-            importer.maxTextureSize = 1024;
+            importer.maxTextureSize = maxSize;
             importer.SaveAndReimport();
         }
 
-        private static Material LeavesMaterial()
+        private static MedievalTown.PlantMaterials PlantMaterials()
         {
-            Shader shader = Shader.Find("MedievalCombat/Vegetation");
+            string leaves = $"{TownTexturesFolder}/Foliage/T_Town_Leaves.png", tufts = $"{TownTexturesFolder}/Foliage/T_Town_Tufts.png";
+            Color meadow = new Color(0.24f, 0.33f, 0.13f), hay = new Color(0.45f, 0.41f, 0.25f), sod = new Color(0.27f, 0.29f, 0.15f);
+            Color straw = new Color(0.62f, 0.48f, 0.23f), ripe = new Color(0.72f, 0.56f, 0.28f), stubble = new Color(0.56f, 0.45f, 0.24f);
+            return new MedievalTown.PlantMaterials
+            {
+                Leaves = Vegetation("M_Town_Leaves", leaves, new Color(0.78f, 0.78f, 0.74f), new Color(0.98f, 0.88f, 0.64f), sod, 0.4f, 0.1f, false),
+                Grass = Vegetation("M_Town_GrassBlades", null, meadow, hay, sod, 0.55f, 0.07f, true),
+                Tufts = Vegetation("M_Town_GrassTufts", tufts, meadow, hay, sod, 0.45f, 0.05f, true),
+                Wheat = Vegetation("M_Town_Wheat", null, straw, ripe, stubble, 0.6f, 0.12f, true, 130f, 230f),
+                WheatTufts = Vegetation("M_Town_WheatTufts", tufts, straw, ripe, stubble, 0.5f, 0.1f, true, 130f, 230f),
+                Crop = Vegetation("M_Town_Crop", null, new Color(0.2f, 0.34f, 0.13f), new Color(0.36f, 0.44f, 0.2f), new Color(0.24f, 0.33f, 0.14f), 0.4f, 0.04f, true, 130f, 230f),
+                Reeds = Vegetation("M_Town_Reeds", null, new Color(0.27f, 0.36f, 0.14f), new Color(0.5f, 0.45f, 0.25f), sod, 0.5f, 0.1f, false),
+            };
+        }
+
+        private static Material Vegetation(string name, string cutOut, Color color, Color dry, Color ground, float through, float sway, bool onField,
+            float fadeStart = 85f, float fadeEnd = 115f)
+        {
+            Material material = LoadMaterial(name, "MedievalCombat/Vegetation");
+            material.SetTexture("_BaseMap", cutOut != null ? LoadTexture(cutOut) : null);
+            material.SetColor("_BaseColor", color);
+            material.SetColor("_DryColor", dry);
+            material.SetColor("_GroundColor", ground);
+            material.SetFloat("_Cutoff", 0.45f);
+            material.SetFloat("_Through", through);
+            material.SetFloat("_Sway", sway);
+            material.SetFloat("_FadeStart", fadeStart);
+            material.SetFloat("_FadeEnd", fadeEnd);
+            material.SetFloat("_FieldGrass", onField ? 1f : 0f);
+            material.SetFloat("_AlphaClip", cutOut != null ? 1f : 0f);
+            SetKeyword(material, "_FIELD_GRASS", onField);
+            SetKeyword(material, "_ALPHATEST_ON", cutOut != null);
+            material.renderQueue = (int)RenderQueue.AlphaTest;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material GroundMaterial()
+        {
+            Material material = LoadMaterial("M_Town_Grass", "MedievalCombat/TownGround");
+            string grass = $"{Grass.Root}/{Grass.Name}/T_{Grass.Name}", earth = $"{Dirt.Root}/{Dirt.Name}/T_{Dirt.Name}";
+            material.SetTexture("_BaseMap", LoadTexture($"{grass}_BaseColor.jpg"));
+            material.SetTextureScale("_BaseMap", Vector2.one / Grass.TileMetres);
+            material.SetTexture("_BumpMap", LoadTexture($"{grass}_Normal.jpg"));
+            material.SetTexture("_EarthMap", LoadTexture($"{earth}_BaseColor.jpg"));
+            material.SetTextureScale("_EarthMap", Vector2.one / Dirt.TileMetres);
+            material.SetTexture("_EarthBumpMap", LoadTexture($"{earth}_Normal.jpg"));
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetColor("_GrassColor", new Color(0.66f, 0.88f, 0.56f));
+            material.SetColor("_DryColor", new Color(0.98f, 0.94f, 0.72f));
+            material.SetColor("_EarthColor", new Color(0.62f, 0.62f, 0.62f));
+            material.SetColor("_SoilColor", new Color(0.4f, 0.35f, 0.31f));
+            material.SetColor("_MudColor", new Color(0.36f, 0.33f, 0.3f));
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material LoadMaterial(string name, string shaderName)
+        {
+            Shader shader = Shader.Find(shaderName);
             if (shader == null)
             {
-                throw new System.InvalidOperationException("[MedievalTownBuilder] missing shader MedievalCombat/Vegetation");
+                throw new System.InvalidOperationException($"[MedievalTownBuilder] missing shader {shaderName}");
             }
 
-            string path = $"{MaterialsFolder}/M_Town_Leaves.mat";
+            string path = $"{MaterialsFolder}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
+            else if (material.shader != shader)
+            {
+                // Start clean: the properties of the old shader would stay in the file for ever.
+                EditorUtility.CopySerialized(new Material(shader) { name = name }, material);
+            }
 
-            material.shader = shader;
-            material.SetTexture("_BaseMap", LoadTexture($"{TownTexturesFolder}/Foliage/T_Town_Leaves.png"));
-            material.SetColor("_BaseColor", new Color(0.84f, 0.95f, 0.78f, 1f));
-            material.SetColor("_DryColor", new Color(0.98f, 0.92f, 0.58f, 1f));
-            material.SetColor("_GroundColor", new Color(0.32f, 0.39f, 0.17f, 1f));
-            material.SetFloat("_Cutoff", 0.45f);
-            material.SetFloat("_Through", 0.35f);
-            material.SetFloat("_Sway", 0.10f);
-            material.SetFloat("_FieldGrass", 0f);
-            material.SetFloat("_AlphaClip", 1f);
-            SetKeyword(material, "_FIELD_GRASS", false);
-            SetKeyword(material, "_ALPHATEST_ON", true);
-            material.renderQueue = (int)RenderQueue.AlphaTest;
-            material.enableInstancing = true;
-            EditorUtility.SetDirty(material);
             return material;
         }
 
@@ -289,21 +353,21 @@ namespace MedievalCombat.EditorTools
             Texture2D normal = LoadTexture($"{TownTexturesFolder}/Water/T_Water_Normal.png");
             material.shader = shader;
             material.SetTexture("_BumpMap", normal);
-            material.SetColor("_ShallowColor", new Color(0.28f, 0.37f, 0.28f, 1f));
-            material.SetColor("_DeepColor", new Color(0.05f, 0.12f, 0.13f, 1f));
-            material.SetColor("_FoamColor", new Color(0.88f, 0.91f, 0.90f, 1f));
-            material.SetFloat("_RippleScale", 0.085f);
+            material.SetColor("_ShallowColor", new Color(0.27f, 0.28f, 0.17f, 1f));
+            material.SetColor("_DeepColor", new Color(0.1f, 0.12f, 0.08f, 1f));
+            material.SetColor("_FoamColor", new Color(0.7f, 0.7f, 0.64f, 1f));
+            material.SetFloat("_RippleScale", 0.24f);
             material.SetFloat("_NormalStrength", 0.16f);
             material.SetFloat("_FlowSpeed", 0.42f);
             material.SetFloat("_WaveHeight", 0.015f);
-            material.SetFloat("_DepthMax", 2.0f);
-            material.SetFloat("_EdgeSoftness", 0.28f);
+            material.SetFloat("_DepthMax", 1.5f);
+            material.SetFloat("_EdgeSoftness", 0.4f);
             material.SetFloat("_Refraction", 0.018f);
             material.SetFloat("_FoamDepth", 0.38f);
-            material.SetFloat("_FoamStrength", 0.55f);
-            material.SetFloat("_ReflectStrength", 1.0f);
-            material.SetFloat("_SpecIntensity", 1.25f);
-            material.SetFloat("_SpecPower", 340f);
+            material.SetFloat("_FoamStrength", 0.22f);
+            material.SetFloat("_ReflectStrength", 0.8f);
+            material.SetFloat("_SpecIntensity", 1.2f);
+            material.SetFloat("_SpecPower", 1400f);
             material.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(material);
             return material;
@@ -348,51 +412,40 @@ namespace MedievalCombat.EditorTools
         private static MedievalTown.PartMaterial Part(MedievalTown.Part part, Material material) =>
             new MedievalTown.PartMaterial { part = part, material = material };
 
-        private static Material Lit(string name, Color color, float smoothness, float metallic = 0f,
-            CullMode cull = CullMode.Back, TextureSet? texture = null)
+        /// <summary>How time shows on a surface (see TownLit.shader).</summary>
+        private struct Weathering
         {
-            string path = $"{MaterialsFolder}/{name}.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(material, path);
-            }
+            public float Splash, Streaks, Moss, Drift, Through;
+        }
 
+        private static Material Lit(string name, Color color, float smoothness, TextureSet? texture, Weathering age, CullMode cull = CullMode.Back,
+            float metallic = 0f, float saturation = 1f, float bump = 1f)
+        {
+            Material material = LoadMaterial(name, "MedievalCombat/TownLit");
             material.SetColor("_BaseColor", color);
-            material.SetColor("_Color", color);
             material.SetFloat("_Smoothness", smoothness);
             material.SetFloat("_Metallic", metallic);
+            material.SetFloat("_Saturation", saturation);
+            material.SetFloat("_BumpScale", bump);
+            material.SetFloat("_Splash", age.Splash);
+            material.SetFloat("_Streaks", age.Streaks);
+            material.SetFloat("_Moss", age.Moss);
+            material.SetFloat("_Drift", age.Drift);
+            material.SetFloat("_Through", age.Through);
             material.SetFloat("_Cull", (float)cull);
             material.doubleSidedGI = cull == CullMode.Off;
             material.enableInstancing = true;
-            ApplyTextures(material, texture);
-            EditorUtility.SetDirty(material);
-            return material;
-        }
-
-        private static void ApplyTextures(Material material, TextureSet? set)
-        {
-            Texture2D baseColor = null, normal = null, metallic = null;
-            float tiling = 1f;
-            if (set.HasValue)
+            if (texture is TextureSet set)
             {
-                string folder = $"{set.Value.Root}/{set.Value.Name}";
-                baseColor = LoadTexture($"{folder}/T_{set.Value.Name}_BaseColor.jpg");
-                normal = LoadTexture($"{folder}/T_{set.Value.Name}_Normal.jpg");
-                metallic = LoadTexture($"{folder}/T_{set.Value.Name}_MetallicSmoothness.png");
-                tiling = 1f / set.Value.TileMetres;
+                string path = $"{set.Root}/{set.Name}/T_{set.Name}";
+                material.SetTexture("_BaseMap", LoadTexture($"{path}_BaseColor.jpg"));
+                material.SetTextureScale("_BaseMap", Vector2.one / set.TileMetres);
+                material.SetTexture("_BumpMap", LoadTexture($"{path}_Normal.jpg"));
+                material.SetTexture("_MetallicGlossMap", LoadTexture($"{path}_MetallicSmoothness.png"));
             }
 
-            var scale = new Vector2(tiling, tiling);
-            material.SetTexture("_BaseMap", baseColor);
-            material.SetTextureScale("_BaseMap", scale);
-            material.SetTexture("_MainTex", baseColor);
-            material.SetTextureScale("_MainTex", scale);
-            material.SetTexture("_BumpMap", normal);
-            material.SetTexture("_MetallicGlossMap", metallic);
-            SetKeyword(material, "_NORMALMAP", normal != null);
-            SetKeyword(material, "_METALLICSPECGLOSSMAP", metallic != null);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static Texture2D LoadTexture(string path)

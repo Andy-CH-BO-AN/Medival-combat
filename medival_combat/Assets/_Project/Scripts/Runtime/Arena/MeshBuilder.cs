@@ -19,6 +19,16 @@ namespace MedievalCombat.Arena
         private readonly List<Vector3> _normals = new List<Vector3>();
         private readonly List<Vector2> _uvs = new List<Vector2>();
         private readonly List<int> _triangles = new List<int>();
+        private readonly List<Color32> _colors = new List<Color32>();
+        private Color32 _tone = new Color32(128, 128, 128, 255);
+        private Vector2 _shift;
+
+        /// <summary>Gives each piece (box, cylinder, ...) its own tone; the mesh then has vertex colours, tint / 2.</summary>
+        public System.Random Vary { get; set; }
+        /// <summary>How far a piece's tone may be from neutral.</summary>
+        public float Spread { get; set; } = 0.14f;
+        /// <summary>Boxes run the texture's V along their longest side, as the grain runs in a beam.</summary>
+        public bool GrainAlong { get; set; }
 
         public int VertexCount => _vertices.Count;
         public int TriangleCount => _triangles.Count / 3;
@@ -31,6 +41,7 @@ namespace MedievalCombat.Arena
             _vertices.Add(a); _vertices.Add(b); _vertices.Add(c); _vertices.Add(d);
             _normals.Add(na); _normals.Add(nb); _normals.Add(nc); _normals.Add(nd);
             _uvs.Add(uvMin); _uvs.Add(new Vector2(uvMax.x, uvMin.y)); _uvs.Add(uvMax); _uvs.Add(new Vector2(uvMin.x, uvMax.y));
+            Paint(4);
             // Unity's front face: cross(b - a, c - a) points at the viewer.
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), facing) >= 0f)
             {
@@ -60,6 +71,7 @@ namespace MedievalCombat.Arena
             _vertices.Add(a); _vertices.Add(b); _vertices.Add(c);
             _normals.Add(normal); _normals.Add(normal); _normals.Add(normal);
             _uvs.Add(PlanarUv(a, normal)); _uvs.Add(PlanarUv(b, normal)); _uvs.Add(PlanarUv(c, normal));
+            Paint(3);
             if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) >= 0f)
             {
                 Add(i, i + 1, i + 2);
@@ -76,12 +88,62 @@ namespace MedievalCombat.Arena
             Vector3 h = size * 0.5f;
             Vector3 X = rotation * Vector3.right, Y = rotation * Vector3.up, Z = rotation * Vector3.forward;
             Vector3 P(float sx, float sy, float sz) => center + X * (sx * h.x) + Y * (sy * h.y) + Z * (sz * h.z);
-            Quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), X);
-            Quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), -X);
-            Quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), Y);
-            Quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), -Y);
-            Quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), Z);
-            Quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), -Z);
+            NewPiece();
+            int along = !GrainAlong ? -1 : size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+            Side(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), X, along == 2);
+            Side(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), -X, along == 2);
+            Side(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), Y, along == 2);
+            Side(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), -Y, along == 0);
+            Side(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), Z, along == 0);
+            Side(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), -Z, along == 0);
+        }
+
+        /// <summary>One side of a box; with <paramref name="turned"/> the texture's V runs along a-b.</summary>
+        private void Side(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, bool turned)
+        {
+            int i = _uvs.Count;
+            Quad(a, b, c, d, normal);
+            float w = Vector3.Distance(a, b), h = Vector3.Distance(b, c);
+            _uvs[i] = _shift;
+            _uvs[i + 1] = _shift + (turned ? new Vector2(0f, w) : new Vector2(w, 0f));
+            _uvs[i + 2] = _shift + (turned ? new Vector2(h, w) : new Vector2(w, h));
+            _uvs[i + 3] = _shift + (turned ? new Vector2(h, 0f) : new Vector2(0f, h));
+        }
+
+        /// <summary>Adds all of this to <paramref name="other"/>, so one mesh holds both.</summary>
+        internal void CopyTo(TownMesh other)
+        {
+            var white = new Color32(128, 128, 128, 255);
+            int first = other.VertexCount;
+            for (int i = 0; i < _vertices.Count; i++)
+            {
+                other.Vertex(_vertices[i], _normals[i], _uvs[i], _colors.Count == _vertices.Count ? _colors[i] : white);
+            }
+
+            for (int i = 0; i < _triangles.Count; i += 3)
+            {
+                other.Triangle(first + _triangles[i], first + _triangles[i + 1], first + _triangles[i + 2]);
+            }
+        }
+
+        private void NewPiece()
+        {
+            if (Vary == null)
+            {
+                return;
+            }
+
+            float level = 1f + ((float)Vary.NextDouble() * 2f - 1f) * Spread, warm = ((float)Vary.NextDouble() - 0.5f) * 0.08f;
+            _tone = new Color32((byte)(127f * level * (1f + warm)), (byte)(127f * level), (byte)(127f * level * (1f - warm)), 255);
+            _shift = GrainAlong ? new Vector2((float)Vary.NextDouble() * 7f, (float)Vary.NextDouble() * 7f) : Vector2.zero;
+        }
+
+        private void Paint(int vertices)
+        {
+            for (int k = 0; Vary != null && k < vertices; k++)
+            {
+                _colors.Add(_tone);
+            }
         }
 
         public void Box(Vector3 center, Vector3 size) => Box(center, size, Quaternion.identity);
@@ -92,6 +154,7 @@ namespace MedievalCombat.Arena
         /// <summary>A frustum (cylinder when the radii match, cone when the top radius is 0) along <paramref name="axis"/>.</summary>
         public void Cylinder(Vector3 baseCenter, Vector3 axis, float radiusBottom, float radiusTop, float height, int segments, bool caps = true)
         {
+            NewPiece();
             axis.Normalize();
             Vector3 side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
             Vector3 side2 = Vector3.Cross(axis, side);
@@ -127,7 +190,10 @@ namespace MedievalCombat.Arena
         /// </summary>
         public void Prism(Vector3 baseCenter, Vector3 right, Vector3 forward, float halfWidth, float height, float depth)
         {
+            NewPiece();
+            // Always up from a level base, whichever way right and forward turn: a gable must not hang down into its wall.
             Vector3 up = Vector3.Cross(forward, right).normalized;
+            if (up.y < 0f) up = -up;
             Vector3 l = baseCenter - right * halfWidth, r = baseCenter + right * halfWidth, t = baseCenter + up * height;
             Vector3 f = forward.normalized * depth;
             Triangle(l, r, t, -forward);
@@ -147,6 +213,7 @@ namespace MedievalCombat.Arena
         /// </summary>
         public void Arch(Vector3 bottomCenter, Vector3 right, Vector3 normal, float width, float height, int segments = 10)
         {
+            NewPiece();
             Vector3 up = Vector3.Cross(normal, right).normalized;
             if (Vector3.Dot(up, Vector3.up) < 0f) up = -up;
             float r = width * 0.5f;
@@ -167,6 +234,7 @@ namespace MedievalCombat.Arena
         /// <summary>A four-sided pyramid (spire or hipped roof cap) standing on <paramref name="baseCenter"/>.</summary>
         public void Pyramid(Vector3 baseCenter, float width, float depth, float height, Quaternion rotation)
         {
+            NewPiece();
             float hw = width * 0.5f, hd = depth * 0.5f;
             Vector3 X = rotation * Vector3.right, Y = rotation * Vector3.up, Z = rotation * Vector3.forward;
             Vector3 c0 = baseCenter - X * hw - Z * hd;
@@ -195,6 +263,7 @@ namespace MedievalCombat.Arena
         /// </summary>
         public void Ellipsoid(Vector3 center, Vector3 radii, int rings = 5, int slices = 8)
         {
+            NewPiece();
             float meanR = (radii.x + radii.z) * 0.5f;
             float uCircum = 2f * Mathf.PI * meanR;
             float vArc = Mathf.PI * (radii.y + meanR) * 0.5f;
@@ -230,6 +299,11 @@ namespace MedievalCombat.Arena
             mesh.SetVertices(_vertices);
             mesh.SetNormals(_normals);
             mesh.SetUVs(0, _uvs);
+            if (_colors.Count == _vertices.Count)
+            {
+                mesh.SetColors(_colors);
+            }
+
             mesh.SetTriangles(_triangles, 0);
             mesh.RecalculateBounds();
             if (tangents)

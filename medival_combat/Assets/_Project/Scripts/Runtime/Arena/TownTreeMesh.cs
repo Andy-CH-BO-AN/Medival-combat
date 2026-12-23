@@ -57,6 +57,21 @@ namespace MedievalCombat.Arena
             return _vertices.Count - 1;
         }
 
+        /// <summary>TownLit reads a vertex colour as half the tint, with the ageing in alpha.</summary>
+        private static Color Bark(float height)
+        {
+            float tone = Mathf.Lerp(0.42f, 0.56f, height / 3f);
+            return new Color(tone, tone * 0.97f, tone * 0.92f, 1f);
+        }
+
+        private void Add(Vector3 position, Vector3 normal, Vector2 uv, Color color)
+        {
+            _vertices.Add(position);
+            _normals.Add(normal);
+            _uvs.Add(uv);
+            _colors.Add(color);
+        }
+
         private void Face(int a, int b, int c)
         {
             _triangles.Add(a);
@@ -193,8 +208,8 @@ namespace MedievalCombat.Arena
                 {
                     float angle = i * 2f * Mathf.PI / sides;
                     Vector3 way = u * Mathf.Cos(angle) + v * Mathf.Sin(angle);
-                    mesh.Add(limb.From + way * limb.FromRadius, way, new Vector2(around * i / sides, limb.From.y), 0.5f, 1f, 0f);
-                    mesh.Add(limb.To + way * limb.ToRadius, way, new Vector2(around * i / sides, limb.From.y + length), 0.5f, 1f, 0f);
+                    mesh.Add(limb.From + way * limb.FromRadius, way, new Vector2(around * i / sides, limb.From.y), Bark(limb.From.y));
+                    mesh.Add(limb.To + way * limb.ToRadius, way, new Vector2(around * i / sides, limb.From.y + length), Bark(limb.To.y));
                 }
 
                 for (int i = 0; i < sides; i++)
@@ -213,8 +228,8 @@ namespace MedievalCombat.Arena
         {
             var mesh = new TownTreeMesh();
             var random = new System.Random(seed + 7);
-            int cards = level == 0 ? 30 : level == 1 ? 10 : 4;
-            float size = (bush ? 0.44f : 1.35f) * (level == 0 ? 1f : level == 1 ? 1.5f : 2.1f);
+            int cards = level == 0 ? 46 : level == 1 ? 14 : 5;
+            float size = (bush ? 0.4f : 1.12f) * (level == 0 ? 1f : level == 1 ? 1.5f : 2.1f);
             foreach (Lobe lobe in lobes)
             {
                 float lobeTint = Between(random, -0.2f, 0.2f);

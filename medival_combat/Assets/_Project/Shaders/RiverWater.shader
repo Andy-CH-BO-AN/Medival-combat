@@ -209,6 +209,8 @@ Shader "MedievalCombat/RiverWater"
                 float3 reflectDir = reflect(-viewDirWS, normalWS);
                 reflectDir.y = max(0.02, reflectDir.y); // avoid dark underside reflection artifacts
                 half3 envReflect = GlossyEnvironmentReflection(reflectDir, input.positionWS, 0.06, 1.0) * _ReflectStrength;
+                // Silty water dulls the blue of the sky it mirrors.
+                envReflect = lerp(Luminance(envReflect).xxx * half3(0.95, 1.0, 0.96), envReflect, 0.45);
                 // Slightly dampen reflection in shadow so bridge shadows read crisply on the water.
                 envReflect *= lerp(0.55, 1.0, shadow);
 
