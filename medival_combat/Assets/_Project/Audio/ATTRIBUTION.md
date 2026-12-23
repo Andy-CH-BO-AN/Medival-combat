@@ -68,6 +68,14 @@ The bow's and the mounts' sounds are original: synthesised by `scripts/gen-bow-s
 | Hiss | `Clips/Hiss/hiss_1.wav` … `hiss_3.wav` |
 | MountFall | `Clips/MountFall/mount_fall_1.wav`, `mount_fall_2.wav` |
 
+The weather ambience loops are also original: synthesised by `scripts/gen-weather-sounds.py` (circular band-pass filtered noise, periodic gusts and cricket chirps; no recordings), 44.1 kHz stereo WAV, peak -2 dBFS.
+
+| Sound | Files |
+| --- | --- |
+| WeatherRain | `Clips/WeatherRain/weather_rain.wav` |
+| WeatherSnow | `Clips/WeatherSnow/weather_snow.wav` |
+| WeatherNight | `Clips/WeatherNight/weather_night.wav` |
+
 ## Sounds with no clip yet
 
 - **HitStraw** (a blade striking a training dummy's straw): no CC0 clip that fits was found, so it plays the HitWood clips until it has its own.
