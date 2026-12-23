@@ -10,6 +10,8 @@ namespace MedievalCombat.App
         public const string Duel = "Duel_Colosseum";
         public const string Training = "M0_Arena";
         public const string Studio = "AnimationStudio";
+        public const string DuelVikingTown = "Duel_VikingTown";
+        public const string ExploreVikingTown = "Explore_VikingTown";
 
         public static void Load(string scene)
         {

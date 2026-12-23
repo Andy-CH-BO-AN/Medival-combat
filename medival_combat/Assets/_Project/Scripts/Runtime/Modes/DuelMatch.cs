@@ -295,11 +295,11 @@ namespace MedievalCombat.Modes
             _big.normal.textColor = PlayerWon ? MenuStyle.Gold : new Color(0.85f, 0.25f, 0.2f);
             GUI.Label(new Rect(x, y, width, 90f), PlayerWon ? "勝利" : "敗北", _big);
             GUI.Label(new Rect(x, y + 90f, width, 30f),
-                PlayerWon ? "你擊敗了對手" : "你倒在了競技場上", MenuStyle.Text);
+                PlayerWon ? "你擊敗了對手" : gameObject.scene.name == GameScenes.DuelVikingTown ? "你倒在了城鎮的雪地上" : "你倒在了競技場上", MenuStyle.Text);
 
             if (GUI.Button(new Rect(x, y + 140f, width, 56f), "再戰", MenuStyle.Button))
             {
-                GameScenes.Load(GameScenes.Duel);
+                GameScenes.Load(gameObject.scene.name);
             }
 
             if (GUI.Button(new Rect(x, y + 206f, width, 56f), "回主選單", MenuStyle.Button))

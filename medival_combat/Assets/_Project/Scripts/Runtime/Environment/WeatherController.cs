@@ -12,7 +12,7 @@ namespace MedievalCombat.Environment
     /// <summary>
     /// Applies a <see cref="WeatherPreset"/> to the scene: directional sun/moon light, a runtime
     /// copy of the panoramic skybox, skybox ambient light, exponential fog, a global URP
-    /// post-processing override volume, colosseum brazier boost and dust control, subtle ground
+    /// post-processing override volume, brazier boost and dust control, subtle ground
     /// wet/frost tinting via <see cref="MaterialPropertyBlock"/>, and precipitation/star particles.
     ///
     /// Built to work cleanly in both PlayMode and EditMode (for screenshot captures): every
@@ -41,7 +41,6 @@ namespace MedievalCombat.Environment
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
 
-        private static readonly string[] TintedColosseumParts = { "Sand", "Paving", "Grass", "Tread", "Walkway" };
         private static readonly string[] TintedArenaObjects = { "Ground", "DuelRing" };
 
         private Material _originalSkybox;
@@ -68,6 +67,7 @@ namespace MedievalCombat.Environment
         private readonly List<MeshRenderer> _tintedRenderers = new List<MeshRenderer>();
         private MaterialPropertyBlock _propertyBlock;
         private Coroutine _probeRefresh;
+        private IWeatherScenery _scenery;
 
         /// <summary>The controller in the currently active scene (or most recently enabled).</summary>
         public static WeatherController Active { get; private set; }
@@ -171,10 +171,7 @@ namespace MedievalCombat.Environment
             }
 
             Vector3 pos = cam.transform.position;
-            if (_precipFollow != null)
-            {
-                _precipFollow.position = new Vector3(pos.x, 0f, pos.z);
-            }
+            FollowWithPrecipitation(pos);
 
             if (_starsFollow != null)
             {
@@ -207,7 +204,7 @@ namespace MedievalCombat.Environment
             ApplySun(preset);
             ApplySkyAndFog(preset);
             ApplyPostProcessing(preset);
-            ApplyColosseumDetails(preset);
+            ApplySceneryDetails(preset);
             ApplyGroundTint(preset);
             ApplyParticles(preset, simulateParticles || !Application.isPlaying || Time.timeScale == 0f);
             RefreshLightingAndProbe();
@@ -220,7 +217,7 @@ namespace MedievalCombat.Environment
             WeatherPreset preset = WeatherPreset.For(weather);
             ApplySun(preset);
             ApplyPostProcessing(preset);
-            ApplyColosseumDetails(preset);
+            ApplySceneryDetails(preset);
             ApplyGroundTint(preset);
             ApplyParticles(preset, simulateNow: false);
             AnyWeatherApplied?.Invoke(weather);
@@ -285,18 +282,19 @@ namespace MedievalCombat.Environment
                 RenderSettings.skybox = _skyInstance;
             }
 
+            float ambient = Ambient(preset.AmbientIntensity, Scenery?.AmbientScale ?? 1f);
             if (preset.UseTrilightAmbient)
             {
                 RenderSettings.ambientMode = AmbientMode.Trilight;
                 RenderSettings.ambientSkyColor = preset.AmbientSky;
                 RenderSettings.ambientEquatorColor = preset.AmbientEquator;
                 RenderSettings.ambientGroundColor = preset.AmbientGround;
-                RenderSettings.ambientIntensity = preset.AmbientIntensity;
+                RenderSettings.ambientIntensity = ambient;
             }
             else
             {
                 RenderSettings.ambientMode = AmbientMode.Skybox;
-                RenderSettings.ambientIntensity = preset.AmbientIntensity;
+                RenderSettings.ambientIntensity = ambient;
             }
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
@@ -304,19 +302,23 @@ namespace MedievalCombat.Environment
             RenderSettings.fogDensity = preset.FogDensity;
         }
 
+        /// <summary>Snow lifts deep shade; under an overcast sky, where the shade is bright already, hardly.</summary>
+        private static float Ambient(float intensity, float scale) =>
+            Mathf.Min(intensity * scale, intensity + (scale - 1f) * 2.3f * Mathf.Max(0f, 1f - intensity));
+
         private void RefreshLightingAndProbe()
         {
             DynamicGI.UpdateEnvironment();
 
-            Colosseum colosseum = FindColosseumInScene();
-            if (colosseum == null || colosseum.ReflectionProbe == null)
+            IWeatherScenery scenery = Scenery;
+            if (scenery == null || scenery.ReflectionProbe == null)
             {
                 return;
             }
 
             if (!Application.isPlaying)
             {
-                colosseum.ReflectionProbe.RenderProbe();
+                scenery.ReflectionProbe.RenderProbe();
                 return;
             }
 
@@ -325,7 +327,7 @@ namespace MedievalCombat.Environment
                 StopCoroutine(_probeRefresh);
             }
 
-            _probeRefresh = StartCoroutine(RenderProbeNextFrames(colosseum.ReflectionProbe));
+            _probeRefresh = StartCoroutine(RenderProbeNextFrames(scenery.ReflectionProbe));
         }
 
         private IEnumerator RenderProbeNextFrames(ReflectionProbe probe)
@@ -409,17 +411,17 @@ namespace MedievalCombat.Environment
             _splitToning.highlights.Override(preset.SplitHighlights);
         }
 
-        // ------------------------------------------------------------------ colosseum braziers, dust, ground
+        // ------------------------------------------------------------------ fires, dust, ground
 
-        private void ApplyColosseumDetails(WeatherPreset preset)
+        private void ApplySceneryDetails(WeatherPreset preset)
         {
-            Colosseum colosseum = FindColosseumInScene();
-            if (colosseum == null)
+            IWeatherScenery scenery = Scenery;
+            if (scenery == null)
             {
                 return;
             }
 
-            foreach (Light brazier in colosseum.BrazierLights)
+            foreach (Light brazier in scenery.BrazierLights)
             {
                 if (brazier == null)
                 {
@@ -439,7 +441,7 @@ namespace MedievalCombat.Environment
                 }
             }
 
-            Transform dustTransform = colosseum.Generated != null ? colosseum.Generated.Find("Dust") : null;
+            Transform dustTransform = scenery.Generated != null ? scenery.Generated.Find("Dust") : null;
             if (dustTransform != null && dustTransform.TryGetComponent(out ParticleSystem dust))
             {
                 if (preset.SuppressDust)
@@ -490,12 +492,12 @@ namespace MedievalCombat.Environment
 
             _propertyBlock ??= new MaterialPropertyBlock();
 
-            Colosseum colosseum = FindColosseumInScene();
-            if (colosseum != null && colosseum.Generated != null)
+            IWeatherScenery scenery = Scenery;
+            if (scenery != null && scenery.Generated != null)
             {
-                foreach (string partName in TintedColosseumParts)
+                foreach (string partName in scenery.GroundParts)
                 {
-                    Transform child = colosseum.Generated.Find(partName);
+                    Transform child = scenery.Generated.Find(partName);
                     if (child != null && child.TryGetComponent(out MeshRenderer renderer))
                     {
                         TintRenderer(renderer, preset.GroundTint, preset.GroundSmoothnessBoost);
@@ -572,15 +574,30 @@ namespace MedievalCombat.Environment
         {
             Camera cam = Camera.main;
             Vector3 pos = cam != null ? cam.transform.position : Vector3.zero;
-            if (_precipFollow != null)
-            {
-                _precipFollow.position = new Vector3(pos.x, 0f, pos.z);
-            }
+            FollowWithPrecipitation(pos);
 
             if (_starsFollow != null)
             {
                 _starsFollow.position = pos;
             }
+        }
+
+        /// <summary>Rain and snow fall round the camera, from the ground there up; not indoors.</summary>
+        private void FollowWithPrecipitation(Vector3 camera)
+        {
+            if (_precipFollow == null)
+            {
+                return;
+            }
+
+            IWeatherScenery scenery = Scenery;
+            bool outdoors = scenery == null || !scenery.Sheltered(camera);
+            if (_precipFollow.gameObject.activeSelf != outdoors)
+            {
+                _precipFollow.gameObject.SetActive(outdoors);
+            }
+
+            _precipFollow.position = new Vector3(camera.x, scenery != null ? scenery.GroundHeight(camera) : 0f, camera.z);
         }
 
         private static void SetParticleActive(ParticleSystem system, bool active, bool simulateNow, float simulateSeconds)
@@ -897,18 +914,28 @@ namespace MedievalCombat.Environment
             return null;
         }
 
-        private Colosseum FindColosseumInScene()
+        /// <summary>The generated place this weather falls on, if the scene has one.</summary>
+        private IWeatherScenery Scenery
         {
-            foreach (GameObject rootObj in gameObject.scene.GetRootGameObjects())
+            get
             {
-                Colosseum found = rootObj.GetComponentInChildren<Colosseum>(true);
-                if (found != null)
+                if (_scenery is UnityEngine.Object known && known != null)
                 {
-                    return found;
+                    return _scenery;
                 }
-            }
 
-            return null;
+                _scenery = null;
+                foreach (GameObject rootObj in gameObject.scene.GetRootGameObjects())
+                {
+                    _scenery = rootObj.GetComponentInChildren<IWeatherScenery>(true);
+                    if (_scenery != null)
+                    {
+                        break;
+                    }
+                }
+
+                return _scenery;
+            }
         }
 
         private static void DestroyRuntime(UnityEngine.Object obj)

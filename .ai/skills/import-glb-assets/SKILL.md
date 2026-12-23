@@ -67,6 +67,10 @@ fails half way, the old file stays and the test measures the old model.
 - **Look at the arm the script prints.** Shoulder to wrist at least about 0.50 m, forearm 45–52 %
   of it. Generated rigs often have the elbow in the wrong place. It looks fine standing and breaks
   every two-handed pose. Fix the model with `--arm` and `--forearm`, not the runtime code.
+- **Specular/glossiness materials** (many Sketchfab files; Blender shows them grey): run
+  `python3 -I scripts/spec_gloss_to_metal_rough.py IN.glb OUT.glb` first.
+- **More than four textures:** `character_to_fbx.py --quadrants A B C` gives those three materials a
+  quarter of the atlas each and packs up to four more in the last one. `--cutout HAIR` keeps the alpha of hair cards.
 - **No finger bones:** `finger_rig.py` finds the fingers in the mesh and adds them. Check both hands
   in the sheet, open and bent. The thumb must start inside the palm near the wrist, or it looks cut off.
 - **Sleeves that are loose pieces under a cloak** stick out when the arm moves: `--tuck-sleeves`.

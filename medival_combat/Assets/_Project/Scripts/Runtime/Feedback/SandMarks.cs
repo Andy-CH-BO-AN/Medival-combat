@@ -169,9 +169,9 @@ namespace MedievalCombat.Feedback
                 facing.y = 0f;
                 facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : heading;
                 Vector3 side = Vector3.Cross(Vector3.up, facing) * (left ? -FootSpacing : FootSpacing);
-                if (OnSand(position + side, out Vector3 ground))
+                if (OnSand(position + side, out Vector3 ground, out Vector3 up))
                 {
-                    PlaceFootprint(ground, facing, left);
+                    PlaceFootprint(ground, up, facing, left);
                 }
             }
 
@@ -198,28 +198,29 @@ namespace MedievalCombat.Feedback
             Vector3 flat = hit.Direction;
             flat.y = 0f;
             Vector3 spot = hit.Point + flat.normalized * Random.Range(0.2f, 0.6f);
-            if (!OnSand(spot, out Vector3 ground))
+            if (!OnSand(spot, out Vector3 ground, out Vector3 up))
             {
                 return;
             }
 
             float size = Random.Range(0.45f, 0.8f) * (hit.Lethal ? 1.6f : 1f);
             Transform mark = Recycle(_blood, maxBlood, "Blood", bloodMaterial, BloodMesh(Random.Range(0, 4)));
-            mark.SetPositionAndRotation(ground + Vector3.up * Lift, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            mark.SetPositionAndRotation(ground + up * Lift, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             mark.localScale = new Vector3(size, 1f, size);
         }
 
-        private void PlaceFootprint(Vector3 ground, Vector3 heading, bool left)
+        private void PlaceFootprint(Vector3 ground, Vector3 up, Vector3 heading, bool left)
         {
             Transform mark = Recycle(_prints, maxFootprints, "Footprint", footprintMaterial, Sole(left));
-            mark.SetPositionAndRotation(ground + Vector3.up * Lift * 0.5f, Quaternion.LookRotation(heading, Vector3.up));
+            mark.SetPositionAndRotation(ground + up * Lift * 0.5f, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.LookRotation(heading, Vector3.up));
             mark.localScale = Vector3.one;
         }
 
-        /// <summary>The sand under <paramref name="point"/>, if the ground there is sand.</summary>
-        private static bool OnSand(Vector3 point, out Vector3 ground)
+        /// <summary>The sand under <paramref name="point"/> and which way it faces, if the ground there is sand.</summary>
+        private static bool OnSand(Vector3 point, out Vector3 ground, out Vector3 up)
         {
             ground = default;
+            up = Vector3.up;
             var origin = new Vector3(point.x, point.y + RaycastHeight, point.z);
             RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, RaycastHeight + 2.5f, ~0, QueryTriggerInteraction.Ignore);
             float nearest = float.PositiveInfinity;
@@ -237,6 +238,7 @@ namespace MedievalCombat.Feedback
                     nearest = hit.distance;
                     nearestCollider = hit.collider;
                     ground = hit.point;
+                    up = hit.normal;
                 }
             }
 

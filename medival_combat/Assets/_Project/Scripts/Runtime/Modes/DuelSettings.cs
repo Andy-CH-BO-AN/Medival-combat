@@ -1,4 +1,6 @@
+using System;
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -10,10 +12,18 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>The opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
+    /// <summary>Where a duel is fought. The numbers are saved, so they never change (1 is kept for the grassland).</summary>
+    public enum DuelField
+    {
+        Colosseum = 0,
+        VikingTown = 2,
+    }
+
+    /// <summary>The field, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
+        private const string FieldKey = "settings.duel.field";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
         private const string PlayerShieldKey = "settings.duel.playerShield";
@@ -86,6 +96,23 @@ namespace MedievalCombat.Modes
                 PlayerPrefs.Save();
             }
         }
+
+        /// <summary>The fields to pick from, in the menu's order.</summary>
+        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.VikingTown };
+
+        public static DuelField Field
+        {
+            get
+            {
+                var saved = (DuelField)PlayerPrefs.GetInt(FieldKey, 0);
+                return Array.IndexOf(Fields, saved) >= 0 ? saved : DuelField.Colosseum;
+            }
+            set => SaveInt(FieldKey, (int)value);
+        }
+
+        public static string Scene(DuelField field) => field == DuelField.VikingTown ? GameScenes.DuelVikingTown : GameScenes.Duel;
+
+        public static string Label(DuelField field) => field == DuelField.VikingTown ? "維京城鎮" : "競技場";
 
         public static DuelistProfile Profile(DuelDifficulty difficulty) => difficulty switch
         {

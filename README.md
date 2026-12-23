@@ -45,6 +45,13 @@ scripts/build-macos.sh --smoke
   - 看台上坐著七、八千名觀眾（剪影貼片，一個網格），沙地上有飄浮的沙塵。
   - 對決時，砍到肉會在沙地留下血跡，走動會留下腳印，舊的痕跡會被重複使用（`SandMarks` 元件）。
   - 建築在場景載入時由 `Colosseum` 元件產生，不另存網格檔。
+- **維京城鎮**：雪地裡的港邊小鎮，可以在單挑的選人畫面下方選成「場地」，也可以從主選單按「維京城鎮  自由探索」直接進去逛。
+  - 單挑在市集廣場上打，周圍是木樁和繩子圍成的圓場，村民站在外圈看。
+  - 自由探索沒有對手，可以走遍鎮上的路、走進大會堂、走上四座碼頭，或到城門外的雪林邊。操作跟單挑一樣，Esc 暫停、回主選單。
+  - 鎮上有大會堂、近四十棟房屋、市集、鐵匠鋪、木柵和三座瞭望塔、長船和漁船、雪杉林和遠山。村民會顧攤、聊天、沿路走動，走到你面前會停下來。
+  - 七種天氣都能用，晚上火盆和爐火會亮；下雪時會堂裡不會飄雪。
+  - 建築和地形在場景載入時由 `VikingTown` 元件產生，平面配置都寫在 `TownLayout.cs`。貼圖是 Poly Haven 的 CC0 素材，來源見 `Assets/_Project/Textures/VikingTown/ATTRIBUTION.md`。
+  - 兩位村民是 Leonardo Carvalho 的模型，授權 CC BY 4.0，來源和修改紀錄見 `Assets/_Project/Models/Characters/Villagers/ATTRIBUTION.md`；其他人和守衛用現有的 SagaBurst 角色。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。進場前先選你的角色、武器和盾牌，跟單挑共用同一份選擇。
 - **動畫檢視室**（`AnimationStudio.unity`）：場上只有一個人。左邊面板選角色（17 種）、武器和盾牌，右邊面板選動作；換角色或裝備時，動作和鏡頭都不變，方便比較：
   - 移動：待機、走、跑、後退、左移、右移（原地踏步，不會走遠）。
@@ -63,7 +70,7 @@ scripts/build-macos.sh --smoke
   - 動態模糊和景深的強度在 `Assets/Settings/SampleSceneProfile.asset` 調。這兩項在裡面要保持不勾選：遊戲開始時會複製一份來開關，不會改到這個檔；也不能刪掉，否則建置版不會打包它們的 shader。
 - 戰鬥中按 Esc 會暫停，暫停畫面可以選繼續、切換音效和畫面開關，或回主選單。
 
-四個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。
+六個場景都可以用選單 **Medieval Combat > Build All Scenes** 重新產生，它也會把主選單設成建置的第一個場景。
 
 要比較畫面改動前後，開 **Medieval Combat > Capture Comparison Shots**：它會從五個固定視角（第一人稱、對手近照、從沙地看觀眾席、從看台看、空拍）各渲染一張 1600×900 的 PNG，存到 `medival_combat/Screenshots/<日期時間>/`（不進 git），可以直接附到 PR 上。請在編輯模式下用（Play 模式會被拒絕），截圖時火盆亮度固定，同一個 commit 截兩次會一樣。截圖用 SMAA，遊戲裡是 TAA，所以觀眾席條紋的閃爍要進遊戲看。截圖也不含動態模糊和景深。
 

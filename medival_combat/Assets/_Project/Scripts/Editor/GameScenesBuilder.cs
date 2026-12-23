@@ -20,6 +20,8 @@ namespace MedievalCombat.EditorTools
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 M0_Arena        the training ground (from M0ArenaBuilder)
     ///   3 AnimationStudio one fighter with any body and gear, playing the move picked
+    ///   4 Duel_VikingTown the same duel in a ring in the market square of a town in the snow
+    ///   5 Explore_VikingTown the town to walk about in
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -29,12 +31,17 @@ namespace MedievalCombat.EditorTools
         public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
         public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
         public const string StudioScenePath = ScenesFolder + "/" + GameScenes.Studio + ".unity";
+        public const string TownDuelScenePath = ScenesFolder + "/" + GameScenes.DuelVikingTown + ".unity";
+        public const string TownExploreScenePath = ScenesFolder + "/" + GameScenes.ExploreVikingTown + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
         private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
         private const string MaterialsFolder = "Assets/_Project/Materials";
 
         public static readonly Vector3 DuelPlayerSpawn = new Vector3(0f, 0f, -9f);
         public static readonly Vector3 DuelOpponentSpawn = new Vector3(0f, 0f, 9f);
+        public static readonly Vector3 TownPlayerSpawn = new Vector3(0f, 0f, -7f);
+        public static readonly Vector3 TownOpponentSpawn = new Vector3(0f, 0f, 7f);
+        public static readonly Vector3 ExploreSpawn = new Vector3(6f, 0f, -9f);
 
         [MenuItem("Medieval Combat/Build All Scenes")]
         public static void BuildAll()
@@ -43,16 +50,17 @@ namespace MedievalCombat.EditorTools
             BuildDuelScene();
             BuildMainMenuScene();
             BuildStudioScene();
+            BuildTownScenes();
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
-            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum, M0_Arena and AnimationStudio");
+            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum, M0_Arena, AnimationStudio and the Viking town");
         }
 
         /// <summary>Lists the game's scenes that exist, menu first.</summary>
         public static void ApplyBuildScenes()
         {
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath })
+            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath, TownDuelScenePath, TownExploreScenePath })
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                 {
@@ -69,7 +77,17 @@ namespace MedievalCombat.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera();
+            AddMatch(BuildPlayApp("M_Mark_Footprint", new Color(0.78f, 0.66f, 0.5f)));
 
+            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
+
+            BuildDuellists(scene, mainCamera, DuelPlayerSpawn, DuelOpponentSpawn);
+            EditorSceneManager.SaveScene(scene, DuelScenePath);
+        }
+
+        /// <summary>What every scene with a player on natural ground has: display, HUD, effects, sound, weather, marks, pause.</summary>
+        private static GameObject BuildPlayApp(string footprint, Color footprintColor)
+        {
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
             app.AddComponent<CombatHud>();
@@ -80,25 +98,68 @@ namespace MedievalCombat.EditorTools
             var marks = new SerializedObject(app.AddComponent<SandMarks>());
             marks.FindProperty("bloodMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Blood.mat",
                 $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
-            marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Footprint.mat",
-                $"{MarksTexturesFolder}/T_Footprint.png", new Color(0.78f, 0.66f, 0.5f), 0.05f, UnityEngine.Rendering.CullMode.Back);
+            marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/{footprint}.mat",
+                $"{MarksTexturesFolder}/T_Footprint.png", footprintColor, 0.05f, UnityEngine.Rendering.CullMode.Back);
             marks.ApplyModifiedPropertiesWithoutUndo();
             app.AddComponent<PauseMenu>();
+            return app;
+        }
+
+        private static void AddMatch(GameObject app)
+        {
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
+        }
 
-            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
-
+        private static void BuildDuellists(Scene scene, Camera mainCamera, Vector3 playerSpawn, Vector3 opponentSpawn)
+        {
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
-            player.transform.SetPositionAndRotation(DuelPlayerSpawn, Quaternion.identity);
+            player.transform.SetPositionAndRotation(playerSpawn, Quaternion.identity);
             var duelist = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath), scene);
             duelist.name = "Opponent";
-            duelist.transform.SetPositionAndRotation(DuelOpponentSpawn, Quaternion.Euler(0f, 180f, 0f));
+            duelist.transform.SetPositionAndRotation(opponentSpawn, Quaternion.Euler(0f, 180f, 0f));
 
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
-            EditorSceneManager.SaveScene(scene, DuelScenePath);
+        }
+
+        // ---------------------------------------------------------------- the Viking town
+
+        [MenuItem("Medieval Combat/Build Viking Town Scenes")]
+        public static void BuildTownScenes()
+        {
+            VikingTownBuilder.Prepare();
+            BuildTownScene(TownDuelScenePath, true);
+            BuildTownScene(TownExploreScenePath, false);
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The town with a ring for the duel, or with only the player in it, armed as picked in the menu.</summary>
+        private static void BuildTownScene(string path, bool duel)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Camera mainCamera = SetUpSunAndCamera();
+            mainCamera.farClipPlane = 2000f; // the fjord's far walls
+            GameObject app = BuildPlayApp("M_Mark_FootprintSnow", new Color(0.55f, 0.63f, 0.76f));
+            VikingTownBuilder.Build(new GameObject("VikingTown").transform, duel);
+            if (duel)
+            {
+                AddMatch(app);
+                BuildDuellists(scene, mainCamera, TownPlayerSpawn, TownOpponentSpawn);
+            }
+            else
+            {
+                var loadout = app.AddComponent<MenuLoadout>();
+                loadout.Weapons = WeaponsBuilder.LoadCatalog();
+                loadout.Soldiers = SoldiersBuilder.LoadRoster();
+                var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
+                player.transform.SetPositionAndRotation(ExploreSpawn, Quaternion.Euler(0f, -52f, 0f)); // towards the mead hall
+                BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
+            }
+
+            EditorSceneManager.SaveScene(scene, path);
         }
 
         // ---------------------------------------------------------------- main menu

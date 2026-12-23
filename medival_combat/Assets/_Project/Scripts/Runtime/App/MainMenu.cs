@@ -10,8 +10,8 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Title screen, one page at a time. First the modes: 1 vs 1 duel, the training ground, the
-    /// animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
-    /// page to pick the fighters on (you, and in a duel the opponent and the difficulty), who
+    /// Viking town to walk about in, the animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
+    /// page to pick the fighters on (you, and in a duel the opponent, the field and the difficulty), who
     /// stand between the panels as picked. Enter goes on, Esc goes back. The sound switch is in
     /// the top right corner, with the blood, motion blur and depth of field switches under it on
     /// the first page. Drawn with IMGUI.
@@ -41,6 +41,7 @@ namespace MedievalCombat.App
             Modes,
             Duel,
             Training,
+            Explore,
         }
 
         private readonly List<GameObject> _backdrop = new List<GameObject>();
@@ -188,7 +189,12 @@ namespace MedievalCombat.App
         private Vector3 Spot(int side) => new Vector3(side * pickSpacing, 0f, 0f);
 
         /// <summary>Starts the mode whose fighters are being picked.</summary>
-        private void Go() => GameScenes.Load(Current == Page.Training ? GameScenes.Training : GameScenes.Duel);
+        private void Go() => GameScenes.Load(Current switch
+        {
+            Page.Training => GameScenes.Training,
+            Page.Explore => GameScenes.ExploreVikingTown,
+            _ => DuelSettings.Scene(DuelSettings.Field),
+        });
 
         // ------------------------------------------------------------------ drawing
 
@@ -235,34 +241,39 @@ namespace MedievalCombat.App
 
         private void DrawModes()
         {
-            const float width = 560f, height = 620f;
+            const float width = 560f, height = 650f;
             float x = (MenuStyle.Width - width) * 0.5f;
             float y = (MenuStyle.Height - height) * 0.5f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, height + 40f));
             GUI.Label(new Rect(x, y, width, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, width, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
             y += 130f;
-            if (GUI.Button(new Rect(x, y, width, 76f), "1 vs 1  單挑", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y, width, 68f), "1 vs 1  單挑", MenuStyle.Button))
             {
                 Open(Page.Duel);
             }
 
-            if (GUI.Button(new Rect(x, y + 92f, width, 76f), "訓練場", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 80f, width, 68f), "訓練場", MenuStyle.Button))
             {
                 Open(Page.Training);
             }
 
-            if (GUI.Button(new Rect(x, y + 184f, width, 76f), "動畫檢視室", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 160f, width, 68f), "維京城鎮  自由探索", MenuStyle.Button))
+            {
+                Open(Page.Explore);
+            }
+
+            if (GUI.Button(new Rect(x, y + 240f, width, 68f), "動畫檢視室", MenuStyle.Button))
             {
                 GameScenes.Load(GameScenes.Studio);
             }
 
-            if (GUI.Button(new Rect(x, y + 276f, width, 76f), "離開", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 320f, width, 68f), "離開", MenuStyle.Button))
             {
                 GameScenes.Quit();
             }
 
-            GUI.Label(new Rect(x - 20f, y + 376f, width + 40f, 110f),
+            GUI.Label(new Rect(x - 20f, y + 404f, width + 40f, 110f),
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下", MenuStyle.Text);
         }
 
@@ -293,15 +304,15 @@ namespace MedievalCombat.App
             }
 
             MenuStyle.Panel(new Rect(w * 0.5f - 200f, 10f, 400f, 68f));
-            GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), duel ? "1 vs 1  單挑" : "訓練場", MenuStyle.Title);
+            GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), duel ? "1 vs 1  單挑" : Current == Page.Explore ? "維京城鎮" : "訓練場", MenuStyle.Title);
 
-            // Between the panels, at the bottom: weather, difficulty (duel), back and go.
+            // Between the panels, at the bottom: weather, field and difficulty (duel), back and go.
             float width = Mathf.Min(560f, w - 2f * (margin + FighterPicker.Width + 20f));
             float x = (w - width) * 0.5f;
             float y = h - 28f - 64f;
             float back = width * 0.3f;
             const float weatherHeight = 114f;
-            float panelTop = (duel ? y - 94f : y - 14f) - weatherHeight;
+            float panelTop = (duel ? y - 180f : y - 14f) - weatherHeight;
             MenuStyle.Panel(new Rect(x - 14f, panelTop, width + 28f, y + 64f + 14f - panelTop));
             if (GUI.Button(new Rect(x, y, back, 64f), "返回", MenuStyle.Button))
             {
@@ -309,7 +320,7 @@ namespace MedievalCombat.App
                 return;
             }
 
-            if (MenuStyle.Go(new Rect(x + back + 12f, y, width - back - 12f, 64f), duel ? "開始決鬥" : "進入訓練場"))
+            if (MenuStyle.Go(new Rect(x + back + 12f, y, width - back - 12f, 64f), duel ? "開始決鬥" : Current == Page.Explore ? "進入城鎮" : "進入訓練場"))
             {
                 Go();
                 return;
@@ -329,6 +340,18 @@ namespace MedievalCombat.App
                 }
 
                 GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
+                y -= 86f;
+                float cell = (width - 10f * (DuelSettings.Fields.Length - 1)) / DuelSettings.Fields.Length;
+                for (int i = 0; i < DuelSettings.Fields.Length; i++)
+                {
+                    DuelField field = DuelSettings.Fields[i];
+                    if (MenuStyle.Toggle(new Rect(x + i * (cell + 10f), y, cell, 42f), DuelSettings.Label(field), field == DuelSettings.Field))
+                    {
+                        DuelSettings.Field = field;
+                    }
+                }
+
+                GUI.Label(new Rect(x, y - 32f, width, 28f), "場地", MenuStyle.Text);
                 y -= 42f;
             }
             else

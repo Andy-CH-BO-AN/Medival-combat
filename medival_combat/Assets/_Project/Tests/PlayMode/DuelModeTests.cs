@@ -83,7 +83,7 @@ namespace MedievalCombat.Tests
         {
 #if UNITY_EDITOR
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(4));
+            Assert.That(scenes.Length, Is.EqualTo(6));
             Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
 #endif
