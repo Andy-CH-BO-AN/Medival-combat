@@ -48,7 +48,7 @@ namespace MedievalCombat.App
             _list.Add(MenuRow.Do("按鍵說明", () => _showKeys = true, apart: true));
             if (studio)
             {
-                _list.Add(MenuRow.Do("動畫檢視室", () => GameScenes.Load(GameScenes.Studio)));
+                _list.Add(MenuRow.Do("動畫檢視室", () => Blink.Into(GameScenes.Studio)));
             }
 
             _list.Add(MenuRow.Do("返回", back));

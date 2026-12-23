@@ -68,6 +68,8 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool braziersLit = true;
         [Tooltip("Seated spectators: cut-out figures from an atlas of 8 x 2 looks (the Crowd material).")]
         [SerializeField] private bool crowd = true;
+        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
+        [SerializeField] private bool gatesOpen;
         [SerializeField, Range(0f, 1f)] private float crowdFill = 0.62f;
         [SerializeField] private int crowdSeed = 17;
         [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
@@ -79,6 +81,8 @@ namespace MedievalCombat.Arena
         private const float StatueFigureHeight = 2.4f;
         private const float PedestalHalf = 0.6f;
         private const float PedestalHeight = 1.2f;
+        /// <summary>How high the points of a raised portcullis hang (m).</summary>
+        private const float RaisedBars = 1.95f;
 
         private Transform _generated;
         private Dictionary<Part, MeshBuilder> _parts;
@@ -101,6 +105,13 @@ namespace MedievalCombat.Arena
             dustMaterial = dust;
             oratorStatue = orator;
             legionaryStatue = legionary;
+            Rebuild();
+        }
+
+        /// <summary>Opens or shuts the gates (all but the one under the Imperial box) and builds it anew.</summary>
+        public void SetGatesOpen(bool open)
+        {
+            gatesOpen = open;
             Rebuild();
         }
 
@@ -362,13 +373,20 @@ namespace MedievalCombat.Arena
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 n = L.Normal(theta), t = L.Tangent(theta);
                 float width = degrees == 270f ? 3.6f : 3f;
+                bool open = gatesOpen && degrees != 90f;
                 Mesh(Part.Opening).Arch(L.Point(theta, -0.03f), t, -n, width, 2.35f);
                 Mesh(Part.Trim).Box(L.Point(theta, -0.12f, 2.45f), new Vector3(width + 0.9f, 0.3f, 0.24f), Quaternion.LookRotation(-n));
                 for (int i = -3; i <= 3; i++)
                 {
                     float x = i * width / 7.5f;
                     float h = 2.35f - (width * 0.5f - Mathf.Sqrt(Mathf.Max(0f, width * width * 0.25f - x * x)));
-                    Mesh(Part.Iron).Box(L.Point(theta, -0.1f) + t * x + Vector3.up * h * 0.5f, new Vector3(0.06f, h, 0.06f), Quaternion.LookRotation(-n));
+                    float foot = open ? Mathf.Min(h - 0.05f, RaisedBars) : 0f; // drawn up into the arch
+                    Mesh(Part.Iron).Box(L.Point(theta, -0.1f) + t * x + Vector3.up * (h + foot) * 0.5f, new Vector3(0.06f, h - foot, 0.06f), Quaternion.LookRotation(-n));
+                }
+
+                if (open)
+                {
+                    continue;
                 }
 
                 Mesh(Part.Iron).Box(L.Point(theta, -0.1f, 1.3f), new Vector3(width * 0.95f, 0.08f, 0.07f), Quaternion.LookRotation(-n));
