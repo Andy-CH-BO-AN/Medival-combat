@@ -5,7 +5,7 @@ namespace MedievalCombat.Tests
     /// <summary>
     /// Play as fast as the machine can draw it, one sixtieth of a second of play a frame, instead of waiting for
     /// the wall clock. Physics keeps its own fixed step and the time scale is untouched, so a test plays what it
-    /// played before; a frame now lasts the same however busy the machine is, so a seed always plays the same duel.
+    /// played before, and a frame lasts the same however busy the machine is. (A bow's sway is still left to chance.)
     /// Only play time runs fast: sounds, <see cref="Time.unscaledTime"/> and <see cref="WaitForSecondsRealtime"/>
     /// keep to the wall clock. A test that sets play against one of those must not use this.
     /// </summary>
