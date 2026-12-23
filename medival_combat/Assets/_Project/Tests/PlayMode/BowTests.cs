@@ -241,13 +241,13 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothHandsAreOnTheBow_WhileDrawingAndReloading_WhoeverHoldsIt()
+        public IEnumerator BothHandsAreOnTheBow_WhileDrawingAndReloading_WhoeverHoldsIt([Values("W_Bow", "W_HuntingBow")] string bow)
         {
             var roster = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
             var archers = new List<MeleeCombatant>();
             for (int i = 0; i < roster.Count; i++)
             {
-                DuelistBrain brain = Duelist(new Vector3((i - roster.Count / 2) * 3f, 0f, 0f), 0f, null, DuelistProfile.Normal, "W_Bow");
+                DuelistBrain brain = Duelist(new Vector3((i - roster.Count / 2) * 3f, 0f, 0f), 0f, null, DuelistProfile.Normal, bow);
                 roster.Dress(brain, i);
                 brain.enabled = false;
                 archers.Add(brain.GetComponent<MeleeCombatant>());

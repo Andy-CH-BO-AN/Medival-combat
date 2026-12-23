@@ -22,7 +22,9 @@ The repository is **public**: a file in it is redistributed. Check before conver
 - Take only the model from a character GLB; the converter drops its clips.
 - Look at the texture too. A recognisable emblem from a film or a game is a problem whatever the
   licence of the mesh says.
-- No stated source: leave it out and tell the user which file and why.
+- No stated source: leave it out and tell the user which file and why. If the user says that they made
+  it, look at the file before taking it: node, material and image names, the exporter and a render show
+  whether that fits. Ask about the ones that do not.
 
 Write the result in the folder's `ATTRIBUTION.md`: source, SHA-256 of the source file, author,
 licence with link, everything that was changed, everything that was left out.
@@ -54,6 +56,8 @@ fails half way, the old file stays and the test measures the old model.
 - Origin = grip, +Z along the weapon, +Y = edge and knuckles. Unity's OBJ import mirrors X, so a
   one-sided blade can come out turned: `--turn`.
 - A haft thicker than a hand can close round: `--shaft`, `--shaft-end`.
+- A bow: `--bow-tips`, `--bow-string` and `--drop` its string. The converter lets the limbs out to the
+  string distance the game uses and prints the tips for the prefab (`WeaponsBuilder.BuildHuntingBow`).
 - Read the start and end of the blade from the printed widths; they set the hit points.
 
 ### Characters

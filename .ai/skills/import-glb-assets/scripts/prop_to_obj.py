@@ -2,6 +2,7 @@
 
   Blender -b --factory-startup -P prop_to_obj.py -- IN.glb OUTDIR NAME --length 1.5 --grip 0.15 [--turn]
   Blender -b --factory-startup -P prop_to_obj.py -- IN.glb OUTDIR NAME --height 0.9 --shield
+  Blender -b --factory-startup -P prop_to_obj.py -- IN.glb OUTDIR NAME --length 1.65 --bow-tips 0.683,-0.692 --bow-string 0.298 --drop string
 
 The GLB must have PNG or JPEG textures (run glb_to_png_textures.py first for KTX2).
 
@@ -11,6 +12,11 @@ whose edge comes out on the wrong side in Unity: OBJ import mirrors X).
 --shaft 0.022 --shaft-end 0.65 slims a haft too thick for a hand to that radius, from the butt up to
 0.65 m past the grip, and centres it on the grip; the head keeps its size.
 Shield: face +Z, up +Y, --height metres tall, origin 4 cm behind the middle of its back.
+Bow: in the file its limbs along +Y, the shot along -Z and the grip at the origin; leave its string out
+(--drop), the game draws its own. --bow-tips: how high the string's two ends are, --bow-string: how far
+it is behind the grip, both in the file's units. The limbs are let out, by the rule with which the game
+bends them, until the string stands where the game has it (0.155 m behind the grip). Comes out in the
+Bow component's space, limbs along Z and the shot along +Y, and prints the tips for its prefab.
 
 Several meshes become one; several materials become one, their textures side by side in an atlas (their
 UVs must stay within 0..1, which is checked). Writes NAME.obj, NAME_BaseColor.png, NAME_Normal.png
@@ -31,6 +37,7 @@ p.add_argument('--length', type=float), p.add_argument('--grip', type=float, def
 p.add_argument('--height', type=float), p.add_argument('--shield', action='store_true')
 p.add_argument('--turn', action='store_true')
 p.add_argument('--shaft', type=float), p.add_argument('--shaft-end', type=float)
+p.add_argument('--bow-tips'), p.add_argument('--bow-string', type=float)
 p.add_argument('--drop', action='append', default=[], help='leave out meshes whose name contains this')
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 os.makedirs(a.out, exist_ok=True)
@@ -136,6 +143,30 @@ if a.shield:
     middle = (abs(c[:, 0]) < .05) & (abs(c[:, 1] - y0) < .05)
     c[:, 1] -= y0
     c[:, 2] -= c[middle, 2].min() - .04 / s
+elif a.bow_tips:
+    STRING, STIFF, BACK, IN = .151, .16, .3, .14  # Bow.cs: BraceHeight less the string's half width, StiffHalf, tipBend
+    ends = np.array([float(t) for t in a.bow_tips.split(',')])
+    c[:, :6] = c[:, [0, 2, 1, 3, 5, 4]] * (1, -1, 1, 1, -1, 1)
+    grip = c[abs(c[:, 2]) < .05]
+    c[:, 1] -= (grip[:, 1].min() + grip[:, 1].max()) / 2
+
+    def let_out(points, tip, k):
+        """points (n x 3) scaled by k, with the limbs let out until the string is STRING behind the grip"""
+        q = points * k
+        slack = (a.bow_string * k - STRING) / BACK
+        share = np.clip((abs(q[:, 2]) - STIFF) / (tip * k - STIFF), 0, 1) ** 2 * slack
+        q[:, 1] += BACK * share
+        q[:, 2] += np.sign(q[:, 2]) * IN * share
+        return q
+
+    s = 1.0
+    for _ in range(40):
+        z = let_out(c[:, :3], ends.max(), s)[:, 2]
+        s *= a.length / (z.max() - z.min())
+    c[:, :3] = let_out(c[:, :3], ends.max(), s)
+    for name, tip in zip(('topTip', 'bottomTip'), ends):
+        print(f'PROP  {name} (0, {-STRING}, {let_out(np.array([[0, 0, tip]]), ends.max(), s)[0, 2]:.3f})')
+    s = 1.0
 else:
     s = a.length / (c[:, 1].max() - c[:, 1].min())
     c[:, 1] -= a.grip
@@ -167,7 +198,7 @@ with open(os.path.join(a.out, a.name + '.obj'), 'w') as f:
 lo, hi = c[:, :3].min(0), c[:, :3].max(0)
 print(f'PROP {a.name}: {len(faces)} tris, {len(tiles)} material(s), scale {s:.4f}, '
       f'x {lo[0]:.3f}..{hi[0]:.3f} y {lo[1]:.3f}..{hi[1]:.3f} z {lo[2]:.3f}..{hi[2]:.3f}')
-if not a.shield:
+if not a.shield and not a.bow_tips:
     print('PROP  along +Y, x from..to:', ' '.join(
         f'{y:.2f}:{r[:, 0].min():+.3f}{r[:, 0].max():+.3f}' for y in np.arange(lo[1], hi[1], .05)
         if len(r := c[(c[:, 1] >= y) & (c[:, 1] < y + .05)])))
