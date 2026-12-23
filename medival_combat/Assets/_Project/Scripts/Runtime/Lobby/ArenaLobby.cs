@@ -174,7 +174,7 @@ namespace MedievalCombat.Lobby
             // Nobody rides in the towns.
             Gate gate = AddGate(degrees, DuelSettings.Label(field),
                 () => DuelSettings.AnyMounted ? "鎮上一律步行，有人騎馬就到草地上打" : "自由探索，或在鎮上單挑", () => Visit(scene), "進去逛");
-            gate.OrFight("在那裡單挑", () => Fight(field));
+            gate.OrFight(() => DuelSettings.AnyMounted ? "到草地上單挑" : "在那裡單挑", () => Fight(field));
         }
 
         private Gate AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")

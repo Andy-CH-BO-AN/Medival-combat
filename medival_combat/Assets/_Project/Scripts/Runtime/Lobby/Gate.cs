@@ -17,7 +17,7 @@ namespace MedievalCombat.Lobby
         private string _title;
         private string _verb;
         private Func<string> _says;
-        private string _fightVerb;
+        private Func<string> _fightVerb;
         private Action _fight;
 
         /// <param name="says">A few words on what is behind it.</param>
@@ -31,7 +31,7 @@ namespace MedievalCombat.Lobby
         }
 
         /// <summary>F goes there too, but to fight: for a place to walk about in.</summary>
-        public void OrFight(string verb, Action fight)
+        public void OrFight(Func<string> verb, Action fight)
         {
             _fightVerb = verb;
             _fight = fight;
@@ -44,7 +44,7 @@ namespace MedievalCombat.Lobby
         public override string Title => _title;
         public override string Trait => _says?.Invoke();
         public override string MineVerb => _verb;
-        public override string TheirVerb => _fightVerb;
+        public override string TheirVerb => _fightVerb?.Invoke();
         public override void UseMine() => _enter?.Invoke();
         public override void UseTheirs() => _fight?.Invoke();
 

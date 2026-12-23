@@ -695,7 +695,8 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < count; i++)
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
-                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f))
+                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
+                    || (gatesOpen && (NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
                 {
                     continue;
                 }
