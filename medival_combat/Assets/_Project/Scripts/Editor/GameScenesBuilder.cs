@@ -3,6 +3,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using MedievalCombat.UI;
@@ -103,7 +104,7 @@ namespace MedievalCombat.EditorTools
         /// <summary>The duel on the open field: they start 60 m apart and see each other from there.</summary>
         public static void BuildFieldDuelScene()
         {
-            BuildDuelScene(FieldDuelScenePath, OnField(0f, -30f), OnField(0f, 30f), BuildField, sunHeight: 38f, awareness: 600f, footprints: false);
+            BuildDuelScene(FieldDuelScenePath, OnField(0f, -30f), OnField(0f, 30f), BuildField, sunHeight: 38f, awareness: 600f, openField: true);
         }
 
         private static Vector3 OnField(float x, float z) => GrasslandLayout.OnGround(x, z) + Vector3.up * 0.05f;
@@ -122,7 +123,7 @@ namespace MedievalCombat.EditorTools
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera(38f);
-            GameObject app = BuildApp(footprints: false);
+            GameObject app = BuildApp(openField: true);
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
@@ -156,7 +157,7 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>What every fight has: the HUD, the feel of a blow, sounds, marks on the ground and the pause menu.</summary>
-        private static GameObject BuildApp(bool footprints)
+        private static GameObject BuildApp(bool openField)
         {
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
@@ -164,24 +165,26 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
+            WeatherController weather = AddWeather(app);
+            weather.SetOpenField(openField);
             var marks = new SerializedObject(app.AddComponent<SandMarks>());
             marks.FindProperty("bloodMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Blood.mat",
                 $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
             marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Footprint.mat",
                 $"{MarksTexturesFolder}/T_Footprint.png", new Color(0.78f, 0.66f, 0.5f), 0.05f, UnityEngine.Rendering.CullMode.Back);
-            marks.FindProperty("footprints").boolValue = footprints; // none show in the grass
+            marks.FindProperty("footprints").boolValue = !openField; // none show in the grass
             marks.ApplyModifiedPropertiesWithoutUndo();
             app.AddComponent<PauseMenu>();
             return app;
         }
 
         private static void BuildDuelScene(string path, Vector3 playerSpawn, Vector3 opponentSpawn, System.Action buildPlace,
-            float sunHeight = 28f, float awareness = 0f, bool footprints = true)
+            float sunHeight = 28f, float awareness = 0f, bool openField = false)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera(sunHeight);
 
-            GameObject app = BuildApp(footprints);
+            GameObject app = BuildApp(openField);
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
@@ -219,6 +222,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<DisplayHotkeys>();
             MainMenu menu = app.AddComponent<MainMenu>();
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load(); // the crowd
+            AddWeather(app);
 
             ColosseumBuilder.Build(new GameObject("Colosseum").transform);
 
@@ -279,6 +283,19 @@ namespace MedievalCombat.EditorTools
         }
 
         // ---------------------------------------------------------------- shared
+
+        internal static WeatherController AddWeather(GameObject app)
+        {
+            var weather = app.AddComponent<WeatherController>();
+            var serialized = new SerializedObject(weather);
+            serialized.FindProperty("sun").objectReferenceValue = Object.FindAnyObjectByType<Light>();
+            serialized.FindProperty("skyMaterial").objectReferenceValue = ColosseumBuilder.SkyMaterial();
+            serialized.FindProperty("particleMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/M_FX_Alpha.mat");
+            serialized.FindProperty("starMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsFolder}/M_FX_Additive.mat");
+            serialized.FindProperty("followSettings").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return weather;
+        }
 
         private static Camera SetUpSunAndCamera(float sunHeight = 28f)
         {

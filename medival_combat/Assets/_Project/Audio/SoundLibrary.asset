@@ -148,13 +148,28 @@ MonoBehaviour:
     pitchSpread: 0.06
   - id: 20
     clips:
+    - {fileID: 8300000, guid: ed72c121a414744cf88935b03fa4c8f5, type: 3}
+    volume: 0.28
+    pitchSpread: 0
+  - id: 21
+    clips:
+    - {fileID: 8300000, guid: adb61fc1be4544c7c8da59c526ca014b, type: 3}
+    volume: 0.22
+    pitchSpread: 0
+  - id: 22
+    clips:
+    - {fileID: 8300000, guid: d94f2c06c28bf4c4b8de81cd5a04d0b3, type: 3}
+    volume: 0.2
+    pitchSpread: 0
+  - id: 23
+    clips:
     - {fileID: 8300000, guid: 982fc982529e7420498b26ca11f5eb5d, type: 3}
     - {fileID: 8300000, guid: ef7dab46ac9d640458d68199a776a7d6, type: 3}
     - {fileID: 8300000, guid: 0a0987936952b4507a370938301618c9, type: 3}
     - {fileID: 8300000, guid: 7362d668394194d10b2456b2ae2aacbc, type: 3}
     volume: 0.42
     pitchSpread: 0.1
-  - id: 21
+  - id: 24
     clips:
     - {fileID: 8300000, guid: 4cff44b13b131470f9c3274685e043e6, type: 3}
     - {fileID: 8300000, guid: 9674a5dc20b4349c498d3d70787b0f26, type: 3}
@@ -162,7 +177,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: dacac54e84cc04b23889703b5f8eb7e1, type: 3}
     volume: 0.36
     pitchSpread: 0.1
-  - id: 22
+  - id: 25
     clips:
     - {fileID: 8300000, guid: 701b6e4a5ed0c4eada1144da0585ae17, type: 3}
     - {fileID: 8300000, guid: 87de14190db684a08a9d763ee8423d6c, type: 3}
@@ -170,21 +185,21 @@ MonoBehaviour:
     - {fileID: 8300000, guid: e9283b2aa747240b7adb52ef95278551, type: 3}
     volume: 0.3
     pitchSpread: 0.1
-  - id: 23
+  - id: 26
     clips:
     - {fileID: 8300000, guid: 60c5a7c84f2444c04ac542237c728ea4, type: 3}
     - {fileID: 8300000, guid: afc8ed538a6944b90b19878468d985ce, type: 3}
     - {fileID: 8300000, guid: 10dddf7f9ad6b4fd7a3d0ea96ee1d21b, type: 3}
     volume: 0.45
     pitchSpread: 0.06
-  - id: 24
+  - id: 27
     clips:
     - {fileID: 8300000, guid: ec30dee381f89450a9f54e4663f19f2e, type: 3}
     - {fileID: 8300000, guid: 03cbbd6e818c74cdfa6bf9c3cdaf3c0d, type: 3}
     - {fileID: 8300000, guid: e6193f26874564badaa544f42a5f24e1, type: 3}
     volume: 0.4
     pitchSpread: 0.06
-  - id: 25
+  - id: 28
     clips:
     - {fileID: 8300000, guid: b61bad36bc2944950b6eebd891c8a139, type: 3}
     - {fileID: 8300000, guid: 73557b941e1c3431fb9b430850f33466, type: 3}

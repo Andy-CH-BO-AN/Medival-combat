@@ -52,7 +52,7 @@ description: 在 Unity URP 裡把場景做得真實好看時使用：打光、�
 - 相機的 `renderPostProcessing` 要打開，否則 Volume 全部沒作用。
 - 霧的濃度算法：`1 - exp(-密度 × 距離)`。霧的顏色取天空地平線的顏色，遠景才會融進天空。
 - TAA 和 STP 要關 MSAA，不能用 camera stacking 或 Dynamic Resolution，相機也要開 post-processing，否則會失效，先看 Console 有沒有 "Disabling TAA" 的警告。
-- 動態模糊和景深先不要開，動作遊戲容易看不清。
+- 動態模糊和景深先不要開，動作遊戲容易看不清。真的要給玩家開關時：強度設低，景深用 Gaussian（只糊遠處），在 profile asset 裡設好但不勾選，執行時複製一份來切換。profile asset 裡沒設，建置時 shader 會被移除，只有編輯器看得到效果。
 
 ## 3. 天空和環境光
 

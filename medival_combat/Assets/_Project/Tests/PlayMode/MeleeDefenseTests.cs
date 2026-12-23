@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using NUnit.Framework;
@@ -24,10 +26,13 @@ namespace MedievalCombat.Tests
         private WeaponDefinition _sword;
         private GameObject _floor;
         private int _previousFrameRate;
+        private bool _bloodWas;
 
         [SetUp]
         public void SetUp()
         {
+            _bloodWas = EffectSettings.Blood;
+            EffectSettings.Blood = true;
             _previousFrameRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
             _sword = Load<WeaponDefinition>(SwordPath);
@@ -57,6 +62,7 @@ namespace MedievalCombat.Tests
             _hits.Clear();
             Time.timeScale = 1f;
             Application.targetFrameRate = _previousFrameRate;
+            EffectSettings.Blood = _bloodWas;
         }
 
         private void OnContact(CombatContact contact) => _contacts.Add(contact);
@@ -269,6 +275,40 @@ namespace MedievalCombat.Tests
             yield return WaitForContact(1.5f);
             Assert.That(effects.PlayedCount, Is.GreaterThan(afterHit), "sparks on the block");
         }
+
+        [UnityTest]
+        public IEnumerator BloodSwitchedOff_ClearsTheSpray_AndLaterHitsDrawNone()
+        {
+            var go = new GameObject("Effects");
+            _spawned.Add(go);
+            var effects = go.AddComponent<ImpactEffects>();
+            effects.Library = Load<ImpactEffectLibrary>(EffectsPath);
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f);
+            Fighter("B", new Vector3(0f, 0f, 0.9f), 180f);
+
+            a.TryStartAttack(SwingDirection.Left);
+            float end = Time.time + 3f;
+            while (_hits.Count == 0)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the swing never landed");
+                yield return null;
+            }
+
+            Assert.That(Bleeding(effects), Is.True, "blood on flesh");
+            EffectSettings.Blood = false;
+            Assert.That(Bleeding(effects), Is.False, "the spray in the air is gone");
+
+            yield return WaitIdle(a);
+            yield return new WaitForSeconds(0.5f); // b's flinch ends
+            int before = effects.PlayedCount;
+            a.TryStartAttack(SwingDirection.Left);
+            yield return WaitIdle(a);
+            Assert.That(_hits.Count, Is.EqualTo(2), "it still hurts");
+            Assert.That(effects.PlayedCount, Is.EqualTo(before), "but nothing sprays");
+        }
+
+        private static bool Bleeding(ImpactEffects effects) =>
+            effects.GetComponentsInChildren<ParticleSystem>().Any(p => p.name.StartsWith("FX_Blood") && p.IsAlive(true));
 
         // ------------------------------------------------------------------ sparring dummy
 
