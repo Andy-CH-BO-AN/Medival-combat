@@ -44,6 +44,33 @@ namespace MedievalCombat.Tests
                 "level with him there is nothing to gain");
         }
 
+        // ------------------------------------------------------------------ the bow
+
+        [UnityTest]
+        public IEnumerator AtFullDraw_TheBowArmIsOut_WhicheverWayHeTurns(
+            [Values(0, 1)] int mount, [Values(-130f, -45f, 0f, 90f)] float twist)
+        {
+            MeleeCombatant archer = _world.Fighter(Vector3.zero, 0f, "W_Bow", mount);
+            archer.SwayScale = 0f;
+            var body = archer.GetComponent<SoldierBody>();
+            float yaw = archer.transform.eulerAngles.y + twist;
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(archer.TryStartDraw(), Is.True);
+            while (archer.HeldAtFullDraw < 0.4f)
+            {
+                archer.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                yield return null;
+            }
+
+            Animator animator = body.GetComponentInChildren<Animator>();
+            Vector3 Bone(HumanBodyBones bone) => animator.GetBoneTransform(bone).position;
+            Vector3 shoulder = Bone(HumanBodyBones.LeftUpperArm);
+            Vector3 elbow = Bone(HumanBodyBones.LeftLowerArm);
+            Vector3 hand = Bone(HumanBodyBones.LeftHand);
+            float out01 = Vector3.Distance(shoulder, hand) / (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand));
+            Assert.That(out01, Is.GreaterThan(0.95f), "the arm that holds the bow is all but straight");
+        }
+
         // ------------------------------------------------------------------ whose body
 
         [UnityTest]
