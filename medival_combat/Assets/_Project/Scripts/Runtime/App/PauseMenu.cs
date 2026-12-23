@@ -5,8 +5,8 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Esc (or the gamepad's Start) during play pauses: time stops and a short list opens:
-    /// 繼續 (Esc again also resumes), the weather where there is any, 設定 and 回到場上. A mode can
-    /// switch it off (e.g. the duel once it is decided, where Esc goes straight back).
+    /// 繼續 (Esc again also resumes), the weather where there is any, 設定 and 回主選單. A mode can
+    /// switch it off (e.g. the duel once it is decided, where Esc goes straight to the menu).
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
@@ -95,7 +95,7 @@ namespace MedievalCombat.App
             _list = new MenuList().Add(MenuRow.Do("繼續", GamePause.Resume));
             if (WeatherController.Active != null)
             {
-                _list.Add(MenuRow.Choose("天氣", CurrentWeather, StepWeather));
+                _list.Add(MenuRow.Choose("天氣", CurrentWeather, StepWeather, oneAtATime: true));
             }
 
             _list.Add(MenuRow.Do("設定", () => _inSettings = true))

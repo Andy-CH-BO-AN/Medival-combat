@@ -4,7 +4,7 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Shared IMGUI look for the menus: large words on a dark shade (<see cref="MenuList"/>), and the
-    /// panels and buttons of the animation studio.
+    /// older panels and buttons.
     /// </summary>
     public static class MenuStyle
     {
@@ -159,10 +159,10 @@ namespace MedievalCombat.App
                 return;
             }
 
-            style.normal.textColor = new Color(0.06f, 0.01f, 0.02f, 0.75f * alpha);
+            style.normal.textColor = style.hover.textColor = new Color(0.06f, 0.01f, 0.02f, 0.75f * alpha);
             GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
             color.a = alpha;
-            style.normal.textColor = color;
+            style.normal.textColor = style.hover.textColor = color; // under the mouse too
             GUI.Label(rect, text, style);
         }
 

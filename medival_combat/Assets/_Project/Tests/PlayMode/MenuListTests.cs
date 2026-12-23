@@ -44,6 +44,8 @@ namespace MedievalCombat.Tests
             list.Move(Left);
             Assert.That(on, Is.False);
             Assert.That(list.Rows[1].Value(), Is.EqualTo("關"));
+            list.Move(Left);
+            Assert.That(on, Is.False, "left is off, however often");
             list.Confirm();
             Assert.That(on, Is.True);
             Assert.That(choice, Is.EqualTo(7), "the other row is left alone");
@@ -92,9 +94,26 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(steps, Is.InRange(5, 9));
+            Assert.That(input.IsRepeat || input.Step == Vector2Int.zero, Is.True);
             input.Repeat(Vector2Int.zero, 1.1f);
             input.Repeat(Down, 1.12f);
-            Assert.That(input.Step, Is.EqualTo(Down), "pressed again");
+            Assert.That((input.Step, input.IsRepeat), Is.EqualTo((Down, false)), "pressed again");
+        }
+
+        [Test]
+        public void ADirectionHeldAsTheMenuOpens_DoesNothing_UntilLetGo()
+        {
+            var input = new MenuInput();
+            input.Reset(); // he was walking
+            for (int frame = 0; frame < 120; frame++)
+            {
+                input.Repeat(Up, frame / 60f);
+                Assert.That(input.Step, Is.EqualTo(Vector2Int.zero));
+            }
+
+            input.Repeat(Vector2Int.zero, 2f);
+            input.Repeat(Up, 2.1f);
+            Assert.That(input.Step, Is.EqualTo(Up));
         }
     }
 }

@@ -19,8 +19,8 @@ namespace MedievalCombat.App
         private static int _changedAt = -1;
 
         /// <summary>
-        /// Paused or resumed in this very frame: the key that did it is still down, and must not
-        /// also do what it does in play.
+        /// Paused or resumed in this very frame. For whatever reads keys on its own in play: the key
+        /// that closed the menu must not also do what it does there.
         /// </summary>
         public static bool JustChanged => Time.frameCount == _changedAt;
 

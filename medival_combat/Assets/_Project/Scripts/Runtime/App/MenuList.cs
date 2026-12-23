@@ -18,6 +18,8 @@ namespace MedievalCombat.App
         public Action<int> Step { get; private set; }
         /// <summary>What Enter does; null: the next choice.</summary>
         public Action Go { get; private set; }
+        /// <summary>A held direction does not run on through the choices: each one costs something to show.</summary>
+        public bool OneAtATime { get; private set; }
         /// <summary>Extra room above it, to set groups apart.</summary>
         public bool Apart { get; private set; }
 
@@ -26,12 +28,12 @@ namespace MedievalCombat.App
             new MenuRow { Label = string.Empty, Value = () => text, Go = go, Apart = apart };
 
         /// <summary>Left and right change it; Enter does <paramref name="go"/>, or takes the next one.</summary>
-        public static MenuRow Choose(string label, Func<string> value, Action<int> step, Action go = null, bool apart = false) =>
-            new MenuRow { Label = label, Value = value, Step = step, Go = go, Apart = apart };
+        public static MenuRow Choose(string label, Func<string> value, Action<int> step, Action go = null, bool apart = false, bool oneAtATime = false) =>
+            new MenuRow { Label = label, Value = value, Step = step, Go = go, Apart = apart, OneAtATime = oneAtATime };
 
-        /// <summary>On or off, by left, right or Enter.</summary>
+        /// <summary>Right is on and left is off; Enter or a click changes it.</summary>
         public static MenuRow Switch(string label, Func<bool> get, Action<bool> set, bool apart = false) =>
-            new MenuRow { Label = label, Value = () => get() ? "開" : "關", Step = _ => set(!get()), Apart = apart };
+            new MenuRow { Label = label, Value = () => get() ? "開" : "關", Step = way => set(way > 0), Go = () => set(!get()), Apart = apart };
     }
 
     /// <summary>
@@ -45,7 +47,7 @@ namespace MedievalCombat.App
 
         private readonly List<MenuRow> _rows = new List<MenuRow>();
         private Vector2 _mouse;
-        private bool _mouseKnown;
+        private int _drawnAt = -10;
 
         public MenuList(int columns = 1) => Columns = Mathf.Max(1, columns);
 
@@ -73,11 +75,13 @@ namespace MedievalCombat.App
         /// <summary>Acts on this frame's keys (not on Back, which is the page's own).</summary>
         public void Handle(MenuInput input)
         {
-            if (input.Step != Vector2Int.zero)
+            bool runsOn = input.IsRepeat && input.Step.y == 0 && Columns == 1 && _rows.Count > 0 && _rows[Selected].OneAtATime;
+            if (input.Step != Vector2Int.zero && !runsOn)
             {
                 Move(input.Step);
             }
-            else if (input.Confirm)
+
+            if (input.Confirm)
             {
                 Confirm();
             }
@@ -168,9 +172,14 @@ namespace MedievalCombat.App
             bool moved = false;
             if (e.type == EventType.Repaint)
             {
-                moved = _mouseKnown && (e.mousePosition - _mouse).sqrMagnitude > 1f;
-                _mouse = e.mousePosition;
-                _mouseKnown = true;
+                // Just opened, a mouse lying still under it picks nothing out.
+                bool open = Time.frameCount - _drawnAt <= 1;
+                _drawnAt = Time.frameCount;
+                moved = open && (e.mousePosition - _mouse).sqrMagnitude > 1f;
+                if (moved || !open)
+                {
+                    _mouse = e.mousePosition; // slow movement adds up until it counts
+                }
             }
 
             float cell = width / Columns;
