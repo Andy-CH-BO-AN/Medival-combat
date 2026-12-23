@@ -291,6 +291,71 @@ namespace MedievalCombat.Tests
             }
         }
 
+        private static readonly string[] HeldWeapons = { "W_ArmingSword", "W_HandAxe", "W_GreatAxe", "W_Longsword", "W_Spear_TwoHand" };
+
+        [UnityTest]
+        public IEnumerator Swings_EverySoldierAndDirection_BendNoWristTooFar([ValueSource(nameof(HeldWeapons))] string weapon)
+        {
+            MeleeCombatant[] fighters = SoldierPrefabs.Select((_, look) => Spawn(look, weapon, false)).ToArray();
+            yield return new WaitForSeconds(0.6f); // settled into the guard
+            Time.captureFramerate = 60;
+            bool twoHanded = fighters[0].Weapon.IsTwoHanded;
+            bool spear = twoHanded && !fighters[0].Weapon.RightHandOnSupportGrip;
+            var tooFar = new List<string>();
+            for (int d = 0; d < 8; d++)
+            {
+                var direction = (SwingDirection)d;
+                var worst = new float[fighters.Length];
+                var elbow = new float[fighters.Length];
+                var when = new string[fighters.Length];
+                foreach (MeleeCombatant f in fighters)
+                {
+                    Assert.That(f.TryStartAttack(direction), Is.True, $"{direction}");
+                }
+
+                while (fighters.Any(f => f.IsAttacking))
+                {
+                    yield return null;
+                    for (int i = 0; i < fighters.Length; i++)
+                    {
+                        var body = fighters[i].GetComponent<SoldierBody>();
+                        float right = WristBend(body, true);
+                        float left = twoHanded ? WristBend(body, false) : 0f;
+                        if (Mathf.Max(right, left) > worst[i])
+                        {
+                            worst[i] = Mathf.Max(right, left);
+                            when[i] = $"{(right > left ? "right" : "left")} wrist at {fighters[i].AttackProgress:F2}";
+                        }
+
+                        float shoulder = body.Bone(HumanBodyBones.RightUpperArm).position.y;
+                        float hand = body.Bone(HumanBodyBones.RightHand).position.y;
+                        elbow[i] = Mathf.Max(elbow[i], body.Bone(HumanBodyBones.RightLowerArm).position.y - Mathf.Max(shoulder, hand));
+                    }
+                }
+
+                for (int i = 0; i < fighters.Length; i++)
+                {
+                    string what = $"{SoldierPrefabs[i].Split('_').Last()} {direction}: {when[i]} bent {worst[i]:F0} degrees, elbow {elbow[i]:F2} m up";
+                    TestContext.WriteLine(what);
+                    if (worst[i] > MaxWristBend || (spear && elbow[i] > 0.15f))
+                    {
+                        tooFar.Add(what);
+                    }
+                }
+
+                // Back to the guard before the next direction.
+                for (int frame = 0; frame < 30; frame++)
+                {
+                    yield return null;
+                }
+            }
+
+            Assert.That(tooFar, Is.Empty, string.Join("\n", tooFar));
+        }
+
+        /// <summary>As far as a hand folds back or down without looking broken (degrees).</summary>
+        private const float MaxWristBend = 85f;
+
         /// <summary>How far the hand is bent from the line of its forearm (degrees).</summary>
         private static float WristBend(SoldierBody body, bool right)
         {

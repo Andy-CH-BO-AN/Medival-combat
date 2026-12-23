@@ -56,7 +56,7 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool risingSwings = true;
         [Tooltip("Off for a one-handed spear: held at mid-shaft, a swing would sweep its butt through the wielder, so every attack is a thrust.")]
         [SerializeField] private bool swings = true;
-        [Tooltip("How far a hand may turn round a round haft (degrees) to keep its wrist straight: a spear or a great axe's haft turns in the hands; a sword's or a hand axe's grip, held edge on, does not.")]
+        [Tooltip("How far a hand holding its guard may turn round a round haft (degrees) to keep its wrist straight: a spear or a great axe's haft turns in the hands; a sword's or a hand axe's grip, held edge on, does not. In a swing any fist turns as its wrist needs.")]
         [SerializeField, Range(0f, 180f)] private float haftRoll;
         [Tooltip("A visible body swings it (downwards or level) with the whole-body two-handed clip, and the weapon goes where the clip's hands carry it, instead of along the drawn arc.")]
         [SerializeField] private bool wholeBodySwing;

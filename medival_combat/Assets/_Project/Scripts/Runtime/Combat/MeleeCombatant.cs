@@ -116,6 +116,12 @@ namespace MedievalCombat.Combat
         [SerializeField] private LayerMask hitMask = ~0;
         [Tooltip("Largest blade rotation between two overlap checks.")]
         [SerializeField, Range(0.5f, 10f)] private float maxSweepStepDegrees = 2f;
+        [Tooltip("How far back a visible body draws a two-handed spear for a cut from its right or from below (degrees): by then the right hand, at the butt, has crossed to the left or come up to the face.")]
+        [SerializeField, Range(0f, 120f)] private float spearWindup = 40f;
+        [Tooltip("The same at the end of a cut to its right: how far round the follow-through goes (degrees).")]
+        [SerializeField, Range(0f, 120f)] private float spearFollowThrough = 50f;
+        [Tooltip("How much lower and further out (m) a visible body turns a two-handed spear in a rising cut: at shoulder height its right hand would be at its neck.")]
+        [SerializeField] private Vector3 risingCutPivot = new Vector3(0f, -0.15f, 0.05f);
         [Tooltip("How far in front (m) a weapon swung with the whole body comes round on its way back to the guard.")]
         [SerializeField, Min(0f)] private float bodySwingClearance = 0.12f;
         [Tooltip("Largest thrust advance between two overlap checks (metres).")]
@@ -1043,7 +1049,7 @@ namespace MedievalCombat.Combat
                 case Phase.Windup:
                 {
                     float t = _phaseTime / _windupTime;
-                    Pose windupPose = SwingMath.GripPose(travel, _swingWindup, shoulderPivot, SwingRadius);
+                    Pose windupPose = SwingMath.GripPose(travel, _swingWindup, SwingPivot(travel), SwingRadius);
                     _currentPose = SwingMath.Blend(_blendFrom, windupPose, SwingMath.SmoothStep01(t));
                     if (t >= 1f)
                     {
@@ -1062,13 +1068,13 @@ namespace MedievalCombat.Combat
                     {
                         // The swing was stopped (blocked, parried, clashed, glanced): Bounce/Stun
                         // already changed the phase; leave the blade where it struck.
-                        _currentPose = SwingMath.GripPose(travel, stoppedAt, shoulderPivot, SwingRadius);
+                        _currentPose = SwingMath.GripPose(travel, stoppedAt, SwingPivot(travel), SwingRadius);
                         _blendFrom = _currentPose;
                         break;
                     }
 
                     _previousAngle = angle;
-                    _currentPose = SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius);
+                    _currentPose = SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius);
                     if (t >= 1f)
                     {
                         EnterPhase(Phase.Recovery);
@@ -1420,10 +1426,18 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
+        /// A visible body swinging a two-handed weapon with its left hand leading (a spear): the
+        /// right hand, at the butt, must keep clear of the neck and not fold across the chest.
+        /// </summary>
+        private bool RightHandTrails => BodyClearance != null && weapon.IsTwoHanded && !weapon.RightHandOnSupportGrip;
+
+        /// <summary>What a cut turns about; see <see cref="risingCutPivot"/>.</summary>
+        private Vector3 SwingPivot(Vector2 travel) =>
+            RightHandTrails && travel.y > 0.1f ? shoulderPivot + risingCutPivot : shoulderPivot;
+
+        /// <summary>
         /// Fits the swing's arc above the ground: a wind-up or follow-through that would put the
         /// weapon (butt or tip) into the ground stops short, 5 degrees at a time.
-        /// </summary>
-        /// <summary>
         /// The windup is drawn back only as far as the weapon stays above the ground: a rising cut
         /// starts low, and must not start inside the floor. A falling or level strike goes its
         /// full way, and glances off the ground if it meets it, as a real cut does; a rising one
@@ -1433,8 +1447,23 @@ namespace MedievalCombat.Combat
         private void PlanSwing(Vector2 travel)
         {
             float floor = transform.position.y + groundClearance;
-            _swingWindup = ClearOfGround(travel, weapon.WindupAngle, floor);
-            _swingFollow = travel.y > 0.1f ? ClearOfGround(travel, weapon.FollowThroughAngle, floor) : weapon.FollowThroughAngle;
+            float windup = weapon.WindupAngle;
+            // Left hand leading, the spear's head out to the right carries the right hand across
+            // the body: further round than this, its wrist would fold. Drawn down further for a
+            // rising cut, the butt would take that hand up to the face.
+            if (RightHandTrails && (travel.x < -0.1f || travel.y > 0.1f))
+            {
+                windup = Mathf.Max(windup, -spearWindup);
+            }
+
+            _swingWindup = ClearOfGround(travel, windup, floor);
+            float follow = weapon.FollowThroughAngle;
+            if (RightHandTrails && travel.x > 0.1f)
+            {
+                follow = Mathf.Min(follow, spearFollowThrough);
+            }
+
+            _swingFollow = travel.y > 0.1f ? ClearOfGround(travel, follow, floor) : follow;
         }
 
         private float ClearOfGround(Vector2 travel, float end, float floor)
@@ -1445,7 +1474,7 @@ namespace MedievalCombat.Combat
             for (int i = 1; i <= steps; i++)
             {
                 float angle = i == steps ? end : Mathf.Sign(end) * step * i;
-                Pose pose = Shown(SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius));
+                Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
                 Vector3 along = pose.rotation * Vector3.forward;
                 float butt = viewAnchor.TransformPoint(pose.position + along * _weaponButt).y;
                 float tip = viewAnchor.TransformPoint(pose.position + along * _weaponTip).y;
@@ -1571,7 +1600,7 @@ namespace MedievalCombat.Combat
         private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed)
         {
             // The blade where it is held: the same pose the model shows, kept out of the body.
-            Pose pose = Shown(SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius));
+            Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
             Vector3 blade = pose.rotation * Vector3.forward;
             float startRadius = SwingRadius + weapon.BladeStart;
             float endRadius = SwingRadius + weapon.BladeEnd;
