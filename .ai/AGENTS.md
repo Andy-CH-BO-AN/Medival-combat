@@ -23,4 +23,6 @@
 - 建 Mac 版：見 skill `build-macos-app`（`scripts/build-macos.sh --smoke`）。
 - 匯入 GLB 模型、角色或動畫：見 skill `import-glb-assets`（授權檢查、轉檔腳本、Unity 設定）。
 - 手、握持、手腕或手臂看起來不對，或改完角色和動畫要檢查：見 skill `fix-hand-animation`（近拍截圖、量測、靜音跑測試）。
+- 做場景畫面（打光、貼圖、反射、STP、APV）或修畫面問題：見 skill `unity-scene-realism`。
+- 做音效（找音檔、轉檔、音效庫、腳步聲）或修聲音問題：見 skill `unity-game-audio`。
 - 提交 Unity 資產時要一併提交 `.meta`，不要提交 `Library/`、`Temp/`、`Builds/`。
