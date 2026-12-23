@@ -105,11 +105,12 @@ namespace MedievalCombat.EditorTools
         /// sand, warm (about 5200 K); a CC0 partly cloudy HDRI sky (Textures/Sky) that also lights
         /// the scene as skybox ambient, scaled to about the old sky / sand ambient; and an
         /// exponential haze that softens the far stands (about 16 % at 80 m), coloured like the
-        /// HDRI's horizon so they fade into the sky.
+        /// HDRI's horizon so they fade into the sky. The open field, with no stands to throw shadows,
+        /// takes the sun as high as the HDRI's own (38°).
         /// </summary>
-        public static void ApplyAtmosphere(Light sun)
+        public static void ApplyAtmosphere(Light sun, float sunHeight = 28f)
         {
-            sun.transform.rotation = Quaternion.Euler(28f, -30f, 0f);
+            sun.transform.rotation = Quaternion.Euler(sunHeight, -30f, 0f);
             sun.color = new Color(1f, 0.9f, 0.78f);
             sun.intensity = 1.7f;
             sun.shadows = LightShadows.Soft;

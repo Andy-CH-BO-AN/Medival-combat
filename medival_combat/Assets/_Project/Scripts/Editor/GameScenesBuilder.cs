@@ -1,5 +1,6 @@
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -17,8 +18,9 @@ namespace MedievalCombat.EditorTools
     /// Builds every scene of the game and their build order:
     ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 離開)
     ///   1 Duel_Colosseum  the player against one duellist, to the death
-    ///   2 M0_Arena        the training ground (from M0ArenaBuilder)
-    ///   3 AnimationStudio one fighter with any body and gear, playing the move picked
+    ///   2 Duel_Grassland  the same duel on the open field, 400 × 400 m
+    ///   3 M0_Arena        the training ground (from M0ArenaBuilder)
+    ///   4 AnimationStudio one fighter with any body and gear, playing the move picked
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -27,6 +29,7 @@ namespace MedievalCombat.EditorTools
         private const string ScenesFolder = "Assets/_Project/Scenes";
         public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
         public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
+        public const string FieldDuelScenePath = ScenesFolder + "/" + GameScenes.FieldDuel + ".unity";
         public const string StudioScenePath = ScenesFolder + "/" + GameScenes.Studio + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
         private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
@@ -40,18 +43,29 @@ namespace MedievalCombat.EditorTools
         {
             M0ArenaBuilder.Build();
             BuildDuelScene();
+            BuildFieldDuelScene();
             BuildMainMenuScene();
             BuildStudioScene();
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
-            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum, M0_Arena and AnimationStudio");
+            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum, Duel_Grassland, M0_Arena and AnimationStudio");
+        }
+
+        /// <summary>Only the open field, leaving the other scenes as they are.</summary>
+        [MenuItem("Medieval Combat/Build Field Duel Scene")]
+        public static void BuildFieldDuel()
+        {
+            BuildFieldDuelScene();
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameScenesBuilder] Built Duel_Grassland");
         }
 
         /// <summary>Lists the game's scenes that exist, menu first.</summary>
         public static void ApplyBuildScenes()
         {
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath })
+            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, FieldDuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath })
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                 {
@@ -64,10 +78,26 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- duel
 
-        public static void BuildDuelScene()
+        /// <summary>The duel in the colosseum.</summary>
+        public static void BuildDuelScene() => BuildDuelScene(DuelScenePath, DuelPlayerSpawn, DuelOpponentSpawn, () =>
+            ColosseumBuilder.Build(new GameObject("Colosseum").transform));
+
+        /// <summary>The duel on the open field: they start 60 m apart and see each other from there.</summary>
+        public static void BuildFieldDuelScene()
+        {
+            BuildDuelScene(FieldDuelScenePath, GrasslandLayout.OnGround(0f, -30f) + Vector3.up * 0.05f, GrasslandLayout.OnGround(0f, 30f) + Vector3.up * 0.05f,
+                () =>
+                {
+                    RenderSettings.ambientIntensity = 1.3f; // open sky all round: softer shade than between the stands
+                    GrasslandBuilder.Build(new GameObject("Grassland").transform);
+                }, sunHeight: 38f, awareness: 600f, footprints: false);
+        }
+
+        private static void BuildDuelScene(string path, Vector3 playerSpawn, Vector3 opponentSpawn, System.Action buildPlace,
+            float sunHeight = 28f, float awareness = 0f, bool footprints = true)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            Camera mainCamera = SetUpSunAndCamera();
+            Camera mainCamera = SetUpSunAndCamera(sunHeight);
 
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
@@ -80,6 +110,7 @@ namespace MedievalCombat.EditorTools
                 $"{MarksTexturesFolder}/T_Blood_Atlas.png", new Color(0.85f, 0.8f, 0.8f), 0.6f, UnityEngine.Rendering.CullMode.Back);
             marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_Footprint.mat",
                 $"{MarksTexturesFolder}/T_Footprint.png", new Color(0.78f, 0.66f, 0.5f), 0.05f, UnityEngine.Rendering.CullMode.Back);
+            marks.FindProperty("footprints").boolValue = footprints; // none show in the grass
             marks.ApplyModifiedPropertiesWithoutUndo();
             app.AddComponent<PauseMenu>();
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
@@ -87,16 +118,23 @@ namespace MedievalCombat.EditorTools
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
 
-            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
+            buildPlace();
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
-            player.transform.SetPositionAndRotation(DuelPlayerSpawn, Quaternion.identity);
+            player.transform.SetPositionAndRotation(playerSpawn, Quaternion.identity);
             var duelist = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath), scene);
             duelist.name = "Opponent";
-            duelist.transform.SetPositionAndRotation(DuelOpponentSpawn, Quaternion.Euler(0f, 180f, 0f));
+            duelist.transform.SetPositionAndRotation(opponentSpawn, Quaternion.Euler(0f, 180f, 0f));
+
+            if (awareness > 0f)
+            {
+                var brain = new SerializedObject(duelist.GetComponent<DuelistBrain>());
+                brain.FindProperty("awarenessRange").floatValue = awareness;
+                brain.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
-            EditorSceneManager.SaveScene(scene, DuelScenePath);
+            EditorSceneManager.SaveScene(scene, path);
         }
 
         // ---------------------------------------------------------------- main menu
@@ -170,11 +208,11 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- shared
 
-        private static Camera SetUpSunAndCamera()
+        private static Camera SetUpSunAndCamera(float sunHeight = 28f)
         {
             var sun = Object.FindAnyObjectByType<Light>();
             sun.name = "Sun";
-            ColosseumBuilder.ApplyAtmosphere(sun);
+            ColosseumBuilder.ApplyAtmosphere(sun, sunHeight);
 
             Camera camera = Camera.main;
             camera.nearClipPlane = 0.05f;

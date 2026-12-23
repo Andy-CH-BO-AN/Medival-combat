@@ -1803,7 +1803,8 @@ namespace MedievalCombat.Combat
         /// <summary>Solid scenery: not a trigger, not part of any character, not a character controller.</summary>
         internal static bool IsEnvironment(Collider other)
         {
-            return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null;
+            return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null
+                && !other.TryGetComponent(out Arena.InvisibleWall _);
         }
 
         private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld,

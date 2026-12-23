@@ -74,13 +74,15 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>Anything that is not a fighter stands on the way.</summary>
-        private bool Blocked(Vector3 from, Vector3 way)
+        /// <summary>Anything that is not a fighter stands on the way (for a walk, the edge of the field too).</summary>
+        private bool Blocked(Vector3 from, Vector3 way, bool walking = false)
         {
             int count = Physics.RaycastNonAlloc(from, way.normalized, SightHits, way.magnitude, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                if (MeleeCombatant.IsEnvironment(SightHits[i].collider) && SightHits[i].collider.GetComponentInParent<MeleeCombatant>() == null)
+                Collider other = SightHits[i].collider;
+                if ((walking && other.TryGetComponent(out Arena.InvisibleWall _))
+                    || (MeleeCombatant.IsEnvironment(other) && other.GetComponentInParent<MeleeCombatant>() == null))
                 {
                     return true;
                 }
@@ -145,14 +147,14 @@ namespace MedievalCombat.AI
 
             float strafe = _defense == Defense.Dodge ? DodgeSide() : _strafe;
             Vector3 chest = transform.position + Vector3.up;
-            if (forward < 0f && Blocked(chest, -transform.forward * 1.5f))
+            if (forward < 0f && Blocked(chest, -transform.forward * 1.5f, walking: true))
             {
                 // Its back to a wall: slips out along it.
                 forward = 0f;
                 strafe = strafe < 0f ? -1f : 1f;
             }
 
-            if (Mathf.Abs(strafe) > 0.01f && Blocked(chest, transform.right * (Mathf.Sign(strafe) * 1.2f)))
+            if (Mathf.Abs(strafe) > 0.01f && Blocked(chest, transform.right * (Mathf.Sign(strafe) * 1.2f), walking: true))
             {
                 strafe = -strafe;
                 _strafe = -_strafe;

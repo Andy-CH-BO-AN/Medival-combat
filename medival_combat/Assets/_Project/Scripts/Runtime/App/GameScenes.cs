@@ -8,6 +8,8 @@ namespace MedievalCombat.App
     {
         public const string MainMenu = "MainMenu";
         public const string Duel = "Duel_Colosseum";
+        /// <summary>The duel on the open field, 400 × 400 m of grassland.</summary>
+        public const string FieldDuel = "Duel_Grassland";
         public const string Training = "M0_Arena";
         public const string Studio = "AnimationStudio";
 
