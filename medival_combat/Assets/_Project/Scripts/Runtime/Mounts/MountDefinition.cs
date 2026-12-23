@@ -127,7 +127,7 @@ namespace MedievalCombat.Mounts
                 }
             }
 
-            return Mathf.Clamp(v / Mathf.Max(0.1f, madeFor), 0.45f, 1.5f);
+            return Mathf.Clamp(v / Mathf.Max(0.1f, madeFor), 0.45f, 1.9f);
         }
     }
 }

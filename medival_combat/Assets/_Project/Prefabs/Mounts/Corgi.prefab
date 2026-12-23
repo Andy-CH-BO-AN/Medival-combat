@@ -1,0 +1,960 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1524146398112945333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3756483441741484867}
+  - component: {fileID: 4539335603975380472}
+  - component: {fileID: 6235834205636680434}
+  m_Layer: 0
+  m_Name: Zone_ForeLegR
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3756483441741484867
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1524146398112945333}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.99588686, y: 0.09002436, z: 0.009771775, w: -0.0030811175}
+  m_LocalPosition: {x: -0.026513677, y: 0.27532214, z: -0.07145777}
+  m_LocalScale: {x: 0.9999999, y: 1, z: 0.99999905}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2368583556727237516}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &4539335603975380472
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1524146398112945333}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.21808901
+  m_Height: 0.6644653
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &6235834205636680434
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1524146398112945333}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 3
+  surface: 0
+  ownMultiplier: 0.6
+--- !u!1 &1785292086515315660
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3991481195736971242}
+  - component: {fileID: 4822027556236165825}
+  - component: {fileID: 3556342886006679589}
+  m_Layer: 0
+  m_Name: Zone_ForeLegL
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3991481195736971242
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785292086515315660}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.994003, y: -0.10311873, z: -0.0023765764, w: 0.036317743}
+  m_LocalPosition: {x: 0.04630953, y: 0.2836795, z: -0.07597059}
+  m_LocalScale: {x: 1.0000001, y: 1, z: 1.0000011}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8631020470258918697}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &4822027556236165825
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785292086515315660}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.19723523
+  m_Height: 0.6452769
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &3556342886006679589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785292086515315660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 3
+  surface: 0
+  ownMultiplier: 0.6
+--- !u!1 &2312191325989905947
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7288640867992122433}
+  - component: {fileID: 4394462225130967910}
+  - component: {fileID: 3863858869587425125}
+  m_Layer: 0
+  m_Name: Zone_Trunk
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7288640867992122433
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2312191325989905947}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7173646, y: 0.0000000481817, z: 0.005147525, w: 0.69667894}
+  m_LocalPosition: {x: 0.0002916112, y: 0.16053444, z: 0.12092764}
+  m_LocalScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7954109863018062428}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &4394462225130967910
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2312191325989905947}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5033142
+  m_Height: 2.316008
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &3863858869587425125
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2312191325989905947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 1
+  surface: 0
+  ownMultiplier: 1
+--- !u!1 &3064067471174239617
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4174371136990199056}
+  - component: {fileID: 2952652057206678133}
+  - component: {fileID: 4379603127469300322}
+  m_Layer: 0
+  m_Name: Zone_Head
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4174371136990199056
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3064067471174239617}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.83174753, y: 0.01966073, z: 0.022222063, w: 0.5543606}
+  m_LocalPosition: {x: 0.01101317, y: 0.16304827, z: -0.17881577}
+  m_LocalScale: {x: 1, y: 1, z: 1.0000001}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4640713260375020304}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &2952652057206678133
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3064067471174239617}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.32329038
+  m_Height: 0.7915301
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &4379603127469300322
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3064067471174239617}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 0
+  surface: 0
+  ownMultiplier: 2
+--- !u!1 &3693780568992143343
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 352217117678807503}
+  m_Layer: 0
+  m_Name: Tilt
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &352217117678807503
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3693780568992143343}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 280076422401648360}
+  m_Father: {fileID: 308440752736939191}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5044696638130086296
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 572935372796976427}
+  - component: {fileID: 5359739408540037997}
+  - component: {fileID: 5914005957934473977}
+  m_Layer: 0
+  m_Name: Bulk
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &572935372796976427
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5044696638130086296}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 308440752736939191}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &5359739408540037997
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5044696638130086296}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.4
+  m_Height: 2.1
+  m_Direction: 2
+  m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!54 &5914005957934473977
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5044696638130086296}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!1 &5759385665074230805
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7645834304422356294}
+  - component: {fileID: 8812379681111020707}
+  - component: {fileID: 8609348132211276351}
+  m_Layer: 0
+  m_Name: Zone_HindLegR
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7645834304422356294
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5759385665074230805}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.9848742, y: 0.12098631, z: 0.11126818, w: 0.05481316}
+  m_LocalPosition: {x: -0.006511343, y: 0.37856367, z: -0.08047536}
+  m_LocalScale: {x: 0.99999964, y: 1, z: 0.99999964}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 9007408701905160962}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &8812379681111020707
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5759385665074230805}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.24354056
+  m_Height: 0.79988956
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &8609348132211276351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5759385665074230805}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 3
+  surface: 0
+  ownMultiplier: 0.6
+--- !u!1 &6197427741626711824
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 308440752736939191}
+  - component: {fileID: 2775607833102318689}
+  - component: {fileID: 8488940865197742759}
+  - component: {fileID: 1470856922764171148}
+  - component: {fileID: 1094519324730498405}
+  - component: {fileID: 480058949841961084}
+  - component: {fileID: 4842590452361809133}
+  m_Layer: 0
+  m_Name: Corgi
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &308440752736939191
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 352217117678807503}
+  - {fileID: 572935372796976427}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!143 &2775607833102318689
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 1.4
+  m_Radius: 0.4
+  m_SlopeLimit: 50
+  m_StepOffset: 0.4
+  m_SkinWidth: 0.03
+  m_MinMoveDistance: 0
+  m_Center: {x: 0, y: 0.71999997, z: 0}
+--- !u!114 &8488940865197742759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67793468c18ff46b0b471f63e3839986, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.Health
+  maxHealth: 100
+--- !u!114 &1470856922764171148
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d50934ead7364ab6937a930e1a88c7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Mounts.MountMotor
+  definition: {fileID: 11400000, guid: 5e82137f282fb4e7fbff01ca66db6a86, type: 2}
+--- !u!205 &1094519324730498405
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  serializedVersion: 3
+  m_LocalReferencePoint: {x: -0.0031387806, y: 1.0225432, z: 0.096129894}
+  m_Size: 5.650489
+  m_FadeMode: 1
+  m_AnimateCrossFading: 1
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.22
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 2881265315922946183}
+  - screenRelativeHeight: 0.08
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 1585239907673515364}
+  - screenRelativeHeight: 0.006
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 6183410900955742654}
+  m_Enabled: 1
+  m_GlobalIlluminationLOD: 0
+--- !u!114 &480058949841961084
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5db595704433748ccac69ed5904553f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Mounts.MountBody
+  tilt: {fileID: 352217117678807503}
+  animator: {fileID: 6125780399131704466}
+--- !u!114 &4842590452361809133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6197427741626711824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbc1bcae6643547e48313ad710ea5579, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Mounts.Mount
+  saddle: {fileID: 1075380746350713352}
+  bulk: {fileID: 5359739408540037997}
+--- !u!1 &6739837161309740132
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8064681673184671957}
+  - component: {fileID: 5505489242400187295}
+  - component: {fileID: 6641998703283066145}
+  m_Layer: 0
+  m_Name: Zone_HindLegL
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8064681673184671957
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6739837161309740132}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.98356307, y: -0.13530625, z: -0.10786946, w: 0.051576156}
+  m_LocalPosition: {x: 0.0190994, y: 0.37822217, z: -0.084835075}
+  m_LocalScale: {x: 1.0000004, y: 1.0000001, z: 1.0000005}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7243900874787088609}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &5505489242400187295
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6739837161309740132}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.25072956
+  m_Height: 0.81237197
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &6641998703283066145
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6739837161309740132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 3
+  surface: 0
+  ownMultiplier: 0.6
+--- !u!1 &8829894646860935560
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 92949787711725399}
+  - component: {fileID: 5481545708076739708}
+  - component: {fileID: 4407660764555162377}
+  m_Layer: 0
+  m_Name: Zone_Neck
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &92949787711725399
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8829894646860935560}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.39192313, y: -0.093252964, z: -0.27357042, w: 0.8734183}
+  m_LocalPosition: {x: -0.043494713, y: 0.333584, z: -0.10223898}
+  m_LocalScale: {x: 1, y: 1.0000001, z: 1.0000001}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5852775595901365471}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &5481545708076739708
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8829894646860935560}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.39164275
+  m_Height: 0.87546635
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &4407660764555162377
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8829894646860935560}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e72482f68d77404b8c04a75ed4db5b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
+  zone: 1
+  surface: 0
+  ownMultiplier: 1.2
+--- !u!1001 &317980381108961539
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 352217117678807503}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_Name
+      value: Model
+      objectReference: {fileID: 0}
+    - target: {fileID: 1267295129730557031, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.4218316
+      objectReference: {fileID: 0}
+    - target: {fileID: 1267295129730557031, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.8126364
+      objectReference: {fileID: 0}
+    - target: {fileID: 1267295129730557031, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 2.8141108
+      objectReference: {fileID: 0}
+    - target: {fileID: 1267295129730557031, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9f8ec7ec8e0a84ca38f7a389fad7e5d7, type: 2}
+    - target: {fileID: 2564235881526765956, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.4213006
+      objectReference: {fileID: 0}
+    - target: {fileID: 2564235881526765956, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.8129754
+      objectReference: {fileID: 0}
+    - target: {fileID: 2564235881526765956, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 2.8252444
+      objectReference: {fileID: 0}
+    - target: {fileID: 2564235881526765956, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9f8ec7ec8e0a84ca38f7a389fad7e5d7, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 4798e34b52a0646c4a4aa742f7bb4e05, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5883480178024628413, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 1.4269086
+      objectReference: {fileID: 0}
+    - target: {fileID: 5883480178024628413, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 1.8224976
+      objectReference: {fileID: 0}
+    - target: {fileID: 5883480178024628413, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 2.8141108
+      objectReference: {fileID: 0}
+    - target: {fileID: 5883480178024628413, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 9f8ec7ec8e0a84ca38f7a389fad7e5d7, type: 2}
+    m_RemovedComponents:
+    - {fileID: 4742473837712756890, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+    m_RemovedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 7641233902498243423, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7288640867992122433}
+    - targetCorrespondingSourceObject: {fileID: 8335663851024639018, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3991481195736971242}
+    - targetCorrespondingSourceObject: {fileID: -6577692752156956017, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3756483441741484867}
+    - targetCorrespondingSourceObject: {fileID: -3075803385869521444, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 92949787711725399}
+    - targetCorrespondingSourceObject: {fileID: -4319355118340140525, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4174371136990199056}
+    - targetCorrespondingSourceObject: {fileID: 6984572917113186786, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8064681673184671957}
+    - targetCorrespondingSourceObject: {fileID: 8748540267345922561, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7645834304422356294}
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+--- !u!4 &280076422401648360 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1075380746350713352 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8465302270726350069, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &1585239907673515364 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 1267295129730557031, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2368583556727237516 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6577692752156956017, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &2881265315922946183 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 2564235881526765956, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4640713260375020304 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4319355118340140525, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5852775595901365471 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3075803385869521444, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &6125780399131704466 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!137 &6183410900955742654 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 5883480178024628413, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7243900874787088609 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6984572917113186786, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7954109863018062428 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7641233902498243423, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8631020470258918697 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8335663851024639018, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &9007408701905160962 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8748540267345922561, guid: 2ff5e67405f4149578fd81b75031087e, type: 3}
+  m_PrefabInstance: {fileID: 317980381108961539}
+  m_PrefabAsset: {fileID: 0}

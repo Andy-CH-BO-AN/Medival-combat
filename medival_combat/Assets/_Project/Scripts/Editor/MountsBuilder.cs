@@ -68,6 +68,47 @@ namespace MedievalCombat.EditorTools
             new Zone("HindLegR", BodyZone.Leg, Leg, "horse_035", "horse_035_0", "horse_036", "horse_037"),
         };
 
+        /// <summary>The zones of a cat, by the numbers of its bones ("Bone_012" is 12). Its paws are left out: they lie on the ground.</summary>
+        private static Zone[] CatZones(int[] head, int[] neck, int[] trunk, int[] foreL, int[] foreR, int[] hindL, int[] hindR)
+        {
+            string[] B(int[] numbers) => numbers.Select(n => $"Bone_{n:000}").ToArray();
+            return new[]
+            {
+                new Zone("Head", BodyZone.Head, Head, B(head)),
+                new Zone("Neck", BodyZone.Torso, Neck, B(neck)),
+                new Zone("Trunk", BodyZone.Torso, Trunk, B(trunk)),
+                new Zone("ForeLegL", BodyZone.Leg, Leg, B(foreL)),
+                new Zone("ForeLegR", BodyZone.Leg, Leg, B(foreR)),
+                new Zone("HindLegL", BodyZone.Leg, Leg, B(hindL)),
+                new Zone("HindLegR", BodyZone.Leg, Leg, B(hindR)),
+            };
+        }
+
+        /// <summary>The tiger's three gaits, by the speeds they come to on this animal's legs (the converter prints them).</summary>
+        private static (string clip, float at, float madeFor)[] PawGaits(float walk, float trot, float gallop) => new[]
+        {
+            ("walk", walk, walk), ("trot", trot * 1.15f, trot), ("gallop", gallop * 0.8f, gallop),
+        };
+
+        /// <summary>What sets a pawed mount apart from the horse.</summary>
+        private static System.Action<SerializedObject> Paws(float top, float turn, float length, float width, float height, Vector3 foot, float kneesOut)
+        {
+            return d =>
+            {
+                d.FindProperty("paws").boolValue = true;
+                d.FindProperty("topSpeed").floatValue = top;
+                d.FindProperty("cruiseSpeed").floatValue = top * 0.54f;
+                d.FindProperty("acceleration").floatValue = 5.5f; // quicker off the mark than a horse
+                d.FindProperty("turnSpeed").floatValue = turn;
+                d.FindProperty("grip").floatValue = 15f;
+                d.FindProperty("length").floatValue = length;
+                d.FindProperty("width").floatValue = width;
+                d.FindProperty("height").floatValue = height;
+                d.FindProperty("foot").vector3Value = foot;
+                d.FindProperty("kneesOut").floatValue = kneesOut;
+            };
+        }
+
         private static readonly (string clip, float at, float madeFor)[] HorseGaits =
         {
             ("walk", 1.9f, 2.76f), ("trot", 3.4f, 2.6f), ("canter", 5.5f, 4.6f), ("gallop", 8f, 12.13f),
@@ -97,6 +138,93 @@ namespace MedievalCombat.EditorTools
                     d.FindProperty("foot").vector3Value = new Vector3(0.58f, -0.66f, 0.12f);
                     d.FindProperty("kneesOut").floatValue = 1f;
                 },
+            },
+            new Recipe
+            {
+                Name = "BlackCat", DisplayName = "黑貓", Gaits = PawGaits(1.3f, 2.84f, 8.29f),
+                Zones = CatZones(new[] { 52, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41 },
+                    new[] { 27, 30, 29 },
+                    new[] { 0, 1, 2, 3, 4, 23, 24, 25, 26, 28 },
+                    new[] { 35, 34, 33 },
+                    new[] { 40, 39, 38 },
+                    new[] { 14, 13, 12 },
+                    new[] { 9, 8, 7 }),
+                Data = Paws(top: 13.2f, turn: 130f, length: 2f, width: 0.7f, height: 1.3f, foot: new Vector3(0.44f, -0.57f, 0.22f), kneesOut: 0.7f),
+            },
+            new Recipe
+            {
+                Name = "WhiteCat", DisplayName = "白貓", Gaits = PawGaits(1.42f, 3.09f, 8.89f), Sheets = new[] { "saddle" },
+                Zones = CatZones(new[] { 23, 42, 41, 40, 39, 38, 37 },
+                    new[] { 25, 24 },
+                    new[] { 0, 22, 21, 20, 19, 18, 26 },
+                    new[] { 31, 30, 29 },
+                    new[] { 36, 35, 34 },
+                    new[] { 17, 16, 15 },
+                    new[] { 12, 11, 10 }),
+                Data = Paws(top: 13.2f, turn: 130f, length: 1.9f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+            },
+            new Recipe
+            {
+                Name = "OrangeCat", DisplayName = "橘貓", Gaits = PawGaits(1.42f, 3.11f, 9.06f), Sheets = new[] { "saddle" },
+                Zones = CatZones(new[] { 25, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 41, 40 },
+                    new[] { 11, 27, 26 },
+                    new[] { 0, 1, 2, 3, 12, 13, 14 },
+                    new[] { 39, 38, 37, 36 },
+                    new[] { 33, 32, 31, 30 },
+                    new[] { 24, 23, 22 },
+                    new[] { 19, 18, 17 }),
+                Data = Paws(top: 12f, turn: 130f, length: 2f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+            },
+            new Recipe
+            {
+                Name = "Serval", DisplayName = "藪貓", Gaits = PawGaits(2.16f, 4.71f, 13.53f), Sheets = new[] { "saddle" },
+                Zones = CatZones(new[] { 30, 29 },
+                    new[] { 34, 33, 32, 31 },
+                    new[] { 0, 16, 15, 14, 13, 12 },
+                    new[] { 46, 45, 44, 43 },
+                    new[] { 40, 39, 38, 37 },
+                    new[] { 28, 27, 26, 25 },
+                    new[] { 22, 21, 20, 19 }),
+                Data = Paws(top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.6f, -0.62f, 0.12f), kneesOut: 1f),
+            },
+            new Recipe
+            {
+                Name = "Caracal", DisplayName = "獰貓", Gaits = PawGaits(1.76f, 3.83f, 11.02f), Sheets = new[] { "saddle" },
+                Zones = CatZones(new[] { 5 },
+                    new[] { 6 },
+                    new[] { 0, 1, 2, 3, 4, 7, 28 },
+                    new[] { 12, 11, 10 },
+                    new[] { 17, 16, 15 },
+                    new[] { 22, 21, 20 },
+                    new[] { 33, 32, 31 }),
+                Data = Paws(top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.4f, -0.74f, 0.22f), kneesOut: 0.6f),
+            },
+            new Recipe
+            {
+                Name = "SnowLeopard", DisplayName = "雪豹", Gaits = PawGaits(1.62f, 3.54f, 10.32f),
+                Zones = CatZones(new[] { 23, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38 },
+                    new[] { 14, 25, 24 },
+                    new[] { 0, 1, 2, 3, 15, 16, 17 },
+                    new[] { 30, 29, 28 },
+                    new[] { 36, 35, 34 },
+                    new[] { 22, 21, 20 },
+                    new[] { 13, 12, 11 }),
+                Data = Paws(top: 12.8f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f),
+            },
+            new Recipe
+            {
+                Name = "Corgi", DisplayName = "柯基", Gaits = PawGaits(1f, 2.18f, 6.37f),
+                Zones = new[]
+                {
+                    new Zone("Head", BodyZone.Head, Head, "corgi_head"),
+                    new Zone("Neck", BodyZone.Torso, Neck, "corgi_neck"),
+                    new Zone("Trunk", BodyZone.Torso, Trunk, "corgi_torso", "corgi_chest"),
+                    new Zone("ForeLegL", BodyZone.Leg, Leg, "corgi_front_upper_l", "corgi_front_lower_l"),
+                    new Zone("ForeLegR", BodyZone.Leg, Leg, "corgi_front_upper_r", "corgi_front_lower_r"),
+                    new Zone("HindLegL", BodyZone.Leg, Leg, "corgi_rear_upper_l", "corgi_rear_lower_l"),
+                    new Zone("HindLegR", BodyZone.Leg, Leg, "corgi_rear_upper_r", "corgi_rear_lower_r"),
+                },
+                Data = Paws(top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
             },
         };
 
