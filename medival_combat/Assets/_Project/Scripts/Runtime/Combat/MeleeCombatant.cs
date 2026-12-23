@@ -1442,9 +1442,14 @@ namespace MedievalCombat.Combat
         /// <summary>The pose as the weapon is held: kept out of a visible body (see <see cref="BodyClearance"/>).</summary>
         private Pose Shown(Pose pose)
         {
-            if (BodyClearance == null || weapon == null || weapon.IsBow)
+            if (BodyClearance == null || weapon == null)
             {
                 return pose;
+            }
+
+            if (weapon.IsBow)
+            {
+                return BodyClearance.InBowReach(pose);
             }
 
             float rightHand = weapon.IsTwoHanded && weapon.RightHandOnSupportGrip ? weapon.SupportGrip : 0f;

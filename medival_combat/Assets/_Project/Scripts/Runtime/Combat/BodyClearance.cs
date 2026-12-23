@@ -44,6 +44,9 @@ namespace MedievalCombat.Combat
         public float RightReach { get; set; } = float.PositiveInfinity;
         public float LeftReach { get; set; } = float.PositiveInfinity;
 
+        /// <summary>How far from the left shoulder a bow can be held up, the body leaning into it.</summary>
+        public float BowReach { get; set; } = float.PositiveInfinity;
+
         private const int MaxPoints = 40;
         // Arms are checked from about the elbow out: the upper arm may lie against the chest.
         private static readonly float[] ArmSamples = { 0.6f, 0.75f, 0.9f };
@@ -113,6 +116,10 @@ namespace MedievalCombat.Combat
         /// <summary>A pose held by the left hand at its origin (a shield's handle), drawn within the left arm's reach.</summary>
         public Pose InLeftReach(Pose pose) =>
             new Pose(pose.position + Pull(pose.position, LeftShoulder, LeftReach), pose.rotation);
+
+        /// <summary>A bow's pose drawn in to where the left arm gets: a short-armed archer holds it nearer.</summary>
+        public Pose InBowReach(Pose pose) =>
+            new Pose(pose.position + Pull(pose.position, LeftShoulder, BowReach), pose.rotation);
 
         private static Vector3 Pull(Vector3 grip, Vector3 shoulder, float reach)
         {

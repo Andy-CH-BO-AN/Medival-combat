@@ -34,6 +34,8 @@ namespace MedievalCombat.Modes
         [SerializeField] private bool useMenuDifficulty = true;
         [Tooltip("Weapons the menu indexes into; with none set, both keep the weapons they were built with.")]
         [SerializeField] private WeaponCatalog weapons;
+        [Tooltip("The bodies picked in the main menu.")]
+        [SerializeField] private SoldierRoster soldiers;
 
         private Health _opponentHealth;
         private PlayerInputReader _reader;
@@ -65,9 +67,8 @@ namespace MedievalCombat.Modes
             set => resultDelay = Mathf.Max(0f, value);
         }
 
-        private void Start()
+        private void Awake()
         {
-            GamePause.Reset();
             if (player == null)
             {
                 PlayerCombatInput input = FindAnyObjectByType<PlayerCombatInput>();
@@ -79,6 +80,16 @@ namespace MedievalCombat.Modes
                 opponent = FindAnyObjectByType<DuelistBrain>();
             }
 
+            if (soldiers != null) // before the bodies pair their bones, in Start
+            {
+                soldiers.Dress(player, DuelSettings.PlayerLook);
+                soldiers.Dress(opponent, DuelSettings.OpponentLook);
+            }
+        }
+
+        private void Start()
+        {
+            GamePause.Reset();
             if (player == null || opponent == null)
             {
                 Debug.LogError("[DuelMatch] needs a player and a DuelistBrain in the scene");

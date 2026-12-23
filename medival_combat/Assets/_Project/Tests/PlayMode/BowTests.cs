@@ -241,39 +241,55 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothHandsAreOnTheBow_WhileDrawingAndReloading()
+        public IEnumerator BothHandsAreOnTheBow_WhileDrawingAndReloading_WhoeverHoldsIt()
         {
-            DuelistBrain brain = Duelist(Vector3.zero, 0f, null, DuelistProfile.Normal, "W_Bow");
-            brain.enabled = false;
-            MeleeCombatant archer = brain.GetComponent<MeleeCombatant>();
-            var body = brain.GetComponent<SoldierBody>();
-            yield return new WaitForSeconds(0.8f);
-            var bow = archer.WeaponRig.GetComponentInChildren<Bow>();
-            archer.TryStartDraw();
-            float worstLeft = 0f;
-            float worstRight = 0f;
-            float worstAt = 0f;
-            while (archer.HeldAtFullDraw < 0.2f)
+            var roster = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
+            var archers = new List<MeleeCombatant>();
+            for (int i = 0; i < roster.Count; i++)
             {
-                yield return null;
-                worstLeft = Mathf.Max(worstLeft, Vector3.Distance(body.LeftGripPoint, archer.WeaponRig.position));
-                float right = Vector3.Distance(body.RightGripPoint, bow.StringMiddle);
-                if (right > worstRight)
+                DuelistBrain brain = Duelist(new Vector3((i - roster.Count / 2) * 3f, 0f, 0f), 0f, null, DuelistProfile.Normal, "W_Bow");
+                roster.Dress(brain, i);
+                brain.enabled = false;
+                archers.Add(brain.GetComponent<MeleeCombatant>());
+            }
+
+            SoldierBody[] bodies = archers.ConvertAll(a => a.GetComponent<SoldierBody>()).ToArray();
+            yield return new WaitForSeconds(0.8f);
+            Bow[] bows = archers.ConvertAll(a => a.WeaponRig.GetComponentInChildren<Bow>()).ToArray();
+            var worstLeft = new float[archers.Count];
+            var worstRight = new float[archers.Count];
+            void Measure(bool onString)
+            {
+                for (int i = 0; i < archers.Count; i++)
                 {
-                    worstRight = right;
-                    worstAt = archer.Draw;
+                    worstLeft[i] = Mathf.Max(worstLeft[i], Vector3.Distance(bodies[i].LeftGripPoint, archers[i].WeaponRig.position));
+                    if (onString)
+                    {
+                        worstRight[i] = Mathf.Max(worstRight[i], Vector3.Distance(bodies[i].RightGripPoint, bows[i].StringMiddle));
+                    }
                 }
             }
 
-            Assert.That(archer.ReleaseShot(), Is.True);
-            while (archer.IsAttacking)
+            archers.ForEach(a => a.TryStartDraw());
+            while (archers.Exists(a => a.HeldAtFullDraw < 0.2f))
             {
                 yield return null;
-                worstLeft = Mathf.Max(worstLeft, Vector3.Distance(body.LeftGripPoint, archer.WeaponRig.position));
+                Measure(true);
             }
 
-            Assert.That(worstLeft, Is.LessThan(0.03f), "the left hand never leaves the bow");
-            Assert.That(worstRight, Is.LessThan(0.06f), $"the fingers stay on the string (worst at draw {worstAt:F2})");
+            archers.ForEach(a => Assert.That(a.ReleaseShot(), Is.True));
+            while (archers.Exists(a => a.IsAttacking))
+            {
+                yield return null;
+                Measure(false);
+            }
+
+            for (int i = 0; i < archers.Count; i++)
+            {
+                Assert.That(bodies[i].LookIndex, Is.EqualTo(i));
+                Assert.That(worstLeft[i], Is.LessThan(0.03f), $"{roster.Prefabs[i].name}: the left hand never leaves the bow");
+                Assert.That(worstRight[i], Is.LessThan(0.06f), $"{roster.Prefabs[i].name}: the fingers stay on the string");
+            }
         }
 
         [UnityTest]

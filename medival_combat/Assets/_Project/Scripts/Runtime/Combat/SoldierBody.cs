@@ -68,6 +68,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 120f)] private float supportGripRoll = 30f;
         [Tooltip("How much further than the arm itself a grip may be from its shoulder: what the upper body's lean and turn add (m).")]
         [SerializeField, Min(0f)] private float reachAllowance = 0.05f;
+        [Tooltip("How much further forward than a straight arm the body brings a bow by leaning into it (m).")]
+        [SerializeField, Min(0f)] private float bowLean = 0.06f;
         [Tooltip("Fastest the upper body turns or bends to reach (degrees per second).")]
         [SerializeField, Min(1f)] private float maxTorsoTurnSpeed = 300f;
         [Tooltip("Most a shoulder comes forward (clavicle) to reach a grip.")]
@@ -179,6 +181,28 @@ namespace MedievalCombat.Combat
             {
                 Spawn();
             }
+        }
+
+        /// <summary>
+        /// Changes the soldier worn, until the bones are paired in Start (so: from another
+        /// object's Awake). Returns whether it did.
+        /// </summary>
+        public bool Wear(GameObject[] lookPrefabs, int index)
+        {
+            if (_bound)
+            {
+                return false;
+            }
+
+            if (Model != null)
+            {
+                Model.SetActive(false); // Destroy waits for the end of the frame
+                Destroy(Model);
+                Model = null;
+            }
+
+            Configure(lookPrefabs, index);
+            return true;
         }
 
         private void Awake() => Spawn();
@@ -725,6 +749,7 @@ namespace MedievalCombat.Combat
 
             _combatant.BodyClearance.RightReach = _right.Length + reachAllowance;
             _combatant.BodyClearance.LeftReach = _left.Length + reachAllowance;
+            _combatant.BodyClearance.BowReach = _left.Length + _left.GripOffset + bowLean;
         }
 
         /// <summary>
@@ -838,7 +863,8 @@ namespace MedievalCombat.Combat
             {
                 ReachWithBody(
                     _right.WristFor(rightTarget, rightShaft, edge, transform), true,
-                    leftHolds ? _left.WristFor(leftTarget, leftShaft, leftEdge, transform) : default, leftHolds);
+                    leftHolds ? _left.WristFor(leftTarget, leftShaft, leftEdge, transform) : default, leftHolds,
+                        twoHanded && !_combatant.Weapon.RightHandOnSupportGrip ? rightTarget : null);
             }
 
             Vector3 elbow = firstPerson ? viewElbowHint : elbowHint;
@@ -961,11 +987,18 @@ namespace MedievalCombat.Combat
         private const float HandRoom = 0.15f;
 
         /// <summary>
+        /// Nearest the hand at a spear's butt should come to its shoulder joint (m). Drawn back past
+        /// it, the shoulder turns away behind the hand; left in its way, the arm cannot fold and
+        /// the elbow goes up beside the head.
+        /// </summary>
+        private const float GripRoom = 0.25f;
+
+        /// <summary>
         /// When a grip is out of an arm's reach, turns and bends the upper body (from the spine)
         /// and brings the shoulders forward, the way a person reaches with a long weapon. The head
         /// keeps looking where it did.
         /// </summary>
-        private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left)
+        private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left, Vector3? rightGrip = null)
         {
             if (firstPerson)
             {
@@ -995,6 +1028,7 @@ namespace MedievalCombat.Combat
 
             float Shortfall(Quaternion turn) =>
                 (right ? Off(pivot + turn * rs, rightWrist, _right.Length) : 0f) +
+                (rightGrip.HasValue ? Mathf.Max(0f, GripRoom - Vector3.Distance(pivot + turn * rs, rightGrip.Value)) : 0f) +
                 (left ? Off(pivot + turn * ls, leftWrist, _left.Length) : 0f);
 
             // A thrust may lunge; a guard stands up straight.
@@ -1355,7 +1389,6 @@ namespace MedievalCombat.Combat
                     _lower = animator.GetBoneTransform(lower),
                     _hand = animator.GetBoneTransform(hand),
                 };
-                arm._handRest = arm._hand.localRotation;
                 arm._upperLength = Vector3.Distance(arm._upper.position, arm._lower.position);
                 arm._lowerLength = Vector3.Distance(arm._lower.position, arm._hand.position);
 
@@ -1374,14 +1407,24 @@ namespace MedievalCombat.Combat
                 Transform little = animator.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
                 Vector3 handPos = arm._hand.position;
                 Vector3 fingers = (middle != null ? middle.position : handPos + (handPos - arm._lower.position)) - handPos;
+                // Models rest with their wrists bent one way or another: straight is what counts as unbent.
+                arm._handRest = Quaternion.Inverse(arm._lower.rotation) * Quaternion.FromToRotation(fingers, lowerDir) * arm._hand.rotation;
                 Vector3 shaft = index != null && little != null ? index.position - little.position : animator.transform.forward;
+                shaft = Vector3.ProjectOnPlane(shaft, fingers); // square to the fingers, however the knuckles slant
                 // A handle lies diagonally across the palm, from the heel of the hand (little-finger
                 // side) to the base of the index finger, so the blade leans the way the forearm
                 // points: with the wrist bent a little towards the little finger it is in line with
                 // the forearm, as in a thrust.
                 shaft = Vector3.Slerp(shaft.normalized, fingers.normalized, GripDiagonal / 90f);
-                // Palms face down in the rest (T) pose.
+                // The palm from the hand's own bones: only in a T pose does it face down, and many
+                // models rest with their arms hanging.
                 Vector3 palm = Vector3.down;
+                if (middle != null && index != null && little != null)
+                {
+                    Vector3 across = little.position - index.position;
+                    palm = (right ? Vector3.Cross(across, fingers) : Vector3.Cross(fingers, across)).normalized;
+                }
+
                 Vector3 knuckles = index != null && little != null ? (index.position + little.position) * 0.5f : handPos + fingers;
                 // The handle's centre: under the base finger bones, a fist's depth below the knuckles.
                 Vector3 grip = knuckles - fingers.normalized * 0.005f + palm * 0.03f;
@@ -1398,6 +1441,7 @@ namespace MedievalCombat.Combat
                 var list = new List<Finger>();
                 HumanBodyBones first = right ? HumanBodyBones.RightThumbProximal : HumanBodyBones.LeftThumbProximal;
                 Vector3 lastAlong = Vector3.zero;
+                Vector3 straight = fingers;
                 for (int i = 0; i < 15; i++)
                 {
                     Transform t = animator.GetBoneTransform(first + i);
@@ -1422,6 +1466,9 @@ namespace MedievalCombat.Combat
                     bool thumb = i < 3;
                     // Rotating about along × palm turns the finger towards the palm.
                     Vector3 axis = Vector3.Cross(along.normalized, palm);
+                    straight = joint == 0 ? fingers : straight;
+                    float bent = Vector3.SignedAngle(Vector3.ProjectOnPlane(straight, axis), along, axis);
+                    straight = along;
                     list.Add(new Finger
                     {
                         Bone = t,
@@ -1430,6 +1477,7 @@ namespace MedievalCombat.Combat
                         TipLocal = t.InverseTransformPoint(t.position + along),
                         Joint = joint,
                         Thumb = thumb,
+                        Bent = thumb ? 0f : Mathf.Max(0f, bent - OpenHandBend),
                     });
                 }
 
@@ -1802,7 +1850,7 @@ namespace MedievalCombat.Combat
                 foreach (Finger f in _fingers)
                 {
                     float angle = degrees[f.Joint] * (f.Thumb ? thumbShare : 1f);
-                    f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(angle, f.Axis);
+                    f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(angle - f.Bent, f.Axis);
                 }
             }
 
@@ -1829,7 +1877,7 @@ namespace MedievalCombat.Combat
                     float angle = 0f;
                     for (; angle <= max; angle += 3f)
                     {
-                        f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(angle, f.Axis);
+                        f.Bone.localRotation = f.Rest * Quaternion.AngleAxis(angle - f.Bent, f.Axis);
                         Vector3 off = f.Bone.TransformPoint(f.TipLocal) - centre;
                         if (Vector3.ProjectOnPlane(off, axis).magnitude <= touch)
                         {
@@ -1850,7 +1898,11 @@ namespace MedievalCombat.Combat
                 Curl(degrees, 0f);
                 if (_indexMiddle != null && _indexTip != null)
                 {
-                    CloseThumb((_indexMiddle.position + _indexTip.position) * 0.5f + _hand.rotation * _palmLocal * (FingerHalfThickness * 2f));
+                    // Over the index finger and on to the middle one: a long thumb stopped at the
+                    // first would stand up in a hook.
+                    Vector3 towardsLittle = _hand.rotation * _gripFrameLocal * Vector3.back;
+                    CloseThumb((_indexMiddle.position + _indexTip.position) * 0.5f + towardsLittle * ThumbAcrossTheFist
+                        + _hand.rotation * _palmLocal * (FingerHalfThickness * 2f));
                 }
             }
 
@@ -1885,7 +1937,13 @@ namespace MedievalCombat.Combat
             /// <summary>How far from the grip's middle towards the index finger the thumb's tip lies (m).</summary>
             private const float ThumbUpTheHandle = 0.02f;
 
+            /// <summary>How far past the index finger the thumb of a bare fist lies across the others (m).</summary>
+            private const float ThumbAcrossTheFist = 0.035f;
+
             private const float FingerHalfThickness = 0.009f;
+
+            /// <summary>A joint of an open hand bends up to this much, degrees; more is a hand modelled half closed.</summary>
+            private const float OpenHandBend = 12f;
 
             /// <summary>How far the handle turns from straight across the palm towards the fingers, degrees.</summary>
             private const float GripDiagonal = 35f;
@@ -1905,6 +1963,7 @@ namespace MedievalCombat.Combat
                 public Vector3 TipLocal; // where the next joint (or the fingertip) is, in the bone's own space
                 public int Joint;
                 public bool Thumb;
+                public float Bent; // how far the rest pose has it closed already, degrees
             }
         }
     }

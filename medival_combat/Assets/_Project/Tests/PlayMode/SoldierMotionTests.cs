@@ -19,13 +19,8 @@ namespace MedievalCombat.Tests
     public class SoldierMotionTests
     {
         private const string DuelistPrefabPath = "Assets/_Project/Prefabs/Duelist.prefab";
-        private static readonly string[] SoldierPrefabs =
-        {
-            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierA.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierB.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierA.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierB.prefab",
-        };
+        /// <summary>Everyone the menu offers.</summary>
+        private static GameObject[] Soldiers => Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset").Prefabs;
 
         private static readonly HumanBodyBones[] TrackedBones =
         {
@@ -48,8 +43,8 @@ namespace MedievalCombat.Tests
             _hitLog.Clear();
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
-            floor.transform.position = new Vector3(-50f, -0.5f, 60f);
-            floor.transform.localScale = new Vector3(60f, 1f, 20f);
+            floor.transform.position = new Vector3(-25f, -0.5f, 60f);
+            floor.transform.localScale = new Vector3(110f, 1f, 20f);
             _spawned.Add(floor);
             MeleeCombatant.AnyContact += OnContact;
             MeleeCombatant.AnyHitLanded += OnHit;
@@ -209,7 +204,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator TwoHandedCuts_SwingWithTheWholeBody_AndTheWristsStayWhole([ValueSource(nameof(WholeBodyWeapons))] string weapon)
         {
-            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % SoldierPrefabs.Length, weapon, false, i)).ToArray();
+            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % Soldiers.Length, weapon, false, i)).ToArray();
             yield return new WaitForSeconds(0.6f); // settled into the guard
             Time.captureFramerate = 60;
             var hips = fighters.Select(f => f.GetComponent<SoldierBody>().Bone(HumanBodyBones.Hips).position.y).ToArray();
@@ -260,7 +255,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator TwoHandedCuts_StrikeWhoStandsInFront_AndRecoilWithoutAJump([ValueSource(nameof(WholeBodyWeapons))] string weapon)
         {
-            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % SoldierPrefabs.Length, weapon, false, i)).ToArray();
+            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % Soldiers.Length, weapon, false, i)).ToArray();
             foreach (MeleeCombatant f in fighters)
             {
                 Target(f.transform.position + f.transform.forward * 1.5f, f.transform.rotation);
@@ -296,7 +291,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Swings_EverySoldierAndDirection_BendNoWristTooFar([ValueSource(nameof(HeldWeapons))] string weapon)
         {
-            MeleeCombatant[] fighters = SoldierPrefabs.Select((_, look) => Spawn(look, weapon, false)).ToArray();
+            MeleeCombatant[] fighters = Soldiers.Select((_, look) => Spawn(look, weapon, false)).ToArray();
             yield return new WaitForSeconds(0.6f); // settled into the guard
             Time.captureFramerate = 60;
             bool twoHanded = fighters[0].Weapon.IsTwoHanded;
@@ -335,7 +330,7 @@ namespace MedievalCombat.Tests
 
                 for (int i = 0; i < fighters.Length; i++)
                 {
-                    string what = $"{SoldierPrefabs[i].Split('_').Last()} {direction}: {when[i]} bent {worst[i]:F0} degrees, elbow {elbow[i]:F2} m up";
+                    string what = $"{Soldiers[i].name} {direction}: {when[i]} bent {worst[i]:F0} degrees, elbow {elbow[i]:F2} m up";
                     TestContext.WriteLine(what);
                     if (worst[i] > MaxWristBend || (spear && elbow[i] > 0.15f))
                     {
@@ -599,7 +594,7 @@ namespace MedievalCombat.Tests
             // moved afterwards, and would walk on from where it was made.
             int x = lane >= 0 ? lane : look;
             var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), new Vector3(x * 4f - 60f, 0f, 60f), Quaternion.Euler(0f, 180f, 0f), _holder.transform);
-            go.GetComponent<SoldierBody>().Configure(SoldierPrefabs.Select(Load<GameObject>).ToArray(), look);
+            go.GetComponent<SoldierBody>().Configure(Soldiers, look);
             go.transform.SetParent(null, true);
             go.GetComponent<DuelistBrain>().enabled = false;
             var fighter = go.GetComponent<MeleeCombatant>();

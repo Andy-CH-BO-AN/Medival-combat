@@ -46,7 +46,7 @@ namespace MedievalCombat.Tests
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset");
             int withShield = catalog.Weapons.Count(w => !w.IsTwoHanded && !w.IsBareHanded);
             Assert.That(studio.Columns, Is.EqualTo(catalog.Count + withShield));
-            Assert.That(studio.Slots.Count, Is.EqualTo(4 * studio.Columns), "four soldier looks");
+            Assert.That(studio.Slots.Count, Is.EqualTo(AnimationStudio.RowsAtOnce * studio.Columns), "the first rows of soldiers");
 
             foreach (AnimationStudio.Slot slot in studio.Slots)
             {
@@ -61,6 +61,31 @@ namespace MedievalCombat.Tests
             foreach (WeaponDefinition weapon in catalog.Weapons)
             {
                 Assert.That(studio.Slots.Any(s => s.Fighter.Weapon == weapon && !s.Fighter.ShieldActive), Is.True, weapon.name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PickingAnySoldier_BringsItsRowOntoTheFloor()
+        {
+            AnimationStudio studio = null;
+            yield return Load(s => studio = s);
+
+            var roster = UnityEditor.AssetDatabase.LoadAssetAtPath<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
+            studio.Play(AnimationStudio.MoveKind.Walk);
+            foreach (int look in new[] { roster.Count - 1, 6, 0 })
+            {
+                studio.ShowLook(look);
+                for (int i = 0; i < 5; i++)
+                {
+                    yield return null;
+                }
+
+                AnimationStudio.Slot[] row = studio.Slots.Where(s => s.Look == look).ToArray();
+                Assert.That(row.Length, Is.EqualTo(studio.Columns), roster.Name(look));
+                Assert.That(row.All(s => s.Fighter.gameObject.activeSelf && s.Fighter.GetComponent<SoldierBody>().LookIndex == look
+                    && s.Fighter.GetComponent<SoldierBody>().IsAnimated), Is.True, roster.Name(look));
+                Assert.That(row.All(s => s.Mannequin.TreadmillVelocity?.z > 0f), Is.True, "the move goes on");
+                Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.LessThanOrEqualTo(AnimationStudio.RowsAtOnce * studio.Columns), "the old rows are gone");
             }
         }
 

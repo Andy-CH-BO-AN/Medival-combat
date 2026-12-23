@@ -91,13 +91,16 @@ namespace MedievalCombat.Tests
         {
             // A coroutine runs after Update: the animator poses the new body before it starts.
             var prefab = Load<GameObject>("Assets/_Project/Prefabs/Duelist.prefab");
-            for (int i = 0; i < 4; i++)
+            var roster = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
+            for (int i = 0; i < roster.Count; i++)
             {
                 yield return null;
                 GameObject go = Object.Instantiate(prefab, Vector3.right * (i * 3f), Quaternion.identity);
                 go.GetComponent<DuelistBrain>().enabled = false;
                 var body = go.GetComponent<SoldierBody>();
+                roster.Dress(body, i);
                 yield return Frames(30);
+                Assert.That(body.LookIndex, Is.EqualTo(i));
                 Vector3 shaft = go.GetComponent<MeleeCombatant>().WeaponRig.forward;
                 foreach (HumanBodyBones tip in new[]
                 {
@@ -106,7 +109,7 @@ namespace MedievalCombat.Tests
                 })
                 {
                     float off = Vector3.ProjectOnPlane(body.Bone(tip).position - body.RightGripPoint, shaft).magnitude;
-                    Assert.That(off, Is.LessThan(0.055f), $"look {body.LookIndex}: {tip} is on the handle");
+                    Assert.That(off, Is.LessThan(0.055f), $"{roster.Prefabs[i].name}: {tip} is on the handle");
                 }
             }
         }

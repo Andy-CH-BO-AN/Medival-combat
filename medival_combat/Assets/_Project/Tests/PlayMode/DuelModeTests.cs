@@ -27,6 +27,8 @@ namespace MedievalCombat.Tests
         private int _savedOpponentWeapon;
         private int _savedPlayerShield;
         private int _savedOpponentShield;
+        private int _savedPlayerLook;
+        private int _savedOpponentLook;
 
         [SetUp]
         public void SetUp()
@@ -36,10 +38,14 @@ namespace MedievalCombat.Tests
             _savedOpponentWeapon = DuelSettings.OpponentWeapon;
             _savedPlayerShield = DuelSettings.PlayerShield;
             _savedOpponentShield = DuelSettings.OpponentShield;
+            _savedPlayerLook = DuelSettings.PlayerLook;
+            _savedOpponentLook = DuelSettings.OpponentLook;
             DuelSettings.PlayerWeapon = 0;
             DuelSettings.OpponentWeapon = 0;
             DuelSettings.PlayerShield = 0;
             DuelSettings.OpponentShield = 0;
+            DuelSettings.PlayerLook = 0;
+            DuelSettings.OpponentLook = -1;
         }
 
         [UnityTearDown]
@@ -51,6 +57,8 @@ namespace MedievalCombat.Tests
             DuelSettings.OpponentWeapon = _savedOpponentWeapon;
             DuelSettings.PlayerShield = _savedPlayerShield;
             DuelSettings.OpponentShield = _savedOpponentShield;
+            DuelSettings.PlayerLook = _savedPlayerLook;
+            DuelSettings.OpponentLook = _savedOpponentLook;
             if (_loaded != null)
             {
                 Scene scene = SceneManager.GetSceneByPath(_loaded);
@@ -139,6 +147,36 @@ namespace MedievalCombat.Tests
             Assert.That(match.Player.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(1)));
             Assert.That(match.Opponent.GetComponent<MeleeCombatant>().Weapon, Is.EqualTo(catalog.Get(2)));
             Assert.That(match.Player.GetComponent<MeleeCombatant>().ShieldActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_DressesBothFighters_AsPickedInTheMenu()
+        {
+            DuelSettings.PlayerLook = 5;
+            DuelSettings.OpponentLook = 16;
+            yield return Load(DuelPath);
+            yield return null;
+            yield return null;
+
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            foreach ((Component fighter, int look) in new (Component, int)[] { (match.Player, 5), (match.Opponent, 16) })
+            {
+                var body = fighter.GetComponent<SoldierBody>();
+                Assert.That(body.LookIndex, Is.EqualTo(look));
+                Assert.That(body.IsAnimated, Is.True, "its bones were paired after it was dressed");
+                Assert.That(fighter.GetComponentsInChildren<Animator>().Length, Is.EqualTo(1), "the first body is gone");
+            }
+        }
+
+        [Test]
+        public void DuelSettings_RemembersTheLooks_AndARandomOpponent()
+        {
+            DuelSettings.PlayerLook = 7;
+            DuelSettings.OpponentLook = 3;
+            Assert.That(DuelSettings.PlayerLook, Is.EqualTo(7));
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
+            DuelSettings.OpponentLook = -1;
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(-1));
         }
 
         [UnityTest]

@@ -423,7 +423,9 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<ImpactEffects>().Library = effects;
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
             app.AddComponent<PauseMenu>();
-            app.AddComponent<MenuLoadout>().Weapons = WeaponsBuilder.LoadCatalog();
+            var loadout = app.AddComponent<MenuLoadout>();
+            loadout.Weapons = WeaponsBuilder.LoadCatalog();
+            loadout.Soldiers = SoldiersBuilder.LoadRoster();
 
             Transform environment = new GameObject("Environment").transform;
             BuildGround(environment, palette);

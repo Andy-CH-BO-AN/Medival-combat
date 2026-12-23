@@ -17,13 +17,8 @@ namespace MedievalCombat.Tests
     public class SoldierBodyTests
     {
         private const string DuelistPrefabPath = "Assets/_Project/Prefabs/Duelist.prefab";
-        private static readonly string[] SoldierPrefabs =
-        {
-            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierA.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierB.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierA.prefab",
-            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierB.prefab",
-        };
+        /// <summary>Everyone the menu offers.</summary>
+        private static GameObject[] Soldiers => Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset").Prefabs;
 
         private GameObject _holder;
         private GameObject _floor;
@@ -50,9 +45,9 @@ namespace MedievalCombat.Tests
         [Test]
         public void SoldierPrefabs_AreValidHumanoidsAboutManHigh()
         {
-            foreach (string path in SoldierPrefabs)
+            foreach (GameObject prefab in Soldiers)
             {
-                var prefab = Load<GameObject>(path);
+                string path = prefab.name;
                 var animator = prefab.GetComponentInChildren<Animator>();
                 Assert.That(animator, Is.Not.Null, path);
                 Assert.That(animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman, Is.True, $"{path}: humanoid avatar");
@@ -65,7 +60,16 @@ namespace MedievalCombat.Tests
                     Assert.That(head, Is.InRange(1.45f, 1.75f), $"{path}: head height");
                     Vector3 right = a.GetBoneTransform(HumanBodyBones.RightUpperLeg).position - a.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
                     Assert.That(Vector3.Dot(right.normalized, Vector3.right), Is.GreaterThan(0.95f), $"{path}: faces +Z");
-                    Assert.That(a.GetBoneTransform(HumanBodyBones.RightIndexProximal), Is.Not.Null, $"{path}: finger bones mapped");
+                    foreach (HumanBodyBones finger in new[]
+                    {
+                        HumanBodyBones.RightThumbDistal, HumanBodyBones.RightIndexDistal, HumanBodyBones.RightLittleDistal,
+                        HumanBodyBones.LeftThumbDistal, HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftLittleDistal,
+                    })
+                    {
+                        Assert.That(a.GetBoneTransform(finger), Is.Not.Null, $"{path}: {finger} mapped");
+                    }
+
+                    Assert.That(go.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.GetTexture("_BaseMap"), Is.Not.Null, $"{path}: textured");
                 }
                 finally
                 {
@@ -93,7 +97,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator EveryLook_ClosesRightHandOnTheSword()
         {
-            for (int look = 0; look < SoldierPrefabs.Length; look++)
+            for (int look = 0; look < Soldiers.Length; look++)
             {
                 MeleeCombatant npc = Spawn(look, "W_ArmingSword", false);
                 yield return null;
@@ -177,7 +181,7 @@ namespace MedievalCombat.Tests
 
             // Made where it stands: a character controller does not follow its transform being moved.
             var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), new Vector3(look * 3f - 40f, 0f, 40f), Quaternion.Euler(0f, 180f, 0f), _holder.transform);
-            go.GetComponent<SoldierBody>().Configure(SoldierPrefabs.Select(Load<GameObject>).ToArray(), look);
+            go.GetComponent<SoldierBody>().Configure(Soldiers, look);
             go.transform.SetParent(null, true);
             go.GetComponent<DuelistBrain>().enabled = false;
             var fighter = go.GetComponent<MeleeCombatant>();

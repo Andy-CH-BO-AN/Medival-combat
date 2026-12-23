@@ -17,6 +17,7 @@ namespace MedievalCombat.App
         [SerializeField] private float orbitDegreesPerSecond = 3f;
         [Tooltip("Weapons to pick from for the duel.")]
         [SerializeField] private WeaponCatalog weapons;
+        [SerializeField] private SoldierRoster soldiers;
 
         private void Start()
         {
@@ -41,7 +42,10 @@ namespace MedievalCombat.App
 
         private void OnGUI()
         {
-            float w = Screen.width, h = Screen.height;
+            // A low window: everything shrinks to fit.
+            float scale = Mathf.Min(1f, Screen.height / 1060f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
             if (MenuStyle.Toggle(new Rect(w - 170f, 20f, 150f, 40f), SoundSettings.Label, SoundSettings.Enabled))
             {
                 SoundSettings.Enabled = !SoundSettings.Enabled;
@@ -54,9 +58,9 @@ namespace MedievalCombat.App
             float pickHeight = pickWeapons
                 ? 20f + 2f * 34f + (Rows(weapons.Count) + Rows(weapons.Count + 1)) * RowHeight
                 : 0f;
-            float panelHeight = 650f + pickHeight;
-            // A low window: the panel moves up before its last lines run off the screen.
-            float y = Mathf.Max(20f, Mathf.Min(h * 0.16f, h - panelHeight + 10f));
+            bool pickLooks = soldiers != null && soldiers.Count > 1;
+            float panelHeight = 650f + pickHeight + (pickLooks ? LookRowHeight : 0f);
+            float y = Mathf.Max(30f, Mathf.Min(h * 0.16f, (h - panelHeight) * 0.5f + 20f));
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, panelHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
@@ -79,6 +83,25 @@ namespace MedievalCombat.App
                 {
                     DuelSettings.Difficulty = difficulty;
                 }
+            }
+
+            if (pickLooks)
+            {
+                y += 50f;
+                float half = (panelWidth - 20f) * 0.5f;
+                int me = Mathf.Min(DuelSettings.PlayerLook, soldiers.Count - 1);
+                if (LookPicker(new Rect(x, y, half, 40f), "你", ref me, 0))
+                {
+                    DuelSettings.PlayerLook = me;
+                }
+
+                int them = Mathf.Min(DuelSettings.OpponentLook, soldiers.Count - 1);
+                if (LookPicker(new Rect(x + half + 20f, y, half, 40f), "對手", ref them, -1))
+                {
+                    DuelSettings.OpponentLook = them;
+                }
+
+                y += LookRowHeight - 50f;
             }
 
             if (pickWeapons)
@@ -126,6 +149,39 @@ namespace MedievalCombat.App
             y += 76f;
             GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 74f),
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下", MenuStyle.Text);
+        }
+
+        private const float LookRowHeight = 52f;
+
+        /// <summary>「‹ name ›」: steps through the roster, from <paramref name="first"/> (−1: a random one) round to the last.</summary>
+        private bool LookPicker(Rect rect, string label, ref int look, int first)
+        {
+            const float arrow = 44f;
+            int step = 0;
+            if (MenuStyle.Toggle(new Rect(rect.x, rect.y, arrow, rect.height), "‹", false))
+            {
+                step = -1;
+            }
+
+            string name = look < 0 ? "隨機" : soldiers.Name(look);
+            if (MenuStyle.Toggle(new Rect(rect.x + arrow + 6f, rect.y, rect.width - 2f * (arrow + 6f), rect.height), $"{label}：{name}", false))
+            {
+                step = 1;
+            }
+
+            if (MenuStyle.Toggle(new Rect(rect.xMax - arrow, rect.y, arrow, rect.height), "›", false))
+            {
+                step = 1;
+            }
+
+            if (step == 0)
+            {
+                return false;
+            }
+
+            int choices = soldiers.Count - first;
+            look = first + (look - first + step + choices) % choices;
+            return true;
         }
 
         private const int PerRow = 6;
