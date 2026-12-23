@@ -1,0 +1,113 @@
+---
+name: import-glb-assets
+description: Use when bringing a GLB/glTF model or animation into the Medival-combat Unity project (a weapon, shield, character or animation clip, for example from SagaBurst or Meshy; "把這個 glb 搬進來", "加新角色", "加新武器", "接這段動畫"). Covers the licence check, conversion scripts, Humanoid setup, rigs without fingers or with bad arm proportions, builders, and avoiding noisy diffs.
+---
+
+# Import GLB assets (Medival-combat)
+
+Unity gets FBX (characters, clips) or OBJ (props) plus PNG textures, never the GLB. The converters
+are in `scripts/` next to this file; each prints its options with its head comment. For hands,
+grips and wrists that look wrong afterwards, use the `fix-hand-animation` skill.
+
+## 1. Licence first
+
+The repository is **public**: a file in it is redistributed. Check before converting.
+
+- Find who made the model, the textures **and each animation clip**. One GLB often mixes several
+  licences. Look for an `ATTRIBUTION.md` or `manifest.json` beside it, and in git history.
+- Usable: CC0; CC BY / CC BY-SA with credit; the owner's own work (own Meshy generations).
+- Not usable here even if the game may ship them: Unity Asset Store, Kevin Iglesias and CGTrader
+  files. This includes meshes and clips *derived* from them. An earlier version of the file, from
+  before such a part was added, may be clean: `git log -- <file>`.
+- Take only the model from a character GLB; the converter drops its clips.
+- Look at the texture too. A recognisable emblem from a film or a game is a problem whatever the
+  licence of the mesh says.
+- No stated source: leave it out and tell the user which file and why.
+
+Write the result in the folder's `ATTRIBUTION.md`: source, SHA-256 of the source file, author,
+licence with link, everything that was changed, everything that was left out.
+
+## 2. Convert
+
+Work in a temp folder; the source is read-only. Blender runs without a window:
+`BLENDER=/Applications/Blender.app/Contents/MacOS/Blender`.
+
+```bash
+# KTX2 textures to PNG; drops the clips. Needs `basisu` for KTX2.
+python3 -I scripts/glb_to_png_textures.py IN.glb png/NAME.glb work/NAME
+
+# weapon or shield
+$BLENDER -b --factory-startup -P scripts/prop_to_obj.py -- png/NAME.glb OUT NAME --length 1.0 --grip 0.12
+$BLENDER -b --factory-startup -P scripts/prop_to_obj.py -- png/NAME.glb OUT NAME --height 0.9 --shield
+
+# character, with a picture sheet to check by eye
+$BLENDER -b --factory-startup -P scripts/character_to_fbx.py -- png/NAME.glb OUT NAME --head 1.58 --sheet sheets
+```
+
+Run at most two Blender or Unity processes at once on a 16 GB machine.
+
+**Check that the FBX was really written** (time and size) before testing in Unity. When the script
+fails half way, the old file stays and the test measures the old model.
+
+### Props
+
+- Origin = grip, +Z along the weapon, +Y = edge and knuckles. Unity's OBJ import mirrors X, so a
+  one-sided blade can come out turned: `--turn`.
+- A haft thicker than a hand can close round: `--shaft`, `--shaft-end`.
+- Read the start and end of the blade from the printed widths; they set the hit points.
+
+### Characters
+
+- **Scale by the head joint** (`--head`), not by the top of the mesh: helmets and crests differ.
+  Ordinary men 1.58 m, big ones 1.64 m.
+- **Look at the arm the script prints.** Shoulder to wrist at least about 0.50 m, forearm 45–52 %
+  of it. Generated rigs often have the elbow in the wrong place. It looks fine standing and breaks
+  every two-handed pose. Fix the model with `--arm` and `--forearm`, not the runtime code.
+- **No finger bones:** `finger_rig.py` finds the fingers in the mesh and adds them. Check both hands
+  in the sheet, open and bent. The thumb must start inside the palm near the wrist, or it looks cut off.
+- **Sleeves that are loose pieces under a cloak** stick out when the arm moves: `--tuck-sleeves`.
+- **Props or parts by others in the mesh:** `--drop NAME`.
+
+### Animation clips
+
+- Export the skeleton only: no mesh, no textures, only the body bones.
+- Turn the rest pose from A to T before the export. Unity's Humanoid measures every angle from it.
+- Take the full take. A clip cut down to its strike has no windup or recovery to blend with.
+- A clip that swings a weapon needs the weapon's path too: bake haft, fists, elbows and pelvis per
+  frame into a `.haft.json` next to the FBX (`BodySwingTrack` reads it), so that the visible weapon
+  is also what hits. `scripts/meshy-axe/` at the repo root is the worked example.
+
+## 3. Bring it into Unity
+
+Assets are made by editor code in `Assets/_Project/Scripts/Editor/`, not by hand.
+
+| What | Where |
+| --- | --- |
+| Character | files in `Models/Characters/Soldiers/<Name>/`, one line in `SoldiersBuilder.Roster` (**at the end**: the menu saves the index) |
+| Weapon, shield | files in `Models/Weapons/<Name>/`, its definition in the arena builder, then the weapon catalogue |
+| Clip | `SoldierAnimationBuilder`: a bone map for its rig, a state in the controller, `Loops` if it repeats |
+
+Things that go wrong:
+
+- **Arms that hang in the rest pose** (more than 35° below level) need a real T-pose skeleton in the
+  avatar; `SoldiersBuilder.TPose` makes it.
+- **Bones changed and the FBX was converted again:** the avatar in the `.meta` still has the old
+  skeleton. Reset `humanDescription.human` and `.skeleton`, import again, and check that
+  `avatar.isValid && avatar.isHuman` for every character.
+- **A new default for a serialized field** does not reach existing assets, and definitions are only
+  created when missing (`LoadOrCreate`). Change the asset as well.
+- **Rebuilding prefabs and scenes rewrites every file ID**, which buries the change in the diff. For
+  a small change write a temporary editor method, run it with `-executeMethod`, delete it and its
+  `.meta`, and commit only the lines that matter. Restore files that changed only by noise.
+- Files added from outside have no `.meta` until Unity has imported them. Run the editor once in
+  batch mode and commit each `.meta` with its asset.
+
+## 4. Check
+
+1. Tests: `python3 .ai/skills/fix-hand-animation/scripts/muted_unity.py test`. Tests go over the
+   whole roster, so a new character is covered once it is in the list.
+2. Measure: `… muted_unity.py capture …/photos/wrists.cs`.
+3. Look: `photos/hands.cs`, `photos/bodies.cs` and `photos/first_person.cs`. Zoom in on both hands.
+   Passing numbers do not mean that it looks right.
+4. Update `ATTRIBUTION.md` and the README, then follow `git-change-conventions`. Models and
+   textures go through Git LFS.
