@@ -16,6 +16,8 @@ namespace MedievalCombat.App
         public const string FieldTraining = "Training_Grassland";
         public const string Studio = "AnimationStudio";
         public const string TownExplore = "MedievalTown";
+        public const string DuelVikingTown = "Duel_VikingTown";
+        public const string ExploreVikingTown = "Explore_VikingTown";
 
         public static void Load(string scene)
         {

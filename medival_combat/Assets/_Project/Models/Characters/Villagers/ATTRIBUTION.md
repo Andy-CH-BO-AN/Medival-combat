@@ -13,4 +13,4 @@ Two characters by **Leonardo Carvalho** ([sketchfab.com/livrosparacriancas](http
 - `<Name>.fbx` holds the armature and the skinned body only. The Mixamo clip in the woman's file was left out; no animation from these files is in this repository.
 - The woman was given long wool sleeves and a long skirt for the winter, made for this project from her own arms and hem, and her hair was recoloured. The skin they cover was removed.
 - `_BaseColorB` is a second set of clothing colours for each.
-- Unity imports both as Humanoid; the builder is `Scripts/Editor/VikingTownBuilder.cs` (PR #59).
+- Unity imports both as Humanoid (`Scripts/Editor/VikingTownBuilder.cs`).

@@ -11,7 +11,7 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Title screen, one page at a time. First the modes: 1 vs 1 duel, the training ground, the
-    /// animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
+    /// two towns to walk about in, the animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
     /// page to pick the fighters on (you, and in a duel the opponent, the field and the difficulty), who
     /// stand between the panels as picked. Enter goes on, Esc goes back. The sound switch is in
     /// the top right corner, with the blood, motion blur and depth of field switches under it on
@@ -47,6 +47,7 @@ namespace MedievalCombat.App
             Duel,
             Training,
             Town,
+            VikingTown,
         }
 
         private readonly List<GameObject> _backdrop = new List<GameObject>();
@@ -220,6 +221,7 @@ namespace MedievalCombat.App
         {
             Page.Training => DuelSettings.TrainingScene,
             Page.Town => GameScenes.TownExplore,
+            Page.VikingTown => GameScenes.ExploreVikingTown,
             _ => DuelSettings.Scene,
         });
 
@@ -268,39 +270,44 @@ namespace MedievalCombat.App
 
         private void DrawModes()
         {
-            const float width = 560f, height = 700f;
+            const float width = 560f, height = 710f;
             float x = (MenuStyle.Width - width) * 0.5f;
             float y = (MenuStyle.Height - height) * 0.5f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, height + 40f));
             GUI.Label(new Rect(x, y, width, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, width, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
             y += 124f;
-            if (GUI.Button(new Rect(x, y, width, 72f), "1 vs 1  單挑", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y, width, 62f), "1 vs 1  單挑", MenuStyle.Button))
             {
                 Open(Page.Duel);
             }
 
-            if (GUI.Button(new Rect(x, y + 86f, width, 72f), "訓練場", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 74f, width, 62f), "訓練場", MenuStyle.Button))
             {
                 Open(Page.Training);
             }
 
-            if (GUI.Button(new Rect(x, y + 172f, width, 72f), "中古城鎮（自由探索）", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 148f, width, 62f), "中古城鎮（自由探索）", MenuStyle.Button))
             {
                 Open(Page.Town);
             }
 
-            if (GUI.Button(new Rect(x, y + 258f, width, 72f), "動畫檢視室", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 222f, width, 62f), "維京城鎮（自由探索）", MenuStyle.Button))
+            {
+                Open(Page.VikingTown);
+            }
+
+            if (GUI.Button(new Rect(x, y + 296f, width, 62f), "動畫檢視室", MenuStyle.Button))
             {
                 GameScenes.Load(GameScenes.Studio);
             }
 
-            if (GUI.Button(new Rect(x, y + 344f, width, 72f), "離開", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 370f, width, 62f), "離開", MenuStyle.Button))
             {
                 GameScenes.Quit();
             }
 
-            GUI.Label(new Rect(x - 20f, y + 436f, width + 40f, 110f),
+            GUI.Label(new Rect(x - 20f, y + 446f, width + 40f, 110f),
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下\n騎馬：W 加速、S 減速、A D 轉彎、Shift 全速、長按 E 上下馬", MenuStyle.Text);
         }
 
@@ -334,12 +341,13 @@ namespace MedievalCombat.App
             {
                 Page.Duel => "1 vs 1  單挑",
                 Page.Town => "中古城鎮",
+                Page.VikingTown => "維京城鎮",
                 _ => "訓練場",
             };
             string goLabel = Current switch
             {
                 Page.Duel => "開始決鬥",
-                Page.Town => _mine.Mount > 0 ? "步行進入城鎮" : "進入城鎮", // nobody rides in the town
+                Page.Town or Page.VikingTown => _mine.Mount > 0 ? "步行進入城鎮" : "進入城鎮", // nobody rides in the towns
                 _ => "進入訓練場",
             };
 

@@ -308,6 +308,14 @@ namespace MedievalCombat.Modes
             GUI.Label(new Rect(back.x, below, width, 22f), mount != null ? "對手和坐騎" : "對手", _bar);
         }
 
+        private static string Ground(string scene) => scene switch
+        {
+            GameScenes.FieldDuel => "草地",
+            GameScenes.DuelTown => "城鎮的廣場",
+            GameScenes.DuelVikingTown => "城鎮的雪地",
+            _ => "競技場",
+        };
+
         private void DrawResult()
         {
             MenuStyle.Shade(0.35f);
@@ -318,7 +326,7 @@ namespace MedievalCombat.Modes
             _big.normal.textColor = PlayerWon ? MenuStyle.Gold : new Color(0.85f, 0.25f, 0.2f);
             GUI.Label(new Rect(x, y, width, 90f), PlayerWon ? "勝利" : "敗北", _big);
             GUI.Label(new Rect(x, y + 90f, width, 30f),
-                PlayerWon ? "你擊敗了對手" : $"你倒在了{(gameObject.scene.name == GameScenes.FieldDuel ? "草地" : "競技場")}上", MenuStyle.Text);
+                PlayerWon ? "你擊敗了對手" : $"你倒在了{Ground(gameObject.scene.name)}上", MenuStyle.Text);
 
             if (GUI.Button(new Rect(x, y + 140f, width, 56f), "再戰", MenuStyle.Button))
             {

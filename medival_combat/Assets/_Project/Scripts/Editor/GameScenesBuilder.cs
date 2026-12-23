@@ -17,7 +17,7 @@ namespace MedievalCombat.EditorTools
 {
     /// <summary>
     /// Builds every scene of the game and their build order:
-    ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 中古城鎮, 動畫檢視室, 離開)
+    ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 中古城鎮, 維京城鎮, 動畫檢視室, 離開)
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 Duel_Grassland  the same duel on the open field, 400 × 400 m
     ///   3 M0_Arena        the training ground (from M0ArenaBuilder)
@@ -25,6 +25,8 @@ namespace MedievalCombat.EditorTools
     ///   5 Training_Grassland dummies on the open field, to train on horseback
     ///   6 Duel_MedievalTown  the same duel in the medieval town's market square
     ///   7 MedievalTown       the medieval town to walk about in
+    ///   8 Duel_VikingTown    the same duel in a ring in the market square of a town in the snow
+    ///   9 Explore_VikingTown the town in the snow to walk about in
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -38,6 +40,8 @@ namespace MedievalCombat.EditorTools
         public const string DuelTownScenePath = ScenesFolder + "/" + GameScenes.DuelTown + ".unity";
         public const string StudioScenePath = ScenesFolder + "/" + GameScenes.Studio + ".unity";
         public const string TownExploreScenePath = ScenesFolder + "/" + GameScenes.TownExplore + ".unity";
+        public const string VikingDuelScenePath = ScenesFolder + "/" + GameScenes.DuelVikingTown + ".unity";
+        public const string VikingExploreScenePath = ScenesFolder + "/" + GameScenes.ExploreVikingTown + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
         private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
         private const string MaterialsFolder = "Assets/_Project/Materials";
@@ -47,6 +51,10 @@ namespace MedievalCombat.EditorTools
         public static readonly Vector3 TownDuelPlayerSpawn = new Vector3(0f, 0f, -8.2f);
         public static readonly Vector3 TownDuelOpponentSpawn = new Vector3(0f, 0f, 8.2f);
         public static readonly Vector3 TownExplorePlayerSpawn = new Vector3(-16f, 0f, -26f);
+
+        public static readonly Vector3 VikingDuelPlayerSpawn = new Vector3(0f, 0f, -7f);
+        public static readonly Vector3 VikingDuelOpponentSpawn = new Vector3(0f, 0f, 7f);
+        public static readonly Vector3 VikingExploreSpawn = new Vector3(6f, 0f, -9f);
 
         [MenuItem("Medieval Combat/Build All Scenes")]
         public static void BuildAll()
@@ -60,6 +68,7 @@ namespace MedievalCombat.EditorTools
             BuildMainMenuScene();
             BuildStudioScene();
             BuildTownExploreScene();
+            BuildVikingTownScenes();
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
             Debug.Log("[GameScenesBuilder] Built every scene of the game");
@@ -106,7 +115,7 @@ namespace MedievalCombat.EditorTools
             foreach (string path in new[]
             {
                 MainMenuScenePath, DuelScenePath, FieldDuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath, FieldTrainingScenePath,
-                DuelTownScenePath, TownExploreScenePath,
+                DuelTownScenePath, TownExploreScenePath, VikingDuelScenePath, VikingExploreScenePath,
             })
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
@@ -293,6 +302,44 @@ namespace MedievalCombat.EditorTools
             camera.gameObject.AddComponent<CinemachineBrain>();
             RenderQuality.Apply(camera);
             return camera;
+        }
+
+        // ---------------------------------------------------------------- the Viking town
+
+        [MenuItem("Medieval Combat/Build Viking Town Scenes")]
+        public static void BuildVikingTownScenes()
+        {
+            VikingTownBuilder.Prepare();
+            BuildDuelScene(VikingDuelScenePath, VikingDuelPlayerSpawn, VikingDuelOpponentSpawn, () => BuildVikingTown(true));
+            BuildVikingExploreScene();
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The town in the snow with only the player in it, armed as picked in the menu.</summary>
+        private static void BuildVikingExploreScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Camera mainCamera = SetUpSunAndCamera();
+            GameObject app = BuildApp(openField: false);
+            BuildVikingTown(false);
+            var loadout = app.AddComponent<MenuLoadout>();
+            loadout.Weapons = WeaponsBuilder.LoadCatalog();
+            loadout.Soldiers = SoldiersBuilder.LoadRoster();
+            var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
+            player.transform.SetPositionAndRotation(VikingExploreSpawn, Quaternion.Euler(0f, -52f, 0f)); // towards the mead hall
+            BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
+            EditorSceneManager.SaveScene(scene, VikingExploreScenePath);
+        }
+
+        private static void BuildVikingTown(bool duel)
+        {
+            Camera.main.farClipPlane = 2000f; // the fjord's far walls
+            var marks = new SerializedObject(Object.FindAnyObjectByType<SandMarks>());
+            marks.FindProperty("footprintMaterial").objectReferenceValue = ColosseumBuilder.Cutout($"{MaterialsFolder}/M_Mark_FootprintSnow.mat",
+                $"{MarksTexturesFolder}/T_Footprint.png", new Color(0.55f, 0.63f, 0.76f), 0.05f, UnityEngine.Rendering.CullMode.Back);
+            marks.ApplyModifiedPropertiesWithoutUndo();
+            VikingTownBuilder.Build(new GameObject("VikingTown").transform, duel);
         }
 
         // ---------------------------------------------------------------- main menu

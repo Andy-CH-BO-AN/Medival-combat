@@ -87,7 +87,7 @@ namespace MedievalCombat.Tests
         {
 #if UNITY_EDITOR
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(8));
+            Assert.That(scenes.Length, Is.EqualTo(10));
             Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
             Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
@@ -193,8 +193,10 @@ namespace MedievalCombat.Tests
                 DuelSettings.Field = DuelField.MedievalTown;
                 Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.MedievalTown));
                 Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelTown));
+                DuelSettings.Field = DuelField.VikingTown;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelVikingTown));
                 DuelSettings.OpponentMount = 1;
-                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel), "nobody rides in the town");
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel), "nobody rides in the towns");
                 DuelSettings.OpponentMount = 0;
                 DuelSettings.Field = DuelField.Colosseum;
                 Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));

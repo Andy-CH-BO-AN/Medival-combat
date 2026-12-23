@@ -55,6 +55,13 @@ scripts/build-macos.sh --smoke
   - 七種天氣都能用，下雨時地面會變濕，下雪時會變白。
   - 建築、地形和植物在場景載入時由 `MedievalTown` 元件產生，平面配置寫在 `MedievalTownLayout.cs`。貼圖是 Poly Haven 的 CC0 素材，來源見 `Assets/_Project/Textures/MedievalTown/ATTRIBUTION.md`。
   - 兩位村民是 Leonardo Carvalho 的模型，授權 CC BY 4.0，來源和修改紀錄見 `Assets/_Project/Models/Characters/Villagers/ATTRIBUTION.md`；其他人用現有的 SagaBurst 角色。
+- **維京城鎮**：雪地裡的港邊小鎮，可以在單挑的選人畫面下方選成「場地」，也可以從主選單按「維京城鎮  自由探索」直接進去逛。這裡也一律步行。
+  - 單挑在市集廣場上打，周圍是木樁和繩子圍成的圓場，村民站在外圈看。
+  - 自由探索沒有對手，可以走遍鎮上的路、走進大會堂、走上四座碼頭，或到城門外的雪林邊。操作跟單挑一樣，Esc 暫停、回主選單。
+  - 鎮上有大會堂、近四十棟房屋、市集、鐵匠鋪、木柵和三座瞭望塔、長船和漁船、雪杉林和遠山。村民會顧攤、聊天、沿路走動，走到你面前會停下來。
+  - 七種天氣都能用，晚上火盆和爐火會亮；下雪時會堂裡不會飄雪。
+  - 建築和地形在場景載入時由 `VikingTown` 元件產生，平面配置都寫在 `TownLayout.cs`。貼圖是 Poly Haven 的 CC0 素材，來源見 `Assets/_Project/Textures/VikingTown/ATTRIBUTION.md`。
+  - 兩位村民是 Leonardo Carvalho 的模型，授權 CC BY 4.0，來源和修改紀錄見 `Assets/_Project/Models/Characters/Villagers/ATTRIBUTION.md`；其他人和守衛用現有的 SagaBurst 角色。
 - **訓練場**：木樁、陪練人偶和對決 NPC 都在這裡（`M0_Arena.unity`）。進場前先選你的角色、武器和盾牌，跟單挑共用同一份選擇。選了坐騎就改到草地上的騎馬訓練場，那裡有木樁和假人可以練衝鋒。
 - **動畫檢視室**（`AnimationStudio.unity`）：場上只有一個人。左邊面板選角色（17 種）、武器、盾牌和坐騎，右邊面板選動作；換角色或裝備時，動作和鏡頭都不變，方便比較：
   - 移動：待機、走、跑、後退、左移、右移（原地踏步，不會走遠）。

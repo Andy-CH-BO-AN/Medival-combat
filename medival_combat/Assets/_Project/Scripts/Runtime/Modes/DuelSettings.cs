@@ -11,11 +11,12 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>Where a duel is fought. The numbers are saved, so they never change (2 is kept for the Viking town).</summary>
+    /// <summary>Where a duel is fought. The numbers are saved, so they never change.</summary>
     public enum DuelField
     {
         Colosseum = 0,
         Grassland = 1,
+        VikingTown = 2,
         MedievalTown = 3,
     }
 
@@ -117,7 +118,7 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>The fields to pick from, in the menu's order.</summary>
-        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown };
+        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown, DuelField.VikingTown };
 
         /// <summary>Where the duel is fought.</summary>
         public static DuelField Field
@@ -135,6 +136,7 @@ namespace MedievalCombat.Modes
         {
             DuelField.Grassland => GameScenes.FieldDuel,
             DuelField.MedievalTown => GameScenes.DuelTown,
+            DuelField.VikingTown => GameScenes.DuelVikingTown,
             _ => GameScenes.Duel,
         };
 
@@ -145,6 +147,7 @@ namespace MedievalCombat.Modes
         {
             DuelField.Grassland => "草地",
             DuelField.MedievalTown => "中古城鎮",
+            DuelField.VikingTown => "維京城鎮",
             _ => "競技場",
         };
 
