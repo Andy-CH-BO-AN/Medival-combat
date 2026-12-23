@@ -25,6 +25,7 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
+            TestClock.Fast();
             _bloodWas = EffectSettings.Blood;
             EffectSettings.Blood = true;
             // Sand from x = -10 to 10, stone from 10 to 30; both tops at y = 0.
@@ -53,6 +54,7 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
+            TestClock.Restore();
             EffectSettings.Blood = _bloodWas;
             foreach (Object o in _spawned)
             {
@@ -118,7 +120,7 @@ namespace MedievalCombat.Tests
         public IEnumerator Walking_LeavesAlternatingFootprints_OnSandOnly()
         {
             MeleeCombatant walker = Fighter(new Vector3(0f, 0f, -6f));
-            yield return new WaitForSecondsRealtime(NoticeSeconds);
+            yield return new WaitForSeconds(NoticeSeconds);
 
             for (int i = 0; i < 15; i++)
             {

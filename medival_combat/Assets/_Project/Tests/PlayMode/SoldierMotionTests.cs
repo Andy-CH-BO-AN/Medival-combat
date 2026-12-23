@@ -41,6 +41,7 @@ namespace MedievalCombat.Tests
             _contacts.Clear();
             _hitters.Clear();
             _hitLog.Clear();
+            TestClock.Fast();
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
             floor.transform.position = new Vector3(-25f, -0.5f, 60f);
@@ -55,7 +56,7 @@ namespace MedievalCombat.Tests
         {
             MeleeCombatant.AnyContact -= OnContact;
             MeleeCombatant.AnyHitLanded -= OnHit;
-            Time.captureFramerate = 0;
+            TestClock.Restore();
             if (_holder != null)
             {
                 Object.Destroy(_holder);
@@ -150,7 +151,6 @@ namespace MedievalCombat.Tests
             var fighters = weapons.Select((w, i) => Spawn(0, w, false, i)).ToArray();
             yield return null;
             yield return null;
-            Time.captureFramerate = 60;
 
             for (int d = 0; d < 8; d++)
             {
@@ -206,7 +206,6 @@ namespace MedievalCombat.Tests
         {
             MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % Soldiers.Length, weapon, false, i)).ToArray();
             yield return new WaitForSeconds(0.6f); // settled into the guard
-            Time.captureFramerate = 60;
             var hips = fighters.Select(f => f.GetComponent<SoldierBody>().Bone(HumanBodyBones.Hips).position.y).ToArray();
             var lowest = (float[])hips.Clone();
             var struck = new bool[fighters.Length];
@@ -262,7 +261,6 @@ namespace MedievalCombat.Tests
             }
 
             yield return new WaitForSeconds(0.6f);
-            Time.captureFramerate = 60;
             for (int i = 0; i < fighters.Length; i++)
             {
                 Assert.That(fighters[i].TryStartAttack(ChopCuts[i]), Is.True, $"{ChopCuts[i]}");
@@ -293,7 +291,6 @@ namespace MedievalCombat.Tests
         {
             MeleeCombatant[] fighters = Soldiers.Select((_, look) => Spawn(look, weapon, false)).ToArray();
             yield return new WaitForSeconds(0.6f); // settled into the guard
-            Time.captureFramerate = 60;
             bool twoHanded = fighters[0].Weapon.IsTwoHanded;
             bool spear = twoHanded && !fighters[0].Weapon.RightHandOnSupportGrip;
             var tooFar = new List<string>();

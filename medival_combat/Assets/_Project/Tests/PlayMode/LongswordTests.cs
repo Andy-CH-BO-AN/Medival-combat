@@ -23,13 +23,11 @@ namespace MedievalCombat.Tests
         private WeaponDefinition _sword;
         private ShieldDefinition _shield;
         private WeaponDefinition _longsword;
-        private int _previousFrameRate;
 
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _sword = Load<WeaponDefinition>(SwordPath);
             _shield = Load<ShieldDefinition>(ShieldPath);
             _longsword = Load<WeaponDefinition>(LongswordPath);
@@ -56,7 +54,7 @@ namespace MedievalCombat.Tests
             _spawned.Clear();
             _contacts.Clear();
             _hits.Clear();
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         private void OnContact(CombatContact contact) => _contacts.Add(contact);

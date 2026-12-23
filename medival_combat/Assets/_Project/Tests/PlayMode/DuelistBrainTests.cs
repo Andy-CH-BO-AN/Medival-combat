@@ -27,13 +27,11 @@ namespace MedievalCombat.Tests
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private readonly List<HitInfo> _hits = new List<HitInfo>();
         private WeaponDefinition _sword;
-        private int _previousFrameRate;
 
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _sword = Load<WeaponDefinition>(SwordPath);
 
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -59,7 +57,7 @@ namespace MedievalCombat.Tests
             _contacts.Clear();
             _hits.Clear();
             Time.timeScale = 1f;
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         private void OnContact(CombatContact contact) => _contacts.Add(contact);

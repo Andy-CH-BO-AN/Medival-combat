@@ -80,38 +80,41 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator HisOwnMountIsNeverHit_WhicheverWayHeStrikes()
         {
-            for (int i = 1; i <= _world.Mounts.Count; i++)
+            // The first two mounts; the rest share the rule, and their shapes are checked by eye. All strike at once, each in a lane of his own.
+            var men = new List<(MeleeCombatant man, Mount mount, string what)>();
+            for (int i = 1; i <= Mathf.Min(2, _world.Mounts.Count); i++)
             {
                 foreach (string weapon in new[] { "W_ArmingSword", "W_GreatAxe", "W_Spear_TwoHand" })
                 {
-                    MeleeCombatant man = _world.Fighter(new Vector3(i * 8f, 0f, 0f), 0f, weapon, i);
-                    yield return new WaitForSeconds(0.2f);
-                    Mount mount = man.Ride;
-                    for (int d = 0; d < 8; d++)
-                    {
-                        man.GetComponent<Stamina>()?.Refill();
-                        Assert.That(man.TryStartAttack((SwingDirection)d), Is.True, $"{weapon} {d}");
-                        while (man.IsAttacking)
-                        {
-                            yield return null;
-                        }
-                    }
-
-                    man.TryStartThrust();
-                    while (man.IsAttacking)
-                    {
-                        yield return null;
-                    }
-
-                    Assert.That(mount.Health.Current, Is.EqualTo(mount.Health.Max), $"{_world.Mounts.Name(i)}, {weapon}");
-                    man.gameObject.SetActive(false);
-                    mount.gameObject.SetActive(false);
+                    MeleeCombatant man = _world.Fighter(new Vector3(men.Count * 8f, 0f, 0f), 0f, weapon, i);
+                    men.Add((man, man.Ride, $"{_world.Mounts.Name(i)}, {weapon}"));
                 }
+            }
 
-                if (i >= 2)
+            yield return new WaitForSeconds(0.2f);
+            for (int d = 0; d < 8; d++)
+            {
+                foreach ((MeleeCombatant man, _, string what) in men)
                 {
-                    break; // the rest share the rule; the shapes are checked by eye
+                    man.GetComponent<Stamina>()?.Refill();
+                    Assert.That(man.TryStartAttack((SwingDirection)d), Is.True, $"{what} {d}");
                 }
+
+                while (men.Exists(m => m.man.IsAttacking))
+                {
+                    yield return null;
+                }
+            }
+
+            men.ForEach(m => m.man.TryStartThrust());
+            while (men.Exists(m => m.man.IsAttacking))
+            {
+                yield return null;
+            }
+
+            foreach ((_, Mount mount, string what) in men)
+            {
+                Assert.That(mount.Health.Current, Is.EqualTo(mount.Health.Max), what);
             }
         }
 
@@ -173,7 +176,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator AtAFullCharge_NothingSlipsThrough([Values(30, 60)] int frameRate)
         {
-            Application.targetFrameRate = frameRate;
+            TestClock.Fast(frameRate);
             MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -60f), 0f, "W_Spear_OneHand", 1);
             MeleeCombatant target = _world.Fighter(new Vector3(1.25f, 0f, 0f), 180f, mount: 0);
             int hits = 0;

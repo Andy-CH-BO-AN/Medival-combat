@@ -24,6 +24,7 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
+            // On the wall clock, not TestClock.Fast: the voices these tests count play in real time.
             _previousFrameRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
             // Sand from x = -10 to 10, stone from 10 to 30; both tops at y = 0.

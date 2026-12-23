@@ -23,9 +23,13 @@ namespace MedievalCombat.Tests
         private GameObject _holder;
         private GameObject _floor;
 
+        [SetUp]
+        public void SetUp() => TestClock.Fast();
+
         [TearDown]
         public void TearDown()
         {
+            TestClock.Restore();
             if (_holder != null)
             {
                 Object.Destroy(_holder);
