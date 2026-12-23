@@ -19,12 +19,14 @@ namespace MedievalCombat.Mounts
         private const float JumpBuffer = 0.2f;
         /// <summary>How hard it pulls up in front of a wall, whatever the rider wants (m/s²).</summary>
         private const float RefusalBraking = 26f;
+        /// <summary>It stops this far short: touching someone would shove him along step by step (m).</summary>
+        private const float StandOff = 0.2f;
         /// <summary>How quickly a turn builds up (degrees per second, per second).</summary>
         private const float TurnGathering = 420f;
         /// <summary>Ground steeper than this ahead is a wall.</summary>
         private const float WallNormal = 0.55f;
 
-        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private static readonly RaycastHit[] Hits = new RaycastHit[64];
 
         private CharacterController _controller;
         private float _drive;
@@ -174,7 +176,7 @@ namespace MedievalCombat.Mounts
 
             float way = Mathf.Sign(Speed);
             float half = definition.Length * 0.5f;
-            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff;
             const float radius = 0.25f;
             Vector3 from = transform.position + Vector3.up * (definition.Height * 0.55f);
             int count = Physics.SphereCastNonAlloc(from, radius, transform.forward * way, Hits, half + look - radius,
@@ -187,7 +189,7 @@ namespace MedievalCombat.Mounts
                     continue;
                 }
 
-                float gap = Mathf.Max(0f, hit.distance + radius - half);
+                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
                 // Along a wall rather than at it: only what goes into it is held.
                 float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
                 float most = Mathf.Sqrt(2f * RefusalBraking * gap) / into;
@@ -195,7 +197,23 @@ namespace MedievalCombat.Mounts
             }
         }
 
-        private static bool IsWall(Collider c) => MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
+        /// <summary>Scenery, another mount, and people while it is too slow to run them down.</summary>
+        private bool IsWall(Collider c)
+        {
+            if (c.transform.IsChildOf(transform))
+            {
+                return false;
+            }
+
+            if (c.GetComponentInParent<MountMotor>() != null)
+            {
+                return true;
+            }
+
+            return c is CharacterController
+                ? Speed < definition.TrampleFrom
+                : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
+        }
 
         private void Fall(float dt)
         {
