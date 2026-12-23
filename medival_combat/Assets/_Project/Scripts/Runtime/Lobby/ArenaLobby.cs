@@ -50,8 +50,6 @@ namespace MedievalCombat.Lobby
         private const float GongSeconds = 0.55f;
         /// <summary>He is aiming at a man once he has looked at him this long (s), and still is this long after.</summary>
         private const float AimSeconds = 0.15f, AimKept = 0.2f;
-        /// <summary>After a man was called out, further blows of the same go call nobody (s).</summary>
-        private const float CalledSeconds = 1.2f;
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
         private const float TapSeconds = 0.38f;
 
@@ -79,7 +77,6 @@ namespace MedievalCombat.Lobby
         private Spot _aimed;
         private float _aimedSince;
         private float _aimedLast;
-        private float _calledAt = float.NegativeInfinity;
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -253,18 +250,24 @@ namespace MedievalCombat.Lobby
         private static Vector3 RoomFor(Vector3 at, Mount mount)
         {
             float radius = mount != null ? mount.GetComponent<MountMotor>().Definition.Length * 0.5f : 0.35f;
-            Vector3 low = Vector3.up * (radius + 0.2f), high = Vector3.up * Mathf.Max(radius + 0.2f, 1.6f); // clear of the sand
             Vector3 way = Vector3.ProjectOnPlane(-at, Vector3.up).normalized; // to the middle of the arena
             for (float step = 0f; step <= 8f; step += 0.5f)
             {
                 Vector3 place = at + way * step;
-                if (!Physics.CheckCapsule(place + low, place + high, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (IsFree(place, radius))
                 {
                     return place;
                 }
             }
 
             return StartPlace;
+        }
+
+        /// <summary>Nothing solid stands here, above the sand.</summary>
+        private static bool IsFree(Vector3 place, float radius)
+        {
+            Vector3 low = Vector3.up * (radius + 0.2f), high = Vector3.up * Mathf.Max(radius + 0.2f, 1.6f);
+            return !Physics.CheckCapsule(place + low, place + high, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>
@@ -308,22 +311,19 @@ namespace MedievalCombat.Lobby
 
         /// <summary>
         /// The weapon pointed at a man in the line calls him out: the one he was aiming at, since the
-        /// flick of the mouse that gives a cut its direction turns the view off him. The blows that
-        /// follow it in the same go call nobody else.
+        /// flick of the mouse that gives a cut its direction turns the view off him.
         /// </summary>
         private void OnStrike()
         {
-            if (Time.time < _calledAt + CalledSeconds)
+            if (_goTo != null)
             {
-                _calledAt = Time.time;
                 return;
             }
 
             bool aiming = _aimed != null && _aimed.isActiveAndEnabled && Time.time < _aimedLast + AimKept && _aimedLast >= _aimedSince + AimSeconds;
             Spot at = aiming ? _aimed : Focus;
-            if (at != null && at.StrikePicks)
+            if (at != null && at.StrikePicks && at.TheirVerb != null)
             {
-                _calledAt = Time.time;
                 at.UseTheirs();
             }
         }
@@ -331,14 +331,20 @@ namespace MedievalCombat.Lobby
         /// <summary>Remembers what he has looked at long enough to mean it.</summary>
         private void Aim()
         {
-            if (Focus == null || Focus == _aimed)
+            if (Focus == null)
             {
-                _aimedLast = Focus != null ? Time.time : _aimedLast;
+                return;
             }
-            else if (_aimed == null || Time.time >= _aimedLast + AimKept || _aimedLast < _aimedSince + AimSeconds)
+
+            bool forgotten = _aimed == null || Time.time >= _aimedLast + AimKept;
+            if (forgotten || (Focus != _aimed && _aimedLast < _aimedSince + AimSeconds))
             {
                 _aimed = Focus;
                 _aimedSince = _aimedLast = Time.time;
+            }
+            else if (Focus == _aimed)
+            {
+                _aimedLast = Time.time;
             }
         }
 
@@ -371,8 +377,9 @@ namespace MedievalCombat.Lobby
             Vector3 off = Vector3.ProjectOnPlane(_player.transform.position - Opponents.ChallengerPlace, Vector3.up);
             if (_player.Ride == null && off.magnitude < room)
             {
-                Vector3 way = off.sqrMagnitude > 0.01f ? off.normalized : Vector3.back;
-                _motor.Teleport(Opponents.ChallengerPlace + way * room, _motor.Yaw);
+                Vector3 place = Opponents.ChallengerPlace + off.normalized * room;
+                bool free = off.sqrMagnitude > 0.01f && IsFree(place, 0.35f);
+                _motor.Teleport(free ? place : Opponents.ChallengerPlace + Vector3.back * room, _motor.Yaw);
             }
         }
 
@@ -468,11 +475,12 @@ namespace MedievalCombat.Lobby
             Focus = Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 && hit.collider.GetComponentInParent<Spot>() is Spot on && hit.distance <= on.Reach
                     ? on
-                    : Nearest(eye);
+                    : Nearest(eye, hit.collider == null || hit.normal.y > 0.7f || IsHis(hit.transform) ? float.PositiveInfinity : hit.distance);
             Aim();
         }
 
-        private Spot Nearest(Transform eye)
+        /// <param name="solid">How far off something stands that the crosshair is on (not the ground): nothing far is meant past it.</param>
+        private Spot Nearest(Transform eye, float solid)
         {
             _spots.Clear();
             _targets.Clear();
@@ -490,7 +498,7 @@ namespace MedievalCombat.Lobby
                     return null;
                 }
 
-                if (!_spots[looked].NeedsSight || Sees(eye.position, _spots[looked]))
+                if (!_spots[looked].NeedsSight || (Sees(eye.position, _spots[looked]) && Vector3.Distance(eye.position, _spots[looked].Point) < solid + 1f))
                 {
                     return _spots[looked];
                 }
@@ -502,8 +510,11 @@ namespace MedievalCombat.Lobby
 
         private bool Sees(Vector3 eye, Spot spot) =>
             !Physics.Linecast(eye, spot.Point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            || hit.transform.IsChildOf(spot.transform) || hit.transform.IsChildOf(_player.transform)
-            || (_mount != null && hit.transform.IsChildOf(_mount.transform));
+            || hit.transform.IsChildOf(spot.transform) || IsHis(hit.transform);
+
+        /// <summary>A part of the player or his mount.</summary>
+        private bool IsHis(Transform part) =>
+            part.IsChildOf(_player.transform) || (_mount != null && part.IsChildOf(_mount.transform));
 
         // ------------------------------------------------------------------ ways out
 
@@ -543,7 +554,7 @@ namespace MedievalCombat.Lobby
         {
             _goTo = where;
             _goAt = Time.time + after;
-            Focus = null;
+            Focus = _aimed = null;
             _pause.Allowed = false;
         }
 
@@ -553,7 +564,7 @@ namespace MedievalCombat.Lobby
             _askInput.Reset();
             _ask = new MenuList().Add(MenuRow.Do("留下", StayHere)).Add(MenuRow.Do("離開", GameScenes.Quit));
             _pause.Allowed = false;
-            Focus = null;
+            Focus = _aimed = null;
             Hold(true);
         }
 

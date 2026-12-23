@@ -28,9 +28,7 @@ namespace MedievalCombat.Lobby
             {
                 int look = i < picks.Soldiers.Count ? i : FighterPick.Random;
                 var man = Stand<LineUpMan>(parent, look < 0 ? "Stranger" : picks.Soldiers.Name(look), new Vector3(LineX(i, picks.Soldiers.Count + 1), 0f, LineZ));
-                Figure(picks.Soldiers, look, man.transform, materials.Shadow, i);
-                Props.Solid(man.gameObject, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 1.8f, 0.4f), SurfaceKind.Straw);
-                man.Configure(picks, look);
+                man.Configure(picks, look, Figure(picks.Soldiers, look, man.transform, materials.Shadow, i));
             }
 
             var torches = Stand<Torches>(parent, "Torches", TorchesPlace);
@@ -38,7 +36,6 @@ namespace MedievalCombat.Lobby
 
             var challenger = Stand<Challenger>(parent, "Challenger", ChallengerPlace);
             GameObject stranger = Figure(picks.Soldiers, FighterPick.Random, challenger.transform, materials.Shadow, 0);
-            Props.Solid(stranger, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 1.8f, 0.4f), SurfaceKind.Straw);
             challenger.Configure(picks, fighterPrefab, stranger);
             return challenger;
         }
@@ -86,6 +83,7 @@ namespace MedievalCombat.Lobby
                 }
             }
 
+            Props.Solid(figure, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 1.8f, 0.4f), SurfaceKind.Straw);
             return figure;
         }
     }

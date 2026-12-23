@@ -6,15 +6,19 @@ namespace MedievalCombat.Lobby
     /// <summary>
     /// One of the men standing in a line at the far side: strike with him in the crosshair (or F) and
     /// he steps out to fight you, E puts you in his body. The black one is somebody else each time.
+    /// His place stays his while he is out: a second blow there finds nobody, not his neighbour.
     /// </summary>
     public sealed class LineUpMan : Spot
     {
         private Picks _picks;
         private int _look;
+        private GameObject _figure;
 
         /// <param name="look">His place in the roster, or <see cref="FighterPick.Random"/>.</param>
-        public void Configure(Picks picks, int look)
+        /// <param name="figure">His body, with what there is to bump into.</param>
+        public void Configure(Picks picks, int look, GameObject figure)
         {
+            _figure = figure;
             _picks = picks;
             _look = look;
             _picks.TheirsChanged += Show;
@@ -22,6 +26,8 @@ namespace MedievalCombat.Lobby
         }
 
         public int Look => _look;
+        /// <summary>He stands in the line, and has not stepped out.</summary>
+        public bool IsThere => _picks.Theirs.Look != _look;
         private bool IsMe => _look >= 0 && _picks.Mine.Look == _look;
 
         public override Vector3 Point => transform.position + Vector3.up * 1.3f;
@@ -31,9 +37,9 @@ namespace MedievalCombat.Lobby
         public override bool StrikePicks => true;
         public override bool NeedsSight => true;
         public override string Title => _look < 0 ? "隨機對手" : _picks.Soldiers.Name(_look);
-        public override string Trait => IsMe ? "你現在是他的樣子" : _look < 0 ? "每場來的人都不一樣" : null;
+        public override string Trait => !IsThere ? "他是你的對手" : IsMe ? "你現在是他的樣子" : _look < 0 ? "每場來的人都不一樣" : null;
         public override string MineVerb => _look < 0 || IsMe ? null : "變成他";
-        public override string TheirVerb => "選他當對手";
+        public override string TheirVerb => IsThere ? "選他當對手" : null;
 
         public override void UseMine()
         {
@@ -49,8 +55,7 @@ namespace MedievalCombat.Lobby
             _picks.SetTheirs(pick);
         }
 
-        /// <summary>The one you fight has left the line.</summary>
-        private void Show() => gameObject.SetActive(_picks.Theirs.Look != _look);
+        private void Show() => _figure.SetActive(IsThere);
 
         private void OnDestroy()
         {

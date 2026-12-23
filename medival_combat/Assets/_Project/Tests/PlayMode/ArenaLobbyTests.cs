@@ -317,15 +317,15 @@ namespace MedievalCombat.Tests
         {
             yield return Load();
             int count = _lobby.Picks.Soldiers.Count;
-            Assert.That(Count<LineUpMan>(m => true), Is.EqualTo(count), "all of them: the random one is picked");
+            Assert.That(Count<LineUpMan>(m => m.IsThere), Is.EqualTo(count), "all of them: the random one is picked");
             Assert.That(_lobby.Challenger.Fighter, Is.Null, "nobody knows who comes");
 
             _lobby.Picks.SetTheirs(new FighterPick { Look = 5, Weapon = 0, Shield = 2 });
             yield return null;
             yield return null;
-            Assert.That(Count<LineUpMan>(m => true), Is.EqualTo(count));
-            Assert.That(Count<LineUpMan>(m => m.Look == 5), Is.Zero, "he has left the line");
-            Assert.That(Count<LineUpMan>(m => m.Look < 0), Is.EqualTo(1), "and the black one is back in it");
+            Assert.That(Count<LineUpMan>(m => m.IsThere), Is.EqualTo(count));
+            Assert.That(Count<LineUpMan>(m => m.IsThere && m.Look == 5), Is.Zero, "he has left the line");
+            Assert.That(Count<LineUpMan>(m => m.IsThere && m.Look < 0), Is.EqualTo(1), "and the black one is back in it");
             MeleeCombatant fighter = _lobby.Challenger.Fighter;
             Assert.That(fighter.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(5));
             Assert.That(fighter.Weapon, Is.EqualTo(_lobby.Picks.Weapons.Get(0)));
@@ -346,14 +346,14 @@ namespace MedievalCombat.Tests
             var motor = _lobby.Player.GetComponent<FirstPersonMotor>();
             Vector3 to = man.Point - motor.CameraAnchor.position;
             motor.AddLook(new Vector2(Mathf.DeltaAngle(motor.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), 0f));
-            yield return null;
-            yield return null;
+            yield return new WaitForSeconds(0.5f); // he takes aim
             Assert.That(_lobby.Focus, Is.EqualTo(man));
             yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Right));
             Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
             Assert.That(_lobby.Challenger.Fighter, Is.Not.Null);
 
-            // The next blow of the same go: the crosshair is on his neighbour now, who stays where he is.
+            // The next blow at the same place finds nobody, and not his neighbour.
+            yield return new WaitForSeconds(1.5f);
             yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Left));
             Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
         }
