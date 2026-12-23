@@ -1243,7 +1243,24 @@ namespace MedievalCombat.Combat
             return Quaternion.LookRotation(dir, up);
         }
 
-        private Pose BlockPose() => new Pose(blockGripPosition, Quaternion.LookRotation(blockBladeDirection, Vector3.forward));
+        /// <summary>
+        /// The weapon held across in front of the face, edge to the enemy: its head to the left,
+        /// out from the right hand. With the right hand nearer the head (great axe, longsword) it
+        /// is the other way about, head to the right and the left hand at the butt on the left:
+        /// pointed left, each hand would be on the other's side and the arms would cross.
+        /// </summary>
+        private Pose BlockPose()
+        {
+            Vector3 grip = blockGripPosition;
+            Vector3 blade = blockBladeDirection;
+            if (weapon != null && weapon.IsTwoHanded && weapon.RightHandOnSupportGrip)
+            {
+                grip.x = -grip.x;
+                blade.x = -blade.x;
+            }
+
+            return new Pose(grip, Quaternion.LookRotation(blade, Vector3.forward));
+        }
 
         private Pose StunPose() => new Pose(stunGripPosition, Quaternion.LookRotation(stunBladeDirection, Vector3.forward));
 

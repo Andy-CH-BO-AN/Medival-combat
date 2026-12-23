@@ -313,6 +313,31 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator TwoHandedBlock_KeepsEachHandOnItsOwnSide_EdgeToTheEnemy()
+        {
+            string[] weapons = { "W_GreatAxe", "W_Longsword", "W_Spear_TwoHand" };
+            var fighters = weapons.Select((w, i) => Spawn(i, w, false, i)).ToArray();
+            yield return null;
+            yield return null;
+            foreach (MeleeCombatant f in fighters)
+            {
+                Assert.That(f.TryStartBlock(), Is.True, f.Weapon.name);
+            }
+
+            yield return new WaitForSeconds(0.6f); // settled into the block
+            foreach (MeleeCombatant f in fighters)
+            {
+                var body = f.GetComponent<SoldierBody>();
+                Assert.That(f.IsBlocking, Is.True, f.Weapon.name);
+                float right = f.transform.InverseTransformPoint(body.RightGripPoint).x;
+                float left = f.transform.InverseTransformPoint(body.LeftGripPoint).x;
+                Assert.That(right - left, Is.GreaterThan(0.1f), $"{f.Weapon.name}: arms crossed");
+                AssertOnGrips(f, body, $"{f.Weapon.name} block");
+                Assert.That(f.transform.InverseTransformDirection(f.WeaponRig.up).z, Is.GreaterThan(0.7f), $"{f.Weapon.name}: edge to the enemy");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Spear_RestsInTheHandAtTheWaist_PointForward()
         {
             MeleeCombatant f = Spawn(0, "W_Spear_OneHand", false);
