@@ -114,8 +114,6 @@ The Unity project lives in `medival_combat/`.
   - what changed
   - why it was needed
   - implementation or validation notes (tests run, editor version, caveats)
-- End every commit message with the co-author trailer Claude Code is told to
-  use, e.g. `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## GitHub CLI environment
 
@@ -145,9 +143,7 @@ gh pr create \
 - [ ] Manual check in the editor: <what the user should try>
 
 ## Notes
-<follow-ups, known gaps, assets that still need replacing>
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+<follow-ups, known gaps, assets that still need replacing>"
 ```
 
 - Do not use `--draft`. Every PR is created ready for review.
