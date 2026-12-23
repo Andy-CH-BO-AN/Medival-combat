@@ -92,6 +92,10 @@ fails half way, the old file stays and the test measures the old model.
   down twice. `MountFeedbackTests` counts the footfalls in a stride.
 - **Harness made for another pose** floats or sinks in when the back bends: `--stiff` ties a saddle to
   the back's bones, `--cling` lets straps follow the skin beside them.
+- **A saddle made for a wider back** stands off the spine: `--fit MESH,MESH` (`saddle_fit.py`) wraps
+  the harness onto this back in every level of detail, `--girth FORWARD,WIDTH` adds a girth. Then
+  move the rider's `foot` in the recipe to where the stirrups went. Look at it without a rider, from
+  the side, above and below; with one on top the gap is hidden.
 - **A fall made for another build** ends in the air or in the ground: `--fall`. Photograph the dead
   animal level with the ground; from above it looks fine.
 - **Inside-out meshes** look right in viewers that draw both sides; the script turns them and says so.

@@ -198,7 +198,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 28, 27, 26, 25 },
                     new[] { 22, 21, 20, 19 }),
                 Feet = new[] { "Bone_042", "Bone_036", "Bone_025", "Bone_019" },
-                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.6f, -0.62f, 0.12f), kneesOut: 1f),
+                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.36f, -0.6f, 0.18f), kneesOut: 0.8f),
             },
             new Recipe
             {
@@ -211,7 +211,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 22, 21, 20 },
                     new[] { 33, 32, 31 }),
                 Feet = new[] { "Bone_009", "Bone_014", "Bone_019", "Bone_030" },
-                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.4f, -0.74f, 0.22f), kneesOut: 0.6f),
+                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.41f, -0.64f, 0.18f), kneesOut: 0.6f),
             },
             new Recipe
             {

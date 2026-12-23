@@ -30,8 +30,8 @@ MonoBehaviour:
   trampleSlowdown: 0.7
   hipHeight: 0.1
   hipForward: 0
-  foot: {x: 0.6, y: -0.62, z: 0.12}
-  kneesOut: 1
+  foot: {x: 0.36, y: -0.6, z: 0.18}
+  kneesOut: 0.8
   viewBob: 0.25
   gaits:
   - at: 2.16
