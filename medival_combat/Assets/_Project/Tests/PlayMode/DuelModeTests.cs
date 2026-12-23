@@ -247,7 +247,7 @@ namespace MedievalCombat.Tests
                 Assert.That(blur.active && depth.active, Is.True);
                 Assert.That(blur.intensity.value, Is.EqualTo(assetBlur.intensity.value), "as strong as the asset says");
                 Assert.That(depth.mode.value, Is.EqualTo(DepthOfFieldMode.Gaussian), "blurs only what is far, never the hands");
-                Assert.That(depth.gaussianStart.value, Is.GreaterThan(18f), "duellists start 18 m apart");
+                Assert.That(depth.gaussianStart.value, Is.GreaterThan(25f), "farther than most arrows are shot");
 
                 EffectSettings.MotionBlur = false;
                 Assert.That((blur.active, depth.active), Is.EqualTo((false, true)));
