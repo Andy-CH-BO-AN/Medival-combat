@@ -239,6 +239,7 @@ namespace MedievalCombat.EditorTools
             lobby.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
             lobby.FindProperty("playerPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath);
             lobby.FindProperty("dummyPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DummyPrefabPath);
+            lobby.FindProperty("opponentPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
             lobby.FindProperty("view").objectReferenceValue = BuildFirstPersonCamera(null, mainCamera);
             SerializedProperty materials = lobby.FindProperty("materials");
             void Use(string part, string material) =>
@@ -249,6 +250,7 @@ namespace MedievalCombat.EditorTools
             Use(nameof(PropMaterials.Stone), "M_Stone");
             Use(nameof(PropMaterials.Cloth), "Colosseum/M_Col_RedCloth");
             Use(nameof(PropMaterials.Shadow), "Colosseum/M_Col_Opening");
+            Use(nameof(PropMaterials.Fire), "M_FX_Additive");
             lobby.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);

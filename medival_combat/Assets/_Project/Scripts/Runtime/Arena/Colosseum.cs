@@ -668,59 +668,12 @@ namespace MedievalCombat.Arena
 
         private void Fire(Vector3 position, float radius, bool light)
         {
-            var go = new GameObject("Fire") { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(_generated, false);
-            go.transform.localPosition = position;
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            var system = go.AddComponent<ParticleSystem>();
-            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ParticleSystem.MainModule main = system.main;
-            main.loop = true;
-            main.playOnAwake = true;
-            main.duration = 1f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.9f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(radius * 0.7f, radius * 1.4f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.12f, 0.9f), new Color(1f, 0.82f, 0.35f, 0.9f));
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 80;
-            main.gravityModifier = -0.15f;
-            ParticleSystem.EmissionModule emission = system.emission;
-            emission.rateOverTime = 40f;
-            ParticleSystem.ShapeModule shape = system.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 8f;
-            shape.radius = radius * 0.6f;
-            ParticleSystem.ColorOverLifetimeModule colour = system.colorOverLifetime;
-            colour.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(1f, 0.35f, 0.08f), 0.6f), new GradientColorKey(new Color(0.3f, 0.1f, 0.05f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.15f), new GradientAlphaKey(0f, 1f) });
-            colour.color = gradient;
-            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = fireMaterial;
-            if (Application.isPlaying)
-            {
-                system.Play();
-            }
-
+            Flames.Fire(_generated, position, radius, fireMaterial).gameObject.hideFlags = HideFlags.DontSave;
             if (light && braziersLit)
             {
-                var lightGo = new GameObject("FireLight") { hideFlags = HideFlags.DontSave };
-                lightGo.transform.SetParent(_generated, false);
-                lightGo.transform.localPosition = position + Vector3.up * 0.4f;
-                var pointLight = lightGo.AddComponent<Light>();
-                pointLight.type = LightType.Point;
-                pointLight.color = new Color(1f, 0.62f, 0.28f);
-                pointLight.range = 6f + radius * 4f;
-                pointLight.intensity = 2.2f;
-                pointLight.shadows = LightShadows.None;
-                lightGo.AddComponent<FireFlicker>();
-                _lights.Add(pointLight);
+                Light glow = Flames.Glow(_generated, position + Vector3.up * 0.4f, radius);
+                glow.gameObject.hideFlags = HideFlags.DontSave;
+                _lights.Add(glow);
             }
         }
 

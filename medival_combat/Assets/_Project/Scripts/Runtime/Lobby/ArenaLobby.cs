@@ -15,8 +15,9 @@ namespace MedievalCombat.Lobby
 {
     /// <summary>
     /// Where the game starts, instead of a menu: you stand in the arena in first person with the last
-    /// weapon in your hand. Look at a thing and E takes it, F gives it to your opponent; strike the
-    /// gong to fight; walk through a gate to the grassland, the training ground or out of the game.
+    /// weapon in your hand. Look at a thing and E takes it, F gives it to your opponent; strike with
+    /// a man of the line in the crosshair and he is your opponent; strike the gong to fight; walk
+    /// through a gate to the grassland, the training ground or out of the game.
     /// Whoever would rather not walk has Enter (the same fight again), Tab (the <see cref="QuickList"/>)
     /// and Esc (settings) from the first moment.
     ///
@@ -36,12 +37,15 @@ namespace MedievalCombat.Lobby
         [SerializeField] private CinemachineCamera view;
         [Tooltip("Something to try a weapon on.")]
         [SerializeField] private GameObject dummyPrefab;
+        [Tooltip("The opponent as he stands ready, before he has his wits.")]
+        [SerializeField] private GameObject opponentPrefab;
         [SerializeField] private PropMaterials materials;
 
         /// <summary>Where the duel puts the player too, so the arena stays put as the fight begins.</summary>
         public static readonly Vector3 StartPlace = new Vector3(0f, 0f, -9f);
-        private static readonly Vector3 GongPlace = new Vector3(1.18f, 0f, -6.35f);
-        private static readonly Vector3 DummyPlace = new Vector3(-1.3f, 0f, -4.2f);
+        private static readonly Vector3 GongPlace = new Vector3(1.41f, 0f, -6.46f);
+        private static readonly Vector3 DummyPlace = new Vector3(-4f, 0f, -9.2f);
+        private static readonly Vector3 SundialPlace = new Vector3(3.2f, 0f, -8.8f);
         /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
         private const float GongSeconds = 0.55f;
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
@@ -72,6 +76,8 @@ namespace MedievalCombat.Lobby
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
         public Gong Gong { get; private set; }
+        /// <summary>The opponent as picked, where he will stand.</summary>
+        public Challenger Challenger { get; private set; }
         public IReadOnlyList<Gate> Gates => _gates;
         public QuickList QuickList => _quick;
         /// <summary>What is being looked at, or null.</summary>
@@ -92,6 +98,8 @@ namespace MedievalCombat.Lobby
             BuildGong();
             BuildGates();
             Armoury.Build(transform, Picks, materials);
+            Challenger = Opponents.Build(transform, Picks, opponentPrefab, materials);
+            BuildSundial();
             if (dummyPrefab != null)
             {
                 Instantiate(dummyPrefab, DummyPlace, Quaternion.LookRotation(StartPlace - DummyPlace), transform);
@@ -125,6 +133,14 @@ namespace MedievalCombat.Lobby
                 ? $"對 {Picks.TheirName}，有人騎馬，到草地上打"
                 : $"對 {Picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}";
             Gong.Struck += OnGong;
+        }
+
+        private void BuildSundial()
+        {
+            var go = new GameObject("Sundial");
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(SundialPlace, Quaternion.identity); // its shadow points north, to +Z
+            go.AddComponent<Sundial>().Build(materials);
         }
 
         /// <summary>
@@ -171,6 +187,9 @@ namespace MedievalCombat.Lobby
             _motor = go.GetComponent<FirstPersonMotor>();
             _motor.AddLook(new Vector2(0f, -pitch));
             _player.WeaponChanged += OnWeaponChanged;
+            _player.SwingStarted += _ => OnStrike();
+            _player.ThrustStarted += OnStrike;
+            _player.ShotFired += _ => OnStrike();
             Changing(() => weapons.Arm(_player, Picks.Mine.Weapon, Picks.Mine.Shield));
 
             _riddenMount = Picks.Mine.Mount;
@@ -276,6 +295,15 @@ namespace MedievalCombat.Lobby
             FighterPick pick = Picks.Mine;
             pick.TakeWeapon(weapons, index);
             Picks.SetMine(pick);
+        }
+
+        /// <summary>The weapon pointed at a man in the line calls him out.</summary>
+        private void OnStrike()
+        {
+            if (Focus != null && Focus.StrikePicks && Focus.TheirVerb != null)
+            {
+                Focus.UseTheirs();
+            }
         }
 
         /// <summary>Brings the hands to what is picked: the shield while they are free, then the weapon.</summary>

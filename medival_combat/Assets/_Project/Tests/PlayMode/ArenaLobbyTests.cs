@@ -4,6 +4,7 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using NUnit.Framework;
@@ -297,6 +298,90 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(1.5f);
             Assert.That(_lobby.Player.Ride, Is.Null);
             Assert.That(stall.IsThere, Is.True);
+        }
+
+        // ------------------------------------------------------------------ whom to fight
+
+        [UnityTest]
+        public IEnumerator EveryoneStandsInTheLine_ButTheOnePicked_WhoStandsArmedInFrontOfIt()
+        {
+            yield return Load();
+            int count = _lobby.Picks.Soldiers.Count;
+            Assert.That(Count<LineUpMan>(m => true), Is.EqualTo(count), "all of them: the random one is picked");
+            Assert.That(_lobby.Challenger.Fighter, Is.Null, "nobody knows who comes");
+
+            _lobby.Picks.SetTheirs(new FighterPick { Look = 5, Weapon = 0, Shield = 2 });
+            yield return null;
+            yield return null;
+            Assert.That(Count<LineUpMan>(m => true), Is.EqualTo(count));
+            Assert.That(Count<LineUpMan>(m => m.Look == 5), Is.Zero, "he has left the line");
+            Assert.That(Count<LineUpMan>(m => m.Look < 0), Is.EqualTo(1), "and the black one is back in it");
+            MeleeCombatant fighter = _lobby.Challenger.Fighter;
+            Assert.That(fighter.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(5));
+            Assert.That(fighter.Weapon, Is.EqualTo(_lobby.Picks.Weapons.Get(0)));
+            Assert.That(fighter.ShieldActive, Is.True);
+            Assert.That(fighter.GetComponent<DuelistBrain>().enabled, Is.False);
+            Assert.That((fighter.transform.position - Opponents.ChallengerPlace).magnitude, Is.LessThan(0.3f));
+            foreach (HitZone zone in fighter.GetComponentsInChildren<HitZone>())
+            {
+                Assert.That(zone.GetComponent<Collider>().enabled, Is.False, "nothing can hurt him here");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StrikingWithAManInTheCrosshair_CallsHimOut()
+        {
+            yield return Load();
+            LineUpMan man = Find<LineUpMan>(m => m.Look == 3);
+            var motor = _lobby.Player.GetComponent<FirstPersonMotor>();
+            Vector3 to = man.Point - motor.CameraAnchor.position;
+            motor.AddLook(new Vector2(Mathf.DeltaAngle(motor.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), 0f));
+            yield return null;
+            yield return null;
+            Assert.That(_lobby.Focus, Is.EqualTo(man));
+            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.R));
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
+            Assert.That(_lobby.Challenger.Fighter, Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator AsManyTorchesBurn_AsHeIsGood()
+        {
+            DuelSettings.Difficulty = DuelDifficulty.Easy;
+            yield return Load();
+            var torches = Find<Torches>(t => true);
+            Assert.That(torches.Burning, Is.EqualTo(1));
+            torches.UseMine();
+            torches.UseMine();
+            yield return null;
+            Assert.That((torches.Burning, DuelSettings.Difficulty), Is.EqualTo((3, DuelDifficulty.Hard)));
+            torches.UseMine();
+            yield return null;
+            Assert.That((torches.Burning, DuelSettings.Difficulty), Is.EqualTo((1, DuelDifficulty.Easy)));
+        }
+
+        [UnityTest]
+        public IEnumerator TheSundial_TurnsThroughAllWeather_AndChance()
+        {
+            WeatherKind was = WeatherSettings.Selected;
+            bool wasRandom = WeatherSettings.Random;
+            try
+            {
+                WeatherSettings.Selected = WeatherKind.Clear;
+                yield return Load();
+                var dial = Find<Sundial>(d => true);
+                dial.UseTheirs();
+                Assert.That(WeatherSettings.Random, Is.True, "back from the first one: chance");
+                dial.UseMine();
+                Assert.That((WeatherSettings.Random, WeatherSettings.Selected), Is.EqualTo((false, WeatherKind.Clear)));
+                dial.UseMine();
+                Assert.That(WeatherSettings.Selected, Is.EqualTo(WeatherSettings.All[1]));
+            }
+            finally
+            {
+                WeatherSettings.Selected = was;
+                WeatherSettings.Random = wasRandom;
+            }
         }
 
         [Test]

@@ -16,6 +16,8 @@ namespace MedievalCombat.Lobby
         public Material Cloth;
         /// <summary>Black: a man nobody knows.</summary>
         public Material Shadow;
+        /// <summary>Additive, for flames.</summary>
+        public Material Fire;
     }
 
     /// <summary>Builds simple things from boxes and cylinders as the scene loads, like the arena itself.</summary>
