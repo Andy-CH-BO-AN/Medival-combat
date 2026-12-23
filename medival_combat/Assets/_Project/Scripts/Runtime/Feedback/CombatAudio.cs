@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -64,6 +65,8 @@ namespace MedievalCombat.Feedback
         private readonly Dictionary<MeleeCombatant, Fighter> _fighters = new Dictionary<MeleeCombatant, Fighter>();
         private readonly List<MeleeCombatant> _gone = new List<MeleeCombatant>();
         private AudioSource _crowd;
+        private AudioSource _weatherLoop;
+        private SoundId? _weatherSound;
         private DuelMatch _match;
         private float _nextRefresh;
 
@@ -99,6 +102,7 @@ namespace MedievalCombat.Feedback
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
             GamePause.Changed += OnPauseChanged;
+            WeatherController.AnyWeatherApplied += OnWeatherApplied;
             _nextRefresh = 0f;
         }
 
@@ -107,6 +111,7 @@ namespace MedievalCombat.Feedback
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
             GamePause.Changed -= OnPauseChanged;
+            WeatherController.AnyWeatherApplied -= OnWeatherApplied;
             AudioListener.pause = false;
             foreach (KeyValuePair<MeleeCombatant, Fighter> pair in _fighters)
             {
@@ -124,6 +129,13 @@ namespace MedievalCombat.Feedback
             {
                 _crowd.Stop();
             }
+
+            if (_weatherLoop != null)
+            {
+                _weatherLoop.Stop();
+            }
+
+            _weatherSound = null;
         }
 
         private void Update()
@@ -265,6 +277,9 @@ namespace MedievalCombat.Feedback
                     return Kind.Result;
                 case SoundId.CrowdCheer:
                 case SoundId.CrowdLoop:
+                case SoundId.WeatherRain:
+                case SoundId.WeatherSnow:
+                case SoundId.WeatherNight:
                     return Kind.Cheer;
                 default:
                     return Kind.Impact;
@@ -314,6 +329,59 @@ namespace MedievalCombat.Feedback
             {
                 StartCrowd();
             }
+
+            WeatherController weather = WeatherController.Active;
+            if (weather != null && !GamePause.IsPaused)
+            {
+                SyncWeatherLoop(weather.CurrentPreset.AmbientSound);
+            }
+        }
+
+        private void OnWeatherApplied(WeatherKind weather)
+        {
+            SyncWeatherLoop(WeatherPreset.For(weather).AmbientSound);
+        }
+
+        private void SyncWeatherLoop(SoundId? desired)
+        {
+            if (desired == _weatherSound && (_weatherLoop == null || desired == null || _weatherLoop.isPlaying))
+            {
+                return;
+            }
+
+            _weatherSound = desired;
+            if (!desired.HasValue)
+            {
+                if (_weatherLoop != null)
+                {
+                    _weatherLoop.Stop();
+                }
+
+                return;
+            }
+
+            if (library == null || !library.TryPick(desired.Value, out AudioClip clip, out float volume, out _))
+            {
+                if (_weatherLoop != null)
+                {
+                    _weatherLoop.Stop();
+                }
+
+                return;
+            }
+
+            if (_weatherLoop == null)
+            {
+                _weatherLoop = gameObject.AddComponent<AudioSource>();
+                _weatherLoop.playOnAwake = false;
+                _weatherLoop.loop = true;
+                _weatherLoop.spatialBlend = 0f;
+            }
+
+            _weatherLoop.clip = clip;
+            _weatherLoop.volume = volume;
+            _weatherLoop.Play();
+            Played?.Invoke(desired.Value, transform.position);
         }
 
         private Fighter Hook(MeleeCombatant combatant)
