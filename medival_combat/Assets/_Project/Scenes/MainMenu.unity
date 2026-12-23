@@ -169,6 +169,12 @@ MonoBehaviour:
   orbitDegreesPerSecond: 3
   weapons: {fileID: 11400000, guid: c306e85fa21494aad92a3440c22abc79, type: 2}
   soldiers: {fileID: 11400000, guid: 65c9014f13f9540e88fad4a082edc9d4, type: 2}
+  fighterPrefab: {fileID: 4316063676258188653, guid: 8b8e486b773a546c2ab4aeddcfa32b07, type: 3}
+  pickCameraPosition: {x: 0, y: 1.25, z: -5.6}
+  pickCameraPitch: 3
+  pickCameraFieldOfView: 34
+  pickSpacing: 0.72
+  pickTurn: 25
 --- !u!114 &261961533
 MonoBehaviour:
   m_ObjectHideFlags: 0

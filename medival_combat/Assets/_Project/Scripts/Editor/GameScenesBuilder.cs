@@ -18,7 +18,7 @@ namespace MedievalCombat.EditorTools
     ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 離開)
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 M0_Arena        the training ground (from M0ArenaBuilder)
-    ///   3 AnimationStudio every soldier with every weapon, playing the move picked
+    ///   3 AnimationStudio one fighter with any body and gear, playing the move picked
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -134,6 +134,7 @@ namespace MedievalCombat.EditorTools
             serialized.FindProperty("orbit").objectReferenceValue = rig;
             serialized.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             serialized.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
+            serialized.FindProperty("fighterPrefab").objectReferenceValue = duelistPrefab;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
@@ -149,7 +150,7 @@ namespace MedievalCombat.EditorTools
             mainCamera.fieldOfView = 45f;
             StudioCamera studioCamera = mainCamera.gameObject.AddComponent<StudioCamera>();
 
-            // A plain floor, large enough to stand every row on, with a few marks for scale.
+            // A plain floor.
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
             floor.name = "Floor";
             floor.transform.localScale = new Vector3(10f, 1f, 10f);
