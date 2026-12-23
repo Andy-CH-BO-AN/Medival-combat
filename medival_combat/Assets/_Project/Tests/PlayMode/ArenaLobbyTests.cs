@@ -190,6 +190,7 @@ namespace MedievalCombat.Tests
                 if (Vector3.Distance(eye, spot.Point) < spot.Reach)
                 {
                     int looked = Gaze.Pick(eye, (spot.Point - eye).normalized, targets, -1);
+                    Assert.That(looked, Is.Not.Negative, spot.Title);
                     Assert.That(spots[looked].Title, Is.EqualTo(spot.Title));
                 }
             }
