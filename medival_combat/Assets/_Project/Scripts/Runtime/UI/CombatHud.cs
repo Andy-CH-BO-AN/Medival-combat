@@ -309,7 +309,7 @@ namespace MedievalCombat.UI
 
             if (hint != null)
             {
-                GUI.Label(new Rect(x, y - 48f, 420f, 26f), hint, _leftStyle ??= new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleLeft });
+                GUI.Label(new Rect(x, y - (mount != null ? 74f : 56f), 420f, 24f), hint, _leftStyle ??= new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleLeft });
             }
         }
 
@@ -348,7 +348,7 @@ namespace MedievalCombat.UI
 
                 if (_combatant.ShieldActive)
                 {
-                    text = $"{text}   ＋{_combatant.Shield.DisplayName}   R：盾擊";
+                    text = $"{text}   ＋{_combatant.Shield.DisplayName}{(_combatant.Ride == null ? "   R：盾擊" : "")}";
                 }
 
                 if (_combatant.HasBow)
@@ -356,7 +356,11 @@ namespace MedievalCombat.UI
                     text += _combatant.IsDrawing ? "   放開：射箭   右鍵：放下弓" : "   按住左鍵或 Q：拉弓";
                 }
 
-                text += "   V：踢";
+                if (_combatant.Ride == null)
+                {
+                    text += "   V：踢";
+                }
+
                 if (_input.Loadout.Length > 1)
                 {
                     text += "   滾輪：換武器";
@@ -364,7 +368,7 @@ namespace MedievalCombat.UI
 
                 TextAnchor previous = _labelStyle.alignment;
                 _labelStyle.alignment = TextAnchor.MiddleLeft;
-                GUI.Label(new Rect(x, y - 30f, 720f, 24f), text, _labelStyle);
+                GUI.Label(new Rect(x, y - (_combatant.Ride != null ? 48f : 30f), 720f, 24f), text, _labelStyle);
                 _labelStyle.alignment = previous;
             }
         }

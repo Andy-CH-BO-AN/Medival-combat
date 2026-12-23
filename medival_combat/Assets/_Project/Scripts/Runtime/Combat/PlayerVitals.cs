@@ -46,6 +46,7 @@ namespace MedievalCombat.Combat
         private float _downTarget;
         private float _downRate = 1f;
         private Vector3 _downEyePosition;
+        private Vector3 _eyeFromHead;    // when he began to fall, world axes
         private Vector3 _tiltAxis = Vector3.right;
         private float _tiltDegrees;
 
@@ -159,6 +160,7 @@ namespace MedievalCombat.Combat
             // Rotating about up × push tips the top of the view towards the push.
             _tiltAxis = Vector3.Cross(Vector3.up, local);
             _tiltDegrees = tilt;
+            _eyeFromHead = _body != null ? transform.TransformPoint(_aliveEyePosition) - _body.HeadCenter : Vector3.zero;
             _downEyePosition = new Vector3(_aliveEyePosition.x, eyeHeight, _aliveEyePosition.z) + local * fallTravel;
             _down = 0f;
             _downTarget = 1f;
@@ -185,7 +187,11 @@ namespace MedievalCombat.Combat
             float s = SwingMath.SmoothStep01(_down);
             Transform anchor = _motor.CameraAnchor;
             Vector3 downEye = _body != null ? _body.HeadCenter : transform.TransformPoint(_downEyePosition);
-            anchor.position = Vector3.Lerp(transform.TransformPoint(_aliveEyePosition), downEye, s);
+            // Falling he goes with his head from the first moment: thrown from a galloping mount it
+            // would otherwise fly off ahead of his eyes, and he would see his own back.
+            anchor.position = _body != null && _downTarget > 0f
+                ? downEye + _eyeFromHead * (1f - s)
+                : Vector3.Lerp(transform.TransformPoint(_aliveEyePosition), downEye, s);
             anchor.localRotation = Quaternion.AngleAxis(_tiltDegrees * s, _tiltAxis) * Quaternion.Euler(_motor.Pitch, 0f, 0f);
         }
 

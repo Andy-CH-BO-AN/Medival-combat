@@ -25,6 +25,9 @@ namespace MedievalCombat.Combat
         private static readonly HumanBodyBones[] SpineBones = { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
 
         private Vector3 _spineAtRest; // local
+        private Vector3 _quietHips;   // where his hips would be if they rode as smoothly as his eyes
+        private Quaternion _saddleTip = Quaternion.identity;
+        private float _seated;
 
         private void MeasureSpine()
         {
@@ -35,7 +38,9 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// In the saddle he cannot step back from under his eyes as he does on foot: only his
         /// upper body draws back as he looks down, or he would look into his own collar. His
-        /// hips and legs stay where they sit, and the hit zones too.
+        /// hips and legs stay where they sit, and the hit zones too. His eyes ride out most of
+        /// the gait's rise and fall, and his waist does the same: a chest that rose with every
+        /// stride would come up in front of them.
         /// </summary>
         private void DrawBackFromTheEyes()
         {
@@ -44,7 +49,8 @@ namespace MedievalCombat.Combat
             if (spine != null && view != null)
             {
                 spine.localPosition = _spineAtRest; // no clip moves it back for us
-                spine.position -= StepBack(view);
+                Vector3 up = Quaternion.Inverse(_saddleTip) * (spine.position - _hips.position);
+                spine.position = Vector3.Lerp(spine.position, _quietHips + up, _seated) - StepBack(view);
             }
         }
 
@@ -61,13 +67,14 @@ namespace MedievalCombat.Combat
         /// Sits him down. Called after the animator and before the fighter poses his weapon.
         /// </summary>
         /// <param name="saddle">The saddle point, the mount's nose along +Z.</param>
+        /// <param name="quiet">The same point as his eyes ride on it, without most of the gait's rise and fall.</param>
         /// <param name="hips">His hip joints from there.</param>
         /// <param name="foot">His right ankle from there (the left mirrors it).</param>
         /// <param name="kneesOut">0: knees straight ahead, 1: straight out to the side.</param>
         /// <param name="twist">Where he looks from the mount's nose, degrees.</param>
         /// <param name="turned">How far his shoulders turn on from there, to strike beside the mount's neck.</param>
         /// <param name="seated">How far he sits rather than stands, 0..1.</param>
-        public void Sit(Pose saddle, Vector3 hips, Vector3 foot, float kneesOut, float twist, float turned, float seated)
+        public void Sit(Pose saddle, Vector3 quiet, Vector3 hips, Vector3 foot, float kneesOut, float twist, float turned, float seated)
         {
             if (!_bound || !_animated || _mannequin.IsLimp || _mannequin.IsGettingUp)
             {
@@ -84,6 +91,9 @@ namespace MedievalCombat.Combat
             Quaternion toNose = Quaternion.AngleAxis(hipsTurn * seated, Vector3.up);
             Quaternion tip = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, saddle.rotation * Vector3.up), HipsFollowSaddle * seated);
             Quaternion turn = tip * toNose;
+            _saddleTip = tip;
+            _quietHips = quiet + Quaternion.Inverse(tip) * (saddle.rotation * hips);
+            _seated = seated;
             Quaternion shoulders = Quaternion.AngleAxis(turned * seated * (firstPerson ? OwnShoulderTurn : 1f), Vector3.up);
             Transform head = Bone(HumanBodyBones.Head);
             Quaternion headWas = head != null ? head.rotation : Quaternion.identity;

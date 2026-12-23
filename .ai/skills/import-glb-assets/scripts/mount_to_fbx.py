@@ -13,6 +13,8 @@ The GLB must keep its animations and have PNG textures: glb_to_png_textures.py -
 - Every level of detail becomes one mesh NAME_LOD0, NAME_LOD1, ...; mesh names match by whole name.
 - Every clip becomes a take of the same name, 30 frames a second. Clips not in --clips are left out.
 - --gaits puts clips of another four-legged animal on this skeleton, in place of its own of that name.
+- --fall CLIP makes that fall end on the ground: lowest point at 0 in every frame and, with --gaits,
+  rolled fully onto its side with legs, neck and tail let down.
 - --parts names the materials in the order printed; each gets NAME_<part>_BaseColor.png (alpha kept),
   _MetallicSmoothness.png and _Normal.png when the source has them. A part without a texture whose
   mesh has vertex colours gets a palette texture made from them.
@@ -41,6 +43,7 @@ p.add_argument('--stiff', action='append', default=[], help='PART=BONE,BONE: thi
 p.add_argument('--gaits', default='', help='DONOR.glb:idle=THEIR_CLIP,walk=...: clips taken from another animal (four_leg_gaits.py)')
 p.add_argument('--supple', type=float, default=0.5, help='share of the donor\'s bending back to keep with --gaits')
 p.add_argument('--cling', default='', help='MESH,MESH: harness that follows the skin beside it away from the seat, so straps neither float nor sink in')
+p.add_argument('--fall', default='', help='the clip it dies in: brought down onto the ground, whatever its height in the source')
 p.add_argument('--texture', type=int, default=2048)
 p.add_argument('--sheet')
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -301,6 +304,81 @@ for o in list(bpy.data.objects):
     if o not in joined and o is not arm:
         bpy.data.objects.remove(o, do_unlink=True)
 
+
+
+def fall(action, length):
+    """A clip made for another build lies in the air or in the ground on this one, stiff as a toy."""
+    play(arm, action)
+    skin = joined[-1]
+    names = {g.index: g.name for g in skin.vertex_groups}
+    top = [names[max(v.groups, key=lambda g: g.weight).group] for v in skin.data.vertices]
+    root = arm.pose.bones[parents_first[0]]
+    down = Vector((0, 0, -1))
+
+    def shape():
+        bpy.context.view_layer.update()
+        seen = skin.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        at = np.empty(len(seen.data.vertices) * 3, np.float32)
+        seen.data.vertices.foreach_get('co', at)
+        return at.reshape(-1, 3)
+
+    def turn(bone, by, pivot):
+        bone.matrix = Matrix.Translation(pivot) @ by.to_4x4() @ Matrix.Translation(-pivot) @ bone.matrix
+        bpy.context.view_layer.update()
+
+    def roll():
+        up = (root.matrix @ new_rest[root.name].inverted()).to_3x3() @ Vector((0, 0, 1))
+        return math.atan2(up.x, up.z)
+
+    limbs = []
+    if gaits:
+        starts = [(c[0], 'leg') for c, _ in gaits.legs.values()]
+        starts += [(min(chain, key=lambda n: len(arm.data.bones[n].parent_recursive)), kind) for chain, kind in ((gaits.neck, 'neck'), (gaits.tail, 'tail')) if chain]
+        for start, kind in starts:
+            below = {start} | {b.name for b in arm.data.bones[start].children_recursive}
+            own = np.array([n in below for n in top])
+            off = np.linalg.norm(np.array([v.co for v in skin.data.vertices]) - np.array(new_rest[start].translation), axis=1)
+            limbs.append((arm.pose.bones[start], kind, own, own & (off > .75 * off[own].max())))
+    scene.frame_set(length)
+    end = roll()
+    for f in range(length + 1):
+        scene.frame_set(f)
+        moved = {root}
+        if gaits:
+            now = roll()
+            turn(root, Matrix.Rotation(now * (math.radians(88) / abs(end) - 1), 3, 'Y'), root.matrix.translation.copy())
+            t = min(1, max(0, (abs(now / end) - .55) / .45))
+            t = t * t * (3 - 2 * t)
+            at = shape()
+            ground = at[~np.any([own for _, _, own, _ in limbs], axis=0)][:, 2].min()
+            legs = sorted((b for b, kind, _, _ in limbs if kind == 'leg'), key=lambda b: b.matrix.translation.z)
+            for bone, kind, _, end_of_it in limbs:
+                pivot = bone.matrix.translation.copy()
+                tip = Vector(at[end_of_it][at[end_of_it][:, 2].argmin()].tolist())
+                upper = kind == 'leg' and bone in legs[2:]
+                flat = Vector((tip.x - pivot.x, tip.y - pivot.y, 0))
+                if t == 0 or flat.length < .05:
+                    continue
+                drop = math.atan2(tip.z - ground - (.12 if upper else .01), flat.length)
+                angle = min(math.radians(38 if kind == 'leg' else 24), max(0, drop)) * t
+                turn(bone, Matrix.Rotation(angle, 3, flat.cross(down).normalized()), pivot)
+                if kind == 'leg' and not upper:  # so the pairs don't lie one exactly on the other
+                    turn(bone, Matrix.Rotation(math.radians(11) * t * (1 if pivot.y > root.matrix.translation.y else -1) * (1 if end > 0 else -1), 3, 'Z'), pivot)
+                moved.add(bone)
+        low = float(shape()[:, 2].min())
+        root.matrix = Matrix.Translation((0, 0, -low)) @ root.matrix
+        for bone in moved:
+            bone.keyframe_insert('location', frame=f)
+            bone.keyframe_insert('rotation_quaternion', frame=f)
+        if f in (0, length // 2, length):
+            print(f'MOUNT fall, frame {f}: moved {-low:+.2f} m to meet the ground')
+
+
+if a.fall:
+    arm.data.pose_position = 'POSE'
+    fall(*new_actions[a.fall])
+    arm.data.pose_position = 'REST'
+    bpy.context.view_layer.update()
 points = np.array([v.co for v in joined[0].data.vertices])
 low, high = points.min(0), points.max(0)
 

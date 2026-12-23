@@ -36,9 +36,13 @@ MonoBehaviour:
   gaits:
   - at: 1.3
     madeFor: 1.3
-  - at: 3.2659998
+  - at: 2.2749999
+    madeFor: 1.3
+  - at: 2.84
     madeFor: 2.84
-  - at: 6.632
+  - at: 3.9759998
+    madeFor: 2.84
+  - at: 4.5595
     madeFor: 8.29
   paws: 1
-  footfalls: 4
+  hisses: 1

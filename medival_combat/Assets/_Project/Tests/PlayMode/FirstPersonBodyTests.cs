@@ -116,6 +116,63 @@ namespace MedievalCombat.Tests
             Assert.That(hips, Is.EqualTo(hipsLookingAhead).Within(0.02f), "without sliding off the saddle");
         }
 
+        /// <summary>His back takes the gait's jolts as his eyes do, or his chest would flash up in front of them.</summary>
+        [UnityTest]
+        public IEnumerator Player_ChestStaysBelowItsEyes_AtAGallop([Values(1, 3, 6)] int number)
+        {
+            _floor.transform.localScale = Vector3.one * 40f;
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            Transform neck = body.Bone(HumanBodyBones.Neck);
+            Mount mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, number);
+            yield return Frames(10);
+            float lowest = float.PositiveInfinity, highest = float.NegativeInfinity;
+            for (int i = 0; i < 260; i++)
+            {
+                mount.Motor.Steer(1f, 0f, true);
+                yield return null;
+                if (i > 180)
+                {
+                    float below = fighter.ViewAnchor.position.y - neck.position.y;
+                    lowest = Mathf.Min(lowest, below);
+                    highest = Mathf.Max(highest, below);
+                }
+            }
+
+            Object.Destroy(mount.gameObject);
+            Debug.Log($"mount {number}: neck {lowest:0.000} to {highest:0.000} below the eyes");
+            Assert.That(highest - lowest, Is.LessThan(0.03f));
+        }
+
+        /// <summary>His mount shot from under him at full speed, he flies on, and his eyes with him, not after him.</summary>
+        [UnityTest]
+        public IEnumerator Player_ThrownAtAGallop_KeepsItsEyesInItsHead()
+        {
+            _floor.transform.localScale = Vector3.one * 40f;
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            var mannequin = body.GetComponent<Mannequin>();
+            Mount mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1);
+            yield return Frames(10);
+            for (int i = 0; i < 180; i++)
+            {
+                mount.Motor.Steer(1f, 0f, true);
+                yield return null;
+            }
+
+            mount.Health.ApplyHit(new HitInfo(BodyZone.Torso, 500f, false, mount.transform.position, Vector3.forward, 0f, null, null));
+            Assert.That(mannequin.IsLimp, Is.True);
+            float furthest = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                furthest = Mathf.Max(furthest, Vector3.Distance(fighter.ViewAnchor.position, mannequin.HeadCenter));
+            }
+
+            Object.Destroy(mount.gameObject);
+            Assert.That(furthest, Is.LessThan(0.4f));
+        }
+
         [UnityTest]
         public IEnumerator Player_HandsStayOnEveryWeapon_WhereverItLooks()
         {

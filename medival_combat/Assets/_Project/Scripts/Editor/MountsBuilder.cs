@@ -48,6 +48,8 @@ namespace MedievalCombat.EditorTools
             /// <summary>Clip shown in the air, and how fast.</summary>
             public (string clip, float speed) Jump = ("gallop", 0.55f);
             public Zone[] Zones;
+            /// <summary>The lowest bone of each leg that comes down: fore left, fore right, hind left, hind right ("a|b": b where there is no a).</summary>
+            public string[] Feet;
             /// <summary>Parts with see-through hair, and the shine of parts without a map.</summary>
             public string[] Hair = new string[0];
             /// <summary>Parts that are open sheets (a blanket, straps), drawn from both sides.</summary>
@@ -56,6 +58,8 @@ namespace MedievalCombat.EditorTools
         }
 
         private const float Head = 2f, Neck = 1.2f, Trunk = 1f, Leg = 0.6f;
+
+        private static readonly string[] HorseFeet = { "horse_020|horse_019_0", "horse_025", "horse_042|horse_041", "horse_037|horse_036" };
 
         private static Zone[] HorseZones => new[]
         {
@@ -84,18 +88,23 @@ namespace MedievalCombat.EditorTools
             };
         }
 
-        /// <summary>The tiger's three gaits, by the speeds they come to on this animal's legs (the converter prints them).</summary>
+        /// <summary>
+        /// The tiger's three gaits, by the speeds they come to on this animal's legs (the converter
+        /// prints them). Each is kept for a range of speeds and gives way to the next within a short
+        /// one: half a walk and half a trot is a shuffle that sets each foot down twice.
+        /// </summary>
         private static (string clip, float at, float madeFor)[] PawGaits(float walk, float trot, float gallop) => new[]
         {
-            ("walk", walk, walk), ("trot", trot * 1.15f, trot), ("gallop", gallop * 0.8f, gallop),
+            ("walk", walk, walk), ("walk", walk * 1.75f, walk), ("trot", trot, trot), ("trot", trot * 1.4f, trot), ("gallop", gallop * 0.55f, gallop),
         };
 
         /// <summary>What sets a pawed mount apart from the horse.</summary>
-        private static System.Action<SerializedObject> Paws(float top, float turn, float length, float width, float height, Vector3 foot, float kneesOut)
+        private static System.Action<SerializedObject> Paws(bool hisses, float top, float turn, float length, float width, float height, Vector3 foot, float kneesOut)
         {
             return d =>
             {
                 d.FindProperty("paws").boolValue = true;
+                d.FindProperty("hisses").boolValue = hisses;
                 d.FindProperty("topSpeed").floatValue = top;
                 d.FindProperty("cruiseSpeed").floatValue = top * 0.54f;
                 d.FindProperty("acceleration").floatValue = 5.5f; // quicker off the mark than a horse
@@ -118,7 +127,7 @@ namespace MedievalCombat.EditorTools
         {
             new Recipe
             {
-                Name = "Horse", DisplayName = "馬", Gaits = HorseGaits, Zones = HorseZones, Hair = new[] { "mane" }, Sheets = new[] { "saddle" },
+                Name = "Horse", DisplayName = "馬", Gaits = HorseGaits, Zones = HorseZones, Feet = HorseFeet, Hair = new[] { "mane" }, Sheets = new[] { "saddle" },
                 Data = d =>
                 {
                     d.FindProperty("width").floatValue = 0.62f;
@@ -127,7 +136,7 @@ namespace MedievalCombat.EditorTools
             },
             new Recipe
             {
-                Name = "ArmouredHorse", DisplayName = "重裝馬", Gaits = HorseGaits, Zones = HorseZones,
+                Name = "ArmouredHorse", DisplayName = "重裝馬", Gaits = HorseGaits, Zones = HorseZones, Feet = HorseFeet,
                 Data = d =>
                 {
                     d.FindProperty("cruiseSpeed").floatValue = 5.8f;
@@ -149,7 +158,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 40, 39, 38 },
                     new[] { 14, 13, 12 },
                     new[] { 9, 8, 7 }),
-                Data = Paws(top: 13.2f, turn: 130f, length: 2f, width: 0.7f, height: 1.3f, foot: new Vector3(0.44f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Feet = new[] { "Bone_032", "Bone_037", "Bone_011", "Bone_006" },
+                Data = Paws(hisses: true, top: 13.2f, turn: 130f, length: 2f, width: 0.7f, height: 1.3f, foot: new Vector3(0.44f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -161,7 +171,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 36, 35, 34 },
                     new[] { 17, 16, 15 },
                     new[] { 12, 11, 10 }),
-                Data = Paws(top: 13.2f, turn: 130f, length: 1.9f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Feet = new[] { "Bone_028", "Bone_033", "Bone_014", "Bone_009" },
+                Data = Paws(hisses: true, top: 13.2f, turn: 130f, length: 1.9f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -173,7 +184,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 33, 32, 31, 30 },
                     new[] { 24, 23, 22 },
                     new[] { 19, 18, 17 }),
-                Data = Paws(top: 12f, turn: 130f, length: 2f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Feet = new[] { "Bone_035", "Bone_029", "Bone_021", "Bone_016" },
+                Data = Paws(hisses: true, top: 12f, turn: 130f, length: 2f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -185,7 +197,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 40, 39, 38, 37 },
                     new[] { 28, 27, 26, 25 },
                     new[] { 22, 21, 20, 19 }),
-                Data = Paws(top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.6f, -0.62f, 0.12f), kneesOut: 1f),
+                Feet = new[] { "Bone_042", "Bone_036", "Bone_025", "Bone_019" },
+                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.6f, -0.62f, 0.12f), kneesOut: 1f),
             },
             new Recipe
             {
@@ -197,7 +210,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 17, 16, 15 },
                     new[] { 22, 21, 20 },
                     new[] { 33, 32, 31 }),
-                Data = Paws(top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.4f, -0.74f, 0.22f), kneesOut: 0.6f),
+                Feet = new[] { "Bone_009", "Bone_014", "Bone_019", "Bone_030" },
+                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.4f, -0.74f, 0.22f), kneesOut: 0.6f),
             },
             new Recipe
             {
@@ -209,7 +223,8 @@ namespace MedievalCombat.EditorTools
                     new[] { 36, 35, 34 },
                     new[] { 22, 21, 20 },
                     new[] { 13, 12, 11 }),
-                Data = Paws(top: 12.8f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f),
+                Feet = new[] { "Bone_027", "Bone_033", "Bone_019", "Bone_010" },
+                Data = Paws(hisses: true, top: 12.8f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f),
             },
             new Recipe
             {
@@ -224,7 +239,8 @@ namespace MedievalCombat.EditorTools
                     new Zone("HindLegL", BodyZone.Leg, Leg, "corgi_rear_upper_l", "corgi_rear_lower_l"),
                     new Zone("HindLegR", BodyZone.Leg, Leg, "corgi_rear_upper_r", "corgi_rear_lower_r"),
                 },
-                Data = Paws(top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
+                Feet = new[] { "corgi_front_paw_l", "corgi_front_paw_r", "corgi_rear_paw_l", "corgi_rear_paw_r" },
+                Data = Paws(hisses: false, top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
             },
         };
 
@@ -253,6 +269,7 @@ namespace MedievalCombat.EditorTools
                 AssetDatabase.CreateAsset(roster, RosterPath);
             }
 
+            ImpactEffectsBuilder.BuildHoof("Assets/_Project/Prefabs/Effects", "Assets/_Project/Materials");
             roster.SetEntries(entries);
             EditorUtility.SetDirty(roster);
         }
@@ -327,6 +344,15 @@ namespace MedievalCombat.EditorTools
                 var mount = root.AddComponent<Mount>();
                 Set(mount, "saddle", p => p.objectReferenceValue = bones["socket_saddle_seat"]);
                 Set(mount, "bulk", p => p.objectReferenceValue = bulk);
+                var steps = root.AddComponent<MountSteps>();
+                Set(steps, "feet", p =>
+                {
+                    p.arraySize = recipe.Feet.Length;
+                    for (int i = 0; i < recipe.Feet.Length; i++)
+                    {
+                        p.GetArrayElementAtIndex(i).objectReferenceValue = bones[recipe.Feet[i].Split('|').First(bones.ContainsKey)];
+                    }
+                });
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabsFolder}/{recipe.Name}.prefab").GetComponent<Mount>();
             }
             finally

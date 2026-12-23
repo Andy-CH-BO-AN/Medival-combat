@@ -36,3 +36,6 @@ MonoBehaviour:
     - {fileID: 3411042282632567662, guid: 56706109fe7f5465fbf7a049ca62927e, type: 3}
   weaponContact:
   - {fileID: 4864911311237592713, guid: 9ec3b9f9d7e514822a825976e29aca6a, type: 3}
+  hoof:
+  - {fileID: 7918757528531563045, guid: 6c3278d0e3a3145579547f00447ebb24, type: 3}
+  - {fileID: 6647011987398555522, guid: a18fecbf47035486b965ccf442a7e3a3, type: 3}
