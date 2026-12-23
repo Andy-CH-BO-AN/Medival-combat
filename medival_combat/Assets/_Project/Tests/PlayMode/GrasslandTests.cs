@@ -6,6 +6,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Modes;
 using NUnit.Framework;
 using UnityEngine;
@@ -193,6 +194,34 @@ namespace MedievalCombat.Tests
         }
 
         private static int Triangles(LOD level) => level.renderers.Sum(r => (int)(r.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0) / 3));
+
+        /// <summary>The menu's weather works out here too, and clear weather is the light the field was built with.</summary>
+        [UnityTest]
+        public IEnumerator Weather_ReachesTheField_AndClearKeepsItsOwnLight()
+        {
+            WeatherKind saved = WeatherSettings.Selected;
+            bool random = WeatherSettings.Random;
+            WeatherSettings.Selected = WeatherKind.Clear;
+            yield return Load();
+            SceneManager.SetActiveScene(SceneManager.GetSceneByPath(FieldPath));
+            yield return null;
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            WeatherSettings.Selected = saved;
+            WeatherSettings.Random = random;
+            Assert.That(weather, Is.Not.Null);
+            Light sun = Object.FindObjectsByType<Light>().First(l => l.type == LightType.Directional && l.gameObject.scene == weather.gameObject.scene);
+            weather.Apply(WeatherKind.Clear);
+            float height = sun.transform.eulerAngles.x, ambient = RenderSettings.ambientIntensity;
+            Assert.That(height, Is.EqualTo(38f).Within(0.5f));
+
+            weather.Apply(WeatherKind.Rain);
+            Assert.That(weather.RainSystem.gameObject.activeSelf, Is.True);
+            Assert.That(RenderSettings.fogDensity, Is.LessThan(WeatherPreset.For(WeatherKind.Rain).FogDensity), "the far woods still show");
+
+            weather.Apply(WeatherKind.Clear);
+            Assert.That(sun.transform.eulerAngles.x, Is.EqualTo(height).Within(0.01f));
+            Assert.That(RenderSettings.ambientIntensity, Is.EqualTo(ambient).Within(0.001f));
+        }
 
         private static IEnumerator Load()
         {
