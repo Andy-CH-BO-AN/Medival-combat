@@ -490,8 +490,9 @@ namespace MedievalCombat.Combat
                         Enter(SoldierAnimation.UpperLayer, pick.Move.StateId, ref _upperState);
                         _animator.SetFloat(SoldierAnimation.AttackTimeId, time);
                         _animator.SetBool(SoldierAnimation.MirrorId, pick.Mirrored);
-                        // The arrow gone, an archer turns back to the front to take the next.
-                        upper = _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress > 2f ? 0f : 1f;
+                        // The arrow gone, an archer turns back to the front to take the next. A lance is only held.
+                        upper = _combatant.CurrentAttack == AttackKind.Lance
+                                || (_combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress > 2f) ? 0f : 1f;
                     }
                 }
                 else if (_combatant.IsBlocking && !firstPerson)
@@ -1044,7 +1045,7 @@ namespace MedievalCombat.Combat
                 (left ? Off(pivot + turn * ls, leftWrist, _left.Length) : 0f);
 
             // A thrust may lunge; a guard stands up straight.
-            bool thrusting = _combatant != null && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Thrust;
+            bool thrusting = _combatant != null && _combatant.IsAttacking && _combatant.CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
             float maxPitch = thrusting ? maxTorsoPitch : maxGuardPitch;
             float bestYaw = 0f;
             float bestPitch = 0f;

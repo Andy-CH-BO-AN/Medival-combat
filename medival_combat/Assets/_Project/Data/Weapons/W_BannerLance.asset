@@ -49,6 +49,7 @@ MonoBehaviour:
   thrustDamage: 50
   thrustReferenceSpeed: 5
   thrustPreference: 0.7
+  couchable: 1
   blockStaminaScale: 1.4
   shieldStaminaScale: 1
   hooksShield: 0

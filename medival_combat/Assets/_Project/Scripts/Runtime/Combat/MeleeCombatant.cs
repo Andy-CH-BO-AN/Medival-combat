@@ -204,6 +204,7 @@ namespace MedievalCombat.Combat
                     AttackKind.Kick => kickReleaseTime,
                     AttackKind.Bash => shield != null ? shield.BashReleaseTime : kickReleaseTime,
                     AttackKind.Thrust => weapon != null ? weapon.ThrustReleaseTime : kickReleaseTime,
+                    AttackKind.Lance => 1f,
                     _ => weapon != null ? weapon.ReleaseTime : kickReleaseTime,
                 };
                 return CurrentPhase switch
@@ -969,6 +970,11 @@ namespace MedievalCombat.Combat
                     TickShot(dt, settle);
                     break;
 
+                case Phase.Windup when CurrentAttack == AttackKind.Lance:
+                case Phase.Release when CurrentAttack == AttackKind.Lance:
+                    TickLance(dt);
+                    break;
+
                 case Phase.Windup when IsShove:
                 {
                     float t = _phaseTime / _windupTime;
@@ -1374,7 +1380,7 @@ namespace MedievalCombat.Combat
 
         private float RecoveryTime => CurrentAttack switch
         {
-            AttackKind.Thrust => weapon.ThrustRecoveryTime,
+            AttackKind.Thrust or AttackKind.Lance => weapon.ThrustRecoveryTime,
             AttackKind.Bash => shield.BashRecoveryTime,
             AttackKind.Kick => kickRecoveryTime,
             _ => weapon.RecoveryTime,
@@ -1673,7 +1679,8 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove && other.CurrentAttack != AttackKind.Shot;
+                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove
+                    && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance;
                 bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
                 if (!swinging && !blocking)
                 {
@@ -1708,7 +1715,7 @@ namespace MedievalCombat.Combat
         private bool CheckBodiesAndEnvironment(Vector3 baseWorld, Vector3 tipWorld, float startRadius, float endRadius,
             Vector3 travelWorld, float angularSpeed, float linearSpeed)
         {
-            int count = Physics.OverlapCapsuleNonAlloc(baseWorld, tipWorld, weapon.BladeRadius, _overlaps, hitMask,
+            int count = Physics.OverlapCapsuleNonAlloc(baseWorld, tipWorld, weapon.BladeRadius + (CurrentAttack == AttackKind.Lance ? LanceSpread : 0f), _overlaps, hitMask,
                 QueryTriggerInteraction.Collide);
             if (count == 0)
             {
@@ -1759,7 +1766,8 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner))
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner)
+                    || (CurrentAttack == AttackKind.Lance && IsAimedOver(owner, tipWorld, travelWorld)))
                 {
                     continue;
                 }
@@ -1897,13 +1905,13 @@ namespace MedievalCombat.Combat
         private void Land(Health owner, Candidate candidate, Vector3 travelWorld, float contactSpeed)
         {
             BodyZone zone = candidate.Zone.Zone;
-            bool thrust = CurrentAttack == AttackKind.Thrust;
+            bool thrust = CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
             float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust);
             contactSpeed = Mathf.Max(0f, contactSpeed + ride);
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             speedFactor *= RideDamageFactor(ride);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
-            bool shaft = candidate.AlongBlade < weapon.EdgeStart;
+            bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             // A head hit kills, unless it is the haft or a weapon that cannot kill outright (fists).
             bool lethal = !shaft && weapon.HeadHitKills && candidate.Zone.IsLethal;
             float damage = lethal
@@ -1919,6 +1927,11 @@ namespace MedievalCombat.Combat
             }
 
             owner.ApplyHit(hit);
+            if (CurrentAttack == AttackKind.Lance)
+            {
+                Unseat(owner, hit);
+            }
+
             HitLanded?.Invoke(hit, candidate.Zone);
             AnyHitLanded?.Invoke(this, hit, candidate.Zone);
         }

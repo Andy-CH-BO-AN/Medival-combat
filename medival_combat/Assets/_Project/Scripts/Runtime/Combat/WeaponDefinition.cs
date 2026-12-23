@@ -81,6 +81,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0.1f)] private float thrustReferenceSpeed = 5f;
         [Tooltip("For the AI: at least this share of its attacks are thrusts (a spear lives on thrusts).")]
         [SerializeField, Range(0f, 1f)] private float thrustPreference;
+        [Tooltip("Long enough to hold level under the arm at a gallop.")]
+        [SerializeField] private bool couchable;
 
         [Header("Against a defence")]
         [Tooltip("Multiplies the stamina a weapon block costs the defender (guard-breaking power).")]
@@ -210,6 +212,7 @@ namespace MedievalCombat.Combat
         public float ThrustDamage => thrustDamage;
         public float ThrustReferenceSpeed => thrustReferenceSpeed;
         public float ThrustPreference => thrustPreference;
+        public bool Couchable => couchable;
         public float BlockStaminaScale => blockStaminaScale;
         public float ShieldStaminaScale => shieldStaminaScale;
         public bool HooksShield => hooksShield;

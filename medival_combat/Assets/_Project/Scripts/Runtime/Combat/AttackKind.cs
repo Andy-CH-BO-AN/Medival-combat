@@ -13,6 +13,8 @@ namespace MedievalCombat.Combat
         Bash,
         Kick,
         Shot,
+        /// <summary>A lance held level under the arm, the mount's speed behind it.</summary>
+        Lance,
         /// <summary>Run down by a mount.</summary>
         Trample,
         /// <summary>Thrown from the saddle onto the ground.</summary>
