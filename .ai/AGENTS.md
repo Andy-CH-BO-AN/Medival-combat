@@ -21,4 +21,6 @@
 - Unity 專案在 `medival_combat/`；Git LFS 管理模型、貼圖、音效。
 - 分支、commit、PR 規則：見 skill `git-change-conventions`（不直接推 `main`，一律走 PR、簽章 commit）。
 - 建 Mac 版：見 skill `build-macos-app`（`scripts/build-macos.sh --smoke`）。
+- 做場景畫面（打光、貼圖、反射、STP、APV）或修畫面問題：見 skill `unity-scene-realism`。
+- 做音效（找音檔、轉檔、音效庫、腳步聲）或修聲音問題：見 skill `unity-game-audio`。
 - 提交 Unity 資產時要一併提交 `.meta`，不要提交 `Library/`、`Temp/`、`Builds/`。
