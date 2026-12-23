@@ -5,7 +5,7 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Esc during play pauses: time stops, the cursor is freed, and a panel offers
-    /// 繼續 (Esc again also resumes) and 回主選單. A mode can switch it off (e.g. the duel
+    /// 繼續 (Esc again also resumes), the sound switch and 回主選單. A mode can switch it off (e.g. the duel
     /// once it is decided, where Esc goes straight to the menu).
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
@@ -67,7 +67,7 @@ namespace MedievalCombat.App
             const float width = 380f;
             float x = (Screen.width - width) * 0.5f;
             float y = Screen.height * 0.3f;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, 300f));
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, 370f));
             GUI.Label(new Rect(x, y, width, 60f), "暫停", MenuStyle.Title);
             if (!string.IsNullOrEmpty(hint))
             {
@@ -79,7 +79,12 @@ namespace MedievalCombat.App
                 GamePause.Resume();
             }
 
-            if (GUI.Button(new Rect(x, y + 170f, width, 56f), "回主選單", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 170f, width, 56f), SoundSettings.Label, MenuStyle.Button))
+            {
+                SoundSettings.Enabled = !SoundSettings.Enabled;
+            }
+
+            if (GUI.Button(new Rect(x, y + 240f, width, 56f), "回主選單", MenuStyle.Button))
             {
                 GameScenes.ToMainMenu();
             }

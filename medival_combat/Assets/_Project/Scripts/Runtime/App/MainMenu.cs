@@ -7,7 +7,7 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Title screen: 1 vs 1 duel (with the opponent's difficulty and both fighters' weapons), the
-    /// training ground, the animation studio, and quit.
+    /// training ground, the animation studio, and quit. The sound switch is in the top right corner.
     /// Drawn with IMGUI over a slowly turning camera.
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
@@ -42,6 +42,11 @@ namespace MedievalCombat.App
         private void OnGUI()
         {
             float w = Screen.width, h = Screen.height;
+            if (MenuStyle.Toggle(new Rect(w - 170f, 20f, 150f, 40f), SoundSettings.Label, SoundSettings.Enabled))
+            {
+                SoundSettings.Enabled = !SoundSettings.Enabled;
+            }
+
             const float panelWidth = 460f;
             float x = (w - panelWidth) * 0.5f;
             float y = h * 0.16f;
