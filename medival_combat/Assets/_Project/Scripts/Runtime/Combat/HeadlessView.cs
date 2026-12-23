@@ -19,8 +19,26 @@ namespace MedievalCombat.Combat
         private static readonly Dictionary<Mesh, Mesh> s_headless = new Dictionary<Mesh, Mesh>();
         private static readonly Dictionary<Material, Material> s_shadow = new Dictionary<Material, Material>();
 
-        public static void Apply(Animator animator)
+        /// <summary>One skinned part of the soldier: what its wearer sees of it, and the whole of it.</summary>
+        public readonly struct Part
         {
+            private readonly SkinnedMeshRenderer _seen;
+            private readonly SkinnedMeshRenderer _whole; // casts the shadow
+
+            public Part(SkinnedMeshRenderer seen, SkinnedMeshRenderer whole) => (_seen, _whole) = (seen, whole);
+
+            /// <summary>Draws the whole body, head and all, or again only what the wearer may see.</summary>
+            public void ShowWhole(bool whole)
+            {
+                _seen.forceRenderingOff = whole;
+                _whole.shadowCastingMode = whole ? ShadowCastingMode.TwoSided : ShadowCastingMode.ShadowsOnly;
+                _whole.sharedMaterial = whole ? _seen.sharedMaterial : TwoSided(_seen.sharedMaterial);
+            }
+        }
+
+        public static void Apply(Animator animator, List<Part> parts)
+        {
+            parts.Clear();
             Transform neck = animator.GetBoneTransform(HumanBodyBones.Neck);
             Transform head = neck != null ? neck : animator.GetBoneTransform(HumanBodyBones.Head);
             if (head == null)
@@ -45,6 +63,7 @@ namespace MedievalCombat.Combat
                 body.sharedMesh = Headless(body.sharedMesh, body.bones, head);
                 body.shadowCastingMode = ShadowCastingMode.Off;
                 body.updateWhenOffscreen = true; // the eyes are inside its bounds, wherever they look
+                parts.Add(new Part(body, shadow));
             }
         }
 

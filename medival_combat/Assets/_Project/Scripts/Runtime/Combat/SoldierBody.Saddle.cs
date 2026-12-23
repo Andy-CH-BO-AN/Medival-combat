@@ -24,6 +24,30 @@ namespace MedievalCombat.Combat
         private readonly Quaternion[] _spineWas = new Quaternion[3];
         private static readonly HumanBodyBones[] SpineBones = { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
 
+        private Vector3 _spineAtRest; // local
+
+        private void MeasureSpine()
+        {
+            Transform spine = Bone(HumanBodyBones.Spine);
+            _spineAtRest = spine != null ? spine.localPosition : Vector3.zero;
+        }
+
+        /// <summary>
+        /// In the saddle he cannot step back from under his eyes as he does on foot: only his
+        /// upper body draws back as he looks down, or he would look into his own collar. His
+        /// hips and legs stay where they sit, and the hit zones too.
+        /// </summary>
+        private void DrawBackFromTheEyes()
+        {
+            Transform spine = Bone(HumanBodyBones.Spine);
+            Transform view = _combatant.ViewAnchor;
+            if (spine != null && view != null)
+            {
+                spine.localPosition = _spineAtRest; // no clip moves it back for us
+                spine.position -= StepBack(view);
+            }
+        }
+
         private void MeasureFeet()
         {
             for (int side = 0; side < 2; side++)
