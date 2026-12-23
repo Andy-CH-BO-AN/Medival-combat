@@ -37,6 +37,7 @@ namespace MedievalCombat.Lobby
         public override float Size => 0.5f;
         public override float Reach => 32f;
         public override float NameHeight => 0.95f;
+        public override bool NeedsSight => true;
         public override string Title => _picks.TheirName;
 
         public override string Trait
@@ -48,14 +49,13 @@ namespace MedievalCombat.Lobby
             }
         }
 
-        public override string TheirVerb => "換下一個";
+        public override string MineVerb => Fighter == null || _picks.Mine.Look == _picks.Theirs.Look ? null : "變成他";
 
-        /// <summary>The next in the roster, and after the last one a random one.</summary>
-        public override void UseTheirs()
+        public override void UseMine()
         {
-            FighterPick pick = _picks.Theirs;
-            pick.Look = pick.Look + 1 < _picks.Soldiers.Count ? pick.Look + 1 : FighterPick.Random;
-            _picks.SetTheirs(pick);
+            FighterPick pick = _picks.Mine;
+            pick.Look = _picks.Theirs.Look;
+            _picks.SetMine(pick);
         }
 
         private void Show()

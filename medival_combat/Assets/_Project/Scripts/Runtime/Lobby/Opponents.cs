@@ -11,13 +11,13 @@ namespace MedievalCombat.Lobby
     /// </summary>
     public static class Opponents
     {
-        private const float LineZ = 13f, Apart = 0.7f;
+        private const float LineZ = 13f, Apart = 0.62f;
         /// <summary>
         /// Where the line has gaps, so that from the start nobody is hidden: behind the challenger and
         /// behind the torches. To the right it ends clear of the gong, to the left of the weapon rack.
         /// </summary>
         private const float RightOfHim = 0.9f, LeftOfHim = -0.9f, LeftOfTorches = -3.6f;
-        private const int RightCount = 7, BetweenCount = 2;
+        private const int RightCount = 6, BetweenCount = 2;
         /// <summary>Where the duel puts the opponent.</summary>
         public static readonly Vector3 ChallengerPlace = new Vector3(0f, 0f, 9f);
         private static readonly Vector3 TorchesPlace = new Vector3(-2.2f, 0f, 8.7f);
@@ -37,7 +37,9 @@ namespace MedievalCombat.Lobby
             torches.Build(materials);
 
             var challenger = Stand<Challenger>(parent, "Challenger", ChallengerPlace);
-            challenger.Configure(picks, fighterPrefab, Figure(picks.Soldiers, FighterPick.Random, challenger.transform, materials.Shadow, 0));
+            GameObject stranger = Figure(picks.Soldiers, FighterPick.Random, challenger.transform, materials.Shadow, 0);
+            Props.Solid(stranger, new Vector3(0f, 0.9f, 0f), new Vector3(0.5f, 1.8f, 0.4f), SurfaceKind.Straw);
+            challenger.Configure(picks, fighterPrefab, stranger);
             return challenger;
         }
 
@@ -69,9 +71,9 @@ namespace MedievalCombat.Lobby
             foreach (Animator animator in figure.GetComponentsInChildren<Animator>())
             {
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.CullCompletely;
                 animator.keepAnimatorStateOnDisable = true;
                 animator.Update(number * 0.37f); // they do not breathe as one
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
             }
 
             if (look < 0)

@@ -196,6 +196,16 @@ namespace MedievalCombat.Tests
                 }
             }
 
+            foreach (Spot spot in spots) // and everybody in the line is to be seen
+            {
+                if (spot is LineUpMan)
+                {
+                    bool hidden = Physics.Linecast(eye, spot.Point, out RaycastHit first, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        && !first.transform.IsChildOf(spot.transform);
+                    Assert.That(hidden, Is.False, spot.Title + " behind " + (hidden ? first.collider.name : null));
+                }
+            }
+
             foreach (Gate gate in _lobby.Gates) // and nothing stands in the way there
             {
                 bool blocked = Physics.Linecast(eye, gate.Point - (gate.Point - eye).normalized * 2f, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -339,9 +349,13 @@ namespace MedievalCombat.Tests
             yield return null;
             yield return null;
             Assert.That(_lobby.Focus, Is.EqualTo(man));
-            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.R));
+            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Right));
             Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
             Assert.That(_lobby.Challenger.Fighter, Is.Not.Null);
+
+            // The next blow of the same go: the crosshair is on his neighbour now, who stays where he is.
+            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Left));
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
         }
 
         [UnityTest]

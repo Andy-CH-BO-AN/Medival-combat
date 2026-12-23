@@ -29,6 +29,7 @@ namespace MedievalCombat.Lobby
         public override float Reach => 32f; // from anywhere on the sand before him
         public override float NameHeight => 0.8f;
         public override bool StrikePicks => true;
+        public override bool NeedsSight => true;
         public override string Title => _look < 0 ? "隨機對手" : _picks.Soldiers.Name(_look);
         public override string Trait => IsMe ? "你現在是他的樣子" : _look < 0 ? "每場來的人都不一樣" : null;
         public override string MineVerb => _look < 0 || IsMe ? null : "變成他";

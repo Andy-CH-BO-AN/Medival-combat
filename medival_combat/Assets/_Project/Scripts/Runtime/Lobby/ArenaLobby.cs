@@ -43,11 +43,15 @@ namespace MedievalCombat.Lobby
 
         /// <summary>Where the duel puts the player too, so the arena stays put as the fight begins.</summary>
         public static readonly Vector3 StartPlace = new Vector3(0f, 0f, -9f);
-        private static readonly Vector3 GongPlace = new Vector3(1.41f, 0f, -6.46f);
+        private static readonly Vector3 GongPlace = new Vector3(1.47f, 0f, -6.5f);
         private static readonly Vector3 DummyPlace = new Vector3(-4f, 0f, -9.2f);
         private static readonly Vector3 SundialPlace = new Vector3(3.2f, 0f, -8.8f);
         /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
         private const float GongSeconds = 0.55f;
+        /// <summary>He is aiming at a man once he has looked at him this long (s), and still is this long after.</summary>
+        private const float AimSeconds = 0.15f, AimKept = 0.2f;
+        /// <summary>After a man was called out, further blows of the same go call nobody (s).</summary>
+        private const float CalledSeconds = 1.2f;
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
         private const float TapSeconds = 0.38f;
 
@@ -72,6 +76,10 @@ namespace MedievalCombat.Lobby
         private Func<string> _goTo; // set once he is on his way out
         private float _goAt;
         private float _pressedAt;
+        private Spot _aimed;
+        private float _aimedSince;
+        private float _aimedLast;
+        private float _calledAt = float.NegativeInfinity;
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -94,6 +102,7 @@ namespace MedievalCombat.Lobby
         {
             GamePause.Reset();
             Picks = new Picks(soldiers, weapons, mounts);
+            Picks.TheirsChanged += MakeRoomForHim;
             Spawn(StartPlace, 0f, 0f);
             BuildGong();
             BuildGates();
@@ -297,12 +306,39 @@ namespace MedievalCombat.Lobby
             Picks.SetMine(pick);
         }
 
-        /// <summary>The weapon pointed at a man in the line calls him out.</summary>
+        /// <summary>
+        /// The weapon pointed at a man in the line calls him out: the one he was aiming at, since the
+        /// flick of the mouse that gives a cut its direction turns the view off him. The blows that
+        /// follow it in the same go call nobody else.
+        /// </summary>
         private void OnStrike()
         {
-            if (Focus != null && Focus.StrikePicks && Focus.TheirVerb != null)
+            if (Time.time < _calledAt + CalledSeconds)
             {
-                Focus.UseTheirs();
+                _calledAt = Time.time;
+                return;
+            }
+
+            bool aiming = _aimed != null && _aimed.isActiveAndEnabled && Time.time < _aimedLast + AimKept && _aimedLast >= _aimedSince + AimSeconds;
+            Spot at = aiming ? _aimed : Focus;
+            if (at != null && at.StrikePicks)
+            {
+                _calledAt = Time.time;
+                at.UseTheirs();
+            }
+        }
+
+        /// <summary>Remembers what he has looked at long enough to mean it.</summary>
+        private void Aim()
+        {
+            if (Focus == null || Focus == _aimed)
+            {
+                _aimedLast = Focus != null ? Time.time : _aimedLast;
+            }
+            else if (_aimed == null || Time.time >= _aimedLast + AimKept || _aimedLast < _aimedSince + AimSeconds)
+            {
+                _aimed = Focus;
+                _aimedSince = _aimedLast = Time.time;
             }
         }
 
@@ -326,6 +362,18 @@ namespace MedievalCombat.Lobby
             _changingHands = true;
             change();
             _changingHands = false;
+        }
+
+        /// <summary>Whoever stands where the opponent is about to appear steps back.</summary>
+        private void MakeRoomForHim()
+        {
+            const float room = 2.4f; // for a mount too
+            Vector3 off = Vector3.ProjectOnPlane(_player.transform.position - Opponents.ChallengerPlace, Vector3.up);
+            if (_player.Ride == null && off.magnitude < room)
+            {
+                Vector3 way = off.sqrMagnitude > 0.01f ? off.normalized : Vector3.back;
+                _motor.Teleport(Opponents.ChallengerPlace + way * room, _motor.Yaw);
+            }
         }
 
         // ------------------------------------------------------------------ every frame
@@ -411,10 +459,21 @@ namespace MedievalCombat.Lobby
         {
             if (!free)
             {
-                Focus = null;
+                Focus = _aimed = null;
                 return;
             }
 
+            // What the crosshair is on, else what it is near.
+            Transform eye = _motor.CameraAnchor;
+            Focus = Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && hit.collider.GetComponentInParent<Spot>() is Spot on && hit.distance <= on.Reach
+                    ? on
+                    : Nearest(eye);
+            Aim();
+        }
+
+        private Spot Nearest(Transform eye)
+        {
             _spots.Clear();
             _targets.Clear();
             foreach (Spot spot in Spot.All)
@@ -423,10 +482,28 @@ namespace MedievalCombat.Lobby
                 _targets.Add(new Gaze.Target(spot.Point, spot.Size, spot.Reach));
             }
 
-            Transform eye = _motor.CameraAnchor;
-            int looked = Gaze.Pick(eye.position, eye.forward, _targets, Focus != null ? _spots.IndexOf(Focus) : -1);
-            Focus = looked >= 0 ? _spots[looked] : null;
+            while (true)
+            {
+                int looked = Gaze.Pick(eye.position, eye.forward, _targets, Focus != null ? _spots.IndexOf(Focus) : -1);
+                if (looked < 0)
+                {
+                    return null;
+                }
+
+                if (!_spots[looked].NeedsSight || Sees(eye.position, _spots[looked]))
+                {
+                    return _spots[looked];
+                }
+
+                _spots.RemoveAt(looked);
+                _targets.RemoveAt(looked);
+            }
         }
+
+        private bool Sees(Vector3 eye, Spot spot) =>
+            !Physics.Linecast(eye, spot.Point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            || hit.transform.IsChildOf(spot.transform) || hit.transform.IsChildOf(_player.transform)
+            || (_mount != null && hit.transform.IsChildOf(_mount.transform));
 
         // ------------------------------------------------------------------ ways out
 
