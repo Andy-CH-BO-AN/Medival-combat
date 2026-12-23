@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace MedievalCombat.App
 {
-    /// <summary>Shared IMGUI look for the menus: dark panel, large buttons, gold titles.</summary>
+    /// <summary>
+    /// Shared IMGUI look for the menus: large words on a dark shade (<see cref="MenuList"/>), and the
+    /// panels and buttons of the animation studio.
+    /// </summary>
     public static class MenuStyle
     {
         private static GUIStyle _title;
@@ -94,6 +97,93 @@ namespace MedievalCombat.App
             Ensure();
             _go ??= new GUIStyle(_selected) { fontSize = 26 };
             return GUI.Button(rect, label, _go);
+        }
+
+        // ------------------------------------------------------------------ words without buttons
+
+        /// <summary>What is picked out.</summary>
+        public static readonly Color Blood = new Color(0.86f, 0.13f, 0.2f);
+        /// <summary>Words.</summary>
+        public static readonly Color Paper = new Color(0.98f, 0.94f, 0.86f);
+
+        /// <summary>
+        /// A heavy song-style face for the few large words. It is taken from the system (macOS has
+        /// Songti), so no font file is in the project; where none of these is there, Unity uses its own.
+        /// </summary>
+        private static readonly string[] DisplayFonts = { "Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU" };
+
+        private static Font _display;
+        private static GUIStyle _name;
+        private static GUIStyle _row;
+        private static GUIStyle _rowOn;
+        private static GUIStyle _rowLabel;
+        private static Texture2D _fade;
+
+        /// <summary>The largest words: a title, the name of what you look at.</summary>
+        public static GUIStyle Name { get { EnsureWords(); return _name; } }
+        public static GUIStyle Row { get { EnsureWords(); return _row; } }
+        public static GUIStyle RowOn { get { EnsureWords(); return _rowOn; } }
+        public static GUIStyle RowLabel { get { EnsureWords(); return _rowLabel; } }
+
+        private static void EnsureWords()
+        {
+            if (_name != null && _fade != null && _display != null)
+            {
+                return;
+            }
+
+            _display = Font.CreateDynamicFontFromOSFont(DisplayFonts, 64);
+            _name = new GUIStyle(GUI.skin.label) { font = _display, fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            _rowOn = new GUIStyle(_name) { fontSize = 38 };
+            _row = new GUIStyle(GUI.skin.label) { fontSize = 27, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            _rowLabel = new GUIStyle(_row) { fontSize = 24 };
+
+            // Dark on the left, clear on the right.
+            _fade = new Texture2D(64, 1, TextureFormat.RGBA32, false, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < 64; i++)
+            {
+                float t = 1f - i / 63f;
+                _fade.SetPixel(i, 0, new Color(1f, 1f, 1f, t * t * (3f - 2f * t)));
+            }
+
+            _fade.Apply();
+        }
+
+        /// <summary>Words with a soft shadow, so they read on sand and sky alike.</summary>
+        public static void Word(Rect rect, string text, GUIStyle style, float alpha = 1f) => Word(rect, text, style, Paper, alpha);
+
+        public static void Word(Rect rect, string text, GUIStyle style, Color color, float alpha = 1f)
+        {
+            if (string.IsNullOrEmpty(text) || alpha <= 0f)
+            {
+                return;
+            }
+
+            style.normal.textColor = new Color(0.06f, 0.01f, 0.02f, 0.75f * alpha);
+            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
+            color.a = alpha;
+            style.normal.textColor = color;
+            GUI.Label(rect, text, style);
+        }
+
+        /// <summary>A plain rectangle.</summary>
+        public static void Fill(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        /// <summary>Shades the left of the screen, where the words stand, and leaves the rest to be seen.</summary>
+        public static void ShadeLeft(float width, float alpha = 0.92f)
+        {
+            EnsureWords();
+            Color previous = GUI.color;
+            GUI.color = new Color(0.07f, 0.02f, 0.03f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, width * 0.55f, Height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(width * 0.55f, 0f, width * 0.45f, Height), _fade);
+            GUI.color = previous;
         }
 
         private static GUIStyle _go;

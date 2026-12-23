@@ -16,6 +16,14 @@ namespace MedievalCombat.App
 
         public static event Action<bool> Changed;
 
+        private static int _changedAt = -1;
+
+        /// <summary>
+        /// Paused or resumed in this very frame: the key that did it is still down, and must not
+        /// also do what it does in play.
+        /// </summary>
+        public static bool JustChanged => Time.frameCount == _changedAt;
+
         public static void Pause()
         {
             if (IsPaused)
@@ -24,6 +32,7 @@ namespace MedievalCombat.App
             }
 
             IsPaused = true;
+            _changedAt = Time.frameCount;
             Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -38,6 +47,7 @@ namespace MedievalCombat.App
             }
 
             IsPaused = false;
+            _changedAt = Time.frameCount;
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -52,6 +62,7 @@ namespace MedievalCombat.App
             Time.timeScale = 1f;
             if (was)
             {
+                _changedAt = Time.frameCount;
                 Changed?.Invoke(false);
             }
         }
@@ -60,6 +71,7 @@ namespace MedievalCombat.App
         private static void ResetOnDomainLoad()
         {
             IsPaused = false;
+            _changedAt = -1;
             Changed = null;
         }
     }
