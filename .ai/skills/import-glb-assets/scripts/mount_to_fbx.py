@@ -1,7 +1,7 @@
 """Blender: turns an animated animal GLB with a saddle into one FBX for a Unity Generic rig, and its PBR textures.
 
   Blender -b --factory-startup -P mount_to_fbx.py -- IN.glb OUTDIR NAME --lod0 MESH,MESH --lod1 ... --lod2 ...
-          [--parts body,mane,saddle] [--clips idle,walk,trot] [--saddle FORWARD,UP] [--shift BONE,BONE=FORWARD,UP] [--stiff saddle=BONE,BONE] [--texture 2048] [--sheet DIR]
+          [--gaits DONOR.glb:walk=02_Walk,...] [--parts body,mane,saddle] [--clips idle,walk,trot] [--saddle FORWARD,UP] [--shift BONE,BONE=FORWARD,UP] [--stiff saddle=BONE,BONE] [--texture 2048] [--sheet DIR]
 
 The GLB must keep its animations and have PNG textures: glb_to_png_textures.py --keep-animations.
 
@@ -12,6 +12,7 @@ The GLB must keep its animations and have PNG textures: glb_to_png_textures.py -
 - socket_* nodes (saddle seat, stirrups, camera) become bones without skin, so they move with the back.
 - Every level of detail becomes one mesh NAME_LOD0, NAME_LOD1, ...; mesh names match by whole name.
 - Every clip becomes a take of the same name, 30 frames a second. Clips not in --clips are left out.
+- --gaits puts clips of another four-legged animal on this skeleton, in place of its own of that name.
 - --parts names the materials in the order printed; each gets NAME_<part>_BaseColor.png (alpha kept),
   _MetallicSmoothness.png and _Normal.png when the source has them. A part without a texture whose
   mesh has vertex colours gets a palette texture made from them.
@@ -37,6 +38,9 @@ p.add_argument('--clips', default='')
 p.add_argument('--saddle', default='0,0', help='FORWARD,UP in metres: where the rider really sits, from the source\'s own socket_saddle_seat')
 p.add_argument('--shift', nargs='*', default=[], metavar='BONE,BONE=FORWARD,UP', help='move the skin these bones carry, in metres (a tail that floats behind the body)')
 p.add_argument('--stiff', action='append', default=[], help='PART=BONE,BONE: this part follows only these bones, for a saddle that the shoulders pull out of shape')
+p.add_argument('--gaits', default='', help='DONOR.glb:idle=THEIR_CLIP,walk=...: clips taken from another animal (four_leg_gaits.py)')
+p.add_argument('--supple', type=float, default=0.5, help='share of the donor\'s bending back to keep with --gaits')
+p.add_argument('--cling', default='', help='MESH,MESH: harness that follows the skin beside it away from the seat, so straps neither float nor sink in')
 p.add_argument('--texture', type=int, default=2048)
 p.add_argument('--sheet')
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -170,23 +174,41 @@ new_rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
 print('MOUNT bones', len(arm.data.bones), 'of', len(src.data.bones), 'root', [b.name for b in arm.data.bones if not b.parent])
 
 # ---- the clips, frame by frame
+gaits, theirs = None, {}
+if a.gaits:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from four_leg_gaits import Gaits
+    donor, names = a.gaits.rsplit(':', 1)
+    theirs = dict(x.split('=') for x in names.split(','))
+    gaits = Gaits(donor, theirs, play, a.supple)
 parents_first = [b.name for b in arm.data.bones if b.name in rest]
 parents_first.sort(key=lambda n: len(arm.data.bones[n].parent_recursive))
 new_actions = {}
+if gaits:
+    gaits.fit({n: rest[n] for n in parents_first}, {n: arm.data.bones[n].parent.name if arm.data.bones[n].parent else None for n in parents_first})
 for name in wanted:
-    clip = clips[name]
-    play(src, clip)
-    first, last = (int(round(f)) for f in clip.frame_range)
+    if name in theirs:
+        first, last = 0, gaits.length[name]
+        print(f'MOUNT clip {name}: made for {gaits.speed(name):.2f} m/s')
+    else:
+        clip = clips[name]
+        play(src, clip)
+        first, last = (int(round(f)) for f in clip.frame_range)
     out = bpy.data.actions.new(name)
     arm.animation_data_create()
     arm.animation_data.action = out
     travel = []
     before = {}
     for f in range(first, last + 1):
-        scene.frame_set(f)
+        if name in theirs:
+            carried = gaits.pose(name, f)
+        else:
+            scene.frame_set(f)
         for n in parents_first:
-            world = shift @ src.matrix_world @ src.pose.bones[n].matrix
-            moved = world @ rest_world[n].inverted()
+            if name in theirs:
+                moved = carried[n]
+            else:
+                moved = shift @ src.matrix_world @ src.pose.bones[n].matrix @ rest_world[n].inverted()
             m = rigid(moved @ rest[n])
             bone = arm.data.bones[n]
             if bone.parent:
@@ -211,10 +233,44 @@ for name in wanted:
     go = travel[-1] - travel[0]
     print(f'MOUNT clip {name}: {(last - first) / 30:.2f} s, root ends {go.x:+.2f} {go.y:+.2f} {go.z:+.2f} from its start')
 
+if gaits:
+    print(f'MOUNT gaits: paws at most {max(gaits.misses) * 100:.1f} cm from where they should be')
+
 # ---- meshes
 arm.data.pose_position = 'REST'
 bpy.context.view_layer.update()
 joined = []
+
+
+def cling(harness, body):
+    """Up to 0.3 m before and behind the seat the harness keeps its own weights (saddle, girth, stirrups);
+    beyond 0.6 m, at the chest and the croup, it takes those of the skin next to it."""
+    from mathutils.kdtree import KDTree
+    skin = body.data.vertices
+    tree = KDTree(len(skin))
+    for v in skin:
+        tree.insert(v.co, v.index)
+    tree.balance()
+    names = {g.index: g.name for g in body.vertex_groups}
+    top = (sockets['socket_saddle_seat'][0].translation if 'socket_saddle_seat' in sockets else new_rest['socket_saddle_seat'].translation)
+    own = {g.index: g.name for g in harness.vertex_groups}
+    for v in harness.data.vertices:
+        t = min(1, max(0, (abs(v.co.y - top.y) - 0.3) / 0.3))
+        if t == 0:
+            continue
+        mix = {own[g.group]: g.weight * (1 - t) for g in v.groups}
+        near = tree.find_n(v.co, 24)
+        share = [1 / (d + 0.04) for _, _, d in near]
+        for (_, at, _), k in zip(near, share):
+            for g in body.data.vertices[at].groups:
+                mix[names[g.group]] = mix.get(names[g.group], 0) + g.weight * k / sum(share) * t
+        best = sorted(mix.items(), key=lambda x: -x[1])[:4]
+        for g in [g.group for g in v.groups]:
+            harness.vertex_groups[g].remove([v.index])
+        for n, x in best:
+            (harness.vertex_groups.get(n) or harness.vertex_groups.new(name=n)).add([v.index], x / sum(y for _, y in best), 'REPLACE')
+
+
 for i, parts in enumerate(lods):
     copies = []
     for o in parts:
@@ -223,6 +279,9 @@ for i, parts in enumerate(lods):
         o.data = standing[o.name]
         o.matrix_world = Matrix()
         copies.append(o)
+    for o in parts:
+        if o.name in a.cling.split(','):
+            cling(o, next(q for q in parts if q.name not in a.cling.split(',')))
     bpy.ops.object.select_all(action='DESELECT')
     for o in copies:
         o.hide_set(False)

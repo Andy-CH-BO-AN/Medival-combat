@@ -7,6 +7,13 @@ one FBX, a Generic rig, textures as PNG) from the project owner's SagaBurst proj
 | --- | --- | --- |
 | Horse | "[Horse](https://sketchfab.com/3d-models/horse-d9af6902210645d995e37ba4319957b6)" by MAXDESIGN-3D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mane and tail from [Blend Swap 28627](https://blendswap.com/blend/28627) by fdoss001, CC0. Saddle from [Blend Swap 17172](https://blendswap.com/blend/17172) by Tarnyloo, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). | Made for SagaBurst, after CC0 reference motion by Quaternius |
 | Armoured horse | Made by the project owner with Meshy | As the horse |
+| Black, white and orange cat, serval, caracal, snow leopard | Made by the project owner with Meshy | Standing, walk, trot and gallop from the tiger below; hit and death made for SagaBurst |
+| Corgi | Made by the project owner with [Meshy](https://www.meshy.ai) (free plan), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | As the cats |
+
+The tiger: "[Siberian Tiger - Rigged, Animated, Fur (Amur)](https://sketchfab.com/3d-models/siberian-tiger-rigged-animated-fur-amur-860f119b7a9f485096136789eedee908)"
+by [Animal Animator](https://animalanimator.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Only its movement is used, carried over to each animal's own bones and proportions by
+`four_leg_gaits.py`; the tiger itself is not in this project.
 
 Changed from the originals: joined into one rig, lighter levels of detail, faces that pointed
 inwards turned round, the tail moved up to the body, the saddle held by the back alone, textures
