@@ -25,8 +25,8 @@ namespace MedievalCombat.Tests
         private DuelDifficulty _savedDifficulty;
         private int _savedPlayerWeapon;
         private int _savedOpponentWeapon;
-        private bool _savedPlayerShield;
-        private bool _savedOpponentShield;
+        private int _savedPlayerShield;
+        private int _savedOpponentShield;
 
         [SetUp]
         public void SetUp()
@@ -38,8 +38,8 @@ namespace MedievalCombat.Tests
             _savedOpponentShield = DuelSettings.OpponentShield;
             DuelSettings.PlayerWeapon = 0;
             DuelSettings.OpponentWeapon = 0;
-            DuelSettings.PlayerShield = false;
-            DuelSettings.OpponentShield = false;
+            DuelSettings.PlayerShield = 0;
+            DuelSettings.OpponentShield = 0;
         }
 
         [UnityTearDown]
@@ -149,15 +149,15 @@ namespace MedievalCombat.Tests
 #else
             WeaponCatalog catalog = null;
 #endif
-            Assert.That(catalog.Shield, Is.Not.Null);
+            Assert.That(catalog.Shields.Count, Is.EqualTo(5));
             Assert.That(catalog.Get(2).IsTwoHanded, Is.True);
             DuelSettings.OpponentWeapon = 2;
-            DuelSettings.OpponentShield = true;
+            DuelSettings.OpponentShield = 3;
             yield return Load(DuelPath);
             yield return null;
 
             var opponent = Object.FindAnyObjectByType<DuelMatch>().Opponent.GetComponent<MeleeCombatant>();
-            Assert.That(opponent.Shield, Is.EqualTo(catalog.Shield));
+            Assert.That(opponent.Shield, Is.EqualTo(catalog.Shields[2]));
             Assert.That(opponent.ShieldActive, Is.True);
             Assert.That(opponent.Weapon, Is.EqualTo(catalog.Get(2).AlternateGrip), "a shield needs the other hand");
         }
@@ -169,9 +169,9 @@ namespace MedievalCombat.Tests
             DuelSettings.OpponentWeapon = 1;
             Assert.That(DuelSettings.PlayerWeapon, Is.EqualTo(2));
             Assert.That(DuelSettings.OpponentWeapon, Is.EqualTo(1));
-            DuelSettings.PlayerShield = true;
-            Assert.That(DuelSettings.PlayerShield, Is.True);
-            Assert.That(DuelSettings.OpponentShield, Is.False);
+            DuelSettings.PlayerShield = 2;
+            Assert.That(DuelSettings.PlayerShield, Is.EqualTo(2));
+            Assert.That(DuelSettings.OpponentShield, Is.Zero);
         }
 
         [UnityTest]

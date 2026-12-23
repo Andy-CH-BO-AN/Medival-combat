@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 979fc7fd367f14a7fb11099315e43519, type: 3}
   m_Name: S_Shield
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.ShieldDefinition
-  displayName: "\u76FE\u724C"
+  displayName: "\u9DF9\u5FBD\u76FE"
   modelPrefab: {fileID: 5665641835255858377, guid: da6cd8f54e6fd48139e5d6c2ade2d450, type: 3}
   blockHalfAngle: 80
   blockStaminaCost: 12

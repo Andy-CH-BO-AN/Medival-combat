@@ -137,7 +137,7 @@ namespace MedievalCombat.App
             foreach (WeaponDefinition weapon in weapons.Weapons)
             {
                 columns.Add((weapon, false));
-                if (weapons.Shield != null && !weapon.IsTwoHanded && !weapon.IsBareHanded)
+                if (weapons.Shields.Count > 0 && !weapon.IsTwoHanded && !weapon.IsBareHanded)
                 {
                     columns.Add((weapon, true));
                 }
@@ -145,7 +145,7 @@ namespace MedievalCombat.App
 
             foreach ((WeaponDefinition weapon, bool shield) in columns)
             {
-                _columnLabels.Add(shield ? weapon.DisplayName + "＋" + weapons.Shield.DisplayName : weapon.DisplayName);
+                _columnLabels.Add(shield ? weapon.DisplayName + "＋盾" : weapon.DisplayName);
             }
 
             var holder = new GameObject("Spawning");
@@ -169,7 +169,8 @@ namespace MedievalCombat.App
                     }
 
                     var fighter = go.GetComponent<MeleeCombatant>();
-                    fighter.SetShield(columns[column].shield ? weapons.Shield : null);
+                    // Each row carries the next shield, so they can all be seen.
+                    fighter.SetShield(columns[column].shield ? weapons.Shields[(look + column) % weapons.Shields.Count] : null);
                     fighter.Equip(columns[column].weapon);
                     _slots.Add(new Slot
                     {

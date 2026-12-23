@@ -63,15 +63,17 @@ namespace MedievalCombat.EditorTools
 
             Palette palette = CreatePalette();
             WeaponDefinition sword = LoadOrCreateSword();
-            WeaponsBuilder.SetModel(sword, BuildSwordModelPrefab(palette, sword), "單手劍");
+            WeaponsBuilder.SetModel(sword, WeaponsBuilder.BuildModel("ArmingSword"), "單手劍");
             WeaponDefinition spear = WeaponsBuilder.BuildSpear();
             WeaponsBuilder.BuildAxes(out WeaponDefinition handAxe, out WeaponDefinition greatAxe);
             WeaponDefinition longsword = WeaponsBuilder.BuildLongsword();
             WeaponDefinition fists = WeaponsBuilder.BuildFists(palette.Skin);
-            // Last, so the weapon choices saved by their place in the list stay what they were.
+            // New ones last, so the weapon choices saved by their place in the list stay what they were.
             WeaponDefinition bow = WeaponsBuilder.BuildBow(palette.Wood, palette.Steel, palette.Leather);
-            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow);
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow });
+            WeaponsBuilder.BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance);
+            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShields(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow,
+                partisan, bannerLance);
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             s_soldierLooks = SoldiersBuilder.Build();
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
@@ -147,38 +149,6 @@ namespace MedievalCombat.EditorTools
             }
 
             return sword;
-        }
-
-        /// <summary>
-        /// Arming sword model prefab, origin at the grip, built along +Z with the edges along ±Y
-        /// (matches the WeaponDefinition blade lengths). Visual only: hit detection uses the weapon
-        /// data, not colliders. Fighters spawn it under their weapon rig from the definition.
-        /// </summary>
-        private static GameObject BuildSwordModelPrefab(Palette palette, WeaponDefinition sword)
-        {
-            EnsureFolder(WeaponsBuilder.ModelPrefabsFolder);
-            var root = new GameObject("WM_ArmingSword");
-            try
-            {
-                BuildSwordModel(root.transform, palette, sword);
-                return PrefabUtility.SaveAsPrefabAsset(root, WeaponsBuilder.ModelPrefabsFolder + "/WM_ArmingSword.prefab");
-            }
-            finally
-            {
-                Object.DestroyImmediate(root);
-            }
-        }
-
-        private static void BuildSwordModel(Transform rig, Palette palette, WeaponDefinition sword)
-        {
-            float bladeLength = sword.BladeEnd - sword.BladeStart;
-            Visual(PrimitiveType.Cube, "Blade", rig, new Vector3(0f, 0f, sword.BladeStart + bladeLength * 0.5f),
-                new Vector3(0.008f, 0.045f, bladeLength), palette.Steel);
-            Visual(PrimitiveType.Cube, "Guard", rig, new Vector3(0f, 0f, sword.BladeStart - 0.012f),
-                new Vector3(0.025f, 0.2f, 0.025f), palette.Steel);
-            Visual(PrimitiveType.Cylinder, "Grip", rig, new Vector3(0f, 0f, 0f),
-                new Vector3(0.032f, 0.08f, 0.032f), palette.Leather, new Vector3(90f, 0f, 0f));
-            Visual(PrimitiveType.Sphere, "Pommel", rig, new Vector3(0f, 0f, -0.1f), Vector3.one * 0.045f, palette.Steel);
         }
 
         // ---------------------------------------------------------------- player

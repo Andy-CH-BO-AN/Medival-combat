@@ -47,15 +47,17 @@ namespace MedievalCombat.App
                 SoundSettings.Enabled = !SoundSettings.Enabled;
             }
 
-            const float panelWidth = 460f;
+            const float panelWidth = 680f;
             float x = (w - panelWidth) * 0.5f;
-            float y = h * 0.16f;
 
             bool pickWeapons = weapons != null && weapons.Count > 1;
             float pickHeight = pickWeapons
                 ? 20f + 2f * 34f + (Rows(weapons.Count) + Rows(weapons.Count + 1)) * RowHeight
                 : 0f;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 650f + pickHeight));
+            float panelHeight = 650f + pickHeight;
+            // A low window: the panel moves up before its last lines run off the screen.
+            float y = Mathf.Max(20f, Mathf.Min(h * 0.16f, h - panelHeight + 10f));
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, panelHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
 
@@ -83,7 +85,7 @@ namespace MedievalCombat.App
             {
                 y += 50f;
                 int mine = DuelSettings.PlayerWeapon;
-                bool myShield = DuelSettings.PlayerShield;
+                int myShield = DuelSettings.PlayerShield;
                 bool noRandom = false;
                 if (WeaponRow(x, ref y, panelWidth, "你的武器", ref mine, ref myShield, false, ref noRandom))
                 {
@@ -92,7 +94,7 @@ namespace MedievalCombat.App
                 }
 
                 int theirs = DuelSettings.OpponentWeapon;
-                bool theirShield = DuelSettings.OpponentShield;
+                int theirShield = DuelSettings.OpponentShield;
                 bool random = DuelSettings.OpponentRandom;
                 if (WeaponRow(x, ref y, panelWidth, "對手武器", ref theirs, ref theirShield, true, ref random))
                 {
@@ -126,38 +128,45 @@ namespace MedievalCombat.App
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下", MenuStyle.Text);
         }
 
-        private const int PerRow = 5;
+        private const int PerRow = 6;
         private const float RowHeight = 48f;
 
         private static float Rows(int toggles) => Mathf.Ceil(toggles / (float)PerRow);
 
         /// <summary>
-        /// A labelled row of toggles, one per catalog weapon (plus 「隨機」 when allowed), with a
-        /// shield toggle beside the label. A shield and a two-handed grip exclude each other:
+        /// A labelled row of toggles, one per catalog weapon (plus 「隨機」 when allowed), with
+        /// the shields beside the label. A shield and a two-handed grip exclude each other:
         /// picking one swaps the other to the one-handed grip or drops the shield. A random pick
-        /// draws its own shield, so the shield toggle hides. Returns true when something changed.
+        /// draws its own shield, so the shield toggles hide. Returns true when something changed.
         /// </summary>
-        private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref bool withShield,
+        private bool WeaponRow(float x, ref float y, float width, string label, ref int picked, ref int shield,
             bool allowRandom, ref bool random)
         {
             int count = weapons.Count;
             int start = Mathf.Clamp(picked, 0, count - 1);
-            bool startShield = withShield && weapons.Shield != null;
+            int startShield = weapons.Shield(shield) != null ? shield : 0;
             bool startRandom = allowRandom && random;
             picked = start;
-            withShield = startShield;
+            shield = startShield;
             random = startRandom;
-            GUI.Label(new Rect(x, y, width, 24f), label, MenuStyle.Text);
-            if (weapons.Shield != null && !random)
+            const float labelWidth = 84f;
+            int shields = weapons.Shields.Count;
+            bool pickShield = shields > 0 && !random;
+            GUI.Label(new Rect(x, y - 4f, pickShield ? labelWidth : width, 24f), label, MenuStyle.Text);
+            if (pickShield)
             {
-                const float shieldWidth = 150f;
-                if (MenuStyle.Toggle(new Rect(x + width - shieldWidth, y - 8f, shieldWidth, 32f), "＋" + weapons.Shield.DisplayName, withShield))
+                float each = (width - labelWidth) / (shields + 1);
+                for (int i = 0; i <= shields; i++)
                 {
-                    withShield = !withShield;
-                    WeaponDefinition current = weapons.Get(picked);
-                    if (withShield && current.IsTwoHanded && current.AlternateGrip != null && weapons.IndexOf(current.AlternateGrip) >= 0)
+                    string name = i == 0 ? "不拿盾" : weapons.Shield(i).DisplayName;
+                    if (MenuStyle.Toggle(new Rect(x + labelWidth + i * each + 6f, y - 8f, each - 6f, 32f), name, i == shield) && i != shield)
                     {
-                        picked = weapons.IndexOf(current.AlternateGrip);
+                        shield = i;
+                        WeaponDefinition current = weapons.Get(picked);
+                        if (shield > 0 && current.IsTwoHanded && current.AlternateGrip != null && weapons.IndexOf(current.AlternateGrip) >= 0)
+                        {
+                            picked = weapons.IndexOf(current.AlternateGrip);
+                        }
                     }
                 }
             }
@@ -184,12 +193,12 @@ namespace MedievalCombat.App
                 {
                     picked = i;
                     random = false;
-                    withShield &= !weapon.IsTwoHanded;
+                    shield = weapon.IsTwoHanded ? 0 : shield;
                 }
             }
 
             y += Rows(toggles) * RowHeight + 4f;
-            return picked != start || withShield != startShield || random != startRandom;
+            return picked != start || shield != startShield || random != startRandom;
         }
     }
 }

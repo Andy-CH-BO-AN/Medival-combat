@@ -104,7 +104,7 @@ namespace MedievalCombat.Modes
             {
                 weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
                 int theirs = DuelSettings.OpponentWeapon;
-                bool theirShield = DuelSettings.OpponentShield;
+                int theirShield = DuelSettings.OpponentShield;
                 if (DuelSettings.OpponentRandom)
                 {
                     weapons.PickRandom(new System.Random(), out theirs, out theirShield);
