@@ -144,6 +144,35 @@ namespace MedievalCombat.Tests
             Assert.That(highest - lowest, Is.LessThan(0.03f));
         }
 
+        /// <summary>His mount shot from under him at full speed, he flies on, and his eyes with him, not after him.</summary>
+        [UnityTest]
+        public IEnumerator Player_ThrownAtAGallop_KeepsItsEyesInItsHead()
+        {
+            _floor.transform.localScale = Vector3.one * 40f;
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            var mannequin = body.GetComponent<Mannequin>();
+            Mount mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1);
+            yield return Frames(10);
+            for (int i = 0; i < 180; i++)
+            {
+                mount.Motor.Steer(1f, 0f, true);
+                yield return null;
+            }
+
+            mount.Health.ApplyHit(new HitInfo(BodyZone.Torso, 500f, false, mount.transform.position, Vector3.forward, 0f, null, null));
+            Assert.That(mannequin.IsLimp, Is.True);
+            float furthest = 0f;
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                furthest = Mathf.Max(furthest, Vector3.Distance(fighter.ViewAnchor.position, mannequin.HeadCenter));
+            }
+
+            Object.Destroy(mount.gameObject);
+            Assert.That(furthest, Is.LessThan(0.4f));
+        }
+
         [UnityTest]
         public IEnumerator Player_HandsStayOnEveryWeapon_WhereverItLooks()
         {

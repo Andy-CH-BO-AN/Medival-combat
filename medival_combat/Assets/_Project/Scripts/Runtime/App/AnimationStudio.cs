@@ -454,7 +454,7 @@ namespace MedievalCombat.App
             // Who does what, under his feet.
             WeaponDefinition weapon = weapons.Get(_pick.Weapon);
             string gear = _pick.Shield > 0 ? weapon.DisplayName + "＋" + weapons.Shield(_pick.Shield).DisplayName : weapon.DisplayName;
-            Shadowed(new Rect(w * 0.5f - 300f, h - 104f, 600f, 34f), soldiers.Name(_pick.Look) + "・" + gear, _label);
+            Shadowed(new Rect(w * 0.5f - 300f, h - 104f, 600f, 34f), soldiers.Name(_pick.Look) + "・" + gear + (_pick.Mount > 0 ? "・" + mounts.Name(_pick.Mount) : ""), _label);
             Shadowed(new Rect(w * 0.5f - 300f, h - 70f, 600f, 28f), ClipLine(), _clip);
         }
 
