@@ -34,7 +34,7 @@ description: 在 Unity 遊戲裡做音效時使用：找可用的音檔、轉檔
 clip() { # clip 來源 輸出.ogg [mono|stereo，預設 mono]
   local f="aformat=sample_fmts=flt:sample_rates=44100:channel_layouts=${3:-mono}" p
   p=$(ffmpeg -nostdin -hide_banner -i "$1" -vn -af "$f,astats=measure_perchannel=none" -f null - 2>&1 | sed -n 's/.*Peak level dB: //p')
-  [ -n "$p" ] || { echo "讀不到 $1" >&2; return 1; }
+  case "$p" in ''|-inf) echo "讀不到或沒有聲音：$1" >&2; return 1;; esac
   ffmpeg -nostdin -v error -y -i "$1" -vn -af "$f,volume=$(awk "BEGIN{print -2-($p)}")dB" -c:a libvorbis -q:a 5 "$2"
 }
 ```
@@ -129,7 +129,7 @@ public sealed class GameAudio : MonoBehaviour
     public void Stop(SoundGroup group)
     {
         foreach (var voice in _voices)
-            if (voice.group == group && voice.source.isPlaying) voice.source.Stop();
+            if (voice.group == group) voice.source.Stop(); // 不看 isPlaying，暫停中的聲音也要停掉
     }
 
     private AudioSource NewSource()
@@ -207,7 +207,7 @@ public sealed class GameAudio : MonoBehaviour
 | 走動時音調怪怪的 | Doppler | `dopplerLevel = 0` |
 | 循環音有喀聲或停頓 | MP3 空白，或接縫沒處理 | 改 Ogg，重剪接縫 |
 | 打擊聲慢半拍 | 音檔開頭有空白，或長檔沒預載 | 剪掉空白，短音效預先載入 |
-| 加了新 ID 後聲音全錯位 | enum 插在中間 | 只往最後加，已經插了就重建音效庫 |
+| 加了新 ID 後聲音全錯位 | enum 插在中間 | 只往最後加。已經插了就先把新值移到最後，再重建音效庫 |
 | 第二次 play 聲音變兩倍 | 事件重複訂閱 | `OnDisable` 解除，靜態訂閱先減再加 |
 | 測試在編輯器過、批次失敗 | 射線或搜尋時序 | 先同步 transform，等角色被注意到 |
 

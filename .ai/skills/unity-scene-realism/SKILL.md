@@ -32,7 +32,7 @@ description: 在 Unity URP 裡把場景做得真實好看時使用：打光、�
 - 切到要比較的品質等級，截完還原。
 - 關掉縮放和 STP，相機用 SMAA。`m_RenderScale` 設 1 之外，6.0 到 6.6 的 `m_UpscalingFilter` 要從 4 改成 0，6.7 的 `m_ScalingMode` 要設 0。只改 scale 沒用，STP 在 1.0 還是會執行並強制 TAA。TAA 和 STP 需要前幾張畫面，單張會糊或殘留上一個視角。
 - 呼叫 `DynamicGI.UpdateEnvironment()`，再 `RenderProbe()`，等 `IsFinishedRendering` 才截。編輯模式要自己呼叫 `EditorApplication.QueuePlayerLoopUpdate()` 推進畫面，並設等待上限。
-- 等待期間使用者可能進 play mode 或換場景，截之前再檢查一次。用 `try/finally` 還原所有設定。
+- 等待期間使用者可能進 play mode 或換場景，截之前再檢查一次。用 `EditorApplication.LockReloadAssemblies()` 擋住重新編譯，截完解鎖。用 `try/finally` 還原所有設定。
 
 ## 2. 畫面基底
 
@@ -51,7 +51,7 @@ description: 在 Unity URP 裡把場景做得真實好看時使用：打光、�
 
 - 相機的 `renderPostProcessing` 要打開，否則 Volume 全部沒作用。
 - 霧的濃度算法：`1 - exp(-密度 × 距離)`。霧的顏色取天空地平線的顏色，遠景才會融進天空。
-- TAA 和 STP 要關 MSAA，不能用 camera stacking 或 Dynamic Resolution，相機也要開 post-processing，否則會默默失效。
+- TAA 和 STP 要關 MSAA，不能用 camera stacking 或 Dynamic Resolution，相機也要開 post-processing，否則會失效，先看 Console 有沒有 "Disabling TAA" 的警告。
 - 動態模糊和景深先不要開，動作遊戲容易看不清。
 
 ## 3. 天空和環境光
@@ -87,10 +87,11 @@ avg = lin(np.asarray(img) / 255.).reshape(-1, 3).mean(0)
 print("_BaseColor", srgb(lin(np.array([r, g, b])) / avg).round(3))
 sm = 255 - grey(rough); zero = np.zeros_like(sm)
 Image.fromarray(np.dstack([zero, zero, zero, sm]).round().astype("uint8")).save(out)
-print("_Smoothness", round(min(1, s / max(sm.mean() / 255, 1e-3)), 3))
+k = s / max(sm.mean() / 255, 1e-3)
+print("_Smoothness", round(min(1, k), 3), "" if k <= 1 else f"目標太高，實際平均只有 {sm.mean() / 255:.2f}")
 ```
 
-- 目標顏色填原本純色材質的 sRGB 值。tint 大於 1 是正常的，代表貼圖比原色暗。
+- 目標顏色填原本純色材質的 sRGB 值。tint 大於 1 是正常的，代表貼圖比原色暗。這種值要用 `material.SetColor` 或直接寫進 `.mat`，Inspector 的顏色欄位最多只能填 1。
 - 拿 tint 和目標色比三個值的比例：差很多才代表貼圖本身有顏色，改用 `grey`，布料、大理石常需要。目標色本來就鮮豔時，三個 tint 不同是正常的。
 - 腳本輸出的 metallic 固定是 0，只適用非金屬。開了 `_METALLICSPECGLOSSMAP` 後 `_Metallic` 滑桿就沒作用，金屬材質要把 metallic 寫進 R。
 - 用程式設貼圖時要一起開 keyword：`_NORMALMAP`、`_METALLICSPECGLOSSMAP`。只設貼圖不會生效。
@@ -184,6 +185,6 @@ print("_Smoothness", round(min(1, s / max(sm.mean() / 255, 1e-3)), 3))
 - 編譯沒有錯誤，PlayMode 測試在編輯器和批次模式都跑過。
 - 測試讀 `RenderSettings` 前，先把目標場景設成 active。
 - 每個新檔案都有 `.meta`。
-- 烘焙資料是二進位檔。`git add` 前先在 `.gitattributes` 替 `**/LightingData.asset` 和 `*.bytes` 加 LFS 規則（`filter=lfs diff=lfs merge=lfs -text`），否則可能被換行轉換弄壞。
+- 烘焙資料是二進位檔。`git add` 前先在 `.gitattributes` 替 `**/LightingData.asset` 和 `*.bytes` 加 LFS 規則（`filter=lfs diff=lfs merge=lfs -text`），否則可能被換行轉換弄壞。這兩行要放在 `*.asset` 那行後面，後面的規則才會蓋過前面的。
 - 素材的授權允許放進這個 repo，來源記在 `ATTRIBUTION.md`。
 - 沒有 Unity 編輯器時，明講哪些還沒編譯、沒看過畫面，不要說完成。
