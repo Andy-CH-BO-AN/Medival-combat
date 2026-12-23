@@ -1895,7 +1895,55 @@ namespace MedievalCombat.Combat
                 // The thumb closes the ring from the other side, over the handle next to the index finger.
                 Vector3 palm = _hand.rotation * _palmLocal;
                 Vector3 towardsIndex = _hand.rotation * _gripFrameLocal * Vector3.forward;
-                CloseThumb(centre + palm * (touch + FingerHalfThickness) + towardsIndex * ThumbUpTheHandle);
+                WrapThumb(centre, towardsIndex, palm, touch + FingerHalfThickness, ThumbUpTheHandle);
+            }
+
+            /// <summary>
+            /// Lays the thumb round a handle, joint by joint from the base: each bone ends on the
+            /// handle's surface (<paramref name="radius"/> from its middle), a little further round
+            /// and nearer <paramref name="endHeight"/> (up the handle from the grip's middle). A thumb does not curl like a finger: it swings across
+            /// the palm and lies over what the others hold. Reaching for it with the tip alone left the thumb
+            /// standing off the handle and folded back at the last joint, as if broken.
+            /// </summary>
+            private void WrapThumb(Vector3 centre, Vector3 axis, Vector3 palm, float radius, float endHeight)
+            {
+                Vector3 front = Vector3.ProjectOnPlane(palm, axis).normalized;
+                Vector3 round = Vector3.ProjectOnPlane(_hand.rotation * _gripFrameLocal * Vector3.up, axis).normalized;
+                int joints = 0;
+                float left = 0f; // the length still to lay
+                while (joints < _fingers.Length && _fingers[joints].Thumb)
+                {
+                    Finger f = _fingers[joints++];
+                    f.Bone.localRotation = f.Rest;
+                    left += Vector3.Distance(f.Bone.position, f.Bone.TransformPoint(f.TipLocal));
+                }
+
+                for (int i = 0; i < joints; i++)
+                {
+                    Finger f = _fingers[i];
+                    Vector3 from = f.Bone.position;
+                    float length = Vector3.Distance(from, f.Bone.TransformPoint(f.TipLocal));
+                    Vector3 off = from - centre;
+                    float height = Vector3.Dot(off, axis);
+                    height += (endHeight - height) * length / Mathf.Max(left, 1e-4f);
+                    left -= length;
+                    float start = Mathf.Atan2(Vector3.Dot(off, round), Vector3.Dot(off, front));
+                    Vector3 to = from;
+                    // From off the handle it goes past the side of it, not straight at it, or the
+                    // next joint would have to fold sharply.
+                    float passing = Mathf.Acos(Mathf.Clamp01(radius / Mathf.Max(Vector3.ProjectOnPlane(off, axis).magnitude, radius)));
+                    for (float turn = passing; turn < Mathf.PI; turn += 0.03f)
+                    {
+                        to = centre + axis * height + (front * Mathf.Cos(start + turn) + round * Mathf.Sin(start + turn)) * radius;
+                        if (Vector3.Distance(from, to) >= length)
+                        {
+                            break;
+                        }
+                    }
+
+                    f.Bone.rotation = Quaternion.FromToRotation(f.Bone.TransformPoint(f.TipLocal) - from, to - from) * f.Bone.rotation;
+                    f.Bone.localRotation = Quaternion.RotateTowards(f.Rest, f.Bone.localRotation, ThumbRange[f.Joint]);
+                }
             }
 
             /// <summary>A bare fist: every finger closed all the way, the thumb across them.</summary>
@@ -1904,37 +1952,10 @@ namespace MedievalCombat.Combat
                 Curl(degrees, 0f);
                 if (_indexMiddle != null && _indexTip != null)
                 {
-                    // Over the index finger and on to the middle one: a long thumb stopped at the
-                    // first would stand up in a hook.
-                    Vector3 towardsLittle = _hand.rotation * _gripFrameLocal * Vector3.back;
-                    CloseThumb((_indexMiddle.position + _indexTip.position) * 0.5f + towardsLittle * ThumbAcrossTheFist
-                        + _hand.rotation * _palmLocal * (FingerHalfThickness * 2f));
-                }
-            }
-
-            /// <summary>
-            /// Brings the thumb's tip to a point, each joint within its range. A thumb does not
-            /// curl like a finger: it swings across the palm and lies over what the others hold.
-            /// </summary>
-            private void CloseThumb(Vector3 target)
-            {
-                int joints = 0;
-                while (joints < _fingers.Length && _fingers[joints].Thumb)
-                {
-                    _fingers[joints].Bone.localRotation = _fingers[joints].Rest;
-                    joints++;
-                }
-
-                for (int pass = 0; pass < 8 && joints > 0; pass++)
-                {
-                    for (int i = joints - 1; i >= 0; i--)
-                    {
-                        Finger f = _fingers[i];
-                        Finger last = _fingers[joints - 1];
-                        Vector3 tip = last.Bone.TransformPoint(last.TipLocal);
-                        f.Bone.rotation = Quaternion.FromToRotation(tip - f.Bone.position, target - f.Bone.position) * f.Bone.rotation;
-                        f.Bone.localRotation = Quaternion.RotateTowards(f.Rest, f.Bone.localRotation, ThumbRange[f.Joint]);
-                    }
+                    // Round the closed fingers, as if they were the handle.
+                    Vector3 palm = _hand.rotation * _palmLocal;
+                    float depth = Vector3.Dot((_indexMiddle.position + _indexTip.position) * 0.5f - GripWorld, palm);
+                    WrapThumb(GripWorld, _hand.rotation * _gripFrameLocal * Vector3.forward, palm, Mathf.Max(0f, depth) + FingerHalfThickness * 2f, ThumbUpTheFist);
                 }
             }
 
@@ -1942,9 +1963,8 @@ namespace MedievalCombat.Combat
             private static readonly Vector3 ThumbRange = new Vector3(60f, 45f, 55f);
             /// <summary>How far from the grip's middle towards the index finger the thumb's tip lies (m).</summary>
             private const float ThumbUpTheHandle = 0.02f;
-
-            /// <summary>How far past the index finger the thumb of a bare fist lies across the others (m).</summary>
-            private const float ThumbAcrossTheFist = 0.035f;
+            /// <summary>The same for a bare fist: lower, across the index and the middle finger.</summary>
+            private const float ThumbUpTheFist = -0.01f;
 
             private const float FingerHalfThickness = 0.009f;
 
