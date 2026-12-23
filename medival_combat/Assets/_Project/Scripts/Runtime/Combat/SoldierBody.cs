@@ -781,7 +781,7 @@ namespace MedievalCombat.Combat
                 _combatant = GetComponent<MeleeCombatant>();
             }
 
-            Transform rig = _combatant != null ? _combatant.WeaponRig : null;
+            Transform rig = _combatant != null && !_combatant.HandsOpen ? _combatant.WeaponRig : null;
             if (rig != null && _combatant.HasBow && rig.gameObject.activeInHierarchy)
             {
                 PlaceBowHands(rig);

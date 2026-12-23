@@ -219,6 +219,54 @@ namespace MedievalCombat.Tests
             Assert.That(HeadHeight(rig), Is.EqualTo(headBefore.y).Within(0.03f));
         }
 
+        /// <summary>Whichever way a body falls, knees fold back and elbows forwards, never the other way.</summary>
+        [UnityTest]
+        public IEnumerator Ragdoll_KneesAndElbowsNeverFoldTheWrongWay(
+            [Values("Duelist", "Player", "SparringDummy", "TrainingMannequin")] string prefab)
+        {
+            Vector3[] pushes = { Vector3.back, Vector3.forward, Vector3.left, Vector3.right };
+            var bodies = new List<Mannequin>();
+            for (int i = 0; i < pushes.Length; i++)
+            {
+                GameObject go = Object.Instantiate(Load<GameObject>($"Assets/_Project/Prefabs/{prefab}.prefab"),
+                    new Vector3(5f * i - 7.5f, 0.02f, 0f), Quaternion.identity);
+                _spawned.Add(go);
+                bodies.Add(go.GetComponent<Mannequin>());
+            }
+
+            yield return new WaitForSeconds(0.2f);
+            for (int i = 0; i < pushes.Length; i++)
+            {
+                bodies[i].GoLimp(pushes[i], 3.6f, bodies[i].Chest.position + Vector3.up * 0.2f);
+            }
+
+            // Landing on an arm can press it past its limit for a frame or two; a joint that is
+            // really broken stays that way.
+            var wrongFor = new float[pushes.Length, 11];
+            float end = Time.time + 1.5f;
+            while (Time.time < end)
+            {
+                yield return null;
+                for (int i = 0; i < pushes.Length; i++)
+                {
+                    Rigidbody[] b = bodies[i].Bones; // 4, 6: forearms; 8, 10: shins
+                    foreach (int k in new[] { 4, 6, 8, 10 })
+                    {
+                        float wrong = k < 8 ? BackwardBend(b[k]) : -BackwardBend(b[k]);
+                        wrongFor[i, k] = wrong > 35f && wrong < 145f ? wrongFor[i, k] + Time.deltaTime : 0f;
+                        Assert.That(wrongFor[i, k], Is.LessThan(0.15f), $"{b[k].name} folded {wrong:F0} degrees the wrong way, pushed {pushes[i]}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>How far a limb's lower half points behind its upper half, degrees (negative: in front).</summary>
+        private static float BackwardBend(Rigidbody lower)
+        {
+            Vector3 along = lower.transform.localRotation * Vector3.down;
+            return Mathf.Atan2(-along.z, -along.y) * Mathf.Rad2Deg;
+        }
+
         [UnityTest]
         public IEnumerator BlowOnALimpBody_ShovesItWithoutAnotherReaction()
         {

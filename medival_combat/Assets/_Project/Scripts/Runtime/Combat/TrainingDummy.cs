@@ -113,7 +113,7 @@ namespace MedievalCombat.Combat
             {
                 if (!TryGetComponent(out HitReactions _))
                 {
-                    _mannequin.GoLimp(push, 3.6f, hit.Point);
+                    _mannequin.GoLimp(push, 3.6f, hit.Point, letGo: true);
                 }
 
                 return;

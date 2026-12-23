@@ -77,7 +77,9 @@ namespace MedievalCombat.Combat
             forearm = Bone(name.Replace("UpperArm", "Forearm"), upper.transform, new Vector3(0f, -0.29f, 0f), 2f);
             forearm.transform.localRotation = Quaternion.Euler(elbowBend, 0f, 0f);
             CapsuleShape(forearm, new Vector3(0f, -0.14f, 0f), 0.05f, 0.3f, skin);
-            Joint(forearm, upper, -130f, 0f, 10f, 10f);
+            // On top of the bend at rest: 120-130 degrees in all. The weight of the body landing on
+            // the arm pushes it some way past the limit, and must not fold it right through itself.
+            Joint(forearm, upper, -110f, 0f, 10f, 10f);
 
             hand = new GameObject("Hand").transform;
             hand.SetParent(forearm.transform, false);
@@ -125,7 +127,10 @@ namespace MedievalCombat.Combat
         {
             var joint = bone.gameObject.AddComponent<CharacterJoint>();
             joint.connectedBody = parent;
-            joint.axis = Vector3.right;
+            // A joint counts its twist the opposite way to Quaternion.AngleAxis. About -X, the limits
+            // mean the same as the poses in Mannequin: positive bends a knee back, negative an elbow
+            // forwards. About +X the ragdoll's knees and elbows fold the wrong way.
+            joint.axis = Vector3.left;
             joint.swingAxis = Vector3.forward;
             joint.lowTwistLimit = new SoftJointLimit { limit = lowTwist };
             joint.highTwistLimit = new SoftJointLimit { limit = highTwist };

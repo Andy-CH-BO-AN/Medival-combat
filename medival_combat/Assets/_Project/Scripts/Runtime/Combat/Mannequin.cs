@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MedievalCombat.Characters;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace MedievalCombat.Combat
     /// driven by how fast the root moves, a lean away from the last blow, and the right arm
     /// reaching for the weapon grip (two-bone IK).
     /// Knocked down or killed, the bones go dynamic (ragdoll) with the upper body thrown along the
-    /// push, so the body topples the way it was hit. Getting up blends every bone from where it
+    /// push, so the body topples the way it was hit; dead hands drop what they hold. Getting up blends every bone from where it
     /// lies back to the stand pose, with the root moved to where the pelvis landed.
     /// On a character with a CharacterController (the player) the bones never collide with it,
     /// and getting up teleports the controller. Built by <see cref="MannequinFactory"/>.
@@ -53,6 +54,7 @@ namespace MedievalCombat.Combat
         private MeleeCombatant _combatant;
         private Transform _weaponHome;
         private Transform _shieldHome;
+        private readonly List<DroppedGear> _dropped = new List<DroppedGear>();
         private float _upperArmLength;
         private float _forearmLength;
 
@@ -102,6 +104,18 @@ namespace MedievalCombat.Combat
 
         /// <summary>The foot (sole) below the knee along the shin, metres.</summary>
         private const float FootBelowKnee = 0.42f;
+
+        /// <summary>How fast a limp limb's turning dies away (1/s): flesh does not swing on like a chain.</summary>
+        private const float LimpAngularDamping = 2f;
+
+        /// <summary>
+        /// How fast limp bones that overlap come apart (m/s). The guard holds the arms against the
+        /// chest; at the engine's default 10 m/s they would throw the body about.
+        /// </summary>
+        private const float LimpSeparationSpeed = 1.5f;
+
+        private const float DroppedWeaponMass = 2f; // kg
+        private const float DroppedShieldMass = 5f;
 
         private void Awake()
         {
@@ -200,11 +214,17 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// Ragdoll. Each bone keeps going at <paramref name="speed"/> along the push scaled by its
         /// height, so the feet stay and the body topples that way; the bone nearest the blow gets a
-        /// little extra.
+        /// little extra. <paramref name="letGo"/> (a death): the hands open and what they held falls;
+        /// otherwise it goes down in them.
         /// </summary>
-        public void GoLimp(Vector3 worldPush, float speed, Vector3 hitPoint)
+        public void GoLimp(Vector3 worldPush, float speed, Vector3 hitPoint, bool letGo = false)
         {
             IsGettingUp = false;
+            if (letGo)
+            {
+                DropGear(worldPush, speed);
+            }
+
             if (!IsLimp)
             {
                 DetachWeapon();
@@ -532,6 +552,8 @@ namespace MedievalCombat.Combat
                 {
                     bone.isKinematic = false;
                     bone.interpolation = RigidbodyInterpolation.Interpolate;
+                    bone.angularDamping = LimpAngularDamping;
+                    bone.maxDepenetrationVelocity = LimpSeparationSpeed;
                     bone.WakeUp();
                 }
                 else
@@ -594,6 +616,52 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>
+        /// The dead hands open: weapon and shield fall from where they are, each on its own. Bare
+        /// fists stay on the arms.
+        /// </summary>
+        private void DropGear(Vector3 worldPush, float speed)
+        {
+            ResolveCombatant();
+            if (_combatant == null || _combatant.WeaponRig == null || _combatant.HandsOpen)
+            {
+                return;
+            }
+
+            if (_combatant.Weapon == null || _combatant.Weapon.IsBareHanded)
+            {
+                DetachWeapon();
+            }
+            else
+            {
+                if (!_combatant.WeaponPoseSuspended)
+                {
+                    _weaponHome = _combatant.WeaponRig.parent;
+                }
+
+                // Tipped over as well as pushed, so that none is left balancing on its end; and free
+                // of the arms and head, or a long haft caught under one is propped up by the body.
+                Vector3 tip = Vector3.Cross(Vector3.up, worldPush) * 2.5f;
+                _dropped.Add(DroppedGear.Drop(_combatant.WeaponRig, transform, DroppedWeaponMass, 0.35f,
+                    worldPush * (speed * 0.4f), tip, head, upperArmLeft, forearmLeft, upperArmRight, forearmRight));
+            }
+
+            Transform shield = _combatant.ShieldRig;
+            if (shield != null && _combatant.ShieldActive)
+            {
+                if (_shieldHome == null)
+                {
+                    _shieldHome = shield.parent;
+                }
+
+                _dropped.Add(DroppedGear.Drop(shield, transform, DroppedShieldMass, 0.6f,
+                    worldPush * (speed * 0.4f), Vector3.Cross(Vector3.up, worldPush) * 1.5f, forearmLeft, upperArmLeft));
+            }
+
+            _combatant.WeaponPoseSuspended = true;
+            _combatant.HandsOpen = true;
+        }
+
         private void AttachWeapon()
         {
             ResolveCombatant();
@@ -608,6 +676,16 @@ namespace MedievalCombat.Combat
                 _combatant.ShieldRig.SetParent(_shieldHome, false);
                 _shieldHome = null;
             }
+            foreach (DroppedGear gear in _dropped)
+            {
+                if (gear != null)
+                {
+                    Destroy(gear.gameObject);
+                }
+            }
+
+            _dropped.Clear();
+            _combatant.HandsOpen = false;
             _combatant.WeaponPoseSuspended = false;
         }
     }
