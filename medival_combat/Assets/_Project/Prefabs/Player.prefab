@@ -1470,6 +1470,7 @@ GameObject:
   - component: {fileID: 5015070355811871562}
   - component: {fileID: 3118480513883475320}
   - component: {fileID: 5245436245092037201}
+  - component: {fileID: 5652687457748134025}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1702,10 +1703,25 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e3a737342b8af49f6aa8be6e19c3ceb6, type: 2}
   - {fileID: 11400000, guid: b1f33b6f2b65f4633bd82fee53af0a83, type: 2}
   - {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
+  - {fileID: 11400000, guid: 9c11b2612c31045939cc08b4c1a987fa, type: 2}
   scrollPerWeapon: 1
   scrollCooldown: 0.3
   scrollForget: 0.25
   scrollBlockGuard: 0.3
+--- !u!114 &5652687457748134025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6057067177244999267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce9c42ba778794ecb94671bbf2519293, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Feedback.BowView
+  fullDrawZoom: 0.8
+  sharpness: 9
 --- !u!114 &1156515531981805900
 MonoBehaviour:
   m_ObjectHideFlags: 0

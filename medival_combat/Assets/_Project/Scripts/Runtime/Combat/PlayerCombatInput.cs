@@ -16,6 +16,8 @@ namespace MedievalCombat.Combat
     /// time except while stunned; scrolling is ignored while the block is held and just after,
     /// so fingers resting for a two-finger click do not change weapon.
     ///
+    /// With a bow, hold Attack (or Thrust) to draw and let go to shoot; Block lets the string down.
+    ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
     /// normal block, pressing just before it lands is a parry.
@@ -67,6 +69,8 @@ namespace MedievalCombat.Combat
         private float _nextScrollChange = float.NegativeInfinity;
         private float _blockHeldUntil = float.NegativeInfinity;
         private InputAction _look;
+        private bool _wantsDraw;
+        private bool _drawing;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
@@ -120,6 +124,7 @@ namespace MedievalCombat.Combat
             {
                 _cursorWasLocked = false; // the click on 繼續 must not also swing
                 _combatant.EndBlock();
+                LetDown();
                 return;
             }
 
@@ -132,12 +137,17 @@ namespace MedievalCombat.Combat
             if (Suppressed || !cursorOk)
             {
                 _combatant.EndBlock();
+                LetDown();
                 return;
             }
 
             UpdateBlock();
             UpdateScroll();
-            if (_attack.WasPressedThisFrame())
+            if (_combatant.HasBow)
+            {
+                UpdateBow();
+            }
+            else if (_attack.WasPressedThisFrame())
             {
                 _combatant.TryStartAttack(PredictedDirection);
             }
@@ -145,7 +155,8 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TryStartThrust();
             }
-            else if (_bash != null && _bash.WasPressedThisFrame())
+
+            if (_bash != null && _bash.WasPressedThisFrame())
             {
                 _combatant.TryStartBash();
             }
@@ -157,6 +168,47 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TrySwitchGrip();
             }
+        }
+
+        /// <summary>
+        /// The bow: hold Attack (or Thrust, so a trackpad finger is free to aim) to draw, let go to
+        /// shoot, press Block to let the string down. Held while the next arrow is being nocked, it
+        /// draws as soon as it can.
+        /// </summary>
+        private void UpdateBow()
+        {
+            bool pressed = _attack.WasPressedThisFrame() || (_thrust != null && _thrust.WasPressedThisFrame());
+            bool held = _attack.IsPressed() || (_thrust != null && _thrust.IsPressed());
+            if (_block.WasPressedThisFrame())
+            {
+                LetDown();
+                return;
+            }
+
+            if (_drawing && !_combatant.IsDrawing)
+            {
+                // Struck, or the arm gave out: a new press is needed.
+                _drawing = false;
+                _wantsDraw = false;
+            }
+
+            _wantsDraw = held && (_wantsDraw || pressed);
+            if (_drawing && !held)
+            {
+                _drawing = false;
+                _combatant.ReleaseShot();
+            }
+            else if (_wantsDraw && !_drawing)
+            {
+                _drawing = _combatant.TryStartDraw();
+            }
+        }
+
+        private void LetDown()
+        {
+            _drawing = false;
+            _wantsDraw = false;
+            _combatant.CancelDraw();
         }
 
         private void UpdateScroll()

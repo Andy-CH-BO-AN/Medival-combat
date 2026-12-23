@@ -5,6 +5,7 @@ using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
@@ -113,6 +114,53 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Thrust));
             Assert.That(_attacker.IsAttacking, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingAttack_DrawsTheBow_AndLettingGoShoots([Values(false, true)] bool withQ)
+        {
+            EquipBow();
+            ButtonControl button = withQ ? _keyboard.qKey : _mouse.leftButton;
+            int shots = 0;
+            _attacker.ShotFired += _ => shots++;
+            Press(button, queueEventOnly: true);
+            yield return new WaitForSeconds(_attacker.Weapon.DrawTime + 0.3f);
+            Assert.That(_attacker.IsDrawing, Is.True);
+            Assert.That(_attacker.Draw, Is.EqualTo(1f));
+            Assert.That(_player.GetComponent<MedievalCombat.Feedback.BowView>().Zoom, Is.LessThan(0.9f), "the view narrows");
+            Assert.That(_player.GetComponent<FirstPersonMotor>().SpeedScale, Is.LessThan(1f), "and it walks slowly");
+            Release(button, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(shots, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator RightClick_LetsTheBowDown_WithoutShooting()
+        {
+            EquipBow();
+            int shots = 0;
+            _attacker.ShotFired += _ => shots++;
+            Press(_mouse.leftButton, queueEventOnly: true);
+            yield return new WaitForSeconds(_attacker.Weapon.DrawTime + 0.1f);
+            Press(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            yield return null;
+            Assert.That(_attacker.IsDrawing, Is.False);
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(_attacker.IsDrawing, Is.False, "the held button does not draw it again");
+            Release(_mouse.leftButton, queueEventOnly: true);
+            yield return null;
+            Release(_mouse.rightButton, queueEventOnly: true);
+            yield return null;
+            Assert.That(shots, Is.EqualTo(0));
+        }
+
+        private void EquipBow()
+        {
+            WeaponDefinition bow = System.Array.Find(_input.Loadout, w => w.IsBow);
+            Assert.That(bow, Is.Not.Null, "the player carries a bow");
+            _attacker.Equip(bow);
         }
 
         [UnityTest]

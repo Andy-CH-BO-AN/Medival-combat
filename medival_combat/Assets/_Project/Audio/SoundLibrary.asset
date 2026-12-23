@@ -126,3 +126,23 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 0a8a422c61a847e6931b6c5f9f1a7eb8, type: 3}
     volume: 0.6
     pitchSpread: 0
+  - id: 17
+    clips:
+    - {fileID: 8300000, guid: ae6539a5fc8df4a08a475b130c6fd2f9, type: 3}
+    - {fileID: 8300000, guid: 2b3c438bb802c4087a1f4863734ba20a, type: 3}
+    volume: 0.3
+    pitchSpread: 0.06
+  - id: 18
+    clips:
+    - {fileID: 8300000, guid: 436b7a9f1bdb6490e96767211055b0cc, type: 3}
+    - {fileID: 8300000, guid: 1d58cf0a9c17546f5b505b33bdb44154, type: 3}
+    - {fileID: 8300000, guid: 37ee0bcb7700f4ac7989b350f35a2465, type: 3}
+    volume: 0.55
+    pitchSpread: 0.06
+  - id: 19
+    clips:
+    - {fileID: 8300000, guid: de61eddbfec764f8a9b586e734c3dd83, type: 3}
+    - {fileID: 8300000, guid: 8a42f1193121b42c89d6692ec47e7174, type: 3}
+    - {fileID: 8300000, guid: b126c1d76c2e94c06b47f5e1147093d9, type: 3}
+    volume: 0.6
+    pitchSpread: 0.06

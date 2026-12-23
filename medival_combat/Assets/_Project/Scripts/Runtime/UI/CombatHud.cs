@@ -182,8 +182,18 @@ namespace MedievalCombat.UI
                 return;
             }
 
-            GUI.Label(new Rect(center.x - 10f, center.y - 12f, 20f, 24f), "+", _centerStyle);
-            DrawDirection(center);
+            Vector2 aim = center + SwayOnScreen();
+            GUI.Label(new Rect(aim.x - 10f, aim.y - 12f, 20f, 24f), "+", _centerStyle);
+            if (_combatant.HasBow && (_combatant.CurrentPhase == MeleeCombatant.Phase.Idle || _combatant.CurrentAttack == AttackKind.Shot)
+                && _combatant.CurrentPhase != MeleeCombatant.Phase.Stunned)
+            {
+                DrawBow(aim);
+            }
+            else
+            {
+                DrawDirection(center);
+            }
+
             DrawBars();
 
             if (now - _calloutTime < calloutSeconds && !string.IsNullOrEmpty(_callout))
@@ -201,6 +211,37 @@ namespace MedievalCombat.UI
                     : $"{_lastHit.Zone}{(_lastHit.ShaftHit ? " (矛桿)" : "")}  {_lastHit.Damage:0} dmg   ({_lastHit.Speed:0.0} m/s)";
                 GUI.Label(new Rect(center.x - 200f, Screen.height * 0.68f, 400f, 30f), text, _labelStyle);
             }
+        }
+
+        /// <summary>How far a shaking bow arm has carried the aim (screen pixels, y down).</summary>
+        private Vector2 SwayOnScreen()
+        {
+            Camera view = Camera.main;
+            if (view == null || !_combatant.IsDrawing)
+            {
+                return Vector2.zero;
+            }
+
+            float perTangent = Screen.height * 0.5f / Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Vector2 sway = _combatant.AimSway * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Tan(sway.x), -Mathf.Tan(sway.y)) * perTangent;
+        }
+
+        /// <summary>How far the bow is drawn: grey too little to shoot, white, then gold at full draw.</summary>
+        private void DrawBow(Vector2 aim)
+        {
+            if (!_combatant.IsDrawing)
+            {
+                return;
+            }
+
+            const float width = 64f;
+            float draw = _combatant.Draw;
+            bool tiring = _combatant.HeldAtFullDraw > _combatant.Weapon.SteadyTime;
+            Color fill = !_combatant.CanLoose ? new Color(0.65f, 0.65f, 0.65f)
+                : tiring ? new Color(1f, 0.45f, 0.3f)
+                : draw >= 1f ? new Color(1f, 0.8f, 0.3f) : Color.white;
+            Bar(new Rect(aim.x - width * 0.5f, aim.y + 24f, width, 5f), draw, fill);
         }
 
         private void DrawDirection(Vector2 center)
@@ -282,6 +323,11 @@ namespace MedievalCombat.UI
                 if (_combatant.ShieldActive)
                 {
                     text = $"{text}   ＋{_combatant.Shield.DisplayName}   R：盾擊";
+                }
+
+                if (_combatant.HasBow)
+                {
+                    text += _combatant.IsDrawing ? "   放開：射箭   右鍵：放下弓" : "   按住左鍵或 Q：拉弓";
                 }
 
                 text += "   V：踢";

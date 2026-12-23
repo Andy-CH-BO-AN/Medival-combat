@@ -1984,6 +1984,9 @@ MonoBehaviour:
     kickChance: 0.4
     attackInterval: {x: 0.7, y: 1.6}
     preferredDistance: 1.4
+    aimSpread: 1.7
+    aimLead: 0.6
+    aimTime: {x: 0.3, y: 0.9}
   seed: 0
   awarenessRange: 30
   turnSpeed: 320

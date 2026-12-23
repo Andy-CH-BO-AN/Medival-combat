@@ -68,8 +68,10 @@ namespace MedievalCombat.EditorTools
             WeaponsBuilder.BuildAxes(out WeaponDefinition handAxe, out WeaponDefinition greatAxe);
             WeaponDefinition longsword = WeaponsBuilder.BuildLongsword();
             WeaponDefinition fists = WeaponsBuilder.BuildFists(palette.Skin);
-            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists);
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists });
+            // Last, so the weapon choices saved by their place in the list stay what they were.
+            WeaponDefinition bow = WeaponsBuilder.BuildBow(palette.Wood, palette.Steel, palette.Leather);
+            WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow);
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             s_soldierLooks = SoldiersBuilder.Build();
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
@@ -216,6 +218,7 @@ namespace MedievalCombat.EditorTools
                 impulse.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
                 impulse.ImpulseDefinition.ImpulseDuration = 0.18f;
                 root.AddComponent<CombatFeedback>();
+                root.AddComponent<BowView>();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }

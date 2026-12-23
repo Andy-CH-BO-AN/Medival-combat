@@ -76,6 +76,18 @@ namespace MedievalCombat.Combat
         [Tooltip("How far a bash drives the shield out from the raised pose (m).")]
         [SerializeField, Min(0f)] private float shieldBashTravel = 0.22f;
 
+        [Header("Bow")]
+        [Tooltip("Where the right elbow points while drawing: back, in line with the arrow (body space).")]
+        [SerializeField] private Vector3 drawElbowHint = new Vector3(0.6f, 0.1f, -1f);
+        [Tooltip("Where the left elbow points while holding the bow: out and down, clear of the string.")]
+        [SerializeField] private Vector3 bowElbowHint = new Vector3(-1f, -0.35f, 0f);
+        [Tooltip("The fingers' joints hooked on the string (degrees), and how far past a fist's hold it lies (m).")]
+        [SerializeField] private Vector3 stringCurl = new Vector3(25f, 85f, 45f);
+        [SerializeField, Min(0f)] private float stringInFingers = 0.03f;
+        [SerializeField, Min(0.005f)] private float bowGripRadius = 0.026f;
+        [Tooltip("How much further than its clip the chest turns side on to draw (degrees).")]
+        [SerializeField, Range(0f, 80f)] private float sideOnTurn = 30f;
+
         [Header("Animation")]
         [Tooltip("Seconds to blend from the ragdoll's pose back to the animation once standing.")]
         [SerializeField, Min(0.01f)] private float standBlendSeconds = 0.35f;
@@ -94,6 +106,7 @@ namespace MedievalCombat.Combat
         private Arm _left;
         private float _torsoYaw;
         private float _torsoPitch;
+        private float _sideOn;       // 0 facing front .. 1 side on to draw a bow
 
         private bool _animated;
         private float _animWeight;  // 0: copies the mannequin; 1: animated
@@ -377,7 +390,8 @@ namespace MedievalCombat.Combat
                         Enter(SoldierAnimation.UpperLayer, pick.Move.StateId, ref _upperState);
                         _animator.SetFloat(SoldierAnimation.AttackTimeId, time);
                         _animator.SetBool(SoldierAnimation.MirrorId, pick.Mirrored);
-                        upper = 1f;
+                        // The arrow gone, an archer turns back to the front to take the next.
+                        upper = _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress > 2f ? 0f : 1f;
                     }
                 }
                 else if (_combatant.IsBlocking)
@@ -644,6 +658,12 @@ namespace MedievalCombat.Combat
             }
 
             Transform rig = _combatant != null ? _combatant.WeaponRig : null;
+            if (rig != null && _combatant.HasBow && rig.gameObject.activeInHierarchy)
+            {
+                PlaceBowHands(rig);
+                return;
+            }
+
             bool holding = rig != null && _combatant.Weapon != null && rig.gameObject.activeInHierarchy;
             // A weapon's blade runs along the rig's +Z and its edges (the cross-guard, an axe's
             // bit) along the rig's Y: the knuckles line up with the edge, as in a proper grip.
@@ -747,6 +767,62 @@ namespace MedievalCombat.Combat
             else
             {
                 _left.Curl(relaxedCurl, thumbCurl);
+            }
+        }
+
+        /// <summary>
+        /// The left fist round the bow's grip, the right fingers hooked on its string (or bringing
+        /// the next arrow to it). Both hands are square to what they hold, knuckles towards the
+        /// target, so each forearm runs along the arrow.
+        /// </summary>
+        private void PlaceBowHands(Transform rig)
+        {
+            _combatant.TryGetRightHandTarget(out Vector3 nock);
+            HandSwap = 0f;
+            _right.Clip = _left.Clip = default;
+            _right.AllowRegrip = _left.AllowRegrip = false;
+            _right.MaxGripRoll = _left.MaxGripRoll = 0f;
+            _right.ElbowPull = _left.ElbowPull = 2f;
+            _right.HomePull = _left.HomePull = 3f;
+            Vector3 shot = rig.up;
+            Vector3 shaft = Arm.SquareTo(rig.forward, shot);
+            // The string lies in the bend of the fingers, not in the palm.
+            Vector3 drawing = nock - shot * stringInFingers;
+            bool aiming = _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
+            TurnSideOn(aiming);
+            if (!_mannequin.IsLimp)
+            {
+                ReachWithBody(_right.WristFor(drawing, shaft, shot, transform), true,
+                    _left.WristFor(rig.position, shaft, shot, transform), true);
+            }
+
+            _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint, forearmTwistShare);
+            _left.Reach(rig.position, shaft, shot, transform, bowElbowHint, forearmTwistShare);
+            _right.Curl(stringCurl, 0.3f);
+            _left.Wrap(rig.forward, bowGripRadius, gripCurl);
+        }
+
+        /// <summary>
+        /// An archer draws side on, the left shoulder towards the target: the chest turns from the
+        /// waist while the head keeps looking at it.
+        /// </summary>
+        private void TurnSideOn(bool aiming)
+        {
+            // It turns as the string comes back: before that the drawing hand could not reach it.
+            float wanted = !aiming ? 0f : _combatant.IsDrawing ? Mathf.InverseLerp(0.4f, 0.95f, _combatant.Draw) : 1f;
+            _sideOn = Mathf.MoveTowards(_sideOn, wanted, Time.deltaTime / 0.3f);
+            Transform spine = Bone(HumanBodyBones.Spine);
+            Transform head = Bone(HumanBodyBones.Head);
+            if (_sideOn <= 0f || spine == null || _mannequin.IsLimp)
+            {
+                return;
+            }
+
+            Quaternion looking = head != null ? head.rotation : Quaternion.identity;
+            spine.rotation = Quaternion.AngleAxis(sideOnTurn * SwingMath.SmoothStep01(_sideOn), transform.up) * spine.rotation;
+            if (head != null)
+            {
+                head.rotation = looking;
             }
         }
 
@@ -1509,6 +1585,13 @@ namespace MedievalCombat.Combat
 
             /// <summary>How far the handle turns from straight across the palm towards the fingers, degrees.</summary>
             private const float GripDiagonal = 35f;
+
+            /// <summary>
+            /// The handle direction to ask for when a hand should hold <paramref name="handle"/>
+            /// straight across the palm, its fingers pointing along <paramref name="fingers"/>.
+            /// </summary>
+            public static Vector3 SquareTo(Vector3 handle, Vector3 fingers) =>
+                Vector3.Slerp(handle.normalized, fingers.normalized, GripDiagonal / 90f);
 
             private struct Finger
             {

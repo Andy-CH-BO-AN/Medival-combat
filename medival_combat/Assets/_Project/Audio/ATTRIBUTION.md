@@ -1,6 +1,6 @@
 # Sound effects
 
-Every clip here is **CC0** (public domain), taken from [OpenGameArt](https://opengameart.org). Each clip's own OpenGameArt page states CC0; it is listed here for reference, since CC0 asks no attribution.
+Except for the bow (below), every clip here is **CC0** (public domain), taken from [OpenGameArt](https://opengameart.org). Each clip's own OpenGameArt page states CC0; it is listed here for reference, since CC0 asks no attribution.
 
 Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS (`Gain` is the change in dB); short combat clips were mixed to mono, the crowd and the result stingers kept in stereo, and the applause was cut to its first 7 seconds with a 1-second fade.
 
@@ -51,6 +51,16 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 | CrowdCheer | `Clips/CrowdCheer/crowd_cheer.ogg` | https://opengameart.org/content/applause-in-a-large-hall-or-church | eXpl0it3r | `applause-clapping-church-crowd-immersive.wav` | +0.4 |
 | Victory | `Clips/Victory/victory.ogg` | https://opengameart.org/content/classic-fanfare-lick | fvcalderan | `fanfare_3.ogg` | +2.3 |
 | Defeat | `Clips/Defeat/defeat.ogg` | https://opengameart.org/content/game-over-trumpet-sfx | 0new4y | `losetrumpet_0.ogg` | +10.2 |
+
+## Made for this game
+
+The bow's sounds are original: synthesised by `scripts/gen-bow-sounds.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
+
+| Sound | Files |
+| --- | --- |
+| BowDraw | `Clips/BowDraw/bow_draw_1.wav`, `bow_draw_2.wav` |
+| BowRelease | `Clips/BowRelease/bow_release_1.wav` … `bow_release_3.wav` |
+| ArrowHit | `Clips/ArrowHit/arrow_hit_1.wav` … `arrow_hit_3.wav` |
 
 ## Sounds with no clip yet
 

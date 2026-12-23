@@ -52,6 +52,9 @@ namespace MedievalCombat.Characters
             set => manageCursor = value;
         }
 
+        /// <summary>Multiplies how far the view turns: less while a drawn bow narrows it.</summary>
+        public float LookScale { get; set; } = 1f;
+
         /// <summary>When true movement, jumping and looking are ignored (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
@@ -143,7 +146,7 @@ namespace MedievalCombat.Characters
                 degrees.y = -degrees.y;
             }
 
-            return degrees;
+            return degrees * LookScale;
         }
 
         private void UpdateSensitivityKeys()

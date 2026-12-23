@@ -55,7 +55,7 @@ namespace MedievalCombat.App
             float pickHeight = pickWeapons
                 ? 20f + 2f * 34f + (Rows(weapons.Count) + Rows(weapons.Count + 1)) * RowHeight
                 : 0f;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 626f + pickHeight));
+            MenuStyle.Panel(new Rect(x - 30f, y - 20f, panelWidth + 60f, 650f + pickHeight));
             GUI.Label(new Rect(x, y, panelWidth, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, panelWidth, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
 
@@ -122,11 +122,11 @@ namespace MedievalCombat.App
             }
 
             y += 76f;
-            GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 50f),
-                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停", MenuStyle.Text);
+            GUI.Label(new Rect(x - 20f, y, panelWidth + 40f, 74f),
+                "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下", MenuStyle.Text);
         }
 
-        private const int PerRow = 4;
+        private const int PerRow = 5;
         private const float RowHeight = 48f;
 
         private static float Rows(int toggles) => Mathf.Ceil(toggles / (float)PerRow);

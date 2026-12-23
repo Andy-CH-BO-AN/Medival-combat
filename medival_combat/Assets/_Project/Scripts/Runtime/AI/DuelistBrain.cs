@@ -22,10 +22,12 @@ namespace MedievalCombat.AI
     ///     shield as an opening.
     /// Its distance follows the reach of both weapons: a long weapon holds the opponent off, a
     /// short one presses inside its own reach, and rushes in past a weapon that outreaches it.
+    /// With a bow it keeps its distance and shoots; against one it closes in, behind its shield or
+    /// dodging (DuelistBrain.Archery.cs).
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
-    public sealed class DuelistBrain : MonoBehaviour
+    public sealed partial class DuelistBrain : MonoBehaviour
     {
         private enum Defense
         {
@@ -33,6 +35,7 @@ namespace MedievalCombat.AI
             Block,
             Parry,
             Backstep,
+            Dodge,
             Ignore,
         }
 
@@ -161,10 +164,12 @@ namespace MedievalCombat.AI
             if (opponent == null || opponent.IsDead || _self.IsDead || down || !InAwareness())
             {
                 _motor.SetMoveInput(Vector2.zero, false);
+                _self.CancelDraw();
                 LowerBlock();
                 return;
             }
 
+            WatchOpponent(Time.deltaTime);
             Face(Time.deltaTime);
             ReadOpponent();
             Move();
@@ -184,13 +189,15 @@ namespace MedievalCombat.AI
 
         private bool InAwareness() => Distance <= awarenessRange;
 
-        private bool OpponentThreatens => Distance <= (opponent.CurrentAttack == AttackKind.Thrust
+        private bool OpponentThreatens => OpponentShoots || Distance <= (opponent.CurrentAttack == AttackKind.Thrust
             ? opponent.ApproximateThrustReach
             : opponent.ApproximateReach) + 0.5f;
 
         private void Face(float dt)
         {
-            Vector3 to = ToOpponent();
+            Vector3 target = AimTarget();
+            Vector3 to = target - transform.position;
+            to.y = 0f;
             if (to.sqrMagnitude < 1e-4f)
             {
                 return;
@@ -204,7 +211,7 @@ namespace MedievalCombat.AI
             if (_self.ViewAnchor != null)
             {
                 Vector3 eye = _self.ViewAnchor.position;
-                Vector3 aim = opponent.transform.position + Vector3.up * aimHeight - eye;
+                Vector3 aim = target - eye;
                 float wanted = Mathf.Atan2(-aim.y, new Vector2(aim.x, aim.z).magnitude) * Mathf.Rad2Deg;
                 // AddLook: positive y looks up, i.e. lowers the pitch angle.
                 pitchDelta = Mathf.Clamp(_motor.Pitch - wanted, -rate * dt, rate * dt);
@@ -227,7 +234,7 @@ namespace MedievalCombat.AI
             }
 
             _opponentWasWinding = winding;
-            bool incoming = winding || phase == MeleeCombatant.Phase.Release;
+            bool incoming = winding || phase == MeleeCombatant.Phase.Release || ArrowComing;
 
             if (incoming)
             {
@@ -238,6 +245,9 @@ namespace MedievalCombat.AI
 
                 switch (_defense)
                 {
+                    case Defense.Block when OpponentShoots && Distance <= OwnReach:
+                        LowerBlock(); // past the arrow: strike instead
+                        break;
                     case Defense.Block:
                         RaiseBlock();
                         break;
@@ -274,6 +284,16 @@ namespace MedievalCombat.AI
             }
 
             DefensesChosen++;
+            if (OpponentShoots)
+            {
+                return _self.ShieldActive ? Defense.Block : Defense.Dodge;
+            }
+
+            if (_self.HasBow)
+            {
+                return Defense.Backstep; // a bow cannot block
+            }
+
             // A bash or a kick breaks a guard: the only answer is to step out of its way.
             if (opponent.CurrentAttack == AttackKind.Bash || opponent.CurrentAttack == AttackKind.Kick)
             {
@@ -338,7 +358,7 @@ namespace MedievalCombat.AI
 
         private float OwnReach => Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach);
 
-        private float OpponentReach => Mathf.Max(opponent.ApproximateReach, opponent.ApproximateThrustReach);
+        private float OpponentReach => opponent.HasBow ? opponent.ApproximateKickReach : Mathf.Max(opponent.ApproximateReach, opponent.ApproximateThrustReach);
 
         /// <summary>The opponent's weapon reaches clearly further than its own.</summary>
         private bool Outreached => OpponentReach > OwnReach + 0.4f;
@@ -359,6 +379,13 @@ namespace MedievalCombat.AI
 
         private void Move()
         {
+            _motor.SpeedScale = _self.MoveScale;
+            if (_self.HasBow)
+            {
+                MoveAsArcher();
+                return;
+            }
+
             float distance = Distance;
             float preferred = PreferredDistance;
             float forward = 0f;
@@ -383,7 +410,7 @@ namespace MedievalCombat.AI
             {
                 forward = 1f;
                 // Rush through the stretch where only the longer weapon reaches.
-                sprint = distance > 6f || (Outreached && distance <= OpponentReach + 0.3f);
+                sprint = distance > 6f || opponent.HasBow || (Outreached && distance <= OpponentReach + 0.3f);
             }
             else if (distance < preferred - 0.3f)
             {
@@ -397,7 +424,7 @@ namespace MedievalCombat.AI
                 _nextStrafeChange = Time.time + Mathf.Lerp(0.8f, 2.4f, Roll());
             }
 
-            float strafe = distance < 3f ? _strafe : 0f;
+            float strafe = _defense == Defense.Dodge ? DodgeSide() : distance < 3f ? _strafe : 0f;
             float scale = _self.IsBlocking ? 0.5f : 1f;
             _motor.SetMoveInput(new Vector2(strafe, forward) * scale, sprint);
         }
@@ -406,6 +433,12 @@ namespace MedievalCombat.AI
 
         private void Attack()
         {
+            if (_self.HasBow)
+            {
+                Shoot();
+                return;
+            }
+
             // A feinted windup turns into a brief block, then the real attack follows quickly.
             if (_self.CurrentPhase == MeleeCombatant.Phase.Windup && Time.time >= _feintAt)
             {
@@ -492,7 +525,7 @@ namespace MedievalCombat.AI
 
             // A hooking axe turns a raised shield into an opening: hit it and drag it aside.
             bool hookable = _self.Weapon.HooksShield && opponent.ShieldActive && opponent.IsBlocking;
-            bool opening = _self.CanRiposte || opponent.CurrentPhase == MeleeCombatant.Phase.Recovery || opponent.IsStunned || hookable;
+            bool opening = _self.CanRiposte || opponent.CurrentPhase == MeleeCombatant.Phase.Recovery || opponent.IsStunned || opponent.IsDrawing || hookable;
             bool punish = false;
             if (opening && !_punishDecided)
             {

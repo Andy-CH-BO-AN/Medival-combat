@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e47e09b4a619147bb9bc77c0d1461a08, type: 3}
+  m_Name: W_Bow
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.WeaponDefinition
+  displayName: "\u5F13"
+  handedness: 1
+  bladeStart: 0.1
+  bladeEnd: 0.5
+  bladeRadius: 0.035
+  edgeStart: 0
+  shaftDamageScale: 0.3
+  modelPrefab: {fileID: 4617458427854939250, guid: 379f6ae8ed3e94feab207e09c2211472, type: 3}
+  modelOffset: {x: 0, y: 0, z: 0}
+  supportGrip: 0
+  alternateGrip: {fileID: 0}
+  gripSwitchTime: 0.35
+  overrideGuard: 1
+  guardGripPosition: {x: -0.16, y: -0.3, z: 0.46}
+  guardBladeDirection: {x: 0.5, y: 0.85, z: 0.15}
+  windupTime: 0.3
+  releaseTime: 0.14
+  recoveryTime: 1.05
+  windupAngle: -100
+  followThroughAngle: 70
+  reach: 0.38
+  risingSwings: 1
+  swings: 0
+  haftRoll: 0
+  wholeBodySwing: 0
+  cutDamage: 40
+  referenceSpeed: 18
+  speedFactorRange: {x: 0.6, y: 1.2}
+  canThrust: 0
+  thrustWindupTime: 0.32
+  thrustReleaseTime: 0.16
+  thrustRecoveryTime: 0.38
+  thrustDrawBack: 0.05
+  thrustExtension: 0.85
+  thrustDamage: 34
+  thrustReferenceSpeed: 5
+  thrustPreference: 0
+  blockStaminaScale: 1
+  shieldStaminaScale: 0.8
+  hooksShield: 0
+  hookStun: 0.7
+  parryWindowScale: 1
+  defendStaminaScale: 1
+  headHitKills: 1
+  bareHanded: 0
+  rightHandOnSupportGrip: 0
+  overrideBodyGuard: 1
+  bodyGuardGripPosition: {x: -0.16, y: -0.56, z: 0.34}
+  bodyGuardBladeDirection: {x: 0.45, y: 0.85, z: 0.1}
+  isBow: 1
+  arrowPrefab: {fileID: 2664762697386295713, guid: 9a657cca480694645a449a6372fa53ff, type: 3}
+  drawTime: 0.95
+  minimumDraw: 0.45
+  drawLength: 0.66
+  arrowSpeedRange: {x: 24, y: 58}
+  arrowDamage: 42
+  steadyTime: 1.6
+  swayRange: {x: 0.18, y: 2.2}
+  holdStamina: 14
+  drawMoveScale: 0.5
+  aimGripPosition: {x: 0.07, y: -0.18, z: 0.56}
+  aimBowDirection: {x: 0.42, y: 0.9, z: 0}
+  bodyAimGripPosition: {x: 0.07, y: -0.27, z: 0.74}
+  bodyAimBowDirection: {x: 0.14, y: 1, z: 0}
+  quiverPrefab: {fileID: 7302405470186236330, guid: c615fa8de78be492886745da4cb671b5, type: 3}

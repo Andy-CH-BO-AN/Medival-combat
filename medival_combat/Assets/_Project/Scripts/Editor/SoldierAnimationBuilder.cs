@@ -29,6 +29,7 @@ namespace MedievalCombat.EditorTools
         private static readonly string[] Files =
         {
             "Rig_Medium_General", "Rig_Medium_MovementBasic", "Rig_Medium_MovementAdvanced", "Rig_Medium_CombatMelee",
+            "Rig_Medium_CombatRanged",
         };
 
         /// <summary>The owner's Meshy two-handed axe attack (see the folder's ATTRIBUTION.md).</summary>

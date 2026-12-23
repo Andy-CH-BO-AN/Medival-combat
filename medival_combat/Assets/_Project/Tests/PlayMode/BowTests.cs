@@ -1,0 +1,436 @@
+using System.Collections;
+using System.Collections.Generic;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// The bow: drawing, holding and loosing; what an arrow does to a body, a shield, a post and thin
+    /// air; and duelists with a bow or facing one, on the real Duelist prefab.
+    /// </summary>
+    public class BowTests
+    {
+        private const string Weapons = "Assets/_Project/Data/Weapons/";
+        private const string DuelistPath = "Assets/_Project/Prefabs/Duelist.prefab";
+
+        private readonly List<Object> _spawned = new List<Object>();
+        private readonly List<HitInfo> _hits = new List<HitInfo>();
+        private readonly List<CombatContact> _contacts = new List<CombatContact>();
+        private readonly List<Arrow> _arrows = new List<Arrow>();
+        private WeaponDefinition _bow;
+        private int _previousFrameRate;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+            _bow = Load<WeaponDefinition>(Weapons + "W_Bow.asset");
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0f, -0.5f, 0f);
+            floor.transform.localScale = new Vector3(80f, 1f, 80f);
+            _spawned.Add(floor);
+            MeleeCombatant.AnyHitLanded += OnHit;
+            MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.AnyShot += OnShot;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            MeleeCombatant.AnyHitLanded -= OnHit;
+            MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.AnyShot -= OnShot;
+            foreach (Arrow arrow in _arrows)
+            {
+                if (arrow != null)
+                {
+                    Object.Destroy(arrow.gameObject);
+                }
+            }
+
+            foreach (Object o in _spawned)
+            {
+                Object.Destroy(o);
+            }
+
+            _spawned.Clear();
+            _hits.Clear();
+            _contacts.Clear();
+            _arrows.Clear();
+            Application.targetFrameRate = _previousFrameRate;
+        }
+
+        private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone) => _hits.Add(hit);
+
+        private void OnContact(CombatContact contact) => _contacts.Add(contact);
+
+        private void OnShot(MeleeCombatant shooter, Arrow arrow) => _arrows.Add(arrow);
+
+        // ------------------------------------------------------------------ the draw
+
+        [UnityTest]
+        public IEnumerator LetGoTooEarly_ShootsNothing_AndTheBowIsReadyAgain()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            Assert.That(archer.TryStartAttack(SwingDirection.Left), Is.True, "any attack draws a bow");
+            Assert.That(archer.IsDrawing, Is.True);
+            yield return new WaitForSeconds(_bow.DrawTime * _bow.MinimumDraw * 0.5f);
+            Assert.That(archer.CanLoose, Is.False);
+            Assert.That(archer.ReleaseShot(), Is.False);
+            Assert.That(_arrows, Is.Empty);
+            Assert.That(archer.TryStartDraw(), Is.True, "draws again at once");
+        }
+
+        [UnityTest]
+        public IEnumerator TheFurtherDrawn_TheFasterTheArrow()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            archer.TryStartDraw();
+            yield return new WaitUntil(() => archer.CanLoose);
+            Assert.That(archer.ReleaseShot(), Is.True);
+            float half = _arrows[0].Velocity.magnitude;
+            yield return new WaitUntil(() => archer.CanAttack);
+            yield return Shoot(archer);
+            Assert.That(half, Is.LessThan(_bow.ArrowSpeedRange.x + 5f));
+            Assert.That(_arrows[1].Velocity.magnitude, Is.GreaterThan(_bow.ArrowSpeedRange.y - 2f));
+        }
+
+        [UnityTest]
+        public IEnumerator HeldTooLong_TheAimShakes_ThenTheArmGivesOut()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            archer.SwayScale = 1f;
+            archer.TryStartDraw();
+            float steady = 0f;
+            float tired = 0f;
+            float end = Time.time + 20f;
+            while (archer.IsDrawing && Time.time < end)
+            {
+                float held = archer.HeldAtFullDraw;
+                if (held > 0f && held < _bow.SteadyTime)
+                {
+                    steady = Mathf.Max(steady, archer.AimSway.magnitude);
+                }
+                else if (held > _bow.SteadyTime + 1f)
+                {
+                    tired = Mathf.Max(tired, archer.AimSway.magnitude);
+                }
+
+                yield return null;
+            }
+
+            Assert.That(archer.IsDrawing, Is.False, "stamina ran out");
+            Assert.That(_arrows, Is.Empty, "let down, not shot");
+            Assert.That(tired, Is.GreaterThan(steady * 1.5f));
+        }
+
+        [Test]
+        public void ABow_CannotBlock()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            Assert.That(archer.TryStartBlock(), Is.False);
+        }
+
+        // ------------------------------------------------------------------ the arrow
+
+        [UnityTest]
+        public IEnumerator HitsTheTorso_WhereTheCrosshairIs_AndStaysInIt([Values(4f, 12f)] float distance)
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, distance), 180f, _bow);
+            yield return Shoot(archer);
+            yield return Landed();
+            Assert.That(_hits, Has.Count.EqualTo(1));
+            Assert.That(_hits[0].Zone, Is.EqualTo(BodyZone.Torso));
+            Assert.That(_hits[0].Lethal, Is.False);
+            Assert.That(_hits[0].Damage, Is.InRange(25f, 60f));
+            Assert.That(target.GetComponent<Health>().Current, Is.LessThan(target.GetComponent<Health>().Max));
+            Assert.That(_arrows[0].StuckIn.transform.IsChildOf(target.transform), Is.True);
+            Vector3 local = target.transform.InverseTransformPoint(_arrows[0].transform.position);
+            target.transform.position += Vector3.right * 2f;
+            yield return null;
+            Assert.That(Vector3.Distance(target.transform.InverseTransformPoint(_arrows[0].transform.position), local),
+                Is.LessThan(0.01f), "it moves with the body");
+        }
+
+        [UnityTest]
+        public IEnumerator AHeadHit_Kills()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 8f), 180f, _bow);
+            AimAt(archer, target.transform.position + Vector3.up * 1.88f);
+            yield return Shoot(archer);
+            yield return Landed();
+            Assert.That(_hits, Has.Count.EqualTo(1));
+            Assert.That(_hits[0].Zone, Is.EqualTo(BodyZone.Head));
+            Assert.That(target.IsDead, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator FallsOnALongShot()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            yield return Shoot(archer);
+            Arrow arrow = _arrows[0];
+            yield return new WaitUntil(() => arrow.transform.position.z > 20f || !arrow.IsFlying);
+            Assert.That(arrow.IsFlying, Is.True);
+            float fell = 1.42f - arrow.transform.position.y;
+            Assert.That(fell, Is.InRange(0.3f, 1.2f));
+            yield return Landed();
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Environment), "ends in the ground");
+            Assert.That(_contacts[0].ByArrow, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator NeverPassesThroughAThinBoard_EvenAtALowFrameRate()
+        {
+            Application.targetFrameRate = 15;
+            GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            board.transform.position = new Vector3(0f, 1.4f, 6f);
+            board.transform.localScale = new Vector3(2f, 2f, 0.01f);
+            _spawned.Add(board);
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 8f), 180f, _bow);
+            Physics.SyncTransforms();
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            yield return Shoot(archer);
+            yield return Landed();
+            Assert.That(_hits, Is.Empty);
+            Assert.That(_arrows[0].StuckIn, Is.EqualTo(board.GetComponent<Collider>()));
+        }
+
+        // ------------------------------------------------------------------ duelists
+
+        [UnityTest]
+        public IEnumerator ARaisedShield_StopsTheArrow_AndKeepsIt()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            DuelistBrain brain = Duelist(new Vector3(0f, 0f, 8f), 180f, archer, DuelistProfile.Normal, "W_ArmingSword");
+            brain.enabled = false;
+            MeleeCombatant bearer = brain.GetComponent<MeleeCombatant>();
+            bearer.SetShield(Load<ShieldDefinition>(Weapons + "S_Shield.asset"));
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(bearer.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+            float stamina = bearer.Stamina.Current;
+            yield return Shoot(archer);
+            yield return Landed();
+            Assert.That(_hits, Is.Empty);
+            Assert.That(_contacts, Has.Count.EqualTo(1));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(_contacts[0].Defender, Is.EqualTo(bearer));
+            Assert.That(_arrows[0].StuckIn.GetComponent<ShieldFace>(), Is.Not.Null, "it sticks in the shield");
+            Assert.That(bearer.Stamina.Current, Is.LessThan(stamina + 1f));
+        }
+
+        [UnityTest]
+        public IEnumerator ASwordHeldInABlock_DoesNotStopAnArrow()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            DuelistBrain brain = Duelist(new Vector3(0f, 0f, 8f), 180f, archer, DuelistProfile.Normal, "W_ArmingSword");
+            brain.enabled = false;
+            yield return new WaitForSeconds(0.3f);
+            brain.GetComponent<MeleeCombatant>().TryStartBlock();
+            yield return Shoot(archer);
+            yield return Landed();
+            Assert.That(_hits, Has.Count.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator BothHandsAreOnTheBow_WhileDrawingAndReloading()
+        {
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, null, DuelistProfile.Normal, "W_Bow");
+            brain.enabled = false;
+            MeleeCombatant archer = brain.GetComponent<MeleeCombatant>();
+            var body = brain.GetComponent<SoldierBody>();
+            yield return new WaitForSeconds(0.8f);
+            var bow = archer.WeaponRig.GetComponentInChildren<Bow>();
+            archer.TryStartDraw();
+            float worstLeft = 0f;
+            float worstRight = 0f;
+            float worstAt = 0f;
+            while (archer.HeldAtFullDraw < 0.2f)
+            {
+                yield return null;
+                worstLeft = Mathf.Max(worstLeft, Vector3.Distance(body.LeftGripPoint, archer.WeaponRig.position));
+                float right = Vector3.Distance(body.RightGripPoint, bow.StringMiddle);
+                if (right > worstRight)
+                {
+                    worstRight = right;
+                    worstAt = archer.Draw;
+                }
+            }
+
+            Assert.That(archer.ReleaseShot(), Is.True);
+            while (archer.IsAttacking)
+            {
+                yield return null;
+                worstLeft = Mathf.Max(worstLeft, Vector3.Distance(body.LeftGripPoint, archer.WeaponRig.position));
+            }
+
+            Assert.That(worstLeft, Is.LessThan(0.03f), "the left hand never leaves the bow");
+            Assert.That(worstRight, Is.LessThan(0.06f), $"the fingers stay on the string (worst at draw {worstAt:F2})");
+        }
+
+        [UnityTest]
+        public IEnumerator AnArcher_KeepsItsDistance_AndHitsAStandingTarget()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 9f), 180f, _bow);
+            DuelistProfile p = DuelistProfile.Hard;
+            p.aimSpread = 0f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p, "W_Bow");
+            brain.GetComponent<MeleeCombatant>().SwayScale = 0f;
+            float nearest = float.PositiveInfinity;
+            float end = Time.time + 12f;
+            while (Time.time < end && _hits.Count == 0)
+            {
+                nearest = Mathf.Min(nearest, Vector3.Distance(brain.transform.position, target.transform.position));
+                yield return null;
+            }
+
+            Assert.That(brain.ShotsLoosed, Is.GreaterThanOrEqualTo(1));
+            Assert.That(_hits, Is.Not.Empty, "the arrow found a target that stands still");
+            Assert.That(_hits[0].Kind, Is.EqualTo(AttackKind.Shot));
+            Assert.That(nearest, Is.GreaterThan(6f));
+        }
+
+        [UnityTest]
+        public IEnumerator AnArcher_BacksAwayAndKicks_WhenSomeoneGetsClose()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 0.8f), 180f, _bow);
+            DuelistProfile p = DuelistProfile.Hard;
+            p.attackInterval = new Vector2(0.2f, 0.2f);
+            p.kickChance = 1f;
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p, "W_Bow");
+            float end = Time.time + 4f;
+            while (Time.time < end && brain.KicksStarted == 0)
+            {
+                // Stays right in front of it, however it backs away.
+                target.transform.position = brain.transform.position + brain.transform.forward * 0.8f;
+                Physics.SyncTransforms();
+                yield return null;
+            }
+
+            Assert.That(brain.KicksStarted, Is.GreaterThanOrEqualTo(1));
+            p.kickChance = 0f;
+            brain.Profile = p;
+            yield return new WaitForSeconds(2.5f);
+            Assert.That(Vector3.Distance(brain.transform.position, target.transform.position), Is.GreaterThan(3f));
+        }
+
+        [UnityTest]
+        public IEnumerator AgainstAnArcher_AShieldGoesUp_AndComesDownToStrike()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            DuelistProfile p = DuelistProfile.Hard;
+            p.defendChance = 1f;
+            DuelistBrain brain = Duelist(new Vector3(0f, 0f, 9f), 180f, archer, p, "W_ArmingSword");
+            MeleeCombatant bearer = brain.GetComponent<MeleeCombatant>();
+            bearer.SetShield(Load<ShieldDefinition>(Weapons + "S_Shield.asset"));
+            yield return new WaitForSeconds(0.3f);
+            archer.TryStartDraw();
+            yield return new WaitUntil(() => archer.HeldAtFullDraw > 0.05f);
+            Assert.That(bearer.IsBlocking, Is.True, "behind its shield while the string is back");
+            AimAt(archer, bearer.transform.position + Vector3.up * 1.2f);
+            archer.ReleaseShot();
+            yield return Landed();
+            Assert.That(_hits, Is.Empty);
+            float end = Time.time + 8f;
+            yield return new WaitUntil(() => brain.AttacksStarted > 0 || Time.time > end);
+            Assert.That(brain.AttacksStarted, Is.GreaterThan(0), "it came all the way and struck");
+        }
+
+        [UnityTest]
+        public IEnumerator AgainstAnArcher_WithoutAShield_ItZigzagsIn()
+        {
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
+            DuelistProfile p = DuelistProfile.Hard;
+            p.defendChance = 1f;
+            DuelistBrain brain = Duelist(new Vector3(0f, 0f, 14f), 180f, archer, p, "W_Longsword");
+            yield return new WaitForSeconds(0.2f);
+            archer.TryStartDraw();
+            yield return new WaitForSeconds(1.6f);
+            Assert.That(brain.DefensesChosen, Is.GreaterThanOrEqualTo(1));
+            Vector3 at = brain.transform.position;
+            Assert.That(at.z, Is.LessThan(11f), "closes in");
+            Assert.That(brain.GetComponent<MeleeCombatant>().IsBlocking, Is.False, "a sword stops no arrow");
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private static IEnumerator Shoot(MeleeCombatant archer)
+        {
+            Assert.That(archer.TryStartDraw(), Is.True);
+            yield return new WaitUntil(() => archer.HeldAtFullDraw > 0f);
+            Assert.That(archer.ReleaseShot(), Is.True);
+        }
+
+        private IEnumerator Landed()
+        {
+            float end = Time.time + 6f;
+            yield return new WaitUntil(() => _arrows.TrueForAll(a => a == null || !a.IsFlying) || Time.time > end);
+        }
+
+        private static void AimAt(MeleeCombatant archer, Vector3 point) => archer.ViewAnchor.LookAt(point);
+
+        private DuelistBrain Duelist(Vector3 feet, float yaw, MeleeCombatant opponent, DuelistProfile profile, string weapon)
+        {
+            var go = Object.Instantiate(Load<GameObject>(DuelistPath), feet, Quaternion.Euler(0f, yaw, 0f));
+            _spawned.Add(go);
+            var brain = go.GetComponent<DuelistBrain>();
+            brain.Opponent = opponent;
+            brain.Profile = profile;
+            brain.Seed = 7;
+            go.GetComponent<MeleeCombatant>().Equip(Load<WeaponDefinition>(Weapons + weapon + ".asset"));
+            return brain;
+        }
+
+        /// <summary>A fighter built in code: eyes at 1.42 m, a torso and a head.</summary>
+        private MeleeCombatant Fighter(string name, Vector3 feet, float yaw, WeaponDefinition weapon)
+        {
+            var go = new GameObject(name);
+            _spawned.Add(go);
+            go.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
+            var eye = new GameObject("Eye").transform;
+            eye.SetParent(go.transform, false);
+            eye.localPosition = new Vector3(0f, 1.42f, 0f);
+            go.AddComponent<Health>();
+            go.AddComponent<Stamina>();
+            Zone(go.transform, "Torso", new Vector3(0f, 1.2f, 0f), 0.22f, 0.9f, BodyZone.Torso);
+            Zone(go.transform, "Head", new Vector3(0f, 1.88f, 0f), 0.13f, 0.26f, BodyZone.Head);
+            var combatant = go.AddComponent<MeleeCombatant>();
+            combatant.Configure(weapon, eye);
+            combatant.SwayScale = 0f;
+            Physics.SyncTransforms();
+            return combatant;
+        }
+
+        private static void Zone(Transform parent, string name, Vector3 at, float radius, float height, BodyZone zone)
+        {
+            var part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = at;
+            var capsule = part.AddComponent<CapsuleCollider>();
+            capsule.radius = radius;
+            capsule.height = height;
+            capsule.isTrigger = true;
+            part.AddComponent<HitZone>().Configure(zone, SurfaceKind.Flesh);
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+#if UNITY_EDITOR
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, $"missing {path}: run Medieval Combat > Build M0 Arena");
+            return asset;
+#else
+            Assert.Ignore("needs the editor asset database");
+            return null;
+#endif
+        }
+    }
+}
