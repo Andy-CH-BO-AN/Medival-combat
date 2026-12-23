@@ -422,10 +422,11 @@ namespace MedievalCombat.Tests
             int shields = 0;
             for (int i = 0; i < 400; i++)
             {
-                catalog.PickRandom(rng, out int index, out bool withShield);
+                catalog.PickRandom(rng, out int index, out int shield);
                 Assert.That(index, Is.InRange(0, catalog.Count - 1));
                 seen.Add(index);
-                if (withShield)
+                Assert.That(shield, Is.InRange(0, catalog.Shields.Count));
+                if (shield > 0)
                 {
                     shields++;
                     Assert.That(catalog.Get(index).IsTwoHanded, Is.False);

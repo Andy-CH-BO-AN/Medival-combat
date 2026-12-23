@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 979fc7fd367f14a7fb11099315e43519, type: 3}
+  m_Name: S_BerserkerShield
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.ShieldDefinition
+  displayName: "\u72C2\u6230\u58EB\u76FE"
+  modelPrefab: {fileID: 4677780252905910009, guid: c9411cb80bf194b65b7cd95917eaad0c, type: 3}
+  blockHalfAngle: 72
+  blockStaminaCost: 12
+  bashWindupTime: 0.15
+  bashReleaseTime: 0.14
+  bashRecoveryTime: 0.42
+  bashStaminaCost: 20
+  bashDamage: 8
+  bashTravel: 0.45
+  bashRadius: 0.35
+  restPosition: {x: -0.34, y: -0.55, z: 0.3}
+  restFacing: {x: 0.5, y: 0, z: 1}
+  raisedPosition: {x: -0.12, y: -0.45000002, z: 0.42}
+  raisedFacing: {x: 0.12, y: 0, z: 1}
+  bashWindupPosition: {x: -0.18, y: -0.47, z: 0.24}

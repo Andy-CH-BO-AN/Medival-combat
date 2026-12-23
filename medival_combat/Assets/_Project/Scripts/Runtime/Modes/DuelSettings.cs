@@ -34,18 +34,18 @@ namespace MedievalCombat.Modes
             set => SaveInt(OpponentWeaponKey, value);
         }
 
-        /// <summary>The player carries the catalog's shield (a two-handed pick is then held in one hand).</summary>
-        public static bool PlayerShield
+        /// <summary>The number of the catalog's shield the player carries, 0 for none (a two-handed pick is then held in one hand).</summary>
+        public static int PlayerShield
         {
-            get => PlayerPrefs.GetInt(PlayerShieldKey, 0) != 0;
-            set => SaveInt(PlayerShieldKey, value ? 1 : 0);
+            get => Mathf.Max(0, PlayerPrefs.GetInt(PlayerShieldKey, 0));
+            set => SaveInt(PlayerShieldKey, value);
         }
 
-        /// <summary>The opponent carries the catalog's shield.</summary>
-        public static bool OpponentShield
+        /// <summary>The number of the catalog's shield the opponent carries, 0 for none.</summary>
+        public static int OpponentShield
         {
-            get => PlayerPrefs.GetInt(OpponentShieldKey, 0) != 0;
-            set => SaveInt(OpponentShieldKey, value ? 1 : 0);
+            get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentShieldKey, 0));
+            set => SaveInt(OpponentShieldKey, value);
         }
 
         /// <summary>The opponent draws a random weapon (and maybe a shield) each match.</summary>

@@ -35,9 +35,8 @@ namespace MedievalCombat.EditorTools
         public const string BowPath = WeaponsFolder + "/W_Bow.asset";
         private const string BowModelFolder = Root + "/Models/Weapons/Bow";
         private const float ArrowLength = 0.76f;
-        public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
-        public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
-        private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
+        public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
+        public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
         private const float SpearLength = 2.2f;
@@ -63,7 +62,8 @@ namespace MedievalCombat.EditorTools
             return oneHand;
         }
 
-        // The axe mesh (grip at the origin, 1.6 m overall, head from 0.70 m to 1.36 m) at two sizes.
+        // The hand axe's mesh (grip at the origin, 1.6 m overall, head from 0.70 m to 1.36 m), scaled down;
+        // the great axe has its own model at full size, with its head in the same place.
         private const float HandAxeScale = 0.4375f;  // 0.70 m overall
         private const float GreatAxeScale = 0.9375f; // 1.50 m overall
         private const float AxeHeadStart = 0.70f;
@@ -85,7 +85,7 @@ namespace MedievalCombat.EditorTools
             handAxe = LoadOrCreate(HandAxePath, ConfigureHandAxe);
             greatAxe = LoadOrCreate(GreatAxePath, ConfigureGreatAxe);
             Link(handAxe, BuildScaledModel("WM_HandAxe", mesh, material, HandAxeScale), Vector3.zero, null);
-            Link(greatAxe, BuildScaledModel("WM_GreatAxe", mesh, material, GreatAxeScale), Vector3.zero, null);
+            Link(greatAxe, BuildModel("GreatAxe"), Vector3.zero, null);
             SetName(handAxe, "手斧");
             SetName(greatAxe, "大斧");
             SetFlag(greatAxe, "rightHandOnSupportGrip", true);
@@ -520,6 +520,60 @@ namespace MedievalCombat.EditorTools
             EditorUtility.SetDirty(weapon);
         }
 
+        // The partisan and the banner lance, from the right hand's grip.
+        private const float PartisanTip = 2.15f;
+        private const float PartisanBladeStart = 1.45f;
+        private const float BannerLanceTip = 2.45f;
+        private const float BannerLanceHeadStart = 2.0f;
+
+        /// <summary>
+        /// Builds the partisan (two hands: a long broad blade that cuts as well as it thrusts) and
+        /// the banner lance (two hands: the longest reach there is, thrusts only). Created once,
+        /// then left to the Inspector; models and names are set on every run.
+        /// </summary>
+        public static void BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance)
+        {
+            partisan = LoadOrCreate(PartisanPath, ConfigurePartisan);
+            bannerLance = LoadOrCreate(BannerLancePath, ConfigureBannerLance);
+            Link(partisan, BuildModel("Partisan"), Vector3.zero, null);
+            Link(bannerLance, BuildModel("BannerLance"), Vector3.zero, null);
+            SetName(partisan, "闊刃長槍");
+            SetName(bannerLance, "軍旗槍");
+        }
+
+        private static void ConfigurePartisan(SerializedObject so)
+        {
+            ConfigureTwoHand(so);
+            so.FindProperty("bladeEnd").floatValue = PartisanTip;
+            so.FindProperty("bladeRadius").floatValue = 0.05f;
+            so.FindProperty("edgeStart").floatValue = PartisanBladeStart;
+            SetSwing(so, windup: 0.46f, release: 0.28f, recovery: 0.55f, damage: 44f);
+            SetThrust(so, windup: 0.38f, release: 0.17f, recovery: 0.46f, drawBack: 0f, extension: 0.6f, damage: 48f);
+            so.FindProperty("thrustPreference").floatValue = 0.5f;
+            so.FindProperty("blockStaminaScale").floatValue = 1.3f;
+        }
+
+        private static void ConfigureBannerLance(SerializedObject so)
+        {
+            ConfigureTwoHand(so);
+            so.FindProperty("bladeEnd").floatValue = BannerLanceTip;
+            so.FindProperty("edgeStart").floatValue = BannerLanceHeadStart;
+            SetThrust(so, windup: 0.42f, release: 0.18f, recovery: 0.52f, drawBack: 0f, extension: 0.6f, damage: 50f);
+            // Three metres of pole with a flag on it is for thrusting.
+            so.FindProperty("swings").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.4f;
+        }
+
+        /// <summary>A model prefab WM_{name} from Models/Weapons/{name} at full size.</summary>
+        public static GameObject BuildModel(string name)
+        {
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+            string folder = $"{Root}/Models/Weapons/{name}";
+            return BuildScaledModel("WM_" + name, ImportMesh($"{folder}/{name}.obj"),
+                BuildMaterial(folder, name, $"{MaterialsFolder}/M_{name}.mat"), 1f);
+        }
+
         /// <summary>
         /// A prefab of an attachment-space mesh (long axis +Y, broad face XY, grip at the origin),
         /// turned so the long axis runs along +Z and the broad face along ±Y, like the sword.
@@ -544,34 +598,84 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Builds the shield: its material, a model prefab whose origin is the hand grip with a
-        /// trigger collider marked as a <see cref="ShieldFace"/>, and the definition (created once,
-        /// then left to the Inspector; the model and name are set on every run).
+        /// Builds the shields, in menu order. The tall ones cover more and are slower to bash with;
+        /// the round ones are quick and cover less. Each definition is created once, then left to
+        /// the Inspector; models and names are set on every run.
         /// </summary>
-        public static ShieldDefinition BuildShield()
+        public static ShieldDefinition[] BuildShields()
         {
             M0ArenaBuilder.EnsureFolder(WeaponsFolder);
             M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
             M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+            return new[]
+            {
+                BuildShield("Shield", "鷹徽盾", null),
+                BuildShield("PaladinShield", "聖騎士盾", so => TallShield(so, 0.95f)),
+                BuildShield("EagleShield", "雙頭鷹盾", so => TallShield(so, 1f)),
+                BuildShield("BerserkerShield", "狂戰士盾", RoundShield),
+                BuildShield("DragonShield", "龍紋盾", RoundShield),
+            };
+        }
 
-            GameObject model = BuildShieldModel();
-            var shield = AssetDatabase.LoadAssetAtPath<ShieldDefinition>(ShieldPath);
-            if (shield == null)
+        /// <summary>
+        /// One shield from Models/Weapons/{name}: its material, a model prefab whose origin is the
+        /// hand grip with a trigger collider marked as a <see cref="ShieldFace"/>, and S_{name}.
+        /// </summary>
+        private static ShieldDefinition BuildShield(string name, string displayName, System.Action<SerializedObject> configure)
+        {
+            GameObject model = BuildShieldModel(name);
+            string path = $"{WeaponsFolder}/S_{name}.asset";
+            var shield = AssetDatabase.LoadAssetAtPath<ShieldDefinition>(path);
+            bool created = shield == null;
+            if (created)
             {
                 shield = ScriptableObject.CreateInstance<ShieldDefinition>();
-                AssetDatabase.CreateAsset(shield, ShieldPath);
+                AssetDatabase.CreateAsset(shield, path);
             }
 
             var so = new SerializedObject(shield);
+            if (created)
+            {
+                configure?.Invoke(so);
+            }
+
             so.FindProperty("modelPrefab").objectReferenceValue = model;
-            so.FindProperty("displayName").stringValue = "盾牌";
+            so.FindProperty("displayName").stringValue = displayName;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(shield);
             return shield;
         }
 
-        /// <summary>The weapons the duel menu offers, in order, and the shield (rewritten on every rebuild).</summary>
-        public static WeaponCatalog BuildCatalog(ShieldDefinition shield, params WeaponDefinition[] weapons)
+        /// <summary>Raised with its rim just below the eyes, whatever its height.</summary>
+        private static void RaiseToTheEyes(SerializedObject so, float height)
+        {
+            foreach (string pose in new[] { "raisedPosition", "bashWindupPosition" })
+            {
+                SerializedProperty p = so.FindProperty(pose);
+                p.vector3Value += Vector3.down * ((height - 0.9f) * 0.5f);
+            }
+        }
+
+        private static void TallShield(SerializedObject so, float height)
+        {
+            RaiseToTheEyes(so, height);
+            so.FindProperty("blockHalfAngle").floatValue = 85f;
+            so.FindProperty("blockStaminaCost").floatValue = 11f;
+            so.FindProperty("bashWindupTime").floatValue = 0.21f;
+            so.FindProperty("bashRecoveryTime").floatValue = 0.55f;
+        }
+
+        private static void RoundShield(SerializedObject so)
+        {
+            RaiseToTheEyes(so, 0.8f);
+            so.FindProperty("blockHalfAngle").floatValue = 72f;
+            so.FindProperty("blockStaminaCost").floatValue = 12f;
+            so.FindProperty("bashWindupTime").floatValue = 0.15f;
+            so.FindProperty("bashRecoveryTime").floatValue = 0.42f;
+        }
+
+        /// <summary>The weapons the duel menu offers, in order, and the shields (rewritten on every rebuild).</summary>
+        public static WeaponCatalog BuildCatalog(ShieldDefinition[] shields, params WeaponDefinition[] weapons)
         {
             var catalog = AssetDatabase.LoadAssetAtPath<WeaponCatalog>(CatalogPath);
             if (catalog == null)
@@ -581,7 +685,7 @@ namespace MedievalCombat.EditorTools
             }
 
             catalog.SetWeapons(weapons);
-            catalog.SetShield(shield);
+            catalog.SetShields(shields);
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
@@ -734,11 +838,12 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>Model prefab with its origin at the hand grip and the face towards +Z.</summary>
-        private static GameObject BuildShieldModel()
+        private static GameObject BuildShieldModel(string name)
         {
-            Mesh mesh = ImportMesh(ShieldModelFolder + "/Shield.obj");
-            Material material = BuildMaterial(ShieldModelFolder, "Shield", MaterialsFolder + "/M_Shield.mat");
-            var root = new GameObject("SM_Shield");
+            string folder = $"{Root}/Models/Weapons/{name}";
+            Mesh mesh = ImportMesh($"{folder}/{name}.obj");
+            Material material = BuildMaterial(folder, name, $"{MaterialsFolder}/M_{name}.mat");
+            var root = new GameObject("SM_" + name);
             try
             {
                 var visual = new GameObject("Mesh");
@@ -754,7 +859,7 @@ namespace MedievalCombat.EditorTools
                 box.center = mesh.bounds.center;
                 box.size = mesh.bounds.size + new Vector3(0.02f, 0.02f, 0.04f);
                 face.AddComponent<ShieldFace>();
-                return PrefabUtility.SaveAsPrefabAsset(root, ShieldModelPrefabPath);
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{ModelPrefabsFolder}/SM_{name}.prefab");
             }
             finally
             {
@@ -811,11 +916,14 @@ namespace MedievalCombat.EditorTools
         private static Texture2D ImportTexture(string path, TextureImporterType type, bool sRGB)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer != null && (importer.textureType != type || importer.sRGBTexture != sRGB || importer.maxTextureSize != 1024))
+            int width = 0, height = 0;
+            importer?.GetSourceTextureWidthAndHeight(out width, out height);
+            int size = Mathf.Max(width, height) > 1024 ? 2048 : 1024; // an atlas of several maps keeps their size
+            if (importer != null && (importer.textureType != type || importer.sRGBTexture != sRGB || importer.maxTextureSize != size))
             {
                 importer.textureType = type;
                 importer.sRGBTexture = sRGB;
-                importer.maxTextureSize = 1024;
+                importer.maxTextureSize = size;
                 importer.SaveAndReimport();
             }
 
