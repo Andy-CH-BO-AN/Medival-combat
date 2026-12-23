@@ -74,9 +74,9 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition huntingBow = WeaponsBuilder.BuildHuntingBow(bow);
             WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShields(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow,
                 partisan, bannerLance, huntingBow);
+            s_soldierLooks = SoldiersBuilder.Build();
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
-            s_soldierLooks = SoldiersBuilder.Build();
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);
             GameObject duelistPrefab = BuildDuelistPrefab(palette, sword);
@@ -423,6 +423,7 @@ namespace MedievalCombat.EditorTools
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = effects;
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
+            GameScenesBuilder.AddWeather(app);
             app.AddComponent<PauseMenu>();
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();

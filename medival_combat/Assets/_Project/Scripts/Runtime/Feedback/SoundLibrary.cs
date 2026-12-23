@@ -46,6 +46,12 @@ namespace MedievalCombat.Feedback
         BowRelease,
         /// <summary>An arrow burying itself in wood, straw or sand.</summary>
         ArrowHit,
+        /// <summary>Steady rainfall, looped during rain weather.</summary>
+        WeatherRain,
+        /// <summary>Cold winter wind, looped during snow weather.</summary>
+        WeatherSnow,
+        /// <summary>Quiet night wind and distant crickets, looped at night.</summary>
+        WeatherNight,
         /// <summary>A hoof coming down on earth or grass.</summary>
         HoofDirt,
         /// <summary>A hoof coming down on stone.</summary>

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using MedievalCombat.Mounts;
 using UnityEngine;
 
@@ -8,7 +10,7 @@ namespace MedievalCombat.Feedback
     /// <summary>
     /// Plays impact particles for every hit and blade contact in the scene: blood on flesh,
     /// chaff on straw, splinters on wood, sparks on metal and stone, dust on the ground.
-    /// Effects are pooled per prefab.
+    /// Effects are pooled per prefab. Flesh plays nothing while the player has blood switched off.
     /// </summary>
     public sealed class ImpactEffects : MonoBehaviour
     {
@@ -36,6 +38,7 @@ namespace MedievalCombat.Feedback
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
             MountSteps.Any += OnMountStep;
+            EffectSettings.BloodChanged += OnBloodChanged;
         }
 
         private void OnDisable()
@@ -43,6 +46,29 @@ namespace MedievalCombat.Feedback
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
             MountSteps.Any -= OnMountStep;
+            EffectSettings.BloodChanged -= OnBloodChanged;
+        }
+
+        /// <summary>Blood still in the air goes too when it is switched off (from the pause menu, where time stands still).</summary>
+        private void OnBloodChanged(bool on)
+        {
+            if (on || library == null)
+            {
+                return;
+            }
+
+            foreach (ParticleSystem prefab in library.For(SurfaceKind.Flesh))
+            {
+                if (prefab == null || !_pools.TryGetValue(prefab, out List<ParticleSystem> pool))
+                {
+                    continue;
+                }
+
+                foreach (ParticleSystem instance in pool)
+                {
+                    instance.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
         }
 
         private void OnHitLanded(MeleeCombatant attacker, HitInfo hit, HitZone zone)
@@ -50,14 +76,15 @@ namespace MedievalCombat.Feedback
             int repeats = hit.Lethal ? 2 : 1;
             for (int i = 0; i < repeats; i++)
             {
-                PlayAll(library != null ? library.For(zone.Surface) : null, hit.Point, hit.Direction);
+                PlaySurface(zone.Surface, hit.Point, hit.Direction);
             }
         }
 
         private void OnMountStep(MountSteps.Step step)
         {
             Camera eye = Camera.main;
-            if (library == null || step.Speed < DustFrom || (eye != null && Vector3.Distance(eye.transform.position, step.Point) > DustSeen)
+            bool wet = WeatherController.Active != null && WeatherController.Active.CurrentPreset.SuppressDust;
+            if (library == null || wet || step.Speed < DustFrom || (eye != null && Vector3.Distance(eye.transform.position, step.Point) > DustSeen)
                 || !Physics.Raycast(step.Point + Vector3.up * 0.25f, Vector3.down, out RaycastHit ground, 0.8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 || Surface.Of(ground.collider) != SurfaceKind.Dirt)
             {
@@ -79,14 +106,14 @@ namespace MedievalCombat.Feedback
             if (contact.ByArrow)
             {
                 // No steel meets steel: chips or dust where it sticks.
-                PlayAll(library.For(contact.Surface), contact.Point, back);
+                PlaySurface(contact.Surface, contact.Point, back);
                 return;
             }
 
             switch (contact.Type)
             {
                 case ContactType.Environment:
-                    PlayAll(library.For(contact.Surface), contact.Point, back);
+                    PlaySurface(contact.Surface, contact.Point, back);
                     break;
                 case ContactType.Parried:
                 case ContactType.GuardBroken:
@@ -96,6 +123,14 @@ namespace MedievalCombat.Feedback
                 default:
                     PlayAll(library.WeaponContact, contact.Point, back);
                     break;
+            }
+        }
+
+        private void PlaySurface(SurfaceKind surface, Vector3 point, Vector3 direction)
+        {
+            if (library != null && (surface != SurfaceKind.Flesh || EffectSettings.Blood))
+            {
+                PlayAll(library.For(surface), point, direction);
             }
         }
 
