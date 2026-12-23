@@ -33,8 +33,9 @@ description: 在 Unity 遊戲裡做音效時使用：找可用的音檔、轉檔
 ```bash
 clip() { # clip 來源 輸出.ogg [mono|stereo，預設 mono]
   local f="aformat=sample_fmts=flt:sample_rates=44100:channel_layouts=${3:-mono}" p
-  p=$(ffmpeg -hide_banner -i "$1" -vn -af "$f,astats=measure_perchannel=none" -f null - 2>&1 | sed -n 's/.*Peak level dB: //p')
-  ffmpeg -v error -y -i "$1" -vn -af "$f,volume=$(awk "BEGIN{print -2-($p)}")dB" -c:a libvorbis -q:a 5 "$2"
+  p=$(ffmpeg -nostdin -hide_banner -i "$1" -vn -af "$f,astats=measure_perchannel=none" -f null - 2>&1 | sed -n 's/.*Peak level dB: //p')
+  [ -n "$p" ] || { echo "讀不到 $1" >&2; return 1; }
+  ffmpeg -nostdin -v error -y -i "$1" -vn -af "$f,volume=$(awk "BEGIN{print -2-($p)}")dB" -c:a libvorbis -q:a 5 "$2"
 }
 ```
 
@@ -47,7 +48,7 @@ Unity 匯入：短音效用 Decompress On Load。長的環境音或音樂用 Com
 
 ## 3. 音效庫和播放器
 
-資料夾名稱等於音效 ID：`Audio/Clips/<SoundId>/*.ogg`。寫一個編輯器選單掃資料夾填進音效庫，加新版本只要丟檔案。
+資料夾名稱等於音效 ID：`Audio/Clips/<SoundId>/*.ogg`。寫一個編輯器選單掃資料夾填進音效庫，加新版本只要丟檔案。選單也要照起始音量表填 group、音量和音高變化，音量預設是 0，不填會完全沒聲音。
 
 ```csharp
 public enum SoundId { HitFlesh, HitMetal, HitWood, Block, Whoosh, Pain, Death, StepSoft, StepHard, Cheer, Victory } // 只往後加，資產存的是編號
@@ -86,6 +87,7 @@ public sealed class SoundLibrary : ScriptableObject
 public sealed class GameAudio : MonoBehaviour
 {
     [SerializeField] private SoundLibrary library;
+    public SoundLibrary Library { get => library; set => library = value; } // 測試用這個換音效庫
     private const int PoolSize = 24;
     // 順序同 SoundGroup：每一類最多同時幾個
     private static readonly int[] MaxVoices = { 6, 4, 4, 3, 4, 1, 1 };
@@ -95,6 +97,7 @@ public sealed class GameAudio : MonoBehaviour
 
     public bool Play(SoundId id, Vector3 position, float scale = 1f)
     {
+        if (AudioListener.pause) return false; // 暫停中的聲音可能被當成閒置而蓋掉
         if (library == null || !library.TryPick(id, out SoundLibrary.Entry entry, out AudioClip clip)) return false;
 
         int playing = 0, idle = -1;
@@ -123,6 +126,12 @@ public sealed class GameAudio : MonoBehaviour
         return true;
     }
 
+    public void Stop(SoundGroup group)
+    {
+        foreach (var voice in _voices)
+            if (voice.group == group && voice.source.isPlaying) voice.source.Stop();
+    }
+
     private AudioSource NewSource()
     {
         var go = new GameObject("Voice");
@@ -131,14 +140,14 @@ public sealed class GameAudio : MonoBehaviour
         source.playOnAwake = false;
         source.rolloffMode = AudioRolloffMode.Logarithmic;
         source.minDistance = 1.5f;
-        source.maxDistance = 45f;
+        source.maxDistance = 45f; // Logarithmic 不會降到 0，要完全聽不到就用 Linear 或 Custom
         source.dopplerLevel = 0f;
         return source;
     }
 }
 ```
 
-這是精簡過的骨架，檔案開頭要加 `using System.Collections.Generic;` 和 `using UnityEngine;`。兩個類別各放一個同名檔案。
+這是精簡過的骨架，檔案開頭要加 `using System.Collections.Generic;` 和 `using UnityEngine;`。兩個類別各放一個同名檔案，兩個 enum 放在 `SoundLibrary.cs`。
 
 ### 起始音量
 
@@ -159,13 +168,13 @@ public sealed class GameAudio : MonoBehaviour
 - **致命一擊：** 只播死亡聲，不要連受傷聲一起播。確認扣血發生在事件之前，才判斷得出是不是死了。
 - **腳步：** 每走約 0.75 m 播一次，往下打射線看地面材質，忽略角色自己的 collider。一幀移動超過 3 m 是傳送或重生，不算腳步。
 - **環境循環：** 單獨一個 AudioSource，不佔播放器名額。
-- **勝負和歡呼：** 各自一類、上限 1，才不會被打擊聲擠掉。結束時先停掉正在播的歡呼，再播完整的。
+- **勝負和歡呼：** 各自一類、上限 1，才不會被打擊聲擠掉。結束時先用 `Stop(SoundGroup.Cheer)` 停掉正在播的歡呼，再播完整的。
 - **角色晚出現：** 最好在角色生成時直接註冊。用定時搜尋的話，新角色會有一小段時間沒聲音。
 - **取消訂閱：** `OnDisable` 要解除所有事件。關掉 domain reload 時，靜態事件會留到下一次 play。
 
 ### 暫停和靜音
 
-- 暫停用 `AudioListener.pause`，離開場景或停用元件時要設回 `false`。暫停中不要重新啟動循環音。
+- 暫停用 `AudioListener.pause`，離開場景或停用元件時要設回 `false`。暫停中不要重新啟動循環音。暫停選單的按鈕聲用另一個 AudioSource，設 `ignoreListenerPause = true`。
 - 音效開關用 `AudioListener.volume`，存在 `PlayerPrefs`，在 `BeforeSceneLoad` 套用，靜音的人開遊戲才不會先聽到一聲。
 - 兩個分開用，暫停結束才不會把靜音打開。
 - 需要分開調音樂和音效時，改用 AudioMixer。
@@ -184,8 +193,8 @@ public sealed class GameAudio : MonoBehaviour
 
 | 遇到什麼 | 可能原因 | 怎麼修 |
 | --- | --- | --- |
-| 完全沒聲音 | 沒有 AudioListener、`AudioListener.volume` 是 0、還在 pause | 依序檢查這三個 |
-| 只有某個聲音沒有 | 音效庫那項是空的 | 重跑填音效庫的選單，看資料夾名稱對不對 |
+| 完全沒聲音 | 沒有 AudioListener、`AudioListener.volume` 是 0、還在 pause、Game 視窗按了 Mute Audio | 依序檢查這四個 |
+| 只有某個聲音沒有 | 音效庫那項是空的，或音量是 0 | 重跑填音效庫的選單，看資料夾名稱和音量 |
 | 音檔是幾百 bytes、匯入失敗 | Git LFS 只有指標檔 | `git lfs pull` |
 | 換場景後全部沒聲音 | 暫停時離開，pause 沒還原 | `OnDisable` 設回 `false` |
 | 打擊聲變吵、爆音 | 同時太多聲音疊加 | 降低每類上限和音量 |
@@ -194,7 +203,7 @@ public sealed class GameAudio : MonoBehaviour
 | 死亡時叫兩聲 | 受傷和死亡都觸發 | 死了就不播受傷聲 |
 | 重生時多一聲腳步 | 瞬間移動被當成走路 | 超過 3 m 不算 |
 | 腳步聲材質不對 | 射線打到自己，或地面沒標材質 | 忽略自己的 collider，補材質標記 |
-| 遠近聽起來一樣 | `spatialBlend` 是 0 | 位置音效設 1，音檔用單聲道 |
+| 遠近聽起來一樣 | `spatialBlend` 是 0 | 位置音效設 1 |
 | 走動時音調怪怪的 | Doppler | `dopplerLevel = 0` |
 | 循環音有喀聲或停頓 | MP3 空白，或接縫沒處理 | 改 Ogg，重剪接縫 |
 | 打擊聲慢半拍 | 音檔開頭有空白，或長檔沒預載 | 剪掉空白，短音效預先載入 |
