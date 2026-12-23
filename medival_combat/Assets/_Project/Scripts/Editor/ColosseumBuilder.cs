@@ -182,7 +182,7 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>The panoramic skybox material for the HDRI, made or refreshed in place.</summary>
-        private static Material SkyMaterial()
+        public static Material SkyMaterial()
         {
             EnsureFolder(MaterialsFolder);
             var hdri = AssetDatabase.LoadAssetAtPath<Texture2D>(SkyTexturePath);
