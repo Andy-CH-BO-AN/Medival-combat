@@ -99,10 +99,18 @@ namespace MedievalCombat.App
                 Keyboard keyboard = Keyboard.current;
                 return keyboard != null
                     && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
-                    && !keyboard.leftCommandKey.isPressed && !keyboard.rightCommandKey.isPressed
-                    && !keyboard.leftAltKey.isPressed && !keyboard.rightAltKey.isPressed;
+                    && !SystemKeyHeld(keyboard);
             }
         }
+
+        /// <summary>Tab alone (with Cmd or Alt it is another window's), or the gamepad's View.</summary>
+        public static bool ListPressed =>
+            (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && !SystemKeyHeld(Keyboard.current))
+            || (Gamepad.current != null && Gamepad.current.selectButton.wasPressedThisFrame);
+
+        private static bool SystemKeyHeld(Keyboard keyboard) =>
+            keyboard.leftCommandKey.isPressed || keyboard.rightCommandKey.isPressed
+            || keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;
 
         /// <summary>Esc, or the gamepad's Start: opens the pause menu and closes it again.</summary>
         public static bool PausePressed =>

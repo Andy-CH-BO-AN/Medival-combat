@@ -213,11 +213,6 @@ namespace MedievalCombat.App
 
         // ------------------------------------------------------------------ opening and shutting
 
-        /// <summary>Tab, or the gamepad's View.</summary>
-        public static bool Pressed =>
-            (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.tabKey.wasPressedThisFrame)
-            || (UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.selectButton.wasPressedThisFrame);
-
         public void Open()
         {
             if (IsOpen || _list == null)
@@ -260,7 +255,7 @@ namespace MedievalCombat.App
             }
 
             _input.Read();
-            if (Pressed)
+            if (MenuInput.ListPressed)
             {
                 Close();
             }

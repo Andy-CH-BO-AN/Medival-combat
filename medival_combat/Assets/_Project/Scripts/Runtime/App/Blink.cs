@@ -57,10 +57,12 @@ namespace MedievalCombat.App
             {
                 change();
             }
-            finally
+            catch (Exception e)
             {
-                _busy = false;
+                Debug.LogException(e); // and open the eyes all the same
             }
+
+            _busy = false;
 
             yield return null; // the scene is there in the next frame,
             yield return null; // and has drawn once
@@ -73,12 +75,12 @@ namespace MedievalCombat.App
 
         private void OnGUI()
         {
+            GUI.depth = -100; // over everything
             if (_shut <= 0f || Event.current.type != EventType.Repaint)
             {
                 return;
             }
 
-            GUI.depth = -100; // over everything
             GUI.matrix = Matrix4x4.identity;
             if (_edge == null)
             {

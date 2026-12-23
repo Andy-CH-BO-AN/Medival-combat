@@ -41,6 +41,8 @@ namespace MedievalCombat.Lobby
         private static readonly Vector3 GongPlace = new Vector3(1.3f, 0f, -7.1f);
         /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
         private const float GongSeconds = 0.55f;
+        /// <summary>E let go within this time is a tap (s); well before holding it gets a rider off.</summary>
+        private const float TapSeconds = 0.25f;
 
         private readonly List<Gate> _gates = new List<Gate>();
         private readonly List<Spot> _spots = new List<Spot>();
@@ -62,6 +64,7 @@ namespace MedievalCombat.Lobby
         private bool _changingHands;
         private Func<string> _goTo; // set once he is on his way out
         private float _goAt;
+        private float _pressedAt;
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -200,6 +203,11 @@ namespace MedievalCombat.Lobby
             FighterPick.Remove(_player);
             Spawn(at, yaw, pitch);
             Hold(_quick.IsOpen || IsAsking);
+            _interact?.Reset(); // the E that put him in the saddle, still held, must not take him out again
+            foreach (Gate gate in _gates)
+            {
+                gate.Settle(at, _mount != null);
+            }
         }
 
         /// <summary>
@@ -280,6 +288,7 @@ namespace MedievalCombat.Lobby
             bool free = !GamePause.IsPaused && !_quick.IsOpen && MenuInput.Free && !Blink.IsBusy;
             _pause.Allowed = GamePause.IsPaused || free;
             Look(free);
+            bool use = UsePressed();
             _combat.GripBusy = Focus != null && Focus.TheirVerb != null; // F gives it away instead
             if (!free)
             {
@@ -290,11 +299,11 @@ namespace MedievalCombat.Lobby
             {
                 FightAgain();
             }
-            else if (QuickList.Pressed)
+            else if (MenuInput.ListPressed)
             {
                 _quick.Open();
             }
-            else if (Focus != null && Focus.MineVerb != null && _interact != null && _interact.WasPressedThisFrame())
+            else if (Focus != null && Focus.MineVerb != null && use)
             {
                 Focus.UseMine();
             }
@@ -312,6 +321,23 @@ namespace MedievalCombat.Lobby
                     }
                 }
             }
+        }
+
+        /// <summary>E: at once on foot; in the saddle as it is let go, since holding it gets him off.</summary>
+        private bool UsePressed()
+        {
+            if (_interact == null)
+            {
+                return false;
+            }
+
+            bool pressed = _interact.WasPressedThisFrame();
+            if (pressed)
+            {
+                _pressedAt = Time.time;
+            }
+
+            return _player.Ride == null ? pressed : _interact.WasReleasedThisFrame() && Time.time - _pressedAt < TapSeconds;
         }
 
         private void Look(bool free)
@@ -339,9 +365,9 @@ namespace MedievalCombat.Lobby
 
         private void OnGong(MeleeCombatant by)
         {
-            if ((by != null && by != _player) || _goTo != null)
+            if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)
             {
-                return;
+                return; // the last of a blow that landed as he opened the list starts nothing under it
             }
 
             if (_audio != null)
@@ -377,7 +403,7 @@ namespace MedievalCombat.Lobby
         {
             MenuInput.Take();
             _askInput.Reset();
-            _ask = new MenuList().Add(MenuRow.Do("離開", GameScenes.Quit)).Add(MenuRow.Do("留下", StayHere));
+            _ask = new MenuList().Add(MenuRow.Do("留下", StayHere)).Add(MenuRow.Do("離開", GameScenes.Quit));
             _pause.Allowed = false;
             Focus = null;
             Hold(true);

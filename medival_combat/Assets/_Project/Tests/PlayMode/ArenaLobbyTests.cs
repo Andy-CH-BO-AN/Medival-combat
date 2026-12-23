@@ -229,6 +229,41 @@ namespace MedievalCombat.Tests
             }
         }
 
+        [Test]
+        public void AGate_LetsWhoeverIsPutIntoIt_StepAwayFirst()
+        {
+            var go = new GameObject("Gate");
+            try
+            {
+                var gate = go.AddComponent<Gate>();
+                int entered = 0;
+                gate.Configure("x", null, () => entered++);
+                var place = new Vector3(0f, 0f, 1.8f); // beside it on foot, in it on horseback
+                Assert.That(gate.Watch(place, false), Is.False);
+                gate.Settle(place, true);
+                Assert.That(gate.Watch(place, true), Is.False, "getting into the saddle is not walking in");
+                gate.Watch(new Vector3(0f, 0f, 5f), true);
+                Assert.That(gate.Watch(place, true), Is.True);
+                Assert.That(entered, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.Destroy(go);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheOpponentPicked_IsRemembered_AlsoARandomOne()
+        {
+            yield return Load();
+            _lobby.Picks.SetTheirs(new FighterPick { Look = 9, Weapon = 0, Shield = 6, Mount = 2 });
+            Assert.That((DuelSettings.OpponentLook, DuelSettings.OpponentShield, DuelSettings.OpponentMount), Is.EqualTo((9, 6, 2)));
+            Assert.That(DuelSettings.OpponentRandom, Is.False);
+            _lobby.Picks.SetTheirs(new FighterPick { Look = FighterPick.Random, RandomGear = true });
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(-1));
+            Assert.That(DuelSettings.OpponentRandom, Is.True);
+        }
+
         // ------------------------------------------------------------------ the quick list
 
         [UnityTest]
@@ -239,6 +274,9 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(_lobby.Player.GetComponent<PlayerInputReader>().Suppressed, Is.True);
             Assert.That(_lobby.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.True);
+            _lobby.Gong.UseMine();
+            yield return new WaitForSeconds(0.8f);
+            Assert.That(_went, Is.Empty, "a late blow on the gong starts nothing under the list");
 
             _lobby.QuickList.List.Rows[0].Go();
             yield return new WaitForSeconds(0.3f);

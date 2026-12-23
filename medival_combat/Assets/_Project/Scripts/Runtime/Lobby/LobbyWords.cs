@@ -15,7 +15,7 @@ namespace MedievalCombat.Lobby
 
         private static void Ensure()
         {
-            if (_title != null)
+            if (_title != null && _title.font == MenuStyle.Name.font) // the font is made anew on each Play
             {
                 return;
             }

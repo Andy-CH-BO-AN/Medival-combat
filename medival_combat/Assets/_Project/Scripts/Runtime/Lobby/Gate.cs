@@ -34,13 +34,21 @@ namespace MedievalCombat.Lobby
         public override string MineVerb => "過去";
         public override void UseMine() => _enter?.Invoke();
 
+        /// <summary>
+        /// He was put where he is, not walked there (into the saddle, whose rider counts as in the
+        /// gate from farther off): if that is in the gate, it waits until he has stepped away.
+        /// </summary>
+        public void Settle(Vector3 feet, bool mounted) => _used = IsIn(transform.InverseTransformPoint(feet), mounted ? MountedDepth : Depth);
+
+        private static bool IsIn(Vector3 local, float depth) => // +Z into the arena
+            local.z < depth && Mathf.Abs(local.x) < HalfWidth && Mathf.Abs(local.y) < 2f;
+
         /// <summary>Tells the gate where the player is; true in the moment he walks into it.</summary>
         public bool Watch(Vector3 feet, bool mounted)
         {
-            Vector3 local = transform.InverseTransformPoint(feet); // +Z into the arena
+            Vector3 local = transform.InverseTransformPoint(feet);
             float depth = mounted ? MountedDepth : Depth;
-            bool inside = local.z < depth && Mathf.Abs(local.x) < HalfWidth && Mathf.Abs(local.y) < 2f;
-            if (inside && !_used)
+            if (IsIn(local, depth) && !_used)
             {
                 _used = true;
                 _enter?.Invoke();
