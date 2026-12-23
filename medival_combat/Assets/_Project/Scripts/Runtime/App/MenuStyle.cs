@@ -8,8 +8,6 @@ namespace MedievalCombat.App
     /// </summary>
     public static class MenuStyle
     {
-        private static GUIStyle _title;
-        private static GUIStyle _subtitle;
         private static GUIStyle _button;
         private static GUIStyle _selected;
         private static GUIStyle _text;
@@ -44,24 +42,17 @@ namespace MedievalCombat.App
         public static GUIStyle Heading { get { Ensure(); return _heading; } }
         /// <summary>The name of a group of buttons.</summary>
         public static GUIStyle Section { get { Ensure(); return _section; } }
-        public static GUIStyle Title { get { Ensure(); return _title; } }
-        public static GUIStyle Subtitle { get { Ensure(); return _subtitle; } }
         public static GUIStyle Button { get { Ensure(); return _button; } }
-        public static GUIStyle Text { get { Ensure(); return _text; } }
 
         private static void Ensure()
         {
-            if (_title == null || _panel == null)
+            if (_button == null || _panel == null)
             {
                 _panel = Solid(new Color(0.1f, 0.08f, 0.06f, 0.965f));
                 _buttonNormal = Solid(new Color(0.29f, 0.22f, 0.15f, 0.97f));
                 _buttonHover = Solid(new Color(0.46f, 0.32f, 0.16f, 0.98f));
                 _buttonOn = Solid(new Color(0.72f, 0.5f, 0.16f, 1f));
 
-                _title = new GUIStyle(GUI.skin.label) { fontSize = 54, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                _title.normal.textColor = Gold;
-                _subtitle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
-                _subtitle.normal.textColor = new Color(0.9f, 0.86f, 0.78f);
                 _text = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
                 _text.normal.textColor = new Color(0.85f, 0.82f, 0.75f);
 
@@ -89,14 +80,6 @@ namespace MedievalCombat.App
             Ensure();
             GUIStyle style = on ? _selected : SmallButton;
             return GUI.Button(rect, label, style);
-        }
-
-        /// <summary>The button that goes on: large and gold.</summary>
-        public static bool Go(Rect rect, string label)
-        {
-            Ensure();
-            _go ??= new GUIStyle(_selected) { fontSize = 26 };
-            return GUI.Button(rect, label, _go);
         }
 
         // ------------------------------------------------------------------ words without buttons
@@ -186,19 +169,8 @@ namespace MedievalCombat.App
             GUI.color = previous;
         }
 
-        private static GUIStyle _go;
         private static GUIStyle _small;
         private static GUIStyle SmallButton => _small ??= new GUIStyle(Button) { fontSize = 18 };
-
-        /// <summary>Dims the whole screen (after <see cref="Fit"/>).</summary>
-        public static void Shade(float alpha)
-        {
-            Ensure();
-            Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, alpha);
-            GUI.DrawTexture(new Rect(0f, 0f, Width, Height), Texture2D.whiteTexture);
-            GUI.color = previous;
-        }
 
         public static void Panel(Rect rect)
         {

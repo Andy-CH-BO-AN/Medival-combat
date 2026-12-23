@@ -26,7 +26,7 @@ namespace MedievalCombat.App
             ("右鍵", "格擋。對手砍到前一瞬間按，就是 parry"),
             ("拉弓時右鍵", "放下弓，不射"),
             ("R　V", "盾擊、踢"),
-            ("F　滾輪", "換握法、換武器"),
+            ("F　滾輪", "換握法、換武器（開場時 F 是給對手）"),
             ("長按 E", "上馬、下馬"),
             ("騎馬時", "W 加速，S 減速，A D 轉彎，Shift 全速"),
             ("E", "開場時：用看著的東西"),
@@ -56,7 +56,12 @@ namespace MedievalCombat.App
             }
 
             _list.Add(MenuRow.Do("返回", back));
-            _keys.Add(MenuRow.Do("返回", () => _showKeys = false));
+            _keys.Add(MenuRow.Do("返回", () => _showKeys = false))
+                .Add(MenuRow.Do("重新提示一遍", () =>
+                {
+                    UI.FirstTimeHints.Forget();
+                    _showKeys = false;
+                }));
             Back = back;
         }
 

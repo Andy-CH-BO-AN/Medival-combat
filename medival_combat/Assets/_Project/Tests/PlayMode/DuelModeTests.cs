@@ -342,13 +342,16 @@ namespace MedievalCombat.Tests
             Assert.That(decided, Is.True);
             Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
             Assert.That(match.PlayerWon, Is.True);
-            Assert.That(Object.FindAnyObjectByType<PauseMenu>().Allowed, Is.False, "Esc now goes to the menu");
+            Assert.That(Object.FindAnyObjectByType<PauseMenu>().Allowed, Is.False, "Esc now goes back to the arena");
             Assert.That(match.Opponent.GetComponent<Mannequin>().IsLimp, Is.True, "the opponent falls");
 
             yield return new WaitForSeconds(0.7f);
             Assert.That(match.ShowingResult, Is.True);
             Assert.That(match.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.True, "the winner stands down");
             Assert.That(match.Opponent.GetComponent<Health>().IsDead, Is.True, "and the opponent stays down");
+            yield return null;
+            Assert.That(match.Result.Rows.Count, Is.EqualTo(2));
+            Assert.That(match.Result.Rows[match.Result.Selected].Value(), Is.EqualTo("再戰"), "one press and it goes on");
         }
 
         [UnityTest]
