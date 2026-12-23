@@ -67,7 +67,7 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | Good on one character, bent on another | that model rests with a bent wrist or half-closed fingers | count a straight wrist as unbent; subtract the bend that is modelled in |
 | All joints a little off | the Humanoid avatar was built from hanging arms | give the avatar a real T-pose |
 | Thumb looks cut off | its first bone starts at the edge of the palm | root it inside the palm, near the wrist |
-| Thumb stands up in a hook | the point it reaches for is too near for its length | lay it further, across two fingers |
+| Thumb stands off the handle in a hook, as if broken | only its tip is aimed, so the last joint folds back | lay every joint on the handle in turn (`WrapThumb`); look from the player's eye and from the far side |
 | Reversed grip | the hand picked the wrong way round the handle | fix the sign of the edge, not the elbow |
 | Elbow thrown up beside the head | the wrist comes within a few cm of its own shoulder joint | turn the torso so that the shoulder goes back |
 | Two-handed poses break on one character | forearm is not 45–52 % of the arm, or the arm is under 0.50 m | fix the model: `--arm`, `--forearm` in `import-glb-assets` |
