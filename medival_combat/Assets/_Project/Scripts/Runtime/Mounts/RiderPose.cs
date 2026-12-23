@@ -28,7 +28,7 @@ namespace MedievalCombat.Mounts
             }
 
             MountDefinition d = mount.Definition;
-            _body.Sit(mount.Saddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _fighter.SaddleTurn, _rider.Seated);
+            _body.Sit(mount.Saddle, mount.QuietSaddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _fighter.SaddleTurn, _rider.Seated);
         }
     }
 }
