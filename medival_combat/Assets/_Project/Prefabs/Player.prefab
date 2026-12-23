@@ -1471,6 +1471,7 @@ GameObject:
   - component: {fileID: 3118480513883475320}
   - component: {fileID: 5245436245092037201}
   - component: {fileID: 5652687457748134025}
+  - component: {fileID: 4605281305435031239}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -3112,3 +3113,49 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4605281305435031239
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6057067177244999267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95bc586e79d724c628247fb5ebfba579, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierBody
+  looks:
+  - {fileID: 7306860367873031197, guid: 638a077df65124882b85618e62cf453d, type: 3}
+  - {fileID: 5413341718392354729, guid: 447cbc61329e0461b978c93d004ff113, type: 3}
+  - {fileID: 42487247146650007, guid: 2efafe843b95d414bb1ea34c4a5987c6, type: 3}
+  - {fileID: 3924547763890696311, guid: 03f837c57e67e45feb5149cca8de0626, type: 3}
+  look: 0
+  firstPerson: 1
+  swingTrack: {fileID: 4900000, guid: 2ff784d62d98a48ebad3f4d9305e6c43, type: 3}
+  gripCurl: {x: 90, y: 100, z: 80}
+  handleRadius: 0.016
+  haftRadius: 0.02
+  relaxedCurl: {x: 12, y: 18, z: 10}
+  thumbCurl: 0.5
+  elbowHint: {x: 0.35, y: -0.9, z: -0.25}
+  drawnElbowHint: {x: 0.3, y: -0.5, z: -1}
+  maxTorsoYaw: 40
+  maxTorsoPitch: 30
+  kickFootReach: 0.82
+  supportGripRoll: 30
+  reachAllowance: 0.05
+  maxTorsoTurnSpeed: 300
+  maxShoulderReach: 25
+  maxGuardPitch: 4
+  thrustChamber: {x: 0.2, y: -0.55, z: -0.05}
+  swingShoulder: {x: 0.18, y: -0.22, z: 0}
+  swingArmReach: 0.12
+  shieldRestPosition: {x: -0.06, y: -0.58, z: 0.24}
+  shieldRestFacing: {x: 0.25, y: 0.05, z: 1}
+  shieldRaisedPosition: {x: -0.04, y: -0.4, z: 0.3}
+  shieldRaisedFacing: {x: 0.15, y: 0.08, z: 1}
+  shieldBashWindupPosition: {x: -0.08, y: -0.48, z: 0.16}
+  shieldBashTravel: 0.22
+  standBlendSeconds: 0.35
+  actionBlendSeconds: 0.12

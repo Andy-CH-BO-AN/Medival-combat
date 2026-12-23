@@ -1,0 +1,167 @@
+using System.Collections;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// The player's own body: a soldier without a head to its own eyes (but with one in its
+    /// shadow), its hands on the weapon wherever it looks, and hands that close properly on every
+    /// soldier: fingers round the handle, the wrist's turn spread along the forearm.
+    /// </summary>
+    public class FirstPersonBodyTests
+    {
+        private GameObject _floor;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            Time.captureFramerate = 60;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.captureFramerate = 0;
+            Object.Destroy(_floor);
+            foreach (MeleeCombatant f in Object.FindObjectsByType<MeleeCombatant>())
+            {
+                Object.Destroy(f.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Player_WearsASoldier_HeadlessToItsOwnEyesButNotInItsShadow()
+        {
+            SoldierBody body = Player();
+            yield return Frames(3);
+
+            Assert.That(body.IsFirstPerson, Is.True);
+            Assert.That(body.GetComponent<Mannequin>().Bones.SelectMany(b => b.GetComponentsInChildren<MeshRenderer>())
+                .Where(r => r.name == "Look").All(r => !r.enabled), Is.True, "no mannequin in sight");
+            SkinnedMeshRenderer[] skins = body.Model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            SkinnedMeshRenderer seen = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.Off);
+            SkinnedMeshRenderer shadow = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
+            Assert.That(seen.sharedMesh.triangles.Length, Is.LessThan(shadow.sharedMesh.triangles.Length), "the head is left out");
+            Assert.That(seen.sharedMesh.triangles.Length, Is.GreaterThan(shadow.sharedMesh.triangles.Length / 2), "only the head");
+        }
+
+        [UnityTest]
+        public IEnumerator Player_HandsStayOnEveryWeapon_WhereverItLooks()
+        {
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            var motor = body.GetComponent<FirstPersonMotor>();
+            fighter.SwayScale = 0f;
+            yield return Frames(3);
+            foreach (string weapon in new[] { "W_ArmingSword", "W_HandAxe", "W_Longsword", "W_GreatAxe", "W_Spear_TwoHand" })
+            {
+                fighter.Equip(Load<WeaponDefinition>($"Assets/_Project/Data/Weapons/{weapon}.asset"));
+                foreach (float turn in new[] { 0f, -60f, 110f, -50f })
+                {
+                    motor.AddLook(new Vector2(0f, turn));
+                    yield return Frames(30);
+                    Vector3 right = fighter.WeaponRig.position;
+                    bool two = fighter.TryGetLeftHandTarget(out Vector3 left);
+                    if (two && fighter.Weapon.RightHandOnSupportGrip)
+                    {
+                        (right, left) = (left, right);
+                    }
+
+                    Assert.That(Vector3.Distance(body.RightGripPoint, right), Is.LessThan(0.02f), $"{weapon}, looking {motor.Pitch}: right hand");
+                    if (two)
+                    {
+                        // A spear may lie further back in the front hand, but always in it.
+                        Vector3 off = Vector3.ProjectOnPlane(body.LeftGripPoint - left, fighter.WeaponRig.forward);
+                        Assert.That(off.magnitude, Is.LessThan(0.03f), $"{weapon}, looking {motor.Pitch}: left hand");
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EverySoldier_SpawnedMidFrame_ClosesItsFingersRoundTheHandle()
+        {
+            // A coroutine runs after Update: the animator poses the new body before it starts.
+            var prefab = Load<GameObject>("Assets/_Project/Prefabs/Duelist.prefab");
+            for (int i = 0; i < 4; i++)
+            {
+                yield return null;
+                GameObject go = Object.Instantiate(prefab, Vector3.right * (i * 3f), Quaternion.identity);
+                go.GetComponent<DuelistBrain>().enabled = false;
+                var body = go.GetComponent<SoldierBody>();
+                yield return Frames(30);
+                Vector3 shaft = go.GetComponent<MeleeCombatant>().WeaponRig.forward;
+                foreach (HumanBodyBones tip in new[]
+                {
+                    HumanBodyBones.RightIndexDistal, HumanBodyBones.RightMiddleDistal, HumanBodyBones.RightRingDistal,
+                    HumanBodyBones.RightLittleDistal, HumanBodyBones.RightThumbDistal,
+                })
+                {
+                    float off = Vector3.ProjectOnPlane(body.Bone(tip).position - body.RightGripPoint, shaft).magnitude;
+                    Assert.That(off, Is.LessThan(0.055f), $"look {body.LookIndex}: {tip} is on the handle");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Forearm_TurnsAlongItsLength_NotAllAtTheWrist()
+        {
+            SoldierBody body = Player();
+            yield return Frames(3);
+            Transform lower = body.Bone(HumanBodyBones.RightLowerArm);
+            Transform[] twist = Enumerable.Range(1, 4).Select(i => lower.Find($"{lower.name}_twist_{i}")).ToArray();
+            Assert.That(twist, Has.None.Null);
+            var skin = body.Model.GetComponentInChildren<SkinnedMeshRenderer>();
+            Assert.That(twist.All(t => skin.bones.Contains(t)), Is.True, "the skin hangs on them");
+
+            var fighter = body.GetComponent<MeleeCombatant>();
+            Assert.That(fighter.TryStartAttack(SwingDirection.Right), Is.True);
+            float most = 0f;
+            while (fighter.IsAttacking)
+            {
+                yield return null;
+                float whole = Quaternion.Angle(Quaternion.identity, twist[3].localRotation);
+                float half = Quaternion.Angle(Quaternion.identity, twist[1].localRotation);
+                most = Mathf.Max(most, whole);
+                Assert.That(half, Is.LessThan(105f), "halfway along, about half the turn");
+            }
+
+            Assert.That(most, Is.GreaterThan(20f), "the forearm turns with the hand");
+        }
+
+        private static SoldierBody Player()
+        {
+            var go = Object.Instantiate(Load<GameObject>("Assets/_Project/Prefabs/Player.prefab"));
+            go.GetComponent<PlayerInputReader>().enabled = false;
+            go.GetComponent<PlayerCombatInput>().enabled = false;
+            return go.GetComponent<SoldierBody>();
+        }
+
+        private static IEnumerator Frames(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                yield return null;
+            }
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+#if UNITY_EDITOR
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, path);
+            return asset;
+#else
+            return null;
+#endif
+        }
+    }
+}

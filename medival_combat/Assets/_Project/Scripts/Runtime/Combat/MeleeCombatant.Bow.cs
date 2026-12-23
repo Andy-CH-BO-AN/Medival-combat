@@ -29,6 +29,7 @@ namespace MedievalCombat.Combat
 
         private Bow _bow;
         private GameObject _quiver;
+        private bool _quiverOnBody;
         private Vector3 _stringHand;   // bow space
         private Vector3 _stringHandFrom;
         private float _loosedAt = float.NegativeInfinity;
@@ -225,6 +226,11 @@ namespace MedievalCombat.Combat
                 quiver = weaponRig.InverseTransformPoint(viewAnchor.position + transform.rotation * quiverPosition);
             }
 
+            if (_quiverOnBody && _quiver != null)
+            {
+                quiver = weaponRig.InverseTransformPoint(_quiver.transform.position);
+            }
+
             bool shot = CurrentAttack == AttackKind.Shot;
             Vector3 along = Vector3.zero;
             if (IsDrawing)
@@ -267,6 +273,19 @@ namespace MedievalCombat.Combat
         /// <summary>The way arrows hang in the quiver (world).</summary>
         private Vector3 QuiverDown => transform.rotation * new Vector3(0f, -1f, 0.25f).normalized;
 
+        /// <summary>
+        /// Moves the quiver from the mannequin's hips to the drawn body's, so it stays with a body
+        /// that steps back from its own eyes; the hand then goes where the quiver is.
+        /// </summary>
+        public void HangQuiverOn(Transform hips)
+        {
+            if (_quiver != null && _quiver.transform.parent != hips)
+            {
+                _quiver.transform.SetParent(hips, true);
+                _quiverOnBody = true;
+            }
+        }
+
         /// <summary>Hangs the weapon's quiver on the body's hips, or takes the last one off.</summary>
         private void WearQuiver()
         {
@@ -274,6 +293,7 @@ namespace MedievalCombat.Combat
             {
                 Destroy(_quiver);
                 _quiver = null;
+                _quiverOnBody = false;
             }
 
             if (weapon == null || weapon.QuiverPrefab == null || viewAnchor == null
