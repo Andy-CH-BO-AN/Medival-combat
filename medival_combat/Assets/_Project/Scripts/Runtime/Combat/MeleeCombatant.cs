@@ -299,6 +299,12 @@ namespace MedievalCombat.Combat
         public bool UsesBodyGuard { get; set; }
 
         /// <summary>
+        /// Moves the guard of a held weapon (view space, metres): a first-person view carries it a
+        /// little further out, so the hands on it are seen. Bare fists and bows keep their own.
+        /// </summary>
+        public Vector3 GuardOffset { get; set; }
+
+        /// <summary>
         /// Where a visible body holds the shield (view space) instead of the shield's own first-person
         /// poses; null to use those.
         /// </summary>
@@ -1391,12 +1397,12 @@ namespace MedievalCombat.Combat
             if (weapon != null && weapon.OverrideGuard)
             {
                 // Fists keep their own frame: their "edge" is the knuckles' row.
-                return new Pose(weapon.GuardGripPosition, weapon.IsBareHanded
-                    ? Quaternion.LookRotation(weapon.GuardBladeDirection, Vector3.up)
-                    : HeldFacing(weapon.GuardBladeDirection));
+                return weapon.IsBareHanded
+                    ? new Pose(weapon.GuardGripPosition, Quaternion.LookRotation(weapon.GuardBladeDirection, Vector3.up))
+                    : new Pose(weapon.GuardGripPosition + (weapon.IsBow ? Vector3.zero : GuardOffset), HeldFacing(weapon.GuardBladeDirection));
             }
 
-            return new Pose(guardGripPosition, HeldFacing(guardBladeDirection));
+            return new Pose(guardGripPosition + GuardOffset, HeldFacing(guardBladeDirection));
         }
 
         /// <summary>

@@ -250,15 +250,13 @@ namespace MedievalCombat.EditorTools
         /// <summary>
         /// The player's body is the same jointed mannequin as the NPCs: its bones are the hit
         /// zones, the right hand follows the sword, and knockdowns and death ragdoll it (the view
-        /// rides its head, see PlayerVitals). The head only casts shadows: the camera sits inside it.
+        /// rides its head, see PlayerVitals). Over it the player wears a soldier like the NPCs',
+        /// seen from its own eyes (see SoldierBody.firstPerson).
         /// </summary>
         private static void BuildPlayerBody(GameObject root, Palette palette)
         {
-            Mannequin body = MannequinFactory.Build(root, palette.Tunic, palette.Skin, palette.Trousers);
-            foreach (MeshRenderer look in body.Head.GetComponentsInChildren<MeshRenderer>())
-            {
-                look.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-            }
+            MannequinFactory.Build(root, palette.Tunic, palette.Skin, palette.Trousers);
+            AddSoldierBody(root, true);
         }
 
         // ---------------------------------------------------------------- training dummy
@@ -392,7 +390,7 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>A random soldier worn over the mannequin (its primitives are hidden in play).</summary>
-        private static void AddSoldierBody(GameObject root)
+        private static void AddSoldierBody(GameObject root, bool firstPerson = false)
         {
             if (s_soldierLooks == null || s_soldierLooks.Length == 0)
             {
@@ -408,6 +406,8 @@ namespace MedievalCombat.EditorTools
                 list.GetArrayElementAtIndex(i).objectReferenceValue = s_soldierLooks[i];
             }
 
+            serialized.FindProperty("firstPerson").boolValue = firstPerson;
+            serialized.FindProperty("look").intValue = firstPerson ? 0 : -1; // the player is always the same soldier
             serialized.FindProperty("swingTrack").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(SoldierAnimationBuilder.AxeTrackPath);
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }

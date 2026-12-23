@@ -27,6 +27,22 @@ namespace MedievalCombat.Combat
         [Tooltip("Which look to wear; -1 picks one at random.")]
         [SerializeField] private int look = -1;
 
+        [Tooltip("The body as its own wearer sees it: the weapon keeps the first-person poses, the shoulders ride with the view, and the head is only seen by others (its shadow).")]
+        [SerializeField] private bool firstPerson;
+        [Tooltip("First person: how far a shoulder may come out of its place to keep a hand on its grip (m).")]
+        [SerializeField, Min(0f)] private float maxShoulderSlide = 0.45f;
+        [Tooltip("First person: how much further out to the side the shoulders are than the body's, and where a right elbow points")]
+        [SerializeField, Min(0f)] private float viewShoulderWiden = 0.1f;
+        [SerializeField] private Vector3 viewElbowHint = new Vector3(0.5f, -0.9f, -0.2f);
+        [Tooltip("First person: how strongly an elbow keeps to that in a swing, over what suits the wrist.")]
+        [SerializeField, Min(0f)] private float viewElbowPull = 0.3f;
+        [Tooltip("First person: where a weapon's guard is carried from its usual place (view space), so the hands are in sight.")]
+        [SerializeField] private Vector3 viewGuardOffset = new Vector3(0f, 0.05f, 0.1f);
+        [Tooltip("First person: how far the body stands back from under the eyes as they look down, so they see its front and feet, not into its collar (m).")]
+        [SerializeField, Min(0f)] private float lookDownStepBack = 0.22f;
+        [Tooltip("First person: the free left fist's guard (view space).")]
+        [SerializeField] private Vector3 leftFistGuard = new Vector3(-0.17f, -0.2f, 0.36f);
+
         [Header("Hands")]
         [Tooltip("The weapon's path through the whole-body two-handed swing (a BodySwingTrack), baked with its clip.")]
         [SerializeField] private TextAsset swingTrack;
@@ -39,8 +55,6 @@ namespace MedievalCombat.Combat
         [SerializeField] private Vector3 relaxedCurl = new Vector3(12f, 18f, 10f);
         [Tooltip("The thumb's share of the finger curl.")]
         [SerializeField, Range(0f, 1f)] private float thumbCurl = 0.5f;
-        [Tooltip("Share of the hand's twist the forearm takes, so the wrist does not wring.")]
-        [SerializeField, Range(0f, 1f)] private float forearmTwistShare = 0.6f;
         [Tooltip("Where an elbow points while reaching (body space, right arm; the left is mirrored).")]
         [SerializeField] private Vector3 elbowHint = new Vector3(0.35f, -0.9f, -0.25f);
         [Tooltip("The same for the right elbow while a two-handed spear is cut upwards: drawn back.")]
@@ -58,6 +72,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(1f)] private float maxTorsoTurnSpeed = 300f;
         [Tooltip("Most a shoulder comes forward (clavicle) to reach a grip.")]
         [SerializeField, Range(0f, 45f)] private float maxShoulderReach = 25f;
+        [Tooltip("The same with a bow: one arm holds it out while the other reaches across the chest for its string.")]
+        [SerializeField, Range(0f, 60f)] private float maxDrawShoulderReach = 45f;
         [Tooltip("Most the upper body bends forward outside a thrust (holding a guard), degrees.")]
         [SerializeField, Range(0f, 40f)] private float maxGuardPitch = 4f;
         [Tooltip("Where this body chambers a thrust (view space): the right hip, so the arm pushes straight out.")]
@@ -102,8 +118,12 @@ namespace MedievalCombat.Combat
         private readonly List<Follow> _follows = new List<Follow>();
         private Transform _hips;
         private Vector3 _hipsFromPelvis;
+        private Vector3 _rightShoulderInView; // first person: from the eyes, upright
+        private Vector3 _leftShoulderInView;
         private Arm _right;
         private Arm _left;
+        private ForearmTwist _rightTwist;
+        private ForearmTwist _leftTwist;
         private float _torsoYaw;
         private float _torsoPitch;
         private float _sideOn;       // 0 facing front .. 1 side on to draw a bow
@@ -133,6 +153,9 @@ namespace MedievalCombat.Combat
         public GameObject Model { get; private set; }
         public Animator Animator => _animator;
         public int LookIndex { get; private set; } = -1;
+
+        /// <summary>True for the player's own body (see <see cref="firstPerson"/>).</summary>
+        public bool IsFirstPerson => firstPerson;
 
         /// <summary>One bone of the worn soldier (null if the rig lacks it).</summary>
                 public Transform Bone(HumanBodyBones bone) => _animator != null ? _animator.GetBoneTransform(bone) : null;
@@ -177,12 +200,24 @@ namespace MedievalCombat.Combat
             Model = Instantiate(prefab, transform, false);
             Model.name = "Soldier";
             _animator = Model.GetComponentInChildren<Animator>();
+            ForearmTwist.TryApply(_animator, out _rightTwist, out _leftTwist);
+            if (firstPerson)
+            {
+                HeadlessView.Apply(_animator);
+            }
         }
 
         private void Start()
         {
             Bind();
-            if (_combatant != null)
+            if (_combatant != null && firstPerson)
+            {
+                StrikeWithOwnFoot();
+                _combatant.GuardOffset = viewGuardOffset;
+                _combatant.WeaponChanged += OnWeaponChanged;
+                OnWeaponChanged(_combatant.Weapon);
+            }
+            else if (_combatant != null)
             {
                 _combatant.ThrustOrigin = thrustChamber;
                 _combatant.ShoulderPivot = swingShoulder;
@@ -195,16 +230,7 @@ namespace MedievalCombat.Combat
                     new Pose(shieldRaisedPosition, Quaternion.LookRotation(shieldRaisedFacing, Vector3.up)),
                     new Pose(shieldBashWindupPosition, Quaternion.LookRotation(shieldRaisedFacing, Vector3.up)),
                     shieldBashTravel);
-                Transform foot = Bone(HumanBodyBones.RightFoot);
-                Transform toes = Bone(HumanBodyBones.RightToes);
-                if (foot != null)
-                {
-                    // The kick strikes with the soldier's own (animated) right foot: the ball of it.
-                    _combatant.KickFoot = toes != null
-                        ? () => Vector3.Lerp(foot.position, toes.position, 0.7f)
-                        : () => foot.position;
-                    _combatant.KickFootReach = kickFootReach;
-                }
+                StrikeWithOwnFoot();
 
                 if (_animated && swingTrack != null)
                 {
@@ -214,6 +240,20 @@ namespace MedievalCombat.Combat
 
                 _combatant.WeaponChanged += OnWeaponChanged;
                 OnWeaponChanged(_combatant.Weapon);
+            }
+        }
+
+        /// <summary>The kick strikes with the soldier's own (animated) right foot: the ball of it.</summary>
+        private void StrikeWithOwnFoot()
+        {
+            Transform foot = Bone(HumanBodyBones.RightFoot);
+            Transform toes = Bone(HumanBodyBones.RightToes);
+            if (foot != null)
+            {
+                _combatant.KickFoot = toes != null
+                    ? () => Vector3.Lerp(foot.position, toes.position, 0.7f)
+                    : () => foot.position;
+                _combatant.KickFootReach = kickFootReach;
             }
         }
 
@@ -254,6 +294,7 @@ namespace MedievalCombat.Combat
             }
 
             HideMannequinLooks();
+            RestPose(looks[LookIndex].transform, Model.transform);
             Rigidbody[] m = _mannequin.Bones; // pelvis, chest, head, upper arm L, forearm L, upper arm R, forearm R, thigh L, shin L, thigh R, shin R
             Vector3 fwd = transform.forward;
 
@@ -278,7 +319,15 @@ namespace MedievalCombat.Combat
 
             _right = Arm.Create(_animator, true);
             _left = Arm.Create(_animator, false);
+            _right.Twist = _rightTwist;
+            _left.Twist = _leftTwist;
             MeasureReach();
+            Transform view = _combatant != null ? _combatant.ViewAnchor : null;
+            if (view != null)
+            {
+                _rightShoulderInView = transform.InverseTransformVector(_right.Shoulder - view.position) + Vector3.right * viewShoulderWiden;
+                _leftShoulderInView = transform.InverseTransformVector(_left.Shoulder - view.position) + Vector3.left * viewShoulderWiden;
+            }
 
             // The soldier bone that stands for each mannequin bone, when the soldier leads.
             HumanBodyBones[] leads =
@@ -292,6 +341,24 @@ namespace MedievalCombat.Combat
             _animated = _animator.runtimeAnimatorController != null && _drives.All(d => d.Bone != null);
             _animWeight = _animated ? 1f : 0f;
             _bound = true;
+        }
+
+        /// <summary>
+        /// Puts the model back in its prefab's pose, arms and fingers out. A body spawned in the
+        /// middle of a frame is animated once before it binds: measured from that pose, its
+        /// fingers would close the wrong way.
+        /// </summary>
+        private static void RestPose(Transform prefab, Transform instance)
+        {
+            foreach (Transform child in prefab)
+            {
+                Transform same = instance.Find(child.name);
+                if (same != null)
+                {
+                    same.SetLocalPositionAndRotation(child.localPosition, child.localRotation);
+                    RestPose(child, same);
+                }
+            }
         }
 
         private void HideMannequinLooks()
@@ -360,7 +427,9 @@ namespace MedievalCombat.Combat
             bool chopping = false;
             if (_combatant != null && !_combatant.IsDead && !_mannequin.IsLimp && !_mannequin.IsGettingUp)
             {
-                if (_combatant.IsAttacking)
+                // In first person the arms follow the weapon, and the chest under the eyes keeps
+                // still: only a kick plays its clip.
+                if (_combatant.IsAttacking && (!firstPerson || _combatant.CurrentAttack == AttackKind.Kick))
                 {
                     SoldierAnimation.Pick pick = SoldierAnimation.For(_combatant.CurrentAttack, _combatant.CurrentDirection, _combatant.Weapon);
                     float time = pick.Time(_combatant.AttackProgress, _combatant.RecoverySeconds);
@@ -394,7 +463,7 @@ namespace MedievalCombat.Combat
                         upper = _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress > 2f ? 0f : 1f;
                     }
                 }
-                else if (_combatant.IsBlocking)
+                else if (_combatant.IsBlocking && !firstPerson)
                 {
                     Enter(SoldierAnimation.UpperLayer, SoldierAnimation.BlockStateId, ref _upperState);
                     _animator.SetBool(SoldierAnimation.MirrorId, false);
@@ -473,6 +542,16 @@ namespace MedievalCombat.Combat
             if (standing)
             {
                 AddLean();
+            }
+
+            if (firstPerson && standing)
+            {
+                // The hit zones stay where the player stands; only what the eyes see steps back.
+                LeadMannequin();
+                StepBackFromTheEyes();
+                PlaceHands();
+                LeadMannequinArms();
+                return;
             }
 
             MeasureShoulders();
@@ -606,6 +685,26 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>The same for the arms alone (mannequin bones 3 to 6), once they have reached for the weapon.</summary>
+        private void LeadMannequinArms()
+        {
+            for (int i = 3; i <= 6; i++)
+            {
+                _mannequin.Bones[i].transform.rotation = _drives[i].Bone.rotation * Quaternion.Inverse(_drives[i].Offset);
+            }
+        }
+
+        private void StepBackFromTheEyes()
+        {
+            Transform view = _combatant != null ? _combatant.ViewAnchor : null;
+            if (view != null)
+            {
+                _combatant.HangQuiverOn(_hips);
+                float down = Mathf.Clamp01(-view.forward.y / 0.7f);
+                _hips.position -= transform.forward * (lookDownStepBack * SwingMath.SmoothStep01(down));
+            }
+        }
+
         private void FollowMannequin()
         {
             Transform pelvis = _mannequin.Bones[0].transform;
@@ -678,6 +777,11 @@ namespace MedievalCombat.Combat
                 edge = rig.forward;
             }
             Vector3 rightTarget = holding ? rig.position : default;
+            if (bare && firstPerson)
+            {
+                PlaceFists(rightTarget);
+                return;
+            }
 
             Vector3 leftTarget = default;
             bool leftHolds = holding && _combatant.TryGetLeftHandTarget(out leftTarget);
@@ -700,6 +804,12 @@ namespace MedievalCombat.Combat
                 rightTarget = Vector3.Lerp(r, l, HandSwap);
                 leftTarget = Vector3.Lerp(l, r, HandSwap)
                     + Vector3.ProjectOnPlane(transform.forward, rightShaft).normalized * (Mathf.Sin(HandSwap * Mathf.PI) * 0.1f);
+            }
+
+            if (firstPerson && leftHolds && twoHanded && !_combatant.Weapon.RightHandOnSupportGrip)
+            {
+                // A thrust spear slides through the front hand, as far as that arm goes.
+                leftTarget = SlideToReach(leftTarget, rightTarget);
             }
 
             _right.Clip = new Arm.ClipHold(clip, _clipRight, _clipRightBend);
@@ -731,25 +841,27 @@ namespace MedievalCombat.Combat
                     leftHolds ? _left.WristFor(leftTarget, leftShaft, leftEdge, transform) : default, leftHolds);
             }
 
+            Vector3 elbow = firstPerson ? viewElbowHint : elbowHint;
             if (holding)
             {
                 // A spear brought up from below: the right elbow draws back with the butt. Left in
                 // front of the chest it would have to come over the shoulder as the spear rises.
                 bool drawsBack = _combatant.IsAttacking && twoHanded && !_combatant.Weapon.RightHandOnSupportGrip
                     && _combatant.CurrentDirection.ToVector().y > 0.1f;
-                _right.ElbowPull = drawsBack ? 6f : 2f;
-                _right.Reach(rightTarget, rightShaft, edge, transform, drawsBack ? drawnElbowHint : elbowHint, forearmTwistShare);
+                _right.ElbowPull = drawsBack ? 6f : firstPerson ? viewElbowPull : 2f;
+                _right.Reach(rightTarget, rightShaft, edge, transform, drawsBack ? drawnElbowHint : elbow);
             }
 
             if (leftHolds)
             {
-                _left.Reach(leftTarget, leftShaft, leftEdge, transform, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)), forearmTwistShare);
+                _left.ElbowPull = firstPerson ? viewElbowPull : 2f;
+                _left.Reach(leftTarget, leftShaft, leftEdge, transform, Vector3.Scale(elbow, new Vector3(-1f, 1f, 1f)));
             }
 
             float radius = twoHanded ? haftRadius : handleRadius;
             if (bare)
             {
-                _right.Curl(gripCurl, thumbCurl);
+                _right.Clench(gripCurl);
             }
             else if (holding)
             {
@@ -768,6 +880,25 @@ namespace MedievalCombat.Combat
             {
                 _left.Curl(relaxedCurl, thumbCurl);
             }
+        }
+
+        /// <summary>
+        /// Both fists up in first person: each in line with its forearm, as a fist strikes, and the
+        /// left on guard, coming back a little as the right goes out.
+        /// </summary>
+        private void PlaceFists(Vector3 rightTarget)
+        {
+            Transform view = _combatant.ViewAnchor;
+            float out01 = Mathf.Clamp01(view.InverseTransformPoint(rightTarget).z - leftFistGuard.z);
+            Vector3 leftTarget = view.TransformPoint(leftFistGuard + new Vector3(0f, 0f, -0.25f * out01));
+            _right.Clip = _left.Clip = default;
+            ReachFromTheView(rightTarget, true, leftTarget, true);
+            Vector3 hint = view.TransformDirection(elbowHint);
+            Vector3 leftHint = view.TransformDirection(Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)));
+            _right.Punch(rightTarget, -view.right, hint, transform);
+            _left.Punch(leftTarget, view.right, leftHint, transform);
+            _right.Clench(gripCurl);
+            _left.Clench(gripCurl);
         }
 
         /// <summary>
@@ -796,8 +927,8 @@ namespace MedievalCombat.Combat
                     _left.WristFor(rig.position, shaft, shot, transform), true);
             }
 
-            _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint, forearmTwistShare);
-            _left.Reach(rig.position, shaft, shot, transform, bowElbowHint, forearmTwistShare);
+            _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint);
+            _left.Reach(rig.position, shaft, shot, transform, bowElbowHint);
             _right.Curl(stringCurl, 0.3f);
             _left.Wrap(rig.forward, bowGripRadius, gripCurl);
         }
@@ -810,7 +941,7 @@ namespace MedievalCombat.Combat
         {
             // It turns as the string comes back: before that the drawing hand could not reach it.
             float wanted = !aiming ? 0f : _combatant.IsDrawing ? Mathf.InverseLerp(0.4f, 0.95f, _combatant.Draw) : 1f;
-            _sideOn = Mathf.MoveTowards(_sideOn, wanted, Time.deltaTime / 0.3f);
+            _sideOn = firstPerson ? 0f : Mathf.MoveTowards(_sideOn, wanted, Time.deltaTime / 0.3f);
             Transform spine = Bone(HumanBodyBones.Spine);
             Transform head = Bone(HumanBodyBones.Head);
             if (_sideOn <= 0f || spine == null || _mannequin.IsLimp)
@@ -836,6 +967,12 @@ namespace MedievalCombat.Combat
         /// </summary>
         private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left)
         {
+            if (firstPerson)
+            {
+                ReachFromTheView(rightWrist, right, leftWrist, left);
+                return;
+            }
+
             Transform spine = Bone(HumanBodyBones.Spine);
             Transform head = Bone(HumanBodyBones.Head);
             if (spine == null)
@@ -892,6 +1029,7 @@ namespace MedievalCombat.Combat
             float step = maxTorsoTurnSpeed * Time.deltaTime;
             _torsoYaw = Mathf.MoveTowards(_torsoYaw, bestYaw, step);
             _torsoPitch = Mathf.MoveTowards(_torsoPitch, bestPitch, step);
+            float shoulderReach = _combatant != null && _combatant.HasBow ? maxDrawShoulderReach : maxShoulderReach;
             if (Mathf.Abs(_torsoYaw) < 1e-3f && Mathf.Abs(_torsoPitch) < 1e-3f)
             {
                 return;
@@ -902,12 +1040,12 @@ namespace MedievalCombat.Combat
             spine.rotation = best * spine.rotation;
             if (right)
             {
-                _right.Protract(rightWrist, maxShoulderReach);
+                _right.Protract(rightWrist, shoulderReach);
             }
 
             if (left)
             {
-                _left.Protract(leftWrist, maxShoulderReach);
+                _left.Protract(leftWrist, shoulderReach);
             }
 
             if (head != null)
@@ -915,6 +1053,56 @@ namespace MedievalCombat.Combat
                 head.rotation = headWas;
             }
         }
+
+        /// <summary>
+        /// In first person the shoulders keep their place under the eyes however the view tips, so
+        /// the arms look the same looking up, ahead or down. Where a grip is still out of reach the
+        /// shoulder, which the view does not show, comes after it: a hand never leaves its grip.
+        /// </summary>
+        private void ReachFromTheView(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left)
+        {
+            Transform view = _combatant.ViewAnchor;
+            if (view == null)
+            {
+                return;
+            }
+
+            if (right)
+            {
+                _right.SlideShoulder(view.TransformPoint(_rightShoulderInView), rightWrist, maxShoulderSlide);
+            }
+
+            if (left)
+            {
+                _left.SlideShoulder(view.TransformPoint(_leftShoulderInView), leftWrist, maxShoulderSlide);
+            }
+        }
+
+        /// <summary>The nearest point to <paramref name="grip"/>, back along the haft towards <paramref name="other"/>, that the left arm reaches in first person.</summary>
+        private Vector3 SlideToReach(Vector3 grip, Vector3 other)
+        {
+            Transform view = _combatant.ViewAnchor;
+            if (view == null)
+            {
+                return grip;
+            }
+
+            Vector3 shoulder = view.TransformPoint(_leftShoulderInView);
+            float reach = _left.Length + SlidingShoulder;
+            for (int i = 0; i <= 12; i++)
+            {
+                Vector3 at = Vector3.Lerp(grip, other, i / 12f * 0.75f); // the hands do not meet
+                if (Vector3.Distance(at, shoulder) <= reach || i == 12)
+                {
+                    return at;
+                }
+            }
+
+            return grip;
+        }
+
+        /// <summary>How far the shoulder itself goes after a sliding front hand (m).</summary>
+        private const float SlidingShoulder = 0.35f;
 
         private struct Follow
         {
@@ -943,6 +1131,8 @@ namespace MedievalCombat.Combat
             private const float MaxSwingRollSpeed = 2100f;
             /// <summary>A wrist bent less than this (degrees) needs no easing.</summary>
             private const float EasyWrist = 30f;
+            /// <summary>A hand turned less than this about its forearm (degrees) is easy too.</summary>
+            public float EasyTurn { get; set; } = 150f;
             /// <summary>What a whole frame's turn costs the fist: in line with the forearm the handle turns to no gain, and the fist stays put.</summary>
             private const float TurnCost = 0.4f;
             private const int TurnSteps = 12;
@@ -955,6 +1145,8 @@ namespace MedievalCombat.Combat
             private float _upperLength, _lowerLength;
             private Vector3 _gripLocal;          // grip point in hand space
             private Quaternion _gripFrameLocal;  // grip frame in hand space
+            private Vector3 _palmLocal;          // the palm's facing, in hand space
+            private Transform _indexMiddle, _indexTip;
             private Vector3 _fingersInFrame;     // where the back of the hand points, in the grip frame
             private Vector3 _palmInFrame;        // the palm's facing, in the grip frame
             private bool _isRight;
@@ -975,7 +1167,7 @@ namespace MedievalCombat.Combat
             /// <summary>How far the forearm itself turns (pronation, supination) from neutral, degrees.</summary>
             private const float MaxForearmRoll = 85f;
             /// <summary>Fastest the forearm turns (degrees per second).</summary>
-            private const float MaxForearmRollSpeed = 720f;
+            private const float MaxForearmRollSpeed = 1440f;
             /// <summary>Elbow positions tried round the shoulder–wrist line, either side of the hint (degrees).</summary>
             private static readonly float[] SwivelOffsets = { 0f, -20f, 20f, -40f, 40f, -60f, 60f, -85f, 85f, -110f, 110f, -140f, 140f };
             /// <summary>Grip turns tried each way of the edge-on grip, across <see cref="MaxGripRoll"/>.</summary>
@@ -996,6 +1188,12 @@ namespace MedievalCombat.Combat
 
             /// <summary>How strongly the elbow keeps to its usual place in an attack, over what suits the wrist.</summary>
             public float ElbowPull { get; set; } = 2f;
+
+            /// <summary>
+            /// How much a fist turning round the handle in a swing minds wringing the wrist, besides
+            /// bending it.
+            /// </summary>
+            public float TurnCare { get; set; } = 0.2f;
 
             /// <summary>How far (degrees) the hand may turn round its handle to reach it; 0 keeps it on the edge.</summary>
             public float MaxGripRoll { get; set; }
@@ -1033,6 +1231,9 @@ namespace MedievalCombat.Combat
             }
 
             public ClipHold Clip { get; set; }
+
+            /// <summary>The forearm's twist bones; null if the model could not be given any.</summary>
+            public ForearmTwist Twist { get; set; }
 
             public Vector3 GripWorld => _hand.TransformPoint(_gripLocal);
             public Vector3 Shoulder => _upper.position;
@@ -1121,6 +1322,27 @@ namespace MedievalCombat.Combat
                 }
             }
 
+            /// <summary>
+            /// Puts the shoulder joint at <paramref name="place"/>, or, with <paramref name="wrist"/>
+            /// out of the arm's reach from there, up to <paramref name="slide"/> nearer to it.
+            /// </summary>
+            public void SlideShoulder(Vector3 place, Vector3 wrist, float slide)
+            {
+                Vector3 to = wrist - place;
+                float shortfall = to.magnitude - Length * StraightestArm;
+                if (shortfall > 0f)
+                {
+                    place += to.normalized * Mathf.Min(shortfall, slide);
+                }
+
+                // The collar bone brings its armour along.
+                Transform moved = _clavicle != null ? _clavicle : _upper;
+                moved.position += place - _upper.position;
+            }
+
+            /// <summary>An arm seen from the eyes keeps a little bend in its elbow (share of its length).</summary>
+            private const float StraightestArm = 0.97f;
+
             public static Arm Create(Animator animator, bool right)
             {
                 HumanBodyBones upper = right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm;
@@ -1166,6 +1388,9 @@ namespace MedievalCombat.Combat
                 arm._gripLocal = arm._hand.InverseTransformPoint(grip);
                 Quaternion frame = Quaternion.LookRotation(shaft.normalized, Vector3.ProjectOnPlane(fingers, shaft).normalized);
                 arm._gripFrameLocal = Quaternion.Inverse(arm._hand.rotation) * frame;
+                arm._palmLocal = Quaternion.Inverse(arm._hand.rotation) * palm;
+                arm._indexMiddle = animator.GetBoneTransform(right ? HumanBodyBones.RightIndexIntermediate : HumanBodyBones.LeftIndexIntermediate);
+                arm._indexTip = animator.GetBoneTransform(right ? HumanBodyBones.RightIndexDistal : HumanBodyBones.LeftIndexDistal);
                 arm._palmInFrame = Quaternion.Inverse(frame) * palm;
                 arm._fingersInFrame = Quaternion.Inverse(frame) * fingers.normalized;
                 arm._isRight = right;
@@ -1218,7 +1443,7 @@ namespace MedievalCombat.Combat
             /// chosen together, as a real arm does it: the hand's turn is set by the weapon, and
             /// it is the elbow and the grip that keep the wrist within its range.
             /// </summary>
-            public void Reach(Vector3 target, Vector3 shaft, Vector3 edge, Transform body, Vector3 localElbowHint, float twistShare)
+            public void Reach(Vector3 target, Vector3 shaft, Vector3 edge, Transform body, Vector3 localElbowHint)
             {
                 StartFrame();
                 float dt = Mathf.Max(Time.deltaTime, 1e-3f);
@@ -1275,7 +1500,27 @@ namespace MedievalCombat.Combat
                     }
                 }
 
-                ShareTwist(twistShare);
+                TurnForearm();
+            }
+
+            /// <summary>
+            /// Puts a bare fist at <paramref name="target"/>, straight on its forearm, its row of
+            /// knuckles (little finger to index) along <paramref name="across"/>.
+            /// </summary>
+            public void Punch(Vector3 target, Vector3 across, Vector3 elbow, Transform body)
+            {
+                StartFrame();
+                Vector3 forearm = (target - _upper.position).normalized;
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    Vector3 row = Vector3.ProjectOnPlane(across, forearm).normalized;
+                    Quaternion grip = Quaternion.LookRotation(SquareTo(row, forearm), Vector3.ProjectOnPlane(forearm, SquareTo(row, forearm)));
+                    Solve(WristFor(target, grip), body, elbow);
+                    _hand.rotation = grip * Quaternion.Inverse(_gripFrameLocal);
+                    forearm = (_hand.position - _lower.position).normalized;
+                }
+
+                TurnForearm();
             }
 
             /// <summary>
@@ -1310,7 +1555,17 @@ namespace MedievalCombat.Combat
                 {
                     float roll = _frameStartGripRoll + step * i / TurnSteps;
                     float bent = Vector3.Angle(Quaternion.AngleAxis(roll, axis) * fingers, forearm);
-                    float cost = Sq(Mathf.Max(0f, bent - EasyWrist) / 20f)
+                    float wrung = 0f;
+                    if (TurnCare > 0f)
+                    {
+                        Quaternion hand = Quaternion.AngleAxis(roll, axis) * edgeOn * Quaternion.Inverse(_gripFrameLocal);
+                        WristStrain(hand, _lower.rotation, forearm, out float turn, out _);
+                        // Counted on from last frame, so half a turn too far does not look like none.
+                        turn = float.IsNaN(_lastTurn) ? turn : _lastTurn + Mathf.DeltaAngle(_lastTurn, turn);
+                        wrung = TurnCare * Sq(Mathf.Max(0f, Mathf.Abs(turn) - EasyTurn) / 30f);
+                    }
+
+                    float cost = Sq(Mathf.Max(0f, bent - EasyWrist) / 20f) + wrung
                         + HomePull * (1f - Mathf.Cos((roll - _heldRoll) * Mathf.Deg2Rad))
                         + TurnCost * Mathf.Abs(i) / TurnSteps;
                     if (cost < bestCost)
@@ -1505,16 +1760,16 @@ namespace MedievalCombat.Combat
             }
 
             /// <summary>
-            /// Moves part of the hand's twist (about the forearm) into the forearm, so the wrist
-            /// does not wring; the hand keeps its world rotation.
+            /// Turns the forearm's skin with the hand (its twist about the forearm), so the wrist
+            /// does not wring; the bones themselves stay where the elbow has them.
             /// </summary>
-            private void ShareTwist(float share)
+            private void TurnForearm()
             {
                 // The hand's turn about the forearm, against how it sits on the forearm at rest
                 // (swing–twist: well defined however the wrist is bent, unlike any one finger's
                 // direction, which runs along the forearm when the wrist bends that way). Solve
                 // left the forearm at the elbow's neutral, thumb up for a bent arm, so this is the
-                // whole pronation or supination; the forearm takes its share, as the radius does.
+                // whole pronation or supination.
                 Vector3 axis = (_hand.position - _lower.position).normalized;
                 Quaternion q = _hand.rotation * Quaternion.Inverse(_lower.rotation * _handRest);
                 float along = q.x * axis.x + q.y * axis.y + q.z * axis.z;
@@ -1524,23 +1779,21 @@ namespace MedievalCombat.Combat
                 if (!float.IsNaN(_lastTurn))
                 {
                     turn = _lastTurn + Mathf.DeltaAngle(_lastTurn, turn);
-                    // But no further than a little past it: a hand that has come round a whole
-                    // turn sits as it did, and the forearm goes back the short way (at its pace).
+                    // But no further than a little past it. The forearm then counts from the other
+                    // side at once: unwinding a whole turn at its own pace would wring the wrist
+                    // all the way, and at the wrist itself nothing moves.
                     if (Mathf.Abs(turn) > 200f)
                     {
-                        turn = Mathf.DeltaAngle(0f, turn);
+                        float back = Mathf.DeltaAngle(0f, turn) - turn;
+                        turn += back;
+                        _frameStartRoll += back;
                     }
                 }
 
-                // Past a forearm's own range the rest is left to the wrist, and the forearm
-                // turns no faster than one can.
+                // The forearm turns no faster than one can.
                 _lastTurn = turn;
-
-                float wanted = Mathf.Clamp(turn * share, -MaxForearmRoll, MaxForearmRoll);
-                _forearmRoll = Mathf.MoveTowards(_frameStartRoll, wanted, MaxForearmRollSpeed * Mathf.Max(Time.deltaTime, 1e-3f));
-                Quaternion hand = _hand.rotation;
-                _lower.rotation = Quaternion.AngleAxis(_forearmRoll, axis) * _lower.rotation;
-                _hand.rotation = hand;
+                _forearmRoll = Mathf.MoveTowards(_frameStartRoll, turn, MaxForearmRollSpeed * Mathf.Max(Time.deltaTime, 1e-3f));
+                Twist?.Turn(_forearmRoll);
             }
 
             /// <summary>Bends each finger joint (x base, y middle, z tip, degrees); the thumb a share of that.</summary>
@@ -1558,7 +1811,7 @@ namespace MedievalCombat.Combat
             /// <paramref name="shaft"/> through the grip point): from the base joint out, each joint
             /// bends until the next one reaches the handle's surface, at most
             /// <paramref name="maxDegrees"/> (x base, y middle, z tip). The thumb closes over the
-            /// other side the same way.
+            /// other side.
             /// </summary>
             public void Wrap(Vector3 shaft, float radius, Vector3 maxDegrees)
             {
@@ -1567,7 +1820,12 @@ namespace MedievalCombat.Combat
                 float touch = radius + FingerHalfThickness;
                 foreach (Finger f in _fingers)
                 {
-                    float max = maxDegrees[f.Joint] * (f.Thumb ? 1.2f : 1f);
+                    if (f.Thumb)
+                    {
+                        continue;
+                    }
+
+                    float max = maxDegrees[f.Joint];
                     float angle = 0f;
                     for (; angle <= max; angle += 3f)
                     {
@@ -1579,7 +1837,53 @@ namespace MedievalCombat.Combat
                         }
                     }
                 }
+
+                // The thumb closes the ring from the other side, over the handle next to the index finger.
+                Vector3 palm = _hand.rotation * _palmLocal;
+                Vector3 towardsIndex = _hand.rotation * _gripFrameLocal * Vector3.forward;
+                CloseThumb(centre + palm * (touch + FingerHalfThickness) + towardsIndex * ThumbUpTheHandle);
             }
+
+            /// <summary>A bare fist: every finger closed all the way, the thumb across them.</summary>
+            public void Clench(Vector3 degrees)
+            {
+                Curl(degrees, 0f);
+                if (_indexMiddle != null && _indexTip != null)
+                {
+                    CloseThumb((_indexMiddle.position + _indexTip.position) * 0.5f + _hand.rotation * _palmLocal * (FingerHalfThickness * 2f));
+                }
+            }
+
+            /// <summary>
+            /// Brings the thumb's tip to a point, each joint within its range. A thumb does not
+            /// curl like a finger: it swings across the palm and lies over what the others hold.
+            /// </summary>
+            private void CloseThumb(Vector3 target)
+            {
+                int joints = 0;
+                while (joints < _fingers.Length && _fingers[joints].Thumb)
+                {
+                    _fingers[joints].Bone.localRotation = _fingers[joints].Rest;
+                    joints++;
+                }
+
+                for (int pass = 0; pass < 8 && joints > 0; pass++)
+                {
+                    for (int i = joints - 1; i >= 0; i--)
+                    {
+                        Finger f = _fingers[i];
+                        Finger last = _fingers[joints - 1];
+                        Vector3 tip = last.Bone.TransformPoint(last.TipLocal);
+                        f.Bone.rotation = Quaternion.FromToRotation(tip - f.Bone.position, target - f.Bone.position) * f.Bone.rotation;
+                        f.Bone.localRotation = Quaternion.RotateTowards(f.Rest, f.Bone.localRotation, ThumbRange[f.Joint]);
+                    }
+                }
+            }
+
+            /// <summary>How far a thumb's joints (base, middle, tip) bend from the open hand, degrees.</summary>
+            private static readonly Vector3 ThumbRange = new Vector3(60f, 45f, 55f);
+            /// <summary>How far from the grip's middle towards the index finger the thumb's tip lies (m).</summary>
+            private const float ThumbUpTheHandle = 0.02f;
 
             private const float FingerHalfThickness = 0.009f;
 

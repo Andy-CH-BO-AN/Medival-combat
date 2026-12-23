@@ -185,11 +185,12 @@ namespace MedievalCombat.EditorTools
 
             bool dirty = false;
             if (importer.animationType != ModelImporterAnimationType.Human || importer.importAnimation ||
-                importer.materialImportMode != ModelImporterMaterialImportMode.None)
+                importer.materialImportMode != ModelImporterMaterialImportMode.None || !importer.isReadable)
             {
                 importer.animationType = ModelImporterAnimationType.Human;
                 importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 importer.importAnimation = false;
+                importer.isReadable = true; // HeadlessView takes the head off the player's own body
                 importer.materialImportMode = ModelImporterMaterialImportMode.None;
                 importer.SaveAndReimport();
             }
