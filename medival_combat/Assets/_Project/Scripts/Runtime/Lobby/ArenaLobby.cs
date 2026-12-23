@@ -34,11 +34,14 @@ namespace MedievalCombat.Lobby
         [SerializeField] private GameObject playerPrefab;
         [Tooltip("The first-person camera; it is given the player's eyes to follow.")]
         [SerializeField] private CinemachineCamera view;
+        [Tooltip("Something to try a weapon on.")]
+        [SerializeField] private GameObject dummyPrefab;
         [SerializeField] private PropMaterials materials;
 
         /// <summary>Where the duel puts the player too, so the arena stays put as the fight begins.</summary>
         public static readonly Vector3 StartPlace = new Vector3(0f, 0f, -9f);
-        private static readonly Vector3 GongPlace = new Vector3(1.3f, 0f, -7.1f);
+        private static readonly Vector3 GongPlace = new Vector3(1.18f, 0f, -6.35f);
+        private static readonly Vector3 DummyPlace = new Vector3(-1.3f, 0f, -4.2f);
         /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
         private const float GongSeconds = 0.55f;
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
@@ -88,6 +91,12 @@ namespace MedievalCombat.Lobby
             Spawn(StartPlace, 0f, 0f);
             BuildGong();
             BuildGates();
+            Armoury.Build(transform, Picks, materials);
+            if (dummyPrefab != null)
+            {
+                Instantiate(dummyPrefab, DummyPlace, Quaternion.LookRotation(StartPlace - DummyPlace), transform);
+            }
+
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
             _quick = GetComponent<QuickList>();
@@ -201,10 +210,33 @@ namespace MedievalCombat.Lobby
             float yaw = _motor.Yaw, pitch = _motor.Pitch;
             _player.WeaponChanged -= OnWeaponChanged;
             FighterPick.Remove(_player);
+            if (_riddenMount != Picks.Mine.Mount)
+            {
+                at = RoomFor(at, mounts.Prefab(Picks.Mine.Mount));
+            }
+
             Spawn(at, yaw, pitch);
             Hold(_quick.IsOpen || IsAsking);
             _interact?.Reset(); // the E that put him in the saddle, still held, must not take him out again
             SettleGates(at);
+        }
+
+        /// <summary>Where he stands, or as near to it as he (or his mount) has room beside the racks, the stable and the wall.</summary>
+        private static Vector3 RoomFor(Vector3 at, Mount mount)
+        {
+            float radius = mount != null ? mount.GetComponent<MountMotor>().Definition.Length * 0.5f : 0.35f;
+            Vector3 low = Vector3.up * (radius + 0.2f), high = Vector3.up * Mathf.Max(radius + 0.2f, 1.6f); // clear of the sand
+            Vector3 way = Vector3.ProjectOnPlane(-at, Vector3.up).normalized; // to the middle of the arena
+            for (float step = 0f; step <= 8f; step += 0.5f)
+            {
+                Vector3 place = at + way * step;
+                if (!Physics.CheckCapsule(place + low, place + high, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    return place;
+                }
+            }
+
+            return StartPlace;
         }
 
         /// <summary>
