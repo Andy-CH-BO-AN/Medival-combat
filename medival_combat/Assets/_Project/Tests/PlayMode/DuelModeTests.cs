@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
@@ -24,6 +25,7 @@ namespace MedievalCombat.Tests
 
         private string _loaded;
         private DuelDifficulty _savedDifficulty;
+        private DuelField _savedField;
         private int _savedPlayerWeapon;
         private int _savedOpponentWeapon;
         private int _savedPlayerShield;
@@ -36,6 +38,7 @@ namespace MedievalCombat.Tests
         public void SetUp()
         {
             _savedDifficulty = DuelSettings.Difficulty;
+            _savedField = DuelSettings.Field;
             _savedPlayerWeapon = DuelSettings.PlayerWeapon;
             _savedOpponentWeapon = DuelSettings.OpponentWeapon;
             _savedPlayerShield = DuelSettings.PlayerShield;
@@ -56,6 +59,7 @@ namespace MedievalCombat.Tests
         {
             GamePause.Reset();
             DuelSettings.Difficulty = _savedDifficulty;
+            DuelSettings.Field = _savedField;
             DuelSettings.PlayerWeapon = _savedPlayerWeapon;
             DuelSettings.OpponentWeapon = _savedOpponentWeapon;
             DuelSettings.PlayerShield = _savedPlayerShield;
@@ -80,9 +84,11 @@ namespace MedievalCombat.Tests
         public void TheGameStartsInTheArena_AndTheDuelIsNext()
         {
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(6));
+            Assert.That(scenes.Length, Is.EqualTo(10));
             Assert.That(scenes[0].path, Is.EqualTo("Assets/_Project/Scenes/MainMenu.unity"));
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
+            Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
+            Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/MedievalTown.unity"));
         }
 #endif
 
@@ -115,6 +121,30 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.Difficulty, Is.EqualTo(DuelDifficulty.Hard));
             Assert.That(DuelSettings.Profile(DuelDifficulty.Hard).reactionTime, Is.EqualTo(DuelistProfile.Hard.reactionTime));
             Assert.That(DuelSettings.Profile(DuelDifficulty.Easy).defendChance, Is.LessThan(DuelSettings.Profile(DuelDifficulty.Normal).defendChance));
+        }
+
+        [Test]
+        public void DuelSettings_RemembersTheField()
+        {
+            (int mine, int theirs) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
+            try
+            {
+                DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
+                DuelSettings.Field = DuelField.MedievalTown;
+                Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.MedievalTown));
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelTown));
+                DuelSettings.Field = DuelField.VikingTown;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelVikingTown));
+                DuelSettings.OpponentMount = 1;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel), "nobody rides in the towns");
+                DuelSettings.OpponentMount = 0;
+                DuelSettings.Field = DuelField.Colosseum;
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
+            }
+            finally
+            {
+                (DuelSettings.PlayerMount, DuelSettings.OpponentMount) = (mine, theirs);
+            }
         }
 
         [Test]

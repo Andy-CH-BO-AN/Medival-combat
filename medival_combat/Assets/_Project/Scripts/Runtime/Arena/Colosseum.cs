@@ -23,7 +23,7 @@ namespace MedievalCombat.Arena
     /// colliders.
     /// </summary>
     [ExecuteAlways]
-    public sealed class Colosseum : MonoBehaviour
+    public sealed class Colosseum : MonoBehaviour, IWeatherScenery
     {
         public enum Part
         {
@@ -93,6 +93,14 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Light> BrazierLights => _lights;
         public Transform Generated => _generated;
         public ReflectionProbe ReflectionProbe => _probe;
+        public IReadOnlyList<string> GroundParts => WetParts;
+        private static readonly string[] WetParts = { "Sand", "Paving", "Grass", "Tread", "Walkway" };
+
+        public float AmbientScale => 1f;
+
+        public float GroundHeight(Vector3 position) => transform.position.y;
+
+        public bool Sheltered(Vector3 position) => false;
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
@@ -368,7 +376,8 @@ namespace MedievalCombat.Arena
             Sweep(Part.Riser, -0.02f, 0f, -0.02f, 0.35f, Vector2.left);
 
             // Gates at the four compass points, the main one under the main entrance (-Z).
-            foreach (float degrees in new[] { 0f, 90f, 180f, 270f })
+            // Opened, the arena has one more to either side of the main one, for more places to go to.
+            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 240f, 270f, 300f } : new[] { 0f, 90f, 180f, 270f })
             {
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 n = L.Normal(theta), t = L.Tangent(theta);
@@ -686,7 +695,8 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < count; i++)
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
-                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f))
+                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
+                    || (gatesOpen && (NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
                 {
                     continue;
                 }

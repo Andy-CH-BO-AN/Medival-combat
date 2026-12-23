@@ -67,6 +67,16 @@ namespace MedievalCombat.Characters
             }
         }
 
+        /// <summary>Wires the eye/camera anchor from code (runtime-spawned NPCs).</summary>
+        public void Configure(Transform anchor)
+        {
+            cameraAnchor = anchor;
+            if (cameraAnchor != null)
+            {
+                _pitch = NormalizeAngle(cameraAnchor.localEulerAngles.x);
+            }
+        }
+
         /// <summary>Local move direction: x = strafe, y = forward. Magnitude is clamped to 1.</summary>
         public void SetMoveInput(Vector2 move, bool sprint)
         {

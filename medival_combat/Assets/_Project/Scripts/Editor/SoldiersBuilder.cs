@@ -188,7 +188,7 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>Turns the model about Y so it faces +Z (from its hips), then stands it on the origin.</summary>
-        private static void Face(Transform model, Animator animator)
+        internal static void Face(Transform model, Animator animator)
         {
             Vector3 right = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg).position -
                             animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
@@ -218,7 +218,7 @@ namespace MedievalCombat.EditorTools
             }
         }
 
-        private static void ConfigureImporter(string path)
+        internal static void ConfigureImporter(string path)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             if (importer == null)
@@ -373,7 +373,7 @@ namespace MedievalCombat.EditorTools
             return material;
         }
 
-        private static Texture2D ImportTexture(string path, bool sRGB, int maxSize, TextureImporterType type = TextureImporterType.Default)
+        internal static Texture2D ImportTexture(string path, bool sRGB, int maxSize, TextureImporterType type = TextureImporterType.Default)
         {
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (importer != null && (importer.textureType != type || importer.sRGBTexture != sRGB || importer.maxTextureSize != maxSize))

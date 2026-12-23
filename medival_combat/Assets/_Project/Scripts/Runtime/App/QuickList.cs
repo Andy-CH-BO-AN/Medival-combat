@@ -20,6 +20,7 @@ namespace MedievalCombat.App
         private Picks _picks;
         private Action _fight;
         private Action _train;
+        private Action<string> _visit;
         private MenuList _list;
         private MenuList _grid;
         private string _gridName;
@@ -33,11 +34,13 @@ namespace MedievalCombat.App
 
         /// <param name="fight">Starts the duel on the field picked.</param>
         /// <param name="train">Goes to the training ground.</param>
-        public void Configure(Picks picks, Action fight, Action train)
+        /// <param name="visit">Goes to this scene to look round.</param>
+        public void Configure(Picks picks, Action fight, Action train, Action<string> visit)
         {
             _picks = picks;
             _fight = fight;
             _train = train;
+            _visit = visit;
             _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)));
             Row("武器", MyWeapon, apart: true);
             Row("盾牌", MyShield);
@@ -50,7 +53,9 @@ namespace MedievalCombat.App
             Row("難度", Difficulty);
             Row("場地", Field, apart: true);
             Row("天氣", Weather, oneAtATime: true);
-            _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true));
+            _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
+                .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
+                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))));
         }
 
         /// <summary>Something to choose: how many there are, which one it is, their names, and taking one.</summary>
@@ -191,8 +196,12 @@ namespace MedievalCombat.App
         private static Choice Difficulty() => new Choice(3, (int)DuelSettings.Difficulty, i => DuelSettings.Label((DuelDifficulty)i),
             i => DuelSettings.Difficulty = (DuelDifficulty)i);
 
-        private static Choice Field() => new Choice(2, (int)DuelSettings.Field, i => DuelSettings.Label((DuelField)i),
-            i => DuelSettings.Field = (DuelField)i, DuelSettings.AnyMounted ? "草地（有人騎馬）" : null);
+        private static Choice Field()
+        {
+            DuelField[] all = DuelSettings.Fields;
+            return new Choice(all.Length, Array.IndexOf(all, DuelSettings.Field), i => DuelSettings.Label(all[i]),
+                i => DuelSettings.Field = all[i], DuelSettings.AnyMounted ? "草地（有人騎馬）" : null);
+        }
 
         private static Choice Weather()
         {

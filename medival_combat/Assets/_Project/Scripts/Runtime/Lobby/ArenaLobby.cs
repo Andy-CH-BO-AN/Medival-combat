@@ -119,7 +119,7 @@ namespace MedievalCombat.Lobby
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Train);
+            _quick.Configure(Picks, FightAgain, Train, Visit);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
@@ -156,24 +156,37 @@ namespace MedievalCombat.Lobby
 
         /// <summary>
         /// The gates of the colosseum, by the angle they stand at. Another place to go to is another
-        /// line here; the gate under the Imperial box (90°) is still shut.
+        /// line here; the gate under the Imperial box (90°) is still shut. The arena itself has to have a
+        /// gate at that angle (Colosseum.BuildPodium).
         /// </summary>
         private void BuildGates()
         {
             AddGate(0f, "草地", () => $"走進去就跟 {Picks.TheirName} 開打", () => Fight(DuelField.Grassland));
             AddGate(180f, "訓練場", () => Picks.Mine.Mount > 0 ? "騎馬練衝鋒" : "木樁和陪練", Train);
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
+            AddTown(240f, DuelField.MedievalTown, GameScenes.TownExplore);
+            AddTown(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
         }
 
-        private void AddGate(float degrees, string title, Func<string> says, Action enter)
+        /// <summary>Walk in to look round, or have it out there.</summary>
+        private void AddTown(float degrees, DuelField field, string scene)
+        {
+            // Nobody rides in the towns.
+            Gate gate = AddGate(degrees, DuelSettings.Label(field),
+                () => DuelSettings.AnyMounted ? "鎮上一律步行，有人騎馬就到草地上打" : "自由探索，或在鎮上單挑", () => Visit(scene), "進去逛");
+            gate.OrFight(() => DuelSettings.AnyMounted ? "到草地上單挑" : "在那裡單挑", () => Fight(field));
+        }
+
+        private Gate AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
         {
             float theta = degrees * Mathf.Deg2Rad;
             var go = new GameObject("Gate " + title);
             go.transform.SetParent(transform, false);
             go.transform.SetPositionAndRotation(ColosseumLayout.Point(theta, 0f), Quaternion.LookRotation(-ColosseumLayout.Normal(theta)));
             var gate = go.AddComponent<Gate>();
-            gate.Configure(title, says, enter);
+            gate.Configure(title, says, enter, verb);
             _gates.Add(gate);
+            return gate;
         }
 
         // ------------------------------------------------------------------ the player
@@ -582,6 +595,9 @@ namespace MedievalCombat.Lobby
         }
 
         public void Train() => Leave(() => DuelSettings.TrainingScene);
+
+        /// <summary>One of the towns, with nobody to fight.</summary>
+        public void Visit(string scene) => Leave(() => scene);
 
         private void Leave(Func<string> where, float after = 0f)
         {

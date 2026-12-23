@@ -468,6 +468,45 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheTownGates_LeadToTheTowns_ToLookRound_OrToFight()
+        {
+            yield return Load();
+            Gate town = Gate(DuelSettings.Label(DuelField.VikingTown));
+            WalkTo(town.transform.position + town.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
+            Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.Colosseum), "nobody fought there");
+        }
+
+        [UnityTest]
+        public IEnumerator FightingInATown_IsRememberedForTheNextFight()
+        {
+            yield return Load();
+            Gate(DuelSettings.Label(DuelField.MedievalTown)).UseTheirs();
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.DuelTown }));
+            Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.MedievalTown));
+        }
+
+        [UnityTest]
+        public IEnumerator TheQuickList_OffersEveryFieldThereIs()
+        {
+            yield return Load();
+            _lobby.QuickList.Open();
+            var seen = new HashSet<DuelField>();
+            foreach (MenuRow row in _lobby.QuickList.List.Rows)
+            {
+                for (int i = 0; row.Label == "場地" && i < DuelSettings.Fields.Length; i++)
+                {
+                    seen.Add(DuelSettings.Field);
+                    row.Step(1);
+                }
+            }
+
+            Assert.That(seen.Count, Is.EqualTo(DuelSettings.Fields.Length));
+        }
+
+        [UnityTest]
         public IEnumerator TheMainGate_AsksFirst()
         {
             yield return Load();

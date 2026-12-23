@@ -96,7 +96,8 @@ Shader "MedievalCombat/Vegetation"
             float fade = saturate((distant - _FadeStart) / max(1e-3, _FadeEnd - _FadeStart));
             float tall = input.positionOS.y * field.g * (1 - fade);
             // Sunk a little, so no root shows on a bump the map is too coarse for.
-            p.y = field.r * _FieldMapScale.w + tall - 0.03;
+            // Where nothing grows (under water, on a road) it goes right down out of sight.
+            p.y = field.r * _FieldMapScale.w + tall - 0.03 - 3 * (1 - smoothstep(0.0, 0.05, field.g));
             n = (half3)normalize(lerp(up, n, 0.25));
             color = lerp(color, _DryColor.rgb, saturate(field.b + (input.color.r - 0.5) * 0.5));
             half toGround = (half)saturate(smoothstep(_FadeStart * 0.15, _FadeEnd, distant));
