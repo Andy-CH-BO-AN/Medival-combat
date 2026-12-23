@@ -601,6 +601,10 @@ namespace MedievalCombat.Tests
                 Assert.That(hints.Current, Is.Null);
                 Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Swing), Is.True);
                 Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Block), Is.False, "nobody to block yet");
+
+                FirstTimeHints.Forget();
+                yield return new WaitForSeconds(0.5f);
+                Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Walk), "asked for again: from the first one on");
             }
             finally
             {

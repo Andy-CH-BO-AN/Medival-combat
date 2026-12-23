@@ -200,7 +200,7 @@ namespace MedievalCombat.Lobby
             _player.WeaponChanged += OnWeaponChanged;
             _player.SwingStarted += _ => OnStrike();
             _player.ThrustStarted += OnStrike;
-            _player.ShotFired += _ => OnStrike();
+            _player.ShotFired += _ => OnShot();
             Changing(() => weapons.Arm(_player, Picks.Mine.Weapon, Picks.Mine.Shield));
 
             _riddenMount = Picks.Mine.Mount;
@@ -343,6 +343,13 @@ namespace MedievalCombat.Lobby
                 _struckLast = Time.time;
                 at.UseTheirs();
             }
+        }
+
+        /// <summary>An arrow is aimed for itself, however soon after the last one.</summary>
+        private void OnShot()
+        {
+            _hasCalled = false;
+            OnStrike();
         }
 
         /// <summary>Remembers what he has looked at long enough to mean it.</summary>

@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using UnityEngine;
 
@@ -17,6 +18,7 @@ namespace MedievalCombat.UI
         [SerializeField, Min(0f)] private float hurtFlashSeconds = 0.35f;
 
         private PlayerCombatInput _input;
+        private DuelMatch _match;
         private MeleeCombatant _combatant;
         private Health _health;
         private Stamina _stamina;
@@ -39,6 +41,7 @@ namespace MedievalCombat.UI
 
         private void Start()
         {
+            _match = FindAnyObjectByType<DuelMatch>();
             _input = FindAnyObjectByType<PlayerCombatInput>();
             if (_input == null)
             {
@@ -179,6 +182,10 @@ namespace MedievalCombat.UI
             var center = new Vector2(MenuStyle.Width * 0.5f, MenuStyle.Height * 0.5f);
 
             DrawHurtFlash(now);
+            if (_match != null && _match.ShowingResult)
+            {
+                return; // it is over, and the result says how
+            }
 
             if (_health != null && _health.IsDead)
             {

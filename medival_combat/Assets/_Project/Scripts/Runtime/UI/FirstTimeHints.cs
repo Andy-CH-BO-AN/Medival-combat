@@ -20,6 +20,7 @@ namespace MedievalCombat.UI
         {
             Walk,
             Swing,
+            Stab,
             Draw,
             Ride,
             Block,
@@ -31,10 +32,14 @@ namespace MedievalCombat.UI
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
         /// <summary>A hint nobody follows goes away after this long; the next one waits this long (s).</summary>
-        private const float ShowSeconds = 12f, PauseSeconds = 4f;
-        private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f;
+        private const float ShowSeconds = 12f, PauseSeconds = 4f, WithdrawnSeconds = 1f;
+        private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f, GoneMetres = 9f;
         private static readonly int Count = Enum.GetValues(typeof(Hint)).Length;
 
+        private static int _forgotten; // how often they were asked for again
+
+        /// <summary>How long each has been on show, in all.</summary>
+        private readonly float[] _shown = new float[Count];
         private MeleeCombatant _fighter;
         private PlayerCombatInput _combat;
         private PlayerInputReader _reader;
@@ -42,7 +47,8 @@ namespace MedievalCombat.UI
         private Vector3 _was;
         private float _walked;
         private float _ridden;
-        private float _shownFor;
+        private float _since;
+        private int _asked;
         private float _quiet = 1.5f; // let him look round first
         private float _lookAgainAt;
         private bool _near;
@@ -52,50 +58,58 @@ namespace MedievalCombat.UI
 
         public static bool IsSeen(Hint hint) => (PlayerPrefs.GetInt(SeenKey, 0) & (1 << (int)hint)) != 0;
 
-        public static void SetSeen(Hint hint) => PlayerPrefs.SetInt(SeenKey, PlayerPrefs.GetInt(SeenKey, 0) | (1 << (int)hint));
+        public static void SetSeen(Hint hint)
+        {
+            PlayerPrefs.SetInt(SeenKey, PlayerPrefs.GetInt(SeenKey, 0) | (1 << (int)hint));
+            PlayerPrefs.Save();
+        }
 
         /// <summary>Shows them all once more, each when its time comes.</summary>
-        public static void Forget() => PlayerPrefs.DeleteKey(SeenKey);
+        public static void Forget()
+        {
+            PlayerPrefs.DeleteKey(SeenKey);
+            PlayerPrefs.Save();
+            _forgotten++;
+        }
 
         private void Awake()
         {
             _fighter = GetComponent<MeleeCombatant>();
             _combat = GetComponent<PlayerCombatInput>();
             _reader = GetComponent<PlayerInputReader>();
+            _asked = _forgotten;
         }
 
         private void OnEnable()
         {
             _was = transform.position;
             _fighter.SwingStarted += OnSwing;
+            _fighter.ThrustStarted += OnStab;
             _fighter.ShotFired += OnShot;
             _fighter.BashStarted += OnBash;
             _fighter.KickStarted += OnKick;
-            _fighter.WeaponChanged += OnWeaponChanged;
+            _combat.GripChanged += OnGrip;
+            _combat.WeaponScrolled += OnScroll;
         }
 
         private void OnDisable()
         {
             _fighter.SwingStarted -= OnSwing;
+            _fighter.ThrustStarted -= OnStab;
             _fighter.ShotFired -= OnShot;
             _fighter.BashStarted -= OnBash;
             _fighter.KickStarted -= OnKick;
-            _fighter.WeaponChanged -= OnWeaponChanged;
+            _combat.GripChanged -= OnGrip;
+            _combat.WeaponScrolled -= OnScroll;
         }
 
         private void OnSwing(SwingDirection direction) => Did(Hint.Swing);
+        private void OnStab() => Did(Hint.Stab);
         private void OnShot(Arrow arrow) => Did(Hint.Draw);
         private void OnBash() => Did(Hint.Bash);
         private void OnKick() => Did(Hint.Kick);
-
-        /// <summary>Counts only while its hint is up: weapons also change hands without a key.</summary>
-        private void OnWeaponChanged(WeaponDefinition weapon)
-        {
-            if (Current == Hint.Grip || Current == Hint.Scroll)
-            {
-                Did(Current.Value);
-            }
-        }
+        private void OnGrip() => Did(Hint.Grip);
+        private void OnScroll() => Did(Hint.Scroll);
 
         private void Did(Hint hint)
         {
@@ -115,29 +129,36 @@ namespace MedievalCombat.UI
         {
             if (GamePause.IsPaused || (_reader != null && _reader.Suppressed) || _combat.Suppressed || _fighter.IsDead)
             {
-                Current = null; // not now; its time starts again
-                _shownFor = 0f;
+                Current = null; // not now
                 _was = transform.position;
                 return;
+            }
+
+            if (_asked != _forgotten) // all of them once more
+            {
+                _asked = _forgotten;
+                _walked = _ridden = _quiet = 0f;
+                Array.Clear(_shown, 0, Count);
             }
 
             Measure();
             if (Current != null)
             {
-                _shownFor += Time.deltaTime;
-                if (_shownFor > ShowSeconds)
+                float shown = _shown[(int)Current.Value] += Time.deltaTime;
+                if (shown > ShowSeconds)
                 {
                     Did(Current.Value);
                 }
                 else if (!Fits(Current.Value))
                 {
                     Current = null; // another weapon, or nobody near any more
+                    _quiet = WithdrawnSeconds;
                 }
             }
             else if ((_quiet -= Time.deltaTime) <= 0f)
             {
                 Current = Next();
-                _shownFor = 0f;
+                _since = Time.time;
             }
         }
 
@@ -160,6 +181,7 @@ namespace MedievalCombat.UI
         {
             Hint.Walk => _fighter.Ride == null,
             Hint.Swing => _fighter.Weapon != null && _fighter.Weapon.AllowsSwings,
+            Hint.Stab => _fighter.Weapon != null && !_fighter.Weapon.AllowsSwings && !_fighter.HasBow,
             Hint.Draw => _fighter.HasBow,
             Hint.Ride => _fighter.Ride != null,
             Hint.Block => _near && !_fighter.HasBow,
@@ -207,10 +229,12 @@ namespace MedievalCombat.UI
             }
 
             _lookAgainAt = Time.time + 0.5f;
+            float reach = _near ? GoneMetres : NearMetres;
             _near = false;
             foreach (DuelistBrain other in FindObjectsByType<DuelistBrain>())
             {
-                _near |= other.enabled && (other.transform.position - transform.position).sqrMagnitude < NearMetres * NearMetres;
+                _near |= other.enabled && other.TryGetComponent(out Health health) && !health.IsDead
+                    && (other.transform.position - transform.position).sqrMagnitude < reach * reach;
             }
         }
 
@@ -218,6 +242,7 @@ namespace MedievalCombat.UI
         {
             Hint.Walk => pad ? "左搖桿走路，右搖桿轉頭" : "WASD 走路，滑鼠轉頭",
             Hint.Swing => pad ? "右搖桿往一邊甩，按 X 就往那邊砍" : "滑鼠往一邊甩，按左鍵就往那邊砍",
+            Hint.Stab => pad ? "X 往前刺，空手就是出拳" : "左鍵往前刺，空手就是出拳",
             Hint.Draw => pad ? "按住 X 拉弓，放開射箭" : "按住左鍵拉弓，放開射箭",
             Hint.Ride => pad ? "左搖桿騎，按下搖桿全速，長按 Y 下來" : "W 加速，S 減速，A D 轉彎，長按 E 下來",
             Hint.Block => pad ? "LT 格擋" : "右鍵格擋",
@@ -241,7 +266,7 @@ namespace MedievalCombat.UI
                 _style = new GUIStyle(MenuStyle.RowOn) { fontSize = 32, alignment = TextAnchor.MiddleCenter };
             }
 
-            float alpha = Mathf.Clamp01(Mathf.Min(_shownFor / 0.4f, (ShowSeconds - _shownFor) / 0.6f));
+            float alpha = Mathf.Clamp01(Mathf.Min((Time.time - _since) / 0.4f, (ShowSeconds - _shown[(int)Current.Value]) / 0.6f));
             MenuStyle.Word(new Rect(0f, MenuStyle.Height - 170f, MenuStyle.Width, 50f), Words(Current.Value, MenuInput.UsingPad), _style, alpha);
         }
     }

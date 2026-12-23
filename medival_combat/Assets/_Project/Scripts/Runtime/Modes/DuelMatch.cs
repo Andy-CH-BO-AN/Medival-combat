@@ -40,6 +40,9 @@ namespace MedievalCombat.Modes
         [Tooltip("The mounts picked before the fight. Empty where there is no room to ride.")]
         [SerializeField] private MountRoster mounts;
 
+        /// <summary>The result stands this long before it takes a key (s).</summary>
+        private const float ReadSeconds = 0.4f;
+
         private Health _opponentHealth;
         private MeleeCombatant _opponentFighter;
         private PlayerInputReader _reader;
@@ -234,7 +237,12 @@ namespace MedievalCombat.Modes
                     .Add(MenuRow.Do("再戰", () => Blink.Into(gameObject.scene.name))) // the same field again
                     .Add(MenuRow.Do("回到場上", GameScenes.ToMainMenu));
                 _input.Reset();
-                return; // a key pressed for the last blow does not count
+                return;
+            }
+
+            if (Time.time < _stateSince + resultDelay + ReadSeconds)
+            {
+                return; // he may still be hitting keys for the fight
             }
 
             _input.Read();
