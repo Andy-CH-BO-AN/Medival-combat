@@ -38,6 +38,8 @@ p.add_argument('--drop', action='append', default=[])
 p.add_argument('--arm', type=float, help='lengthen the arms to this, shoulder to wrist, metres (after --head): short ones cannot reach two-handed grips')
 p.add_argument('--forearm', type=float, help='share of the arm that is forearm, 0.45-0.52 for a person: an elbow joint rigged in the wrong place breaks two-handed poses')
 p.add_argument('--tuck-sleeves', action='store_true', help='arms that are closed pieces of their own, hidden under a cloak: hold their upper ends to the chest')
+p.add_argument('--quadrants', nargs=3, metavar='MATERIAL', help='atlas for up to 7 textures: these three get a quarter each, the others share the last one')
+p.add_argument('--cutout', nargs='*', default=[], metavar='MATERIAL', help='hair and beards cut out by their alpha: kept in the base colour, the rest is solid')
 p.add_argument('--sheet')
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 os.makedirs(a.out, exist_ok=True)
@@ -63,6 +65,8 @@ MIXAMO = {'Hips': 'hips', 'Spine': 'spine', 'Spine1': 'chest', 'Spine2': 'upper_
 
 
 def bone_name(name):
+    if name.startswith('mixamorig'):  # Sketchfab numbers every node: mixamorig:LeftArm_08
+        name = re.sub(r'_0\d*$', '', name)
     m = re.fullmatch(r'mixamorig\d*:(Left|Right)?(\w+)', name)
     if m:
         side = {'Left': '_l', 'Right': '_r', None: ''}[m[1]]
@@ -118,9 +122,11 @@ for m in {m for o in meshes for m in o.data.materials}:
     mr = [1.0, b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value, 1.0]
     colour = [srgb(c) for c in b.inputs['Base Color'].default_value[:3]] + [1.0]
     key = base.name if base else m.name
+    if m.name in a.cutout:
+        key += ' cut out'
     same = next((t for t in tiles if t['key'] == key), None)
     if same is None:
-        same = dict(key=key, base=base, metal=metal, normal=normal, mr=mr, colour=colour, plain=base is None)
+        same = dict(key=key, name=m.name, cut=m.name in a.cutout, base=base, metal=metal, normal=normal, mr=mr, colour=colour, plain=base is None)
         tiles.append(same)
     elif metal and not same['metal']:
         same['metal'], same['normal'] = metal, same['normal'] or normal
@@ -128,7 +134,15 @@ for m in {m for o in meshes for m in o.data.materials}:
 # The largest texture keeps the whole width; the others go in quarter tiles along the bottom.
 tiles.sort(key=lambda t: -(t['base'].size[0] if t['base'] else 0))
 SIZE = 2048
-if len(tiles) == 1:
+if a.quadrants:
+    tiles.sort(key=lambda t: a.quadrants.index(t['name']) if t['name'] in a.quadrants else 9)
+    if len(tiles) > 7:
+        sys.exit(f'{len(tiles)} different textures: more than this atlas holds')
+    half, quarter = SIZE // 2, SIZE // 4
+    for i, t in enumerate(tiles):
+        t['rect'] = [(0, half, half, half), (half, half, half, half), (0, 0, half, half)][i] if i < 3 else (
+            half + (i - 3) % 2 * quarter, (i - 3) // 2 * quarter, quarter, quarter)
+elif len(tiles) == 1:
     tiles[0]['rect'] = (0, 0, SIZE, SIZE)
 else:
     strip = SIZE // 4
@@ -169,7 +183,10 @@ def save(px, suffix):
 
 
 base = sheet(lambda t: t['base'], lambda t: t['colour'], 1)
-base[..., 3] = 1.0
+for t in tiles:
+    x, y, w, h = t['rect']
+    if not t['cut']:
+        base[y:y + h, x:x + w, 3] = 1.0
 base_image = save(base, '_BaseColor.png')
 mr = sheet(lambda t: t['metal'], lambda t: t['mr'], 2)
 ms = np.repeat(mr[..., 2:3], 4, 2)
@@ -219,6 +236,9 @@ node.image = base_image
 base_image.colorspace_settings.name = 'sRGB'
 bsdf = next(n for n in material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
 material.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Base Color'])
+if a.cutout:
+    material.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
+    material.surface_render_method = 'DITHERED'
 bsdf.inputs['Roughness'].default_value = .8
 body.data.materials.append(material)
 for poly in body.data.polygons:
