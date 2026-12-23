@@ -1,0 +1,200 @@
+using System.Collections;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// The skinned soldier worn over an NPC's mannequin: the models import as valid humanoids,
+    /// the NPC prefabs wear one, the mannequin's hit zones stay while its looks are hidden, the
+    /// hands close on the weapon, shield and two-handed support grips, and the body follows the
+    /// ragdoll down.
+    /// </summary>
+    public class SoldierBodyTests
+    {
+        private const string DuelistPrefabPath = "Assets/_Project/Prefabs/Duelist.prefab";
+        private static readonly string[] SoldierPrefabs =
+        {
+            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierA.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_RomanSoldierB.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierA.prefab",
+            "Assets/_Project/Prefabs/Soldiers/Soldier_VikingSoldierB.prefab",
+        };
+
+        private GameObject _holder;
+        private GameObject _floor;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_holder != null)
+            {
+                Object.Destroy(_holder);
+            }
+
+            if (_floor != null)
+            {
+                Object.Destroy(_floor);
+            }
+
+            foreach (MeleeCombatant f in Object.FindObjectsByType<MeleeCombatant>())
+            {
+                Object.Destroy(f.gameObject);
+            }
+        }
+
+        [Test]
+        public void SoldierPrefabs_AreValidHumanoidsAboutManHigh()
+        {
+            foreach (string path in SoldierPrefabs)
+            {
+                var prefab = Load<GameObject>(path);
+                var animator = prefab.GetComponentInChildren<Animator>();
+                Assert.That(animator, Is.Not.Null, path);
+                Assert.That(animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman, Is.True, $"{path}: humanoid avatar");
+
+                GameObject go = Object.Instantiate(prefab);
+                try
+                {
+                    var a = go.GetComponentInChildren<Animator>();
+                    float head = a.GetBoneTransform(HumanBodyBones.Head).position.y;
+                    Assert.That(head, Is.InRange(1.45f, 1.75f), $"{path}: head height");
+                    Vector3 right = a.GetBoneTransform(HumanBodyBones.RightUpperLeg).position - a.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position;
+                    Assert.That(Vector3.Dot(right.normalized, Vector3.right), Is.GreaterThan(0.95f), $"{path}: faces +Z");
+                    Assert.That(a.GetBoneTransform(HumanBodyBones.RightIndexProximal), Is.Not.Null, $"{path}: finger bones mapped");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(go);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Duelist_WearsSoldier_KeepsHitZones_HidesPrimitives()
+        {
+            MeleeCombatant npc = Spawn(0, "W_ArmingSword", false);
+            yield return null;
+            yield return null;
+
+            var body = npc.GetComponent<SoldierBody>();
+            Assert.That(body, Is.Not.Null);
+            Assert.That(body.Model, Is.Not.Null);
+            Assert.That(npc.GetComponentsInChildren<SkinnedMeshRenderer>().Length, Is.GreaterThan(0));
+            Assert.That(npc.GetComponentsInChildren<HitZone>().Length, Is.EqualTo(11), "the mannequin's bones are still the hit zones");
+            Assert.That(npc.GetComponentsInChildren<MeshRenderer>().Where(r => r.name == "Look").All(r => !r.enabled), Is.True,
+                "primitive looks hidden");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryLook_ClosesRightHandOnTheSword()
+        {
+            for (int look = 0; look < SoldierPrefabs.Length; look++)
+            {
+                MeleeCombatant npc = Spawn(look, "W_ArmingSword", false);
+                yield return null;
+                yield return null;
+                var body = npc.GetComponent<SoldierBody>();
+                Assert.That(body.LookIndex, Is.EqualTo(look));
+                Assert.That(Vector3.Distance(body.RightGripPoint, npc.WeaponRig.position), Is.LessThan(0.02f), $"look {look}: fist on the grip");
+                Object.Destroy(npc.gameObject);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator GreatAxe_BothHandsOnTheShaft_AndShieldInTheLeftHand()
+        {
+            MeleeCombatant axe = Spawn(2, "W_GreatAxe", false);
+            MeleeCombatant shield = Spawn(1, "W_ArmingSword", true);
+            shield.transform.position += Vector3.right * 2f;
+            yield return null;
+            yield return null;
+
+            var axeBody = axe.GetComponent<SoldierBody>();
+            Assert.That(axe.TryGetLeftHandTarget(out Vector3 support), Is.True);
+            // Held head up: the right hand nearer the head (the support grip), the left at the end of the haft.
+            Assert.That(axe.Weapon.RightHandOnSupportGrip, Is.True);
+            Assert.That(Vector3.Distance(axeBody.RightGripPoint, support), Is.LessThan(0.02f), "right hand on the upper grip");
+            Assert.That(Vector3.Distance(axeBody.LeftGripPoint, axe.WeaponRig.position), Is.LessThan(0.02f), "left hand on the lower grip");
+            Assert.That(axeBody.RightGripPoint.y, Is.GreaterThan(axeBody.LeftGripPoint.y), "right hand above the left");
+
+            var shieldBody = shield.GetComponent<SoldierBody>();
+            Assert.That(Vector3.Distance(shieldBody.LeftGripPoint, shield.ShieldRig.position), Is.LessThan(0.02f), "left hand on the shield handle");
+        }
+
+        [UnityTest]
+        public IEnumerator Ragdoll_SoldierFollowsTheBodyDown_ShieldGoesWithTheLeftHand()
+        {
+            MeleeCombatant npc = Spawn(3, "W_ArmingSword", true);
+            yield return null;
+            yield return null;
+            var mannequin = npc.GetComponent<Mannequin>();
+            var body = npc.GetComponent<SoldierBody>();
+            mannequin.GoLimp(npc.transform.forward, 3f, npc.transform.position + Vector3.up * 1.4f);
+            yield return new WaitForSeconds(1.5f);
+            // Let the body come to rest, so the soldier (posed last frame) and the ragdoll agree.
+            for (float waited = 0f; waited < 3f && mannequin.Pelvis.linearVelocity.magnitude > 0.05f; waited += Time.deltaTime)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            Transform hips = body.Bone(HumanBodyBones.Hips);
+            Transform head = body.Bone(HumanBodyBones.Head);
+            Assert.That(Vector3.Distance(hips.position, mannequin.Pelvis.position), Is.LessThan(0.15f), "hips on the pelvis");
+            Assert.That(Vector3.Distance(head.position, mannequin.Head.position), Is.LessThan(0.2f), "head with the mannequin's head");
+            Assert.That(head.position.y, Is.LessThan(0.6f), "lying down");
+            Assert.That(npc.ShieldRig.IsChildOf(mannequin.Bones[4].transform), Is.True, "shield fell with the left forearm");
+
+            mannequin.SnapToStand();
+            yield return null;
+            Assert.That(npc.ShieldRig.IsChildOf(npc.ViewAnchor), Is.True, "shield back on the view anchor");
+        }
+
+        /// <summary>A duellist (brain off) wearing look <paramref name="look"/>, facing −Z, away from others.</summary>
+        private MeleeCombatant Spawn(int look, string weapon, bool shield)
+        {
+            if (_holder == null)
+            {
+                _holder = new GameObject("Holder");
+                _holder.SetActive(false);
+            }
+
+            if (_floor == null)
+            {
+                // Ground under where they stand, for a body to fall onto.
+                _floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _floor.name = "Floor";
+                _floor.transform.position = new Vector3(-35f, -0.5f, 40f);
+                _floor.transform.localScale = new Vector3(30f, 1f, 20f);
+            }
+
+            // Made where it stands: a character controller does not follow its transform being moved.
+            var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), new Vector3(look * 3f - 40f, 0f, 40f), Quaternion.Euler(0f, 180f, 0f), _holder.transform);
+            go.GetComponent<SoldierBody>().Configure(SoldierPrefabs.Select(Load<GameObject>).ToArray(), look);
+            go.transform.SetParent(null, true);
+            go.GetComponent<DuelistBrain>().enabled = false;
+            var fighter = go.GetComponent<MeleeCombatant>();
+            if (shield)
+            {
+                fighter.SetShield(Load<ShieldDefinition>("Assets/_Project/Data/Weapons/S_Shield.asset"));
+            }
+
+            fighter.Equip(Load<WeaponDefinition>($"Assets/_Project/Data/Weapons/{weapon}.asset"));
+            return fighter;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, $"Missing {path}: run Medieval Combat > Build M0 Arena");
+            return asset;
+        }
+    }
+}

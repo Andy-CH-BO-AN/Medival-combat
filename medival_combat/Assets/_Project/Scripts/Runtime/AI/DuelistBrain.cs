@@ -83,6 +83,7 @@ namespace MedievalCombat.AI
         private bool _bashDecided;
         private bool _kickDecided;
         private bool _kickPlanned;
+        private bool _bashPlanned;
 
         private float _strafe;
         private float _nextStrafeChange;
@@ -362,13 +363,21 @@ namespace MedievalCombat.AI
             float preferred = PreferredDistance;
             float forward = 0f;
             bool sprint = false;
-            if (_defense == Defense.Backstep && opponent.IsAttacking)
+            bool shoving = _self.IsAttacking && (_self.CurrentAttack == AttackKind.Kick || _self.CurrentAttack == AttackKind.Bash);
+            if (shoving)
+            {
+                // Holds its ground through its own kick or bash: backing off would carry the foot
+                // or the shield away as fast as it goes out.
+                forward = 0f;
+            }
+            else if (_defense == Defense.Backstep && opponent.IsAttacking)
             {
                 forward = -1f;
             }
-            else if (_kickPlanned && distance > _self.ApproximateKickReach - 0.3f)
+            else if ((_kickPlanned && distance > _self.ApproximateKickReach - 0.3f)
+                || (_bashPlanned && distance > _self.ApproximateBashReach - 0.1f))
             {
-                forward = 1f; // step in to kick the guard open
+                forward = 1f; // step in to kick or bash the guard open: only a blow that reaches lands
             }
             else if (distance > preferred + 0.35f)
             {
@@ -419,6 +428,7 @@ namespace MedievalCombat.AI
                 _bashDecided = false;
                 _kickDecided = false;
                 _kickPlanned = false;
+                _bashPlanned = false;
             }
 
             if (!_self.CanAttack || _feinting || (_defending && !_self.CanBash && !_kickPlanned))
@@ -428,10 +438,17 @@ namespace MedievalCombat.AI
 
             float distance = Distance;
             // An opponent hiding behind a block within reach of the shield: bash the guard open.
-            if (_self.CanBash && opponent.IsBlocking && !_bashDecided && distance <= _self.ApproximateBashReach)
+            // Decided once per guard, then it steps in until the shield reaches.
+            if (_self.CanBash && opponent.IsBlocking && !_bashDecided && distance <= OwnReach + 0.5f)
             {
                 _bashDecided = true;
-                if (Roll() < profile.bashChance && _self.TryStartBash())
+                _bashPlanned = Roll() < profile.bashChance;
+            }
+
+            if (_bashPlanned && _self.CanBash && distance <= _self.ApproximateBashReach)
+            {
+                _bashPlanned = false;
+                if (_self.TryStartBash())
                 {
                     _defending = false;
                     BashesStarted++;
@@ -461,7 +478,7 @@ namespace MedievalCombat.AI
                 }
             }
 
-            if (_defending || _kickPlanned)
+            if (_defending || _kickPlanned || _bashPlanned)
             {
                 return;
             }

@@ -18,6 +18,7 @@ namespace MedievalCombat.EditorTools
     ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 離開)
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 M0_Arena        the training ground (from M0ArenaBuilder)
+    ///   3 AnimationStudio every soldier with every weapon, playing the move picked
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -26,6 +27,7 @@ namespace MedievalCombat.EditorTools
         private const string ScenesFolder = "Assets/_Project/Scenes";
         public const string MainMenuScenePath = ScenesFolder + "/" + GameScenes.MainMenu + ".unity";
         public const string DuelScenePath = ScenesFolder + "/" + GameScenes.Duel + ".unity";
+        public const string StudioScenePath = ScenesFolder + "/" + GameScenes.Studio + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
         private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
         private const string MaterialsFolder = "Assets/_Project/Materials";
@@ -39,16 +41,17 @@ namespace MedievalCombat.EditorTools
             M0ArenaBuilder.Build();
             BuildDuelScene();
             BuildMainMenuScene();
+            BuildStudioScene();
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
-            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum and M0_Arena");
+            Debug.Log("[GameScenesBuilder] Built MainMenu, Duel_Colosseum, M0_Arena and AnimationStudio");
         }
 
         /// <summary>Lists the game's scenes that exist, menu first.</summary>
         public static void ApplyBuildScenes()
         {
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath })
+            foreach (string path in new[] { MainMenuScenePath, DuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath })
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
                 {
@@ -132,6 +135,49 @@ namespace MedievalCombat.EditorTools
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
+        }
+
+        // ---------------------------------------------------------------- animation studio
+
+        public static void BuildStudioScene()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Camera mainCamera = SetUpSunAndCamera();
+            Object.DestroyImmediate(mainCamera.GetComponent<CinemachineBrain>());
+            mainCamera.fieldOfView = 45f;
+            StudioCamera studioCamera = mainCamera.gameObject.AddComponent<StudioCamera>();
+
+            // A plain floor, large enough to stand every row on, with a few marks for scale.
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Floor";
+            floor.transform.localScale = new Vector3(10f, 1f, 10f);
+            floor.GetComponent<MeshRenderer>().sharedMaterial = Load<Material>($"{MaterialsFolder}/M_Sand.mat");
+
+            var app = new GameObject("App");
+            app.AddComponent<DisplayHotkeys>();
+            var studio = new SerializedObject(app.AddComponent<AnimationStudio>());
+            studio.FindProperty("fighterPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
+            GameObject[] looks = SoldiersBuilder.LoadPrefabs();
+            SerializedProperty lookList = studio.FindProperty("looks");
+            lookList.arraySize = looks.Length;
+            for (int i = 0; i < looks.Length; i++)
+            {
+                lookList.GetArrayElementAtIndex(i).objectReferenceValue = looks[i];
+            }
+
+            string[] names = { "羅馬兵 A", "羅馬兵 B", "維京兵 A", "維京兵 B" };
+            SerializedProperty nameList = studio.FindProperty("lookNames");
+            nameList.arraySize = looks.Length;
+            for (int i = 0; i < looks.Length; i++)
+            {
+                nameList.GetArrayElementAtIndex(i).stringValue = i < names.Length ? names[i] : looks[i].name;
+            }
+
+            studio.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
+            studio.FindProperty("studioCamera").objectReferenceValue = studioCamera;
+            studio.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, StudioScenePath);
         }
 
         // ---------------------------------------------------------------- shared

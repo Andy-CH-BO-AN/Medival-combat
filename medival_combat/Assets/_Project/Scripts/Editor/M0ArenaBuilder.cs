@@ -50,6 +50,9 @@ namespace MedievalCombat.EditorTools
 
         private const float ArenaHalfSize = 30f;
 
+        /// <summary>The soldier prefabs NPC bodies wear (built at the start of <see cref="Build"/>).</summary>
+        private static GameObject[] s_soldierLooks;
+
         [MenuItem("Medieval Combat/Build M0 Arena")]
         public static void Build()
         {
@@ -68,6 +71,7 @@ namespace MedievalCombat.EditorTools
             WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShield(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists);
             GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
+            s_soldierLooks = SoldiersBuilder.Build();
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);
             GameObject duelistPrefab = BuildDuelistPrefab(palette, sword);
@@ -336,6 +340,7 @@ namespace MedievalCombat.EditorTools
                 AddCharacterController(root);
                 root.AddComponent<Health>();
                 MannequinFactory.Build(root, palette.DuelistCloth, palette.Skin, palette.Trousers);
+                AddSoldierBody(root);
 
                 var eye = new GameObject("ViewAnchor").transform;
                 eye.SetParent(root.transform, false);
@@ -379,7 +384,29 @@ namespace MedievalCombat.EditorTools
         {
             root.AddComponent<Health>();
             MannequinFactory.Build(root, cloth, palette.Skin, palette.Trousers);
+            AddSoldierBody(root);
             root.AddComponent<TrainingDummy>();
+        }
+
+        /// <summary>A random soldier worn over the mannequin (its primitives are hidden in play).</summary>
+        private static void AddSoldierBody(GameObject root)
+        {
+            if (s_soldierLooks == null || s_soldierLooks.Length == 0)
+            {
+                return;
+            }
+
+            var body = root.AddComponent<SoldierBody>();
+            var serialized = new SerializedObject(body);
+            SerializedProperty list = serialized.FindProperty("looks");
+            list.arraySize = s_soldierLooks.Length;
+            for (int i = 0; i < s_soldierLooks.Length; i++)
+            {
+                list.GetArrayElementAtIndex(i).objectReferenceValue = s_soldierLooks[i];
+            }
+
+            serialized.FindProperty("swingTrack").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(SoldierAnimationBuilder.AxeTrackPath);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildDummyBody(GameObject root, Palette palette, Material cloth)

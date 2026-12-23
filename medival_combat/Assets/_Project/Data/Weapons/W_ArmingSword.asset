@@ -33,6 +33,10 @@ MonoBehaviour:
   windupAngle: -100
   followThroughAngle: 70
   reach: 0.38
+  risingSwings: 1
+  swings: 1
+  haftRoll: 0
+  wholeBodySwing: 0
   cutDamage: 40
   referenceSpeed: 18
   speedFactorRange: {x: 0.6, y: 1.2}
@@ -52,3 +56,8 @@ MonoBehaviour:
   parryWindowScale: 1
   defendStaminaScale: 1
   headHitKills: 1
+  bareHanded: 0
+  rightHandOnSupportGrip: 0
+  overrideBodyGuard: 0
+  bodyGuardGripPosition: {x: 0.27, y: -0.76, z: 0.08}
+  bodyGuardBladeDirection: {x: 0, y: 0.12, z: 1}
