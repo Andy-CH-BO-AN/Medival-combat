@@ -25,6 +25,7 @@ namespace MedievalCombat.EditorTools
             { SoundId.Thud, 0.55f }, { SoundId.Pain, 0.5f }, { SoundId.Death, 0.55f }, { SoundId.StepSand, 0.22f },
             { SoundId.StepStone, 0.22f }, { SoundId.CrowdLoop, 0.3f }, { SoundId.CrowdCheer, 0.5f },
             { SoundId.Victory, 0.6f }, { SoundId.Defeat, 0.6f },
+            { SoundId.BowDraw, 0.3f }, { SoundId.BowRelease, 0.55f }, { SoundId.ArrowHit, 0.6f },
         };
 
         [MenuItem("Medieval Combat/Build Sound Library")]

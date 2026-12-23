@@ -1,0 +1,272 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// An arrow in flight, then stuck in what it struck. It falls and is slowed by the air; every
+    /// frame the way its tip went is swept, so it cannot pass through anything. A shield stops it, a
+    /// body is wounded by the same rules as a blade (a head hit kills), and scenery holds it.
+    /// The tip is at the origin, pointing along +Z. Runs after the bodies were posed.
+    /// </summary>
+    [DefaultExecutionOrder(130)]
+    public sealed class Arrow : MonoBehaviour
+    {
+        [SerializeField, Min(0.1f)] private float length = 0.76f;
+        [Tooltip("Slowed by drag × speed² (1/m).")]
+        [SerializeField, Min(0f)] private float drag = 0.0022f;
+        [SerializeField] private float gravity = -9.81f;
+        [SerializeField] private LayerMask hitMask = ~0;
+        [Tooltip("How deep it goes (m) into a body, into wood and straw, into sand, and into stone or metal.")]
+        [SerializeField] private Vector4 depth = new Vector4(0.13f, 0.09f, 0.16f, 0.03f);
+        [SerializeField] private TrailRenderer trail;
+
+        private const float MaxStep = 1f / 60f;
+        private const float MaxFlight = 8f;
+        private const int MaxStuck = 40;
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[48];
+        private static readonly List<Arrow> Stuck = new List<Arrow>();
+        private static readonly List<Arrow> Flying = new List<Arrow>();
+        private static readonly Comparer<RaycastHit> ByDistance =
+            Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
+
+        private Vector3 _from;
+        private Vector3 _swept;
+        private float _flight;
+        private Health _heldBy;
+
+        /// <summary>Arrows in the air, for fighters to see them coming.</summary>
+        public static IReadOnlyList<Arrow> InFlight => Flying;
+
+        public MeleeCombatant Shooter { get; private set; }
+        public WeaponDefinition Weapon { get; private set; }
+        public Vector3 Velocity { get; private set; }
+        public bool IsFlying { get; private set; }
+        public float Length => length;
+        /// <summary>What it stuck in; null while it flies.</summary>
+        public Collider StuckIn { get; private set; }
+
+        /// <summary>Sends the arrow from where its nock is.</summary>
+        public void Launch(MeleeCombatant shooter, WeaponDefinition weapon, Vector3 nock, Vector3 velocity)
+        {
+            Shooter = shooter;
+            Weapon = weapon;
+            Velocity = velocity;
+            _from = nock;
+            _swept = nock; // the first sweep covers the arrow's own length: point blank it still strikes
+            transform.SetPositionAndRotation(nock + velocity.normalized * length, Quaternion.LookRotation(velocity));
+            IsFlying = true;
+            Flying.Add(this);
+            if (trail != null)
+            {
+                trail.Clear();
+            }
+        }
+
+        /// <summary>
+        /// How far an arrow at this speed falls below its line over a distance (m), for aiming.
+        /// Ignores the little the air slows it.
+        /// </summary>
+        public static float Drop(float speed, float distance)
+        {
+            float t = distance / Mathf.Max(1f, speed);
+            return 0.5f * 9.81f * t * t;
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsFlying)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            Physics.SyncTransforms(); // strike the bodies where they are drawn this frame
+            while (dt > 1e-6f && IsFlying)
+            {
+                float step = Mathf.Min(dt, MaxStep);
+                dt -= step;
+                Fly(step);
+            }
+        }
+
+        private void Fly(float dt)
+        {
+            Vector3 pull = Vector3.up * gravity - Velocity * (Velocity.magnitude * drag);
+            Vector3 tip = transform.position + Velocity * dt + pull * (0.5f * dt * dt);
+            Velocity += pull * dt;
+            _flight += dt;
+            if (Sweep(_swept, tip))
+            {
+                return;
+            }
+
+            _swept = tip;
+            transform.SetPositionAndRotation(tip, Quaternion.LookRotation(Velocity));
+            if (_flight > MaxFlight)
+            {
+                Destroy(gameObject);
+            }
+        }
+
+        /// <returns>True when something stopped it.</returns>
+        private bool Sweep(Vector3 from, Vector3 to)
+        {
+            Vector3 way = to - from;
+            float distance = way.magnitude;
+            if (distance < 1e-5f)
+            {
+                return false;
+            }
+
+            Vector3 along = way / distance;
+            int count = Physics.RaycastNonAlloc(from, along, Hits, distance, hitMask, QueryTriggerInteraction.Collide);
+            System.Array.Sort(Hits, 0, count, ByDistance);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = Hits[i].collider;
+                if (Shooter != null && other.transform.IsChildOf(Shooter.transform))
+                {
+                    continue;
+                }
+
+                if (Strike(other, Hits[i].point, along))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool Strike(Collider other, Vector3 point, Vector3 along)
+        {
+            if (other.TryGetComponent(out ShieldFace face))
+            {
+                return face.Owner != null && StoppedBy(face.Owner, other, point, along, onShield: true);
+            }
+
+            if (!other.TryGetComponent(out HitZone zone))
+            {
+                if (!MeleeCombatant.IsEnvironment(other))
+                {
+                    return false;
+                }
+
+                SurfaceKind surface = Surface.Of(other);
+                Stick(other, point, along, surface);
+                Contact(ContactType.Environment, point, along, null, surface);
+                return true;
+            }
+
+            Health owner = zone.Owner;
+            if (owner == null)
+            {
+                return false;
+            }
+
+            if (owner.IsDead)
+            {
+                Stick(other, point, along, zone.Surface);
+                return true;
+            }
+
+            if (owner.TryGetComponent(out MeleeCombatant defender) && defender.ShieldActive
+                && StoppedBy(defender, null, point, along, onShield: false))
+            {
+                return true;
+            }
+
+            float speed = Velocity.magnitude;
+            bool lethal = Weapon.HeadHitKills && DamageRules.IsLethal(zone.Zone);
+            float damage = lethal
+                ? float.PositiveInfinity
+                : Weapon.ArrowDamage * DamageRules.Multiplier(zone.Zone) * Weapon.ArrowSpeedFactor(speed);
+            var hit = new HitInfo(zone.Zone, damage, lethal, point, along, speed,
+                Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot);
+            // Held by the bone before the blow: a body that falls takes the arrow with it.
+            Stick(other, point, along, zone.Surface);
+            _heldBy = owner;
+            owner.Revived += OnRevived;
+            owner.ApplyHit(hit);
+            if (Shooter != null)
+            {
+                Shooter.ReportHit(hit, zone);
+            }
+
+            return true;
+        }
+
+        private bool StoppedBy(MeleeCombatant bearer, Collider shield, Vector3 point, Vector3 along, bool onShield)
+        {
+            MeleeCombatant.DefenseResult result = bearer.ResolveArrow(Weapon, _from, onShield);
+            if (result == MeleeCombatant.DefenseResult.None)
+            {
+                return false;
+            }
+
+            if (shield == null)
+            {
+                // Caught by a raised shield the straight line passed beside: it sticks where the shield is nearest.
+                ShieldFace face = bearer.ShieldRig != null ? bearer.ShieldRig.GetComponentInChildren<ShieldFace>() : null;
+                shield = face != null ? face.GetComponent<Collider>() : null;
+                point = shield != null ? shield.ClosestPoint(_from) : point;
+            }
+
+            Stick(shield, point, along, SurfaceKind.Wood);
+            Contact(result == MeleeCombatant.DefenseResult.GuardBroken ? ContactType.GuardBroken : ContactType.Blocked,
+                point, along, bearer, SurfaceKind.Wood);
+            return true;
+        }
+
+        private void Contact(ContactType type, Vector3 point, Vector3 along, MeleeCombatant defender, SurfaceKind surface)
+        {
+            MeleeCombatant.ReportContact(new CombatContact(type, point, along, Shooter, defender, surface, byArrow: true));
+        }
+
+        private void Stick(Collider other, Vector3 point, Vector3 along, SurfaceKind surface)
+        {
+            float deep = surface switch
+            {
+                SurfaceKind.Flesh => depth.x,
+                SurfaceKind.Wood => depth.y,
+                SurfaceKind.Straw => depth.y,
+                SurfaceKind.Dirt => depth.z,
+                _ => depth.w,
+            };
+            IsFlying = false;
+            Flying.Remove(this);
+            StuckIn = other;
+            transform.SetPositionAndRotation(point + along * deep, Quaternion.LookRotation(along));
+            Transform holder = other != null ? other.transform : null;
+            while (holder != null && !IsUniform(holder.lossyScale))
+            {
+                holder = holder.parent; // a stretched part would skew it
+            }
+
+            transform.SetParent(holder, true);
+            Stuck.Add(this);
+            if (Stuck.Count > MaxStuck)
+            {
+                Destroy(Stuck[0].gameObject);
+                Stuck.RemoveAt(0);
+            }
+        }
+
+        private static bool IsUniform(Vector3 s) => Mathf.Abs(s.x - s.y) < 0.01f && Mathf.Abs(s.y - s.z) < 0.01f;
+
+        /// <summary>Whoever it wounded stands up whole again: the arrow is gone.</summary>
+        private void OnRevived(Health health) => Destroy(gameObject);
+
+        private void OnDestroy()
+        {
+            Flying.Remove(this);
+            Stuck.Remove(this);
+            if (_heldBy != null)
+            {
+                _heldBy.Revived -= OnRevived;
+            }
+        }
+    }
+}

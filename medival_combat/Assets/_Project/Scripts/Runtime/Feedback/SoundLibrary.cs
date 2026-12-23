@@ -40,6 +40,12 @@ namespace MedievalCombat.Feedback
         Victory,
         /// <summary>The player lost the duel.</summary>
         Defeat,
+        /// <summary>A bow creaking as it is drawn.</summary>
+        BowDraw,
+        /// <summary>A bowstring let go.</summary>
+        BowRelease,
+        /// <summary>An arrow burying itself in wood, straw or sand.</summary>
+        ArrowHit,
     }
 
     /// <summary>

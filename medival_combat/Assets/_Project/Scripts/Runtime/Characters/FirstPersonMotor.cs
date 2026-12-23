@@ -48,6 +48,8 @@ namespace MedievalCombat.Characters
         public float Yaw => transform.eulerAngles.y;
         public bool IsGrounded => _controller != null && _controller.isGrounded;
         public bool IsSprinting { get; private set; }
+        /// <summary>Multiplies the walking speed; below 1 (a drawn bow) there is no sprint either.</summary>
+        public float SpeedScale { get; set; } = 1f;
         public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
         public float WalkSpeed => walkSpeed;
         public float SprintSpeed => sprintSpeed;
@@ -133,9 +135,9 @@ namespace MedievalCombat.Characters
         private void UpdatePlanarVelocity(bool grounded, float dt)
         {
             bool movingForward = _moveInput.y > SprintForwardThreshold;
-            IsSprinting = _sprintHeld && movingForward && grounded;
+            IsSprinting = _sprintHeld && movingForward && grounded && SpeedScale >= 1f;
 
-            float speed = IsSprinting ? sprintSpeed : walkSpeed;
+            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale;
             if (_moveInput.y < 0f)
             {
                 speed *= Mathf.Lerp(1f, backpedalMultiplier, -_moveInput.y);

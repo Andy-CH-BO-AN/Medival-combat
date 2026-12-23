@@ -27,9 +27,11 @@ namespace MedievalCombat.Combat
         /// <summary>The other fighter (blocker, parrier, clash partner); null for environment hits.</summary>
         public readonly MeleeCombatant Defender;
         public readonly SurfaceKind Surface;
+        /// <summary>It was an arrow, not a held weapon: the attacker feels nothing of it.</summary>
+        public readonly bool ByArrow;
 
         public CombatContact(ContactType type, Vector3 point, Vector3 direction, MeleeCombatant attacker,
-            MeleeCombatant defender, SurfaceKind surface)
+            MeleeCombatant defender, SurfaceKind surface, bool byArrow = false)
         {
             Type = type;
             Point = point;
@@ -37,6 +39,7 @@ namespace MedievalCombat.Combat
             Attacker = attacker;
             Defender = defender;
             Surface = surface;
+            ByArrow = byArrow;
         }
 
         public bool Involves(MeleeCombatant combatant)

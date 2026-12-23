@@ -15,7 +15,7 @@ namespace MedievalCombat.EditorTools
     /// </summary>
     public static class ImpactEffectsBuilder
     {
-        private const string UrpParticleMaterial = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat";
+        internal const string UrpParticleMaterial = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat";
 
         private struct Spec
         {

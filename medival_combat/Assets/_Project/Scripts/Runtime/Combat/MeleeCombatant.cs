@@ -12,6 +12,8 @@ namespace MedievalCombat.Combat
     /// Phases: Idle, Windup → Release (the only phase that can hit) → Recovery, Block, Stunned,
     /// ChangingWeapon (taking another weapon, or the other grip on one that allows both).
     ///
+    /// A bow is drawn, held and loosed instead (see MeleeCombatant.Bow.cs).
+    ///
     /// Two kinds of attack: a swing (an arc in one of eight directions) and a thrust (the point
     /// driven straight out to the crosshair). Both are posed procedurally in the view anchor's
     /// space, so they follow where the fighter looks. Hit detection sweeps the blade capsule in
@@ -23,7 +25,7 @@ namespace MedievalCombat.Combat
     ///  3. the environment: the blade glances off and the swing ends.
     /// </summary>
     [DefaultExecutionOrder(100)]
-    public sealed class MeleeCombatant : MonoBehaviour
+    public sealed partial class MeleeCombatant : MonoBehaviour
     {
         public enum Phase
         {
@@ -402,6 +404,8 @@ namespace MedievalCombat.Combat
             SpawnShieldModel();
         }
 
+        private void Start() => WearQuiver();
+
         private void OnEnable()
         {
             Active.Add(this);
@@ -578,12 +582,18 @@ namespace MedievalCombat.Combat
             return true;
         }
 
-        /// <summary>What the left hand holds (world): the shield's grip or a two-handed weapon's support grip.</summary>
+        /// <summary>What the left hand holds (world): the shield's grip, a bow, or a two-handed weapon's support grip.</summary>
         public bool TryGetLeftHandTarget(out Vector3 world)
         {
             if (ShieldActive && shieldRig != null)
             {
                 world = shieldRig.position;
+                return true;
+            }
+
+            if (HasBow && weaponRig != null)
+            {
+                world = weaponRig.position; // the bow itself is in the left hand
                 return true;
             }
 
@@ -594,6 +604,7 @@ namespace MedievalCombat.Combat
         {
             weapon = next;
             SpawnModel();
+            WearQuiver();
             UpdateShieldVisibility();
             WeaponChanged?.Invoke(next);
         }
@@ -654,6 +665,8 @@ namespace MedievalCombat.Combat
             _model = Instantiate(weapon.ModelPrefab, weaponRig, false);
             _model.name = weapon.ModelPrefab.name;
             _model.transform.SetLocalPositionAndRotation(weapon.ModelOffset, Quaternion.identity);
+            _bow = _model.GetComponent<Bow>();
+            _stringHand = Bow.NockAt(Bow.BraceHeight);
             MeasureModel();
         }
 
@@ -720,6 +733,11 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
+            if (HasBow)
+            {
+                return TryStartDraw();
+            }
+
             if (!weapon.AllowsSwings)
             {
                 // Fists punch and a one-handed spear stabs, whatever the direction asked.
@@ -760,11 +778,12 @@ namespace MedievalCombat.Combat
 
         /// <summary>
         /// Raises the weapon to block. Works from Idle and Recovery; from a windup it is a feint and
-        /// costs stamina. The first <see cref="ParryWindow"/> seconds of a block are a parry.
+        /// costs stamina. The first <see cref="ParryWindow"/> seconds of a block are a parry. A bow
+        /// cannot block.
         /// </summary>
         public bool TryStartBlock()
         {
-            if (!IsReady || Time.time < _blockReadyTime)
+            if (!IsReady || HasBow || Time.time < _blockReadyTime)
             {
                 return false;
             }
@@ -835,7 +854,7 @@ namespace MedievalCombat.Combat
 
             if (ShieldActive)
             {
-                return ShieldAbsorb(attacker); // a shield soaks the blow but cannot parry
+                return ShieldAbsorb(attacker.weapon); // a shield soaks the blow but cannot parry
             }
 
             if (Time.time - _blockStartTime <= CurrentParryWindow)
@@ -868,13 +887,13 @@ namespace MedievalCombat.Combat
         /// </summary>
         public DefenseResult ResolveShieldContact(MeleeCombatant attacker)
         {
-            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb(attacker);
+            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb(attacker.weapon);
         }
 
         /// <summary>The shield takes a blow: its block cost, scaled by the attacking weapon (an axe bites deeper).</summary>
-        private DefenseResult ShieldAbsorb(MeleeCombatant attacker)
+        private DefenseResult ShieldAbsorb(WeaponDefinition struckBy)
         {
-            float scale = attacker != null && attacker.weapon != null ? attacker.weapon.ShieldStaminaScale : 1f;
+            float scale = struckBy != null ? struckBy.ShieldStaminaScale : 1f;
             if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * scale))
             {
                 return DefenseResult.Blocked;
@@ -919,6 +938,7 @@ namespace MedievalCombat.Combat
 
             _phaseTime += dt;
             TickBodySwing(dt);
+            TickSway();
             Vector2 travel = CurrentDirection.ToVector();
             float settle = 1f - Mathf.Exp(-poseSharpness * dt);
 
@@ -931,6 +951,11 @@ namespace MedievalCombat.Combat
                 case Phase.Block:
                     // With a shield the shield is raised and the weapon stays ready.
                     _currentPose = SwingMath.Blend(_currentPose, ShieldActive ? GuardPose() : BlockPose(), settle);
+                    break;
+
+                case Phase.Windup when CurrentAttack == AttackKind.Shot:
+                case Phase.Release when CurrentAttack == AttackKind.Shot:
+                    TickShot(dt, settle);
                     break;
 
                 case Phase.Windup when IsShove:
@@ -1122,6 +1147,7 @@ namespace MedievalCombat.Combat
 
             _heldPose = WithBodySwing(Shown(_currentPose));
             ApplyPose(_heldPose);
+            TickBowModel();
             TickShield(settle);
         }
 
@@ -1410,7 +1436,7 @@ namespace MedievalCombat.Combat
         /// <summary>The pose as the weapon is held: kept out of a visible body (see <see cref="BodyClearance"/>).</summary>
         private Pose Shown(Pose pose)
         {
-            if (BodyClearance == null || weapon == null)
+            if (BodyClearance == null || weapon == null || weapon.IsBow)
             {
                 return pose;
             }
@@ -1622,7 +1648,7 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove;
+                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove && other.CurrentAttack != AttackKind.Shot;
                 bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
                 if (!swinging && !blocking)
                 {
@@ -1762,7 +1788,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>Solid scenery: not a trigger, not part of any character, not a character controller.</summary>
-        private static bool IsEnvironment(Collider other)
+        internal static bool IsEnvironment(Collider other)
         {
             return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null;
         }

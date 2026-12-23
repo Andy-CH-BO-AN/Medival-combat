@@ -34,6 +34,7 @@ namespace MedievalCombat.Feedback
         [SerializeField] private Response clash = new Response(0.08f, 0.3f);
         [SerializeField] private Response glance = new Response(0.04f, 0.2f);
         [SerializeField] private Response landKnockdown = new Response(0.12f, 0.25f);
+        [SerializeField] private Response arrowLands = new Response(0.03f, 0f);
         [SerializeField] private Response knockedDown = new Response(0.1f, 0.7f);
 
         private MeleeCombatant _self;
@@ -71,7 +72,11 @@ namespace MedievalCombat.Feedback
 
         private void OnAnyHit(MeleeCombatant attacker, HitInfo hit, HitZone zone)
         {
-            if (attacker == _self)
+            if (attacker == _self && hit.Kind == AttackKind.Shot)
+            {
+                Play(arrowLands, hit.Direction); // felt from afar, not in the hands
+            }
+            else if (attacker == _self)
             {
                 Play(hit.Lethal ? landKill : landHit, hit.Direction);
             }
@@ -81,7 +86,7 @@ namespace MedievalCombat.Feedback
 
         private void OnAnyContact(CombatContact contact)
         {
-            if (!contact.Involves(_self))
+            if (!contact.Involves(_self) || (contact.ByArrow && contact.Defender != _self))
             {
                 return;
             }

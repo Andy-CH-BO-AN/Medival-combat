@@ -111,6 +111,56 @@ namespace MedievalCombat.Combat
         [SerializeField] private Vector3 bodyGuardGripPosition = new Vector3(0.27f, -0.76f, 0.08f);
         [SerializeField] private Vector3 bodyGuardBladeDirection = new Vector3(0f, 0.12f, 1f);
 
+        [Header("Bow")]
+        [Tooltip("Drawn, held and loosed instead of swung; the left hand holds it. It cannot block.")]
+        [SerializeField] private bool isBow;
+        [SerializeField] private Arrow arrowPrefab;
+        [Tooltip("Seconds from starting to draw to full draw.")]
+        [SerializeField, Min(0.05f)] private float drawTime = 0.95f;
+        [Tooltip("Let go below this share of the draw and the bow is only let down.")]
+        [SerializeField, Range(0f, 1f)] private float minimumDraw = 0.45f;
+        [Tooltip("Grip to string at full draw (m).")]
+        [SerializeField, Min(0.2f)] private float drawLength = 0.66f;
+        [Tooltip("Arrow speed (m/s) at the minimum and at full draw.")]
+        [SerializeField] private Vector2 arrowSpeedRange = new Vector2(24f, 58f);
+        [Tooltip("Damage to the torso by an arrow at its full-draw speed; less when slower.")]
+        [SerializeField, Min(0f)] private float arrowDamage = 42f;
+        [Tooltip("Seconds at full draw before the arm tires.")]
+        [SerializeField, Min(0f)] private float steadyTime = 1.6f;
+        [Tooltip("How far the aim wanders (degrees): steady at full draw, and added when tired.")]
+        [SerializeField] private Vector2 swayRange = new Vector2(0.18f, 2.2f);
+        [Tooltip("Stamina per second to hold it at full draw; with none left it is let down.")]
+        [SerializeField, Min(0f)] private float holdStamina = 14f;
+        [SerializeField, Range(0.1f, 1f)] private float drawMoveScale = 0.5f;
+        [Tooltip("The bow raised to shoot (view space): the grip, and where its upper limb points.")]
+        [SerializeField] private Vector3 aimGripPosition = new Vector3(0.07f, -0.18f, 0.56f);
+        [SerializeField] private Vector3 aimBowDirection = new Vector3(0.42f, 0.9f, 0f);
+        [Tooltip("The same for a visible body: the string comes back to the corner of its jaw.")]
+        [SerializeField] private Vector3 bodyAimGripPosition = new Vector3(0.07f, -0.27f, 0.74f);
+        [SerializeField] private Vector3 bodyAimBowDirection = new Vector3(0.14f, 1f, 0f);
+        [Tooltip("Worn at the right hip with this weapon (optional).")]
+        [SerializeField] private GameObject quiverPrefab;
+
+        public bool IsBow => isBow;
+        public Arrow ArrowPrefab => arrowPrefab;
+        public float DrawTime => drawTime;
+        public float MinimumDraw => minimumDraw;
+        public float DrawLength => drawLength;
+        public Vector2 ArrowSpeedRange => arrowSpeedRange;
+        public float ArrowDamage => arrowDamage;
+        public float SteadyTime => steadyTime;
+        public Vector2 SwayRange => swayRange;
+        public float HoldStamina => holdStamina;
+        public float DrawMoveScale => drawMoveScale;
+        public Vector3 AimGripPosition => aimGripPosition;
+        public Vector3 AimBowDirection => aimBowDirection;
+        public Vector3 BodyAimGripPosition => bodyAimGripPosition;
+        public Vector3 BodyAimBowDirection => bodyAimBowDirection;
+        public GameObject QuiverPrefab => quiverPrefab;
+
+        /// <summary>An arrow wounds in proportion to its speed when it strikes.</summary>
+        public float ArrowSpeedFactor(float contactSpeed) => Mathf.Clamp(contactSpeed / arrowSpeedRange.y, 0.3f, 1f);
+
         public string DisplayName => displayName;
         public bool IsBareHanded => bareHanded;
         public bool RightHandOnSupportGrip => rightHandOnSupportGrip;
@@ -137,7 +187,7 @@ namespace MedievalCombat.Combat
         public float Reach => reach;
         public bool AllowsRisingSwings => risingSwings;
         /// <summary>False when every attack is a thrust (bare hands punch the same way).</summary>
-        public bool AllowsSwings => swings && !IsBareHanded;
+        public bool AllowsSwings => swings && !IsBareHanded && !isBow;
         public float HaftRoll => haftRoll;
         /// <summary>
         /// A visible body's swing in this direction is a clip of the whole body, and the weapon

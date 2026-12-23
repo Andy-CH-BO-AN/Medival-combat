@@ -461,7 +461,8 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            SolveArm(upperArmRight, forearmRight, _combatant.WeaponRig.position, elbowHint);
+            _combatant.TryGetRightHandTarget(out Vector3 main);
+            SolveArm(upperArmRight, forearmRight, main, elbowHint);
             if (_combatant.TryGetLeftHandTarget(out Vector3 support))
             {
                 SolveArm(upperArmLeft, forearmLeft, support, Vector3.Scale(elbowHint, new Vector3(-1f, 1f, 1f)));
@@ -578,12 +579,12 @@ namespace MedievalCombat.Combat
             Transform rig = _combatant.WeaponRig;
             _weaponHome = rig.parent;
             _combatant.WeaponPoseSuspended = true;
-            rig.SetParent(handRight, false);
+            Transform handLeft = forearmLeft != null ? forearmLeft.transform.Find("Hand") : null;
+            rig.SetParent(_combatant.HasBow && handLeft != null ? handLeft : handRight, false);
             // Grip in the fist, blade along the forearm's front.
             rig.SetLocalPositionAndRotation(Vector3.zero, Quaternion.LookRotation(Vector3.forward, Vector3.up));
 
             Transform shield = _combatant.ShieldRig;
-            Transform handLeft = forearmLeft != null ? forearmLeft.transform.Find("Hand") : null;
             if (shield != null && handLeft != null)
             {
                 _shieldHome = shield.parent;

@@ -32,6 +32,9 @@ namespace MedievalCombat.EditorTools
         private const string LongswordModelFolder = Root + "/Models/Weapons/Longsword";
         public const string FistsPath = WeaponsFolder + "/W_Fists.asset";
         public const string FistModelPrefabPath = ModelPrefabsFolder + "/WM_Fist.prefab";
+        public const string BowPath = WeaponsFolder + "/W_Bow.asset";
+        private const string BowModelFolder = Root + "/Models/Weapons/Bow";
+        private const float ArrowLength = 0.76f;
         public const string ShieldPath = WeaponsFolder + "/S_Shield.asset";
         public const string ShieldModelPrefabPath = ModelPrefabsFolder + "/SM_Shield.prefab";
         private const string ShieldModelFolder = Root + "/Models/Weapons/Shield";
@@ -189,6 +192,268 @@ namespace MedievalCombat.EditorTools
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// Builds the bow (the limbs' mesh, a drawn string and the nocked arrow) and the arrow it
+        /// looses. The definition is created once, then left to the Inspector; the models and name
+        /// are set on every run.
+        /// </summary>
+        public static WeaponDefinition BuildBow(Material wood, Material steel, Material leather)
+        {
+            M0ArenaBuilder.EnsureFolder(WeaponsFolder);
+            M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
+            M0ArenaBuilder.EnsureFolder(MaterialsFolder);
+            Mesh limbs = ImportMesh(BowModelFolder + "/Bow.obj", readable: true); // its limbs bend
+            Material material = BuildMaterial(BowModelFolder, "Bow", MaterialsFolder + "/M_Bow.mat");
+            Material cord = PlainMaterial(MaterialsFolder + "/M_BowString.mat", new Color(0.82f, 0.77f, 0.64f));
+            Material feather = PlainMaterial(MaterialsFolder + "/M_Fletching.mat", new Color(0.86f, 0.83f, 0.76f));
+            Mesh arrowMesh = ArrowMesh();
+            var arrowMaterials = new[] { wood, steel, feather };
+
+            WeaponDefinition bow = LoadOrCreate(BowPath, ConfigureBow);
+            Link(bow, BuildBowModel(limbs, material, cord, arrowMesh, arrowMaterials), Vector3.zero, null);
+            SetName(bow, "弓");
+            var so = new SerializedObject(bow);
+            so.FindProperty("isBow").boolValue = true;
+            so.FindProperty("quiverPrefab").objectReferenceValue = BuildQuiver(leather, arrowMesh, arrowMaterials);
+            so.FindProperty("arrowPrefab").objectReferenceValue = BuildArrow(arrowMesh, arrowMaterials);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return bow;
+        }
+
+        private static void ConfigureBow(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.TwoHanded;
+            so.FindProperty("swings").boolValue = false;
+            so.FindProperty("canThrust").boolValue = false;
+            so.FindProperty("bladeStart").floatValue = 0.1f;
+            so.FindProperty("bladeEnd").floatValue = 0.5f;
+            so.FindProperty("releaseTime").floatValue = 0.14f;
+            so.FindProperty("recoveryTime").floatValue = 1.05f; // taking and nocking the next arrow
+            so.FindProperty("shieldStaminaScale").floatValue = 0.8f;
+            SetGuard(so, new Vector3(-0.16f, -0.3f, 0.46f), new Vector3(0.5f, 0.85f, 0.15f));
+            SetBodyGuard(so, new Vector3(-0.16f, -0.56f, 0.34f), new Vector3(0.45f, 0.85f, 0.1f));
+        }
+
+        /// <summary>Bow space (see <see cref="Bow"/>): the grip at the origin, limbs along ±Z, the shot along +Y.</summary>
+        private static GameObject BuildBowModel(Mesh limbs, Material material, Material cord, Mesh arrowMesh, Material[] arrowMaterials)
+        {
+            var root = new GameObject("WM_Bow");
+            try
+            {
+                var body = new GameObject("Limbs");
+                body.transform.SetParent(root.transform, false);
+                MeshFilter filter = body.AddComponent<MeshFilter>();
+                filter.sharedMesh = limbs;
+                body.AddComponent<MeshRenderer>().sharedMaterial = material;
+
+                var stringObject = new GameObject("String");
+                stringObject.transform.SetParent(root.transform, false);
+                var line = stringObject.AddComponent<LineRenderer>();
+                line.useWorldSpace = false;
+                line.positionCount = 3;
+                line.SetPositions(new[] { new Vector3(0f, -0.151f, 0.874f), Bow.NockAt(Bow.BraceHeight), new Vector3(0f, -0.151f, -0.864f) });
+                line.widthMultiplier = 0.006f;
+                line.numCapVertices = 2;
+                line.sharedMaterial = cord;
+                line.shadowCastingMode = ShadowCastingMode.Off;
+
+                var arrow = new GameObject("NockedArrow");
+                arrow.transform.SetParent(root.transform, false);
+                arrow.transform.localPosition = Bow.NockAt(Bow.BraceHeight) + Vector3.up * ArrowLength;
+                arrow.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+                arrow.AddComponent<MeshFilter>().sharedMesh = arrowMesh;
+                arrow.AddComponent<MeshRenderer>().sharedMaterials = arrowMaterials;
+
+                var bow = root.AddComponent<Bow>();
+                var so = new SerializedObject(bow);
+                so.FindProperty("limbs").objectReferenceValue = filter;
+                so.FindProperty("bowString").objectReferenceValue = line;
+                so.FindProperty("arrow").objectReferenceValue = arrow.transform;
+                so.FindProperty("arrowLength").floatValue = ArrowLength;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                return PrefabUtility.SaveAsPrefabAsset(root, ModelPrefabsFolder + "/WM_Bow.prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>A leather tube of arrows: its mouth at the origin, hanging along +Z.</summary>
+        private static GameObject BuildQuiver(Material leather, Mesh arrowMesh, Material[] arrowMaterials)
+        {
+            var root = new GameObject("Quiver");
+            try
+            {
+                GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                tube.name = "Tube";
+                Object.DestroyImmediate(tube.GetComponent<Collider>());
+                tube.transform.SetParent(root.transform, false);
+                tube.transform.localPosition = Vector3.forward * 0.36f;
+                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                tube.transform.localScale = new Vector3(0.085f, 0.29f, 0.085f);
+                tube.GetComponent<MeshRenderer>().sharedMaterial = leather;
+                for (int i = 0; i < 7; i++)
+                {
+                    float angle = i * 60f * Mathf.Deg2Rad;
+                    float out01 = i == 6 ? 0f : 0.024f;
+                    var arrow = new GameObject("Arrow");
+                    arrow.transform.SetParent(root.transform, false);
+                    arrow.transform.localPosition = new Vector3(Mathf.Cos(angle) * out01, Mathf.Sin(angle) * out01, 0.62f - 0.015f * (i % 3));
+                    arrow.transform.localRotation = Quaternion.Euler(0f, 0f, i * 47f);
+                    arrow.transform.localScale = new Vector3(1f, 1f, 0.8f);
+                    arrow.AddComponent<MeshFilter>().sharedMesh = arrowMesh;
+                    arrow.AddComponent<MeshRenderer>().sharedMaterials = arrowMaterials;
+                }
+
+                return PrefabUtility.SaveAsPrefabAsset(root, ModelPrefabsFolder + "/Quiver.prefab");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        /// <summary>The arrow in flight, with a faint streak behind it so it can be seen coming.</summary>
+        private static Arrow BuildArrow(Mesh mesh, Material[] materials)
+        {
+            var root = new GameObject("Arrow");
+            try
+            {
+                root.AddComponent<MeshFilter>().sharedMesh = mesh;
+                root.AddComponent<MeshRenderer>().sharedMaterials = materials;
+                var tail = new GameObject("Streak");
+                tail.transform.SetParent(root.transform, false);
+                tail.transform.localPosition = Vector3.back * ArrowLength;
+                var trail = tail.AddComponent<TrailRenderer>();
+                trail.time = 0.12f;
+                trail.minVertexDistance = 0.1f;
+                trail.widthCurve = AnimationCurve.Linear(0f, 0.014f, 1f, 0.002f);
+                trail.startColor = new Color(1f, 0.98f, 0.92f, 0.45f);
+                trail.endColor = new Color(1f, 0.98f, 0.92f, 0f);
+                trail.shadowCastingMode = ShadowCastingMode.Off;
+                trail.sharedMaterial = StreakMaterial();
+                var arrow = root.AddComponent<Arrow>();
+                var so = new SerializedObject(arrow);
+                so.FindProperty("length").floatValue = ArrowLength;
+                so.FindProperty("trail").objectReferenceValue = trail;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                return PrefabUtility.SaveAsPrefabAsset(root, ModelPrefabsFolder + "/Arrow.prefab").GetComponent<Arrow>();
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static Material StreakMaterial()
+        {
+            string path = MaterialsFolder + "/M_ArrowStreak.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                // The package's own transparent particle material carries the blend settings.
+                material = new Material(AssetDatabase.LoadAssetAtPath<Material>(ImpactEffectsBuilder.UrpParticleMaterial));
+                material.SetTexture("_BaseMap", null);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            return material;
+        }
+
+        private static Material PlainMaterial(string path, Color color)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.1f);
+            material.SetFloat("_Cull", (float)CullMode.Off); // feathers and cord are seen from both sides
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>
+        /// The arrow: tip at the origin, pointing along +Z; a wooden shaft, a steel head and three
+        /// feathers (one submesh each).
+        /// </summary>
+        private static Mesh ArrowMesh()
+        {
+            const int sides = 8;
+            const float shaftRadius = 0.0045f;
+            const float headLength = 0.055f;
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var parts = new[] { new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>() };
+
+            // Each triangle has its own vertices: crisp facets.
+            void Triangle(int part, Vector3 a, Vector3 b, Vector3 c, Vector3 outward)
+            {
+                bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f;
+                parts[part].Add(vertices.Count);
+                parts[part].Add(vertices.Count + (flip ? 2 : 1));
+                parts[part].Add(vertices.Count + (flip ? 1 : 2));
+                vertices.Add(a);
+                vertices.Add(b);
+                vertices.Add(c);
+            }
+
+            void Tube(int part, float z0, float r0, float z1, float r1)
+            {
+                for (int i = 0; i < sides; i++)
+                {
+                    float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                    var d0 = new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f);
+                    var d1 = new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f);
+                    Vector3 back = Vector3.forward * z0, front = Vector3.forward * z1;
+                    Triangle(part, back + d0 * r0, front + d0 * r1, back + d1 * r0, d0 + d1);
+                    Triangle(part, back + d1 * r0, front + d0 * r1, front + d1 * r1, d0 + d1);
+                }
+            }
+
+            Tube(0, -ArrowLength, shaftRadius, -headLength, shaftRadius);
+            Tube(1, -headLength, 0.006f, -headLength * 0.75f, 0.0085f);
+            Tube(1, -headLength * 0.75f, 0.0085f, 0f, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = (90f + i * 120f) * Mathf.Deg2Rad;
+                var away = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                Vector3 side = Vector3.Cross(away, Vector3.forward);
+                Vector3 At(float fromNock, float height) => Vector3.forward * (fromNock - ArrowLength) + away * (shaftRadius + height);
+                Triangle(2, At(0.03f, 0f), At(0.02f, 0.018f), At(0.06f, 0.018f), side);
+                Triangle(2, At(0.03f, 0f), At(0.06f, 0.018f), At(0.15f, 0f), side);
+            }
+
+            string path = ModelPrefabsFolder + "/ArrowMesh.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            bool created = mesh == null;
+            if (created)
+            {
+                mesh = new Mesh { name = "ArrowMesh" };
+            }
+
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.subMeshCount = 3;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                mesh.SetTriangles(parts[i], i);
+            }
+
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            if (created)
+            {
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         private static void ConfigureHandAxe(SerializedObject so)
@@ -498,11 +763,12 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>The mesh of an OBJ imported without materials (the prefab gets its own).</summary>
-        private static Mesh ImportMesh(string objPath)
+        private static Mesh ImportMesh(string objPath, bool readable = false)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(objPath);
-            if (importer != null && importer.materialImportMode != ModelImporterMaterialImportMode.None)
+            if (importer != null && (importer.materialImportMode != ModelImporterMaterialImportMode.None || (readable && !importer.isReadable)))
             {
+                importer.isReadable |= readable;
                 importer.materialImportMode = ModelImporterMaterialImportMode.None;
                 importer.SaveAndReimport();
             }

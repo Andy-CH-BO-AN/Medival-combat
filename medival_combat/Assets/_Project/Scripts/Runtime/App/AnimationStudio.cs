@@ -45,7 +45,10 @@ namespace MedievalCombat.App
             Stagger,
             Knockdown,
             Death,
+            Shot,
         }
+
+        private const float HoldBow = 0.7f;
 
         /// <summary>One fighter in the grid.</summary>
         public sealed class Slot
@@ -335,6 +338,7 @@ namespace MedievalCombat.App
                 {
                     case MoveKind.Swing: fighter.TryStartAttack(_direction); break;
                     case MoveKind.Thrust: fighter.TryStartThrust(); break;
+                    case MoveKind.Shot: fighter.TryStartDraw(); break;
                     case MoveKind.Bash: fighter.TryStartBash(); break;
                     case MoveKind.Kick: fighter.TryStartKick(); break;
                     case MoveKind.Block: fighter.TryStartBlock(); break;
@@ -343,6 +347,20 @@ namespace MedievalCombat.App
                     case MoveKind.Knockdown: slot.Reactions?.React(HitReactionTier.Knockdown, BlowFromFront(slot, 0f, false)); break;
                     case MoveKind.Death: slot.Health?.ApplyHit(BlowFromFront(slot, float.PositiveInfinity, true)); break;
                 }
+            }
+
+            // A bow is drawn by any attack: hold it a moment, then loose.
+            for (float waited = 0f; waited < 6f && _slots.Exists(s => Shown(s) && s.Fighter.IsDrawing); waited += Time.deltaTime)
+            {
+                foreach (Slot slot in _slots)
+                {
+                    if (slot.Fighter.HeldAtFullDraw >= HoldBow)
+                    {
+                        slot.Fighter.ReleaseShot();
+                    }
+                }
+
+                yield return null;
             }
 
             switch (move)
@@ -503,7 +521,7 @@ namespace MedievalCombat.App
         {
             (MoveKind.Thrust, "刺擊"), (MoveKind.Bash, "盾擊"), (MoveKind.Kick, "踢"),
             (MoveKind.Block, "格擋"), (MoveKind.Flinch, "受擊"), (MoveKind.Stagger, "踉蹌"),
-            (MoveKind.Knockdown, "擊倒"), (MoveKind.Death, "死亡"),
+            (MoveKind.Knockdown, "擊倒"), (MoveKind.Death, "死亡"), (MoveKind.Shot, "射箭"),
         };
 
         // The compass: blade travel, in the fighter's own left and right.
@@ -717,6 +735,11 @@ namespace MedievalCombat.App
             {
                 case MoveKind.Swing:
                 case MoveKind.AllSwings:
+                    if (weapon.IsBow)
+                    {
+                        return "（弓只射箭）" + SoldierAnimation.BowDraw.Clip;
+                    }
+
                     if (weapon.IsBareHanded)
                     {
                         return "（空手只出拳）" + SoldierAnimation.Punch.Clip;
@@ -737,8 +760,12 @@ namespace MedievalCombat.App
                     if (!slot.Fighter.ShieldActive) return "（沒有盾）";
                     kind = AttackKind.Bash;
                     break;
+                case MoveKind.Shot:
+                    if (!weapon.IsBow) return "（只有弓能射）";
+                    kind = AttackKind.Shot;
+                    break;
                 case MoveKind.Kick: kind = AttackKind.Kick; break;
-                case MoveKind.Block: return "Melee_Blocking";
+                case MoveKind.Block: return weapon.IsBow ? "（弓不能擋）" : "Melee_Blocking";
                 default: return string.Empty;
             }
 

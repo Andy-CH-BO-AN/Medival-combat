@@ -93,9 +93,12 @@ namespace MedievalCombat.Combat
         /// </summary>
         public static readonly Move AxeChop2H = new Move("AxeChop2H", "Melee_2H_Axe_Attack", 2.83f, 1.00f, 1.14f, 0.30f);
 
+        /// <summary>Drawing a bow; its last pose, at full draw, is held until the arrow is loosed.</summary>
+        public static readonly Move BowDraw = new Move("BowDraw", "Ranged_Bow_Draw", 1.333f, 1.32f, 1.32f);
+
         public static readonly Move[] Moves =
         {
-            Chop1H, SliceDiagonal1H, SliceHorizontal1H, Stab1H, Chop2H, Slice2H, Stab2H, Punch, Bash, AxeChop2H,
+            Chop1H, SliceDiagonal1H, SliceHorizontal1H, Stab1H, Chop2H, Slice2H, Stab2H, Punch, Bash, AxeChop2H, BowDraw,
         };
 
         /// <summary>
@@ -169,6 +172,8 @@ namespace MedievalCombat.Combat
                     return new Pick(Kick);
                 case AttackKind.Bash:
                     return new Pick(Bash);
+                case AttackKind.Shot:
+                    return new Pick(BowDraw);
                 case AttackKind.Thrust:
                     return new Pick(bare ? Punch : twoHanded ? Stab2H : Stab1H);
             }

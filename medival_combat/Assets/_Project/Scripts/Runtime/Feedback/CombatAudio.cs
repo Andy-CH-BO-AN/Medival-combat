@@ -52,6 +52,8 @@ namespace MedievalCombat.Feedback
             public Health Health;
             public Action<SwingDirection> Swing;
             public Action Thrust;
+            public Action Draw;
+            public Action<Arrow> Shot;
             public Action Bash;
             public Action Kick;
             public Action<Health, HitInfo> Damaged;
@@ -177,7 +179,9 @@ namespace MedievalCombat.Feedback
         {
             SurfaceKind surface = zone != null ? zone.Surface : SurfaceKind.Flesh;
             bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.ShaftHit;
-            SoundId id = blunt ? SoundId.Thud : ImpactFor(surface);
+            SoundId id = blunt ? SoundId.Thud
+                : hit.Kind == AttackKind.Shot && surface != SurfaceKind.Flesh ? SoundId.ArrowHit
+                : ImpactFor(surface);
             Play(id, hit.Point);
             // Health has taken the blow before this event, so a kill reads as dead here.
             bool killed = zone != null && zone.Owner != null && zone.Owner.IsDead;
@@ -189,6 +193,12 @@ namespace MedievalCombat.Feedback
 
         private void OnContact(CombatContact contact)
         {
+            if (contact.ByArrow && contact.Surface != SurfaceKind.Stone && contact.Surface != SurfaceKind.Metal)
+            {
+                Play(SoundId.ArrowHit, contact.Point);
+                return;
+            }
+
             switch (contact.Type)
             {
                 case ContactType.Parried:
@@ -314,6 +324,10 @@ namespace MedievalCombat.Feedback
             fighter.Thrust = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.3f, 0.7f);
             fighter.Bash = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.2f, 0.5f);
             fighter.Kick = () => Play(SoundId.Whoosh, body.position + Vector3.up * 0.6f, 0.5f);
+            fighter.Draw = () => Play(SoundId.BowDraw, body.position + Vector3.up * 1.4f);
+            fighter.Shot = _ => Play(SoundId.BowRelease, body.position + Vector3.up * 1.4f);
+            combatant.DrawStarted += fighter.Draw;
+            combatant.ShotFired += fighter.Shot;
             combatant.SwingStarted += fighter.Swing;
             combatant.ThrustStarted += fighter.Thrust;
             combatant.BashStarted += fighter.Bash;
@@ -340,6 +354,8 @@ namespace MedievalCombat.Feedback
             // A destroyed fighter's events died with it; only live ones need unhooking.
             if (combatant != null)
             {
+                combatant.DrawStarted -= fighter.Draw;
+                combatant.ShotFired -= fighter.Shot;
                 combatant.SwingStarted -= fighter.Swing;
                 combatant.ThrustStarted -= fighter.Thrust;
                 combatant.BashStarted -= fighter.Bash;

@@ -55,6 +55,13 @@ namespace MedievalCombat.Feedback
 
             // Sparks fly back towards the attacker; dust and chips follow the blade.
             Vector3 back = -contact.Direction;
+            if (contact.ByArrow)
+            {
+                // No steel meets steel: chips or dust where it sticks.
+                PlayAll(library.For(contact.Surface), contact.Point, back);
+                return;
+            }
+
             switch (contact.Type)
             {
                 case ContactType.Environment:
