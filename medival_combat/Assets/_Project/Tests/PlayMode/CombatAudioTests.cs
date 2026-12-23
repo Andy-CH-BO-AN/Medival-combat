@@ -18,6 +18,9 @@ namespace MedievalCombat.Tests
         private CombatAudio _audio;
         private int _previousFrameRate;
 
+        /// <summary>The audio looks for new fighters once a second; this is long enough to be noticed.</summary>
+        private const float NoticeSeconds = 1.1f;
+
         [SetUp]
         public void SetUp()
         {
@@ -33,6 +36,7 @@ namespace MedievalCombat.Tests
             stone.transform.position = new Vector3(20f, -0.5f, 0f);
             stone.transform.localScale = new Vector3(20f, 1f, 20f);
             _spawned.Add(stone);
+            Physics.SyncTransforms(); // or the rays may find the ground where it was made, not where it was put
 
             var go = new GameObject("Audio");
             _spawned.Add(go);
@@ -61,7 +65,7 @@ namespace MedievalCombat.Tests
             Assert.That(_audio.Play(SoundId.HitStraw, Vector3.zero), Is.False, "no clip for straw");
 
             MeleeCombatant walker = Fighter("Walker", new Vector3(0f, 0f, -6f), 0f);
-            yield return null;
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
             for (int i = 0; i < 10; i++)
             {
                 walker.transform.position += new Vector3(0f, 0f, 0.3f);
@@ -96,8 +100,7 @@ namespace MedievalCombat.Tests
             // Short steps, so earlier steps have finished before the next ones need a voice.
             _audio.Library = Library(0.05f, SoundId.StepSand, SoundId.StepStone);
             MeleeCombatant walker = Fighter("Walker", new Vector3(0f, 0f, -6f), 0f);
-            yield return null;
-            yield return null;
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
             for (int i = 0; i < 10; i++)
             {
                 walker.transform.position += new Vector3(0f, 0f, 0.3f);
@@ -135,7 +138,7 @@ namespace MedievalCombat.Tests
             _audio.Library = Library(SoundId.Block, SoundId.Whoosh);
             MeleeCombatant a = Fighter("A", Vector3.zero, 0f);
             MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f);
-            yield return null; // the audio picks up both fighters
+            yield return new WaitForSecondsRealtime(NoticeSeconds); // the audio picks up both fighters
 
             Assert.That(b.TryStartBlock(), Is.True);
             yield return new WaitForSeconds(0.4f); // past the parry window
