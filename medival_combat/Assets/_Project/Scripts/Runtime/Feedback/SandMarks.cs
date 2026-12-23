@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -8,7 +9,8 @@ namespace MedievalCombat.Feedback
     /// Leaves marks on sand: blood where a fighter is cut, and footprints where fighters walk. The
     /// marks are flat cut-out quads lying just above the ground, recycled oldest first, so a long
     /// fight never holds more than <see cref="maxBlood"/> + <see cref="maxFootprints"/> of them.
-    /// Only ground tagged <see cref="SurfaceKind.Dirt"/> takes marks.
+    /// Only ground tagged <see cref="SurfaceKind.Dirt"/> takes marks. The player's blood switch
+    /// (<see cref="EffectSettings.Blood"/>) keeps the blood away, and clears what lies there.
     /// </summary>
     public sealed class SandMarks : MonoBehaviour
     {
@@ -62,7 +64,7 @@ namespace MedievalCombat.Feedback
             maxFootprints = Mathf.Max(0, footprintLimit);
         }
 
-        /// <summary>Whether cuts leave blood on the sand (off for a bloodless fight).</summary>
+        /// <summary>Whether cuts leave blood on this sand at all, whatever the player's switch says.</summary>
         public bool Blood
         {
             get => blood;
@@ -72,11 +74,31 @@ namespace MedievalCombat.Feedback
         private void OnEnable()
         {
             MeleeCombatant.AnyHitLanded += OnHitLanded;
+            EffectSettings.BloodChanged += OnBloodChanged;
         }
 
         private void OnDisable()
         {
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
+            EffectSettings.BloodChanged -= OnBloodChanged;
+        }
+
+        private void OnBloodChanged(bool on)
+        {
+            if (on)
+            {
+                return;
+            }
+
+            foreach (Transform mark in _blood)
+            {
+                if (mark != null)
+                {
+                    Destroy(mark.gameObject);
+                }
+            }
+
+            _blood.Clear();
         }
 
         private void OnDestroy()
@@ -167,7 +189,7 @@ namespace MedievalCombat.Feedback
         /// </summary>
         public void Bleed(HitInfo hit, HitZone zone)
         {
-            if (!blood || bloodMaterial == null || maxBlood == 0 || zone == null || zone.Surface != SurfaceKind.Flesh)
+            if (!blood || !EffectSettings.Blood || bloodMaterial == null || maxBlood == 0 || zone == null || zone.Surface != SurfaceKind.Flesh)
             {
                 return;
             }

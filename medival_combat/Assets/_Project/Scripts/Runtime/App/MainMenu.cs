@@ -12,7 +12,8 @@ namespace MedievalCombat.App
     /// animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
     /// page to pick the fighters on (you, and in a duel the opponent and the difficulty), who
     /// stand between the panels as picked. Enter goes on, Esc goes back. The sound switch is in
-    /// the top right corner. Drawn with IMGUI.
+    /// the top right corner, with the blood, motion blur and depth of field switches under it on
+    /// the first page. Drawn with IMGUI.
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
     {
@@ -193,18 +194,41 @@ namespace MedievalCombat.App
         private void OnGUI()
         {
             MenuStyle.Fit();
-            if (MenuStyle.Toggle(new Rect(MenuStyle.Width - 170f, 20f, 150f, 40f), SoundSettings.Label, SoundSettings.Enabled))
+            if (MenuStyle.Toggle(Corner(0), SoundSettings.Label, SoundSettings.Enabled))
             {
                 SoundSettings.Enabled = !SoundSettings.Enabled;
             }
 
             if (Current == Page.Modes)
             {
+                DrawEffectSwitches();
                 DrawModes();
             }
             else
             {
                 DrawPicking(Current == Page.Duel);
+            }
+        }
+
+        /// <summary>The place of a switch in the top right corner, counted downwards.</summary>
+        private static Rect Corner(int row) => new Rect(MenuStyle.Width - 170f, 20f + row * 50f, 150f, 40f);
+
+        /// <summary>Only on the first page: the opponent's panel takes their place on the others.</summary>
+        private static void DrawEffectSwitches()
+        {
+            if (MenuStyle.Toggle(Corner(1), EffectSettings.BloodLabel, EffectSettings.Blood))
+            {
+                EffectSettings.Blood = !EffectSettings.Blood;
+            }
+
+            if (MenuStyle.Toggle(Corner(2), EffectSettings.MotionBlurLabel, EffectSettings.MotionBlur))
+            {
+                EffectSettings.MotionBlur = !EffectSettings.MotionBlur;
+            }
+
+            if (MenuStyle.Toggle(Corner(3), EffectSettings.DepthOfFieldLabel, EffectSettings.DepthOfField))
+            {
+                EffectSettings.DepthOfField = !EffectSettings.DepthOfField;
             }
         }
 

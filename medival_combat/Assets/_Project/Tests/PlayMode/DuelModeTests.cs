@@ -7,6 +7,8 @@ using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -188,6 +190,79 @@ namespace MedievalCombat.Tests
             finally
             {
                 SoundSettings.Enabled = was;
+            }
+        }
+
+        [Test]
+        public void EffectSettings_AreRemembered_EachOnItsOwn()
+        {
+            bool blood = EffectSettings.Blood, blur = EffectSettings.MotionBlur, depth = EffectSettings.DepthOfField;
+            try
+            {
+                EffectSettings.Blood = true;
+                EffectSettings.MotionBlur = true;
+                EffectSettings.DepthOfField = true;
+
+                EffectSettings.MotionBlur = false;
+                Assert.That(EffectSettings.MotionBlur, Is.False);
+                Assert.That(EffectSettings.MotionBlurLabel, Does.EndWith("關"));
+                Assert.That(EffectSettings.DepthOfField, Is.True);
+                Assert.That(EffectSettings.DepthOfFieldLabel, Does.EndWith("開"));
+
+                EffectSettings.DepthOfField = false;
+                EffectSettings.Blood = false;
+                EffectSettings.MotionBlur = true;
+                Assert.That(EffectSettings.DepthOfField, Is.False);
+                Assert.That(EffectSettings.Blood, Is.False);
+                Assert.That(EffectSettings.BloodLabel, Does.EndWith("關"));
+                Assert.That(EffectSettings.MotionBlur, Is.True);
+            }
+            finally
+            {
+                EffectSettings.Blood = blood;
+                EffectSettings.MotionBlur = blur;
+                EffectSettings.DepthOfField = depth;
+            }
+        }
+
+        [Test]
+        public void EffectSettings_SwitchTheirOwnCopies_NotTheProfileAsset()
+        {
+            bool blurWas = EffectSettings.MotionBlur, depthWas = EffectSettings.DepthOfField;
+            try
+            {
+                // The asset: both set up (a build leaves out the shaders of effects no profile sets up) but inactive.
+                VolumeProfile asset = UniversalRenderPipeline.asset.volumeProfile;
+                Assert.That(asset.TryGet(out MotionBlur assetBlur), Is.True);
+                Assert.That(asset.TryGet(out DepthOfField assetDepth), Is.True);
+                Assert.That(assetBlur.IsActive() && assetDepth.IsActive(), Is.True, "strong enough to count as used");
+                Assert.That(assetBlur.active || assetDepth.active, Is.False, "stills and the scene view stay sharp");
+
+                EffectSettings.MotionBlur = true;
+                EffectSettings.DepthOfField = true;
+                var volume = GameObject.Find(EffectSettings.VolumeName).GetComponent<Volume>();
+                Assert.That(volume.isGlobal && volume.isActiveAndEnabled, Is.True);
+                Assert.That(volume.sharedProfile.TryGet(out MotionBlur blur), Is.True);
+                Assert.That(volume.sharedProfile.TryGet(out DepthOfField depth), Is.True);
+                Assert.That(blur.active && depth.active, Is.True);
+                Assert.That(blur.intensity.value, Is.EqualTo(assetBlur.intensity.value), "as strong as the asset says");
+                Assert.That(depth.mode.value, Is.EqualTo(DepthOfFieldMode.Gaussian), "blurs only what is far, never the hands");
+                Assert.That(depth.gaussianStart.value, Is.GreaterThan(25f), "farther than most arrows are shot");
+
+                EffectSettings.MotionBlur = false;
+                Assert.That((blur.active, depth.active), Is.EqualTo((false, true)));
+                EffectSettings.DepthOfField = false;
+                Assert.That((blur.active, depth.active), Is.EqualTo((false, false)));
+
+                blur.active = true; // as when the game starts
+                EffectSettings.Apply();
+                Assert.That(blur.active, Is.False, "still off on the next start");
+                Assert.That(assetBlur.active || assetDepth.active, Is.False, "the asset is untouched");
+            }
+            finally
+            {
+                EffectSettings.MotionBlur = blurWas;
+                EffectSettings.DepthOfField = depthWas;
             }
         }
 
