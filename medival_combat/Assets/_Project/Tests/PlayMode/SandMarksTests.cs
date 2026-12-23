@@ -17,6 +17,9 @@ namespace MedievalCombat.Tests
         private readonly List<Object> _spawned = new List<Object>();
         private SandMarks _marks;
 
+        /// <summary>The marks look for new fighters once a second; this is long enough to be noticed.</summary>
+        private const float NoticeSeconds = 1.1f;
+
         [SetUp]
         public void SetUp()
         {
@@ -30,6 +33,7 @@ namespace MedievalCombat.Tests
             stone.transform.position = new Vector3(20f, -0.5f, 0f);
             stone.transform.localScale = new Vector3(20f, 1f, 20f);
             _spawned.Add(stone);
+            Physics.SyncTransforms(); // or the rays may find the ground where it was made, not where it was put
 
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             var blood = new Material(lit);
@@ -87,7 +91,7 @@ namespace MedievalCombat.Tests
         public IEnumerator Walking_LeavesAlternatingFootprints_OnSandOnly()
         {
             MeleeCombatant walker = Fighter(new Vector3(0f, 0f, -6f));
-            yield return null;
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
 
             for (int i = 0; i < 15; i++)
             {
