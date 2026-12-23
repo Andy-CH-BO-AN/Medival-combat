@@ -8,8 +8,10 @@ namespace MedievalCombat.App
     {
         public const string MainMenu = "MainMenu";
         public const string Duel = "Duel_Colosseum";
+        public const string DuelTown = "Duel_MedievalTown";
         public const string Training = "M0_Arena";
         public const string Studio = "AnimationStudio";
+        public const string TownExplore = "MedievalTown";
 
         public static void Load(string scene)
         {

@@ -1,0 +1,509 @@
+using System.Collections.Generic;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using UnityEngine;
+
+namespace MedievalCombat.AI
+{
+    /// <summary>
+    /// Bare-handed mob retaliation AI for Medieval Town villagers.
+    /// Villagers stand peacefully at their spawn spots until any villager in the same town is
+    /// struck by a non-villager attacker, at which point all living villagers within aggro range
+    /// raise their fists, close in with staggered angular spacing, and fight back unarmed (hooks,
+    /// jabs, kicks and brief forearm blocks) without harming one another.
+    /// </summary>
+    [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor), typeof(Health))]
+    public sealed class TownVillagerBrain : MonoBehaviour
+    {
+        [Tooltip("Town villagers within this radius of the victim or attacker join the brawl (metres).")]
+        [SerializeField, Min(1f)] private float aggroRadius = 45f;
+        [SerializeField, Min(10f)] private float turnSpeed = 300f;
+        [Tooltip("Height above the target's feet to aim at.")]
+        [SerializeField] private float aimHeight = 1.25f;
+        [Tooltip("Preferred circling ring distance around the target (min, max metres).")]
+        [SerializeField] private Vector2 ringDistanceRange = new Vector2(1.25f, 1.55f);
+        [Tooltip("Spacing distance kept from neighboring provoked villagers (metres).")]
+        [SerializeField, Min(0.2f)] private float neighborSpacing = 0.95f;
+        [Tooltip("Seconds between unarmed attacks (min, max).")]
+        [SerializeField] private Vector2 attackInterval = new Vector2(0.55f, 1.15f);
+        [SerializeField, Range(0f, 1f)] private float defendChance = 0.4f;
+        [SerializeField, Range(0f, 1f)] private float kickAgainstBlockChance = 0.65f;
+        [SerializeField, Range(0f, 1f)] private float kickMixupChance = 0.18f;
+        [SerializeField, Range(0f, 0.5f)] private float blockLinger = 0.12f;
+        [SerializeField, Range(0.1f, 1f)] private float maxBlockHold = 0.45f;
+
+        private static readonly List<TownVillagerBrain> Active = new List<TownVillagerBrain>();
+
+        private static readonly SwingDirection[] HookDirections =
+        {
+            SwingDirection.Left,
+            SwingDirection.Right,
+            SwingDirection.DownLeft,
+            SwingDirection.DownRight,
+            SwingDirection.UpLeft,
+            SwingDirection.UpRight,
+        };
+
+        private MeleeCombatant _self;
+        private FirstPersonMotor _motor;
+        private Health _health;
+        private HitReactions _reactions;
+        private System.Random _rng;
+
+        private Transform _townScope;
+        private int _slotIndex;
+        private int _totalSlots = 1;
+        private float _ringRadius = 1.35f;
+        private float _orbitAngle;
+        private float _orbitDir = 1f;
+
+        private Health _targetHealth;
+        private MeleeCombatant _targetCombatant;
+
+        private bool _targetWasThreatening;
+        private bool _defenseDecided;
+        private bool _defending;
+        private bool _backstepping;
+        private float _blockStartedAt;
+        private float _lowerBlockAt = float.PositiveInfinity;
+
+        private float _nextAttackAt;
+        private float _nextOrbitFlipAt;
+        private SwingDirection _lastHook = SwingDirection.Left;
+
+        public bool IsProvoked { get; private set; }
+        public Transform Target { get; private set; }
+        public int AttacksStarted { get; private set; }
+        public int KicksStarted { get; private set; }
+        public int BlocksStarted { get; private set; }
+
+        /// <summary>Wires town scope, ring slot and deterministic RNG seed when spawned at runtime.</summary>
+        public void Configure(Transform townScope, int slotIndex, int totalSlots, int seed)
+        {
+            _townScope = townScope;
+            _slotIndex = Mathf.Max(0, slotIndex);
+            _totalSlots = Mathf.Max(1, totalSlots);
+            _rng = seed != 0 ? new System.Random(seed) : new System.Random();
+            _ringRadius = Mathf.Lerp(ringDistanceRange.x, ringDistanceRange.y, Roll());
+            _orbitAngle = (_slotIndex / (float)_totalSlots) * Mathf.PI * 2f;
+            _orbitDir = (slotIndex & 1) == 0 ? 1f : -1f;
+
+            if (!IsProvoked)
+            {
+                SetWeaponRigVisible(false);
+            }
+        }
+
+        /// <summary>Turns this villager hostile against <paramref name="attacker"/>.</summary>
+        public void Provoke(Transform attacker)
+        {
+            if (attacker == null || _health == null || _health.IsDead)
+            {
+                return;
+            }
+
+            bool newlyProvoked = !IsProvoked || Target != attacker;
+            IsProvoked = true;
+            Target = attacker;
+            _targetHealth = attacker.GetComponentInParent<Health>();
+            _targetCombatant = attacker.GetComponentInParent<MeleeCombatant>();
+            SetWeaponRigVisible(true);
+
+            if (newlyProvoked)
+            {
+                _nextAttackAt = Time.time + Mathf.Lerp(0.15f, 0.55f, Roll());
+                _nextOrbitFlipAt = Time.time + Mathf.Lerp(1.2f, 2.8f, Roll());
+            }
+        }
+
+        private void Awake()
+        {
+            _self = GetComponent<MeleeCombatant>();
+            _motor = GetComponent<FirstPersonMotor>();
+            _health = GetComponent<Health>();
+            _reactions = GetComponent<HitReactions>();
+            _rng = new System.Random();
+            _ringRadius = Mathf.Lerp(ringDistanceRange.x, ringDistanceRange.y, Roll());
+            _self.IgnoreTarget = IsFellowVillager;
+            SetWeaponRigVisible(false);
+        }
+
+        private void OnEnable()
+        {
+            Active.Add(this);
+            _self.IgnoreTarget = IsFellowVillager;
+            if (_health != null)
+            {
+                _health.Damaged += OnHealthDamaged;
+                _health.Died += OnHealthDied;
+            }
+        }
+
+        private void OnDisable()
+        {
+            Active.Remove(this);
+            if (_health != null)
+            {
+                _health.Damaged -= OnHealthDamaged;
+                _health.Died -= OnHealthDied;
+            }
+        }
+
+        private static bool IsFellowVillager(Health target) =>
+            target != null && target.GetComponent<TownVillagerBrain>() != null;
+
+        private void OnHealthDamaged(Health health, HitInfo hit) => AlertTown(hit.Attacker);
+
+        private void OnHealthDied(Health health, HitInfo hit) => AlertTown(hit.Attacker);
+
+        private void AlertTown(GameObject attackerObject)
+        {
+            if (attackerObject == null)
+            {
+                return;
+            }
+
+            // Ignore accidental hits from fellow villagers so the mob stays focused on the attacker.
+            if (attackerObject.GetComponentInParent<TownVillagerBrain>() != null)
+            {
+                return;
+            }
+
+            Health attackerHealth = attackerObject.GetComponentInParent<Health>();
+            if (attackerHealth != null && attackerHealth.IsDead)
+            {
+                return;
+            }
+
+            Transform attackerRoot = attackerHealth != null ? attackerHealth.transform : attackerObject.transform;
+            Vector3 victimPos = transform.position;
+            Vector3 attackerPos = attackerRoot.position;
+            float maxDistSq = aggroRadius * aggroRadius;
+
+            for (int i = 0; i < Active.Count; i++)
+            {
+                TownVillagerBrain villager = Active[i];
+                if (villager == null || villager._townScope != _townScope || villager._health.IsDead)
+                {
+                    continue;
+                }
+
+                Vector3 pos = villager.transform.position;
+                if ((pos - victimPos).sqrMagnitude <= maxDistSq || (pos - attackerPos).sqrMagnitude <= maxDistSq)
+                {
+                    villager.Provoke(attackerRoot);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (!IsProvoked)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return;
+            }
+
+            bool incapacitated = _health.IsDead
+                || (_reactions != null && (_reactions.IsDown || _reactions.IsStaggered));
+            bool targetGone = Target == null || (_targetHealth != null && _targetHealth.IsDead);
+            if (incapacitated || targetGone)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                LowerBlock();
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            Face(dt);
+            UpdateDefense();
+            Move(dt);
+            Attack();
+        }
+
+        // ------------------------------------------------------------------ sensing & facing
+
+        private Vector3 FlatToTarget()
+        {
+            Vector3 to = Target.position - transform.position;
+            to.y = 0f;
+            return to;
+        }
+
+        private void Face(float dt)
+        {
+            Vector3 aimPoint = Target.position + Vector3.up * aimHeight;
+            Vector3 to = aimPoint - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 1e-4f)
+            {
+                return;
+            }
+
+            float yaw = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            yaw = Mathf.Clamp(yaw, -turnSpeed * dt, turnSpeed * dt);
+
+            float pitchDelta = 0f;
+            if (_self.ViewAnchor != null)
+            {
+                Vector3 aim = aimPoint - _self.ViewAnchor.position;
+                float wanted = Mathf.Atan2(-aim.y, new Vector2(aim.x, aim.z).magnitude) * Mathf.Rad2Deg;
+                pitchDelta = Mathf.Clamp(_motor.Pitch - wanted, -turnSpeed * dt, turnSpeed * dt);
+            }
+
+            _motor.AddLook(new Vector2(yaw, pitchDelta));
+        }
+
+        // ------------------------------------------------------------------ defense
+
+        private void UpdateDefense()
+        {
+            if (_targetCombatant == null)
+            {
+                LowerBlock();
+                return;
+            }
+
+            MeleeCombatant.Phase phase = _targetCombatant.CurrentPhase;
+            bool attacking = phase == MeleeCombatant.Phase.Windup || phase == MeleeCombatant.Phase.Release;
+            float threatReach = Mathf.Max(_targetCombatant.ApproximateReach, _targetCombatant.ApproximateThrustReach) + 0.65f;
+            float distance = FlatToTarget().magnitude;
+            bool threatening = attacking && distance <= threatReach;
+
+            if (threatening && !_targetWasThreatening)
+            {
+                _defenseDecided = false;
+                _backstepping = false;
+            }
+
+            _targetWasThreatening = threatening;
+
+            if (threatening)
+            {
+                if (!_defenseDecided)
+                {
+                    _defenseDecided = true;
+                    if (_targetCombatant.CurrentAttack == AttackKind.Kick || _targetCombatant.CurrentAttack == AttackKind.Bash)
+                    {
+                        _backstepping = Roll() < defendChance;
+                    }
+                    else if (Roll() < defendChance && _self.TryStartBlock())
+                    {
+                        _defending = true;
+                        _blockStartedAt = Time.time;
+                        _lowerBlockAt = float.PositiveInfinity;
+                        BlocksStarted++;
+                    }
+                }
+
+                if (_defending && Time.time >= _blockStartedAt + maxBlockHold)
+                {
+                    LowerBlock();
+                }
+
+                return;
+            }
+
+            _backstepping = false;
+            if (_defending && float.IsPositiveInfinity(_lowerBlockAt))
+            {
+                _lowerBlockAt = Time.time + blockLinger;
+            }
+
+            if (_defending && (Time.time >= _lowerBlockAt || Time.time >= _blockStartedAt + maxBlockHold))
+            {
+                LowerBlock();
+            }
+        }
+
+        private void LowerBlock()
+        {
+            if (_defending || _self.IsBlocking)
+            {
+                _self.EndBlock();
+            }
+
+            _defending = false;
+            _lowerBlockAt = float.PositiveInfinity;
+        }
+
+        // ------------------------------------------------------------------ movement & swarm spacing
+
+        private void Move(float dt)
+        {
+            _motor.SpeedScale = _self.MoveScale;
+            Vector3 toTarget = FlatToTarget();
+            float distance = toTarget.magnitude;
+
+            if (_self.IsAttacking && _self.CurrentAttack == AttackKind.Kick)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return;
+            }
+
+            if (_backstepping)
+            {
+                _motor.SetMoveInput(new Vector2(0f, -0.85f), false);
+                return;
+            }
+
+            if (Time.time >= _nextOrbitFlipAt)
+            {
+                _orbitDir = Roll() < 0.5f ? -1f : 1f;
+                _nextOrbitFlipAt = Time.time + Mathf.Lerp(1.4f, 3.0f, Roll());
+            }
+
+            if (distance < 3.5f)
+            {
+                _orbitAngle += _orbitDir * 0.35f * dt;
+            }
+
+            // Step into punch range when ready to strike; otherwise hold a spaced circling ring.
+            bool closingForStrike = !_defending && distance <= 2.6f && Time.time >= _nextAttackAt - 0.35f;
+            float strikeDistance = Mathf.Max(0.85f, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) - 0.04f);
+            float desiredRadius = closingForStrike ? strikeDistance : _ringRadius;
+
+            Vector3 slotOffset = new Vector3(Mathf.Cos(_orbitAngle), 0f, Mathf.Sin(_orbitAngle)) * desiredRadius;
+            Vector3 desiredPoint = Target.position + slotOffset;
+            Vector3 toDesired = desiredPoint - transform.position;
+            toDesired.y = 0f;
+
+            Vector3 moveWorld = Vector3.zero;
+            if (toDesired.magnitude > 0.18f)
+            {
+                moveWorld = toDesired.normalized * Mathf.Clamp01(toDesired.magnitude / 0.65f);
+            }
+            else if (distance < 2.2f)
+            {
+                // Gentle tangent strafe so idle beats feel alive instead of frozen.
+                Vector3 tangent = Vector3.Cross(Vector3.up, toTarget.normalized) * _orbitDir;
+                moveWorld = tangent * 0.35f;
+            }
+
+            // Push away from nearby villagers so the mob spreads around the target instead of stacking.
+            Vector3 separation = ComputeNeighborSeparation();
+            moveWorld += separation * 1.15f;
+
+            Vector2 localMove = new Vector2(
+                Vector3.Dot(moveWorld, transform.right),
+                Vector3.Dot(moveWorld, transform.forward));
+            localMove = Vector2.ClampMagnitude(localMove, 1f);
+
+            bool sprint = distance > 3.5f && localMove.y > 0.35f && !_defending;
+            float scale = _self.IsBlocking ? 0.5f : 1f;
+            _motor.SetMoveInput(localMove * scale, sprint);
+        }
+
+        private Vector3 ComputeNeighborSeparation()
+        {
+            Vector3 push = Vector3.zero;
+            float radiusSq = neighborSpacing * neighborSpacing;
+            Vector3 mine = transform.position;
+
+            for (int i = 0; i < Active.Count; i++)
+            {
+                TownVillagerBrain other = Active[i];
+                if (other == null || other == this || !other.IsProvoked || other._health.IsDead)
+                {
+                    continue;
+                }
+
+                Vector3 away = mine - other.transform.position;
+                away.y = 0f;
+                float sqr = away.sqrMagnitude;
+                if (sqr > 1e-5f && sqr < radiusSq)
+                {
+                    float dist = Mathf.Sqrt(sqr);
+                    push += (away / dist) * (1f - dist / neighborSpacing);
+                }
+            }
+
+            return push;
+        }
+
+        // ------------------------------------------------------------------ offense
+
+        private void Attack()
+        {
+            if (!_self.CanAttack || Time.time < _nextAttackAt)
+            {
+                return;
+            }
+
+            Vector3 toTarget = FlatToTarget();
+            float distance = toTarget.magnitude;
+            if (distance > 1e-3f && Vector3.Angle(transform.forward, toTarget) > 55f)
+            {
+                return;
+            }
+
+            bool targetBlocking = _targetCombatant != null && _targetCombatant.IsBlocking;
+            float kickReach = _self.ApproximateKickReach - 0.08f;
+            float punchReach = Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.15f;
+
+            // Kick a blocking target (or mix in an occasional kick) when in close range.
+            if (distance <= kickReach && ((targetBlocking && Roll() < kickAgainstBlockChance) || (!_defending && Roll() < kickMixupChance)))
+            {
+                if (_self.TryStartKick())
+                {
+                    _defending = false;
+                    KicksStarted++;
+                    AttacksStarted++;
+                    _nextAttackAt = Time.time + Range(attackInterval);
+                    return;
+                }
+            }
+
+            if (_defending || distance > punchReach)
+            {
+                return;
+            }
+
+            bool jab = _self.CanThrust && Roll() < 0.5f;
+            bool started;
+            if (jab)
+            {
+                started = _self.TryStartThrust();
+            }
+            else
+            {
+                SwingDirection dir = PickHookDirection();
+                started = _self.TryStartAttack(dir);
+                if (started)
+                {
+                    _lastHook = dir;
+                }
+            }
+
+            if (started)
+            {
+                AttacksStarted++;
+                _nextAttackAt = Time.time + Range(attackInterval);
+            }
+        }
+
+        private SwingDirection PickHookDirection()
+        {
+            int idx = _rng.Next(HookDirections.Length);
+            SwingDirection dir = HookDirections[idx];
+            if (dir == _lastHook)
+            {
+                dir = HookDirections[(idx + 1) % HookDirections.Length];
+            }
+
+            return dir;
+        }
+
+        private void SetWeaponRigVisible(bool visible)
+        {
+            if (_self != null && _self.WeaponRig != null)
+            {
+                _self.WeaponRig.gameObject.SetActive(visible);
+            }
+        }
+
+        private float Roll() => (float)_rng.NextDouble();
+
+        private float Range(Vector2 range) => Mathf.Lerp(range.x, range.y, Roll());
+    }
+}

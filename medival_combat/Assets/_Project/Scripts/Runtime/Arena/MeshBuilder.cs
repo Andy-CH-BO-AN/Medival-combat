@@ -76,12 +76,12 @@ namespace MedievalCombat.Arena
             Vector3 h = size * 0.5f;
             Vector3 X = rotation * Vector3.right, Y = rotation * Vector3.up, Z = rotation * Vector3.forward;
             Vector3 P(float sx, float sy, float sz) => center + X * (sx * h.x) + Y * (sy * h.y) + Z * (sz * h.z);
-            Quad(P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), X);
+            Quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), X);
             Quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), -X);
             Quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), Y);
             Quad(P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), -Y);
             Quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), Z);
-            Quad(P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1), -Z);
+            Quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), -Z);
         }
 
         public void Box(Vector3 center, Vector3 size) => Box(center, size, Quaternion.identity);
@@ -161,6 +161,65 @@ namespace MedievalCombat.Arena
             {
                 float a0 = Mathf.PI * i / segments, a1 = Mathf.PI * (i + 1) / segments;
                 Triangle(c, c + (right * Mathf.Cos(a0) + up * Mathf.Sin(a0)) * r, c + (right * Mathf.Cos(a1) + up * Mathf.Sin(a1)) * r, normal);
+            }
+        }
+
+        /// <summary>A four-sided pyramid (spire or hipped roof cap) standing on <paramref name="baseCenter"/>.</summary>
+        public void Pyramid(Vector3 baseCenter, float width, float depth, float height, Quaternion rotation)
+        {
+            float hw = width * 0.5f, hd = depth * 0.5f;
+            Vector3 X = rotation * Vector3.right, Y = rotation * Vector3.up, Z = rotation * Vector3.forward;
+            Vector3 c0 = baseCenter - X * hw - Z * hd;
+            Vector3 c1 = baseCenter + X * hw - Z * hd;
+            Vector3 c2 = baseCenter + X * hw + Z * hd;
+            Vector3 c3 = baseCenter - X * hw + Z * hd;
+            Vector3 apex = baseCenter + Y * height;
+
+            void Side(Vector3 a, Vector3 b, Vector3 outward)
+            {
+                Vector3 n = Vector3.Cross(b - a, apex - a).normalized;
+                if (Vector3.Dot(n, outward) < 0f) n = -n;
+                Triangle(a, b, apex, n);
+            }
+
+            Side(c0, c1, -Z + Y * 0.2f);
+            Side(c1, c2, X + Y * 0.2f);
+            Side(c2, c3, Z + Y * 0.2f);
+            Side(c3, c0, -X + Y * 0.2f);
+            Quad(c0, c3, c2, c1, -Y);
+        }
+
+        /// <summary>
+        /// A smooth ellipsoid (tree crown, bush, animal body) with metre UVs around its equator and
+        /// up its meridian.
+        /// </summary>
+        public void Ellipsoid(Vector3 center, Vector3 radii, int rings = 5, int slices = 8)
+        {
+            float meanR = (radii.x + radii.z) * 0.5f;
+            float uCircum = 2f * Mathf.PI * meanR;
+            float vArc = Mathf.PI * (radii.y + meanR) * 0.5f;
+            for (int r = 0; r < rings; r++)
+            {
+                float phi0 = -Mathf.PI * 0.5f + Mathf.PI * r / rings;
+                float phi1 = -Mathf.PI * 0.5f + Mathf.PI * (r + 1) / rings;
+                float cp0 = Mathf.Cos(phi0), sp0 = Mathf.Sin(phi0);
+                float cp1 = Mathf.Cos(phi1), sp1 = Mathf.Sin(phi1);
+                float v0 = vArc * r / rings, v1 = vArc * (r + 1) / rings;
+                for (int s = 0; s < slices; s++)
+                {
+                    float t0 = Mathf.PI * 2f * s / slices;
+                    float t1 = Mathf.PI * 2f * (s + 1) / slices;
+                    float u0 = uCircum * s / slices, u1 = uCircum * (s + 1) / slices;
+                    Vector3 Dir(float cp, float sp, float t) => new Vector3(cp * Mathf.Cos(t), sp, cp * Mathf.Sin(t));
+                    Vector3 Pt(Vector3 d) => center + new Vector3(d.x * radii.x, d.y * radii.y, d.z * radii.z);
+                    Vector3 Nrm(Vector3 d) => new Vector3(d.x / Mathf.Max(0.01f, radii.x), d.y / Mathf.Max(0.01f, radii.y), d.z / Mathf.Max(0.01f, radii.z)).normalized;
+
+                    Vector3 d00 = Dir(cp0, sp0, t0), d10 = Dir(cp0, sp0, t1);
+                    Vector3 d11 = Dir(cp1, sp1, t1), d01 = Dir(cp1, sp1, t0);
+                    Vector3 mid = (d00 + d10 + d11 + d01).normalized;
+                    Quad(Pt(d00), Pt(d10), Pt(d11), Pt(d01), Nrm(d00), Nrm(d10), Nrm(d11), Nrm(d01),
+                        mid, new Vector2(u0, v0), new Vector2(u1, v1));
+                }
             }
         }
 

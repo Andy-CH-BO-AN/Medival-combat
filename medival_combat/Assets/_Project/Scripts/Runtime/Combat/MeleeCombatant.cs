@@ -229,6 +229,8 @@ namespace MedievalCombat.Combat
         public bool WeaponPoseSuspended { get; set; }
         /// <summary>The hands have let go (death): weapon and shield lie on the ground.</summary>
         public bool HandsOpen { get; set; }
+        /// <summary>Optional target filter: healths matching this predicate are ignored by attacks, shoves and clashes.</summary>
+        public Func<Health, bool> IgnoreTarget { get; set; }
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -1305,7 +1307,7 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner))
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner))
                 {
                     continue;
                 }
@@ -1656,7 +1658,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < Active.Count; i++)
             {
                 MeleeCombatant other = Active[i];
-                if (other == this || !other.IsReady || (other._health != null && _hitThisSwing.Contains(other._health)))
+                if (other == this || !other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || ShouldIgnore(other._health))))
                 {
                     continue;
                 }
@@ -1721,7 +1723,7 @@ namespace MedievalCombat.Combat
                 {
                     MeleeCombatant bearer = face.Owner;
                     if (bearer != null && bearer != this && bearer._health != null && !_hitThisSwing.Contains(bearer._health)
-                        && bearer.ShieldActive)
+                        && !ShouldIgnore(bearer._health) && bearer.ShieldActive)
                     {
                         _shieldContacts[bearer._health] = (bearer, other.ClosestPoint(Vector3.Lerp(baseWorld, tipWorld, 0.5f)));
                     }
@@ -1747,7 +1749,7 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner))
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner))
                 {
                     continue;
                 }
@@ -1805,6 +1807,8 @@ namespace MedievalCombat.Combat
         {
             return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null;
         }
+
+        private bool ShouldIgnore(Health target) => target != null && IgnoreTarget != null && IgnoreTarget(target);
 
         private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld,
             SurfaceKind surface = SurfaceKind.Metal)

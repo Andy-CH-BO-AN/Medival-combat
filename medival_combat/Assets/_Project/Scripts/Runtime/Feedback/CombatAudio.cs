@@ -197,6 +197,12 @@ namespace MedievalCombat.Feedback
             Play(id, hit.Point);
             // Health has taken the blow before this event, so a kill reads as dead here.
             bool killed = zone != null && zone.Owner != null && zone.Owner.IsDead;
+            // Non-combatant fleshy bodies (such as town villagers) are not in _fighters, so voice their pain/death here.
+            if (surface == SurfaceKind.Flesh && zone != null && zone.Owner != null && zone.Owner.GetComponent<MeleeCombatant>() == null)
+            {
+                Play(killed ? SoundId.Death : SoundId.Pain, zone.Owner.transform.position + Vector3.up * 1.4f);
+            }
+
             if (surface == SurfaceKind.Flesh && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
             {
                 Play(SoundId.CrowdCheer, transform.position, 0.8f);

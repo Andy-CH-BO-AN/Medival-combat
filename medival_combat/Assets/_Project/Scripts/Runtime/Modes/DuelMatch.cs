@@ -5,6 +5,7 @@ using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.Modes
 {
@@ -299,7 +300,7 @@ namespace MedievalCombat.Modes
 
             if (GUI.Button(new Rect(x, y + 140f, width, 56f), "再戰", MenuStyle.Button))
             {
-                GameScenes.Load(GameScenes.Duel);
+                GameScenes.Load(SceneManager.GetActiveScene().name);
             }
 
             if (GUI.Button(new Rect(x, y + 206f, width, 56f), "回主選單", MenuStyle.Button))

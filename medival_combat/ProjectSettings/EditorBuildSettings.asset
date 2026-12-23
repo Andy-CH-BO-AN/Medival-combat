@@ -12,10 +12,16 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Duel_Colosseum.unity
     guid: d1bf73614d899410f914c10af5dea7ac
   - enabled: 1
+    path: Assets/_Project/Scenes/Duel_MedievalTown.unity
+    guid: 75bc5a22d83a044f4bdc4036855bd7c7
+  - enabled: 1
     path: Assets/_Project/Scenes/M0_Arena.unity
     guid: e9fbc335ec2c94a2e86b75970e43820e
   - enabled: 1
     path: Assets/_Project/Scenes/AnimationStudio.unity
     guid: 07b9ed808f48a4f29b4247021fb91985
+  - enabled: 1
+    path: Assets/_Project/Scenes/MedievalTown.unity
+    guid: 6b5c30ffa1ab745ef8bcf7725a116783
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

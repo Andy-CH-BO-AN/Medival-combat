@@ -25,6 +25,7 @@ namespace MedievalCombat.Tests
 
         private string _loaded;
         private DuelDifficulty _savedDifficulty;
+        private DuelArena _savedArena;
         private int _savedPlayerWeapon;
         private int _savedOpponentWeapon;
         private int _savedPlayerShield;
@@ -37,6 +38,7 @@ namespace MedievalCombat.Tests
         public void SetUp()
         {
             _savedDifficulty = DuelSettings.Difficulty;
+            _savedArena = DuelSettings.Arena;
             _savedPlayerWeapon = DuelSettings.PlayerWeapon;
             _savedOpponentWeapon = DuelSettings.OpponentWeapon;
             _savedPlayerShield = DuelSettings.PlayerShield;
@@ -57,6 +59,7 @@ namespace MedievalCombat.Tests
         {
             GamePause.Reset();
             DuelSettings.Difficulty = _savedDifficulty;
+            DuelSettings.Arena = _savedArena;
             DuelSettings.PlayerWeapon = _savedPlayerWeapon;
             DuelSettings.OpponentWeapon = _savedOpponentWeapon;
             DuelSettings.PlayerShield = _savedPlayerShield;
@@ -83,9 +86,11 @@ namespace MedievalCombat.Tests
         {
 #if UNITY_EDITOR
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(4));
+            Assert.That(scenes.Length, Is.EqualTo(6));
             Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
+            Assert.That(scenes[2].path, Is.EqualTo("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
+            Assert.That(scenes[5].path, Is.EqualTo("Assets/_Project/Scenes/MedievalTown.unity"));
 #endif
             yield return Load(MenuPath);
             yield return new WaitForSeconds(1f);
@@ -135,6 +140,11 @@ namespace MedievalCombat.Tests
             Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4), "the same pick for the training ground");
             Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1), "alone");
 
+            menu.Open(MainMenu.Page.Town);
+            yield return null;
+            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4), "the same pick for medieval town free roam");
+            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1), "alone");
+
             menu.Open(MainMenu.Page.Modes);
             yield return null;
             Assert.That(menu.Mine, Is.Null);
@@ -170,6 +180,16 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.Difficulty, Is.EqualTo(DuelDifficulty.Hard));
             Assert.That(DuelSettings.Profile(DuelDifficulty.Hard).reactionTime, Is.EqualTo(DuelistProfile.Hard.reactionTime));
             Assert.That(DuelSettings.Profile(DuelDifficulty.Easy).defendChance, Is.LessThan(DuelSettings.Profile(DuelDifficulty.Normal).defendChance));
+        }
+
+        [Test]
+        public void DuelSettings_RemembersTheArena()
+        {
+            DuelSettings.Arena = DuelArena.MedievalTown;
+            Assert.That(DuelSettings.Arena, Is.EqualTo(DuelArena.MedievalTown));
+            Assert.That(DuelSettings.ArenaScene(DuelArena.MedievalTown), Is.EqualTo(GameScenes.DuelTown));
+            DuelSettings.Arena = DuelArena.Colosseum;
+            Assert.That(DuelSettings.ArenaScene(DuelArena.Colosseum), Is.EqualTo(GameScenes.Duel));
         }
 
         [Test]

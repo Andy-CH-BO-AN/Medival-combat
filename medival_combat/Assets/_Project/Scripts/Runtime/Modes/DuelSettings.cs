@@ -1,4 +1,5 @@
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -10,10 +11,17 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
+    public enum DuelArena
+    {
+        Colosseum = 0,
+        MedievalTown = 1,
+    }
+
     /// <summary>The opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
+        private const string ArenaKey = "settings.duel.arena";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
         private const string PlayerShieldKey = "settings.duel.playerShield";
@@ -76,6 +84,28 @@ namespace MedievalCombat.Modes
             PlayerPrefs.SetInt(key, Mathf.Max(0, value));
             PlayerPrefs.Save();
         }
+
+        public static DuelArena Arena
+        {
+            get => (DuelArena)Mathf.Clamp(PlayerPrefs.GetInt(ArenaKey, (int)DuelArena.Colosseum), 0, 1);
+            set
+            {
+                PlayerPrefs.SetInt(ArenaKey, (int)value);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static string Label(DuelArena arena) => arena switch
+        {
+            DuelArena.MedievalTown => "中古城鎮",
+            _ => "羅馬競技場",
+        };
+
+        public static string ArenaScene(DuelArena arena) => arena switch
+        {
+            DuelArena.MedievalTown => GameScenes.DuelTown,
+            _ => GameScenes.Duel,
+        };
 
         public static DuelDifficulty Difficulty
         {
