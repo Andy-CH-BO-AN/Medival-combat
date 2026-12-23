@@ -260,6 +260,49 @@ namespace MedievalCombat.Tests
             Assert.That(most, Is.GreaterThan(20f), "the forearm turns with the hand");
         }
 
+        /// <summary>
+        /// His shoulders hang where his body has them: taken all the way to their place under his
+        /// eyes, the one holding a weapon came up beside his ear, most of all in the saddle.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Player_HoldingAWeapon_DoesNotShrug([Values(false, true)] bool mounted)
+        {
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            fighter.SwayScale = 0f;
+            yield return Frames(3);
+            Mount mount = mounted ? Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1) : null;
+            Animator rest = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset").Prefabs[body.LookIndex].GetComponentInChildren<Animator>();
+
+            // How far a shoulder joint is from where the soldier's own chest has it at rest.
+            Vector3 Moved(HumanBodyBones upper)
+            {
+                Transform chest = body.Bone(HumanBodyBones.UpperChest) ?? body.Bone(HumanBodyBones.Chest);
+                Transform restChest = rest.GetBoneTransform(HumanBodyBones.UpperChest) ?? rest.GetBoneTransform(HumanBodyBones.Chest);
+                Vector3 now = chest.InverseTransformPoint(body.Bone(upper).position);
+                Vector3 then = restChest.InverseTransformPoint(rest.GetBoneTransform(upper).position);
+                return restChest.rotation * Vector3.Scale(now - then, restChest.lossyScale);
+            }
+
+            foreach (string weapon in new[] { "W_ArmingSword", "W_HandAxe", "W_Longsword", "W_GreatAxe", "W_Spear_OneHand", "W_Bow" })
+            {
+                fighter.Equip(Load<WeaponDefinition>($"Assets/_Project/Data/Weapons/{weapon}.asset"));
+                yield return Frames(60);
+                Vector3 right = Moved(HumanBodyBones.RightUpperArm), left = Moved(HumanBodyBones.LeftUpperArm);
+                Assert.That(right.y, Is.LessThan(0.035f), $"{weapon}: right shoulder lifted");
+                Assert.That(left.y, Is.LessThan(0.035f), $"{weapon}: left shoulder lifted");
+                if (weapon == "W_ArmingSword" || weapon == "W_HandAxe")
+                {
+                    Assert.That(right.x, Is.LessThan(0.05f), $"{weapon}: right shoulder pushed out");
+                }
+            }
+
+            if (mount != null)
+            {
+                Object.Destroy(mount.gameObject);
+            }
+        }
+
         private static SoldierBody Player()
         {
             var go = Object.Instantiate(Load<GameObject>("Assets/_Project/Prefabs/Player.prefab"));

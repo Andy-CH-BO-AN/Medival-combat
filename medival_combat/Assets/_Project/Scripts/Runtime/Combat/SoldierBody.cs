@@ -1155,12 +1155,12 @@ namespace MedievalCombat.Combat
 
             if (right)
             {
-                _right.SlideShoulder(view.TransformPoint(_rightShoulderInView), rightWrist, maxShoulderSlide);
+                _right.SlideShoulder(view.TransformPoint(_rightShoulderInView), rightWrist, maxShoulderSlide, transform);
             }
 
             if (left)
             {
-                _left.SlideShoulder(view.TransformPoint(_leftShoulderInView), leftWrist, maxShoulderSlide);
+                _left.SlideShoulder(view.TransformPoint(_leftShoulderInView), leftWrist, maxShoulderSlide, transform);
             }
         }
 
@@ -1228,6 +1228,7 @@ namespace MedievalCombat.Combat
             private bool _holdKnown;             // the arm has a hold on this weapon to move on from
 
             private Transform _clavicle, _upper, _lower, _hand;
+            private Vector3 _shoulderAtRest;     // local position of the bone that SlideShoulder moves
             private float _upperLength, _lowerLength;
             private Vector3 _gripLocal;          // grip point in hand space
             private Quaternion _gripFrameLocal;  // grip frame in hand space
@@ -1409,11 +1410,37 @@ namespace MedievalCombat.Combat
             }
 
             /// <summary>
-            /// Puts the shoulder joint at <paramref name="place"/>, or, with <paramref name="wrist"/>
-            /// out of the arm's reach from there, up to <paramref name="slide"/> nearer to it.
+            /// How far (m) the place under the eyes may lift a shoulder above, and push it out
+            /// from, where the body has it. That place was measured standing at ease: in the
+            /// saddle the chest sits lower under the eyes, and a shoulder taken all the way there
+            /// is a shrug to anyone who sees the body from outside.
             /// </summary>
-            public void SlideShoulder(Vector3 place, Vector3 wrist, float slide)
+            private const float MaxShoulderRise = 0.01f, MaxShoulderSpread = 0.03f;
+            /// <summary>
+            /// A hand this near its shoulder (share of the arm's length) folds the arm, and the
+            /// shoulder may stay as wide as under the eyes: brought in, the elbow would have to
+            /// come up beside the chest. From <see cref="ReachingArm"/> on it is brought in fully.
+            /// </summary>
+            private const float FoldedArm = 0.75f, ReachingArm = 0.87f;
+
+            /// <summary>
+            /// Puts the shoulder joint at <paramref name="place"/>, though hardly higher than the
+            /// posed <paramref name="body"/> has it, and for an arm that reaches out hardly wider;
+            /// with <paramref name="wrist"/> out of the arm's reach from there, up to
+            /// <paramref name="slide"/> nearer to it.
+            /// </summary>
+            public void SlideShoulder(Vector3 place, Vector3 wrist, float slide, Transform body)
             {
+                // The collar bone brings its armour along.
+                Transform moved = _clavicle != null ? _clavicle : _upper;
+                moved.localPosition = _shoulderAtRest; // where the body has it this frame
+                Vector3 shift = place - _upper.position;
+                Vector3 outward = _isRight ? body.right : -body.right;
+                float wide = Vector3.Dot(shift, outward);
+                float reaching = Mathf.InverseLerp(FoldedArm, ReachingArm, Vector3.Distance(place, wrist) / Length);
+                place -= body.up * Mathf.Max(0f, Vector3.Dot(shift, body.up) - MaxShoulderRise);
+                place -= outward * (Mathf.Max(0f, wide - MaxShoulderSpread) * reaching);
+
                 Vector3 to = wrist - place;
                 float shortfall = to.magnitude - Length * StraightestArm;
                 if (shortfall > 0f)
@@ -1421,8 +1448,6 @@ namespace MedievalCombat.Combat
                     place += to.normalized * Mathf.Min(shortfall, slide);
                 }
 
-                // The collar bone brings its armour along.
-                Transform moved = _clavicle != null ? _clavicle : _upper;
                 moved.position += place - _upper.position;
             }
 
@@ -1441,6 +1466,7 @@ namespace MedievalCombat.Combat
                     _lower = animator.GetBoneTransform(lower),
                     _hand = animator.GetBoneTransform(hand),
                 };
+                arm._shoulderAtRest = (arm._clavicle != null ? arm._clavicle : arm._upper).localPosition;
                 arm._upperLength = Vector3.Distance(arm._upper.position, arm._lower.position);
                 arm._lowerLength = Vector3.Distance(arm._lower.position, arm._hand.position);
 
