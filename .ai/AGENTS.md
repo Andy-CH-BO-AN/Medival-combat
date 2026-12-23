@@ -21,4 +21,6 @@
 - Unity 專案在 `medival_combat/`；Git LFS 管理模型、貼圖、音效。
 - 分支、commit、PR 規則：見 skill `git-change-conventions`（不直接推 `main`，一律走 PR、簽章 commit）。
 - 建 Mac 版：見 skill `build-macos-app`（`scripts/build-macos.sh --smoke`）。
+- 匯入 GLB 模型、角色或動畫：見 skill `import-glb-assets`（授權檢查、轉檔腳本、Unity 設定）。
+- 手、握持、手腕或手臂看起來不對，或改完角色和動畫要檢查：見 skill `fix-hand-animation`（近拍截圖、量測、靜音跑測試）。
 - 提交 Unity 資產時要一併提交 `.meta`，不要提交 `Library/`、`Temp/`、`Builds/`。
