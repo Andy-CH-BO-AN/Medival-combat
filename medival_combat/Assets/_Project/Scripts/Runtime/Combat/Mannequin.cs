@@ -88,11 +88,20 @@ namespace MedievalCombat.Combat
         /// <summary>Current lean of the chest away from the stand pose, in degrees.</summary>
         public float CurrentLeanDegrees => _leanDegrees * LeanEnvelope(Time.time - _leanStart);
 
+        /// <summary>The axis the current lean turns about (world), see <see cref="Lean"/>.</summary>
+        public Vector3 LeanAxis => transform.TransformDirection(_leanAxis);
+
+        /// <summary>How fast the body is walking (root's local space, smoothed), metres per second.</summary>
+        public Vector3 GaitVelocity => _gaitVelocity;
+
         public Rigidbody[] Bones => _bones;
 
         public event Action<Mannequin> StoodUp;
 
         // ------------------------------------------------------------------ setup
+
+        /// <summary>The foot (sole) below the knee along the shin, metres.</summary>
+        private const float FootBelowKnee = 0.42f;
 
         private void Awake()
         {
@@ -137,6 +146,18 @@ namespace MedievalCombat.Combat
             {
                 Transform t = _bones[i].transform;
                 _stand[i] = new Pose(t.localPosition, t.localRotation);
+            }
+
+            if (_combatant == null)
+            {
+                _combatant = GetComponent<MeleeCombatant>();
+            }
+
+            if (_combatant != null && _combatant.KickFoot == null)
+            {
+                // The kick strikes where this right foot (the shin's end) really goes.
+                Transform shin = shinRight.transform;
+                _combatant.KickFoot = () => shin.TransformPoint(0f, -FootBelowKnee, 0f);
             }
 
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
@@ -256,6 +277,12 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>Back to the stand pose at once (respawn, revive).</summary>
+        /// <summary>
+        /// Walks in place at this velocity (body space, m/s) instead of the root's own movement,
+        /// like a treadmill: for viewing the gait without the body travelling. Null: off.
+        /// </summary>
+        public Vector3? TreadmillVelocity { get; set; }
+
         public void SnapToStand()
         {
             SetKinematic(true);
@@ -379,6 +406,11 @@ namespace MedievalCombat.Combat
             if (velocity.sqrMagnitude > 100f)
             {
                 velocity = Vector3.zero; // a teleport, not a step
+            }
+
+            if (TreadmillVelocity.HasValue)
+            {
+                velocity = transform.TransformDirection(TreadmillVelocity.Value);
             }
 
             _gaitVelocity = Vector3.Lerp(_gaitVelocity, transform.InverseTransformDirection(velocity), 1f - Mathf.Exp(-12f * dt));

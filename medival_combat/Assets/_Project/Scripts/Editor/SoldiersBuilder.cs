@@ -9,7 +9,8 @@ namespace MedievalCombat.EditorTools
     /// <summary>
     /// Imports the four soldier models (SagaBurst ordinary infantry, see the folder's
     /// ATTRIBUTION.md) as Humanoid with an explicit bone map, gives each a URP Lit material and
-    /// saves one prefab per soldier, facing +Z with the feet on the origin. The NPC bodies
+    /// saves one prefab per soldier, facing +Z with the feet on the origin, animated by the
+    /// KayKit controller (<see cref="SoldierAnimationBuilder"/>). The NPC bodies
     /// (<see cref="MedievalCombat.Combat.SoldierBody"/>) pick one of these prefabs.
     /// </summary>
     public static class SoldiersBuilder
@@ -82,10 +83,27 @@ namespace MedievalCombat.EditorTools
         {
             M0ArenaBuilder.EnsureFolder(PrefabsFolder);
             M0ArenaBuilder.EnsureFolder(MaterialsFolder);
-            return Names.Select(BuildOne).ToArray();
+            RuntimeAnimatorController controller = SoldierAnimationBuilder.Build();
+            return Names.Select(n => BuildOne(n, controller)).ToArray();
         }
 
-        private static GameObject BuildOne(string name)
+        /// <summary>The soldier prefabs already built, in <see cref="Names"/> order.</summary>
+        public static GameObject[] LoadPrefabs()
+        {
+            return Names.Select(n =>
+            {
+                string path = $"{PrefabsFolder}/Soldier_{n}.prefab";
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null)
+                {
+                    throw new System.InvalidOperationException($"Missing {path}: run M0ArenaBuilder first");
+                }
+
+                return prefab;
+            }).ToArray();
+        }
+
+        private static GameObject BuildOne(string name, RuntimeAnimatorController controller)
         {
             string folder = $"{ModelsFolder}/{name}";
             string modelPath = $"{folder}/{name}.fbx";
@@ -116,6 +134,7 @@ namespace MedievalCombat.EditorTools
                 animator.avatar = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<Avatar>().FirstOrDefault();
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.runtimeAnimatorController = controller;
                 Face(instance.transform, animator);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabsFolder}/Soldier_{name}.prefab");
             }

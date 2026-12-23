@@ -89,12 +89,32 @@ PrefabInstance:
       value: Model
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: f00c6c962586241f491262f73dfd7421, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
       propertyPath: m_CullingMode
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9200981307025889848, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.43575287
+      objectReference: {fileID: 0}
+    - target: {fileID: 9200981307025889848, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.46244934
+      objectReference: {fileID: 0}
+    - target: {fileID: 9200981307025889848, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.45277214
+      objectReference: {fileID: 0}
+    - target: {fileID: 9200981307025889848, guid: 60ea4f401dcd0494299a1a7e373dd39f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.6255058
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
