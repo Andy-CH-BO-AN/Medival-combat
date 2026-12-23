@@ -31,6 +31,8 @@ namespace MedievalCombat.AI
         private const float ShootBehind = 120f;
         /// <summary>How far beside a rider, and beside a man on foot, he passes (m).</summary>
         private const float PassRider = 1.55f, PassFootman = 0.95f;
+        /// <summary>With a lance he rides nearly at a man on foot: who steps aside is still within the point's reach (m).</summary>
+        private const float LanceFootman = 0.3f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
         private const float Swerve = 0.7f;
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
@@ -179,7 +181,7 @@ namespace MedievalCombat.AI
             theirs.y = 0f;
             Vector3 meet = to + theirs * lead;
             Vector3 way = meet.normalized;
-            float beside = Theirs != null ? PassRider : _rideDown ? 0f : PassFootman;
+            float beside = Theirs != null ? PassRider : _rideDown ? 0f : _self.Weapon.Couchable ? LanceFootman : PassFootman;
             meet -= Vector3.Cross(Vector3.up, way) * (_side * beside);
             float off = Mathf.Abs(Vector3.SignedAngle(mount.forward, meet, Vector3.up));
             // Turning round he slows down, to turn short; then flat out.
