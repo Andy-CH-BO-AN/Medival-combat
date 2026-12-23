@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/AnimationStudio.unity
     guid: 07b9ed808f48a4f29b4247021fb91985
+  - enabled: 1
+    path: Assets/_Project/Scenes/Training_Grassland.unity
+    guid: 0706f020efb294da697b3a80dab31f79
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

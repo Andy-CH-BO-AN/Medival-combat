@@ -21,7 +21,7 @@ namespace MedievalCombat.Combat
     /// weapon's support grip or the shield's handle) and the fingers close round it.
     /// </summary>
     [DefaultExecutionOrder(120)] // after the Mannequin (110) has posed its bones this frame
-    public sealed class SoldierBody : MonoBehaviour
+    public sealed partial class SoldierBody : MonoBehaviour
     {
         [Tooltip("Humanoid soldier prefabs; one is picked when the body spawns.")]
         [SerializeField] private GameObject[] looks;
@@ -351,6 +351,7 @@ namespace MedievalCombat.Combat
             _left = Arm.Create(_animator, false);
             _right.Twist = _rightTwist;
             _left.Twist = _leftTwist;
+            MeasureFeet();
             MeasureReach();
             Transform view = _combatant != null ? _combatant.ViewAnchor : null;
             if (view != null)
@@ -506,7 +507,8 @@ namespace MedievalCombat.Combat
             float upperWeight = _upperWeight;
             float wholeWeight = 0f;
             Vector3 speed = new Vector3(v.x, 0f, v.z);
-            _standing = Mathf.MoveTowards(_standing, 1f - Mathf.Clamp01(speed.magnitude / 1.2f), dt / 0.2f);
+            bool seated = _combatant != null && _combatant.Ride != null; // the legs are the saddle's
+            _standing = Mathf.MoveTowards(_standing, seated ? 0f : 1f - Mathf.Clamp01(speed.magnitude / 1.2f), dt / 0.2f);
             if (whole > 0f)
             {
                 // The body goes in and out of the clip with the weapon. Standing, the legs lunge
@@ -578,7 +580,11 @@ namespace MedievalCombat.Combat
             {
                 // The hit zones stay where the player stands; only what the eyes see steps back.
                 LeadMannequin();
-                StepBackFromTheEyes();
+                if (_combatant == null || _combatant.Ride == null)
+                {
+                    StepBackFromTheEyes();
+                }
+
                 PlaceHands();
                 LeadMannequinArms();
                 return;

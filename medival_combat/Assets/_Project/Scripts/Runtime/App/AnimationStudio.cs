@@ -1,5 +1,6 @@
 using System.Collections;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -18,6 +19,7 @@ namespace MedievalCombat.App
         [SerializeField] private GameObject fighterPrefab;
         [SerializeField] private SoldierRoster soldiers;
         [SerializeField] private WeaponCatalog weapons;
+        [SerializeField] private MountRoster mounts;
         [SerializeField] private StudioCamera studioCamera;
 
         public enum MoveKind
@@ -42,7 +44,9 @@ namespace MedievalCombat.App
         }
 
         private const float HoldBow = 0.7f;
+        private const float MountWalk = 2.2f;
         private const float ViewDistance = 4.4f;
+        private const float MountedViewDistance = 7.5f;
 
         private Mannequin _mannequin;
         private HitReactions _reactions;
@@ -65,6 +69,8 @@ namespace MedievalCombat.App
         /// <summary>The one fighter; a new one stands in his place after every change of body or gear.</summary>
         public MeleeCombatant Fighter { get; private set; }
         public FighterPick Pick => _pick;
+        /// <summary>What he rides here, thrown off it or not; null on foot.</summary>
+        public Mount Mount { get; private set; }
         public MoveKind CurrentMove => _move;
         public SwingDirection CurrentDirection => _direction;
 
@@ -115,7 +121,8 @@ namespace MedievalCombat.App
         /// <summary>Stands a fighter with this body and gear on the spot, going on with the same move.</summary>
         public void Show(FighterPick pick)
         {
-            _pick = pick.Checked(soldiers, weapons);
+            bool moved = pick.Mount > 0 != _pick.Mount > 0;
+            _pick = pick.Checked(soldiers, weapons, mounts);
             _pick.Look = Mathf.Max(0, _pick.Look);
             if (_running != null)
             {
@@ -123,13 +130,21 @@ namespace MedievalCombat.App
                 _running = null;
             }
 
-            if (Fighter != null)
+            GameObject mount = Mount != null ? Mount.gameObject : null; // he may lie beside it
+            FighterPick.Remove(Fighter);
+            if (mount != null)
             {
-                Fighter.gameObject.SetActive(false); // Destroy waits for the end of the frame
-                Destroy(Fighter.gameObject);
+                mount.SetActive(false);
+                Destroy(mount);
             }
 
-            Fighter = _pick.Stand(fighterPrefab, soldiers, weapons, transform, Home, Facing);
+            Fighter = _pick.Stand(fighterPrefab, soldiers, weapons, transform, Home, Facing, mounts);
+            Mount = Fighter.Ride;
+            if (moved && studioCamera != null)
+            {
+                CenterView();
+            }
+
             _mannequin = Fighter.GetComponent<Mannequin>();
             _reactions = Fighter.GetComponent<HitReactions>();
             _health = Fighter.GetComponent<Health>();
@@ -146,7 +161,7 @@ namespace MedievalCombat.App
             Play(_move, _direction);
         }
 
-        private void CenterView() => studioCamera?.LookAt(Home + Vector3.up * 1.05f, ViewDistance);
+        private void CenterView() => studioCamera?.LookAt(Home + Vector3.up * (_pick.Mount > 0 ? 1.5f : 1.05f), _pick.Mount > 0 ? MountedViewDistance : ViewDistance);
 
         // ------------------------------------------------------------------ playing moves
 
@@ -172,7 +187,9 @@ namespace MedievalCombat.App
         public bool CanPlay(MoveKind move) => move switch
         {
             MoveKind.Thrust => Fighter.CanThrust,
-            MoveKind.Bash => Fighter.ShieldActive,
+            MoveKind.Bash => Fighter.ShieldActive && Mount == null,
+            MoveKind.Kick => Mount == null,
+            MoveKind.StrafeLeft or MoveKind.StrafeRight => Mount == null,
             MoveKind.Block => !Fighter.Weapon.IsBow,
             MoveKind.Shot => Fighter.Weapon.IsBow,
             _ => true,
@@ -182,6 +199,12 @@ namespace MedievalCombat.App
         {
             if (TreadmillFor(move) != Vector3.zero)
             {
+                if (Mount != null)
+                {
+                    Mount.Body.TreadmillSpeed = move == MoveKind.Run ? Mount.Definition.TopSpeed : move == MoveKind.Walk ? MountWalk : -MountWalk * 0.6f;
+                    yield break;
+                }
+
                 _mannequin.TreadmillVelocity = TreadmillFor(move);
                 yield break;
             }
@@ -297,6 +320,12 @@ namespace MedievalCombat.App
         private void ResetFighter()
         {
             _mannequin.TreadmillVelocity = null;
+            if (Mount != null)
+            {
+                _mannequin.TreadmillVelocity = Vector3.zero;
+                Mount.Body.TreadmillSpeed = null;
+            }
+
             Fighter.EndBlock();
             if (Fighter.IsAttacking)
             {
@@ -319,6 +348,11 @@ namespace MedievalCombat.App
                 return;
             }
 
+            if (Fighter.Ride != null)
+            {
+                return; // the mount stands on the spot
+            }
+
             var controller = Fighter.GetComponent<CharacterController>();
             bool was = controller != null && controller.enabled;
             if (was)
@@ -330,6 +364,11 @@ namespace MedievalCombat.App
             if (was)
             {
                 controller.enabled = true;
+            }
+
+            if (Mount != null)
+            {
+                Rider.Of(Fighter).Mount(Mount, atOnce: true); // back in the saddle
             }
         }
 
@@ -401,8 +440,8 @@ namespace MedievalCombat.App
 
             Shadowed(new Rect(margin, 18f, 400f, 44f), "動畫檢視室", MenuStyle.Heading);
             FighterPick pick = _pick;
-            _gearPanel = InPixels(new Rect(margin, 70f, FighterPicker.Width, FighterPicker.Height(soldiers, weapons, false)));
-            if (FighterPicker.Draw(margin, 70f, "角色和裝備", ref pick, soldiers, weapons, false))
+            _gearPanel = InPixels(new Rect(margin, 70f, FighterPicker.Width, FighterPicker.Height(soldiers, weapons, mounts, false)));
+            if (FighterPicker.Draw(margin, 70f, "角色和裝備", ref pick, soldiers, weapons, mounts, false))
             {
                 Show(pick);
             }

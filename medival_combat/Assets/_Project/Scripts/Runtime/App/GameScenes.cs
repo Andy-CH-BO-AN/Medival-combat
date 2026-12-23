@@ -11,6 +11,8 @@ namespace MedievalCombat.App
         /// <summary>The duel on the open field, 400 × 400 m of grassland.</summary>
         public const string FieldDuel = "Duel_Grassland";
         public const string Training = "M0_Arena";
+        /// <summary>Dummies on the open field, to train on horseback.</summary>
+        public const string FieldTraining = "Training_Grassland";
         public const string Studio = "AnimationStudio";
 
         public static void Load(string scene)

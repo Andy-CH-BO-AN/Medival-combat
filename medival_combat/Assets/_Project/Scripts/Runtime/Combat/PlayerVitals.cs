@@ -64,6 +64,9 @@ namespace MedievalCombat.Combat
         /// <summary>Seconds until respawn, or 0 while alive.</summary>
         public float RespawnCountdown => _health.IsDead && autoRespawn ? Mathf.Max(0f, _diedAt + respawnDelay - Time.time) : 0f;
 
+        /// <summary>Back at the spawn point, alive.</summary>
+        public event System.Action<PlayerVitals> Respawned;
+
         /// <summary>0 while the view is upright, 1 once it lies on the ground.</summary>
         public float ViewDown => _down;
 
@@ -204,6 +207,7 @@ namespace MedievalCombat.Combat
             }
 
             SetControlsLocked(false);
+            Respawned?.Invoke(this);
         }
 
         private void SetControlsLocked(bool locked)

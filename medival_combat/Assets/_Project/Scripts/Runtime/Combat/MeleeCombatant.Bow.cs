@@ -154,7 +154,7 @@ namespace MedievalCombat.Combat
             float distance = FarAim;
             for (int i = 0; i < count; i++)
             {
-                if (AimHits[i].distance < distance && !AimHits[i].transform.IsChildOf(transform))
+                if (AimHits[i].distance < distance && !IsOwn(AimHits[i].transform))
                 {
                     distance = AimHits[i].distance;
                 }
