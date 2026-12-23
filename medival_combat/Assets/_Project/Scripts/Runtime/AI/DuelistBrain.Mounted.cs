@@ -1,0 +1,443 @@
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
+using UnityEngine;
+
+namespace MedievalCombat.AI
+{
+    /// <summary>
+    /// The duelist and mounts. In the saddle he charges past his opponent, strikes as they meet
+    /// (with a long weapon he levels it like a lance), rides out and turns round; with a bow he
+    /// circles at a distance and shoots. He looks ahead for walls and trees and steers clear of
+    /// them early. On foot against a rider he steps out of the way of a charge, or with a spear
+    /// meets it with the point, and strikes or shoots at the mount as often as at the man.
+    /// </summary>
+    public sealed partial class DuelistBrain
+    {
+        private enum Pass
+        {
+            Charge,
+            RideOut,
+        }
+
+        /// <summary>He rides out this far before he turns for the next charge (m).</summary>
+        private const float RideOutTo = 20f;
+        private const float RideOutSeconds = 3.5f;
+        private const float TurnSeconds = 6f;
+        /// <summary>He follows on a tail this long before he gives it up.</summary>
+        private const float TailSeconds = 2f;
+        /// <summary>A mounted archer circles at this distance (m).</summary>
+        private const float CircleAt = 20f;
+        /// <summary>How far round he can still shoot well (degrees from the mount's nose).</summary>
+        private const float ShootBehind = 120f;
+        /// <summary>How far beside a rider, and beside a man on foot, he passes (m).</summary>
+        private const float PassRider = 1.55f, PassFootman = 0.95f;
+        /// <summary>How much nearer the two may still come than it looks (m).</summary>
+        private const float Swerve = 0.7f;
+        /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
+        private const float ChargeSpeed = 4f;
+
+        private static readonly float[] Ways = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 115f, -115f, 150f, -150f };
+
+        private Pass _pass;
+        private float _passUntil;
+        private float _turnUntil;
+        private float _tailing;
+        private bool _breakingOff;
+        private float _side = 1f;           // 1: he keeps the opponent on his right
+        private bool _sideChosen;
+        private bool _rideDown;             // straight at a man on foot, to run him over
+        private bool _lanceDecided;
+        private bool _lancePlanned;
+        private bool _aimAtMount;
+        private float _judgement = 1f;      // how well he times the next blow
+        private float _stuckFor;
+        private float _backUntil;
+        private float _circle = 1f;
+        private float _nextCircleChange;
+        private float _blockedWay;          // which way round an obstacle he has begun to go
+
+        private Mount Mine => _self.Ride;
+        private Mount Theirs => opponent.Ride;
+
+        /// <summary>Lances levelled (counted for tests).</summary>
+        public int LancesLevelled { get; private set; }
+
+        /// <summary>How fast the two of them come together (m/s).</summary>
+        private float Closing => -Vector3.Dot(RelativeVelocity, ToOpponent().normalized);
+
+        private Vector3 RelativeVelocity
+        {
+            get
+            {
+                Vector3 mine = Mine != null ? Mine.Velocity : Vector3.zero;
+                Vector3 theirs = Theirs != null ? Theirs.Velocity : _opponentVelocity;
+                Vector3 relative = theirs - mine;
+                relative.y = 0f;
+                return relative;
+            }
+        }
+
+        /// <summary>Extra reach a blow has because one of them rides at the other.</summary>
+        private float ThreatMargin => Mine == null && Theirs == null ? 0f : Mathf.Max(0f, Closing) * 0.5f;
+
+        /// <summary>
+        /// How far he turns to look this way from the saddle (degrees). He cannot look straight
+        /// behind him, so what has gone round behind his back he finds again over his other
+        /// shoulder, by way of the mount's head.
+        /// </summary>
+        private float TurnInSaddle(Vector3 way)
+        {
+            float now = Mine.Rider.Twist;
+            float wanted = Vector3.SignedAngle(Mine.transform.forward, way, Vector3.up);
+            if (Mathf.Abs(wanted) > Rider.LookLimit)
+            {
+                wanted = Rider.LookLimit * (now >= 0f ? 1f : -1f);
+            }
+
+            return wanted - now;
+        }
+
+        private void StopRiding()
+        {
+            if (Mine != null)
+            {
+                Mine.Motor.Steer(0f, 0f, false);
+                _self.LowerLance();
+            }
+        }
+
+        // ------------------------------------------------------------------ steering
+
+        private void Ride()
+        {
+            if (_self.HasBow)
+            {
+                Circle();
+                return;
+            }
+
+            Transform mount = Mine.transform;
+            Vector3 to = ToOpponent();
+            float distance = to.magnitude;
+            float bearing = Vector3.SignedAngle(mount.forward, to, Vector3.up);
+            switch (_pass)
+            {
+                // Past him, or he is on this one's tail: away first, then round. One who has just
+                // ridden out turns whatever happens, or two riders would chase each other for ever.
+                case Pass.Charge when Mathf.Abs(bearing) > 95f && distance < (Time.time < _turnUntil ? 3f : 12f):
+                    _pass = Pass.RideOut;
+                    _passUntil = Time.time + RideOutSeconds;
+                    _sideChosen = false;
+                    _lanceDecided = false;
+                    _self.LowerLance();
+                    break;
+                case Pass.RideOut when distance > RideOutTo || Time.time > _passUntil:
+                    _pass = Pass.Charge;
+                    _turnUntil = Time.time + TurnSeconds;
+                    break;
+            }
+
+            // On the tail of a mount as fast as his own he never gets there: he leaves it and
+            // makes room, so that they can come at each other again.
+            bool tailing = _pass == Pass.Charge && Theirs != null && distance < 14f && Mathf.Abs(Closing) < 2.5f
+                && Mine.Motor.Speed > ChargeSpeed && Vector3.Angle(mount.forward, Theirs.transform.forward) < 60f && Mathf.Abs(bearing) < 60f;
+            _tailing = tailing ? _tailing + Time.deltaTime : 0f;
+            if (_tailing > (opponent.HasBow ? TailSeconds * 2f : TailSeconds))
+            {
+                _tailing = 0f;
+                _breakingOff = true;
+                _pass = Pass.RideOut;
+                _passUntil = Time.time + RideOutSeconds;
+                _sideChosen = false;
+                _lanceDecided = false;
+                _self.LowerLance();
+            }
+
+            _breakingOff &= _pass == Pass.RideOut;
+            if (_breakingOff)
+            {
+                Head(-to, 1f, Mathf.Abs(bearing) > 120f);
+                return;
+            }
+
+            if (_pass == Pass.RideOut)
+            {
+                Head(Quaternion.AngleAxis(-_side * 8f, Vector3.up) * mount.forward, 1f, true);
+                return;
+            }
+
+            if (!_sideChosen && Mathf.Abs(bearing) < 45f)
+            {
+                _sideChosen = true;
+                _side = bearing > -12f ? 1f : -1f; // the sword hand's side unless he is well to the left
+                _rideDown = Theirs == null && !_self.CanCouch && Roll() < 0.4f;
+            }
+
+            float closing = Closing;
+            float lead = closing > 3f ? Mathf.Min(0.8f, distance / closing) : 0.2f;
+            Vector3 theirs = Theirs != null ? Theirs.Velocity : _opponentVelocity;
+            theirs.y = 0f;
+            Vector3 meet = to + theirs * lead;
+            Vector3 way = meet.normalized;
+            float beside = Theirs != null ? PassRider : _rideDown ? 0f : PassFootman;
+            meet -= Vector3.Cross(Vector3.up, way) * (_side * beside);
+            float off = Mathf.Abs(Vector3.SignedAngle(mount.forward, meet, Vector3.up));
+            // Turning round he slows down, to turn short; then flat out.
+            Head(meet, off > 70f ? 0.7f : 1f, off < 30f);
+        }
+
+        /// <summary>Round and round him, nearer or further to keep the range; the other way now and then.</summary>
+        private void Circle()
+        {
+            if (Time.time > _nextCircleChange)
+            {
+                _nextCircleChange = Time.time + Mathf.Lerp(7f, 14f, Roll());
+                _circle = Roll() < 0.5f ? -_circle : _circle;
+            }
+
+            Vector3 to = ToOpponent();
+            float distance = to.magnitude;
+            Vector3 way = to.normalized;
+            Vector3 round = Vector3.Cross(Vector3.up, way) * _circle;
+            float nearer = Mathf.Clamp((distance - CircleAt) / 8f, -1.5f, 1.5f);
+            // One on his tail he keeps where he can still turn and shoot at him.
+            Vector3 heading = Vector3.RotateTowards(way, (round + way * nearer).normalized, ShootBehind * Mathf.Deg2Rad, 0f);
+            Head(heading, 1f, distance < CircleAt * 0.5f || Closing > 8f);
+        }
+
+        /// <summary>
+        /// Rides this way, or as near to it as is clear: a wall or tree on the way is seen from as
+        /// far off as he needs to turn away from it.
+        /// </summary>
+        private void Head(Vector3 way, float drive, bool full)
+        {
+            MountMotor motor = Mine.Motor;
+            Transform mount = Mine.transform;
+            way.y = 0f;
+            way = way.sqrMagnitude > 1e-4f ? way.normalized : mount.forward;
+            if (Time.time < _backUntil)
+            {
+                motor.Steer(-1f, _blockedWay >= 0f ? -1f : 1f, false);
+                return;
+            }
+
+            float look = 5f + Mathf.Abs(motor.Speed) * 1.7f;
+            Vector3 from = mount.position + Vector3.up * (Mine.Definition.Height * 0.6f);
+            float best = 0f, longest = -1f;
+            foreach (float turn in Ways)
+            {
+                // Once he has begun to go round one side he keeps to it.
+                float angle = _blockedWay < 0f ? -turn : turn;
+                float clear = ClearFor(from, Quaternion.AngleAxis(angle, Vector3.up) * way, look);
+                if (clear >= look)
+                {
+                    best = angle;
+                    longest = clear;
+                    break;
+                }
+
+                if (clear > longest)
+                {
+                    longest = clear;
+                    best = angle;
+                }
+            }
+
+            _blockedWay = Mathf.Abs(best) > 1f ? Mathf.Sign(best) : 0f;
+            Vector3 heading = Quaternion.AngleAxis(best, Vector3.up) * way;
+            float bearing = Vector3.SignedAngle(mount.forward, heading, Vector3.up);
+            float ahead = ClearFor(from, mount.forward, look);
+            if (ahead < look * 0.6f)
+            {
+                full = false;
+                drive = Mathf.Min(drive, 0.6f); // turns shorter
+            }
+
+            motor.Steer(drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full);
+
+            // Held up against something: back off and try the other side.
+            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + Time.deltaTime : 0f;
+            if (_stuckFor > 1.2f)
+            {
+                _stuckFor = 0f;
+                _backUntil = Time.time + 1f;
+            }
+        }
+
+        private float ClearFor(Vector3 from, Vector3 way, float far)
+        {
+            float clear = far;
+            int count = Physics.SphereCastNonAlloc(from, 0.35f, way, SightHits, far, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = SightHits[i];
+                bool wall = hit.collider.TryGetComponent(out Arena.InvisibleWall _)
+                            || (MeleeCombatant.IsEnvironment(hit.collider) && hit.collider.GetComponentInParent<MeleeCombatant>() == null);
+                if (wall && hit.normal.y < 0.6f)
+                {
+                    clear = Mathf.Min(clear, hit.distance);
+                }
+            }
+
+            return clear;
+        }
+
+        // ------------------------------------------------------------------ striking on the move
+
+        /// <summary>From the saddle, or at someone in one: the blow is begun so that it arrives as they meet.</summary>
+        /// <returns>True when this was the way to fight now.</returns>
+        private bool StrikeOnTheMove()
+        {
+            if (Mine == null && (Theirs == null || Theirs.Motor.Speed < ChargeSpeed * 0.6f))
+            {
+                return false;
+            }
+
+            if (Mine != null && LevelLance())
+            {
+                return true;
+            }
+
+            if (!_self.CanAttack || _defending || Time.time < _nextAttackAt)
+            {
+                return true;
+            }
+
+            WeaponDefinition weapon = _self.Weapon;
+            Vector3 to = ToOpponent();
+            Vector3 relative = RelativeVelocity;
+            float body = Mine == null ? 0.55f : 0.1f; // from the ground he meets the mount before the man
+            float swingIn = (weapon.WindupTime + weapon.ReleaseTime * 0.5f) * _judgement;
+            float thrustIn = (weapon.ThrustWindupTime + weapon.ThrustReleaseTime * 0.6f) * _judgement;
+            bool swing = Meets(to, relative, swingIn, _self.ApproximateReach - 0.25f + body);
+            bool thrust = _self.CanThrust && Meets(to, relative, thrustIn, _self.ApproximateThrustReach - 0.2f + body);
+            if (!swing && !thrust)
+            {
+                return true;
+            }
+
+            float odds = Mathf.Max(profile.thrustChance, weapon.ThrustPreference);
+            bool stab = thrust && (!swing || Roll() < odds);
+            SwingDirection direction = PickDirection();
+            if (stab ? _self.TryStartThrust() : _self.TryStartAttack(direction))
+            {
+                AttacksStarted++;
+                if (stab)
+                {
+                    ThrustsStarted++;
+                }
+                else
+                {
+                    _lastDirection = direction;
+                }
+
+                _nextAttackAt = Time.time + Range(profile.attackInterval) * 0.6f;
+                Judge();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Whether a blow begun now arrives when they are together. Riding by, they are nearest for
+        /// a tenth of a second and either may still swerve, so what counts is when that comes; that
+        /// it will be near enough he only judges roughly.
+        /// </summary>
+        private static bool Meets(Vector3 to, Vector3 relative, float arrivesIn, float reach)
+        {
+            float speed = relative.magnitude;
+            if (speed > ChargeSpeed)
+            {
+                float nearestIn = -Vector3.Dot(to, relative) / (speed * speed);
+                return nearestIn > arrivesIn * 0.4f && nearestIn <= arrivesIn + 0.02f
+                    && (to + relative * nearestIn).magnitude <= reach + Swerve;
+            }
+
+            return (to + relative * arrivesIn).magnitude <= reach;
+        }
+
+        /// <summary>How he times the next blow, and what he aims it at.</summary>
+        private void Judge()
+        {
+            float error = Mathf.Lerp(0.3f, 0.08f, profile.punishChance);
+            _judgement = 1f + (Roll() * 2f - 1f) * error;
+            float odds = Theirs == null ? 0f
+                : Mine != null ? 0.15f
+                : _self.HasBow || _self.Weapon.ThrustPreference > 0.3f ? 0.55f : 0.65f;
+            _aimAtMount = Roll() < odds;
+        }
+
+        private bool LevelLance()
+        {
+            if (_self.IsCouching)
+            {
+                return true; // Ride() lowers it once he is past
+            }
+
+            if (!_self.CanCouch || _pass != Pass.Charge)
+            {
+                return false;
+            }
+
+            float distance = Distance;
+            if (!_lanceDecided && distance < 24f && distance > 8f)
+            {
+                _lanceDecided = true;
+                _lancePlanned = Roll() < 0.75f;
+                Judge();
+            }
+
+            if (!_lancePlanned || distance > 18f || distance < 5f
+                || Vector3.Angle(Mine.transform.forward, ToOpponent()) > 35f || !_self.TryCouchLance())
+            {
+                return _lancePlanned && distance > 5f && distance < 24f; // waits for it rather than strike the air
+            }
+
+            _lancePlanned = false;
+            LancesLevelled++;
+            AttacksStarted++;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ on foot against a rider
+
+        /// <returns>True when there is a rider to deal with rather than a man on foot.</returns>
+        private bool MoveAgainstRider()
+        {
+            if (Theirs == null)
+            {
+                return false;
+            }
+
+            Vector3 to = ToOpponent();
+            float distance = to.magnitude;
+            Vector3 riding = Theirs.Velocity;
+            riding.y = 0f;
+            float speed = riding.magnitude;
+            if (speed < ChargeSpeed)
+            {
+                return false; // standing or walking: he is attacked like anyone else
+            }
+
+            bool charged = Vector3.Angle(riding, -to) < 40f && distance / speed < 1.6f;
+            if (!charged)
+            {
+                // No use in running after a mount: he turns with it and lets it come.
+                _motor.SetMoveInput(new Vector2(0f, distance > 30f ? 0.5f : 0f), false);
+                return true;
+            }
+
+            bool braced = _self.Weapon.ThrustPreference >= 0.5f && _self.CanThrust && !Theirs.Rider.GetComponent<MeleeCombatant>().IsCouching;
+            // Out of its path, to the side he already stands on; a spear only as far as it must.
+            Vector3 line = riding / speed;
+            Vector3 across = Vector3.Cross(Vector3.up, line);
+            float beside = Vector3.Dot(-to, across);
+            float side = Mathf.Abs(beside) < 0.15f ? _dodge : Mathf.Sign(beside);
+            float room = braced ? 1f : 1.7f;
+            Vector3 step = Mathf.Abs(beside) < room && distance / speed < (braced ? 0.8f : 1.1f) ? across * side : Vector3.zero;
+            Vector3 local = transform.InverseTransformDirection(step);
+            _motor.SetMoveInput(new Vector2(local.x, local.z), !_self.IsBlocking);
+            return true;
+        }
+    }
+}

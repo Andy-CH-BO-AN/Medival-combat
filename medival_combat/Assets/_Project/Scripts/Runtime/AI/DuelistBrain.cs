@@ -24,6 +24,7 @@ namespace MedievalCombat.AI
     /// short one presses inside its own reach, and rushes in past a weapon that outreaches it.
     /// With a bow it keeps its distance and shoots; against one it closes in, behind its shield or
     /// dodging (DuelistBrain.Archery.cs).
+    /// In the saddle, or against a rider, see DuelistBrain.Mounted.cs.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
@@ -165,6 +166,7 @@ namespace MedievalCombat.AI
             {
                 _motor.SetMoveInput(Vector2.zero, false);
                 _self.CancelDraw();
+                StopRiding();
                 LowerBlock();
                 return;
             }
@@ -172,7 +174,15 @@ namespace MedievalCombat.AI
             WatchOpponent(Time.deltaTime);
             Face(Time.deltaTime);
             ReadOpponent();
-            Move();
+            if (Mine != null)
+            {
+                Ride();
+            }
+            else
+            {
+                Move();
+            }
+
             Attack();
         }
 
@@ -189,9 +199,9 @@ namespace MedievalCombat.AI
 
         private bool InAwareness() => Distance <= awarenessRange;
 
-        private bool OpponentThreatens => OpponentShoots || Distance <= (opponent.CurrentAttack == AttackKind.Thrust
+        private bool OpponentThreatens => OpponentShoots || Distance <= (opponent.CurrentAttack is AttackKind.Thrust or AttackKind.Lance
             ? opponent.ApproximateThrustReach
-            : opponent.ApproximateReach) + 0.5f;
+            : opponent.ApproximateReach) + 0.5f + ThreatMargin;
 
         private void Face(float dt)
         {
@@ -203,8 +213,8 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float rate = _self.CurrentPhase == MeleeCombatant.Phase.Release ? releaseTurnSpeed : turnSpeed;
-            float yaw = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            float rate = _self.CurrentPhase == MeleeCombatant.Phase.Release ? (Mine != null ? turnSpeed : releaseTurnSpeed) : turnSpeed;
+            float yaw = Mine != null ? TurnInSaddle(to) : Vector3.SignedAngle(transform.forward, to, Vector3.up);
             yaw = Mathf.Clamp(yaw, -rate * dt, rate * dt);
 
             float pitchDelta = 0f;
@@ -291,7 +301,17 @@ namespace MedievalCombat.AI
 
             if (_self.HasBow)
             {
-                return Defense.Backstep; // a bow cannot block
+                return Mine != null ? Defense.Ignore : Defense.Backstep; // a bow cannot block
+            }
+
+            if (Mine != null)
+            {
+                return !_self.ShieldActive && Roll() < profile.parryChance ? Defense.Parry : Defense.Block;
+            }
+
+            if (Theirs != null && !_self.ShieldActive && opponent.CurrentAttack == AttackKind.Lance)
+            {
+                return Defense.Dodge; // nothing in his hands stops that
             }
 
             // A bash or a kick breaks a guard: the only answer is to step out of its way.
@@ -380,6 +400,11 @@ namespace MedievalCombat.AI
         private void Move()
         {
             _motor.SpeedScale = _self.MoveScale;
+            if (MoveAgainstRider())
+            {
+                return;
+            }
+
             if (_self.HasBow)
             {
                 MoveAsArcher();
@@ -436,6 +461,11 @@ namespace MedievalCombat.AI
             if (_self.HasBow)
             {
                 Shoot();
+                return;
+            }
+
+            if (StrikeOnTheMove())
+            {
                 return;
             }
 
