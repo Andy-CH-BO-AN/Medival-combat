@@ -117,6 +117,8 @@ namespace MedievalCombat.Combat
         private MeleeCombatant _combatant;
         private Animator _animator;
         private bool _bound;
+        private readonly List<HeadlessView.Part> _headless = new List<HeadlessView.Part>(); // first person only
+        private bool _showsOwnHead;
 
         private readonly List<Follow> _follows = new List<Follow>();
         private Transform _hips;
@@ -159,6 +161,23 @@ namespace MedievalCombat.Combat
 
         /// <summary>True for the player's own body (see <see cref="firstPerson"/>).</summary>
         public bool IsFirstPerson => firstPerson;
+
+        /// <summary>
+        /// Draws the head of a first-person body too, for a camera that looks at it from outside (a
+        /// photo of the player riding). Off in the game: the player's own camera sits inside it.
+        /// </summary>
+        public bool ShowsOwnHead
+        {
+            get => _showsOwnHead;
+            set
+            {
+                _showsOwnHead = value;
+                foreach (HeadlessView.Part part in _headless)
+                {
+                    part.ShowWhole(value);
+                }
+            }
+        }
 
         /// <summary>One bone of the worn soldier (null if the rig lacks it).</summary>
                 public Transform Bone(HumanBodyBones bone) => _animator != null ? _animator.GetBoneTransform(bone) : null;
@@ -233,7 +252,8 @@ namespace MedievalCombat.Combat
 
             if (firstPerson)
             {
-                HeadlessView.Apply(_animator);
+                HeadlessView.Apply(_animator, _headless);
+                ShowsOwnHead = _showsOwnHead; // a new look keeps the choice
             }
         }
 
@@ -352,6 +372,7 @@ namespace MedievalCombat.Combat
             _right.Twist = _rightTwist;
             _left.Twist = _leftTwist;
             MeasureFeet();
+            MeasureSpine();
             MeasureReach();
             Transform view = _combatant != null ? _combatant.ViewAnchor : null;
             if (view != null)
@@ -585,6 +606,10 @@ namespace MedievalCombat.Combat
                 {
                     StepBackFromTheEyes();
                 }
+                else
+                {
+                    DrawBackFromTheEyes();
+                }
 
                 PlaceHands();
                 LeadMannequinArms();
@@ -737,9 +762,15 @@ namespace MedievalCombat.Combat
             if (view != null)
             {
                 _combatant.HangQuiverOn(_hips);
-                float down = Mathf.Clamp01(-view.forward.y / 0.7f);
-                _hips.position -= transform.forward * (lookDownStepBack * SwingMath.SmoothStep01(down));
+                _hips.position -= StepBack(view);
             }
+        }
+
+        /// <summary>How far what the eyes see is moved back from under them as they look down.</summary>
+        private Vector3 StepBack(Transform view)
+        {
+            float down = Mathf.Clamp01(-view.forward.y / 0.7f);
+            return transform.forward * (lookDownStepBack * SwingMath.SmoothStep01(down));
         }
 
         private void FollowMannequin()

@@ -3,6 +3,7 @@ using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -62,6 +63,57 @@ namespace MedievalCombat.Tests
                     Is.EqualTo(new[] { at[drawn[i]], at[drawn[i + 1]], at[drawn[i + 2]] }), "the same face the other way round");
                 Assert.That(normals[drawn[outside + i]], Is.EqualTo(-normals[drawn[i]]), "lit from its own side");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Player_ShowsItsHeadToAnOutsideCamera_OnlyWhileAsked()
+        {
+            SoldierBody body = Player();
+            yield return Frames(3);
+            SkinnedMeshRenderer[] skins = body.Model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            SkinnedMeshRenderer seen = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.Off);
+            SkinnedMeshRenderer whole = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
+
+            body.ShowsOwnHead = true;
+            Assert.That(seen.forceRenderingOff, Is.True, "not drawn twice");
+            Assert.That(whole.shadowCastingMode, Is.EqualTo(ShadowCastingMode.TwoSided), "drawn, and still casting");
+            Assert.That(whole.sharedMaterial, Is.SameAs(seen.sharedMaterial), "drawn like any soldier");
+
+            body.ShowsOwnHead = false;
+            Assert.That(seen.forceRenderingOff, Is.False);
+            Assert.That(whole.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly), "never to its own eyes");
+            Assert.That(whole.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Off));
+        }
+
+        [UnityTest]
+        public IEnumerator Player_LookingDownFromTheSaddle_DoesNotLookIntoItsOwnNeck()
+        {
+            SoldierBody body = Player();
+            var fighter = body.GetComponent<MeleeCombatant>();
+            var motor = body.GetComponent<FirstPersonMotor>();
+            Transform neck = body.Bone(HumanBodyBones.Neck);
+            // How far behind the eyes the open neck is, along the way he faces.
+            float Behind() => Vector3.Dot(fighter.ViewAnchor.position - neck.position, body.transform.forward);
+            yield return Frames(3);
+            // How far along the saddle he sits.
+            Mount mount = null;
+            float OnSaddle() => (Quaternion.Inverse(mount.Saddle.rotation) * (body.Bone(HumanBodyBones.Hips).position - mount.Saddle.position)).z;
+            motor.AddLook(new Vector2(0f, -60f));
+            yield return Frames(30);
+            float onFoot = Behind();
+
+            mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1);
+            yield return Frames(40);
+            float inTheSaddle = Behind();
+            float hips = OnSaddle();
+            motor.AddLook(new Vector2(0f, motor.Pitch));
+            yield return Frames(30);
+            float hipsLookingAhead = OnSaddle();
+            Object.Destroy(mount.gameObject);
+
+            Debug.Log($"neck behind the eyes: on foot {onFoot:0.000}, mounted {inTheSaddle:0.000}");
+            Assert.That(inTheSaddle, Is.GreaterThan(onFoot - 0.05f), "as far back as on foot");
+            Assert.That(hips, Is.EqualTo(hipsLookingAhead).Within(0.02f), "without sliding off the saddle");
         }
 
         [UnityTest]

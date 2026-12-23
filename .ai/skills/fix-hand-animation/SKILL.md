@@ -38,6 +38,11 @@ LOOKS=0,11 WEAPONS=W_Fists python3 $M/muted_unity.py capture $M/photos/hands.cs
 | `photos/first_person.cs` | the player's own view, eight moments |
 | `photos/wrists.cs` | numbers: wrist bend, elbow height, bow hand, all eight swings |
 
+The player's body is headless to every camera. For a picture of it from outside, set
+`player.GetComponent<SoldierBody>().ShowsOwnHead = true` before the shot and `false` again before
+shooting `cam` (his own eyes). Its arms are posed for first person, so judge third-person poses on a
+Duelist.
+
 For a new question write a body of your own in a temp folder; `capture_template.cs` lists what it
 can use. Log lines that start with `ZZ` are printed.
 
