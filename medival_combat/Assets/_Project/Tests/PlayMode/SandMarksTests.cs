@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using NUnit.Framework;
@@ -16,6 +17,7 @@ namespace MedievalCombat.Tests
 
         private readonly List<Object> _spawned = new List<Object>();
         private SandMarks _marks;
+        private bool _bloodWas;
 
         /// <summary>The marks look for new fighters once a second; this is long enough to be noticed.</summary>
         private const float NoticeSeconds = 1.1f;
@@ -23,6 +25,8 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
+            _bloodWas = EffectSettings.Blood;
+            EffectSettings.Blood = true;
             // Sand from x = -10 to 10, stone from 10 to 30; both tops at y = 0.
             GameObject sand = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sand.transform.position = new Vector3(0f, -0.5f, 0f);
@@ -49,6 +53,7 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
+            EffectSettings.Blood = _bloodWas;
             foreach (Object o in _spawned)
             {
                 Object.Destroy(o);
@@ -85,6 +90,28 @@ namespace MedievalCombat.Tests
 
             Assert.That(_marks.BloodCount, Is.EqualTo(3), "the pool holds three");
             Assert.That(GameObject.Find("SandMarks").transform.childCount, Is.EqualTo(3), "old marks are reused, not stacked");
+        }
+
+        [UnityTest]
+        public IEnumerator BloodSwitchedOff_ClearsTheSand_AndKeepsItClean()
+        {
+            HitZone flesh = Zone(SurfaceKind.Flesh);
+            yield return null;
+            _marks.Bleed(Hit(new Vector3(0f, 1.3f, 0f)), flesh);
+            _marks.Bleed(Hit(new Vector3(1f, 1.3f, 0f)), flesh);
+            Transform root = GameObject.Find("SandMarks").transform;
+            Assert.That(root.childCount, Is.EqualTo(2));
+
+            EffectSettings.Blood = false;
+            Assert.That(_marks.BloodCount, Is.Zero);
+            yield return null; // Destroy waits for the end of the frame
+            Assert.That(root.childCount, Is.Zero, "the blood lying there is gone");
+            _marks.Bleed(Hit(new Vector3(0f, 1.3f, 0f)), flesh);
+            Assert.That(_marks.BloodCount, Is.Zero);
+
+            EffectSettings.Blood = true;
+            _marks.Bleed(Hit(new Vector3(0f, 1.3f, 0f)), flesh);
+            Assert.That(_marks.BloodCount, Is.EqualTo(1), "back on");
         }
 
         [UnityTest]

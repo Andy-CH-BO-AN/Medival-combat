@@ -26,6 +26,7 @@ namespace MedievalCombat.EditorTools
             { SoundId.StepStone, 0.22f }, { SoundId.CrowdLoop, 0.3f }, { SoundId.CrowdCheer, 0.5f },
             { SoundId.Victory, 0.6f }, { SoundId.Defeat, 0.6f },
             { SoundId.BowDraw, 0.3f }, { SoundId.BowRelease, 0.55f }, { SoundId.ArrowHit, 0.6f },
+            { SoundId.WeatherRain, 0.28f }, { SoundId.WeatherSnow, 0.22f }, { SoundId.WeatherNight, 0.20f },
         };
 
         [MenuItem("Medieval Combat/Build Sound Library")]
@@ -63,7 +64,8 @@ namespace MedievalCombat.EditorTools
                         .Where(clip => clip != null)
                         .ToArray()
                     : Array.Empty<AudioClip>();
-                bool steady = id == SoundId.CrowdLoop || id == SoundId.CrowdCheer || id == SoundId.Victory || id == SoundId.Defeat;
+                bool steady = id == SoundId.CrowdLoop || id == SoundId.CrowdCheer || id == SoundId.Victory || id == SoundId.Defeat
+                    || id == SoundId.WeatherRain || id == SoundId.WeatherSnow || id == SoundId.WeatherNight;
                 bool step = id == SoundId.StepSand || id == SoundId.StepStone;
                 entries.Add(new SoundLibrary.Entry
                 {
