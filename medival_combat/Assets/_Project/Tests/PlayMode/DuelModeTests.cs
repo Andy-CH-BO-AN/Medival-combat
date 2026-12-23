@@ -97,6 +97,27 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.Profile(DuelDifficulty.Easy).defendChance, Is.LessThan(DuelSettings.Profile(DuelDifficulty.Normal).defendChance));
         }
 
+        [Test]
+        public void SoundSettings_SilenceEverything_AndAreRemembered()
+        {
+            bool was = SoundSettings.Enabled;
+            try
+            {
+                SoundSettings.Enabled = false;
+                Assert.That(AudioListener.volume, Is.Zero);
+                AudioListener.volume = 1f; // as when the game starts
+                SoundSettings.Apply();
+                Assert.That(AudioListener.volume, Is.Zero, "still off on the next start");
+
+                SoundSettings.Enabled = true;
+                Assert.That(AudioListener.volume, Is.EqualTo(1f));
+            }
+            finally
+            {
+                SoundSettings.Enabled = was;
+            }
+        }
+
         // ------------------------------------------------------------------ duel flow
 
         [UnityTest]
