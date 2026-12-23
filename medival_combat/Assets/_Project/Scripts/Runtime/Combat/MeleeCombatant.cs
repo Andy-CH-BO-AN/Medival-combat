@@ -116,6 +116,14 @@ namespace MedievalCombat.Combat
         [SerializeField] private LayerMask hitMask = ~0;
         [Tooltip("Largest blade rotation between two overlap checks.")]
         [SerializeField, Range(0.5f, 10f)] private float maxSweepStepDegrees = 2f;
+        [Tooltip("How far back a visible body draws a two-handed spear for a cut from its right or from below (degrees): by then the right hand, at the butt, has crossed to the left or come up to the face.")]
+        [SerializeField, Range(0f, 120f)] private float spearWindup = 40f;
+        [Tooltip("The same at the end of a cut to its right: how far round the follow-through goes (degrees).")]
+        [SerializeField, Range(0f, 120f)] private float spearFollowThrough = 50f;
+        [Tooltip("How much lower and further out (m) a visible body turns a two-handed spear in a rising cut: at shoulder height its right hand would be at its neck.")]
+        [SerializeField] private Vector3 risingCutPivot = new Vector3(0f, -0.15f, 0.05f);
+        [Tooltip("How far in front (m) a weapon swung with the whole body comes round on its way back to the guard.")]
+        [SerializeField, Min(0f)] private float bodySwingClearance = 0.12f;
         [Tooltip("Largest thrust advance between two overlap checks (metres).")]
         [SerializeField, Range(0.01f, 0.2f)] private float maxThrustStep = 0.04f;
 
@@ -146,6 +154,9 @@ namespace MedievalCombat.Combat
         private float _riposteUntil = float.NegativeInfinity;
         private Pose _blendFrom;
         private Pose _currentPose;
+        private Pose _heldPose;       // the weapon as last shown (view space)
+        private Pose _bodySwingPose;  // where the body's clip last held it (view space)
+        private bool _bodyEdgeFlipped;
         private GameObject _model;
         private GameObject _shieldModel;
         private Pose _shieldPose;
@@ -296,6 +307,30 @@ namespace MedievalCombat.Combat
         /// actually passes through. Null: a point swept forward from the feet.
         /// </summary>
         public Func<Vector3> KickFoot { get; set; }
+
+        /// <summary>
+        /// For a body that swings some weapons with a clip of its whole body (see
+        /// <see cref="WeaponDefinition.SwingsWithWholeBody"/>): where the clip's hands hold the weapon
+        /// this frame (world). The weapon then goes, and strikes, where the body carries it.
+        /// Null: every swing follows the drawn arc.
+        /// </summary>
+        public Func<Pose> BodySwing { get; set; }
+
+        /// <summary>
+        /// How far that clip has carried the body's shoulders from where they are in its stance
+        /// (world): it lunges and bows without the fighter itself moving. The guard the weapon
+        /// comes from and goes back to moves with them.
+        /// </summary>
+        public Vector3 BodySwingShift { get; set; }
+
+        /// <summary>How far the weapon (and the body) is in that clip (0..1): in through the windup, out through the recovery.</summary>
+        public float BodySwingWeight { get; private set; }
+
+        /// <summary>The <see cref="AttackProgress"/> at which something stopped the swing now recovering; NaN when it went its full way.</summary>
+        public float StoppedAt { get; private set; } = float.NaN;
+
+        private bool IsBodySwing => BodySwing != null && weapon != null && IsAttacking
+            && CurrentAttack == AttackKind.Swing && weapon.SwingsWithWholeBody(CurrentDirection);
 
         /// <summary>The weapon model's extent along the rig's +Z (butt, tip), metres from the grip.</summary>
         public Vector2 WeaponExtent => new Vector2(_weaponButt, _weaponTip);
@@ -852,7 +887,7 @@ namespace MedievalCombat.Combat
         /// <summary>The blade as a world-space segment (base, tip) in its current pose.</summary>
         public void GetBladeSegment(out Vector3 bladeBase, out Vector3 bladeTip)
         {
-            Pose pose = Shown(_currentPose);
+            Pose pose = WithBodySwing(Shown(_currentPose));
             Vector3 along = pose.rotation * Vector3.forward;
             bladeBase = viewAnchor.TransformPoint(pose.position + along * weapon.BladeStart);
             bladeTip = viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd);
@@ -883,6 +918,7 @@ namespace MedievalCombat.Combat
             }
 
             _phaseTime += dt;
+            TickBodySwing(dt);
             Vector2 travel = CurrentDirection.ToVector();
             float settle = 1f - Mathf.Exp(-poseSharpness * dt);
 
@@ -978,10 +1014,42 @@ namespace MedievalCombat.Combat
                     break;
                 }
 
+                case Phase.Windup when IsBodySwing:
+                {
+                    // The body raises the weapon (see WithBodySwing); the guard is what it leaves.
+                    _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
+                    if (_phaseTime >= _windupTime)
+                    {
+                        EnterPhase(Phase.Release);
+                    }
+
+                    break;
+                }
+
+                case Phase.Release when IsBodySwing:
+                {
+                    _currentPose = SwingMath.Blend(_currentPose, GuardPose(), settle);
+                    float t = Mathf.Clamp01(_phaseTime / weapon.ReleaseTime);
+                    if (SweepHeld(_heldPose, WithBodySwing(Shown(_currentPose)), dt, out Pose stopped))
+                    {
+                        // Bounce/Stun already changed the phase; the body recoils from here.
+                        _bodySwingPose = stopped;
+                        break;
+                    }
+
+                    if (t >= 1f)
+                    {
+                        EnterPhase(Phase.Recovery);
+                        _phaseDuration = weapon.RecoveryTime;
+                    }
+
+                    break;
+                }
+
                 case Phase.Windup:
                 {
                     float t = _phaseTime / _windupTime;
-                    Pose windupPose = SwingMath.GripPose(travel, _swingWindup, shoulderPivot, SwingRadius);
+                    Pose windupPose = SwingMath.GripPose(travel, _swingWindup, SwingPivot(travel), SwingRadius);
                     _currentPose = SwingMath.Blend(_blendFrom, windupPose, SwingMath.SmoothStep01(t));
                     if (t >= 1f)
                     {
@@ -1000,13 +1068,13 @@ namespace MedievalCombat.Combat
                     {
                         // The swing was stopped (blocked, parried, clashed, glanced): Bounce/Stun
                         // already changed the phase; leave the blade where it struck.
-                        _currentPose = SwingMath.GripPose(travel, stoppedAt, shoulderPivot, SwingRadius);
+                        _currentPose = SwingMath.GripPose(travel, stoppedAt, SwingPivot(travel), SwingRadius);
                         _blendFrom = _currentPose;
                         break;
                     }
 
                     _previousAngle = angle;
-                    _currentPose = SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius);
+                    _currentPose = SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius);
                     if (t >= 1f)
                     {
                         EnterPhase(Phase.Recovery);
@@ -1052,8 +1120,77 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            ApplyPose(Shown(_currentPose));
+            _heldPose = WithBodySwing(Shown(_currentPose));
+            ApplyPose(_heldPose);
             TickShield(settle);
+        }
+
+        /// <summary>
+        /// How much of the weapon's pose is the body's clip this frame, and where the clip has it. In
+        /// over the first part of the windup, out over the last of the recovery (from its start
+        /// when something stopped the blow).
+        /// </summary>
+        private void TickBodySwing(float dt)
+        {
+            if (IsBodySwing)
+            {
+                float p = AttackProgress;
+                float wanted = p < 1f ? SwingMath.SmoothStep01(p / 0.55f)
+                    : p < 2f ? 1f
+                    : float.IsNaN(StoppedAt) ? 1f - SwingMath.SmoothStep01((p - 2.3f) / 0.7f)
+                    : 1f - SwingMath.SmoothStep01((p - 2.1f) / 0.8f);
+                BodySwingWeight = Mathf.MoveTowards(BodySwingWeight, wanted, 10f * dt);
+            }
+            else
+            {
+                // Broken off (a feint, a stun, a weapon change): the body lets go of it at its own pace.
+                BodySwingWeight = BodySwing != null ? Mathf.MoveTowards(BodySwingWeight, 0f, 5f * dt) : 0f;
+            }
+
+            if (BodySwingWeight <= 0f)
+            {
+                return;
+            }
+
+            Pose world = BodySwing();
+            Quaternion toView = Quaternion.Inverse(viewAnchor.rotation);
+            Quaternion rotation = toView * world.rotation;
+            // Both edges of the axe cut: the weapon turns to whichever is nearer as it is raised,
+            // and keeps to it, rather than spinning half round in the hands.
+            if (CurrentPhase == Phase.Windup && AttackProgress < 0.2f)
+            {
+                _bodyEdgeFlipped = Vector3.Dot(rotation * Vector3.up, GuardPose().rotation * Vector3.up) < 0f;
+            }
+
+            if (_bodyEdgeFlipped)
+            {
+                rotation *= Quaternion.AngleAxis(180f, Vector3.forward);
+            }
+
+            _bodySwingPose = new Pose(viewAnchor.InverseTransformPoint(world.position), rotation);
+        }
+
+        /// <summary>
+        /// The pose with the body's clip blended in. On its way back to the guard the weapon is
+        /// brought round in front: straight there, its butt would pass through the bent waist.
+        /// </summary>
+        private Pose WithBodySwing(Pose pose)
+        {
+            if (BodySwingWeight <= 0f)
+            {
+                return pose;
+            }
+
+            pose.position += viewAnchor.InverseTransformVector(BodySwingShift);
+            Pose blended = SwingMath.Blend(pose, _bodySwingPose, BodySwingWeight);
+            if (CurrentPhase != Phase.Windup && CurrentPhase != Phase.Release)
+            {
+                float from = 2f * BodySwingWeight - 1f;
+                float midway = 1f - from * from * from * from; // out early, and out until the body is up
+                blended.position += viewAnchor.InverseTransformDirection(transform.forward) * (midway * bodySwingClearance);
+            }
+
+            return blended;
         }
 
         /// <summary>Poses the shield for the phase: lowered, raised to block, or driven out in a bash.</summary>
@@ -1177,6 +1314,11 @@ namespace MedievalCombat.Combat
 
         private void EnterPhase(Phase phase)
         {
+            if (phase == Phase.Windup)
+            {
+                StoppedAt = float.NaN;
+            }
+
             CurrentPhase = phase;
             _phaseTime = 0f;
             _blendFrom = _currentPose;
@@ -1187,6 +1329,7 @@ namespace MedievalCombat.Combat
         {
             if (CurrentPhase == Phase.Windup || CurrentPhase == Phase.Release)
             {
+                StoppedAt = AttackProgress;
                 EnterPhase(Phase.Recovery);
                 _phaseDuration = RecoveryTime;
             }
@@ -1283,10 +1426,18 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
+        /// A visible body swinging a two-handed weapon with its left hand leading (a spear): the
+        /// right hand, at the butt, must keep clear of the neck and not fold across the chest.
+        /// </summary>
+        private bool RightHandTrails => BodyClearance != null && weapon.IsTwoHanded && !weapon.RightHandOnSupportGrip;
+
+        /// <summary>What a cut turns about; see <see cref="risingCutPivot"/>.</summary>
+        private Vector3 SwingPivot(Vector2 travel) =>
+            RightHandTrails && travel.y > 0.1f ? shoulderPivot + risingCutPivot : shoulderPivot;
+
+        /// <summary>
         /// Fits the swing's arc above the ground: a wind-up or follow-through that would put the
         /// weapon (butt or tip) into the ground stops short, 5 degrees at a time.
-        /// </summary>
-        /// <summary>
         /// The windup is drawn back only as far as the weapon stays above the ground: a rising cut
         /// starts low, and must not start inside the floor. A falling or level strike goes its
         /// full way, and glances off the ground if it meets it, as a real cut does; a rising one
@@ -1296,8 +1447,23 @@ namespace MedievalCombat.Combat
         private void PlanSwing(Vector2 travel)
         {
             float floor = transform.position.y + groundClearance;
-            _swingWindup = ClearOfGround(travel, weapon.WindupAngle, floor);
-            _swingFollow = travel.y > 0.1f ? ClearOfGround(travel, weapon.FollowThroughAngle, floor) : weapon.FollowThroughAngle;
+            float windup = weapon.WindupAngle;
+            // Left hand leading, the spear's head out to the right carries the right hand across
+            // the body: further round than this, its wrist would fold. Drawn down further for a
+            // rising cut, the butt would take that hand up to the face.
+            if (RightHandTrails && (travel.x < -0.1f || travel.y > 0.1f))
+            {
+                windup = Mathf.Max(windup, -spearWindup);
+            }
+
+            _swingWindup = ClearOfGround(travel, windup, floor);
+            float follow = weapon.FollowThroughAngle;
+            if (RightHandTrails && travel.x > 0.1f)
+            {
+                follow = Mathf.Min(follow, spearFollowThrough);
+            }
+
+            _swingFollow = travel.y > 0.1f ? ClearOfGround(travel, follow, floor) : follow;
         }
 
         private float ClearOfGround(Vector2 travel, float end, float floor)
@@ -1308,7 +1474,7 @@ namespace MedievalCombat.Combat
             for (int i = 1; i <= steps; i++)
             {
                 float angle = i == steps ? end : Mathf.Sign(end) * step * i;
-                Pose pose = Shown(SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius));
+                Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
                 Vector3 along = pose.rotation * Vector3.forward;
                 float butt = viewAnchor.TransformPoint(pose.position + along * _weaponButt).y;
                 float tip = viewAnchor.TransformPoint(pose.position + along * _weaponTip).y;
@@ -1359,6 +1525,45 @@ namespace MedievalCombat.Combat
             return false;
         }
 
+        /// <summary>
+        /// Sweeps the blade between two poses it was held in (view space), a few centimetres of
+        /// its tip at a time.
+        /// </summary>
+        /// <returns>True when something stopped it; stoppedAt is the pose where it did.</returns>
+        private bool SweepHeld(Pose from, Pose to, float dt, out Pose stoppedAt)
+        {
+            stoppedAt = to;
+            Vector3 Along(Pose pose, float z) => viewAnchor.TransformPoint(pose.position + pose.rotation * Vector3.forward * z);
+            Vector3 tipTravel = Along(to, weapon.BladeEnd) - Along(from, weapon.BladeEnd);
+            Vector3 baseTravel = Along(to, weapon.BladeStart) - Along(from, weapon.BladeStart);
+            float travelled = Mathf.Max(tipTravel.magnitude, baseTravel.magnitude);
+            if (travelled < 1e-4f || dt <= 0f)
+            {
+                return false;
+            }
+
+            // Faster towards the head: the speed at a point is the base's and a share of the rest.
+            float baseSpeed = baseTravel.magnitude / dt;
+            float perMetre = (tipTravel.magnitude / dt - baseSpeed) / Mathf.Max(0.01f, weapon.BladeEnd - weapon.BladeStart);
+            Vector3 travelWorld = (tipTravel.sqrMagnitude > 1e-8f ? tipTravel : baseTravel).normalized;
+            int steps = Mathf.Max(1, Mathf.CeilToInt(travelled / maxThrustStep));
+            for (int step = 1; step <= steps; step++)
+            {
+                Pose pose = SwingMath.Blend(from, to, step / (float)steps);
+                Vector3 baseWorld = Along(pose, weapon.BladeStart);
+                Vector3 tipWorld = Along(pose, weapon.BladeEnd);
+                if (CheckBlades(baseWorld, tipWorld, travelWorld)
+                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, weapon.BladeStart, weapon.BladeEnd, travelWorld,
+                        perMetre, baseSpeed - perMetre * weapon.BladeStart))
+                {
+                    stoppedAt = pose;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <returns>True when something stopped the thrust; stoppedAt is the grip extension where it did.</returns>
         private bool SweepThrust(float fromExtension, float toExtension, float dt, out float stoppedAt)
         {
@@ -1395,7 +1600,7 @@ namespace MedievalCombat.Combat
         private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed)
         {
             // The blade where it is held: the same pose the model shows, kept out of the body.
-            Pose pose = Shown(SwingMath.GripPose(travel, angle, shoulderPivot, SwingRadius));
+            Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
             Vector3 blade = pose.rotation * Vector3.forward;
             float startRadius = SwingRadius + weapon.BladeStart;
             float endRadius = SwingRadius + weapon.BladeEnd;

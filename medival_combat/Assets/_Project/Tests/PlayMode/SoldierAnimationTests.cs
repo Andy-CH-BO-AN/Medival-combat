@@ -81,7 +81,13 @@ namespace MedievalCombat.Tests
             Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.Up, sword).Reversed, Is.True);
             Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.UpLeft, sword).Reversed, Is.True);
 
-            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.Down, axe).Move.State, Is.EqualTo(SoldierAnimation.Chop2H.State));
+            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.Down, axe).Move.State, Is.EqualTo(SoldierAnimation.AxeChop2H.State));
+            // The axe chop's own cut goes down to the left: rightward cuts mirror it.
+            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.DownLeft, axe).Mirrored, Is.False);
+            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.DownRight, axe).Mirrored, Is.True);
+            var longsword = Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_Longsword.asset");
+            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.DownLeft, longsword).Move.State, Is.EqualTo(SoldierAnimation.AxeChop2H.State));
+            Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.UpLeft, longsword).Move.State, Is.Not.EqualTo(SoldierAnimation.AxeChop2H.State), "the chop only cuts down or level");
             Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, sword).Move.State, Is.EqualTo(SoldierAnimation.Stab1H.State));
             Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, axe).Move.State, Is.EqualTo(SoldierAnimation.Stab2H.State));
             Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.Left, fists).Move.State, Is.EqualTo(SoldierAnimation.Punch.State));

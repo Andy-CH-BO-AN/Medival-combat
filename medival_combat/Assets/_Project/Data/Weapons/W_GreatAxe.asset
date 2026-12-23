@@ -21,7 +21,7 @@ MonoBehaviour:
   shaftDamageScale: 0.3
   modelPrefab: {fileID: 2462229694232920911, guid: 0bf6185716b7842eb9f69c7cc73b5185, type: 3}
   modelOffset: {x: 0, y: 0, z: 0}
-  supportGrip: 0.35
+  supportGrip: 0.3
   alternateGrip: {fileID: 0}
   gripSwitchTime: 0.35
   overrideGuard: 1
@@ -36,6 +36,7 @@ MonoBehaviour:
   risingSwings: 0
   swings: 1
   haftRoll: 120
+  wholeBodySwing: 1
   cutDamage: 62
   referenceSpeed: 16
   speedFactorRange: {x: 0.75, y: 1.3}
