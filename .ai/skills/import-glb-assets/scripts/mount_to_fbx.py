@@ -1,7 +1,7 @@
 """Blender: turns an animated animal GLB with a saddle into one FBX for a Unity Generic rig, and its PBR textures.
 
   Blender -b --factory-startup -P mount_to_fbx.py -- IN.glb OUTDIR NAME --lod0 MESH,MESH --lod1 ... --lod2 ...
-          [--gaits DONOR.glb:walk=02_Walk,...] [--parts body,mane,saddle] [--clips idle,walk,trot] [--saddle FORWARD,UP] [--shift BONE,BONE=FORWARD,UP] [--stiff saddle=BONE,BONE] [--texture 2048] [--sheet DIR]
+          [--gaits DONOR.glb:walk=02_Walk,...] [--parts body,mane,saddle] [--clips idle,walk,trot] [--saddle FORWARD,UP] [--shift BONE,BONE=FORWARD,UP] [--stiff saddle=BONE,BONE] [--fit MESH,MESH [--girth FORWARD,WIDTH]] [--texture 2048] [--sheet DIR]
 
 The GLB must keep its animations and have PNG textures: glb_to_png_textures.py --keep-animations.
 
@@ -15,6 +15,10 @@ The GLB must keep its animations and have PNG textures: glb_to_png_textures.py -
 - --gaits puts clips of another four-legged animal on this skeleton, in place of its own of that name.
 - --fall CLIP makes that fall end on the ground: lowest point at 0 in every frame and, with --gaits,
   rolled fully onto its side with legs, neck and tail let down.
+- --fit wraps a harness onto the back of an animal it was not modelled for (saddle_fit.py): name its mesh in
+  every level of detail. --fit-gap is how far off the skin flaps and straps lie, --fit-pad how far the seat rides on its pad, --fit-hang how much of its lowest part
+  (stirrups) stays in one piece, --girth FORWARD,WIDTH adds a girth round the belly, FORWARD metres ahead of
+  the seat. The rider's seat and camera move with the saddle. Use it instead of --cling.
 - --parts names the materials in the order printed; each gets NAME_<part>_BaseColor.png (alpha kept),
   _MetallicSmoothness.png and _Normal.png when the source has them. A part without a texture whose
   mesh has vertex colours gets a palette texture made from them.
@@ -43,6 +47,11 @@ p.add_argument('--stiff', action='append', default=[], help='PART=BONE,BONE: thi
 p.add_argument('--gaits', default='', help='DONOR.glb:idle=THEIR_CLIP,walk=...: clips taken from another animal (four_leg_gaits.py)')
 p.add_argument('--supple', type=float, default=0.5, help='share of the donor\'s bending back to keep with --gaits')
 p.add_argument('--cling', default='', help='MESH,MESH: harness that follows the skin beside it away from the seat, so straps neither float nor sink in')
+p.add_argument('--fit', default='', help='MESH,MESH: harness to wrap onto this back (saddle_fit.py)')
+p.add_argument('--fit-gap', type=float, default=0.012)
+p.add_argument('--fit-pad', type=float, default=0.03, help='with --fit: how far off the skin the saddle\'s seat rides, on a pad')
+p.add_argument('--fit-hang', type=float, default=0.17)
+p.add_argument('--girth', default='', help='FORWARD,WIDTH in metres: with --fit, a girth round the belly')
 p.add_argument('--fall', default='', help='the clip it dies in: brought down onto the ground, whatever its height in the source')
 p.add_argument('--texture', type=int, default=2048)
 p.add_argument('--sheet')
@@ -136,6 +145,18 @@ sockets = {o.name: (shift @ o.matrix_world, o.parent_bone) for o in bpy.data.obj
 if 'socket_saddle_seat' in sockets:
     at, parent = sockets['socket_saddle_seat']
     sockets['socket_saddle_seat'] = (Matrix.Translation((0, -nudge[0], nudge[1])) @ at, parent)
+if a.fit:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from saddle_fit import fit
+    at_y, width = (float(x) for x in a.girth.split(',')) if a.girth else (None, 0)
+    side, up = fit(lods, standing, a.fit.split(','), a.fit_gap, a.fit_pad, a.fit_hang, at_y, width, sockets['socket_saddle_seat'][0].translation)
+    for name in ('socket_saddle_seat', 'socket_camera'):
+        if name in sockets:
+            at, parent = sockets[name]
+            sockets[name] = (Matrix.Translation((side, 0, up)) @ at, parent)
+    for o in sum(lods, []):
+        index = {g.index: g.name for g in o.vertex_groups}
+        used |= {index[g.group] for v in o.data.vertices for g in v.groups if g.weight > 1e-4}
 keep = set()
 for b in src.data.bones:
     if b.name in used or b.name.startswith('socket_') or any(parent == b.name for _, parent in sockets.values()):
