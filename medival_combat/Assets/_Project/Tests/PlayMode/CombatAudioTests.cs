@@ -1,0 +1,208 @@
+using System.Collections;
+using System.Collections.Generic;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>The fight's sounds: right sound for the event, silence when a clip is missing, capped voices.</summary>
+    public class CombatAudioTests
+    {
+        private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
+
+        private readonly List<Object> _spawned = new List<Object>();
+        private readonly List<SoundId> _played = new List<SoundId>();
+        private CombatAudio _audio;
+        private int _previousFrameRate;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+            // Sand from x = -10 to 10, stone from 10 to 30; both tops at y = 0.
+            GameObject sand = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sand.transform.position = new Vector3(0f, -0.5f, 0f);
+            sand.transform.localScale = new Vector3(20f, 1f, 20f);
+            sand.AddComponent<Surface>().Kind = SurfaceKind.Dirt;
+            _spawned.Add(sand);
+            GameObject stone = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stone.transform.position = new Vector3(20f, -0.5f, 0f);
+            stone.transform.localScale = new Vector3(20f, 1f, 20f);
+            _spawned.Add(stone);
+
+            var go = new GameObject("Audio");
+            _spawned.Add(go);
+            _audio = go.AddComponent<CombatAudio>();
+            _audio.Played += (id, _) => _played.Add(id);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (Object o in _spawned)
+            {
+                Object.Destroy(o);
+            }
+
+            _spawned.Clear();
+            _played.Clear();
+            Application.targetFrameRate = _previousFrameRate;
+        }
+
+        [UnityTest]
+        public IEnumerator MissingClips_PlayNothing_AndRaiseNoErrors()
+        {
+            Assert.That(_audio.Play(SoundId.HitFlesh, Vector3.zero), Is.False, "no library");
+            _audio.Library = Library();
+            Assert.That(_audio.Play(SoundId.HitStraw, Vector3.zero), Is.False, "no clip for straw");
+
+            MeleeCombatant walker = Fighter("Walker", new Vector3(0f, 0f, -6f), 0f);
+            yield return null;
+            for (int i = 0; i < 10; i++)
+            {
+                walker.transform.position += new Vector3(0f, 0f, 0.3f);
+                yield return null;
+            }
+
+            Assert.That(_played, Is.Empty);
+            Assert.That(_audio.ActiveVoices, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator Voices_AreCappedPerKind()
+        {
+            _audio.Library = Library(SoundId.HitFlesh, SoundId.Block);
+            yield return null;
+            int flesh = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                if (_audio.Play(SoundId.HitFlesh, Vector3.zero))
+                {
+                    flesh++;
+                }
+            }
+
+            Assert.That(flesh, Is.EqualTo(6), "six impacts at once at most");
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.True, "another kind still plays");
+        }
+
+        [UnityTest]
+        public IEnumerator Footsteps_FollowTheGroundUnderfoot()
+        {
+            // Short steps, so earlier steps have finished before the next ones need a voice.
+            _audio.Library = Library(0.05f, SoundId.StepSand, SoundId.StepStone);
+            MeleeCombatant walker = Fighter("Walker", new Vector3(0f, 0f, -6f), 0f);
+            yield return null;
+            yield return null;
+            for (int i = 0; i < 10; i++)
+            {
+                walker.transform.position += new Vector3(0f, 0f, 0.3f);
+                yield return null;
+            }
+
+            Assert.That(_played.FindAll(id => id == SoundId.StepSand).Count, Is.GreaterThanOrEqualTo(3), "a step every 0.75 m on sand");
+            Assert.That(_played, Has.No.Member(SoundId.StepStone));
+
+            // Let the sand steps finish, so the stone steps have voices free.
+            float until = Time.realtimeSinceStartup + 1f;
+            while (_audio.ActiveVoices > 0 && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
+
+            int before = _played.Count;
+            walker.transform.position = new Vector3(20f, 0f, -6f);
+            yield return null;
+            Assert.That(_played.Count, Is.EqualTo(before), "being placed 20 m away is not a step");
+            _played.Clear();
+            for (int i = 0; i < 10; i++)
+            {
+                walker.transform.position += new Vector3(0f, 0f, 0.3f);
+                yield return null;
+            }
+
+            Assert.That(_played.FindAll(id => id == SoundId.StepStone).Count, Is.GreaterThanOrEqualTo(3), "stone underfoot");
+            Assert.That(_played, Has.No.Member(SoundId.StepSand));
+        }
+
+        [UnityTest]
+        public IEnumerator HeldBlock_RingsSteel_AndTheSwingWhooshes()
+        {
+            _audio.Library = Library(SoundId.Block, SoundId.Whoosh);
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f);
+            yield return null; // the audio picks up both fighters
+
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f); // past the parry window
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            float end = Time.time + 1.5f;
+            while (!_played.Contains(SoundId.Block) && Time.time < end)
+            {
+                yield return null;
+            }
+
+            Assert.That(_played, Has.Member(SoundId.Whoosh), "the swing");
+            Assert.That(_played, Has.Member(SoundId.Block), "the block");
+        }
+
+        /// <summary>A library with a one-second silent clip for each of <paramref name="ids"/>.</summary>
+        private SoundLibrary Library(params SoundId[] ids) => Library(1f, ids);
+
+        /// <summary>A library with a silent clip of <paramref name="seconds"/> for each of <paramref name="ids"/>.</summary>
+        private SoundLibrary Library(float seconds, params SoundId[] ids)
+        {
+            var library = ScriptableObject.CreateInstance<SoundLibrary>();
+            _spawned.Add(library);
+            var entries = new SoundLibrary.Entry[ids.Length];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                AudioClip clip = AudioClip.Create(ids[i].ToString(), Mathf.Max(1, Mathf.RoundToInt(44100 * seconds)), 1, 44100, false);
+                _spawned.Add(clip);
+                entries[i] = new SoundLibrary.Entry { id = ids[i], clips = new[] { clip }, volume = 0.5f, pitchSpread = 0f };
+            }
+
+            library.SetEntries(entries);
+            return library;
+        }
+
+        private MeleeCombatant Fighter(string name, Vector3 feet, float yaw)
+        {
+            var go = new GameObject(name);
+            _spawned.Add(go);
+            go.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
+            var eye = new GameObject("Eye").transform;
+            eye.SetParent(go.transform, false);
+            eye.localPosition = new Vector3(0f, 1.42f, 0f);
+            go.AddComponent<Health>();
+            go.AddComponent<Stamina>();
+            var torso = new GameObject("Torso");
+            torso.transform.SetParent(go.transform, false);
+            torso.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+            var capsule = torso.AddComponent<CapsuleCollider>();
+            capsule.radius = 0.2f;
+            capsule.height = 0.8f;
+            capsule.isTrigger = true;
+            torso.AddComponent<HitZone>();
+            var combatant = go.AddComponent<MeleeCombatant>();
+            combatant.Configure(LoadSword(), eye);
+            return combatant;
+        }
+
+        private static WeaponDefinition LoadSword()
+        {
+#if UNITY_EDITOR
+            var sword = UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponDefinition>(SwordPath);
+            Assert.That(sword, Is.Not.Null, $"missing {SwordPath}");
+            return sword;
+#else
+            Assert.Ignore("needs the editor asset database");
+            return null;
+#endif
+        }
+    }
+}

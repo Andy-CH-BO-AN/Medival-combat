@@ -12,7 +12,10 @@ namespace MedievalCombat.Arena
     /// walkways, the top parapet, an outer facade of three storeys of Roman arches with
     /// half-columns and cornices, the main-gate portico, the Imperial box (pulvinar), marble
     /// statues on pedestals, braziers with fire, red banners, the velarium awning on its masts,
-    /// a paved apron and distant cypresses.
+    /// a paved apron and distant cypresses, a seated crowd of cut-out figures on the stands, dust
+    /// drifting over the sand, and a reflection probe over the sand so metal, gold
+    /// and marble in and around the arena reflect the colosseum instead of the default sky. All
+    /// of it is on the <c>Arena</c> layer, which is all that probe sees.
     ///
     /// Everything is built when the component is enabled (in the editor too) and never saved, so
     /// the scene holds only this component, its materials and the two statue meshes. One mesh
@@ -41,6 +44,9 @@ namespace MedievalCombat.Arena
             Grass,
             Foliage,
             Bark,
+            Crowd,
+            /// <summary>The statues' own marble: smooth and untextured (Marble is the textured stonework).</summary>
+            Statue,
         }
 
         [Serializable]
@@ -60,8 +66,16 @@ namespace MedievalCombat.Arena
         [SerializeField] private int treeSeed = 7;
         [SerializeField, Range(0, 120)] private int treeCount = 70;
         [SerializeField] private bool braziersLit = true;
+        [Tooltip("Seated spectators: cut-out figures from an atlas of 8 x 2 looks (the Crowd material).")]
+        [SerializeField] private bool crowd = true;
+        [SerializeField, Range(0f, 1f)] private float crowdFill = 0.62f;
+        [SerializeField] private int crowdSeed = 17;
+        [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
+        [SerializeField] private Material dustMaterial;
 
         private const string GeneratedName = "~Generated";
+        /// <summary>Layer of every generated object (Project Settings > Tags and Layers).</summary>
+        public const string ArenaLayerName = "Arena";
         private const float StatueFigureHeight = 2.4f;
         private const float PedestalHalf = 0.6f;
         private const float PedestalHeight = 1.2f;
@@ -74,14 +88,17 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Transform> Statues => _statues;
         public IReadOnlyList<Light> BrazierLights => _lights;
         public Transform Generated => _generated;
+        public ReflectionProbe ReflectionProbe => _probe;
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
+        private ReflectionProbe _probe;
 
-        public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary)
+        public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary, Material dust = null)
         {
             materials = partMaterials;
             fireMaterial = fire;
+            dustMaterial = dust;
             oratorStatue = orator;
             legionaryStatue = legionary;
             Rebuild();
@@ -117,6 +134,8 @@ namespace MedievalCombat.Arena
             BuildBanners();
             BuildVelarium();
             BuildGrounds();
+            BuildCrowd();
+            BuildDust();
 
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)
             {
@@ -128,7 +147,18 @@ namespace MedievalCombat.Arena
 
             var collision = new GameObject("Collision") { hideFlags = HideFlags.DontSave };
             collision.transform.SetParent(_generated, false);
-            collision.AddComponent<MeshCollider>().sharedMesh = _collision.ToMesh("Colosseum_Collision");
+            collision.AddComponent<MeshCollider>().sharedMesh = _collision.ToMesh("Colosseum_Collision", tangents: false);
+
+            int arenaLayer = LayerMask.NameToLayer(ArenaLayerName);
+            if (arenaLayer >= 0)
+            {
+                foreach (Transform child in _generated.GetComponentsInChildren<Transform>(true))
+                {
+                    child.gameObject.layer = arenaLayer;
+                }
+            }
+
+            BuildReflectionProbe(arenaLayer);
 
             _parts = null;
             _collision = null;
@@ -138,6 +168,7 @@ namespace MedievalCombat.Arena
         {
             _statues.Clear();
             _lights.Clear();
+            _probe = null;
             if (_generated == null)
             {
                 Transform found = transform.Find(GeneratedName);
@@ -178,6 +209,54 @@ namespace MedievalCombat.Arena
             else
             {
                 DestroyImmediate(o);
+            }
+        }
+
+        /// <summary>
+        /// A box-projected reflection probe filling the arena at eye height, reaching just past the
+        /// podium wall to the statues by the Imperial box. It is realtime but rendered once, here,
+        /// after the meshes exist: the colosseum never changes, and its geometry is generated at
+        /// load, so there is nothing to bake it from in the editor. It sees only the arena layer,
+        /// so the fighters standing in the scene at load are not frozen into every reflection.
+        /// </summary>
+        private void BuildReflectionProbe(int arenaLayer)
+        {
+            const float probeHeight = 1.7f;
+            float boxHeight = L.ParapetTopY + 5f; // ParapetTopY is computed, not a constant
+            const float beyondWall = 3f;
+            var go = new GameObject("ReflectionProbe") { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(_generated, false);
+            go.transform.localPosition = new Vector3(0f, probeHeight, 0f);
+            _probe = go.AddComponent<ReflectionProbe>();
+            _probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            _probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            _probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            _probe.boxProjection = true;
+            _probe.size = new Vector3(2f * (L.ArenaA + beyondWall), boxHeight, 2f * (L.ArenaB + beyondWall));
+            if (arenaLayer >= 0)
+            {
+                _probe.cullingMask = 1 << arenaLayer;
+            }
+
+            _probe.center = new Vector3(0f, boxHeight * 0.5f - probeHeight, 0f);
+            _probe.resolution = 256;
+            _probe.hdr = true;
+            _probe.RenderProbe();
+            if (Application.isPlaying)
+            {
+                // The skybox ambient is recomputed just after the scene loads (RenderQuality), after
+                // this first render; render again once it has settled.
+                StartCoroutine(RenderProbeAgain(_probe));
+            }
+        }
+
+        private static System.Collections.IEnumerator RenderProbeAgain(ReflectionProbe probe)
+        {
+            yield return null;
+            yield return null;
+            if (probe != null)
+            {
+                probe.RenderProbe();
             }
         }
 
@@ -222,13 +301,15 @@ namespace MedievalCombat.Arena
 
             facing.Normalize();
             float v = new Vector2(d1 - d0, y1 - y0).magnitude;
+            float u = 0f; // metres along the d0 edge, summed so neighbouring sectors meet exactly
             for (int i = 0; i < count; i++)
             {
                 float t0 = Mathf.Lerp(from, to, i / (float)count), t1 = Mathf.Lerp(from, to, (i + 1) / (float)count);
                 Vector3 a = L.Point(t0, d0, y0), b = L.Point(t1, d0, y0), c = L.Point(t1, d1, y1), d = L.Point(t0, d1, y1);
                 Vector3 n0 = L.Normal(t0) * facing.x + Vector3.up * facing.y;
                 Vector3 n1 = L.Normal(t1) * facing.x + Vector3.up * facing.y;
-                float u0 = i * Vector3.Distance(a, b), u1 = u0 + Vector3.Distance(a, b);
+                float u0 = u, u1 = u + Vector3.Distance(a, b);
+                u = u1;
                 builder.Quad(a, b, c, d, n0, n1, n1, n0, (n0 + n1) * 0.5f, new Vector2(u0, 0f), new Vector2(u1, v));
                 if (twoSided)
                 {
@@ -534,7 +615,8 @@ namespace MedievalCombat.Arena
             float s = StatueFigureHeight * scale / Mathf.Max(0.01f, figure.bounds.max.y);
             statue.transform.localScale = new Vector3(mirror ? -s : s, s, s);
             statue.AddComponent<MeshFilter>().sharedMesh = figure;
-            statue.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Marble);
+            // Scenes built before Part.Statue existed fall back to the stonework's marble.
+            statue.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Statue) ?? MaterialFor(Part.Marble);
             _statues.Add(statue.transform);
         }
 
@@ -699,6 +781,155 @@ namespace MedievalCombat.Arena
                 Vector3 p = L.Point(theta, d);
                 bark.Cylinder(p, Vector3.up, 0.22f, 0.18f, 1.3f, 6, caps: false);
                 foliage.Cylinder(p + Vector3.up * 0.9f, Vector3.up, r, 0f, h, 7);
+            }
+        }
+
+        // ------------------------------------------------------------------ crowd and dust
+
+        private const int CrowdAtlasColumns = 8;
+        private const int CrowdAtlasRows = 2;
+        private const float SpectatorWidth = 0.52f;
+        private const float SpectatorHeight = 1.04f;
+        private const float SeatSpacing = 0.62f;
+        /// <summary>Top of the Imperial box's pediment (see <see cref="BuildPulvinar"/>), plus a seated figure.</summary>
+        private const float ImperialBoxRoofY = 8.85f + 2.2f + 1f;
+        /// <summary>Half the Imperial box's width with its trim (see <see cref="BuildPulvinar"/>).</summary>
+        private const float ImperialBoxHalfWidth = 5.6f;
+
+        /// <summary>
+        /// One cut-out figure per seat on a share of the seats, standing on each tread and facing the
+        /// sand. All of them are one mesh (one draw call); aisles and the seats the Imperial box
+        /// stands on stay empty.
+        /// Seeded, so the crowd is the same on every load.
+        /// </summary>
+        private void BuildCrowd()
+        {
+            if (!crowd)
+            {
+                return;
+            }
+
+            var random = new System.Random(crowdSeed);
+            MeshBuilder people = Mesh(Part.Crowd);
+            float d = L.TerraceDepth, y = L.PodiumHeight;
+            foreach ((int rows, float walkway) in L.Tiers)
+            {
+                for (int r = 0; r < rows; r++)
+                {
+                    y += L.RowRise;
+                    float seatD = d + L.RowRun * 0.45f;
+                    int seats = Mathf.FloorToInt(L.Perimeter(seatD) / SeatSpacing);
+                    float[] thetas = L.ArcParameters(seatD, seats, (float)random.NextDouble());
+                    // The last parameter closes the loop (start + 2π), so it is skipped.
+                    for (int seat = 0; seat < seats; seat++)
+                    {
+                        float theta = thetas[seat];
+                        // Seats inside the Imperial box's footprint, up to its roof, are taken by the box.
+                        Vector3 seatPoint = L.Point(theta, seatD);
+                        bool behindBox = y < ImperialBoxRoofY && seatPoint.z > 0f
+                            && Mathf.Abs(seatPoint.x) < ImperialBoxHalfWidth + SpectatorWidth;
+                        if (random.NextDouble() > crowdFill || behindBox || NearAisle(theta, seatD))
+                        {
+                            continue;
+                        }
+
+                        int look = random.Next(CrowdAtlasColumns * CrowdAtlasRows);
+                        float scale = 0.92f + (float)random.NextDouble() * 0.14f;
+                        Spectator(people, theta, seatD + ((float)random.NextDouble() - 0.5f) * 0.12f, y, look, scale);
+                    }
+
+                    d += L.RowRun;
+                }
+
+                d += walkway;
+                // The walkway behind each tier has no seats.
+            }
+        }
+
+        private static void Spectator(MeshBuilder people, float theta, float d, float y, int look, float scale)
+        {
+            Vector3 facing = -L.Normal(theta);
+            // The viewer's right, looking at the figure from the sand (Unity is left-handed).
+            Vector3 right = Vector3.Cross(facing, Vector3.up).normalized * (SpectatorWidth * 0.5f * scale);
+            Vector3 foot = L.Point(theta, d, y);
+            Vector3 up = Vector3.up * (SpectatorHeight * scale);
+            float u0 = (look % CrowdAtlasColumns) / (float)CrowdAtlasColumns;
+            float v0 = (look / CrowdAtlasColumns) / (float)CrowdAtlasRows;
+            // Atlas row 0 is the top of the image, so flip V.
+            // Inset by half a texel of the 512 x 256 atlas so filtering never reads the next cell.
+            var inset = new Vector2(0.5f / 512f, 0.5f / 256f);
+            var uvMin = new Vector2(u0, 1f - v0 - 1f / CrowdAtlasRows) + inset;
+            var uvMax = new Vector2(u0 + 1f / CrowdAtlasColumns, 1f - v0) - inset;
+            people.Quad(foot - right, foot + right, foot + right + up, foot - right + up,
+                facing, facing, facing, facing, facing, uvMin, uvMax);
+        }
+
+        /// <summary>True on the radial stair strips of <see cref="BuildStands"/> (1.2 m wide).</summary>
+        private static bool NearAisle(float theta, float d)
+        {
+            const int aisles = 24;
+            float step = Mathf.PI * 2f / aisles;
+            float nearest = (Mathf.Round(theta / step - 0.5f) + 0.5f) * step;
+            if (NearAny(nearest, 90f, 14f))
+            {
+                return false; // no stair there: the Imperial box takes its place
+            }
+
+            float arc = Vector3.Distance(L.Point(theta, d), L.Point(nearest, d));
+            return arc < 0.9f;
+        }
+
+        /// <summary>Fine dust drifting in the low sun over the sand (alpha particles, world space).</summary>
+        private void BuildDust()
+        {
+            if (dustMaterial == null)
+            {
+                return;
+            }
+
+            var go = new GameObject("Dust") { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(_generated, false);
+            go.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            system.useAutoRandomSeed = false; // the same drift on every load
+            system.randomSeed = (uint)crowdSeed;
+            ParticleSystem.MainModule main = system.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.prewarm = true;
+            main.duration = 10f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(8f, 14f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.93f, 0.8f, 0.35f), new Color(0.9f, 0.82f, 0.68f, 0.2f));
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 600;
+            main.gravityModifier = 0f;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.rateOverTime = 45f;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(L.ArenaA * 1.6f, 2.8f, L.ArenaB * 1.6f);
+            ParticleSystem.NoiseModule noise = system.noise;
+            noise.enabled = true;
+            noise.strength = 0.12f;
+            noise.frequency = 0.25f;
+            noise.scrollSpeed = 0.1f;
+            ParticleSystem.ColorOverLifetimeModule colour = system.colorOverLifetime;
+            colour.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0f, 1f) });
+            colour.color = gradient;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = dustMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            if (Application.isPlaying)
+            {
+                system.Play();
             }
         }
 

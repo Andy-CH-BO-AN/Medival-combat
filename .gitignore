@@ -8,6 +8,8 @@
 **/[Uu]ser[Ss]ettings/
 **/[Mm]emoryCaptures/
 **/[Rr]ecordings/
+# Comparison shots from Medieval Combat > Capture Comparison Shots (attach to PRs, do not commit)
+medival_combat/[Ss]creenshots/
 
 # Asset meta data should only be ignored when the corresponding asset is also ignored
 !**/[Aa]ssets/**/*.meta
