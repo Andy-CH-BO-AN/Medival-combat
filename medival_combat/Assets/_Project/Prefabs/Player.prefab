@@ -1472,6 +1472,7 @@ GameObject:
   - component: {fileID: 5245436245092037201}
   - component: {fileID: 5652687457748134025}
   - component: {fileID: 4605281305435031239}
+  - component: {fileID: 4605281305435031240}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -1712,6 +1713,18 @@ MonoBehaviour:
   scrollCooldown: 0.3
   scrollForget: 0.25
   scrollBlockGuard: 0.3
+--- !u!114 &4605281305435031240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6057067177244999267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c64a68d3983243fd9e5f7fac4cf2ae72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.UI.FirstTimeHints
 --- !u!114 &5652687457748134025
 MonoBehaviour:
   m_ObjectHideFlags: 0

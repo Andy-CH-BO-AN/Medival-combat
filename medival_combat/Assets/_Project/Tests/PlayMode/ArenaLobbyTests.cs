@@ -7,6 +7,7 @@ using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
+using MedievalCombat.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -579,6 +580,32 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(1.2f);
             Assert.That(_lobby.Player.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(3));
             Assert.That(_lobby.Player.GetComponent<PlayerInputReader>().Suppressed, Is.False);
+        }
+
+        // ------------------------------------------------------------------ hints
+
+        [UnityTest]
+        public IEnumerator AHint_GoesOnceItsKeyWasUsed_AndDoesNotComeBack()
+        {
+            int seen = PlayerPrefs.GetInt("MedievalCombat.HintsSeen", 0);
+            try
+            {
+                FirstTimeHints.Forget();
+                FirstTimeHints.SetSeen(FirstTimeHints.Hint.Walk);
+                yield return Load();
+                var hints = _lobby.Player.GetComponent<FirstTimeHints>();
+                yield return new WaitForSeconds(2f);
+                Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Swing), "the first one not known yet");
+
+                yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Right));
+                Assert.That(hints.Current, Is.Null);
+                Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Swing), Is.True);
+                Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Block), Is.False, "nobody to block yet");
+            }
+            finally
+            {
+                PlayerPrefs.SetInt("MedievalCombat.HintsSeen", seen);
+            }
         }
 
         // ------------------------------------------------------------------ helpers
