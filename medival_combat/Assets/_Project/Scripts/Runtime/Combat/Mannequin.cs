@@ -100,6 +100,9 @@ namespace MedievalCombat.Combat
 
         // ------------------------------------------------------------------ setup
 
+        /// <summary>The foot (sole) below the knee along the shin, metres.</summary>
+        private const float FootBelowKnee = 0.42f;
+
         private void Awake()
         {
             _combatant = GetComponent<MeleeCombatant>();
@@ -143,6 +146,18 @@ namespace MedievalCombat.Combat
             {
                 Transform t = _bones[i].transform;
                 _stand[i] = new Pose(t.localPosition, t.localRotation);
+            }
+
+            if (_combatant == null)
+            {
+                _combatant = GetComponent<MeleeCombatant>();
+            }
+
+            if (_combatant != null && _combatant.KickFoot == null)
+            {
+                // The kick strikes where this right foot (the shin's end) really goes.
+                Transform shin = shinRight.transform;
+                _combatant.KickFoot = () => shin.TransformPoint(0f, -FootBelowKnee, 0f);
             }
 
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);

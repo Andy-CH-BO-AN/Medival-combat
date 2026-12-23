@@ -336,6 +336,8 @@ namespace MedievalCombat.Tests
         public IEnumerator ClosesIn_AndKicks_AnOpponentWhoKeepsBlocking()
         {
             MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.5f), 180f);
+            // A kick lands where the foot gets: give the target legs for it to land on.
+            AddLegs(target);
             DuelistProfile p = Passive();
             p.kickChance = 1f;
             DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p);
@@ -488,6 +490,19 @@ namespace MedievalCombat.Tests
             var combatant = go.AddComponent<MeleeCombatant>();
             combatant.Configure(_sword, eye);
             return combatant;
+        }
+
+        /// <summary>Legs below the torso (to the hips), as a body has: a kick lands on them.</summary>
+        private static void AddLegs(MeleeCombatant fighter)
+        {
+            var legs = new GameObject("Legs");
+            legs.transform.SetParent(fighter.transform, false);
+            legs.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+            var capsule = legs.AddComponent<CapsuleCollider>();
+            capsule.radius = 0.18f;
+            capsule.height = 0.9f;
+            capsule.isTrigger = true;
+            legs.AddComponent<HitZone>().Configure(BodyZone.Leg, SurfaceKind.Flesh);
         }
 
         private static T Load<T>(string path) where T : Object

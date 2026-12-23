@@ -26,6 +26,7 @@ namespace MedievalCombat.Tests
         };
 
         private GameObject _holder;
+        private GameObject _floor;
 
         [TearDown]
         public void TearDown()
@@ -33,6 +34,11 @@ namespace MedievalCombat.Tests
             if (_holder != null)
             {
                 Object.Destroy(_holder);
+            }
+
+            if (_floor != null)
+            {
+                Object.Destroy(_floor);
             }
 
             foreach (MeleeCombatant f in Object.FindObjectsByType<MeleeCombatant>())
@@ -160,10 +166,19 @@ namespace MedievalCombat.Tests
                 _holder.SetActive(false);
             }
 
-            var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), _holder.transform);
+            if (_floor == null)
+            {
+                // Ground under where they stand, for a body to fall onto.
+                _floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _floor.name = "Floor";
+                _floor.transform.position = new Vector3(-35f, -0.5f, 40f);
+                _floor.transform.localScale = new Vector3(30f, 1f, 20f);
+            }
+
+            // Made where it stands: a character controller does not follow its transform being moved.
+            var go = Object.Instantiate(Load<GameObject>(DuelistPrefabPath), new Vector3(look * 3f - 40f, 0f, 40f), Quaternion.Euler(0f, 180f, 0f), _holder.transform);
             go.GetComponent<SoldierBody>().Configure(SoldierPrefabs.Select(Load<GameObject>).ToArray(), look);
-            go.transform.SetParent(null);
-            go.transform.SetPositionAndRotation(new Vector3(look * 3f - 40f, 0f, 40f), Quaternion.Euler(0f, 180f, 0f));
+            go.transform.SetParent(null, true);
             go.GetComponent<DuelistBrain>().enabled = false;
             var fighter = go.GetComponent<MeleeCombatant>();
             if (shield)

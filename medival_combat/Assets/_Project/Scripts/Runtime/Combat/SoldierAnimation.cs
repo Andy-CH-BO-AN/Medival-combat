@@ -25,6 +25,9 @@ namespace MedievalCombat.Combat
         public const string KickLayerName = "Kick";
         public const int UpperLayer = 1;
         public const int KickLayer = 2;
+        public const string WholeBodyLayerName = "WholeBody";
+        /// <summary>The whole-body swing with its legs too, for a fighter standing still.</summary>
+        public const int WholeBodyLayer = 3;
 
         public const string EmptyState = "Empty";
         public const string BlockState = "Block";
@@ -47,36 +50,67 @@ namespace MedievalCombat.Combat
         {
             public readonly string State;
             public readonly string Clip;
+            /// <summary>Where the attack takes the clip up (normalised): past a wait at its start.</summary>
+            public readonly float Start;
             public readonly float WindupEnd;
             public readonly float StrikeEnd;
+            public readonly float Length;
             public readonly int StateId;
 
-            public Move(string state, string clip, float windupEnd, float strikeEnd)
+            /// <param name="length">The clip's length (seconds).</param>
+            /// <param name="windupSeconds">Where its windup ends (seconds).</param>
+            /// <param name="strikeSeconds">Where its strike ends (seconds).</param>
+            /// <param name="startSeconds">Where the attack takes it up (seconds).</param>
+            public Move(string state, string clip, float length, float windupSeconds, float strikeSeconds, float startSeconds = 0f)
             {
+                Start = startSeconds / length;
                 State = state;
                 Clip = clip;
-                WindupEnd = windupEnd;
-                StrikeEnd = strikeEnd;
+                Length = length;
+                WindupEnd = windupSeconds / length;
+                StrikeEnd = strikeSeconds / length;
                 StateId = Animator.StringToHash(state);
             }
         }
 
         // Key times measured from the clips (seconds / length): where the weapon hand starts its
         // fast travel and where it stops.
-        public static readonly Move Chop1H = new Move("Chop1H", "Melee_1H_Attack_Chop", 0.50f / 1.07f, 0.57f / 1.07f);
-        public static readonly Move SliceDiagonal1H = new Move("SliceDiagonal1H", "Melee_1H_Attack_Slice_Diagonal", 0.33f / 1.00f, 0.47f / 1.00f);
-        public static readonly Move SliceHorizontal1H = new Move("SliceHorizontal1H", "Melee_1H_Attack_Slice_Horizontal", 0.15f / 1.37f, 0.22f / 1.37f);
-        public static readonly Move Stab1H = new Move("Stab1H", "Melee_1H_Attack_Stab", 0.21f / 1.60f, 0.27f / 1.60f);
-        public static readonly Move Chop2H = new Move("Chop2H", "Melee_2H_Attack_Chop", 0.38f / 1.63f, 0.53f / 1.63f);
-        public static readonly Move Slice2H = new Move("Slice2H", "Melee_2H_Attack_Slice", 0.33f / 1.10f, 0.39f / 1.10f);
-        public static readonly Move Stab2H = new Move("Stab2H", "Melee_2H_Attack_Stab", 0.21f / 1.60f, 0.27f / 1.60f);
-        public static readonly Move Punch = new Move("Punch", "Melee_Unarmed_Attack_Punch_A", 0.29f / 1.17f, 0.42f / 1.17f);
-        public static readonly Move Bash = new Move("Bash", "Melee_Block_Attack", 0.28f / 1.07f, 0.43f / 1.07f);
-        public static readonly Move Kick = new Move(KickState, "Melee_Unarmed_Attack_Kick", 0.25f / 0.93f, 0.46f / 0.93f);
+        public static readonly Move Chop1H = new Move("Chop1H", "Melee_1H_Attack_Chop", 1.07f, 0.50f, 0.57f);
+        public static readonly Move SliceDiagonal1H = new Move("SliceDiagonal1H", "Melee_1H_Attack_Slice_Diagonal", 1.00f, 0.33f, 0.47f);
+        public static readonly Move SliceHorizontal1H = new Move("SliceHorizontal1H", "Melee_1H_Attack_Slice_Horizontal", 1.37f, 0.15f, 0.22f);
+        public static readonly Move Stab1H = new Move("Stab1H", "Melee_1H_Attack_Stab", 1.60f, 0.21f, 0.27f);
+        public static readonly Move Chop2H = new Move("Chop2H", "Melee_2H_Attack_Chop", 1.63f, 0.38f, 0.53f);
+        public static readonly Move Slice2H = new Move("Slice2H", "Melee_2H_Attack_Slice", 1.10f, 0.33f, 0.39f);
+        public static readonly Move Stab2H = new Move("Stab2H", "Melee_2H_Attack_Stab", 1.60f, 0.21f, 0.27f);
+        public static readonly Move Punch = new Move("Punch", "Melee_Unarmed_Attack_Punch_A", 1.17f, 0.29f, 0.42f);
+        public static readonly Move Bash = new Move("Bash", "Melee_Block_Attack", 1.07f, 0.28f, 0.43f);
+        public static readonly Move Kick = new Move(KickState, "Melee_Unarmed_Attack_Kick", 0.93f, 0.25f, 0.46f);
+
+        /// <summary>
+        /// The owner's Meshy two-handed axe attack (from SagaBurst): the axe raised overhead and
+        /// brought down from the upper right to the lower left with the whole body, down into a
+        /// lunge. The head's fast travel is 1.03–1.12 s.
+        /// </summary>
+        public static readonly Move AxeChop2H = new Move("AxeChop2H", "Melee_2H_Axe_Attack", 2.83f, 1.00f, 1.14f, 0.30f);
 
         public static readonly Move[] Moves =
         {
-            Chop1H, SliceDiagonal1H, SliceHorizontal1H, Stab1H, Chop2H, Slice2H, Stab2H, Punch, Bash,
+            Chop1H, SliceDiagonal1H, SliceHorizontal1H, Stab1H, Chop2H, Slice2H, Stab2H, Punch, Bash, AxeChop2H,
+        };
+
+        /// <summary>
+        /// How the whole-body chop's plane is turned (in the fighter's frame, about its shoulders) to
+        /// cut in a direction: rolled about the way it faces, and for the overhead chop also yawed,
+        /// so that the axe comes down on whoever stands straight ahead instead of past their side.
+        /// The clip itself cuts down to the left; the rightward cuts are its mirror image, turned
+        /// the other way.
+        /// </summary>
+        public static Quaternion ChopPlaneTurn(SwingDirection direction) => direction switch
+        {
+            SwingDirection.Down => Quaternion.Euler(0f, 16f, 0f) * Quaternion.Euler(0f, 0f, 28f),
+            SwingDirection.Left => Quaternion.Euler(0f, 0f, -42f),
+            SwingDirection.Right => Quaternion.Euler(0f, 0f, 42f),
+            _ => Quaternion.identity,
         };
 
         /// <summary>
@@ -84,6 +118,9 @@ namespace MedievalCombat.Combat
         /// </summary>
         public readonly struct Pick
         {
+            /// <summary>The most a clip's follow-through is sped up to fit the recovery.</summary>
+            public const float MaxRecoverySpeed = 1.25f;
+
             public readonly Move Move;
             public readonly bool Mirrored;
             public readonly bool Reversed;
@@ -96,13 +133,23 @@ namespace MedievalCombat.Combat
             }
 
             /// <summary>The clip's normalised time for an attack's progress (0..1 windup, 1..2 release, 2..3 recovery).</summary>
-            public float Time(float progress)
+            /// <param name="recoverySeconds">
+            /// How long the recovery lasts. The clip's follow-through then plays at no more than
+            /// <see cref="MaxRecoverySpeed"/> times its own speed, and the rest of it is left to
+            /// the fade back to the guard: squeezing a long follow-through into a short recovery
+            /// whips the arms (the free one most) through it in a few frames.
+            /// </param>
+            public float Time(float progress, float recoverySeconds = float.PositiveInfinity)
             {
+                float start = Reversed ? 0f : Move.Start;
                 float windupEnd = Reversed ? 1f - Move.StrikeEnd : Move.WindupEnd;
                 float strikeEnd = Reversed ? 1f - Move.WindupEnd : Move.StrikeEnd;
-                float t = progress < 1f ? Mathf.Lerp(0f, windupEnd, progress)
+                float recoveryEnd = Move.Length > 0f
+                    ? Mathf.Min(1f, strikeEnd + recoverySeconds * MaxRecoverySpeed / Move.Length)
+                    : 1f;
+                float t = progress < 1f ? Mathf.Lerp(start, windupEnd, progress)
                     : progress < 2f ? Mathf.Lerp(windupEnd, strikeEnd, progress - 1f)
-                    : Mathf.Lerp(strikeEnd, 1f, progress - 2f);
+                    : Mathf.Lerp(strikeEnd, recoveryEnd, progress - 2f);
                 t = Mathf.Clamp(t, 0f, 0.999f);
                 return Reversed ? 0.999f - t : t;
             }
@@ -129,6 +176,11 @@ namespace MedievalCombat.Combat
             if (bare)
             {
                 return new Pick(Punch);
+            }
+
+            if (weapon != null && weapon.SwingsWithWholeBody(direction))
+            {
+                return new Pick(AxeChop2H, mirrored: direction.ToVector().x > 0.1f);
             }
 
             Move chop = twoHanded ? Chop2H : Chop1H;
