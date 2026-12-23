@@ -238,6 +238,7 @@ namespace MedievalCombat.EditorTools
             lobby.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             lobby.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
             lobby.FindProperty("playerPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath);
+            lobby.FindProperty("dummyPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DummyPrefabPath);
             lobby.FindProperty("view").objectReferenceValue = BuildFirstPersonCamera(null, mainCamera);
             SerializedProperty materials = lobby.FindProperty("materials");
             void Use(string part, string material) =>

@@ -500,6 +500,7 @@ MonoBehaviour:
   mounts: {fileID: 11400000, guid: 1d71336a0aa0941c2943337c06f9ab59, type: 2}
   playerPrefab: {fileID: 6057067177244999267, guid: 16cc39ede572c437d924d82e82e01eee, type: 3}
   view: {fileID: 13387684}
+  dummyPrefab: {fileID: 5100935455815057388, guid: a75574e1c79ed4855885223d941bf866, type: 3}
   materials:
     Wood: {fileID: 2100000, guid: b9b6484706c604d919076d28f70b4c08, type: 2}
     Bronze: {fileID: 2100000, guid: e6c9bd01b184a458a8fe128fa52b6e22, type: 2}

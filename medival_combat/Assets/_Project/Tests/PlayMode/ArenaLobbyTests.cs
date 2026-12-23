@@ -146,6 +146,118 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.PlayerMount, Is.Zero);
         }
 
+        // ------------------------------------------------------------------ taking things
+
+        [UnityTest]
+        public IEnumerator EverythingInTheCatalogs_HasItsPlace_InReachOfTheRack()
+        {
+            yield return Load();
+            Picks picks = _lobby.Picks;
+            for (int i = 0; i < picks.Weapons.Count; i++)
+            {
+                FighterPick pick = picks.Mine;
+                pick.TakeWeapon(picks.Weapons, i);
+                picks.SetMine(pick);
+                Assert.That(Count<WeaponSlot>(s => s.IsMine), Is.EqualTo(1), picks.Weapons.Get(i).name);
+            }
+
+            Assert.That(Count<ShieldSlot>(s => true), Is.EqualTo(picks.Weapons.Shields.Count));
+            Assert.That(Count<MountStall>(s => true), Is.EqualTo(picks.Mounts.Count));
+            foreach (Spot spot in Spot.All)
+            {
+                if (spot is WeaponSlot || spot is ShieldSlot)
+                {
+                    Vector3 eye = ArenaLobby.StartPlace + Vector3.up * 1.66f;
+                    Assert.That(Vector3.Distance(eye, spot.Point), Is.LessThan(spot.Reach + 1f), spot.Title + ": a step away at most");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AWeaponTaken_LeavesItsPlace_AndTheOldOneHangsThereAgain()
+        {
+            DuelSettings.PlayerShield = 1;
+            yield return Load();
+            WeaponCatalog weapons = _lobby.Picks.Weapons;
+            WeaponSlot sword = Weapon(0), axe = Weapon(4);
+            Assert.That(weapons.Get(4).IsTwoHanded, Is.True, "the great axe");
+            Assert.That((sword.IsThere, axe.IsThere), Is.EqualTo((false, true)));
+            Assert.That(sword.MineVerb, Is.Null, "it is in the hand already");
+
+            axe.UseMine();
+            Assert.That((sword.IsThere, axe.IsThere), Is.EqualTo((true, false)));
+            Assert.That(DuelSettings.PlayerWeapon, Is.EqualTo(4));
+            Assert.That(DuelSettings.PlayerShield, Is.Zero, "both hands on the axe");
+            Assert.That(Shield(1).IsThere, Is.True, "so the shield hangs there again");
+            Assert.That(Shield(1).MineVerb, Is.Null, "and cannot be taken now");
+            yield return new WaitForSeconds(1.5f);
+            Assert.That(_lobby.Player.Weapon, Is.EqualTo(weapons.Get(4)));
+            Assert.That(_lobby.Player.ShieldActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator TheSpear_HangsThereOnce_ForBothGrips()
+        {
+            yield return Load();
+            WeaponSlot spear = Weapon(1);
+            Assert.That(Weapon(2), Is.EqualTo(spear));
+            spear.UseTheirs();
+            Assert.That(DuelSettings.OpponentWeapon, Is.EqualTo(1));
+            spear.UseTheirs();
+            Assert.That(DuelSettings.OpponentWeapon, Is.EqualTo(2), "asked again: the other grip");
+        }
+
+        [UnityTest]
+        public IEnumerator AShield_IsTakenAndHungBack_ForEitherOfYou()
+        {
+            yield return Load();
+            ShieldSlot shield = Shield(3);
+            shield.UseMine();
+            Assert.That((DuelSettings.PlayerShield, shield.IsThere), Is.EqualTo((3, false)));
+            shield.UseMine();
+            Assert.That((DuelSettings.PlayerShield, shield.IsThere), Is.EqualTo((0, true)));
+            shield.UseTheirs();
+            Assert.That((DuelSettings.OpponentShield, shield.IsThere), Is.EqualTo((3, true)), "the opponent's does not go from the rack");
+            shield.UseTheirs();
+            Assert.That(DuelSettings.OpponentShield, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator TheCrate_LetsTheOpponentDrawAtRandom_UntilHeIsGivenSomething()
+        {
+            yield return Load();
+            Find<CoveredCrate>(c => true).UseTheirs();
+            Assert.That(DuelSettings.OpponentRandom, Is.True);
+            Assert.That(Shield(1).TheirVerb, Is.Null);
+            Weapon(0).UseTheirs();
+            Assert.That(DuelSettings.OpponentRandom, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator AMountFromTheStable_IsRidden_AndTakenBack()
+        {
+            yield return Load();
+            MountStall stall = Find<MountStall>(s => s.Title == _lobby.Picks.Mounts.Name(2));
+            stall.UseMine();
+            yield return new WaitForSeconds(1.5f);
+            Assert.That(_lobby.Player.Ride, Is.Not.Null);
+            Assert.That(stall.IsThere, Is.False);
+            stall.UseMine();
+            yield return new WaitForSeconds(1.5f);
+            Assert.That(_lobby.Player.Ride, Is.Null);
+            Assert.That(stall.IsThere, Is.True);
+        }
+
+        [Test]
+        public void ThingsInARow_TouchButDoNotOverlap()
+        {
+            float[] places = Armoury.InARow(new[] { 1f, 0.5f, 2f }, out float width);
+            Assert.That(width, Is.EqualTo(3.5f).Within(1e-4f));
+            Assert.That(places[0], Is.EqualTo(-1.25f).Within(1e-4f));
+            Assert.That(places[1], Is.EqualTo(-0.5f).Within(1e-4f));
+            Assert.That(places[2], Is.EqualTo(0.75f).Within(1e-4f));
+        }
+
         // ------------------------------------------------------------------ ways out
 
         [UnityTest]
@@ -307,19 +419,36 @@ namespace MedievalCombat.Tests
 
         // ------------------------------------------------------------------ helpers
 
-        private Gate Gate(string title)
+        private static T Find<T>(System.Predicate<T> which) where T : Spot
         {
-            foreach (Gate gate in _lobby.Gates)
+            foreach (Spot spot in Spot.All)
             {
-                if (gate.Title == title)
+                if (spot is T found && which(found))
                 {
-                    return gate;
+                    return found;
                 }
             }
 
-            Assert.Fail("no gate " + title);
+            Assert.Fail("no such " + typeof(T).Name);
             return null;
         }
+
+        private static int Count<T>(System.Predicate<T> which) where T : Spot
+        {
+            int count = 0;
+            foreach (Spot spot in Spot.All)
+            {
+                count += spot is T found && which(found) ? 1 : 0;
+            }
+
+            return count;
+        }
+
+        private static Gate Gate(string title) => Find<Gate>(g => g.Title == title);
+
+        private static WeaponSlot Weapon(int index) => Find<WeaponSlot>(s => s.Holds(index));
+
+        private ShieldSlot Shield(int number) => Find<ShieldSlot>(s => s.Title == _lobby.Picks.Weapons.Shield(number).DisplayName);
 
         private void WalkTo(Vector3 place) => _lobby.Player.GetComponent<FirstPersonMotor>().Teleport(place, 0f);
 
