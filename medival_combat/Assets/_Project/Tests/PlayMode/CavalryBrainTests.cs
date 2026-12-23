@@ -17,7 +17,10 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
+            // Every frame is a sixtieth of a second of play however busy the machine is, so a seed always plays the same duel.
+            Time.captureDeltaTime = 1f / 60f;
             _world = new MountTestWorld();
+            Application.targetFrameRate = -1;
             for (int i = 0; i < 4; i++)
             {
                 bool ns = i < 2;
@@ -30,7 +33,7 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
-            Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
             _world.Clear();
         }
 
@@ -164,7 +167,17 @@ namespace MedievalCombat.Tests
             MeleeCombatant a = Side(sides[0], new Vector3(0f, 0f, -30f), 0f);
             MeleeCombatant b = Side(sides[1], new Vector3(0f, 0f, 30f), 180f);
             DuelistBrain first = Wake(a, b, 11), second = Wake(b, a, 23);
-            Time.timeScale = 2f;
+            int blocked = 0, parried = 0;
+            string hits = "";
+            void Contact(CombatContact c)
+            {
+                blocked += c.Type == ContactType.Blocked ? 1 : 0;
+                parried += c.Type == ContactType.Parried ? 1 : 0;
+            }
+
+            void Hit(MeleeCombatant who, HitInfo hit, HitZone zone) => hits += $" {(who == a ? "a" : "b")}:{hit.Damage:0}{(zone != null && zone.GetComponentInParent<Mount>() != null ? "m" : "")}";
+            MeleeCombatant.AnyContact += Contact;
+            MeleeCombatant.AnyHitLanded += Hit;
             float still = 0f, longestStill = 0f, clock = 0f;
             while (clock < 150f && !a.IsDead && !b.IsDead)
             {
@@ -185,7 +198,9 @@ namespace MedievalCombat.Tests
                 yield return null;
             }
 
-            Debug.Log($"ZZ {pairing}: {clock:0} s, {(a.IsDead ? sides[1] : b.IsDead ? sides[0] : "nobody")} wins; attacks {first.AttacksStarted}/{second.AttacksStarted}, lances {first.LancesLevelled}/{second.LancesLevelled}, shots {first.ShotsLoosed}/{second.ShotsLoosed}, health {HealthOf(a).Current:0}/{HealthOf(b).Current:0}, riding {a.Ride != null}/{b.Ride != null}, stood {longestStill:0.0} s");
+            MeleeCombatant.AnyContact -= Contact;
+            MeleeCombatant.AnyHitLanded -= Hit;
+            Debug.Log($"{pairing}: {clock:0} s, {(a.IsDead ? sides[1] : b.IsDead ? sides[0] : "nobody")} wins; attacks {first.AttacksStarted}/{second.AttacksStarted}, lances {first.LancesLevelled}/{second.LancesLevelled}, shots {first.ShotsLoosed}/{second.ShotsLoosed}, health {HealthOf(a).Current:0}/{HealthOf(b).Current:0}, riding {a.Ride != null}/{b.Ride != null}, stood {longestStill:0.0} s, blocked {blocked}, parried {parried}, hits{hits}");
             Assert.That(a.IsDead || b.IsDead, Is.True, $"after {clock:0} s nobody has won");
             Assert.That(longestStill, Is.LessThan(6f), "a mount stood stuck");
         }

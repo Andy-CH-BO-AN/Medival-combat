@@ -214,7 +214,7 @@ namespace MedievalCombat.AI
             }
 
             float rate = _self.CurrentPhase == MeleeCombatant.Phase.Release ? (Mine != null ? turnSpeed : releaseTurnSpeed) : turnSpeed;
-            float yaw = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+            float yaw = Mine != null ? TurnInSaddle(to) : Vector3.SignedAngle(transform.forward, to, Vector3.up);
             yaw = Mathf.Clamp(yaw, -rate * dt, rate * dt);
 
             float pitchDelta = 0f;

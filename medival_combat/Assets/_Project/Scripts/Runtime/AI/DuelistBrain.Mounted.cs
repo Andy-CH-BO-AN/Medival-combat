@@ -20,13 +20,17 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>He rides out this far before he turns for the next charge (m).</summary>
-        private const float RideOutTo = 26f;
-        private const float RideOutSeconds = 4.5f;
+        private const float RideOutTo = 20f;
+        private const float RideOutSeconds = 3.5f;
         private const float TurnSeconds = 6f;
+        /// <summary>He follows on a tail this long before he gives it up.</summary>
+        private const float TailSeconds = 2f;
         /// <summary>A mounted archer circles at this distance (m).</summary>
         private const float CircleAt = 20f;
+        /// <summary>How far round he can still shoot well (degrees from the mount's nose).</summary>
+        private const float ShootBehind = 120f;
         /// <summary>How far beside a rider, and beside a man on foot, he passes (m).</summary>
-        private const float PassRider = 1.55f, PassFootman = 1.2f;
+        private const float PassRider = 1.55f, PassFootman = 0.95f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
         private const float Swerve = 0.7f;
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
@@ -37,8 +41,11 @@ namespace MedievalCombat.AI
         private Pass _pass;
         private float _passUntil;
         private float _turnUntil;
+        private float _tailing;
+        private bool _breakingOff;
         private float _side = 1f;           // 1: he keeps the opponent on his right
         private bool _sideChosen;
+        private bool _rideDown;             // straight at a man on foot, to run him over
         private bool _lanceDecided;
         private bool _lancePlanned;
         private bool _aimAtMount;
@@ -72,6 +79,23 @@ namespace MedievalCombat.AI
 
         /// <summary>Extra reach a blow has because one of them rides at the other.</summary>
         private float ThreatMargin => Mine == null && Theirs == null ? 0f : Mathf.Max(0f, Closing) * 0.5f;
+
+        /// <summary>
+        /// How far he turns to look this way from the saddle (degrees). He cannot look straight
+        /// behind him, so what has gone round behind his back he finds again over his other
+        /// shoulder, by way of the mount's head.
+        /// </summary>
+        private float TurnInSaddle(Vector3 way)
+        {
+            float now = Mine.Rider.Twist;
+            float wanted = Vector3.SignedAngle(Mine.transform.forward, way, Vector3.up);
+            if (Mathf.Abs(wanted) > Rider.LookLimit)
+            {
+                wanted = Rider.LookLimit * (now >= 0f ? 1f : -1f);
+            }
+
+            return wanted - now;
+        }
 
         private void StopRiding()
         {
@@ -113,6 +137,29 @@ namespace MedievalCombat.AI
                     break;
             }
 
+            // On the tail of a mount as fast as his own he never gets there: he leaves it and
+            // makes room, so that they can come at each other again.
+            bool tailing = _pass == Pass.Charge && Theirs != null && distance < 14f && Mathf.Abs(Closing) < 2.5f
+                && Mine.Motor.Speed > ChargeSpeed && Vector3.Angle(mount.forward, Theirs.transform.forward) < 60f && Mathf.Abs(bearing) < 60f;
+            _tailing = tailing ? _tailing + Time.deltaTime : 0f;
+            if (_tailing > (opponent.HasBow ? TailSeconds * 2f : TailSeconds))
+            {
+                _tailing = 0f;
+                _breakingOff = true;
+                _pass = Pass.RideOut;
+                _passUntil = Time.time + RideOutSeconds;
+                _sideChosen = false;
+                _lanceDecided = false;
+                _self.LowerLance();
+            }
+
+            _breakingOff &= _pass == Pass.RideOut;
+            if (_breakingOff)
+            {
+                Head(-to, 1f, Mathf.Abs(bearing) > 120f);
+                return;
+            }
+
             if (_pass == Pass.RideOut)
             {
                 Head(Quaternion.AngleAxis(-_side * 8f, Vector3.up) * mount.forward, 1f, true);
@@ -123,6 +170,7 @@ namespace MedievalCombat.AI
             {
                 _sideChosen = true;
                 _side = bearing > -12f ? 1f : -1f; // the sword hand's side unless he is well to the left
+                _rideDown = Theirs == null && !_self.CanCouch && Roll() < 0.4f;
             }
 
             float closing = Closing;
@@ -131,7 +179,7 @@ namespace MedievalCombat.AI
             theirs.y = 0f;
             Vector3 meet = to + theirs * lead;
             Vector3 way = meet.normalized;
-            float beside = Theirs != null ? PassRider : PassFootman;
+            float beside = Theirs != null ? PassRider : _rideDown ? 0f : PassFootman;
             meet -= Vector3.Cross(Vector3.up, way) * (_side * beside);
             float off = Mathf.Abs(Vector3.SignedAngle(mount.forward, meet, Vector3.up));
             // Turning round he slows down, to turn short; then flat out.
@@ -152,7 +200,9 @@ namespace MedievalCombat.AI
             Vector3 way = to.normalized;
             Vector3 round = Vector3.Cross(Vector3.up, way) * _circle;
             float nearer = Mathf.Clamp((distance - CircleAt) / 8f, -1.5f, 1.5f);
-            Head(round + way * nearer, 1f, distance < CircleAt * 0.5f || Closing > 8f);
+            // One on his tail he keeps where he can still turn and shoot at him.
+            Vector3 heading = Vector3.RotateTowards(way, (round + way * nearer).normalized, ShootBehind * Mathf.Deg2Rad, 0f);
+            Head(heading, 1f, distance < CircleAt * 0.5f || Closing > 8f);
         }
 
         /// <summary>
