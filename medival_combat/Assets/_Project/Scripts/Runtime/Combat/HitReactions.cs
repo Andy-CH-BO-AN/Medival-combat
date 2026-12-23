@@ -164,7 +164,7 @@ namespace MedievalCombat.Combat
             _state = State.Down;
             if (_mannequin != null)
             {
-                _mannequin.GoLimp(push, deathSpeed, hit.Point);
+                _mannequin.GoLimp(push, deathSpeed, hit.Point, letGo: true);
             }
 
             Raise(new HitReaction(this, HitReactionTier.Death, Stagger(push), push, hit));

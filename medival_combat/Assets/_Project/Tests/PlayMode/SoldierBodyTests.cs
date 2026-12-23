@@ -176,6 +176,50 @@ namespace MedievalCombat.Tests
             Assert.That(npc.ShieldRig.IsChildOf(npc.ViewAnchor), Is.True, "shield back on the view anchor");
         }
 
+        [UnityTest]
+        public IEnumerator Death_HandsLetGo_GearFallsFlat_AndReviveTakesItBack([Values(false, true)] bool knockedDownFirst)
+        {
+            MeleeCombatant swordsman = Spawn(3, "W_ArmingSword", true);
+            MeleeCombatant axeman = Spawn(5, "W_GreatAxe", false);
+            yield return new WaitForSeconds(0.3f);
+            var fighters = new[] { swordsman, axeman };
+            var sword = Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_ArmingSword.asset");
+            foreach (MeleeCombatant f in fighters)
+            {
+                var hit = new HitInfo(BodyZone.Torso, 9999f, false, f.transform.position + Vector3.up * 1.3f, f.transform.forward, 15f, null, sword);
+                if (knockedDownFirst)
+                {
+                    f.GetComponent<HitReactions>().React(HitReactionTier.Knockdown, hit);
+                    Assert.That(f.HandsOpen, Is.False, "a fighter who will get up keeps hold");
+                }
+
+                f.Health.ApplyHit(hit);
+                Assert.That(f.HandsOpen, Is.True);
+                Assert.That(f.WeaponRig.GetComponentInParent<DroppedGear>(), Is.Not.Null, "the weapon falls by itself");
+            }
+
+            Assert.That(swordsman.ShieldRig.GetComponentInParent<DroppedGear>(), Is.Not.Null, "so does the shield");
+            yield return new WaitForSeconds(3f);
+            foreach (MeleeCombatant f in fighters)
+            {
+                float tilt = Mathf.Abs(Mathf.Asin(f.WeaponRig.forward.y) * Mathf.Rad2Deg);
+                Assert.That(tilt, Is.LessThan(35f), $"{f.Weapon.name} does not stand up in the air");
+                Assert.That(f.WeaponRig.position.y, Is.InRange(-0.1f, 0.5f), $"{f.Weapon.name} is on the ground");
+                f.Health.Revive();
+            }
+
+            yield return null;
+            yield return null;
+            foreach (MeleeCombatant f in fighters)
+            {
+                Assert.That(f.HandsOpen, Is.False);
+                Assert.That(f.WeaponRig.parent, Is.EqualTo(f.ViewAnchor), "back in the hand");
+                Assert.That(f.GetComponentsInChildren<DroppedGear>(), Is.Empty);
+            }
+
+            Assert.That(swordsman.ShieldRig.parent, Is.EqualTo(swordsman.ViewAnchor));
+        }
+
         /// <summary>A duellist (brain off) wearing look <paramref name="look"/>, facing −Z, away from others.</summary>
         private MeleeCombatant Spawn(int look, string weapon, bool shield)
         {

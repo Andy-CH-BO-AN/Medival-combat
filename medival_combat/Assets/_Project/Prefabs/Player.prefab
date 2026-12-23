@@ -129,7 +129,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 8967652628224954293}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -139,7 +139,7 @@ CharacterJoint:
     spring: 0
     damper: 0
   m_LowTwistLimit:
-    limit: -130
+    limit: -110
     bounciness: 0
     contactDistance: 0
   m_HighTwistLimit:
@@ -548,7 +548,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 4256551530709667488}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -977,7 +977,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 6533214461706681177}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -1125,7 +1125,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 6030590038168285194}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -1276,7 +1276,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 4256551530709667488}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -2171,7 +2171,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 2860835390982935043}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -2320,7 +2320,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 6533214461706681177}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -2559,7 +2559,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 4256551530709667488}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -2708,7 +2708,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 8544662276457955659}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1
@@ -2718,7 +2718,7 @@ CharacterJoint:
     spring: 0
     damper: 0
   m_LowTwistLimit:
-    limit: -130
+    limit: -110
     bounciness: 0
     contactDistance: 0
   m_HighTwistLimit:
@@ -2975,7 +2975,7 @@ CharacterJoint:
   m_ConnectedBody: {fileID: 6533214461706681177}
   m_ConnectedArticulationBody: {fileID: 0}
   m_Anchor: {x: 0, y: 0, z: 0}
-  m_Axis: {x: 1, y: 0, z: 0}
+  m_Axis: {x: -1, y: 0, z: 0}
   m_AutoConfigureConnectedAnchor: 1
   m_ConnectedAnchor: {x: 0, y: 0, z: 0}
   m_AutoConfigureConnectedOrientation: 1

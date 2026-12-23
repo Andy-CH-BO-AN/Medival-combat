@@ -227,6 +227,8 @@ namespace MedievalCombat.Combat
         /// the fighter cannot attack or block.
         /// </summary>
         public bool WeaponPoseSuspended { get; set; }
+        /// <summary>The hands have let go (death): weapon and shield lie on the ground.</summary>
+        public bool HandsOpen { get; set; }
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
