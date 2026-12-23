@@ -71,8 +71,8 @@ namespace MedievalCombat.Mounts
         [Header("Sound")]
         [Tooltip("Paws rather than hooves.")]
         [SerializeField] private bool paws;
-        [Tooltip("Footfalls in one stride of the gallop.")]
-        [SerializeField, Min(1)] private int footfalls = 4;
+        [Tooltip("Hisses when it is hurt; others snort.")]
+        [SerializeField] private bool hisses;
 
         public float CruiseSpeed => cruiseSpeed;
         public float TopSpeed => topSpeed;
@@ -96,7 +96,7 @@ namespace MedievalCombat.Mounts
         public float ViewBob => viewBob;
         public Gait[] Gaits => gaits;
         public bool Paws => paws;
-        public int Footfalls => footfalls;
+        public bool Hisses => hisses;
 
         /// <summary>The tightest it turns at this speed (degrees per second).</summary>
         public float TurnAt(float speed)

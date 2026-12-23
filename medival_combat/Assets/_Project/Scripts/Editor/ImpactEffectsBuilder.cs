@@ -89,7 +89,30 @@ namespace MedievalCombat.EditorTools
                 Entry(SurfaceKind.Dirt, dust),
             }, new[] { sparks });
             EditorUtility.SetDirty(library);
+            BuildHoof(prefabFolder, materialFolder);
             return library;
+        }
+
+        /// <summary>What a mount throws up at speed: a little dust and clods of turf.</summary>
+        public static void BuildHoof(string prefabFolder, string materialFolder)
+        {
+            var alpha = AssetDatabase.LoadAssetAtPath<Material>($"{materialFolder}/M_FX_Alpha.mat");
+            ParticleSystem dust = Effect(prefabFolder, alpha, new Spec
+            {
+                Name = "FX_HoofDust", Count = 4,
+                Speed = new Vector2(0.4f, 1.3f), Lifetime = new Vector2(0.5f, 1.1f), Size = new Vector2(0.14f, 0.32f),
+                ColorA = new Color(0.55f, 0.49f, 0.38f, 0.3f), ColorB = new Color(0.45f, 0.42f, 0.33f, 0.18f), Gravity = -0.03f,
+                ConeAngle = 45f, GrowTo = 2.8f,
+            });
+            ParticleSystem clods = Effect(prefabFolder, alpha, new Spec
+            {
+                Name = "FX_HoofClods", Count = 5,
+                Speed = new Vector2(1.5f, 4f), Lifetime = new Vector2(0.4f, 0.75f), Size = new Vector2(0.02f, 0.055f),
+                ColorA = new Color(0.2f, 0.15f, 0.09f), ColorB = new Color(0.2f, 0.25f, 0.1f), Gravity = 1.6f, ConeAngle = 28f,
+            });
+            var library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>($"{prefabFolder}/ImpactEffects.asset");
+            library.Hoof = new[] { dust, clods };
+            EditorUtility.SetDirty(library);
         }
 
         private static ImpactEffectLibrary.Entry Entry(SurfaceKind surface, params ParticleSystem[] effects)

@@ -139,6 +139,11 @@ namespace MedievalCombat.Feedback
 
                 Vector3 heading = moved.normalized;
                 pair.Value.LastStep = position;
+                if (pair.Key.Ride != null)
+                {
+                    continue; // carried
+                }
+
                 bool left = pair.Value.LeftNext;
                 pair.Value.LeftNext = !left;
                 // Toes point where the fighter faces, so backing off or side-stepping leaves prints
@@ -206,7 +211,8 @@ namespace MedievalCombat.Feedback
             foreach (RaycastHit hit in hits)
             {
                 // Fighters' own colliders (hit zones) are skipped: only the ground counts.
-                if (hit.collider.GetComponent<HitZone>() != null || hit.collider.GetComponentInParent<MeleeCombatant>() != null)
+                if (hit.collider.GetComponent<HitZone>() != null || hit.collider.GetComponentInParent<MeleeCombatant>() != null
+                    || hit.collider.GetComponentInParent<Mounts.Mount>() != null)
                 {
                     continue;
                 }
