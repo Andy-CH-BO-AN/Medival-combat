@@ -6,7 +6,7 @@ namespace MedievalCombat.Modes
 {
     /// <summary>
     /// Outside the duel (the training ground), dresses and arms the player as picked
-    /// in the main menu, so it can all be tried on the dummies.
+    /// before he came, so it can all be tried on the dummies.
     /// </summary>
     public sealed class MenuLoadout : MonoBehaviour
     {

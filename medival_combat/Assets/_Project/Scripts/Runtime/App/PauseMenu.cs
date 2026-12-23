@@ -1,3 +1,4 @@
+using System;
 using MedievalCombat.Environment;
 using UnityEngine;
 
@@ -5,8 +6,9 @@ namespace MedievalCombat.App
 {
     /// <summary>
     /// Esc (or the gamepad's Start) during play pauses: time stops and a short list opens:
-    /// 繼續 (Esc again also resumes), the weather where there is any, 設定 and 回主選單. A mode can
-    /// switch it off (e.g. the duel once it is decided, where Esc goes straight to the menu).
+    /// 繼續 (Esc again also resumes), the weather where there is any, 設定 and a way out: back to
+    /// the arena the game starts in, or, there, out of the game (<see cref="LeaveBy"/>). A mode can
+    /// switch it off (e.g. the duel once it is decided).
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
@@ -16,6 +18,9 @@ namespace MedievalCombat.App
         private MenuList _list;
         private SettingsPage _settings;
         private bool _inSettings;
+        private string _leave = "回到場上";
+        private Action _onLeave = GameScenes.ToMainMenu;
+        private bool _studio;
 
         /// <summary>When false Esc does nothing here (and an open pause is closed).</summary>
         public bool Allowed
@@ -36,6 +41,17 @@ namespace MedievalCombat.App
         /// <summary>The list on show while paused: the menu's own or the settings'.</summary>
         public MenuList List => _inSettings ? _settings.List : _list;
 
+        /// <summary>
+        /// What the last row says and does, and whether the settings offer the animation studio
+        /// (where leaving loses nothing).
+        /// </summary>
+        public void LeaveBy(string label, Action leave, bool studio)
+        {
+            _leave = label;
+            _onLeave = leave;
+            _studio = studio;
+        }
+
         private void OnDisable()
         {
             if (GamePause.IsPaused)
@@ -53,7 +69,7 @@ namespace MedievalCombat.App
 
             if (!GamePause.IsPaused)
             {
-                if (MenuInput.PausePressed)
+                if (MenuInput.PausePressed && MenuInput.Free)
                 {
                     Open();
                 }
@@ -69,7 +85,7 @@ namespace MedievalCombat.App
             _input.Read();
             if (MenuInput.StartPressed || (!_inSettings && _input.Back))
             {
-                GamePause.Resume();
+                Resume();
             }
             else if (_inSettings)
             {
@@ -81,8 +97,15 @@ namespace MedievalCombat.App
             }
         }
 
+        private static void Resume()
+        {
+            MenuInput.Take();
+            GamePause.Resume();
+        }
+
         private void Open()
         {
+            MenuInput.Take();
             Build();
             _input.Reset();
             GamePause.Pause();
@@ -91,15 +114,15 @@ namespace MedievalCombat.App
         private void Build()
         {
             _inSettings = false;
-            _settings = new SettingsPage(() => _inSettings = false, studio: false);
-            _list = new MenuList().Add(MenuRow.Do("繼續", GamePause.Resume));
+            _settings = new SettingsPage(() => _inSettings = false, _studio);
+            _list = new MenuList().Add(MenuRow.Do("繼續", Resume));
             if (WeatherController.Active != null)
             {
                 _list.Add(MenuRow.Choose("天氣", CurrentWeather, StepWeather, oneAtATime: true));
             }
 
             _list.Add(MenuRow.Do("設定", () => _inSettings = true))
-                .Add(MenuRow.Do("回主選單", GameScenes.ToMainMenu, apart: true));
+                .Add(MenuRow.Do(_leave, _onLeave, apart: true));
         }
 
         private static string CurrentWeather() =>
@@ -113,7 +136,7 @@ namespace MedievalCombat.App
             }
 
             int count = WeatherSettings.All.Length;
-            int now = System.Array.IndexOf(WeatherSettings.All, WeatherController.Active.Current);
+            int now = Array.IndexOf(WeatherSettings.All, WeatherController.Active.Current);
             WeatherSettings.Selected = WeatherSettings.All[((now + way) % count + count) % count];
         }
 

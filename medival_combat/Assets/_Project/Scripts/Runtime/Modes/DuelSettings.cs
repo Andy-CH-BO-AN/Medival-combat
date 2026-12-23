@@ -17,7 +17,7 @@ namespace MedievalCombat.Modes
         Grassland = 1,
     }
 
-    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
+    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked before a fight, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";

@@ -78,6 +78,9 @@ namespace MedievalCombat.Combat
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
+        /// <summary>When true the grip key is used by something else just now (giving away what is looked at).</summary>
+        public bool GripBusy { get; set; }
+
         public SwingDirection PredictedDirection { get; private set; }
 
         public WeaponDefinition[] Loadout
@@ -169,7 +172,7 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TryStartKick();
             }
-            else if (_switchGrip != null && _switchGrip.WasPressedThisFrame())
+            else if (!GripBusy && _switchGrip != null && _switchGrip.WasPressedThisFrame())
             {
                 _combatant.TrySwitchGrip();
             }

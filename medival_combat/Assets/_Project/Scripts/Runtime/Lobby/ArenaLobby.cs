@@ -1,0 +1,496 @@
+using System;
+using System.Collections.Generic;
+using MedievalCombat.App;
+using MedievalCombat.Arena;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace MedievalCombat.Lobby
+{
+    /// <summary>
+    /// Where the game starts, instead of a menu: you stand in the arena in first person with the last
+    /// weapon in your hand. Look at a thing and E takes it, F gives it to your opponent; strike the
+    /// gong to fight; walk through a gate to the grassland, the training ground or out of the game.
+    /// Whoever would rather not walk has Enter (the same fight again), Tab (the <see cref="QuickList"/>)
+    /// and Esc (settings) from the first moment.
+    ///
+    /// The player here is spawned by code, so that he can be put into another body behind a blink of
+    /// the eyes; what he holds follows <see cref="Picks"/>, and picking with the mouse wheel or
+    /// changing the grip counts as a pick too.
+    /// </summary>
+    [RequireComponent(typeof(QuickList), typeof(PauseMenu))]
+    [DefaultExecutionOrder(-95)] // after PlayerInputReader (−100), before PlayerCombatInput (−90)
+    public sealed class ArenaLobby : MonoBehaviour
+    {
+        [SerializeField] private WeaponCatalog weapons;
+        [SerializeField] private SoldierRoster soldiers;
+        [SerializeField] private MountRoster mounts;
+        [SerializeField] private GameObject playerPrefab;
+        [Tooltip("The first-person camera; it is given the player's eyes to follow.")]
+        [SerializeField] private CinemachineCamera view;
+        [SerializeField] private PropMaterials materials;
+
+        /// <summary>Where the duel puts the player too, so the arena stays put as the fight begins.</summary>
+        public static readonly Vector3 StartPlace = new Vector3(0f, 0f, -9f);
+        private static readonly Vector3 GongPlace = new Vector3(1.3f, 0f, -7.1f);
+        /// <summary>From the blow on the gong until the eyes shut (s): time to hear it.</summary>
+        private const float GongSeconds = 0.55f;
+        /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
+        private const float TapSeconds = 0.38f;
+
+        private readonly List<Gate> _gates = new List<Gate>();
+        private readonly List<Spot> _spots = new List<Spot>();
+        private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
+        private readonly MenuInput _askInput = new MenuInput();
+        private MenuList _ask;
+        private QuickList _quick;
+        private PauseMenu _pause;
+        private CombatAudio _audio;
+        private MeleeCombatant _player;
+        private PlayerInputReader _reader;
+        private PlayerCombatInput _combat;
+        private FirstPersonMotor _motor;
+        private Mount _mount;
+        private InputAction _interact;
+        private InputAction _grip;
+        private int _wornLook;
+        private int _riddenMount;
+        private bool _changingHands;
+        private Func<string> _goTo; // set once he is on his way out
+        private float _goAt;
+        private float _pressedAt;
+
+        public Picks Picks { get; private set; }
+        public MeleeCombatant Player => _player;
+        public Gong Gong { get; private set; }
+        public IReadOnlyList<Gate> Gates => _gates;
+        public QuickList QuickList => _quick;
+        /// <summary>What is being looked at, or null.</summary>
+        public Spot Focus { get; private set; }
+        /// <summary>The question on leaving the game is up.</summary>
+        public bool IsAsking => _ask != null;
+
+        /// <summary>How another scene is gone to; replaced by tests.</summary>
+        public Action<string> Travel { get; set; } = Blink.Into;
+
+        // ------------------------------------------------------------------ setting up
+
+        private void Awake()
+        {
+            GamePause.Reset();
+            Picks = new Picks(soldiers, weapons, mounts);
+            Spawn(StartPlace, 0f, 0f);
+            BuildGong();
+            BuildGates();
+            Bind(InputSystem.actions);
+            _audio = GetComponent<CombatAudio>();
+            _quick = GetComponent<QuickList>();
+            _quick.Configure(Picks, FightAgain, Train);
+            _quick.Shown += OnQuickList;
+            _pause = GetComponent<PauseMenu>();
+            _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
+        }
+
+        /// <summary>Reads Interact and SwitchGrip from the Player map of the given asset; tests use their own.</summary>
+        public void Bind(InputActionAsset actions)
+        {
+            InputActionMap map = actions != null ? actions.FindActionMap("Player") : null;
+            _interact = map?.FindAction("Interact");
+            _grip = map?.FindAction("SwitchGrip");
+        }
+
+        private void BuildGong()
+        {
+            var go = new GameObject("Gong");
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(GongPlace, Quaternion.LookRotation(StartPlace - GongPlace));
+            Gong = go.AddComponent<Gong>();
+            Gong.Build(materials);
+            Gong.Says = () => DuelSettings.AnyMounted
+                ? $"對 {Picks.TheirName}，有人騎馬，到草地上打"
+                : $"對 {Picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}";
+            Gong.Struck += OnGong;
+        }
+
+        /// <summary>
+        /// The gates of the colosseum, by the angle they stand at. Another place to go to is another
+        /// line here; the gate under the Imperial box (90°) is still shut.
+        /// </summary>
+        private void BuildGates()
+        {
+            AddGate(0f, "草地", () => $"走進去就跟 {Picks.TheirName} 開打", () => Fight(DuelField.Grassland));
+            AddGate(180f, "訓練場", () => Picks.Mine.Mount > 0 ? "騎馬練衝鋒" : "木樁和陪練", Train);
+            AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
+        }
+
+        private void AddGate(float degrees, string title, Func<string> says, Action enter)
+        {
+            float theta = degrees * Mathf.Deg2Rad;
+            var go = new GameObject("Gate " + title);
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(ColosseumLayout.Point(theta, 0f), Quaternion.LookRotation(-ColosseumLayout.Normal(theta)));
+            var gate = go.AddComponent<Gate>();
+            gate.Configure(title, says, enter);
+            _gates.Add(gate);
+        }
+
+        // ------------------------------------------------------------------ the player
+
+        /// <summary>Puts a player as picked on his feet (or in the saddle) here.</summary>
+        private void Spawn(Vector3 position, float yaw, float pitch)
+        {
+            // Dressed before he wakes: under an object that is switched off (as FighterPick.Stand).
+            var holder = new GameObject("Dressing");
+            holder.SetActive(false);
+            GameObject go = Instantiate(playerPrefab, holder.transform);
+            go.name = "Player";
+            _wornLook = Picks.Mine.Look;
+            go.GetComponent<SoldierBody>().Configure(soldiers.Prefabs, _wornLook);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.SetParent(transform, true);
+            Destroy(holder);
+
+            _player = go.GetComponent<MeleeCombatant>();
+            _reader = go.GetComponent<PlayerInputReader>();
+            _combat = go.GetComponent<PlayerCombatInput>();
+            _motor = go.GetComponent<FirstPersonMotor>();
+            _motor.AddLook(new Vector2(0f, -pitch));
+            _player.WeaponChanged += OnWeaponChanged;
+            Changing(() => weapons.Arm(_player, Picks.Mine.Weapon, Picks.Mine.Shield));
+
+            _riddenMount = Picks.Mine.Mount;
+            _mount = mounts.GiveMount(_player, _riddenMount);
+
+            view.Target.TrackingTarget = _motor.CameraAnchor;
+            view.transform.SetPositionAndRotation(_motor.CameraAnchor.position, _motor.CameraAnchor.rotation);
+        }
+
+        /// <summary>
+        /// Another body, or another mount: behind a blink a new player stands where the old one did.
+        /// Not while the quick list is open: stepping through it would blink again and again.
+        /// </summary>
+        private void DressAsPicked()
+        {
+            if (_player.Ride == null && _mount != null)
+            {
+                GotOff();
+            }
+
+            if (NeedsDressing && !_quick.IsOpen && !Blink.IsBusy)
+            {
+                Blink.Over(Redress);
+            }
+        }
+
+        private bool NeedsDressing => _wornLook != Picks.Mine.Look || _riddenMount != Picks.Mine.Mount;
+
+        private void Redress()
+        {
+            if (!NeedsDressing || _goTo != null)
+            {
+                return; // picked back again meanwhile, or he is off to the fight
+            }
+
+            Vector3 at = _mount != null ? _mount.transform.position : _player.transform.position;
+            float yaw = _motor.Yaw, pitch = _motor.Pitch;
+            _player.WeaponChanged -= OnWeaponChanged;
+            FighterPick.Remove(_player);
+            Spawn(at, yaw, pitch);
+            Hold(_quick.IsOpen || IsAsking);
+            _interact?.Reset(); // the E that put him in the saddle, still held, must not take him out again
+            SettleGates(at);
+        }
+
+        /// <summary>
+        /// He got off by himself: he goes on foot now, and his mount goes home. (Looked for each
+        /// frame, not told by the rider: he also gets off as the scene is unloaded on the way to the
+        /// fight, and that is no pick.)
+        /// </summary>
+        private void GotOff()
+        {
+            Destroy(_mount.gameObject);
+            _mount = null;
+            _riddenMount = 0;
+            FighterPick pick = Picks.Mine;
+            pick.Mount = 0;
+            Picks.SetMine(pick);
+            SettleGates(_player.transform.position);
+        }
+
+        /// <summary>Standing here is no walking into a gate.</summary>
+        private void SettleGates(Vector3 feet)
+        {
+            foreach (Gate gate in _gates)
+            {
+                gate.Settle(feet, _mount != null);
+            }
+        }
+
+        /// <summary>Scrolled to another weapon, or changed the grip: what is in the hand is the pick.</summary>
+        private void OnWeaponChanged(WeaponDefinition weapon)
+        {
+            int index = weapons.IndexOf(weapon);
+            if (_changingHands || index < 0 || index == Picks.Mine.Weapon)
+            {
+                return;
+            }
+
+            FighterPick pick = Picks.Mine;
+            pick.TakeWeapon(weapons, index);
+            Picks.SetMine(pick);
+        }
+
+        /// <summary>Brings the hands to what is picked: the shield while they are free, then the weapon.</summary>
+        private void HoldWhatIsPicked()
+        {
+            ShieldDefinition shield = weapons.Shield(Picks.Mine.Shield);
+            WeaponDefinition weapon = weapons.Get(Picks.Mine.Weapon);
+            if (_player.Shield != shield)
+            {
+                Changing(() => _player.SetShield(shield));
+            }
+            else if (_player.Weapon != weapon)
+            {
+                Changing(() => _player.TryChangeWeapon(weapon));
+            }
+        }
+
+        private void Changing(Action change)
+        {
+            _changingHands = true;
+            change();
+            _changingHands = false;
+        }
+
+        // ------------------------------------------------------------------ every frame
+
+        private void Update()
+        {
+            if (_goTo != null)
+            {
+                if (Time.time >= _goAt && !Blink.IsBusy)
+                {
+                    _goAt = float.PositiveInfinity;
+                    Travel(_goTo());
+                }
+
+                return;
+            }
+
+            DressAsPicked();
+            HoldWhatIsPicked();
+
+            if (IsAsking)
+            {
+                Ask();
+                return;
+            }
+
+            bool free = !GamePause.IsPaused && !_quick.IsOpen && MenuInput.Free && !Blink.IsBusy;
+            _pause.Allowed = GamePause.IsPaused || free;
+            Look(free);
+            bool use = UsePressed();
+            _combat.GripBusy = Focus != null && Focus.TheirVerb != null; // F gives it away instead
+            if (!free)
+            {
+                return;
+            }
+
+            if (MenuInput.EnterPressed)
+            {
+                FightAgain();
+            }
+            else if (MenuInput.ListPressed)
+            {
+                _quick.Open();
+            }
+            else if (Focus != null && Focus.MineVerb != null && use)
+            {
+                Focus.UseMine();
+            }
+            else if (Focus != null && Focus.TheirVerb != null && _grip != null && _grip.WasPressedThisFrame())
+            {
+                Focus.UseTheirs();
+            }
+            else if (_player.Ride == null || _player.Ride.Rider == null || _player.Ride.Rider.IsRiding) // not while getting on or off
+            {
+                foreach (Gate gate in _gates)
+                {
+                    if (gate.Watch(_player.transform.position, _player.Ride != null))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>E: at once on foot; in the saddle as it is let go, since holding it gets him off.</summary>
+        private bool UsePressed()
+        {
+            if (_interact == null)
+            {
+                return false;
+            }
+
+            bool pressed = _interact.WasPressedThisFrame();
+            if (pressed)
+            {
+                _pressedAt = Time.time;
+            }
+
+            return _player.Ride == null ? pressed : _interact.WasReleasedThisFrame() && Time.time - _pressedAt < TapSeconds;
+        }
+
+        private void Look(bool free)
+        {
+            if (!free)
+            {
+                Focus = null;
+                return;
+            }
+
+            _spots.Clear();
+            _targets.Clear();
+            foreach (Spot spot in Spot.All)
+            {
+                _spots.Add(spot);
+                _targets.Add(new Gaze.Target(spot.Point, spot.Size, spot.Reach));
+            }
+
+            Transform eye = _motor.CameraAnchor;
+            int looked = Gaze.Pick(eye.position, eye.forward, _targets, Focus != null ? _spots.IndexOf(Focus) : -1);
+            Focus = looked >= 0 ? _spots[looked] : null;
+        }
+
+        // ------------------------------------------------------------------ ways out
+
+        private void OnGong(MeleeCombatant by)
+        {
+            if (_audio != null)
+            {
+                _audio.Play(SoundId.Parry, Gong.Point);
+            }
+
+            if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)
+            {
+                return; // a blow that lands as he opens the list starts nothing under it
+            }
+
+            if (_audio != null)
+            {
+                _audio.Play(SoundId.CrowdCheer, transform.position);
+            }
+
+            DuelSettings.Field = DuelField.Colosseum; // the gong is for a fight right here
+            Leave(() => DuelSettings.Scene, GongSeconds);
+        }
+
+        /// <summary>The duel on the field picked last (or on the quick list).</summary>
+        public void FightAgain() => Leave(() => DuelSettings.Scene);
+
+        public void Fight(DuelField field)
+        {
+            DuelSettings.Field = field;
+            FightAgain();
+        }
+
+        public void Train() => Leave(() => DuelSettings.TrainingScene);
+
+        private void Leave(Func<string> where, float after = 0f)
+        {
+            _goTo = where;
+            _goAt = Time.time + after;
+            Focus = null;
+            _pause.Allowed = false;
+        }
+
+        private void AskToQuit()
+        {
+            MenuInput.Take();
+            _askInput.Reset();
+            _ask = new MenuList().Add(MenuRow.Do("留下", StayHere)).Add(MenuRow.Do("離開", GameScenes.Quit));
+            _pause.Allowed = false;
+            Focus = null;
+            Hold(true);
+        }
+
+        private void StayHere()
+        {
+            MenuInput.Take();
+            _ask = null;
+            Hold(false);
+        }
+
+        private void Ask()
+        {
+            if (!MenuInput.Free)
+            {
+                return;
+            }
+
+            _askInput.Read();
+            if (_askInput.Back)
+            {
+                StayHere();
+            }
+            else
+            {
+                _ask.Handle(_askInput);
+            }
+        }
+
+        private void OnQuickList(bool open)
+        {
+            _pause.Allowed = false; // allowed again from the next frame on
+            Hold(open);
+        }
+
+        /// <summary>While a list is open he stands still, and the mouse is free for it.</summary>
+        private void Hold(bool held)
+        {
+            _reader.Suppressed = held;
+            _combat.Suppressed = held;
+            _reader.ManageCursor = !held;
+            Cursor.lockState = held ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = held;
+        }
+
+        // ------------------------------------------------------------------ what is written
+
+        private void OnGUI()
+        {
+            if (GamePause.IsPaused || _quick.IsOpen)
+            {
+                return;
+            }
+
+            MenuStyle.Fit();
+            if (IsAsking)
+            {
+                MenuStyle.ShadeLeft(1000f);
+                float y = MenuStyle.Height * 0.4f;
+                MenuStyle.Word(new Rect(112f, y - 104f, 600f, 80f), "離開遊戲？", MenuStyle.Name);
+                _ask.Draw(90f, y, 500f);
+                return;
+            }
+
+            if (Event.current.type != EventType.Repaint || _goTo != null)
+            {
+                return;
+            }
+
+            LobbyWords.Crosshair();
+            LobbyWords.Keys();
+            if (Focus != null)
+            {
+                LobbyWords.Name(Focus);
+            }
+        }
+    }
+}

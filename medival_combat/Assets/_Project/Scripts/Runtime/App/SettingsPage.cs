@@ -24,9 +24,13 @@ namespace MedievalCombat.App
             ("滑鼠", "轉視角。揮砍前甩的方向就是刀的方向"),
             ("左鍵　Q", "揮砍、刺擊。拿弓時按住拉弓，放開射箭"),
             ("右鍵", "格擋。對手砍到前一瞬間按，就是 parry"),
+            ("拉弓時右鍵", "放下弓，不射"),
             ("R　V", "盾擊、踢"),
             ("F　滾輪", "換握法、換武器"),
             ("長按 E", "上馬、下馬"),
+            ("騎馬時", "W 加速，S 減速，A D 轉彎，Shift 全速"),
+            ("E", "開場時：用看著的東西"),
+            ("Enter　Tab", "開場時：再打一場、快速清單"),
             ("Esc", "暫停"),
         };
 
@@ -48,7 +52,7 @@ namespace MedievalCombat.App
             _list.Add(MenuRow.Do("按鍵說明", () => _showKeys = true, apart: true));
             if (studio)
             {
-                _list.Add(MenuRow.Do("動畫檢視室", () => GameScenes.Load(GameScenes.Studio)));
+                _list.Add(MenuRow.Do("動畫檢視室", () => Blink.Into(GameScenes.Studio)));
             }
 
             _list.Add(MenuRow.Do("返回", back));

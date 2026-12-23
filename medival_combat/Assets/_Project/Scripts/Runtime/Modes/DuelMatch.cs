@@ -12,7 +12,7 @@ namespace MedievalCombat.Modes
     /// <summary>
     /// One 1 vs 1 duel: the player against one DuelistBrain, to the death, no respawns.
     /// Countdown (both held) → fight → the first death decides it → after a short pause for the
-    /// fall, a result panel: 勝利 / 敗北, 再戰 or 回主選單; Esc also goes to the main menu.
+    /// fall, a result panel: 勝利 / 敗北, 再戰 or 回到場上, where the game starts; Esc also goes there.
     /// While the fight runs, Esc is the pause menu's.
     /// </summary>
     public sealed class DuelMatch : MonoBehaviour
@@ -31,13 +31,13 @@ namespace MedievalCombat.Modes
         [SerializeField, Min(0f)] private float countdownSeconds = 3f;
         [Tooltip("Seconds between the deciding blow and the result panel, to watch the fall.")]
         [SerializeField, Min(0f)] private float resultDelay = 1.8f;
-        [Tooltip("Use the difficulty picked in the main menu.")]
+        [Tooltip("Use the difficulty picked before the fight.")]
         [SerializeField] private bool useMenuDifficulty = true;
-        [Tooltip("Weapons the menu indexes into; with none set, both keep the weapons they were built with.")]
+        [Tooltip("Weapons the picks index into; with none set, both keep the weapons they were built with.")]
         [SerializeField] private WeaponCatalog weapons;
-        [Tooltip("The bodies picked in the main menu.")]
+        [Tooltip("The bodies picked before the fight.")]
         [SerializeField] private SoldierRoster soldiers;
-        [Tooltip("The mounts picked in the main menu. Empty where there is no room to ride.")]
+        [Tooltip("The mounts picked before the fight. Empty where there is no room to ride.")]
         [SerializeField] private MountRoster mounts;
 
         private Health _opponentHealth;
@@ -325,12 +325,12 @@ namespace MedievalCombat.Modes
                 GameScenes.Load(gameObject.scene.name); // the same field again
             }
 
-            if (GUI.Button(new Rect(x, y + 206f, width, 56f), "回主選單", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 206f, width, 56f), "回到場上", MenuStyle.Button))
             {
                 GameScenes.ToMainMenu();
             }
 
-            GUI.Label(new Rect(x, y + 270f, width, 26f), "按 Esc 回主選單", MenuStyle.Text);
+            GUI.Label(new Rect(x, y + 270f, width, 26f), "按 Esc 回到場上", MenuStyle.Text);
         }
     }
 }
