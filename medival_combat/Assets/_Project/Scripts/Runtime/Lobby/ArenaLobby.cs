@@ -50,6 +50,8 @@ namespace MedievalCombat.Lobby
         private const float GongSeconds = 0.55f;
         /// <summary>He is aiming at a man once he has looked at him this long (s), and still is this long after.</summary>
         private const float AimSeconds = 0.15f, AimKept = 0.2f;
+        /// <summary>A blow this soon after the last one was over belongs to the same go (s).</summary>
+        private const float GoSeconds = 0.4f;
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
         private const float TapSeconds = 0.38f;
 
@@ -77,6 +79,9 @@ namespace MedievalCombat.Lobby
         private Spot _aimed;
         private float _aimedSince;
         private float _aimedLast;
+        private bool _hasCalled; // a man, in this go of blows
+        private float _struckLast;
+        private readonly Collider[] _inTheWay = new Collider[16];
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -247,7 +252,7 @@ namespace MedievalCombat.Lobby
         }
 
         /// <summary>Where he stands, or as near to it as he (or his mount) has room beside the racks, the stable and the wall.</summary>
-        private static Vector3 RoomFor(Vector3 at, Mount mount)
+        private Vector3 RoomFor(Vector3 at, Mount mount)
         {
             float radius = mount != null ? mount.GetComponent<MountMotor>().Definition.Length * 0.5f : 0.35f;
             Vector3 way = Vector3.ProjectOnPlane(-at, Vector3.up).normalized; // to the middle of the arena
@@ -263,11 +268,20 @@ namespace MedievalCombat.Lobby
             return StartPlace;
         }
 
-        /// <summary>Nothing solid stands here, above the sand.</summary>
-        private static bool IsFree(Vector3 place, float radius)
+        /// <summary>Nothing solid stands here, above the sand, but he himself.</summary>
+        private bool IsFree(Vector3 place, float radius)
         {
             Vector3 low = Vector3.up * (radius + 0.2f), high = Vector3.up * Mathf.Max(radius + 0.2f, 1.6f);
-            return !Physics.CheckCapsule(place + low, place + high, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapCapsuleNonAlloc(place + low, place + high, radius, _inTheWay, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!IsHis(_inTheWay[i].transform))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -311,11 +325,12 @@ namespace MedievalCombat.Lobby
 
         /// <summary>
         /// The weapon pointed at a man in the line calls him out: the one he was aiming at, since the
-        /// flick of the mouse that gives a cut its direction turns the view off him.
+        /// flick of the mouse that gives a cut its direction turns the view off him. One go of blows
+        /// calls one man, wherever its cuts turn the view.
         /// </summary>
         private void OnStrike()
         {
-            if (_goTo != null)
+            if (_goTo != null || _hasCalled)
             {
                 return;
             }
@@ -324,6 +339,8 @@ namespace MedievalCombat.Lobby
             Spot at = aiming ? _aimed : Focus;
             if (at != null && at.StrikePicks && at.TheirVerb != null)
             {
+                _hasCalled = true;
+                _struckLast = Time.time;
                 at.UseTheirs();
             }
         }
@@ -411,7 +428,16 @@ namespace MedievalCombat.Lobby
             _pause.Allowed = GamePause.IsPaused || free;
             Look(free);
             bool use = UsePressed();
-            _combat.GripBusy = Focus != null && Focus.TheirVerb != null; // F gives it away instead
+            _combat.GripBusy = Focus != null && (Focus.TheirVerb != null || Focus.StrikePicks); // F gives it away instead
+            if (_player.IsAttacking)
+            {
+                _struckLast = Time.time;
+            }
+            else if (Time.time > _struckLast + GoSeconds)
+            {
+                _hasCalled = false;
+            }
+
             if (!free)
             {
                 return;

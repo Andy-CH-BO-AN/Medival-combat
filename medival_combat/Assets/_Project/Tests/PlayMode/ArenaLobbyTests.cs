@@ -359,6 +359,20 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator YouStepBack_FromWhereTheOpponentAppears()
+        {
+            yield return Load();
+            var place = new Vector3(0f, 0f, 11f);
+            WalkTo(place);
+            yield return null;
+            _lobby.Picks.SetTheirs(new FighterPick { Look = 4 });
+            yield return null;
+            Vector3 now = _lobby.Player.transform.position;
+            Assert.That(Vector3.Distance(now, place), Is.LessThan(0.6f), "a step, to the side he was on");
+            Assert.That(Vector3.ProjectOnPlane(now - Opponents.ChallengerPlace, Vector3.up).magnitude, Is.GreaterThan(2.3f));
+        }
+
+        [UnityTest]
         public IEnumerator AsManyTorchesBurn_AsHeIsGood()
         {
             DuelSettings.Difficulty = DuelDifficulty.Easy;
