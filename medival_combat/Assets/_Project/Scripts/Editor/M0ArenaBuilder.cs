@@ -71,9 +71,10 @@ namespace MedievalCombat.EditorTools
             // New ones last, so the weapon choices saved by their place in the list stay what they were.
             WeaponDefinition bow = WeaponsBuilder.BuildBow(palette.Wood, palette.Steel, palette.Leather);
             WeaponsBuilder.BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance);
+            WeaponDefinition huntingBow = WeaponsBuilder.BuildHuntingBow(bow);
             WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShields(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow,
-                partisan, bannerLance);
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance });
+                partisan, bannerLance, huntingBow);
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             s_soldierLooks = SoldiersBuilder.Build();
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);

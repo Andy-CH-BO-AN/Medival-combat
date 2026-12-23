@@ -34,6 +34,7 @@ namespace MedievalCombat.EditorTools
         public const string FistModelPrefabPath = ModelPrefabsFolder + "/WM_Fist.prefab";
         public const string BowPath = WeaponsFolder + "/W_Bow.asset";
         private const string BowModelFolder = Root + "/Models/Weapons/Bow";
+        public const string HuntingBowPath = WeaponsFolder + "/W_HuntingBow.asset";
         private const float ArrowLength = 0.76f;
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
         public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
@@ -212,7 +213,7 @@ namespace MedievalCombat.EditorTools
             var arrowMaterials = new[] { wood, steel, feather };
 
             WeaponDefinition bow = LoadOrCreate(BowPath, ConfigureBow);
-            Link(bow, BuildBowModel(limbs, material, cord, arrowMesh, arrowMaterials), Vector3.zero, null);
+            Link(bow, BuildBowModel("WM_Bow", limbs, material, cord, arrowMesh, arrowMaterials, 0.874f, -0.864f), Vector3.zero, null);
             SetName(bow, "弓");
             var so = new SerializedObject(bow);
             so.FindProperty("isBow").boolValue = true;
@@ -220,6 +221,44 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("arrowPrefab").objectReferenceValue = BuildArrow(arrowMesh, arrowMaterials);
             so.ApplyModifiedPropertiesWithoutUndo();
             return bow;
+        }
+
+        /// <summary>
+        /// Builds the hunting bow: drawn and loosed sooner than <paramref name="bow"/>, with a slower,
+        /// lighter arrow. It shares that bow's string, arrows and quiver.
+        /// </summary>
+        public static WeaponDefinition BuildHuntingBow(WeaponDefinition bow)
+        {
+            const string folder = Root + "/Models/Weapons/HuntingBow";
+            Mesh limbs = ImportMesh(folder + "/HuntingBow.obj", readable: true);
+            Material material = BuildMaterial(folder, "HuntingBow", MaterialsFolder + "/M_HuntingBow.mat");
+            var cord = AssetDatabase.LoadAssetAtPath<Material>(MaterialsFolder + "/M_BowString.mat");
+            Transform arrow = bow.ModelPrefab.GetComponent<Bow>().NockedArrow;
+            GameObject model = BuildBowModel("WM_HuntingBow", limbs, material, cord, arrow.GetComponent<MeshFilter>().sharedMesh,
+                arrow.GetComponent<MeshRenderer>().sharedMaterials, 0.674f, -0.682f);
+
+            WeaponDefinition hunting = LoadOrCreate(HuntingBowPath, so =>
+            {
+                ConfigureBow(so);
+                so.FindProperty("recoveryTime").floatValue = 0.85f;
+                so.FindProperty("drawTime").floatValue = 0.65f;
+                so.FindProperty("arrowSpeedRange").vector2Value = new Vector2(20f, 46f);
+                so.FindProperty("arrowDamage").floatValue = 30f;
+                so.FindProperty("holdStamina").floatValue = 10f;
+                so.FindProperty("drawMoveScale").floatValue = 0.65f;
+            });
+            Link(hunting, model, Vector3.zero, null);
+            SetName(hunting, "獵弓");
+            var from = new SerializedObject(bow);
+            var to = new SerializedObject(hunting);
+            to.FindProperty("isBow").boolValue = true;
+            foreach (string shared in new[] { "quiverPrefab", "arrowPrefab" })
+            {
+                to.FindProperty(shared).objectReferenceValue = from.FindProperty(shared).objectReferenceValue;
+            }
+
+            to.ApplyModifiedPropertiesWithoutUndo();
+            return hunting;
         }
 
         private static void ConfigureBow(SerializedObject so)
@@ -237,9 +276,10 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>Bow space (see <see cref="Bow"/>): the grip at the origin, limbs along ±Z, the shot along +Y.</summary>
-        private static GameObject BuildBowModel(Mesh limbs, Material material, Material cord, Mesh arrowMesh, Material[] arrowMaterials)
+        private static GameObject BuildBowModel(string name, Mesh limbs, Material material, Material cord, Mesh arrowMesh, Material[] arrowMaterials,
+            float topTip, float bottomTip)
         {
-            var root = new GameObject("WM_Bow");
+            var root = new GameObject(name);
             try
             {
                 var body = new GameObject("Limbs");
@@ -253,7 +293,8 @@ namespace MedievalCombat.EditorTools
                 var line = stringObject.AddComponent<LineRenderer>();
                 line.useWorldSpace = false;
                 line.positionCount = 3;
-                line.SetPositions(new[] { new Vector3(0f, -0.151f, 0.874f), Bow.NockAt(Bow.BraceHeight), new Vector3(0f, -0.151f, -0.864f) });
+                Vector3 top = new Vector3(0f, -0.151f, topTip), bottom = new Vector3(0f, -0.151f, bottomTip);
+                line.SetPositions(new[] { top, Bow.NockAt(Bow.BraceHeight), bottom });
                 line.widthMultiplier = 0.006f;
                 line.numCapVertices = 2;
                 line.sharedMaterial = cord;
@@ -272,8 +313,10 @@ namespace MedievalCombat.EditorTools
                 so.FindProperty("bowString").objectReferenceValue = line;
                 so.FindProperty("arrow").objectReferenceValue = arrow.transform;
                 so.FindProperty("arrowLength").floatValue = ArrowLength;
+                so.FindProperty("topTip").vector3Value = top;
+                so.FindProperty("bottomTip").vector3Value = bottom;
                 so.ApplyModifiedPropertiesWithoutUndo();
-                return PrefabUtility.SaveAsPrefabAsset(root, ModelPrefabsFolder + "/WM_Bow.prefab");
+                return PrefabUtility.SaveAsPrefabAsset(root, $"{ModelPrefabsFolder}/{name}.prefab");
             }
             finally
             {
@@ -614,6 +657,7 @@ namespace MedievalCombat.EditorTools
                 BuildShield("EagleShield", "雙頭鷹盾", so => TallShield(so, 1f)),
                 BuildShield("BerserkerShield", "狂戰士盾", RoundShield),
                 BuildShield("DragonShield", "龍紋盾", RoundShield),
+                BuildShield("LaurelShield", "月桂盾", KiteShield),
             };
         }
 
@@ -663,6 +707,14 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("blockStaminaCost").floatValue = 11f;
             so.FindProperty("bashWindupTime").floatValue = 0.21f;
             so.FindProperty("bashRecoveryTime").floatValue = 0.55f;
+        }
+
+        /// <summary>Long and narrow: covers the thighs, but less to the sides.</summary>
+        private static void KiteShield(SerializedObject so)
+        {
+            TallShield(so, 1.05f);
+            so.FindProperty("blockHalfAngle").floatValue = 76f;
+            so.FindProperty("blockStaminaCost").floatValue = 10f;
         }
 
         private static void RoundShield(SerializedObject so)

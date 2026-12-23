@@ -214,7 +214,7 @@ namespace MedievalCombat.App
                 float each = (width - labelWidth) / (shields + 1);
                 for (int i = 0; i <= shields; i++)
                 {
-                    string name = i == 0 ? "不拿盾" : weapons.Shield(i).DisplayName;
+                    string name = i == 0 ? "不拿盾" : weapons.Shield(i).DisplayName.TrimEnd('盾'); // narrow buttons
                     if (MenuStyle.Toggle(new Rect(x + labelWidth + i * each + 6f, y - 8f, each - 6f, 32f), name, i == shield) && i != shield)
                     {
                         shield = i;

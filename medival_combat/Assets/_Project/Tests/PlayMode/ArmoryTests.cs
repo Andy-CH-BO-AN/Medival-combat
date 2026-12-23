@@ -91,6 +91,24 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
+        public void TheHuntingBow_IsQuickerAndLighter_AndItsStringMeetsItsLimbs()
+        {
+            WeaponDefinition bow = Catalog.Weapons.First(w => w.name == "W_Bow");
+            WeaponDefinition hunting = Catalog.Weapons.First(w => w.name == "W_HuntingBow");
+            Assert.That(hunting.DrawTime, Is.LessThan(bow.DrawTime));
+            Assert.That(hunting.ArrowDamage, Is.LessThan(bow.ArrowDamage));
+            foreach (WeaponDefinition w in new[] { bow, hunting })
+            {
+                var line = w.ModelPrefab.GetComponentInChildren<LineRenderer>(true);
+                Vector3[] limbs = w.ModelPrefab.transform.Find("Limbs").GetComponent<MeshFilter>().sharedMesh.vertices;
+                foreach (int end in new[] { 0, 2 })
+                {
+                    Assert.That(limbs.Min(v => Vector3.Distance(v, line.GetPosition(end))), Is.LessThan(0.04f), $"{w.name}: the string is tied to the limb");
+                }
+            }
+        }
+
+        [Test]
         public void EveryShield_CoversTheChest_AndStopsBelowTheEyes()
         {
             Assert.That(Catalog.Shield(0), Is.Null, "0 is no shield");

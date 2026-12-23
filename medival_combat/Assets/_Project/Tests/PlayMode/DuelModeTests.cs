@@ -187,7 +187,7 @@ namespace MedievalCombat.Tests
 #else
             WeaponCatalog catalog = null;
 #endif
-            Assert.That(catalog.Shields.Count, Is.EqualTo(5));
+            Assert.That(catalog.Shields.Count, Is.EqualTo(6));
             Assert.That(catalog.Get(2).IsTwoHanded, Is.True);
             DuelSettings.OpponentWeapon = 2;
             DuelSettings.OpponentShield = 3;
