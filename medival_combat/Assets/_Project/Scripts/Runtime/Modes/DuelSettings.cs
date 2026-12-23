@@ -1,4 +1,3 @@
-using System;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using UnityEngine;
@@ -12,14 +11,16 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>Where a duel is fought. The numbers are saved, so they never change (1 is kept for the grassland).</summary>
+    /// <summary>Where a duel is fought. The numbers are saved, so they never change.</summary>
     public enum DuelField
     {
         Colosseum = 0,
+        Grassland = 1,
         VikingTown = 2,
+        MedievalTown = 3,
     }
 
-    /// <summary>The field, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
+    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
@@ -31,6 +32,8 @@ namespace MedievalCombat.Modes
         private const string OpponentRandomKey = "settings.duel.opponentRandom";
         private const string PlayerLookKey = "settings.duel.playerLook";
         private const string OpponentLookKey = "settings.duel.opponentLook";
+        private const string PlayerMountKey = "settings.duel.playerMount";
+        private const string OpponentMountKey = "settings.duel.opponentMount";
 
         /// <summary>Index into the weapon catalog of the player's weapon.</summary>
         public static int PlayerWeapon
@@ -81,6 +84,23 @@ namespace MedievalCombat.Modes
             set => SaveInt(OpponentLookKey, value + 1);
         }
 
+        /// <summary>The number of the player's mount in the mount roster, 0 on foot.</summary>
+        public static int PlayerMount
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(PlayerMountKey, 0));
+            set => SaveInt(PlayerMountKey, value);
+        }
+
+        /// <summary>The number of the opponent's mount, 0 on foot.</summary>
+        public static int OpponentMount
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentMountKey, 0));
+            set => SaveInt(OpponentMountKey, value);
+        }
+
+        /// <summary>Someone rides: that needs the open field, whatever field is picked.</summary>
+        public static bool AnyMounted => PlayerMount > 0 || OpponentMount > 0;
+
         private static void SaveInt(string key, int value)
         {
             PlayerPrefs.SetInt(key, Mathf.Max(0, value));
@@ -98,21 +118,38 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>The fields to pick from, in the menu's order.</summary>
-        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.VikingTown };
+        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown, DuelField.VikingTown };
 
+        /// <summary>Where the duel is fought.</summary>
         public static DuelField Field
         {
             get
             {
-                var saved = (DuelField)PlayerPrefs.GetInt(FieldKey, 0);
-                return Array.IndexOf(Fields, saved) >= 0 ? saved : DuelField.Colosseum;
+                var saved = (DuelField)PlayerPrefs.GetInt(FieldKey, (int)DuelField.Colosseum);
+                return System.Array.IndexOf(Fields, saved) >= 0 ? saved : DuelField.Colosseum;
             }
             set => SaveInt(FieldKey, (int)value);
         }
 
-        public static string Scene(DuelField field) => field == DuelField.VikingTown ? GameScenes.DuelVikingTown : GameScenes.Duel;
+        /// <summary>The scene of the duel on the field picked, or the open field when someone rides.</summary>
+        public static string Scene => AnyMounted ? GameScenes.FieldDuel : Field switch
+        {
+            DuelField.Grassland => GameScenes.FieldDuel,
+            DuelField.MedievalTown => GameScenes.DuelTown,
+            DuelField.VikingTown => GameScenes.DuelVikingTown,
+            _ => GameScenes.Duel,
+        };
 
-        public static string Label(DuelField field) => field == DuelField.VikingTown ? "維京城鎮" : "競技場";
+        /// <summary>Where the player trains: on the open field if he rides.</summary>
+        public static string TrainingScene => PlayerMount > 0 ? GameScenes.FieldTraining : GameScenes.Training;
+
+        public static string Label(DuelField field) => field switch
+        {
+            DuelField.Grassland => "草地",
+            DuelField.MedievalTown => "中古城鎮",
+            DuelField.VikingTown => "維京城鎮",
+            _ => "競技場",
+        };
 
         public static DuelistProfile Profile(DuelDifficulty difficulty) => difficulty switch
         {

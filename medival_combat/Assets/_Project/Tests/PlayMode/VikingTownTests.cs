@@ -102,15 +102,20 @@ namespace MedievalCombat.Tests
         [Test]
         public void Field_IsRemembered_AndEveryFieldIsBuilt()
         {
+            (int mine, int theirs) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
+            DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0; // on foot: a rider always gets the grassland
+            var scenes = new System.Collections.Generic.List<string>();
             foreach (DuelField field in DuelSettings.Fields)
             {
                 DuelSettings.Field = field;
                 Assert.That(DuelSettings.Field, Is.EqualTo(field));
                 Assert.That(DuelSettings.Label(field), Is.Not.Empty);
-                AssertBuilt(DuelSettings.Scene(field));
+                AssertBuilt(DuelSettings.Scene);
+                scenes.Add(DuelSettings.Scene);
             }
 
-            Assert.That(DuelSettings.Fields.Select(DuelSettings.Scene).Distinct().Count(), Is.EqualTo(DuelSettings.Fields.Length));
+            (DuelSettings.PlayerMount, DuelSettings.OpponentMount) = (mine, theirs);
+            Assert.That(scenes.Distinct().Count(), Is.EqualTo(DuelSettings.Fields.Length));
             AssertBuilt(GameScenes.ExploreVikingTown);
         }
 
@@ -119,7 +124,7 @@ namespace MedievalCombat.Tests
         {
             yield return Load(MenuPath);
             var menu = Object.FindAnyObjectByType<MainMenu>();
-            menu.Open(MainMenu.Page.Explore);
+            menu.Open(MainMenu.Page.VikingTown);
             yield return null;
             Assert.That(menu.Mine, Is.Not.Null);
             Assert.That(menu.Theirs, Is.Null);

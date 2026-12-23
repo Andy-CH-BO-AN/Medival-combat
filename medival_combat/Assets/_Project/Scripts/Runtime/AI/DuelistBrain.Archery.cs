@@ -60,7 +60,7 @@ namespace MedievalCombat.AI
             Vector3 now = opponent.transform.position;
             if (_opponentKnown && dt > 1e-5f)
             {
-                Vector3 velocity = Vector3.ClampMagnitude((now - _opponentWas) / dt, 8f);
+                Vector3 velocity = Vector3.ClampMagnitude((now - _opponentWas) / dt, Theirs != null ? 20f : 8f);
                 _opponentVelocity = Vector3.Lerp(_opponentVelocity, velocity, 1f - Mathf.Exp(-8f * dt));
             }
 
@@ -94,7 +94,9 @@ namespace MedievalCombat.AI
         /// <summary>Where it looks (world): the opponent's chest, or where an arrow has to be aimed to reach it.</summary>
         private Vector3 AimTarget()
         {
-            Vector3 chest = opponent.transform.position + Vector3.up * aimHeight;
+            Vector3 chest = _aimAtMount && Theirs != null
+                ? Theirs.transform.position + Vector3.up * (Theirs.Definition.Height * 0.62f) + Theirs.transform.forward * (Theirs.Definition.Length * 0.15f)
+                : opponent.transform.position + Vector3.up * aimHeight;
             if (!_self.IsDrawing || _self.ViewAnchor == null)
             {
                 return chest;
@@ -204,7 +206,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (distance > _self.ApproximateKickReach + 0.5f)
+            if (distance > _self.ApproximateKickReach + 0.5f || Mine != null)
             {
                 _kickPlanned = false;
             }
@@ -237,6 +239,10 @@ namespace MedievalCombat.AI
             float off = Mathf.Sqrt(Roll()) * profile.aimSpread;
             _aimError = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.5f) * off;
             _aimFor = Range(profile.aimTime);
+            if (Theirs != null)
+            {
+                Judge();
+            }
         }
     }
 }

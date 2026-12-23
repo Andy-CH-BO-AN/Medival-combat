@@ -131,6 +131,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("referenceSpeed").floatValue = 22f;
             SetThrust(so, windup: 0.3f, release: 0.16f, recovery: 0.38f, drawBack: 0.05f, extension: 0.7f, damage: 40f);
             so.FindProperty("thrustPreference").floatValue = 0f;
+            so.FindProperty("couchable").boolValue = false;
             so.FindProperty("parryWindowScale").floatValue = 1.5f;
             so.FindProperty("blockStaminaScale").floatValue = 1.2f;
             SetGuard(so, new Vector3(0.22f, -0.44f, 0.3f), new Vector3(0.15f, 0.9f, 0.4f));
@@ -169,6 +170,7 @@ namespace MedievalCombat.EditorTools
             SetThrust(so, windup: 0.12f, release: 0.12f, recovery: 0.22f, drawBack: 0f, extension: 0.62f, damage: 10f);
             so.FindProperty("thrustReferenceSpeed").floatValue = 3f;
             so.FindProperty("thrustPreference").floatValue = 0.5f;
+            so.FindProperty("couchable").boolValue = false;
             so.FindProperty("headHitKills").boolValue = false;
             so.FindProperty("defendStaminaScale").floatValue = 1.6f;
             SetGuard(so, new Vector3(0.17f, -0.19f, 0.36f), new Vector3(-0.1f, 0.3f, 1f));
@@ -820,6 +822,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("thrustExtension").floatValue = extension;
             so.FindProperty("thrustDamage").floatValue = damage;
             so.FindProperty("thrustPreference").floatValue = 0.7f;
+            so.FindProperty("couchable").boolValue = true;
         }
 
         /// <summary>A visible body rests the spear in the right hand at the waist, point forward.</summary>

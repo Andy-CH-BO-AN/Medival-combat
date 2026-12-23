@@ -5,13 +5,15 @@ using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.Feedback
 {
     /// <summary>
     /// Plays the fight's sounds from a <see cref="SoundLibrary"/>: blows by what they strike, blocks,
-    /// parries and clashes, swings, cries of pain and death, footsteps by the ground underfoot, the
+    /// parries and clashes, swings, cries of pain and death, footsteps by the ground underfoot, hooves
+    /// and paws as they come down, the
     /// crowd in the colosseum and the duel's result. Modelled on SagaBurst's combat soundscape: one
     /// clip per kind of sound with a few takes, a little random pitch so repeats differ, voices placed
     /// in 3D where the sound happens and fading with distance, and a cap on how many of each kind
@@ -29,16 +31,18 @@ namespace MedievalCombat.Feedback
         private const int PoolSize = 24;
         private const float RefreshSeconds = 1f;
         private const float GroundRay = 1.5f;
+        /// <summary>A mount goes down this long after the blow that killed it (s).</summary>
+        private const float MountFallsAfter = 0.65f;
         /// <summary>Hits at or above this damage make the crowd roar.</summary>
         private const float BigHitDamage = 40f;
         /// <summary>A fighter moved further than this in one frame was placed (spawn, respawn), not walking.</summary>
         private const float TeleportDistance = 3f;
 
-        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result }
+        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result, Hoof }
 
         private static readonly Dictionary<Kind, int> MaxVoices = new Dictionary<Kind, int>
         {
-            { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 },
+            { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 }, { Kind.Hoof, 8 },
         };
 
         private sealed class Voice
@@ -61,9 +65,18 @@ namespace MedievalCombat.Feedback
             public Action<Health, HitInfo> Died;
         }
 
+        private sealed class Animal
+        {
+            public Health Health;
+            public Action<Health, HitInfo> Damaged;
+            public Action<Health, HitInfo> Died;
+        }
+
         private readonly List<Voice> _voices = new List<Voice>();
         private readonly Dictionary<MeleeCombatant, Fighter> _fighters = new Dictionary<MeleeCombatant, Fighter>();
         private readonly List<MeleeCombatant> _gone = new List<MeleeCombatant>();
+        private readonly Dictionary<Mount, Animal> _mounts = new Dictionary<Mount, Animal>();
+        private readonly List<Mount> _goneMounts = new List<Mount>();
         private AudioSource _crowd;
         private AudioSource _weatherLoop;
         private SoundId? _weatherSound;
@@ -101,6 +114,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            MountSteps.Any += OnMountStep;
             GamePause.Changed += OnPauseChanged;
             WeatherController.AnyWeatherApplied += OnWeatherApplied;
             _nextRefresh = 0f;
@@ -110,6 +124,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
+            MountSteps.Any -= OnMountStep;
             GamePause.Changed -= OnPauseChanged;
             WeatherController.AnyWeatherApplied -= OnWeatherApplied;
             AudioListener.pause = false;
@@ -119,6 +134,12 @@ namespace MedievalCombat.Feedback
             }
 
             _fighters.Clear();
+            foreach (KeyValuePair<Mount, Animal> pair in _mounts)
+            {
+                Unhook(pair.Value);
+            }
+
+            _mounts.Clear();
             if (_match != null)
             {
                 _match.Decided -= OnDuelDecided;
@@ -190,7 +211,7 @@ namespace MedievalCombat.Feedback
         private void OnHitLanded(MeleeCombatant attacker, HitInfo hit, HitZone zone)
         {
             SurfaceKind surface = zone != null ? zone.Surface : SurfaceKind.Flesh;
-            bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.ShaftHit;
+            bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.Kind == AttackKind.Trample || hit.ShaftHit;
             SoundId id = blunt ? SoundId.Thud
                 : hit.Kind == AttackKind.Shot && surface != SurfaceKind.Flesh ? SoundId.ArrowHit
                 : ImpactFor(surface);
@@ -200,6 +221,26 @@ namespace MedievalCombat.Feedback
             if (surface == SurfaceKind.Flesh && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
             {
                 Play(SoundId.CrowdCheer, transform.position, 0.8f);
+            }
+        }
+
+        private void OnMountStep(MountSteps.Step step)
+        {
+            if (!Ground(step.Point, out SurfaceKind surface))
+            {
+                return;
+            }
+
+            SoundId id = step.Mount.Definition.Paws ? SoundId.PawStep : surface == SurfaceKind.Dirt ? SoundId.HoofDirt : SoundId.HoofStone;
+            Play(id, step.Point, Mathf.Lerp(0.45f, 1f, step.Speed / 9f)); // sets its feet down softly at a walk
+        }
+
+        private System.Collections.IEnumerator FallsDown(Mount mount)
+        {
+            yield return new WaitForSeconds(MountFallsAfter);
+            if (mount != null)
+            {
+                Play(SoundId.MountFall, mount.transform.position);
             }
         }
 
@@ -268,10 +309,16 @@ namespace MedievalCombat.Feedback
                     return Kind.Whoosh;
                 case SoundId.Pain:
                 case SoundId.Death:
+                case SoundId.Snort:
+                case SoundId.Hiss:
                     return Kind.Cry;
                 case SoundId.StepSand:
                 case SoundId.StepStone:
                     return Kind.Step;
+                case SoundId.HoofDirt:
+                case SoundId.HoofStone:
+                case SoundId.PawStep:
+                    return Kind.Hoof;
                 case SoundId.Victory:
                 case SoundId.Defeat:
                     return Kind.Result;
@@ -312,6 +359,28 @@ namespace MedievalCombat.Feedback
             {
                 Unhook(gone, _fighters[gone]);
                 _fighters.Remove(gone);
+            }
+
+            foreach (Mount mount in Mount.All)
+            {
+                if (!_mounts.ContainsKey(mount))
+                {
+                    _mounts.Add(mount, Hook(mount));
+                }
+            }
+
+            _goneMounts.Clear();
+            foreach (KeyValuePair<Mount, Animal> pair in _mounts)
+            {
+                if (pair.Key == null)
+                {
+                    _goneMounts.Add(pair.Key);
+                }
+            }
+
+            foreach (Mount gone in _goneMounts)
+            {
+                _mounts.Remove(gone);
             }
 
             if (_match == null)
@@ -417,6 +486,36 @@ namespace MedievalCombat.Feedback
             return fighter;
         }
 
+        private Animal Hook(Mount mount)
+        {
+            SoundId cry = mount.Definition.Hisses ? SoundId.Hiss : SoundId.Snort;
+            var animal = new Animal { Health = mount.Health };
+            animal.Damaged = (health, _) =>
+            {
+                if (!health.IsDead)
+                {
+                    Play(cry, health.transform.position + Vector3.up * 1.4f);
+                }
+            };
+            animal.Died = (health, _) =>
+            {
+                Play(cry, health.transform.position + Vector3.up * 1.2f);
+                StartCoroutine(FallsDown(mount));
+            };
+            animal.Health.Damaged += animal.Damaged;
+            animal.Health.Died += animal.Died;
+            return animal;
+        }
+
+        private static void Unhook(Animal animal)
+        {
+            if (animal.Health != null)
+            {
+                animal.Health.Damaged -= animal.Damaged;
+                animal.Health.Died -= animal.Died;
+            }
+        }
+
         private static void Unhook(MeleeCombatant combatant, Fighter fighter)
         {
             // A destroyed fighter's events died with it; only live ones need unhooking.
@@ -476,9 +575,9 @@ namespace MedievalCombat.Feedback
                 }
 
                 pair.Value.LastStep = position;
-                if (moved.magnitude > TeleportDistance)
+                if (moved.magnitude > TeleportDistance || pair.Key.Ride != null)
                 {
-                    continue; // placed, not walking
+                    continue; // placed or carried, not walking
                 }
 
                 if (Ground(position, out SurfaceKind surface))
@@ -497,7 +596,8 @@ namespace MedievalCombat.Feedback
             Collider ground = null;
             foreach (RaycastHit hit in hits)
             {
-                if (hit.collider.GetComponentInParent<MeleeCombatant>() != null || hit.collider.GetComponent<HitZone>() != null)
+                if (hit.collider.GetComponentInParent<MeleeCombatant>() != null || hit.collider.GetComponent<HitZone>() != null
+                    || hit.collider.GetComponentInParent<Mount>() != null)
                 {
                     continue;
                 }

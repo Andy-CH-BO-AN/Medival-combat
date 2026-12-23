@@ -12,11 +12,23 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Duel_Colosseum.unity
     guid: d1bf73614d899410f914c10af5dea7ac
   - enabled: 1
+    path: Assets/_Project/Scenes/Duel_Grassland.unity
+    guid: 12f47c5c7654e4901928931422b0e4f5
+  - enabled: 1
     path: Assets/_Project/Scenes/M0_Arena.unity
     guid: e9fbc335ec2c94a2e86b75970e43820e
   - enabled: 1
     path: Assets/_Project/Scenes/AnimationStudio.unity
     guid: 07b9ed808f48a4f29b4247021fb91985
+  - enabled: 1
+    path: Assets/_Project/Scenes/Training_Grassland.unity
+    guid: 0706f020efb294da697b3a80dab31f79
+  - enabled: 1
+    path: Assets/_Project/Scenes/Duel_MedievalTown.unity
+    guid: 75bc5a22d83a044f4bdc4036855bd7c7
+  - enabled: 1
+    path: Assets/_Project/Scenes/MedievalTown.unity
+    guid: 6b5c30ffa1ab745ef8bcf7725a116783
   - enabled: 1
     path: Assets/_Project/Scenes/Duel_VikingTown.unity
     guid: e2c4115aef0f14239b2aa89c4c359cdb

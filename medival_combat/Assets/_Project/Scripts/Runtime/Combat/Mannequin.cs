@@ -242,6 +242,20 @@ namespace MedievalCombat.Combat
             Shove(worldPush, speed * 0.5f, hitPoint);
         }
 
+        /// <summary>Adds this speed to the whole limp body: it was moving when it fell (thrown from a mount).</summary>
+        public void AddSpeed(Vector3 velocity)
+        {
+            if (!IsLimp)
+            {
+                return;
+            }
+
+            foreach (Rigidbody bone in _bones)
+            {
+                bone.linearVelocity += velocity;
+            }
+        }
+
         /// <summary>Kicks the bone nearest a point (a blow on a body that is already limp).</summary>
         public void Shove(Vector3 worldPush, float speed, Vector3 point)
         {
@@ -274,7 +288,13 @@ namespace MedievalCombat.Combat
             SetKinematic(true);
             IsLimp = false;
 
+            // The ground where it lies: thrown from a horse, or down a slope, it is not where it stood.
             Vector3 pelvisOnGround = new Vector3(world[0].position.x, transform.position.y, world[0].position.z);
+            if (Mounts.MountGround.Below(world[0].position, out Vector3 ground, 0.6f, 3f))
+            {
+                pelvisOnGround.y = ground.y;
+            }
+
             if (TryGetComponent(out FirstPersonMotor motor))
             {
                 motor.Teleport(pelvisOnGround, transform.eulerAngles.y); // a CharacterController cannot just be moved

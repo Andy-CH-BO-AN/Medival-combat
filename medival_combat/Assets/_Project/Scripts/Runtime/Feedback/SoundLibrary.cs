@@ -52,6 +52,18 @@ namespace MedievalCombat.Feedback
         WeatherSnow,
         /// <summary>Quiet night wind and distant crickets, looped at night.</summary>
         WeatherNight,
+        /// <summary>A hoof coming down on earth or grass.</summary>
+        HoofDirt,
+        /// <summary>A hoof coming down on stone.</summary>
+        HoofStone,
+        /// <summary>A big cat's or dog's paw coming down.</summary>
+        PawStep,
+        /// <summary>A hurt horse blowing through its nose.</summary>
+        Snort,
+        /// <summary>A hurt cat.</summary>
+        Hiss,
+        /// <summary>A mount's body hitting the ground.</summary>
+        MountFall,
     }
 
     /// <summary>

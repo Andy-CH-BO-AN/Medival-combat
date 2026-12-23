@@ -120,13 +120,14 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
+            MeleeCombatant.SyncBodies();
             Vector3 along = way / distance;
             int count = Physics.RaycastNonAlloc(from, along, Hits, distance, hitMask, QueryTriggerInteraction.Collide);
             System.Array.Sort(Hits, 0, count, ByDistance);
             for (int i = 0; i < count; i++)
             {
                 Collider other = Hits[i].collider;
-                if (Shooter != null && other.transform.IsChildOf(Shooter.transform))
+                if (Shooter != null && Shooter.IsOwn(other.transform))
                 {
                     continue;
                 }
@@ -179,10 +180,10 @@ namespace MedievalCombat.Combat
             }
 
             float speed = Velocity.magnitude;
-            bool lethal = Weapon.HeadHitKills && DamageRules.IsLethal(zone.Zone);
+            bool lethal = Weapon.HeadHitKills && zone.IsLethal;
             float damage = lethal
                 ? float.PositiveInfinity
-                : Weapon.ArrowDamage * DamageRules.Multiplier(zone.Zone) * Weapon.ArrowSpeedFactor(speed);
+                : Weapon.ArrowDamage * zone.Multiplier * Weapon.ArrowSpeedFactor(speed);
             var hit = new HitInfo(zone.Zone, damage, lethal, point, along, speed,
                 Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot);
             // Held by the bone before the blow: a body that falls takes the arrow with it.

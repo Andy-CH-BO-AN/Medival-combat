@@ -1,30 +1,33 @@
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.App
 {
-    /// <summary>The panel to pick a fighter on: every body, weapon and shield as a button, all in view.</summary>
+    /// <summary>The panel to pick a fighter on: every body, weapon, shield and mount as a button, all in view.</summary>
     public static class FighterPicker
     {
         public const float Width = 440f;
         private const float Pad = 16f;
         private const int PerRow = 3;
+        private const int MountsPerRow = 4;
         private const float Gap = 8f;
         private const float Cell = 38f;
         private const float Heading = 34f;
 
-        public static float Height(SoldierRoster soldiers, WeaponCatalog weapons, bool allowRandom)
+        public static float Height(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, bool allowRandom)
         {
             int extra = allowRandom ? 1 : 0;
-            return Pad + 44f + 3f * Heading + Pad
-                + (Rows(soldiers.Count + extra) + Rows(weapons.Count + extra) + Rows(weapons.Shields.Count + 1)) * (Cell + Gap);
+            return Pad + 44f + 4f * Heading + Pad - Gap
+                + (Rows(soldiers.Count + extra) + Rows(weapons.Count + extra) + Rows(weapons.Shields.Count + 1) + Rows(mounts.Count + 1, MountsPerRow)) * (Cell + Gap);
         }
 
         /// <summary>Draws the panel with its top left corner here. Returns whether the pick changed.</summary>
-        public static bool Draw(float x, float y, string title, ref FighterPick pick, SoldierRoster soldiers, WeaponCatalog weapons, bool allowRandom)
+        public static bool Draw(float x, float y, string title, ref FighterPick pick, SoldierRoster soldiers, WeaponCatalog weapons,
+            MountRoster mounts, bool allowRandom)
         {
             bool changed = false;
-            MenuStyle.Panel(new Rect(x, y, Width, Height(soldiers, weapons, allowRandom)));
+            MenuStyle.Panel(new Rect(x, y, Width, Height(soldiers, weapons, mounts, allowRandom)));
             x += Pad;
             y += Pad;
             GUI.Label(new Rect(x, y, Width - 2f * Pad, 36f), title, MenuStyle.Heading);
@@ -73,10 +76,21 @@ namespace MedievalCombat.App
             }
 
             GUI.enabled = was;
+            y += Rows(weapons.Shields.Count + 1) * (Cell + Gap);
+            Label(x, ref y, "坐騎");
+            for (int i = 0; i <= mounts.Count; i++)
+            {
+                if (Button(x, y, i, i == 0 ? "步行" : mounts.Name(i), pick.Mount == i, MountsPerRow))
+                {
+                    pick.Mount = i;
+                    changed = true;
+                }
+            }
+
             return changed;
         }
 
-        private static int Rows(int buttons) => (buttons + PerRow - 1) / PerRow;
+        private static int Rows(int buttons, int perRow = PerRow) => (buttons + perRow - 1) / perRow;
 
         private static void Label(float x, ref float y, string text)
         {
@@ -85,10 +99,10 @@ namespace MedievalCombat.App
         }
 
         /// <summary>The button at this place in the grid; true when clicked and not the one already on.</summary>
-        private static bool Button(float x, float y, int place, string text, bool on)
+        private static bool Button(float x, float y, int place, string text, bool on, int perRow = PerRow)
         {
-            const float width = (Width - 2f * Pad - Gap * (PerRow - 1)) / PerRow;
-            var rect = new Rect(x + place % PerRow * (width + Gap), y + place / PerRow * (Cell + Gap), width, Cell);
+            float width = (Width - 2f * Pad - Gap * (perRow - 1)) / perRow;
+            var rect = new Rect(x + place % perRow * (width + Gap), y + place / perRow * (Cell + Gap), width, Cell);
             return MenuStyle.Toggle(rect, text, on) && !on;
         }
     }

@@ -1,0 +1,403 @@
+using System.Collections;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Arena;
+using MedievalCombat.Combat;
+using MedievalCombat.Modes;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>
+    /// The generated medieval town: layout invariants, SagaBurst villagers, rotating waterwheel,
+    /// walkable market square and stone bridge, PBR textures, visual baseline and free-roam mode.
+    /// </summary>
+    public class MedievalTownTests
+    {
+        private const string DuelTownPath = "Assets/_Project/Scenes/Duel_MedievalTown.unity";
+        private const string ExploreTownPath = "Assets/_Project/Scenes/MedievalTown.unity";
+
+        [Test]
+        public void Layout_PalisadeRiverAndTerrainAreValid()
+        {
+            // Market square is level ground for duels.
+            Assert.That(MedievalTownLayout.TerrainHeight(0f, 0f), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(MedievalTownLayout.TerrainHeight(0f, -8.2f), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(MedievalTownLayout.TerrainHeight(0f, 8.2f), Is.EqualTo(0f).Within(1e-3f));
+
+            // River carves below the water surface under the stone bridge.
+            Vector3 bridge = MedievalTownLayout.BridgeCenter;
+            Assert.That(MedievalTownLayout.TerrainHeight(bridge.x, bridge.z), Is.LessThan(MedievalTownLayout.WaterSurfaceY));
+
+            // Countryside hills rise beyond the village.
+            Assert.That(MedievalTownLayout.TerrainHeight(0f, 140f), Is.GreaterThan(4f));
+
+            // Four gate openings on the palisade oval.
+            Assert.That(MedievalTownLayout.Gates.Length, Is.EqualTo(4));
+            foreach (MedievalTownLayout.GateSpec gate in MedievalTownLayout.Gates)
+            {
+                Assert.That(MedievalTownLayout.InGateGap(gate.AngleDeg * Mathf.Deg2Rad), Is.True, gate.Name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DuelTown_HasArchitectureVillagersBridgeAndWalkableGround()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            Assert.That(town, Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<DuelMatch>(), Is.Not.Null);
+
+            // Generated meshes have finite bounds.
+            Assert.That(town.Generated.childCount, Is.GreaterThan(15));
+            foreach (MeshFilter mf in town.Generated.GetComponentsInChildren<MeshFilter>())
+            {
+                Assert.That(mf.sharedMesh, Is.Not.Null, mf.name);
+                Vector3 size = mf.sharedMesh.bounds.size;
+                Assert.That(float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(size.z), Is.False, $"{mf.name} finite bounds");
+            }
+
+            // Real SagaBurst character villagers (skinned meshes + animators + slashable hit zones & ragdoll!).
+            Assert.That(town.Villagers.Count, Is.GreaterThanOrEqualTo(12));
+            foreach (Transform villager in town.Villagers)
+            {
+                var smr = villager.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.That(smr, Is.Not.Null, $"{villager.name} uses a real skinned character model");
+                Assert.That(smr.sharedMesh.vertexCount, Is.GreaterThan(1000), $"{villager.name} detailed mesh");
+                Assert.That(villager.GetComponentInChildren<Animator>(), Is.Not.Null, $"{villager.name} animated");
+                Assert.That(villager.GetComponent<Health>(), Is.Not.Null, $"{villager.name} has Health");
+                Assert.That(villager.GetComponent<HitReactions>(), Is.Not.Null, $"{villager.name} has HitReactions");
+                Assert.That(villager.GetComponentsInChildren<HitZone>().Length, Is.GreaterThanOrEqualTo(10), $"{villager.name} body hit zones");
+            }
+
+            // Slashing a villager's head kills them and turns them into a ragdoll.
+            Transform targetVillager = town.Villagers[0];
+            Health vHealth = targetVillager.GetComponent<Health>();
+            Mannequin vMannequin = targetVillager.GetComponent<Mannequin>();
+            vHealth.ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, targetVillager.position + Vector3.up * 1.6f, Vector3.forward, 8f, null, null));
+            yield return null;
+            Assert.That(vHealth.IsDead, Is.True, "headshot kills villager");
+            Assert.That(vMannequin.IsLimp, Is.True, "killed villager collapses into ragdoll");
+
+            // River water uses our custom animated URP RiverWater shader.
+            Transform water = town.Generated.Find("Water");
+            Assert.That(water, Is.Not.Null, "river water mesh");
+            Mesh waterMesh = water.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(waterMesh.tangents.Length, Is.EqualTo(waterMesh.vertexCount), "the ripples need tangents");
+            Material waterMat = water.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.That(waterMat.shader.name, Is.EqualTo("MedievalCombat/RiverWater"));
+            Assert.That(waterMat.GetTexture("_BumpMap"), Is.Not.Null);
+
+            // Realistic branching 3-LOD oak trees & bushes using MedievalCombat/Vegetation.
+            LODGroup[] treeLods = town.Generated.GetComponentsInChildren<LODGroup>().Where(g => g.name.StartsWith("TownTree_")).ToArray();
+            Assert.That(treeLods.Length, Is.GreaterThan(80), "village oaks, bushes and hillside woods");
+            Assert.That(treeLods[0].lodCount, Is.EqualTo(TownTreeMesh.Levels));
+            Material leafMat = treeLods[0].GetLODs()[0].renderers[0].sharedMaterial;
+            Assert.That(leafMat.shader.name, Is.EqualTo("MedievalCombat/Vegetation"));
+            Assert.That(leafMat.GetTexture("_BaseMap"), Is.Not.Null, "oak leaf-spray atlas");
+
+            // Waterwheel exists and turns in play mode.
+            Assert.That(town.Waterwheel, Is.Not.Null);
+            Quaternion wheelBefore = town.Waterwheel.localRotation;
+            yield return new WaitForSeconds(0.25f);
+            Assert.That(Quaternion.Angle(wheelBefore, town.Waterwheel.localRotation), Is.GreaterThan(0.5f), "waterwheel spins");
+
+            // Packed-dirt ground in the market square, clear line of sight between duel spawns.
+            Assert.That(Physics.Raycast(new Vector3(0f, 5f, 0f), Vector3.down, out RaycastHit floor, 10f), Is.True);
+            Assert.That(floor.point.y, Is.EqualTo(0f).Within(0.05f));
+            Assert.That(Surface.Of(floor.collider), Is.EqualTo(SurfaceKind.Dirt));
+
+            // Stone bridge deck spans above the water surface.
+            Vector3 bridge = MedievalTownLayout.BridgeCenter;
+            RaycastHit[] bridgeHits = Physics.RaycastAll(bridge + Vector3.up * 8f, Vector3.down, 14f, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit deck = bridgeHits.OrderBy(h => h.distance).First();
+            Assert.That(deck.point.y, Is.GreaterThan(MedievalTownLayout.WaterSurfaceY + 1.0f), "bridge rises over the river");
+            Assert.That(Surface.Of(deck.collider), Is.EqualTo(SurfaceKind.Stone));
+
+            // Rebuilding replaces cleanly without stacking.
+            int villagerCount = town.Villagers.Count;
+            town.Rebuild();
+            yield return null;
+            Assert.That(town.transform.childCount, Is.EqualTo(1));
+            Assert.That(town.Villagers.Count, Is.EqualTo(villagerCount));
+        }
+
+        [UnityTest]
+        public IEnumerator DuelTown_HasVisualBaselineAndTexturedPbrMaterials()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            SceneManager.SetActiveScene(SceneManager.GetSceneByPath(DuelTownPath));
+
+            Camera camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
+            Assert.That(cameraData.renderPostProcessing, Is.True);
+            Assert.That(cameraData.antialiasing, Is.EqualTo(AntialiasingMode.TemporalAntiAliasing));
+
+            Light sun = Object.FindObjectsByType<Light>().First(l => l.type == LightType.Directional);
+            Assert.That(sun.shadows, Is.EqualTo(LightShadows.Soft));
+            Assert.That(RenderSettings.fog, Is.True);
+            Assert.That(RenderSettings.skybox, Is.Not.Null);
+            Assert.That(RenderSettings.skybox.shader.name, Is.EqualTo("Skybox/Panoramic"));
+            Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Skybox));
+
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            ReflectionProbe probe = town.ReflectionProbe;
+            Assert.That(probe, Is.Not.Null);
+            Assert.That(probe.boxProjection, Is.True);
+            int arenaLayer = LayerMask.NameToLayer(MedievalTown.ArenaLayerName);
+            Assert.That(arenaLayer, Is.GreaterThanOrEqualTo(0));
+            Assert.That(probe.cullingMask, Is.EqualTo(1 << arenaLayer));
+
+            var textured = new[]
+            {
+                MedievalTown.Part.Dirt,
+                MedievalTown.Part.WoodPlanks,
+                MedievalTown.Part.Bark,
+                MedievalTown.Part.Plaster,
+                MedievalTown.Part.RoofTile,
+                MedievalTown.Part.RoofThatch,
+                MedievalTown.Part.StoneWall,
+                MedievalTown.Part.RoofSlate,
+                MedievalTown.Part.Grass,
+                MedievalTown.Part.ClothCream,
+            };
+            foreach (MedievalTown.Part part in textured)
+            {
+                Transform child = town.Generated.Find(part.ToString());
+                Assert.That(child, Is.Not.Null, $"{part} mesh");
+                Material material = child.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, $"{part} base map");
+                Assert.That(material.GetTexture("_BumpMap"), Is.Not.Null, $"{part} normal map");
+                bool ground = part == MedievalTown.Part.Grass;
+                Assert.That(material.shader.name, Is.EqualTo(ground ? "MedievalCombat/TownGround" : "MedievalCombat/TownLit"), $"{part} shader");
+                Assert.That(material.GetTexture(ground ? "_EarthMap" : "_MetallicGlossMap"), Is.Not.Null, $"{part} second map");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Town_ClosesItsGablesGrowsGrassAndTakesTheWeather()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+
+            // Every gable triangle stands on its wall: plaster reaches up under the ridges.
+            Mesh plaster = town.Generated.Find("Plaster").GetComponent<MeshFilter>().sharedMesh;
+            Mesh thatch = town.Generated.Find("RoofThatch").GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(plaster.bounds.max.y, Is.GreaterThan(thatch.bounds.max.y * 0.6f), "gables rise into the roof");
+            Assert.That(plaster.bounds.min.y, Is.GreaterThan(-0.5f), "and do not hang below the ground");
+
+            // Real blades of grass in the fields.
+            LODGroup[] meadow = town.Generated.Find("Meadow").GetComponentsInChildren<LODGroup>();
+            Assert.That(meadow.Length, Is.GreaterThan(200));
+            Assert.That(meadow[0].GetLODs()[0].renderers[0].sharedMaterial.IsKeywordEnabled("_FIELD_GRASS"), Is.True);
+
+            // The weather finds what it wets and where the ground is.
+            IWeatherScenery scenery = town;
+            foreach (string part in scenery.GroundParts)
+            {
+                Assert.That(town.Generated.Find(part), Is.Not.Null, part);
+            }
+
+            Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 0f)), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 140f)), Is.GreaterThan(4f));
+
+            // From the road onto the bridge, over it and off again: no step, and nothing sticks up through the deck.
+            Mesh masonry = town.Generated.Find("StoneWall").GetComponent<MeshFilter>().sharedMesh;
+            var stones = new GameObject("masonry").AddComponent<MeshCollider>();
+            stones.sharedMesh = masonry;
+            Physics.SyncTransforms();
+            float before = float.NaN;
+            for (float along = -1.15f; along <= 1.3f; along += 0.01f)
+            {
+                Vector3 at = MedievalTownLayout.BridgeEnd(along);
+                Assert.That(MedievalTownLayout.RoadGap(at.x, at.z) < 0f || Mathf.Abs(along) < 1f, Is.True, $"the road leads to the bridge at {along:0.00}");
+                float floor = float.NegativeInfinity;
+                foreach (RaycastHit hit in Physics.RaycastAll(at + Vector3.up * 2.4f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider != stones)
+                    {
+                        floor = Mathf.Max(floor, hit.point.y);
+                    }
+                }
+
+                Assert.That(float.IsNaN(before) || Mathf.Abs(floor - before) < 0.06f, Is.True, $"step of {floor - before:0.00} m at {along:0.00}");
+                before = floor;
+                if (stones.Raycast(new Ray(at + Vector3.up * 2.4f, Vector3.down), out RaycastHit block, 6f))
+                {
+                    Assert.That(block.point.y, Is.LessThan(floor + 0.01f), $"masonry above the deck at {along:0.00}");
+                }
+            }
+
+            Object.Destroy(stones.gameObject);
+
+            // The edge of the world stops feet, but is no surface to hit.
+            Assert.That(town.Generated.Find("Boundary").GetComponent<InvisibleWall>(), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator TownVillagers_RestTheirArms_AndCalmDownOnceTheirEnemyIsDead()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return new WaitForSeconds(0.5f);
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            TownVillagerBrain[] brains = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
+            foreach (TownVillagerBrain brain in brains)
+            {
+                Animator animator = brain.GetComponentInChildren<Animator>();
+                Vector3 arm = animator.GetBoneTransform(HumanBodyBones.LeftHand).position - animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
+                Assert.That(Vector3.Angle(arm, Vector3.down), Is.LessThan(40f), $"{brain.name} lets the arms hang");
+            }
+
+            brains[0].GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, brains[0].transform.position + Vector3.up * 1.6f,
+                Vector3.forward, 8f, player.gameObject, null));
+            yield return null;
+            Assert.That(brains[1].IsProvoked, Is.True);
+            player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 10000f, true, player.transform.position + Vector3.up * 1.6f,
+                Vector3.forward, 8f, brains[1].gameObject, null));
+            float deadline = Time.time + 9f;
+            while (Time.time < deadline && brains.Skip(1).Any(b => b.IsProvoked))
+            {
+                yield return null;
+            }
+
+            Assert.That(brains.Skip(1).Any(b => b.IsProvoked), Is.False, "the town settles once its enemy is down");
+        }
+
+        [UnityTest]
+        public IEnumerator TownExplore_LoadsPlayerWithoutOpponent()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Assert.That(Object.FindAnyObjectByType<MedievalTown>(), Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<PlayerCombatInput>(), Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<MenuLoadout>(), Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<DuelMatch>(), Is.Null, "free-roam has no duel match");
+            Assert.That(Object.FindAnyObjectByType<DuelistBrain>(), Is.Null, "free-roam has no hostile duellist");
+        }
+
+        [UnityTest]
+        public IEnumerator TownVillagers_StartPeaceful_AndRetaliateBareHandedWhenOneIsHit()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            Assert.That(town, Is.Not.Null);
+            Assert.That(player, Is.Not.Null);
+            Assert.That(Object.FindAnyObjectByType<DuelistBrain>(), Is.Null, "villagers must not use DuelistBrain");
+
+            // Place player inside the market square near the villagers.
+            var playerMotor = player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>();
+            playerMotor.Teleport(new Vector3(-7.5f, 0f, -1.5f), 0f);
+            yield return null;
+
+            TownVillagerBrain[] brains = town.Villagers
+                .Select(v => v.GetComponent<TownVillagerBrain>())
+                .ToArray();
+            Assert.That(brains.Length, Is.GreaterThanOrEqualTo(12));
+            foreach (TownVillagerBrain brain in brains)
+            {
+                Assert.That(brain, Is.Not.Null);
+                Assert.That(brain.IsProvoked, Is.False, $"{brain.name} starts peaceful");
+                MeleeCombatant combatant = brain.GetComponent<MeleeCombatant>();
+                Assert.That(combatant, Is.Not.Null, $"{brain.name} has MeleeCombatant");
+                Assert.That(combatant.Weapon, Is.Not.Null, $"{brain.name} armed with fists");
+                Assert.That(combatant.Weapon.IsBareHanded, Is.True, $"{brain.name} fights bare-handed");
+            }
+
+            // Record initial distances of other villagers to the player, then strike Villager_01.
+            TownVillagerBrain victim = brains[0];
+            TownVillagerBrain[] others = brains.Skip(1).ToArray();
+            float[] initialDistances = others
+                .Select(b => Vector3.Distance(b.transform.position, player.transform.position))
+                .ToArray();
+
+            victim.GetComponent<Health>().ApplyHit(new HitInfo(
+                BodyZone.Head, 1000f, true,
+                victim.transform.position + Vector3.up * 1.6f, Vector3.forward, 8f,
+                player.gameObject, null));
+            yield return null;
+
+            Assert.That(victim.GetComponent<Health>().IsDead, Is.True, "victim killed");
+            int provokedOthers = others.Count(b => b.IsProvoked && b.Target == player.transform);
+            Assert.That(provokedOthers, Is.EqualTo(others.Length), "all other living villagers are provoked");
+
+            // Wait up to 4 seconds for nearby villagers to close in and throw bare-handed attacks.
+            float deadline = Time.time + 4f;
+            while (Time.time < deadline && others.All(b => b.AttacksStarted == 0))
+            {
+                yield return null;
+            }
+
+            int movedCloser = 0;
+            for (int i = 0; i < others.Length; i++)
+            {
+                float now = Vector3.Distance(others[i].transform.position, player.transform.position);
+                if (now < initialDistances[i] - 0.5f)
+                {
+                    movedCloser++;
+                }
+            }
+
+            Assert.That(movedCloser, Is.GreaterThanOrEqualTo(3), "multiple villagers closed in on the player");
+            Assert.That(others.Sum(b => b.AttacksStarted), Is.GreaterThan(0), "at least one villager threw a bare-handed attack");
+            foreach (TownVillagerBrain other in others)
+            {
+                Health h = other.GetComponent<Health>();
+                Assert.That(h.Current, Is.EqualTo(h.Max), $"{other.name} must not take friendly fire from fellow villagers");
+            }
+        }
+
+        [UnityTearDown]
+        public IEnumerator UnloadScenes()
+        {
+            foreach (string path in new[] { DuelTownPath, ExploreTownPath })
+            {
+                Scene scene = SceneManager.GetSceneByPath(path);
+                if (scene.isLoaded)
+                {
+                    yield return SceneManager.UnloadSceneAsync(scene);
+                }
+            }
+        }
+    }
+}

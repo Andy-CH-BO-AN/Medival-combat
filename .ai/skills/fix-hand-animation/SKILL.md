@@ -38,6 +38,11 @@ LOOKS=0,11 WEAPONS=W_Fists python3 $M/muted_unity.py capture $M/photos/hands.cs
 | `photos/first_person.cs` | the player's own view, eight moments |
 | `photos/wrists.cs` | numbers: wrist bend, elbow height, bow hand, all eight swings |
 
+The player's body is headless to every camera. For a picture of it from outside, set
+`player.GetComponent<SoldierBody>().ShowsOwnHead = true` before the shot and `false` again before
+shooting `cam` (his own eyes). Its arms are posed for first person, so judge third-person poses on a
+Duelist.
+
 For a new question write a body of your own in a temp folder; `capture_template.cs` lists what it
 can use. Log lines that start with `ZZ` are printed.
 
@@ -67,8 +72,9 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | Good on one character, bent on another | that model rests with a bent wrist or half-closed fingers | count a straight wrist as unbent; subtract the bend that is modelled in |
 | All joints a little off | the Humanoid avatar was built from hanging arms | give the avatar a real T-pose |
 | Thumb looks cut off | its first bone starts at the edge of the palm | root it inside the palm, near the wrist |
-| Thumb stands up in a hook | the point it reaches for is too near for its length | lay it further, across two fingers |
+| Thumb stands off the handle in a hook, as if broken | only its tip is aimed, so the last joint folds back | lay every joint on the handle in turn (`WrapThumb`); look from the player's eye and from the far side |
 | Reversed grip | the hand picked the wrong way round the handle | fix the sign of the edge, not the elbow |
+| The player's own shoulder shrugged, opponents' fine | first person puts the shoulder at its bind place under the eyes, higher than the posed chest has it (most mounted) | limit rise and spread from the posed shoulder (`SlideShoulder`); narrowing a folded arm's shoulder flares its elbow |
 | Elbow thrown up beside the head | the wrist comes within a few cm of its own shoulder joint | turn the torso so that the shoulder goes back |
 | Two-handed poses break on one character | forearm is not 45–52 % of the arm, or the arm is under 0.50 m | fix the model: `--arm`, `--forearm` in `import-glb-assets` |
 | Hand floats off the weapon | the target is out of reach | bring the weapon nearer for that arm, do not stretch the arm |

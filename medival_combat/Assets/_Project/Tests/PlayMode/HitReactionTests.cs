@@ -378,6 +378,31 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator Player_RevivedWhileDownOrGettingUp_SeesUprightAgain([Values(false, true)] bool gettingUp)
+        {
+            GameObject player = Object.Instantiate(Load<GameObject>(PlayerPrefabPath), new Vector3(0f, 0.05f, 0f), Quaternion.identity);
+            _spawned.Add(player);
+            yield return new WaitForSeconds(0.2f);
+            var motor = player.GetComponent<FirstPersonMotor>();
+            Vector3 eye = motor.CameraAnchor.localPosition;
+
+            player.GetComponent<HitReactions>().React(HitReactionTier.Knockdown, new HitInfo(BodyZone.Torso, 1f, false,
+                player.transform.position + Vector3.up * 1.2f, Vector3.right, 15f, Attacker(new Vector3(0f, 0f, 1.2f)), _sword));
+            var reactions = player.GetComponent<HitReactions>();
+            yield return new WaitForSeconds(gettingUp ? reactions.DownSeconds + reactions.GetUpSeconds * 0.5f : reactions.DownSeconds * 0.5f);
+            Assert.That(reactions.IsDown, Is.True);
+            Assert.That(reactions.IsGettingUp, Is.EqualTo(gettingUp));
+            player.GetComponent<Health>().Revive(); // stands him straight up, without any getting up
+            yield return new WaitForSeconds(0.2f);
+
+            Assert.That(player.GetComponent<PlayerVitals>().ViewDown, Is.Zero);
+            Assert.That(Vector3.Distance(motor.CameraAnchor.localPosition, eye), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(motor.CameraAnchor.localRotation, Quaternion.Euler(motor.Pitch, 0f, 0f)), Is.LessThan(0.5f));
+            Assert.That(player.GetComponent<PlayerInputReader>().Suppressed, Is.False);
+            Assert.That(player.GetComponent<PlayerCombatInput>().Suppressed, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator Player_Stagger_PushesBack_WithoutLockingControls()
         {
             GameObject player = Object.Instantiate(Load<GameObject>(PlayerPrefabPath), new Vector3(0f, 0.05f, 0f), Quaternion.identity);

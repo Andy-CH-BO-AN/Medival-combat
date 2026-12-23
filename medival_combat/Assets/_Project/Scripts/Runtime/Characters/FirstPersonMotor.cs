@@ -50,6 +50,8 @@ namespace MedievalCombat.Characters
         public bool IsSprinting { get; private set; }
         /// <summary>Multiplies the walking speed; below 1 (a drawn bow) there is no sprint either.</summary>
         public float SpeedScale { get; set; } = 1f;
+        /// <summary>Carried by something (a mount): only the view turns, whatever carries it does the moving.</summary>
+        public bool IsCarried { get; private set; }
         public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
         public float WalkSpeed => walkSpeed;
         public float SprintSpeed => sprintSpeed;
@@ -59,6 +61,16 @@ namespace MedievalCombat.Characters
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            if (cameraAnchor != null)
+            {
+                _pitch = NormalizeAngle(cameraAnchor.localEulerAngles.x);
+            }
+        }
+
+        /// <summary>Wires the eye/camera anchor from code (runtime-spawned NPCs).</summary>
+        public void Configure(Transform anchor)
+        {
+            cameraAnchor = anchor;
             if (cameraAnchor != null)
             {
                 _pitch = NormalizeAngle(cameraAnchor.localEulerAngles.x);
@@ -80,6 +92,16 @@ namespace MedievalCombat.Characters
             ApplyPitch();
         }
 
+        /// <summary>Taken up by a mount, or set down again.</summary>
+        public void Carry(bool carried)
+        {
+            IsCarried = carried;
+            IsSprinting = false;
+            _planarVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+            _knockback = Vector3.zero;
+        }
+
         /// <summary>Buffered: a press shortly before landing still jumps.</summary>
         public void RequestJump() => _timeSinceJumpRequested = 0f;
 
@@ -90,6 +112,11 @@ namespace MedievalCombat.Characters
         /// </summary>
         public void AddKnockback(Vector3 velocity, float damping)
         {
+            if (IsCarried)
+            {
+                return; // the saddle holds him
+            }
+
             _knockback = new Vector3(velocity.x, 0f, velocity.z);
             _knockbackDamping = Mathf.Max(0.01f, damping);
         }
@@ -109,7 +136,7 @@ namespace MedievalCombat.Characters
 
         private void Simulate(float dt)
         {
-            if (dt <= 0f)
+            if (dt <= 0f || IsCarried)
             {
                 return;
             }
