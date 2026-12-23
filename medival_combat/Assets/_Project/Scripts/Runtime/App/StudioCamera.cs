@@ -7,7 +7,7 @@ namespace MedievalCombat.App
     /// <summary>
     /// The animation studio's camera, made for a trackpad: drag to turn round the focus point,
     /// scroll (two fingers) to come closer or back off, WASD or the arrow keys to move the focus
-    /// over the floor, and a click without dragging to pick what is under the pointer.
+    /// over the floor.
     /// Runs on unscaled time, so it still moves while the studio is paused or slowed down.
     /// </summary>
     public sealed class StudioCamera : MonoBehaviour
@@ -26,13 +26,8 @@ namespace MedievalCombat.App
         private Vector3 _focus;
         private float _distance;
         private bool _pressed;
-        private bool _dragging;
-        private Vector2 _pressedAt;
 
-        /// <summary>A click (press and release without dragging), in screen pixels with y up.</summary>
-        public event Action<Vector2> Clicked;
-
-        /// <summary>Screen pixels (y up) where dragging and clicking should be left to the UI.</summary>
+        /// <summary>Screen pixels (y up) where dragging and scrolling should be left to the UI.</summary>
         public Func<Vector2, bool> IsOverUi { get; set; }
 
         public Vector3 Focus => focus;
@@ -50,17 +45,6 @@ namespace MedievalCombat.App
         {
             focus = point;
             distance = Mathf.Clamp(fromDistance, minDistance, maxDistance);
-        }
-
-        /// <summary>Backs off until the whole box fits in view (eased).</summary>
-        public void Frame(Bounds bounds)
-        {
-            Camera view = GetComponent<Camera>();
-            float halfFov = (view != null ? view.fieldOfView : 60f) * 0.5f * Mathf.Deg2Rad;
-            float aspect = view != null ? Mathf.Max(0.5f, view.aspect) : 16f / 9f;
-            float radius = bounds.extents.magnitude;
-            float fit = Mathf.Max(radius / Mathf.Sin(halfFov), radius / Mathf.Sin(Mathf.Atan(Mathf.Tan(halfFov) * aspect)));
-            LookAt(bounds.center, fit * 0.8f);
         }
 
         /// <summary>Jumps straight to the current focus and distance, without easing.</summary>
@@ -81,29 +65,17 @@ namespace MedievalCombat.App
                 if (mouse.leftButton.wasPressedThisFrame && (IsOverUi == null || !IsOverUi(pointer)))
                 {
                     _pressed = true;
-                    _dragging = false;
-                    _pressedAt = pointer;
                 }
 
                 if (_pressed && mouse.leftButton.isPressed)
                 {
-                    _dragging |= (pointer - _pressedAt).sqrMagnitude > 25f;
-                    if (_dragging)
-                    {
-                        Vector2 delta = mouse.delta.ReadValue();
-                        yaw += delta.x * degreesPerPixel;
-                        pitch = Mathf.Clamp(pitch - delta.y * degreesPerPixel, -10f, 85f);
-                    }
+                    Vector2 delta = mouse.delta.ReadValue();
+                    yaw += delta.x * degreesPerPixel;
+                    pitch = Mathf.Clamp(pitch - delta.y * degreesPerPixel, -10f, 85f);
                 }
-
-                if (_pressed && mouse.leftButton.wasReleasedThisFrame)
+                else
                 {
-                    if (!_dragging)
-                    {
-                        Clicked?.Invoke(pointer);
-                    }
-
-                    _pressed = _dragging = false;
+                    _pressed = false;
                 }
 
                 float scroll = mouse.scroll.ReadValue().y;

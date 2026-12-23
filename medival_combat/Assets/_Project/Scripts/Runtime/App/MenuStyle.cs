@@ -17,6 +17,30 @@ namespace MedievalCombat.App
 
         public static readonly Color Gold = new Color(0.95f, 0.78f, 0.36f);
 
+        private static GUIStyle _heading;
+        private static GUIStyle _section;
+
+        /// <summary>
+        /// The menus are laid out for a window this high (and at least this wide); <see cref="Fit"/> scales
+        /// them to the real one, so they are as easy to read on a Retina screen as in a small window.
+        /// </summary>
+        private const float DesignHeight = 1080f, DesignWidth = 1500f;
+
+        public static float Scale => Mathf.Max(0.1f, Mathf.Min(Screen.height / DesignHeight, Screen.width / DesignWidth));
+        /// <summary>The window's size in menu units.</summary>
+        public static float Width => Screen.width / Scale;
+        public static float Height => Screen.height / Scale;
+
+        /// <summary>Call first in OnGUI: from here on, everything is drawn in menu units.</summary>
+        public static void Fit() => GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
+
+        /// <summary>A screen point (pixels, y up, as cameras give it) in menu units, y down.</summary>
+        public static Vector2 FromScreen(Vector3 point) => new Vector2(point.x, Screen.height - point.y) / Scale;
+
+        /// <summary>The name of a panel.</summary>
+        public static GUIStyle Heading { get { Ensure(); return _heading; } }
+        /// <summary>The name of a group of buttons.</summary>
+        public static GUIStyle Section { get { Ensure(); return _section; } }
         public static GUIStyle Title { get { Ensure(); return _title; } }
         public static GUIStyle Subtitle { get { Ensure(); return _subtitle; } }
         public static GUIStyle Button { get { Ensure(); return _button; } }
@@ -26,10 +50,10 @@ namespace MedievalCombat.App
         {
             if (_title == null || _panel == null)
             {
-                _panel = Solid(new Color(0.06f, 0.05f, 0.04f, 0.78f));
-                _buttonNormal = Solid(new Color(0.22f, 0.16f, 0.1f, 0.95f));
-                _buttonHover = Solid(new Color(0.42f, 0.28f, 0.12f, 0.98f));
-                _buttonOn = Solid(new Color(0.62f, 0.42f, 0.14f, 1f));
+                _panel = Solid(new Color(0.1f, 0.08f, 0.06f, 0.965f));
+                _buttonNormal = Solid(new Color(0.29f, 0.22f, 0.15f, 0.97f));
+                _buttonHover = Solid(new Color(0.46f, 0.32f, 0.16f, 0.98f));
+                _buttonOn = Solid(new Color(0.72f, 0.5f, 0.16f, 1f));
 
                 _title = new GUIStyle(GUI.skin.label) { fontSize = 54, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 _title.normal.textColor = Gold;
@@ -37,6 +61,10 @@ namespace MedievalCombat.App
                 _subtitle.normal.textColor = new Color(0.9f, 0.86f, 0.78f);
                 _text = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
                 _text.normal.textColor = new Color(0.85f, 0.82f, 0.75f);
+
+                _heading = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+                _heading.normal.textColor = Gold;
+                _section = new GUIStyle(_text) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
 
                 _button = new GUIStyle(GUI.skin.button) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 _button.normal.background = _buttonNormal;
@@ -60,16 +88,25 @@ namespace MedievalCombat.App
             return GUI.Button(rect, label, style);
         }
 
+        /// <summary>The button that goes on: large and gold.</summary>
+        public static bool Go(Rect rect, string label)
+        {
+            Ensure();
+            _go ??= new GUIStyle(_selected) { fontSize = 26 };
+            return GUI.Button(rect, label, _go);
+        }
+
+        private static GUIStyle _go;
         private static GUIStyle _small;
         private static GUIStyle SmallButton => _small ??= new GUIStyle(Button) { fontSize = 18 };
 
-        /// <summary>Dims the whole screen.</summary>
+        /// <summary>Dims the whole screen (after <see cref="Fit"/>).</summary>
         public static void Shade(float alpha)
         {
             Ensure();
             Color previous = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, alpha);
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0f, 0f, Width, Height), Texture2D.whiteTexture);
             GUI.color = previous;
         }
 
@@ -79,9 +116,15 @@ namespace MedievalCombat.App
             GUI.DrawTexture(rect, _panel);
         }
 
+        /// <summary>
+        /// A plain texture that looks this colour on screen. With linear rendering the GUI brightens the
+        /// texture's values twice on their way there, so they are darkened as often (in half floats, which
+        /// keep such dark values apart).
+        /// </summary>
         private static Texture2D Solid(Color color)
         {
-            var texture = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            color = QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear.linear : color;
+            var texture = new Texture2D(1, 1, TextureFormat.RGBAHalf, false, true) { hideFlags = HideFlags.HideAndDontSave };
             texture.SetPixel(0, 0, color);
             texture.Apply();
             return texture;

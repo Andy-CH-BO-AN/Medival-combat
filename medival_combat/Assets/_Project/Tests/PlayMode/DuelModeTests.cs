@@ -29,6 +29,7 @@ namespace MedievalCombat.Tests
         private int _savedOpponentShield;
         private int _savedPlayerLook;
         private int _savedOpponentLook;
+        private bool _savedOpponentRandom;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +41,7 @@ namespace MedievalCombat.Tests
             _savedOpponentShield = DuelSettings.OpponentShield;
             _savedPlayerLook = DuelSettings.PlayerLook;
             _savedOpponentLook = DuelSettings.OpponentLook;
+            _savedOpponentRandom = DuelSettings.OpponentRandom;
             DuelSettings.PlayerWeapon = 0;
             DuelSettings.OpponentWeapon = 0;
             DuelSettings.PlayerShield = 0;
@@ -59,6 +61,7 @@ namespace MedievalCombat.Tests
             DuelSettings.OpponentShield = _savedOpponentShield;
             DuelSettings.PlayerLook = _savedPlayerLook;
             DuelSettings.OpponentLook = _savedOpponentLook;
+            DuelSettings.OpponentRandom = _savedOpponentRandom;
             if (_loaded != null)
             {
                 Scene scene = SceneManager.GetSceneByPath(_loaded);
@@ -95,6 +98,68 @@ namespace MedievalCombat.Tests
                 Assert.That(brain.GetComponent<Mannequin>().IsLimp, Is.False);
             }
         }
+
+        [UnityTest]
+        public IEnumerator MainMenu_ModeFirst_ThenShowsTheFightersPicked()
+        {
+            DuelSettings.OpponentRandom = false;
+            yield return Load(MenuPath);
+            yield return null;
+            var menu = Object.FindAnyObjectByType<MainMenu>();
+            Assert.That(menu.Current, Is.EqualTo(MainMenu.Page.Modes));
+            Assert.That(menu.Mine, Is.Null, "nobody to pick before the mode");
+
+            menu.Open(MainMenu.Page.Duel);
+            menu.PickMine(new FighterPick { Look = 4, Weapon = 2, Shield = 0 });
+            menu.PickTheirs(new FighterPick { Look = 9, Weapon = 0, Shield = 6 });
+            yield return null;
+            yield return null;
+            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(2), "only the two picked");
+            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4));
+            Assert.That(menu.Mine.GetComponent<SoldierBody>().IsAnimated, Is.True);
+            Assert.That(menu.Mine.Weapon.IsTwoHanded, Is.True);
+            Assert.That(menu.Theirs.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(9));
+            Assert.That(menu.Theirs.ShieldActive, Is.True);
+            Assert.That((DuelSettings.PlayerLook, DuelSettings.PlayerWeapon), Is.EqualTo((4, 2)), "remembered for the duel");
+            Assert.That((DuelSettings.OpponentLook, DuelSettings.OpponentShield), Is.EqualTo((9, 6)));
+
+            menu.PickTheirs(new FighterPick { Look = FighterPick.Random, RandomGear = true });
+            Assert.That(menu.Theirs, Is.Null, "a random opponent is not given away");
+            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(-1));
+            Assert.That(DuelSettings.OpponentRandom, Is.True);
+
+            menu.Open(MainMenu.Page.Training);
+            yield return null;
+            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4), "the same pick for the training ground");
+            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1), "alone");
+
+            menu.Open(MainMenu.Page.Modes);
+            yield return null;
+            Assert.That(menu.Mine, Is.Null);
+            Assert.That(Object.FindObjectsByType<DuelistBrain>().Length, Is.EqualTo(2), "the backdrop is back");
+        }
+
+#if UNITY_EDITOR
+        [Test]
+        public void FighterPick_AShieldAndATwoHandedGrip_ExcludeEachOther()
+        {
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset");
+            var pick = new FighterPick();
+            pick.TakeWeapon(catalog, 2); // the spear in two hands
+            pick.TakeShield(catalog, 3);
+            Assert.That((pick.Weapon, pick.Shield), Is.EqualTo((1, 3)), "the spear goes to one hand");
+            pick.TakeWeapon(catalog, 2);
+            Assert.That(pick.Shield, Is.Zero, "both hands on the spear");
+
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                pick = new FighterPick { Weapon = i };
+                pick.TakeShield(catalog, 1);
+                Assert.That(pick.Shield == 1, Is.EqualTo(!catalog.Get(pick.Weapon).IsTwoHanded), catalog.Get(i).name);
+                Assert.That(pick.Weapon == i || pick.Shield == 1, Is.True, "a weapon that needs both hands stays, without the shield");
+            }
+        }
+#endif
 
         [Test]
         public void DuelSettings_RemembersTheDifficulty()

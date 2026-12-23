@@ -236,9 +236,10 @@ namespace MedievalCombat.Modes
 
         private void OnGUI()
         {
+            MenuStyle.Fit();
             _big ??= new GUIStyle(GUI.skin.label) { fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _bar ??= new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            float w = Screen.width;
+            float w = MenuStyle.Width;
 
             if (Current != State.Over || !ShowingResult)
             {
@@ -249,14 +250,14 @@ namespace MedievalCombat.Modes
             {
                 int n = Mathf.CeilToInt(CountdownRemaining);
                 _big.normal.textColor = MenuStyle.Gold;
-                GUI.Label(new Rect(0f, Screen.height * 0.28f, w, 80f), n > 0 ? n.ToString() : "", _big);
+                GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), n > 0 ? n.ToString() : "", _big);
                 _bar.normal.textColor = Color.white;
-                GUI.Label(new Rect(0f, Screen.height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
             }
             else if (Current == State.Fighting && Time.time < _stateSince + 1f)
             {
                 _big.normal.textColor = new Color(1f, 0.85f, 0.4f, 1f - (Time.time - _stateSince));
-                GUI.Label(new Rect(0f, Screen.height * 0.28f, w, 80f), "開打！", _big);
+                GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), "開打！", _big);
             }
             else if (ShowingResult)
             {
@@ -288,8 +289,8 @@ namespace MedievalCombat.Modes
         {
             MenuStyle.Shade(0.35f);
             const float width = 400f;
-            float x = (Screen.width - width) * 0.5f;
-            float y = Screen.height * 0.26f;
+            float x = (MenuStyle.Width - width) * 0.5f;
+            float y = MenuStyle.Height * 0.26f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, 330f));
             _big.normal.textColor = PlayerWon ? MenuStyle.Gold : new Color(0.85f, 0.25f, 0.2f);
             GUI.Label(new Rect(x, y, width, 90f), PlayerWon ? "勝利" : "敗北", _big);

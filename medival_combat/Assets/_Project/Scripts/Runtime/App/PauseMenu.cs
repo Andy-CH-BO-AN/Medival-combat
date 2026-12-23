@@ -63,10 +63,11 @@ namespace MedievalCombat.App
             }
 
             GUI.depth = -10;
+            MenuStyle.Fit();
             MenuStyle.Shade(0.45f);
             const float width = 380f;
-            float x = (Screen.width - width) * 0.5f;
-            float y = Screen.height * 0.3f;
+            float x = (MenuStyle.Width - width) * 0.5f;
+            float y = MenuStyle.Height * 0.3f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, 370f));
             GUI.Label(new Rect(x, y, width, 60f), "暫停", MenuStyle.Title);
             if (!string.IsNullOrEmpty(hint))

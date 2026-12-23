@@ -1,3 +1,4 @@
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -170,9 +171,10 @@ namespace MedievalCombat.UI
                 return;
             }
 
+            MenuStyle.Fit();
             EnsureStyles();
             float now = Time.unscaledTime;
-            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            var center = new Vector2(MenuStyle.Width * 0.5f, MenuStyle.Height * 0.5f);
 
             DrawHurtFlash(now);
 
@@ -201,7 +203,7 @@ namespace MedievalCombat.UI
                 Color color = _calloutColor;
                 color.a = 1f - (now - _calloutTime) / calloutSeconds;
                 _bigStyle.normal.textColor = color;
-                GUI.Label(new Rect(center.x - 250f, Screen.height * 0.3f, 500f, 40f), _callout, _bigStyle);
+                GUI.Label(new Rect(center.x - 250f, MenuStyle.Height * 0.3f, 500f, 40f), _callout, _bigStyle);
             }
 
             if (now - _lastHitTime < lastHitSeconds)
@@ -209,11 +211,11 @@ namespace MedievalCombat.UI
                 string text = _lastHit.Lethal
                     ? $"{_lastHit.Zone.ToString().ToUpperInvariant()} — KILL"
                     : $"{_lastHit.Zone}{(_lastHit.ShaftHit ? " (矛桿)" : "")}  {_lastHit.Damage:0} dmg   ({_lastHit.Speed:0.0} m/s)";
-                GUI.Label(new Rect(center.x - 200f, Screen.height * 0.68f, 400f, 30f), text, _labelStyle);
+                GUI.Label(new Rect(center.x - 200f, MenuStyle.Height * 0.68f, 400f, 30f), text, _labelStyle);
             }
         }
 
-        /// <summary>How far a shaking bow arm has carried the aim (screen pixels, y down).</summary>
+        /// <summary>How far a shaking bow arm has carried the aim (menu units, y down).</summary>
         private Vector2 SwayOnScreen()
         {
             Camera view = Camera.main;
@@ -222,7 +224,7 @@ namespace MedievalCombat.UI
                 return Vector2.zero;
             }
 
-            float perTangent = Screen.height * 0.5f / Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float perTangent = MenuStyle.Height * 0.5f / Mathf.Tan(view.fieldOfView * 0.5f * Mathf.Deg2Rad);
             Vector2 sway = _combatant.AimSway * Mathf.Deg2Rad;
             return new Vector2(Mathf.Tan(sway.x), -Mathf.Tan(sway.y)) * perTangent;
         }
@@ -293,7 +295,7 @@ namespace MedievalCombat.UI
             const float width = 220f;
             const float height = 12f;
             const float x = 24f;
-            float y = Screen.height - 54f;
+            float y = MenuStyle.Height - 54f;
 
             if (_health != null)
             {
@@ -365,17 +367,17 @@ namespace MedievalCombat.UI
 
             Color previous = GUI.color;
             GUI.color = new Color(0.6f, 0f, 0f, alpha);
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0f, 0f, MenuStyle.Width, MenuStyle.Height), Texture2D.whiteTexture);
             GUI.color = previous;
         }
 
         private void DrawDeath()
         {
             _bigStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(0f, Screen.height * 0.4f, Screen.width, 40f), "你死了", _bigStyle);
+            GUI.Label(new Rect(0f, MenuStyle.Height * 0.4f, MenuStyle.Width, 40f), "你死了", _bigStyle);
             if (_vitals != null && _vitals.AutoRespawn)
             {
-                GUI.Label(new Rect(0f, Screen.height * 0.4f + 44f, Screen.width, 30f),
+                GUI.Label(new Rect(0f, MenuStyle.Height * 0.4f + 44f, MenuStyle.Width, 30f),
                     $"{_vitals.RespawnCountdown:0.0} 秒後重生", _labelStyle);
             }
         }
