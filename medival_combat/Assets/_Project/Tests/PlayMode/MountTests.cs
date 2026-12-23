@@ -302,6 +302,35 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(1f);
             Assert.That(player.Ride, Is.Not.Null);
             Assert.That(player.Ride, Is.Not.EqualTo(first));
+            AssertUpright(player);
+        }
+
+        [UnityTest]
+        public IEnumerator ThrownAndBackInTheSaddle_HisViewIsUprightAgain()
+        {
+            DuelSettings.PlayerMount = 1;
+            yield return Load(TrainingPath);
+            yield return null;
+            yield return null;
+            var player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
+            var rider = player.GetComponent<Rider>();
+            var reactions = player.GetComponent<HitReactions>();
+            Mount mount = player.Ride;
+
+            reactions.React(HitReactionTier.Knockdown, new HitInfo(BodyZone.Torso, 1f, false, player.transform.position, Vector3.right, 15f, null, null));
+            Assert.That(player.Ride, Is.Null, "thrown");
+            Assert.That(rider.Mount(mount, true), Is.False, "not while he is down");
+            yield return new WaitForSeconds(reactions.DownSeconds + reactions.GetUpSeconds + 0.3f);
+
+            Assert.That(rider.Mount(mount, true), Is.True);
+            yield return null;
+            AssertUpright(player);
+        }
+
+        private static void AssertUpright(MeleeCombatant player)
+        {
+            var motor = player.GetComponent<FirstPersonMotor>();
+            Assert.That(Quaternion.Angle(motor.CameraAnchor.localRotation, Quaternion.Euler(motor.Pitch, 0f, 0f)), Is.LessThan(0.5f));
         }
     }
 }

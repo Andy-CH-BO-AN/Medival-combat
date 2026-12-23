@@ -95,6 +95,7 @@ namespace MedievalCombat.Combat
         private void OnEnable()
         {
             _health.Died += OnDied;
+            _health.Revived += OnRevived;
             if (_reactions != null)
             {
                 _reactions.Reacted += OnReacted;
@@ -106,6 +107,7 @@ namespace MedievalCombat.Combat
         private void OnDisable()
         {
             _health.Died -= OnDied;
+            _health.Revived -= OnRevived;
             if (_reactions != null)
             {
                 _reactions.Reacted -= OnReacted;
@@ -138,6 +140,25 @@ namespace MedievalCombat.Combat
             {
                 SetControlsLocked(false);
             }
+        }
+
+        /// <summary>
+        /// Revived, he is on his feet at once, with no getting up to bring the view back: without
+        /// this it would stay over on its side, and his bow and arms with it.
+        /// </summary>
+        private void OnRevived(Health health)
+        {
+            if (_down > 0f || _downTarget > 0f)
+            {
+                _down = _downTarget = 0f;
+                if (_motor != null && _motor.CameraAnchor != null)
+                {
+                    _motor.CameraAnchor.localPosition = _aliveEyePosition;
+                    _motor.CameraAnchor.localRotation = Quaternion.Euler(_motor.Pitch, 0f, 0f);
+                }
+            }
+
+            SetControlsLocked(false);
         }
 
         private void OnDied(Health health, HitInfo hit)
@@ -197,22 +218,14 @@ namespace MedievalCombat.Combat
 
         public void Respawn()
         {
-            _down = _downTarget = 0f;
             // Revive first: the body stands up (bones kinematic) before the root is moved.
             _stamina?.Refill();
-            _health.Revive();
+            _health.Revive(); // brings the view and the controls back (OnRevived)
             if (_motor != null)
             {
-                if (_motor.CameraAnchor != null)
-                {
-                    _motor.CameraAnchor.localPosition = _aliveEyePosition;
-                    _motor.CameraAnchor.localRotation = Quaternion.Euler(_motor.Pitch, 0f, 0f);
-                }
-
                 _motor.Teleport(_spawnPosition, _spawnYaw);
             }
 
-            SetControlsLocked(false);
             Respawned?.Invoke(this);
         }
 

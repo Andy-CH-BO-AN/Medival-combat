@@ -11,6 +11,13 @@ namespace MedievalCombat.Combat
     {
         /// <summary>Looking further round than this he also turns his hips in the saddle (degrees).</summary>
         private const float WaistTurn = 75f;
+        /// <summary>
+        /// Drawing a bow his chest comes this far round past where he looks (degrees). To his right,
+        /// the side away from the bow, the hips then turn too, up to <see cref="ArcherHips"/> from
+        /// the mount's nose, so that the waist takes no more than <see cref="ArcherWaist"/> of it
+        /// (more only when he looks almost straight back).
+        /// </summary>
+        private const float ArcherChest = 25f, ArcherWaist = 90f, ArcherHips = 60f;
         /// <summary>How much of the saddle's tipping the hips take up; the waist evens out the rest.</summary>
         private const float HipsFollowSaddle = 0.7f;
         /// <summary>Seen from his own eyes the shoulders turn less, or the near one would come round in front of them.</summary>
@@ -88,6 +95,9 @@ namespace MedievalCombat.Combat
             }
 
             float hipsTurn = -twist + Mathf.Sign(twist) * Mathf.Max(0f, Mathf.Abs(twist) - WaistTurn) * 0.5f;
+            float fromNose = twist + hipsTurn;
+            float wanted = Mathf.Min(twist + ArcherChest - ArcherWaist, ArcherHips);
+            hipsTurn += Mathf.Max(0f, wanted - fromNose) * SwingMath.SmoothStep01(_sideOn);
             Quaternion toNose = Quaternion.AngleAxis(hipsTurn * seated, Vector3.up);
             Quaternion tip = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, saddle.rotation * Vector3.up), HipsFollowSaddle * seated);
             Quaternion turn = tip * toNose;

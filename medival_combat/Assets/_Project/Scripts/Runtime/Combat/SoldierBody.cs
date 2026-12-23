@@ -994,7 +994,8 @@ namespace MedievalCombat.Combat
             if (!_mannequin.IsLimp)
             {
                 ReachWithBody(_right.WristFor(drawing, shaft, shot, transform), true,
-                    _left.WristFor(rig.position, shaft, shot, transform), true);
+                    _left.WristFor(rig.position, shaft, shot, transform), true,
+                    bowOut: aiming ? SwingMath.SmoothStep01(_sideOn) : 0f);
             }
 
             _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint);
@@ -1037,12 +1038,18 @@ namespace MedievalCombat.Combat
         /// </summary>
         private const float GripRoom = 0.25f;
 
+        /// <summary>How much of its length the arm that holds a drawn bow spans: all but straight.</summary>
+        private const float BowArmOut = 0.975f;
+
         /// <summary>
         /// When a grip is out of an arm's reach, turns and bends the upper body (from the spine)
         /// and brings the shoulders forward, the way a person reaches with a long weapon. The head
-        /// keeps looking where it did.
+        /// keeps looking where it did. Holding a drawn bow (<paramref name="bowOut"/>, 0..1) the
+        /// body also turns until the left arm is out: turned after the string hand alone, the left
+        /// shoulder would come up to the bow and the arm fold like a wing.
         /// </summary>
-        private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left, Vector3? rightGrip = null)
+        private void ReachWithBody(Vector3 rightWrist, bool right, Vector3 leftWrist, bool left, Vector3? rightGrip = null,
+            float bowOut = 0f)
         {
             if (firstPerson)
             {
@@ -1073,7 +1080,8 @@ namespace MedievalCombat.Combat
             float Shortfall(Quaternion turn) =>
                 (right ? Off(pivot + turn * rs, rightWrist, _right.Length) : 0f) +
                 (rightGrip.HasValue ? Mathf.Max(0f, GripRoom - Vector3.Distance(pivot + turn * rs, rightGrip.Value)) : 0f) +
-                (left ? Off(pivot + turn * ls, leftWrist, _left.Length) : 0f);
+                (left ? Off(pivot + turn * ls, leftWrist, _left.Length) : 0f) +
+                (bowOut > 0f ? Mathf.Max(0f, _left.Length * BowArmOut - Vector3.Distance(pivot + turn * ls, leftWrist)) * bowOut : 0f);
 
             // A thrust may lunge; a guard stands up straight.
             bool thrusting = _combatant != null && _combatant.IsAttacking && _combatant.CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
