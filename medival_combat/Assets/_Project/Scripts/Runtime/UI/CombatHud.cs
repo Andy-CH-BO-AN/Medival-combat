@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.UI
@@ -34,6 +35,7 @@ namespace MedievalCombat.UI
         private GUIStyle _arrowStyle;
         private GUIStyle _bigStyle;
         private GUIStyle _labelStyle;
+        private GUIStyle _leftStyle;
 
         private void Start()
         {
@@ -290,6 +292,27 @@ namespace MedievalCombat.UI
             GUI.Label(new Rect(center.x + offset.x - 15f, center.y - offset.y - 15f, 30f, 30f), text, _arrowStyle);
         }
 
+        /// <summary>The mount's hit points over the rider's, and how to get on or off.</summary>
+        private void DrawMount(float x, float y, float width, float height)
+        {
+            Mount mount = _combatant.Ride;
+            string hint = null;
+            if (mount != null)
+            {
+                Bar(new Rect(x, y - 18f, width, height), mount.Health.Current / mount.Health.Max, new Color(0.62f, 0.42f, 0.22f));
+                hint = $"坐騎  {Mathf.Abs(mount.Motor.Speed) * 3.6f:0} km/h{(Mathf.Abs(mount.Motor.Speed) < Rider.SlowEnough ? "   長按 E：下馬" : "")}";
+            }
+            else if (_combatant.TryGetComponent(out Rider rider) && !rider.IsMounted && rider.FindMount() != null)
+            {
+                hint = "長按 E：上馬";
+            }
+
+            if (hint != null)
+            {
+                GUI.Label(new Rect(x, y - 48f, 420f, 26f), hint, _leftStyle ??= new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleLeft });
+            }
+        }
+
         private void DrawBars()
         {
             const float width = 220f;
@@ -309,6 +332,7 @@ namespace MedievalCombat.UI
                     tooLow ? new Color(0.95f, 0.5f, 0.15f) : new Color(0.9f, 0.8f, 0.25f));
             }
 
+            DrawMount(x, y, width, height);
             WeaponDefinition weapon = _combatant.Weapon;
             if (weapon != null)
             {

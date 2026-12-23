@@ -125,6 +125,29 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>A thumb folded at its last joints to reach the handle looks broken: it lies round the handle instead.</summary>
+        [UnityTest]
+        public IEnumerator EveryLook_LaysTheThumbRoundTheHandle([Values("W_ArmingSword", "W_GreatAxe")] string weapon)
+        {
+            for (int look = 0; look < Soldiers.Length; look++)
+            {
+                Animator rest = Soldiers[look].GetComponentInChildren<Animator>();
+                MeleeCombatant npc = Spawn(look, weapon, false);
+                yield return null;
+                yield return null;
+                var body = npc.GetComponent<SoldierBody>();
+                foreach (HumanBodyBones joint in new[] { HumanBodyBones.RightThumbIntermediate, HumanBodyBones.RightThumbDistal })
+                {
+                    Transform posed = body.Bone(joint);
+                    Transform open = rest.GetComponentsInChildren<Transform>(true).First(t => t.name == posed.name);
+                    Assert.That(Quaternion.Angle(open.localRotation, posed.localRotation), Is.LessThan(50f), $"look {look}: {joint} folded");
+                }
+
+                Object.Destroy(npc.gameObject);
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator GreatAxe_BothHandsOnTheShaft_AndShieldInTheLeftHand()
         {

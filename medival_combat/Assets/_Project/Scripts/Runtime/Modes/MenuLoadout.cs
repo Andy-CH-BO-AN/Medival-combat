@@ -1,4 +1,5 @@
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -11,6 +12,11 @@ namespace MedievalCombat.Modes
     {
         [SerializeField] private WeaponCatalog weapons;
         [SerializeField] private SoldierRoster soldiers;
+        [Tooltip("Set where there is room to ride: the player starts on the mount picked, and gets a fresh one with every new life.")]
+        [SerializeField] private MountRoster mounts;
+
+        private MeleeCombatant _player;
+        private Mount _mount;
 
         public WeaponCatalog Weapons
         {
@@ -22,6 +28,12 @@ namespace MedievalCombat.Modes
         {
             get => soldiers;
             set => soldiers = value;
+        }
+
+        public MountRoster Mounts
+        {
+            get => mounts;
+            set => mounts = value;
         }
 
         private void Awake()
@@ -40,6 +52,31 @@ namespace MedievalCombat.Modes
             {
                 weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
             }
+
+            if (mounts != null && player != null)
+            {
+                _player = player.GetComponent<MeleeCombatant>();
+                _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
+                if (player.TryGetComponent(out PlayerVitals vitals))
+                {
+                    vitals.Respawned += OnRespawned;
+                }
+            }
+        }
+
+        private void OnRespawned(PlayerVitals vitals)
+        {
+            if (_player.Ride != null)
+            {
+                return;
+            }
+
+            if (_mount != null)
+            {
+                Destroy(_mount.gameObject);
+            }
+
+            _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
         }
     }
 }

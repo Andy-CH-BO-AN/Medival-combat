@@ -1,0 +1,114 @@
+using UnityEngine;
+
+namespace MedievalCombat.Combat
+{
+    /// <summary>
+    /// The soldier in the saddle: his hips ride on it and face where the mount goes, his legs hang
+    /// round its sides with the feet in the stirrups, and his spine turns from there to where he
+    /// looks, so from the shoulders up he is as he is on foot.
+    /// </summary>
+    public sealed partial class SoldierBody
+    {
+        /// <summary>Looking further round than this he also turns his hips in the saddle (degrees).</summary>
+        private const float WaistTurn = 75f;
+        /// <summary>How much of the saddle's tipping the hips take up; the waist evens out the rest.</summary>
+        private const float HipsFollowSaddle = 0.7f;
+        /// <summary>The knee never locks straight.</summary>
+        private const float StraightestLeg = 0.97f;
+
+        private readonly Quaternion[] _footAtRest = new Quaternion[2]; // left, right; seen from the root
+        private readonly Quaternion[] _spineWas = new Quaternion[3];
+        private static readonly HumanBodyBones[] SpineBones = { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest };
+
+        private void MeasureFeet()
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                Transform foot = Bone(side == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+                _footAtRest[side] = foot != null ? Quaternion.Inverse(transform.rotation) * foot.rotation : Quaternion.identity;
+            }
+        }
+
+        /// <summary>
+        /// Sits him down. Called after the animator and before the fighter poses his weapon.
+        /// </summary>
+        /// <param name="saddle">The saddle point, the mount's nose along +Z.</param>
+        /// <param name="hips">His hip joints from there.</param>
+        /// <param name="foot">His right ankle from there (the left mirrors it).</param>
+        /// <param name="kneesOut">0: knees straight ahead, 1: straight out to the side.</param>
+        /// <param name="twist">Where he looks from the mount's nose, degrees.</param>
+        /// <param name="seated">How far he sits rather than stands, 0..1.</param>
+        public void Sit(Pose saddle, Vector3 hips, Vector3 foot, float kneesOut, float twist, float seated)
+        {
+            if (!_bound || !_animated || _mannequin.IsLimp || _mannequin.IsGettingUp)
+            {
+                return;
+            }
+
+            for (int i = 0; i < SpineBones.Length; i++)
+            {
+                Transform b = Bone(SpineBones[i]);
+                _spineWas[i] = b != null ? b.rotation : Quaternion.identity;
+            }
+
+            float hipsTurn = -twist + Mathf.Sign(twist) * Mathf.Max(0f, Mathf.Abs(twist) - WaistTurn) * 0.5f;
+            Quaternion toNose = Quaternion.AngleAxis(hipsTurn * seated, Vector3.up);
+            Quaternion tip = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, saddle.rotation * Vector3.up), HipsFollowSaddle * seated);
+            Quaternion turn = tip * toNose;
+            _hips.rotation = turn * _hips.rotation;
+            _hips.position = Vector3.Lerp(_hips.position, saddle.position + saddle.rotation * hips, seated);
+
+            // The turn from the hips to the shoulders is shared out up the spine.
+            int joints = Bone(HumanBodyBones.UpperChest) != null ? 3 : 2;
+            for (int i = 0; i < joints; i++)
+            {
+                Transform b = Bone(SpineBones[i]);
+                if (b != null)
+                {
+                    float share = (i + 1f) / joints;
+                    b.rotation = Quaternion.Slerp(turn, Quaternion.identity, share) * _spineWas[i];
+                }
+            }
+
+            for (int side = 0; side < 2; side++)
+            {
+                float outwards = side == 0 ? -1f : 1f;
+                Vector3 ankle = saddle.position + saddle.rotation * new Vector3(foot.x * outwards, foot.y, foot.z);
+                Vector3 knee = saddle.rotation * new Vector3(outwards * kneesOut, 0.25f, 1f - kneesOut * 0.5f);
+                Vector3 toes = saddle.rotation * new Vector3(outwards * (0.12f + kneesOut * 0.35f), 0.12f, 1f);
+                HangLeg(side, ankle, knee, toes, seated);
+            }
+        }
+
+        private void HangLeg(int side, Vector3 ankle, Vector3 kneeHint, Vector3 toes, float seated)
+        {
+            Transform thigh = Bone(side == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+            Transform shin = Bone(side == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+            Transform foot = Bone(side == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+            if (thigh == null || shin == null || foot == null)
+            {
+                return;
+            }
+
+            float a = Vector3.Distance(thigh.position, shin.position);
+            float b = Vector3.Distance(shin.position, foot.position);
+            Vector3 to = ankle - thigh.position;
+            float d = Mathf.Clamp(to.magnitude, Mathf.Abs(a - b) + 0.02f, (a + b) * StraightestLeg);
+            Vector3 along = to.normalized;
+            Vector3 bend = Vector3.ProjectOnPlane(kneeHint, along).normalized;
+            float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
+            Vector3 thighWay = along * cos + bend * Mathf.Sqrt(1f - cos * cos);
+            Vector3 shinWay = (thigh.position + along * d - (thigh.position + thighWay * a)).normalized;
+            int bone = side == 0 ? 7 : 9;
+            Quaternion thighTurn = LegAlong(thighWay, bend) * _drives[bone].Offset;
+            Quaternion shinTurn = LegAlong(shinWay, bend) * _drives[bone + 1].Offset;
+            thigh.rotation = Quaternion.Slerp(thigh.rotation, thighTurn, seated);
+            shin.rotation = Quaternion.Slerp(shin.rotation, shinTurn, seated);
+            foot.rotation = Quaternion.Slerp(foot.rotation, Quaternion.LookRotation(toes, Vector3.up) * _footAtRest[side], seated);
+        }
+
+        /// <summary>A mannequin leg bone hangs along its −Y with its front along +Z.</summary>
+        private static Quaternion LegAlong(Vector3 along, Vector3 front) =>
+            Quaternion.LookRotation(Vector3.ProjectOnPlane(front, along), -along);
+    }
+}

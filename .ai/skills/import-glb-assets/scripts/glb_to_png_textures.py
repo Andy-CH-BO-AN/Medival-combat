@@ -1,12 +1,15 @@
 """Rewrites a GLB so that Blender can read all of it: KTX2 textures become PNG, animations go.
 
-  python3 -I glb_to_png_textures.py IN.glb OUT.glb WORKDIR
+  python3 -I glb_to_png_textures.py IN.glb OUT.glb WORKDIR [--keep-animations]
+
+Pictures that lie beside the GLB (uri) are packed into it. --keep-animations is for a mount or
+another animal that comes with clips of its own (mount_to_fbx.py); check their licence first.
 
 Needs basisu (brew install basis_universal) when the file has KTX2 textures. WORKDIR holds the
 unpacked pictures; use a folder of its own for each model. Everything else is copied unchanged.
 """
 import json, struct, subprocess, sys, os, glob
-src, dst, work = sys.argv[1], sys.argv[2], sys.argv[3]
+src, dst, work = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]
 work = os.path.abspath(work); os.makedirs(work, exist_ok=True)
 b = open(src, "rb").read()
 n = struct.unpack("<I", b[12:16])[0]
@@ -15,6 +18,16 @@ off = 20 + n
 bn = struct.unpack("<I", b[off:off + 4])[0]
 binc = bytearray(b[off + 8:off + 8 + bn])
 for i, img in enumerate(j["images"]):
+    if "uri" in img and not img["uri"].startswith("data:"):
+        beside = os.path.realpath(os.path.join(os.path.dirname(src), img.pop("uri")))
+        if not beside.startswith(os.path.realpath(os.path.dirname(src)) + os.sep):
+            sys.exit(f"picture outside the model's folder: {beside}")
+        data = open(beside, "rb").read()
+        while len(binc) % 4:
+            binc.append(0)
+        j["bufferViews"].append({"buffer": 0, "byteOffset": len(binc), "byteLength": len(data)})
+        binc += data
+        img["bufferView"] = len(j["bufferViews"]) - 1
     if img.get("mimeType") != "image/ktx2":
         continue
     bv = j["bufferViews"][img["bufferView"]]
@@ -42,7 +55,8 @@ for t in j.get("textures", []):
 for key in ("extensionsUsed", "extensionsRequired"):
     if key in j:
         j[key] = [e for e in j[key] if e != "KHR_texture_basisu"]
-j.pop("animations", None)
+if "--keep-animations" not in sys.argv:
+    j.pop("animations", None)
 for bv in j["bufferViews"]:
     m = bv.get("extensions", {}).get("EXT_meshopt_compression")
     if m and m.get("filter") == "NONE":

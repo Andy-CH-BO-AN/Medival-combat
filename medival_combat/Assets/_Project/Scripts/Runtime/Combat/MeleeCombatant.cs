@@ -172,8 +172,9 @@ namespace MedievalCombat.Combat
         public Transform ShieldRig => shieldRig;
         /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
-        public bool CanBash => ShieldActive && CanAttack;
-        public bool CanKick => CanAttack;
+        /// <summary>From the saddle there is no bash, nor a kick.</summary>
+        public bool CanBash => ShieldActive && CanAttack && Ride == null;
+        public bool CanKick => CanAttack && Ride == null;
         /// <summary>Rough horizontal reach of a kick from the feet (metres).</summary>
         /// <summary>
         /// Rough horizontal reach of a kick from the feet (metres), for brains judging distance:
@@ -1299,7 +1300,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
-                if (other.transform.IsChildOf(transform) || !other.TryGetComponent(out HitZone zone))
+                if (IsOwn(other.transform) || !other.TryGetComponent(out HitZone zone))
                 {
                     continue;
                 }
@@ -1712,7 +1713,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
-                if (other.transform.IsChildOf(transform))
+                if (IsOwn(other.transform))
                 {
                     continue;
                 }
@@ -1885,10 +1886,10 @@ namespace MedievalCombat.Combat
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = candidate.AlongBlade < weapon.EdgeStart;
             // A head hit kills, unless it is the haft or a weapon that cannot kill outright (fists).
-            bool lethal = !shaft && weapon.HeadHitKills && DamageRules.IsLethal(zone);
+            bool lethal = !shaft && weapon.HeadHitKills && candidate.Zone.IsLethal;
             float damage = lethal
-                ? DamageRules.Damage(zone, baseDamage, speedFactor)
-                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * DamageRules.Multiplier(zone) * speedFactor;
+                ? float.PositiveInfinity
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * candidate.Zone.Multiplier * speedFactor;
             var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
                 contactSpeed, gameObject, weapon, CurrentAttack, shaft);
 

@@ -29,6 +29,8 @@ namespace MedievalCombat.Modes
         private const string OpponentRandomKey = "settings.duel.opponentRandom";
         private const string PlayerLookKey = "settings.duel.playerLook";
         private const string OpponentLookKey = "settings.duel.opponentLook";
+        private const string PlayerMountKey = "settings.duel.playerMount";
+        private const string OpponentMountKey = "settings.duel.opponentMount";
 
         /// <summary>Index into the weapon catalog of the player's weapon.</summary>
         public static int PlayerWeapon
@@ -79,6 +81,23 @@ namespace MedievalCombat.Modes
             set => SaveInt(OpponentLookKey, value + 1);
         }
 
+        /// <summary>The number of the player's mount in the mount roster, 0 on foot.</summary>
+        public static int PlayerMount
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(PlayerMountKey, 0));
+            set => SaveInt(PlayerMountKey, value);
+        }
+
+        /// <summary>The number of the opponent's mount, 0 on foot.</summary>
+        public static int OpponentMount
+        {
+            get => Mathf.Max(0, PlayerPrefs.GetInt(OpponentMountKey, 0));
+            set => SaveInt(OpponentMountKey, value);
+        }
+
+        /// <summary>Someone rides: that needs the open field, whatever field is picked.</summary>
+        public static bool AnyMounted => PlayerMount > 0 || OpponentMount > 0;
+
         private static void SaveInt(string key, int value)
         {
             PlayerPrefs.SetInt(key, Mathf.Max(0, value));
@@ -102,8 +121,11 @@ namespace MedievalCombat.Modes
             set => SaveInt(FieldKey, (int)value);
         }
 
-        /// <summary>The scene of the duel on the field picked.</summary>
-        public static string Scene => Field == DuelField.Grassland ? GameScenes.FieldDuel : GameScenes.Duel;
+        /// <summary>The scene of the duel on the field picked, or the open field when someone rides.</summary>
+        public static string Scene => Field == DuelField.Grassland || AnyMounted ? GameScenes.FieldDuel : GameScenes.Duel;
+
+        /// <summary>Where the player trains: on the open field if he rides.</summary>
+        public static string TrainingScene => PlayerMount > 0 ? GameScenes.FieldTraining : GameScenes.Training;
 
         public static string Label(DuelField field) => field == DuelField.Grassland ? "草地" : "競技場";
 
