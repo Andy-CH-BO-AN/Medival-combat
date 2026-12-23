@@ -48,6 +48,10 @@ namespace MedievalCombat.Combat
             return true;
         }
 
+        /// <summary>The blade travels upwards: a cut from below.</summary>
+        public static bool IsRising(this SwingDirection direction) =>
+            direction == SwingDirection.Up || direction == SwingDirection.UpLeft || direction == SwingDirection.UpRight;
+
         public static string Arrow(this SwingDirection direction) => Arrows[(int)direction].ToString();
     }
 }

@@ -52,6 +52,14 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 180f)] private float followThroughAngle = 70f;
         [Tooltip("Shoulder pivot to grip, metres.")]
         [SerializeField, Min(0f)] private float reach = 0.38f;
+        [Tooltip("Off for axes: a rising cut from below is asked for as the level cut on that side (or the overhead chop).")]
+        [SerializeField] private bool risingSwings = true;
+        [Tooltip("Off for a one-handed spear: held at mid-shaft, a swing would sweep its butt through the wielder, so every attack is a thrust.")]
+        [SerializeField] private bool swings = true;
+        [Tooltip("How far a hand holding its guard may turn round a round haft (degrees) to keep its wrist straight: a spear or a great axe's haft turns in the hands; a sword's or a hand axe's grip, held edge on, does not. In a swing any fist turns as its wrist needs.")]
+        [SerializeField, Range(0f, 180f)] private float haftRoll;
+        [Tooltip("A visible body swings it (downwards or level) with the whole-body two-handed clip, and the weapon goes where the clip's hands carry it, instead of along the drawn arc.")]
+        [SerializeField] private bool wholeBodySwing;
 
         [Header("Damage")]
         [SerializeField, Min(0f)] private float cutDamage = 40f;
@@ -98,6 +106,10 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool bareHanded;
         [Tooltip("Two-handed, held head up (great axe, longsword): the right hand takes the support grip, nearer the head, and the left the main grip. Off for spears, where the left hand leads.")]
         [SerializeField] private bool rightHandOnSupportGrip;
+        [Tooltip("A visible body holds this weapon at guard here instead (view space): a spear rests in the right hand at the waist, point forward.")]
+        [SerializeField] private bool overrideBodyGuard;
+        [SerializeField] private Vector3 bodyGuardGripPosition = new Vector3(0.27f, -0.76f, 0.08f);
+        [SerializeField] private Vector3 bodyGuardBladeDirection = new Vector3(0f, 0.12f, 1f);
 
         public string DisplayName => displayName;
         public bool IsBareHanded => bareHanded;
@@ -123,6 +135,19 @@ namespace MedievalCombat.Combat
         public float WindupAngle => windupAngle;
         public float FollowThroughAngle => followThroughAngle;
         public float Reach => reach;
+        public bool AllowsRisingSwings => risingSwings;
+        /// <summary>False when every attack is a thrust (bare hands punch the same way).</summary>
+        public bool AllowsSwings => swings && !IsBareHanded;
+        public float HaftRoll => haftRoll;
+        /// <summary>
+        /// A visible body's swing in this direction is a clip of the whole body, and the weapon
+        /// follows its hands. The clip cuts downwards or level: rising cuts keep the drawn arc.
+        /// </summary>
+        public bool SwingsWithWholeBody(SwingDirection direction) =>
+            wholeBodySwing && IsTwoHanded && direction.ToVector().y < 0.1f;
+        public bool OverrideBodyGuard => overrideBodyGuard;
+        public Vector3 BodyGuardGripPosition => bodyGuardGripPosition;
+        public Vector3 BodyGuardBladeDirection => bodyGuardBladeDirection;
         public float CutDamage => cutDamage;
         public float ReferenceSpeed => referenceSpeed;
         public Vector2 SpeedFactorRange => speedFactorRange;

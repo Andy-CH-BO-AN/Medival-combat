@@ -87,6 +87,22 @@ namespace MedievalCombat.EditorTools
             return Names.Select(n => BuildOne(n, controller)).ToArray();
         }
 
+        /// <summary>The soldier prefabs already built, in <see cref="Names"/> order.</summary>
+        public static GameObject[] LoadPrefabs()
+        {
+            return Names.Select(n =>
+            {
+                string path = $"{PrefabsFolder}/Soldier_{n}.prefab";
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null)
+                {
+                    throw new System.InvalidOperationException($"Missing {path}: run M0ArenaBuilder first");
+                }
+
+                return prefab;
+            }).ToArray();
+        }
+
         private static GameObject BuildOne(string name, RuntimeAnimatorController controller)
         {
             string folder = $"{ModelsFolder}/{name}";
