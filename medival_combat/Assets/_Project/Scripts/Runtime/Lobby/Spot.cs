@@ -31,6 +31,10 @@ namespace MedievalCombat.Lobby
         public virtual string MineVerb => null;
         /// <summary>What F does, or null.</summary>
         public virtual string TheirVerb => null;
+        /// <summary>Striking with it in the crosshair, from however far, does the same as F.</summary>
+        public virtual bool StrikePicks => false;
+        /// <summary>It is far off among other things: only while nothing stands before it.</summary>
+        public virtual bool NeedsSight => false;
 
         public virtual void UseMine()
         {

@@ -501,6 +501,7 @@ MonoBehaviour:
   playerPrefab: {fileID: 6057067177244999267, guid: 16cc39ede572c437d924d82e82e01eee, type: 3}
   view: {fileID: 13387684}
   dummyPrefab: {fileID: 5100935455815057388, guid: a75574e1c79ed4855885223d941bf866, type: 3}
+  opponentPrefab: {fileID: 4316063676258188653, guid: 8b8e486b773a546c2ab4aeddcfa32b07, type: 3}
   materials:
     Wood: {fileID: 2100000, guid: b9b6484706c604d919076d28f70b4c08, type: 2}
     Bronze: {fileID: 2100000, guid: e6c9bd01b184a458a8fe128fa52b6e22, type: 2}
@@ -508,6 +509,7 @@ MonoBehaviour:
     Stone: {fileID: 2100000, guid: 8a5a121a4d49747e586a8cee010e1019, type: 2}
     Cloth: {fileID: 2100000, guid: a4c14dc7a11554bbd92eddf92b0c30bc, type: 2}
     Shadow: {fileID: 2100000, guid: 74ba79bd7877a41528975be1fa4c7bff, type: 2}
+    Fire: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
 --- !u!4 &539907711
 Transform:
   m_ObjectHideFlags: 0
