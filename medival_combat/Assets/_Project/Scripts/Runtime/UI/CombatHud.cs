@@ -268,12 +268,12 @@ namespace MedievalCombat.UI
                 case MeleeCombatant.Phase.Windup:
                 case MeleeCombatant.Phase.Release:
                 case MeleeCombatant.Phase.Recovery:
-                    if (_combatant.CurrentAttack != AttackKind.Thrust)
+                    if (_combatant.CurrentAttack is not (AttackKind.Thrust or AttackKind.Lance))
                     {
                         goto default;
                     }
 
-                    text = "刺";
+                    text = _combatant.CurrentAttack == AttackKind.Lance ? "槍" : "刺";
                     color = new Color(1f, 0.6f, 0.2f);
                     offset = new Vector2(0f, -34f);
                     break;
@@ -300,7 +300,7 @@ namespace MedievalCombat.UI
             if (mount != null)
             {
                 Bar(new Rect(x, y - 18f, width, height), mount.Health.Current / mount.Health.Max, new Color(0.62f, 0.42f, 0.22f));
-                hint = $"坐騎  {Mathf.Abs(mount.Motor.Speed) * 3.6f:0} km/h{(Mathf.Abs(mount.Motor.Speed) < Rider.SlowEnough ? "   長按 E：下馬" : "")}";
+                hint = $"坐騎  {Mathf.Abs(mount.Motor.Speed) * 3.6f:0} km/h{(Mathf.Abs(mount.Motor.Speed) < Rider.SlowEnough ? "   長按 E：下馬" : _combatant.CanCouch ? "   按住 Q：平舉騎槍" : "")}";
             }
             else if (_combatant.TryGetComponent(out Rider rider) && !rider.IsMounted && rider.FindMount() != null)
             {
