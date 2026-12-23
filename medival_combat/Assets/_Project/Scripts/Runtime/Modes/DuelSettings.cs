@@ -1,4 +1,5 @@
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -10,10 +11,17 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
-    /// <summary>The opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
+    public enum DuelField
+    {
+        Colosseum = 0,
+        Grassland = 1,
+    }
+
+    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
+        private const string FieldKey = "settings.duel.field";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
         private const string PlayerShieldKey = "settings.duel.playerShield";
@@ -86,6 +94,18 @@ namespace MedievalCombat.Modes
                 PlayerPrefs.Save();
             }
         }
+
+        /// <summary>Where the duel is fought.</summary>
+        public static DuelField Field
+        {
+            get => (DuelField)Mathf.Clamp(PlayerPrefs.GetInt(FieldKey, (int)DuelField.Colosseum), 0, 1);
+            set => SaveInt(FieldKey, (int)value);
+        }
+
+        /// <summary>The scene of the duel on the field picked.</summary>
+        public static string Scene => Field == DuelField.Grassland ? GameScenes.FieldDuel : GameScenes.Duel;
+
+        public static string Label(DuelField field) => field == DuelField.Grassland ? "草地" : "競技場";
 
         public static DuelistProfile Profile(DuelDifficulty difficulty) => difficulty switch
         {

@@ -11,7 +11,7 @@ namespace MedievalCombat.App
     /// <summary>
     /// Title screen, one page at a time. First the modes: 1 vs 1 duel, the training ground, the
     /// animation studio, and quit, over a slowly turning camera. A mode that is fought opens the
-    /// page to pick the fighters on (you, and in a duel the opponent and the difficulty), who
+    /// page to pick the fighters on (you, and in a duel the opponent, the field and the difficulty), who
     /// stand between the panels as picked. Enter goes on, Esc goes back. The sound switch is in
     /// the top right corner, with the blood, motion blur and depth of field switches under it on
     /// the first page. Drawn with IMGUI.
@@ -188,7 +188,7 @@ namespace MedievalCombat.App
         private Vector3 Spot(int side) => new Vector3(side * pickSpacing, 0f, 0f);
 
         /// <summary>Starts the mode whose fighters are being picked.</summary>
-        private void Go() => GameScenes.Load(Current == Page.Training ? GameScenes.Training : GameScenes.Duel);
+        private void Go() => GameScenes.Load(Current == Page.Training ? GameScenes.Training : DuelSettings.Scene);
 
         // ------------------------------------------------------------------ drawing
 
@@ -295,13 +295,13 @@ namespace MedievalCombat.App
             MenuStyle.Panel(new Rect(w * 0.5f - 200f, 10f, 400f, 68f));
             GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), duel ? "1 vs 1  單挑" : "訓練場", MenuStyle.Title);
 
-            // Between the panels, at the bottom: weather, difficulty (duel), back and go.
+            // Between the panels, at the bottom: weather, field and difficulty (duel), back and go.
             float width = Mathf.Min(560f, w - 2f * (margin + FighterPicker.Width + 20f));
             float x = (w - width) * 0.5f;
             float y = h - 28f - 64f;
             float back = width * 0.3f;
             const float weatherHeight = 114f;
-            float panelTop = (duel ? y - 94f : y - 14f) - weatherHeight;
+            float panelTop = (duel ? y - 178f : y - 14f) - weatherHeight;
             MenuStyle.Panel(new Rect(x - 14f, panelTop, width + 28f, y + 64f + 14f - panelTop));
             if (GUI.Button(new Rect(x, y, back, 64f), "返回", MenuStyle.Button))
             {
@@ -329,6 +329,18 @@ namespace MedievalCombat.App
                 }
 
                 GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
+                y -= 84f;
+                float half = (width - 10f) / 2f;
+                for (int i = 0; i < 2; i++)
+                {
+                    var field = (DuelField)i;
+                    if (MenuStyle.Toggle(new Rect(x + i * (half + 10f), y, half, 42f), DuelSettings.Label(field), field == DuelSettings.Field))
+                    {
+                        DuelSettings.Field = field;
+                    }
+                }
+
+                GUI.Label(new Rect(x, y - 32f, width, 28f), "場地", MenuStyle.Text);
                 y -= 42f;
             }
             else
