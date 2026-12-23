@@ -62,6 +62,14 @@ The bow's sounds are original: synthesised by `scripts/gen-bow-sounds.py` in thi
 | BowRelease | `Clips/BowRelease/bow_release_1.wav` … `bow_release_3.wav` |
 | ArrowHit | `Clips/ArrowHit/arrow_hit_1.wav` … `arrow_hit_3.wav` |
 
+The weather ambience loops are also original: synthesised by `scripts/gen-weather-sounds.py` (circular band-pass filtered noise, periodic gusts and cricket chirps; no recordings), 44.1 kHz stereo WAV, peak -2 dBFS.
+
+| Sound | Files |
+| --- | --- |
+| WeatherRain | `Clips/WeatherRain/weather_rain.wav` |
+| WeatherSnow | `Clips/WeatherSnow/weather_snow.wav` |
+| WeatherNight | `Clips/WeatherNight/weather_night.wav` |
+
 ## Sounds with no clip yet
 
 - **HitStraw** (a blade striking a training dummy's straw): no CC0 clip that fits was found, so it plays the HitWood clips until it has its own.
