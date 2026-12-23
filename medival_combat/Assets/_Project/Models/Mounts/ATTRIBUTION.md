@@ -16,5 +16,6 @@ Only its movement is used, carried over to each animal's own bones and proportio
 `four_leg_gaits.py`; the tiger itself is not in this project.
 
 Changed from the originals: joined into one rig, lighter levels of detail, faces that pointed
-inwards turned round, the tail moved up to the body, the saddle held by the back alone, textures
+inwards turned round, the tail moved up to the body, the saddle held by the back alone, falls brought
+down to the ground, textures
 baked and made smaller.

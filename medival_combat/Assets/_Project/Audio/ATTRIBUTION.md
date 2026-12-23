@@ -54,13 +54,19 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 
 ## Made for this game
 
-The bow's sounds are original: synthesised by `scripts/gen-bow-sounds.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
+The bow's and the mounts' sounds are original: synthesised by `scripts/gen-bow-sounds.py` and `scripts/gen-mount-sounds.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
 
 | Sound | Files |
 | --- | --- |
 | BowDraw | `Clips/BowDraw/bow_draw_1.wav`, `bow_draw_2.wav` |
 | BowRelease | `Clips/BowRelease/bow_release_1.wav` … `bow_release_3.wav` |
 | ArrowHit | `Clips/ArrowHit/arrow_hit_1.wav` … `arrow_hit_3.wav` |
+| HoofDirt | `Clips/HoofDirt/hoof_dirt_1.wav` … `hoof_dirt_4.wav` |
+| HoofStone | `Clips/HoofStone/hoof_stone_1.wav` … `hoof_stone_4.wav` |
+| PawStep | `Clips/PawStep/paw_step_1.wav` … `paw_step_4.wav` |
+| Snort | `Clips/Snort/snort_1.wav` … `snort_3.wav` |
+| Hiss | `Clips/Hiss/hiss_1.wav` … `hiss_3.wav` |
+| MountFall | `Clips/MountFall/mount_fall_1.wav`, `mount_fall_2.wav` |
 
 ## Sounds with no clip yet
 
