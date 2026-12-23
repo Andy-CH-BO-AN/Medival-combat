@@ -1162,15 +1162,12 @@ namespace MedievalCombat.Arena
 
             // ---- Two-Arch Stone Bridge across the East River ----
             Vector3 bc = L.BridgeCenter;
-            // Align perpendicular to the local river tangent.
-            Vector3 riverDir = L.RiverTangent(L.BridgeZ);
-            Vector3 spanDir = new Vector3(-riverDir.z, 0f, riverDir.x).normalized; // west → east across river
-            if (spanDir.x < 0f) spanDir = -spanDir;
+            Vector3 riverDir = Vector3.Cross(L.BridgeAxis, Vector3.up); // along the water, square to the bridge
             Quaternion bRot = Quaternion.LookRotation(riverDir, Vector3.up);
             Vector3 Z = bRot * Vector3.forward; // river direction
             Vector3 X = bRot * Vector3.right;   // across river
 
-            const float bridgeLen = 22f;
+            const float bridgeLen = L.BridgeLength;
             const float bridgeW = 5.4f;
             const float crownH = 1.65f;
             const int deckSegs = 28;
@@ -1184,7 +1181,6 @@ namespace MedievalCombat.Arena
                 float u1 = -1f + 2f * (i + 1) / deckSegs;
                 float x0 = u0 * (bridgeLen * 0.5f), x1 = u1 * (bridgeLen * 0.5f);
                 float y0 = DeckY(u0), y1 = DeckY(u1);
-                float a0 = BridgeArchBottom(u0, crownH), a1 = BridgeArchBottom(u1, crownH);
                 Vector3 p0 = bc + X * x0, p1 = bc + X * x1;
 
                 // Walkable dirt road deck across the bridge.
@@ -1197,20 +1193,18 @@ namespace MedievalCombat.Arena
                 dirt.Quad(da, db, dc, dd, upN);
                 _colStone.Quad(da, db, dc, dd, upN);
 
-                // Smooth continuous stone masonry spandrel faces & arch intrados vault (no stair-stepping!).
-                foreach (float sz in new[] { -1f, 1f })
+                // Spandrel faces and the vault under them, finer than the deck so the arch is round.
+                const int fine = 5;
+                for (int k = 0; k < fine; k++)
                 {
-                    Vector3 sideOff = Z * (sz * (bridgeW * 0.5f));
-                    stone.Quad(p0 + sideOff + Vector3.up * a0, p1 + sideOff + Vector3.up * a1,
-                        p1 + sideOff + Vector3.up * y1, p0 + sideOff + Vector3.up * y0, sz * Z);
+                    float f0 = k / (float)fine, f1 = (k + 1f) / fine;
+                    Vector3 q0 = Vector3.Lerp(p0, p1, f0), q1 = Vector3.Lerp(p0, p1, f1), edge = Z * (bridgeW * 0.5f);
+                    Vector3 low0 = Vector3.up * BridgeArchBottom(Mathf.Lerp(u0, u1, f0), crownH), low1 = Vector3.up * BridgeArchBottom(Mathf.Lerp(u0, u1, f1), crownH);
+                    Vector3 top0 = Vector3.up * Mathf.Lerp(y0, y1, f0), top1 = Vector3.up * Mathf.Lerp(y0, y1, f1);
+                    stone.Quad(q0 + edge + low0, q1 + edge + low1, q1 + edge + top1, q0 + edge + top0, Z);
+                    stone.Quad(q0 - edge + low0, q1 - edge + low1, q1 - edge + top1, q0 - edge + top0, -Z);
+                    stone.Quad(q0 - edge + low0, q0 + edge + low0, q1 + edge + low1, q1 - edge + low1, Vector3.down);
                 }
-
-                // Arch underside soffit connecting both side faces.
-                Vector3 s0 = p0 - Z * (bridgeW * 0.5f) + Vector3.up * a0;
-                Vector3 s1 = p1 - Z * (bridgeW * 0.5f) + Vector3.up * a1;
-                Vector3 s2 = p1 + Z * (bridgeW * 0.5f) + Vector3.up * a1;
-                Vector3 s3 = p0 + Z * (bridgeW * 0.5f) + Vector3.up * a0;
-                stone.Quad(s0, s3, s2, s1, Vector3.down);
 
                 // Smoothly pitched left & right stone parapet walls along the bridge curve.
                 float segLen = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) + 0.06f;
@@ -1231,23 +1225,46 @@ namespace MedievalCombat.Arena
             foreach (float px in new[] { -bridgeLen * 0.42f, 0f, bridgeLen * 0.42f })
             {
                 Vector3 pier = bc + X * px;
-                stone.Box(pier + Vector3.up * (L.RiverBedY * 0.5f + 0.15f), new Vector3(2.2f, -L.RiverBedY + 1.6f, bridgeW + 0.5f), bRot);
-                // Pointed cutwater beak facing upstream on the central pier.
-                stone.Prism(pier + Z * (bridgeW * 0.5f + 0.2f) + Vector3.up * (L.RiverBedY), X, Z, 1.05f, 2.2f, 0.9f);
+                // The abutments stop below the deck, which comes down to the road over them.
+                float bottom = L.RiverBedY - 0.65f, top = px == 0f ? 0.95f : -0.04f;
+                stone.Box(pier + Vector3.up * ((bottom + top) * 0.5f), new Vector3(2.2f, top - bottom, bridgeW + 0.5f), bRot);
+                if (px == 0f)
+                {
+                    // A pointed cutwater up- and downstream parts the current: a square pillar set cornerwise.
+                    foreach (float sz in new[] { -1f, 1f })
+                    {
+                        stone.Box(pier + Z * (sz * (bridgeW * 0.5f + 0.25f)) + Vector3.up * ((bottom + 0.55f) * 0.5f), new Vector3(1.5f, 0.55f - bottom, 1.5f), bRot * Quaternion.Euler(0f, 45f, 0f));
+                    }
+                }
             }
 
-            // Dressed wedge stones round each arch, both sides.
-            foreach (float sz in new[] { -1f, 1f })
+            // Dressed wedge stones that follow the edge of each arch, both sides.
+            foreach (float mid in new[] { -0.45f, 0.45f })
             {
-                foreach (float mid in new[] { -0.45f, 0.45f })
+                const int samples = 400;
+                float reach = 0f;
+                Vector2 Edge(int k)
                 {
-                    const int stones = 17;
-                    for (int i = 0; i < stones; i++)
+                    float u = mid + Mathf.Lerp(-0.352f, 0.352f, k / (float)samples);
+                    return new Vector2(u * bridgeLen * 0.5f, BridgeArchBottom(u, crownH));
+                }
+
+                for (int k = 2; k < samples - 1; k++)
+                {
+                    Vector2 at = Edge(k), way = (Edge(k + 2) - Edge(k - 2)).normalized;
+                    reach += Vector2.Distance(at, Edge(k - 1));
+                    if (reach < 0.36f || at.y < L.WaterSurfaceY - 0.1f)
                     {
-                        float a = Mathf.PI * (i + 0.5f) / stones;
-                        Vector3 In(float grow) => bc + X * ((mid + Mathf.Cos(a) * 0.36f) * bridgeLen * 0.5f + Mathf.Cos(a) * grow)
-                            + Vector3.up * (L.WaterSurfaceY + 0.1f + Mathf.Sin(a) * (crownH * 0.78f + grow)) + Z * (sz * bridgeW * 0.5f);
-                        Fine(Part.StoneWall).Beam(In(-0.03f), In(0.36f), 0.42f, 0.14f, Z, Tone(1.14f, 0.14f), Next(0f, 5f), 1.06f);
+                        continue;
+                    }
+
+                    reach = 0f;
+                    var outwards = new Vector2(-way.y, way.x);
+                    float tall = Mathf.Min(0.36f, DeckY(at.x / (bridgeLen * 0.5f)) - at.y - 0.03f);
+                    foreach (float sz in new[] { -1f, 1f })
+                    {
+                        Vector3 In(float grow) => bc + X * (at.x + outwards.x * grow) + Vector3.up * (at.y + outwards.y * grow) + Z * (sz * bridgeW * 0.5f);
+                        Fine(Part.StoneWall).Beam(In(-0.03f), In(tall), 0.35f, 0.14f, Z, Tone(1.14f, 0.14f), Next(0f, 5f), 1.06f);
                     }
                 }
             }

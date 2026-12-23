@@ -224,6 +224,35 @@ namespace MedievalCombat.Tests
             Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 0f)), Is.EqualTo(0f).Within(0.01f));
             Assert.That(scenery.GroundHeight(new Vector3(0f, 9f, 140f)), Is.GreaterThan(4f));
 
+            // From the road onto the bridge, over it and off again: no step, and nothing sticks up through the deck.
+            Mesh masonry = town.Generated.Find("StoneWall").GetComponent<MeshFilter>().sharedMesh;
+            var stones = new GameObject("masonry").AddComponent<MeshCollider>();
+            stones.sharedMesh = masonry;
+            Physics.SyncTransforms();
+            float before = float.NaN;
+            for (float along = -1.15f; along <= 1.3f; along += 0.01f)
+            {
+                Vector3 at = MedievalTownLayout.BridgeEnd(along);
+                Assert.That(MedievalTownLayout.RoadGap(at.x, at.z) < 0f || Mathf.Abs(along) < 1f, Is.True, $"the road leads to the bridge at {along:0.00}");
+                float floor = float.NegativeInfinity;
+                foreach (RaycastHit hit in Physics.RaycastAll(at + Vector3.up * 2.4f, Vector3.down, 6f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider != stones)
+                    {
+                        floor = Mathf.Max(floor, hit.point.y);
+                    }
+                }
+
+                Assert.That(float.IsNaN(before) || Mathf.Abs(floor - before) < 0.06f, Is.True, $"step of {floor - before:0.00} m at {along:0.00}");
+                before = floor;
+                if (stones.Raycast(new Ray(at + Vector3.up * 2.4f, Vector3.down), out RaycastHit block, 6f))
+                {
+                    Assert.That(block.point.y, Is.LessThan(floor + 0.01f), $"masonry above the deck at {along:0.00}");
+                }
+            }
+
+            Object.Destroy(stones.gameObject);
+
             // The edge of the world stops feet, but is no surface to hit.
             Assert.That(town.Generated.Find("Boundary").GetComponent<InvisibleWall>(), Is.Not.Null);
         }

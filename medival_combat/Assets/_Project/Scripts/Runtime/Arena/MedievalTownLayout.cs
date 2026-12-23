@@ -28,7 +28,7 @@ namespace MedievalCombat.Arena
         public const float RiverBedY = -1.65f;
         public const float RiverHalfWidth = 6.2f;
         public const float BankWidth = 4.2f;
-        public const float BridgeZ = 5.5f;
+        public const float BridgeZ = 6.3f;
 
         // ---- World terrain extent ----
         public const float TerrainHalfSize = 240f;
@@ -152,6 +152,33 @@ namespace MedievalCombat.Arena
         /// <summary>Centre of the stone arched bridge spanning the river on the east side.</summary>
         public static Vector3 BridgeCenter => new Vector3(RiverCenterX(BridgeZ), 0f, BridgeZ);
 
+        public const float BridgeLength = 22f;
+
+        /// <summary>From the town to the far bank: turned from square across the river so it meets the gate head on.</summary>
+        public static Vector3 BridgeAxis
+        {
+            get
+            {
+                Vector3 down = RiverTangent(BridgeZ);
+                return Vector3.Slerp(Vector3.right, new Vector3(-down.z, 0f, down.x), 0.35f).normalized;
+            }
+        }
+
+        /// <summary>A point on the bridge's axis: -1 at the end by the town, 1 at the far end, beyond that on the road.</summary>
+        public static Vector3 BridgeEnd(float along)
+        {
+            return BridgeCenter + BridgeAxis * (along * BridgeLength * 0.5f);
+        }
+
+        private static Vector2 GateBeforeBridge
+        {
+            get
+            {
+                Vector3 gate = PalisadePoint(7f * Mathf.Deg2Rad);
+                return new Vector2(gate.x, gate.z);
+            }
+        }
+
         /// <summary>Position of the watermill on the east riverbank just upstream of the bridge.</summary>
         public static Vector3 WatermillPosition => new Vector3(RiverCenterX(24.5f) + RiverHalfWidth + 4.4f, 0f, 24.5f);
 
@@ -238,8 +265,10 @@ namespace MedievalCombat.Arena
             new Road(4f, -8f, 28f, -35f, 4.8f),
             new Road(28f, -35f, 72f, -86f, 4.4f),
             new Road(72f, -86f, 108f, -118f, 4f),
-            new Road(10f, 1.5f, BridgeRampWest, BridgeZ, 4.4f),
-            new Road(BridgeRampEast, BridgeZ, 125f, 18f, 4.2f),
+            new Road(10f, 1.5f, GateBeforeBridge.x, GateBeforeBridge.y, 4.4f),
+            new Road(GateBeforeBridge.x, GateBeforeBridge.y, BridgeEnd(-1f).x, BridgeEnd(-1f).z, 4.9f),
+            new Road(BridgeEnd(1f).x, BridgeEnd(1f).z, BridgeEnd(1.45f).x, BridgeEnd(1.45f).z, 4.9f), // straight off the bridge
+            new Road(BridgeEnd(1.45f).x, BridgeEnd(1.45f).z, 125f, 18f, 4.2f),
             new Road(125f, 18f, 168f, 14f, 4f),
             new Road(-8f, 8f, -32f, 29f, 4f),
             new Road(-32f, 29f, -85f, 82f, 3.8f),
@@ -247,8 +276,6 @@ namespace MedievalCombat.Arena
             new Road(4f, 8f, 5.5f, 15.5f, 3.4f), // to the churchyard
         };
 
-        private const float BridgeRampWest = 48.8f;
-        private const float BridgeRampEast = 70f;
         private const float RingRx = 38.5f, RingRz = 34.5f, RingHalfWidth = 1.85f;
 
         /// <summary>How far (x, z) is outside the nearest road, lane or the market square, metres; negative on it.</summary>
