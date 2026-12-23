@@ -13,7 +13,7 @@ namespace MedievalCombat.Tests
     /// How a soldier moves its weapon and arms: weapons stay out of its own body and within its
     /// arms' reach, no bone turns over from one frame to the next, the hands stay on their grips,
     /// each weapon attacks the way it can (fists punch, a one-handed spear stabs, axes do not
-    /// cut upwards), a windup never starts inside the floor, the shield and the spear rest where
+    /// cut upwards), two-handed cuts are swung with the whole body and whole wrists, a windup never starts inside the floor, the shield and the spear rest where
     /// a soldier holds them, and a kick lands only where the foot gets.
     /// </summary>
     public class SoldierMotionTests
@@ -199,6 +199,107 @@ namespace MedievalCombat.Tests
             }
         }
 
+        private static readonly string[] WholeBodyWeapons = { "W_GreatAxe", "W_Longsword" };
+
+        private static readonly SwingDirection[] ChopCuts =
+        {
+            SwingDirection.Down, SwingDirection.DownLeft, SwingDirection.Left, SwingDirection.DownRight, SwingDirection.Right,
+        };
+
+        [UnityTest]
+        public IEnumerator TwoHandedCuts_SwingWithTheWholeBody_AndTheWristsStayWhole([ValueSource(nameof(WholeBodyWeapons))] string weapon)
+        {
+            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % SoldierPrefabs.Length, weapon, false, i)).ToArray();
+            yield return new WaitForSeconds(0.6f); // settled into the guard
+            Time.captureFramerate = 60;
+            var hips = fighters.Select(f => f.GetComponent<SoldierBody>().Bone(HumanBodyBones.Hips).position.y).ToArray();
+            var lowest = (float[])hips.Clone();
+            var struck = new bool[fighters.Length];
+            for (int i = 0; i < fighters.Length; i++)
+            {
+                Assert.That(fighters[i].TryStartAttack(ChopCuts[i]), Is.True, $"{ChopCuts[i]}");
+            }
+
+            Vector3 Tip(MeleeCombatant f) => f.transform.InverseTransformPoint(f.WeaponRig.TransformPoint(0f, 0f, f.Weapon.BladeEnd));
+            Vector3[] last = fighters.Select(Tip).ToArray();
+            while (fighters.Any(f => f.IsAttacking))
+            {
+                yield return null;
+                for (int i = 0; i < fighters.Length; i++)
+                {
+                    MeleeCombatant f = fighters[i];
+                    var body = f.GetComponent<SoldierBody>();
+                    string at = $"{ChopCuts[i]} at {f.AttackProgress:F2}";
+                    AssertOnGrips(f, body, at);
+                    Assert.That(WristBend(body, true), Is.LessThan(75f), $"{at}: right wrist");
+                    Assert.That(WristBend(body, false), Is.LessThan(75f), $"{at}: left wrist");
+                    Assert.That(Vector3.Distance(Tip(f), last[i]), Is.LessThan(0.5f), $"{at}: the weapon jumped");
+                    last[i] = Tip(f);
+                    lowest[i] = Mathf.Min(lowest[i], body.Bone(HumanBodyBones.Hips).position.y);
+                    if (!struck[i] && f.CurrentPhase == MeleeCombatant.Phase.Recovery)
+                    {
+                        struck[i] = true;
+                        Vector3 haft = f.transform.InverseTransformDirection(f.WeaponRig.forward);
+                        Assert.That(Vector3.Angle(haft, Vector3.down), Is.GreaterThan(35f), $"{at}: ends pointing ahead, not straight down");
+                        float side = ChopCuts[i].ToVector().x;
+                        if (Mathf.Abs(side) > 0.1f)
+                        {
+                            Assert.That(Tip(f).x * Mathf.Sign(side), Is.GreaterThan(0.2f), $"{at}: ends on the side it cuts to");
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < fighters.Length; i++)
+            {
+                Assert.That(struck[i], Is.True, $"{ChopCuts[i]}: struck");
+                Assert.That(hips[i] - lowest[i], Is.GreaterThan(0.15f), $"{ChopCuts[i]}: the body goes down into the cut");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TwoHandedCuts_StrikeWhoStandsInFront_AndRecoilWithoutAJump([ValueSource(nameof(WholeBodyWeapons))] string weapon)
+        {
+            MeleeCombatant[] fighters = ChopCuts.Select((d, i) => Spawn(i % SoldierPrefabs.Length, weapon, false, i)).ToArray();
+            foreach (MeleeCombatant f in fighters)
+            {
+                Target(f.transform.position + f.transform.forward * 1.5f, f.transform.rotation);
+            }
+
+            yield return new WaitForSeconds(0.6f);
+            Time.captureFramerate = 60;
+            for (int i = 0; i < fighters.Length; i++)
+            {
+                Assert.That(fighters[i].TryStartAttack(ChopCuts[i]), Is.True, $"{ChopCuts[i]}");
+            }
+
+            Vector3 Tip(MeleeCombatant f) => f.WeaponRig.TransformPoint(0f, 0f, f.Weapon.BladeEnd);
+            Vector3[] last = fighters.Select(Tip).ToArray();
+            while (fighters.Any(f => f.IsAttacking))
+            {
+                yield return null;
+                for (int i = 0; i < fighters.Length; i++)
+                {
+                    Assert.That(Vector3.Distance(Tip(fighters[i]), last[i]), Is.LessThan(0.5f), $"{ChopCuts[i]} at {fighters[i].AttackProgress:F2}: the weapon jumped");
+                    last[i] = Tip(fighters[i]);
+                }
+            }
+
+            for (int i = 0; i < fighters.Length; i++)
+            {
+                Assert.That(_hitters.Contains(fighters[i]), Is.True, $"{ChopCuts[i]}: hit the one in front");
+            }
+        }
+
+        /// <summary>How far the hand is bent from the line of its forearm (degrees).</summary>
+        private static float WristBend(SoldierBody body, bool right)
+        {
+            Vector3 elbow = body.Bone(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm).position;
+            Vector3 wrist = body.Bone(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand).position;
+            Vector3 knuckle = body.Bone(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal).position;
+            return Vector3.Angle(wrist - elbow, knuckle - wrist);
+        }
+
         private static void AssertOnGrips(MeleeCombatant f, SoldierBody body, string what)
         {
             WeaponDefinition w = f.Weapon;
@@ -206,6 +307,16 @@ namespace MedievalCombat.Tests
             Vector3 leftGrip = default;
             bool left = f.TryGetLeftHandTarget(out leftGrip);
             if (w.IsTwoHanded && w.RightHandOnSupportGrip)
+            {
+                (rightGrip, leftGrip) = (leftGrip, rightGrip);
+            }
+
+            if (body.HandSwap > 0f && body.HandSwap < 1f)
+            {
+                return; // changing hands on the haft: one of them is off it
+            }
+
+            if (body.HandSwap >= 1f)
             {
                 (rightGrip, leftGrip) = (leftGrip, rightGrip);
             }

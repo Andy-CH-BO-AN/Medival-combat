@@ -58,6 +58,8 @@ namespace MedievalCombat.Combat
         [SerializeField] private bool swings = true;
         [Tooltip("How far a hand may turn round a round haft (degrees) to keep its wrist straight: a spear or a great axe's haft turns in the hands; a sword's or a hand axe's grip, held edge on, does not.")]
         [SerializeField, Range(0f, 180f)] private float haftRoll;
+        [Tooltip("A visible body swings it (downwards or level) with the whole-body two-handed clip, and the weapon goes where the clip's hands carry it, instead of along the drawn arc.")]
+        [SerializeField] private bool wholeBodySwing;
 
         [Header("Damage")]
         [SerializeField, Min(0f)] private float cutDamage = 40f;
@@ -137,6 +139,12 @@ namespace MedievalCombat.Combat
         /// <summary>False when every attack is a thrust (bare hands punch the same way).</summary>
         public bool AllowsSwings => swings && !IsBareHanded;
         public float HaftRoll => haftRoll;
+        /// <summary>
+        /// A visible body's swing in this direction is a clip of the whole body, and the weapon
+        /// follows its hands. The clip cuts downwards or level: rising cuts keep the drawn arc.
+        /// </summary>
+        public bool SwingsWithWholeBody(SwingDirection direction) =>
+            wholeBodySwing && IsTwoHanded && direction.ToVector().y < 0.1f;
         public bool OverrideBodyGuard => overrideBodyGuard;
         public Vector3 BodyGuardGripPosition => bodyGuardGripPosition;
         public Vector3 BodyGuardBladeDirection => bodyGuardBladeDirection;

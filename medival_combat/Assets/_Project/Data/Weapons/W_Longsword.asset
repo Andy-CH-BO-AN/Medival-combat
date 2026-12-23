@@ -36,6 +36,7 @@ MonoBehaviour:
   risingSwings: 1
   swings: 1
   haftRoll: 0
+  wholeBodySwing: 1
   cutDamage: 46
   referenceSpeed: 22
   speedFactorRange: {x: 0.6, y: 1.2}

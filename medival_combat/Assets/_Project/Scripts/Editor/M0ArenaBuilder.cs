@@ -405,6 +405,7 @@ namespace MedievalCombat.EditorTools
                 list.GetArrayElementAtIndex(i).objectReferenceValue = s_soldierLooks[i];
             }
 
+            serialized.FindProperty("swingTrack").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>(SoldierAnimationBuilder.AxeTrackPath);
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

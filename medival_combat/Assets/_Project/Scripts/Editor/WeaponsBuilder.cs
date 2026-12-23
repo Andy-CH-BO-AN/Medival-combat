@@ -86,6 +86,8 @@ namespace MedievalCombat.EditorTools
             SetName(handAxe, "手斧");
             SetName(greatAxe, "大斧");
             SetFlag(greatAxe, "rightHandOnSupportGrip", true);
+            // Too heavy for the arms alone: a body raises it overhead and drops its weight with it.
+            SetFlag(greatAxe, "wholeBodySwing", true);
         }
 
         // The longsword mesh, from the lower hand: pommel at -0.045 m, guard 0.30–0.34 m, tip 1.30 m.
@@ -107,6 +109,7 @@ namespace MedievalCombat.EditorTools
             Link(longsword, BuildScaledModel("WM_Longsword", mesh, material, 1f), Vector3.zero, null);
             SetName(longsword, "長劍");
             SetFlag(longsword, "rightHandOnSupportGrip", true);
+            SetFlag(longsword, "wholeBodySwing", true);
             return longsword;
         }
 
@@ -208,7 +211,7 @@ namespace MedievalCombat.EditorTools
         private static void ConfigureGreatAxe(SerializedObject so)
         {
             so.FindProperty("handedness").enumValueIndex = (int)Handedness.TwoHanded;
-            so.FindProperty("supportGrip").floatValue = 0.35f;
+            so.FindProperty("supportGrip").floatValue = 0.3f; // as far apart as the swing clip's hands
             SetAxeBlade(so, GreatAxeScale, radius: 0.07f);
             SetSwing(so, windup: 0.55f, release: 0.3f, recovery: 0.75f, damage: 62f);
             so.FindProperty("windupAngle").floatValue = -120f;

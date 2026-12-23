@@ -95,12 +95,25 @@ namespace MedievalCombat.Tests
             studio.ShowLook(2);
             Assert.That(studio.Slots.Where(s => s.Look != 2).All(s => !s.Fighter.gameObject.activeSelf), Is.True, "other rows hidden");
             studio.Play(AnimationStudio.MoveKind.Swing, SwingDirection.Left);
-            yield return new WaitForSeconds(0.45f);
-            foreach (AnimationStudio.Slot slot in studio.Slots.Where(s => s.Look == 2))
+            AnimationStudio.Slot[] row = studio.Slots.Where(s => s.Look == 2).ToArray();
+            var shown = new float[row.Length];
+            for (float waited = 0f; waited < 0.6f; waited += Time.deltaTime)
             {
-                Assert.That(slot.Fighter.IsAttacking, Is.True, slot.Label);
-                Assert.That(slot.Fighter.CurrentDirection, Is.EqualTo(SwingDirection.Left), slot.Label);
-                Assert.That(slot.Fighter.GetComponent<SoldierBody>().Animator.GetLayerWeight(SoldierAnimation.UpperLayer), Is.GreaterThan(0.5f), slot.Label);
+                yield return null;
+                for (int i = 0; i < row.Length; i++)
+                {
+                    if (row[i].Fighter.IsAttacking && row[i].Fighter.CurrentDirection == SwingDirection.Left)
+                    {
+                        // A whole-body swing plays on its own layer while the fighter stands still.
+                        Animator animator = row[i].Fighter.GetComponent<SoldierBody>().Animator;
+                        shown[i] = Mathf.Max(shown[i], animator.GetLayerWeight(SoldierAnimation.UpperLayer), animator.GetLayerWeight(SoldierAnimation.WholeBodyLayer));
+                    }
+                }
+            }
+
+            for (int i = 0; i < row.Length; i++)
+            {
+                Assert.That(shown[i], Is.GreaterThan(0.5f), $"{row[i].Label} swings to the left");
             }
 
             AnimationStudio.Slot sword = studio.Slots.First(s => s.Look == 2 && !s.Fighter.Weapon.IsTwoHanded && !s.Fighter.Weapon.IsBareHanded);

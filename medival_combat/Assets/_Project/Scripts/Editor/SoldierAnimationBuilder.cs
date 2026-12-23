@@ -31,6 +31,37 @@ namespace MedievalCombat.EditorTools
             "Rig_Medium_General", "Rig_Medium_MovementBasic", "Rig_Medium_MovementAdvanced", "Rig_Medium_CombatMelee",
         };
 
+        /// <summary>The owner's Meshy two-handed axe attack (see the folder's ATTRIBUTION.md).</summary>
+        private const string AxeClipPath = "Assets/_Project/Animations/Meshy/Meshy_2H_Axe_Attack.fbx";
+        /// <summary>The axe's path through that take (a <see cref="BodySwingTrack"/>).</summary>
+        public const string AxeTrackPath = "Assets/_Project/Animations/Meshy/Meshy_2H_Axe_Attack.haft.json";
+
+        /// <summary>Humanoid bone → bone name in the Meshy rig.</summary>
+        private static readonly (HumanBodyBones human, string bone)[] MeshyBoneMap =
+        {
+            (HumanBodyBones.Hips, "hips"),
+            (HumanBodyBones.Spine, "spine"),
+            (HumanBodyBones.Chest, "chest"),
+            (HumanBodyBones.Neck, "neck"),
+            (HumanBodyBones.Head, "head"),
+            (HumanBodyBones.LeftShoulder, "clavicle_l"),
+            (HumanBodyBones.LeftUpperArm, "upper_arm_l"),
+            (HumanBodyBones.LeftLowerArm, "lower_arm_l"),
+            (HumanBodyBones.LeftHand, "hand_l"),
+            (HumanBodyBones.RightShoulder, "clavicle_r"),
+            (HumanBodyBones.RightUpperArm, "upper_arm_r"),
+            (HumanBodyBones.RightLowerArm, "lower_arm_r"),
+            (HumanBodyBones.RightHand, "hand_r"),
+            (HumanBodyBones.LeftUpperLeg, "upper_leg_l"),
+            (HumanBodyBones.LeftLowerLeg, "lower_leg_l"),
+            (HumanBodyBones.LeftFoot, "foot_l"),
+            (HumanBodyBones.LeftToes, "toe_l"),
+            (HumanBodyBones.RightUpperLeg, "upper_leg_r"),
+            (HumanBodyBones.RightLowerLeg, "lower_leg_r"),
+            (HumanBodyBones.RightFoot, "foot_r"),
+            (HumanBodyBones.RightToes, "toe_r"),
+        };
+
         /// <summary>Humanoid bone → bone name in KayKit's Rig_Medium (no neck, clavicles or fingers).</summary>
         private static readonly (HumanBodyBones human, string bone)[] BoneMap =
         {
@@ -65,10 +96,10 @@ namespace MedievalCombat.EditorTools
         {
             M0ArenaBuilder.EnsureFolder("Assets/_Project/Animations");
             var clips = new Dictionary<string, AnimationClip>();
-            foreach (string file in Files)
+            var sources = Files.Select(f => (path: $"{Folder}/{f}.fbx", bones: BoneMap)).Append((path: AxeClipPath, bones: MeshyBoneMap));
+            foreach ((string path, (HumanBodyBones, string)[] bones) in sources)
             {
-                string path = $"{Folder}/{file}.fbx";
-                ConfigureImporter(path);
+                ConfigureImporter(path, bones);
                 foreach (AnimationClip clip in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>())
                 {
                     if (!clip.name.StartsWith("__preview__"))
@@ -80,7 +111,7 @@ namespace MedievalCombat.EditorTools
 
             AnimationClip Clip(string name) => clips.TryGetValue(name, out AnimationClip c)
                 ? c
-                : throw new System.InvalidOperationException($"KayKit clip {name} not found");
+                : throw new System.InvalidOperationException($"Clip {name} not found");
 
             AssetDatabase.DeleteAsset(ControllerPath);
             AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
@@ -93,6 +124,7 @@ namespace MedievalCombat.EditorTools
             BuildLocomotion(controller, Clip);
             BuildUpperBody(controller, Clip);
             BuildKick(controller, Clip);
+            BuildWholeBody(controller, Clip);
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             return controller;
@@ -157,6 +189,24 @@ namespace MedievalCombat.EditorTools
             controller.layers = layers;
         }
 
+        /// <summary>The two-handed axe chop with its legs: over the upper body's while the fighter stands.</summary>
+        private static void BuildWholeBody(AnimatorController controller, System.Func<string, AnimationClip> clip)
+        {
+            controller.AddLayer(SoldierAnimation.WholeBodyLayerName);
+            AnimatorControllerLayer[] layers = controller.layers;
+            AnimatorControllerLayer whole = layers[SoldierAnimation.WholeBodyLayer];
+            whole.defaultWeight = 0f;
+            AnimatorStateMachine sm = whole.stateMachine;
+            sm.defaultState = sm.AddState(SoldierAnimation.EmptyState);
+            AnimatorState state = sm.AddState(SoldierAnimation.AxeChop2H.State);
+            state.motion = clip(SoldierAnimation.AxeChop2H.Clip);
+            state.timeParameterActive = true;
+            state.timeParameter = SoldierAnimation.AttackTime;
+            state.mirrorParameterActive = true;
+            state.mirrorParameter = SoldierAnimation.Mirror;
+            controller.layers = layers;
+        }
+
         /// <summary>Spine, chest, head and arms; not the legs or the root.</summary>
         private static AvatarMask UpperBodyMask()
         {
@@ -180,7 +230,7 @@ namespace MedievalCombat.EditorTools
             return mask;
         }
 
-        private static void ConfigureImporter(string path)
+        private static void ConfigureImporter(string path, (HumanBodyBones human, string bone)[] bones)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             if (importer == null)
@@ -188,7 +238,7 @@ namespace MedievalCombat.EditorTools
                 throw new System.InvalidOperationException($"No model importer for {path}");
             }
 
-            HumanBone[] wanted = BoneMap.Select(p => new HumanBone
+            HumanBone[] wanted = bones.Select(p => new HumanBone
             {
                 humanName = HumanTrait.BoneName[(int)p.human],
                 boneName = p.bone,
