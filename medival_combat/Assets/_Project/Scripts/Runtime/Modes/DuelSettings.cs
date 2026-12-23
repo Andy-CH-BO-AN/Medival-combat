@@ -11,10 +11,12 @@ namespace MedievalCombat.Modes
         Hard = 2,
     }
 
+    /// <summary>Where a duel is fought. The numbers are saved, so they never change (2 is kept for the Viking town).</summary>
     public enum DuelField
     {
         Colosseum = 0,
         Grassland = 1,
+        MedievalTown = 3,
     }
 
     /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
@@ -114,20 +116,37 @@ namespace MedievalCombat.Modes
             }
         }
 
+        /// <summary>The fields to pick from, in the menu's order.</summary>
+        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown };
+
         /// <summary>Where the duel is fought.</summary>
         public static DuelField Field
         {
-            get => (DuelField)Mathf.Clamp(PlayerPrefs.GetInt(FieldKey, (int)DuelField.Colosseum), 0, 1);
+            get
+            {
+                var saved = (DuelField)PlayerPrefs.GetInt(FieldKey, (int)DuelField.Colosseum);
+                return System.Array.IndexOf(Fields, saved) >= 0 ? saved : DuelField.Colosseum;
+            }
             set => SaveInt(FieldKey, (int)value);
         }
 
         /// <summary>The scene of the duel on the field picked, or the open field when someone rides.</summary>
-        public static string Scene => Field == DuelField.Grassland || AnyMounted ? GameScenes.FieldDuel : GameScenes.Duel;
+        public static string Scene => AnyMounted ? GameScenes.FieldDuel : Field switch
+        {
+            DuelField.Grassland => GameScenes.FieldDuel,
+            DuelField.MedievalTown => GameScenes.DuelTown,
+            _ => GameScenes.Duel,
+        };
 
         /// <summary>Where the player trains: on the open field if he rides.</summary>
         public static string TrainingScene => PlayerMount > 0 ? GameScenes.FieldTraining : GameScenes.Training;
 
-        public static string Label(DuelField field) => field == DuelField.Grassland ? "草地" : "競技場";
+        public static string Label(DuelField field) => field switch
+        {
+            DuelField.Grassland => "草地",
+            DuelField.MedievalTown => "中古城鎮",
+            _ => "競技場",
+        };
 
         public static DuelistProfile Profile(DuelDifficulty difficulty) => difficulty switch
         {

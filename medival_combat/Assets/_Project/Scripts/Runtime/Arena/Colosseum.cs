@@ -23,7 +23,7 @@ namespace MedievalCombat.Arena
     /// colliders.
     /// </summary>
     [ExecuteAlways]
-    public sealed class Colosseum : MonoBehaviour
+    public sealed class Colosseum : MonoBehaviour, IWeatherScenery
     {
         public enum Part
         {
@@ -89,6 +89,14 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Light> BrazierLights => _lights;
         public Transform Generated => _generated;
         public ReflectionProbe ReflectionProbe => _probe;
+        public IReadOnlyList<string> GroundParts => WetParts;
+        private static readonly string[] WetParts = { "Sand", "Paving", "Grass", "Tread", "Walkway" };
+
+        public float AmbientScale => 1f;
+
+        public float GroundHeight(Vector3 position) => transform.position.y;
+
+        public bool Sheltered(Vector3 position) => false;
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();

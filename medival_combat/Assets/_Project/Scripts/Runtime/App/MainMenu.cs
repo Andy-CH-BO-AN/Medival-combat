@@ -46,6 +46,7 @@ namespace MedievalCombat.App
             Modes,
             Duel,
             Training,
+            Town,
         }
 
         private readonly List<GameObject> _backdrop = new List<GameObject>();
@@ -215,7 +216,12 @@ namespace MedievalCombat.App
         private Vector3 Spot(int side) => new Vector3(side * (ShowsMount ? pickMountedSpacing : pickSpacing), 0f, 0f);
 
         /// <summary>Starts the mode whose fighters are being picked.</summary>
-        private void Go() => GameScenes.Load(Current == Page.Training ? DuelSettings.TrainingScene : DuelSettings.Scene);
+        private void Go() => GameScenes.Load(Current switch
+        {
+            Page.Training => DuelSettings.TrainingScene,
+            Page.Town => GameScenes.TownExplore,
+            _ => DuelSettings.Scene,
+        });
 
         // ------------------------------------------------------------------ drawing
 
@@ -262,34 +268,39 @@ namespace MedievalCombat.App
 
         private void DrawModes()
         {
-            const float width = 560f, height = 620f;
+            const float width = 560f, height = 700f;
             float x = (MenuStyle.Width - width) * 0.5f;
             float y = (MenuStyle.Height - height) * 0.5f;
             MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, height + 40f));
             GUI.Label(new Rect(x, y, width, 70f), "中世紀決鬥", MenuStyle.Title);
             GUI.Label(new Rect(x, y + 68f, width, 30f), "MEDIEVAL COMBAT", MenuStyle.Subtitle);
-            y += 130f;
-            if (GUI.Button(new Rect(x, y, width, 76f), "1 vs 1  單挑", MenuStyle.Button))
+            y += 124f;
+            if (GUI.Button(new Rect(x, y, width, 72f), "1 vs 1  單挑", MenuStyle.Button))
             {
                 Open(Page.Duel);
             }
 
-            if (GUI.Button(new Rect(x, y + 92f, width, 76f), "訓練場", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 86f, width, 72f), "訓練場", MenuStyle.Button))
             {
                 Open(Page.Training);
             }
 
-            if (GUI.Button(new Rect(x, y + 184f, width, 76f), "動畫檢視室", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 172f, width, 72f), "中古城鎮（自由探索）", MenuStyle.Button))
+            {
+                Open(Page.Town);
+            }
+
+            if (GUI.Button(new Rect(x, y + 258f, width, 72f), "動畫檢視室", MenuStyle.Button))
             {
                 GameScenes.Load(GameScenes.Studio);
             }
 
-            if (GUI.Button(new Rect(x, y + 276f, width, 76f), "離開", MenuStyle.Button))
+            if (GUI.Button(new Rect(x, y + 344f, width, 72f), "離開", MenuStyle.Button))
             {
                 GameScenes.Quit();
             }
 
-            GUI.Label(new Rect(x - 20f, y + 376f, width + 40f, 110f),
+            GUI.Label(new Rect(x - 20f, y + 436f, width + 40f, 110f),
                 "滑鼠移動選方向、左鍵揮砍、右鍵格擋（剛好擋下是 parry）\nQ 刺擊、R 盾擊、V 踢、F 換握法、滾輪換武器、Esc 暫停\n弓：按住左鍵或 Q 拉弓、放開射箭、右鍵放下\n騎馬：W 加速、S 減速、A D 轉彎、Shift 全速、長按 E 上下馬", MenuStyle.Text);
         }
 
@@ -319,8 +330,21 @@ namespace MedievalCombat.App
                 }
             }
 
+            string pageTitle = Current switch
+            {
+                Page.Duel => "1 vs 1  單挑",
+                Page.Town => "中古城鎮",
+                _ => "訓練場",
+            };
+            string goLabel = Current switch
+            {
+                Page.Duel => "開始決鬥",
+                Page.Town => _mine.Mount > 0 ? "步行進入城鎮" : "進入城鎮", // nobody rides in the town
+                _ => "進入訓練場",
+            };
+
             MenuStyle.Panel(new Rect(w * 0.5f - 200f, 10f, 400f, 68f));
-            GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), duel ? "1 vs 1  單挑" : "訓練場", MenuStyle.Title);
+            GUI.Label(new Rect(w * 0.5f - 200f, 10f, 400f, 68f), pageTitle, MenuStyle.Title);
 
             // Between the panels, at the bottom: weather, field and difficulty (duel), back and go.
             float width = Mathf.Min(560f, w - 2f * (margin + FighterPicker.Width + 20f));
@@ -336,7 +360,7 @@ namespace MedievalCombat.App
                 return;
             }
 
-            if (MenuStyle.Go(new Rect(x + back + 12f, y, width - back - 12f, 64f), duel ? "開始決鬥" : "進入訓練場"))
+            if (MenuStyle.Go(new Rect(x + back + 12f, y, width - back - 12f, 64f), goLabel))
             {
                 Go();
                 return;
@@ -357,16 +381,16 @@ namespace MedievalCombat.App
 
                 GUI.Label(new Rect(x, y - 32f, width, 28f), "對手難度", MenuStyle.Text);
                 y -= 84f;
-                float half = (width - 10f) / 2f;
+                DuelField[] fields = DuelSettings.Fields;
+                float cell = (width - 10f * (fields.Length - 1)) / fields.Length;
                 bool ride = DuelSettings.AnyMounted;
                 GUI.enabled = !ride;
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < fields.Length; i++)
                 {
-                    var field = (DuelField)i;
-                    bool on = ride ? field == DuelField.Grassland : field == DuelSettings.Field;
-                    if (MenuStyle.Toggle(new Rect(x + i * (half + 10f), y, half, 42f), DuelSettings.Label(field), on))
+                    bool on = fields[i] == (ride ? DuelField.Grassland : DuelSettings.Field);
+                    if (MenuStyle.Toggle(new Rect(x + i * (cell + 10f), y, cell, 42f), DuelSettings.Label(fields[i]), on))
                     {
-                        DuelSettings.Field = field;
+                        DuelSettings.Field = fields[i];
                     }
                 }
 
