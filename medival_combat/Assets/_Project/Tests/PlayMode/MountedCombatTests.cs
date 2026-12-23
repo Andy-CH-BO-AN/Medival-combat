@@ -48,7 +48,7 @@ namespace MedievalCombat.Tests
 
         [UnityTest]
         public IEnumerator AtFullDraw_TheBowArmIsOut_WhicheverWayHeTurns(
-            [Values(0, 1)] int mount, [Values(-130f, -45f, 0f, 90f)] float twist)
+            [Values(0, 1)] int mount, [Values(-150f, -45f, 0f, 90f, 150f)] float twist)
         {
             MeleeCombatant archer = _world.Fighter(Vector3.zero, 0f, "W_Bow", mount);
             archer.SwayScale = 0f;
@@ -69,6 +69,10 @@ namespace MedievalCombat.Tests
             Vector3 hand = Bone(HumanBodyBones.LeftHand);
             float out01 = Vector3.Distance(shoulder, hand) / (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand));
             Assert.That(out01, Is.GreaterThan(0.95f), "the arm that holds the bow is all but straight");
+            Vector3 Across(HumanBodyBones left, HumanBodyBones right) => Vector3.ProjectOnPlane(Bone(right) - Bone(left), Vector3.up);
+            float waist = Vector3.Angle(Across(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm),
+                Across(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg));
+            Assert.That(waist, Is.LessThan(125f), "he does not wring himself round at the waist");
         }
 
         // ------------------------------------------------------------------ whose body
