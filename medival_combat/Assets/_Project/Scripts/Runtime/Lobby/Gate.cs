@@ -17,8 +17,6 @@ namespace MedievalCombat.Lobby
         private string _title;
         private string _verb;
         private Func<string> _says;
-        private Func<string> _fightVerb;
-        private Action _fight;
 
         /// <param name="says">A few words on what is behind it.</param>
         /// <param name="enter">Walking in, or E.</param>
@@ -30,13 +28,6 @@ namespace MedievalCombat.Lobby
             _verb = verb;
         }
 
-        /// <summary>F goes there too, but to fight: for a place to walk about in.</summary>
-        public void OrFight(Func<string> verb, Action fight)
-        {
-            _fightVerb = verb;
-            _fight = fight;
-        }
-
         public override Vector3 Point => transform.position + Vector3.up * 1.3f;
         public override float Size => 1.5f;
         public override float Reach => 70f;
@@ -44,9 +35,7 @@ namespace MedievalCombat.Lobby
         public override string Title => _title;
         public override string Trait => _says?.Invoke();
         public override string MineVerb => _verb;
-        public override string TheirVerb => _fightVerb?.Invoke();
         public override void UseMine() => _enter?.Invoke();
-        public override void UseTheirs() => _fight?.Invoke();
 
         /// <summary>
         /// He was put where he is, not walked there (into the saddle, whose rider counts as in the

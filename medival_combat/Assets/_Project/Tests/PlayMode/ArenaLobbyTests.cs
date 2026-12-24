@@ -498,30 +498,53 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator WalkingIntoAGate_GoesWhereItLeads()
+        public IEnumerator WalkingIntoTheGrasslandGate_OffersWhatThereIsToDo_AndTheDuelGoesThere()
         {
             yield return Load();
             Gate field = Gate("草地");
             WalkTo(field.transform.position + field.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.Empty, "first he chooses");
+            Assert.That(_lobby.Answers.Rows.Any(row => row.Value() == "逛街"), Is.False, "there is no walk on the grassland");
+            Choose("單挑");
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.FieldDuel }));
             Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.Grassland), "and Enter goes there again next time");
         }
 
         [UnityTest]
-        public IEnumerator TheBattleGate_OpensThePageOfTheBattle_AndNothingElse()
+        public IEnumerator TheBattleAtATownsGate_HasThatTownPicked_AndBackLeadsToTheGate()
         {
+            BattleSettings.Field = DuelField.Grassland;
             yield return Load();
-            Gate gate = Gate("小隊對戰");
-            WalkTo(gate.transform.position + gate.transform.forward * 1f);
+            Gate town = Gate(DuelSettings.Label(DuelField.VikingTown));
+            WalkTo(town.transform.position + town.transform.forward * 1f);
             yield return new WaitForSeconds(0.3f);
+            Choose("小隊對戰");
             Assert.That(_lobby.QuickList.IsOpen, Is.True);
             Assert.That(_lobby.QuickList.List.Rows.Any(row => row.Label == "每邊人數"), Is.True, "the page of the battle");
+            Assert.That(BattleSettings.Field, Is.EqualTo(DuelField.VikingTown));
 
             _lobby.QuickList.List.Rows[^1].Go();
+            Assert.That(_lobby.QuickList.IsOpen, Is.False);
+            Assert.That(_lobby.IsAsking, Is.True, "back at the choice");
+            Choose("留在場上");
             yield return new WaitForSeconds(0.3f);
-            Assert.That(_lobby.QuickList.IsOpen, Is.False, "back leads out, and the gate does not take him again");
+            Assert.That(_lobby.IsAsking, Is.False, "the gate does not take him again");
+            Assert.That(_lobby.Player.GetComponent<PlayerInputReader>().Suppressed, Is.False);
             Assert.That(_went, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator TheGong_AlsoOffersTheBattle_RightHere()
+        {
+            BattleSettings.Field = DuelField.Grassland;
+            yield return Load();
+            _lobby.Gong.UseTheirs();
+            _lobby.QuickList.List.Rows[0].Go();
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(BattleSettings.Field, Is.EqualTo(DuelField.Colosseum));
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.Duel }));
         }
 
         [UnityTest]
@@ -534,11 +557,13 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheTownGates_LeadToTheTowns_ToLookRound_OrToFight()
+        public IEnumerator TheTownGates_LeadToTheTowns_ToLookRound()
         {
             yield return Load();
             Gate town = Gate(DuelSettings.Label(DuelField.VikingTown));
             WalkTo(town.transform.position + town.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Choose("逛街");
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
             Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.Colosseum), "nobody fought there");
@@ -548,7 +573,8 @@ namespace MedievalCombat.Tests
         public IEnumerator FightingInATown_IsRememberedForTheNextFight()
         {
             yield return Load();
-            Gate(DuelSettings.Label(DuelField.MedievalTown)).UseTheirs();
+            Gate(DuelSettings.Label(DuelField.MedievalTown)).UseMine();
+            Choose("單挑");
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.DuelTown }));
             Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.MedievalTown));
@@ -751,6 +777,9 @@ namespace MedievalCombat.Tests
         }
 
         private static Gate Gate(string title) => Find<Gate>(g => g.Title == title);
+
+        /// <summary>Takes the answer that begins so, at the gate he is at.</summary>
+        private void Choose(string answer) => _lobby.Answers.Rows.First(row => row.Value().StartsWith(answer)).Go();
 
         private static WeaponSlot Weapon(int index) => Find<WeaponSlot>(s => s.Holds(index));
 

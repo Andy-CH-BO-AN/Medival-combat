@@ -377,7 +377,7 @@ namespace MedievalCombat.Arena
 
             // Gates at the four compass points, the main one under the main entrance (-Z).
             // Opened, the arena has more of them on the side of the main one, for more places to go to.
-            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 220f, 240f, 270f, 300f } : new[] { 0f, 90f, 180f, 270f })
+            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 240f, 270f, 300f } : new[] { 0f, 90f, 180f, 270f })
             {
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 n = L.Normal(theta), t = L.Tangent(theta);
@@ -696,7 +696,7 @@ namespace MedievalCombat.Arena
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
                 if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
-                    || (gatesOpen && (NearAny(theta, 220f, 8f) || NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
+                    || (gatesOpen && (NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
                 {
                     continue;
                 }
