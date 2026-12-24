@@ -282,6 +282,7 @@ namespace MedievalCombat.Combat
             Vector3 travelWorld = viewAnchor.TransformDirection(along).normalized;
             Vector3 tip = viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd);
             Vector3 head = tip - travelWorld * LanceHead;
+            FindNearBlades();
             int steps = WithCarry(1);
             for (int step = 1; step <= steps; step++)
             {

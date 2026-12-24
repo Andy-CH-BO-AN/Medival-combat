@@ -1560,13 +1560,8 @@ namespace MedievalCombat.Combat
             private const float MaxGripRollSpeed = 540f;
             /// <summary>The same while it swings: the wrist is what turns it, and no slower than the weapon goes round.</summary>
             private const float MaxSwingRollSpeed = 2100f;
-            /// <summary>A wrist bent less than this (degrees) needs no easing.</summary>
-            private const float EasyWrist = 30f;
             /// <summary>A hand turned less than this about its forearm (degrees) is easy too.</summary>
             public float EasyTurn { get; set; } = 150f;
-            /// <summary>What a whole frame's turn costs the fist: in line with the forearm the handle turns to no gain, and the fist stays put.</summary>
-            private const float TurnCost = 0.4f;
-            private const int TurnSteps = 12;
             private float _gripRoll;
             private float _heldRoll;             // the turn it held the weapon with when the attack began
             private float _frameStartGripRoll;
@@ -1585,6 +1580,11 @@ namespace MedievalCombat.Combat
             private bool _isRight;
             private Quaternion _handRest;        // hand's rest rotation in forearm space
             private Finger[] _fingers;
+            private Quaternion[] _wrapped;       // the fingers round the handle they held last (see Wrap)
+            private Vector3 _wrappedAxis, _wrappedRoot, _wrappedDegrees;
+            private float _wrappedRadius;
+            /// <summary>Handles that lie closer than this in the hand (their directions' difference, squared) are held alike.</summary>
+            private const float SameAxis = 1e-6f;
             // The elbow's hinge, measured in the straight-armed rest pose: each arm bone's frame is
             // built from where it points and this axis, so its roll follows the elbow and never flips.
             private Quaternion _upperFrameInverse;
@@ -1597,12 +1597,8 @@ namespace MedievalCombat.Combat
             private float _forearmRoll;          // the forearm's share of that turn (degrees)
             private float _frameStartRoll;
 
-            /// <summary>How far the forearm itself turns (pronation, supination) from neutral, degrees.</summary>
-            private const float MaxForearmRoll = 85f;
             /// <summary>Fastest the forearm turns (degrees per second).</summary>
             private const float MaxForearmRollSpeed = 1440f;
-            /// <summary>Elbow positions tried round the shoulder–wrist line, either side of the hint (degrees).</summary>
-            private static readonly float[] SwivelOffsets = { 0f, -20f, 20f, -40f, 40f, -60f, 60f, -85f, 85f, -110f, 110f, -140f, 140f };
             /// <summary>Grip turns tried each way of the edge-on grip, across <see cref="MaxGripRoll"/>.</summary>
             private const int RollSteps = 4;
 
@@ -2037,44 +2033,17 @@ namespace MedievalCombat.Combat
                 return need < 1e-3f ? 0f : Mathf.Clamp(Vector3.SignedAngle(knuckles, across, shaft) * need, -MaxWristRelief, MaxWristRelief);
             }
 
-            /// <summary>
-            /// How far (degrees from edge-on) the fist has turned round the handle by the end of
-            /// this frame of a swing. The weapon's turn is set, so where the wrist would bend too
-            /// far it is the fist that gives, turning on from where it is towards an easier hold;
-            /// while the wrist is easy it goes back to the hold it began with, whichever way round
-            /// is nearer. A step at a time on a circle: it can neither flip nor wind itself up.
-            /// </summary>
+            /// <summary>See <see cref="PoseMath.TurnInHand"/>.</summary>
             private float TurnInHand(Quaternion edgeOn, Vector3 axis, float step)
             {
-                Vector3 forearm = (_hand.position - _lower.position).normalized;
-                Vector3 fingers = edgeOn * _fingersInFrame;
-                float best = _frameStartGripRoll;
-                float bestCost = float.PositiveInfinity;
-                for (int i = -TurnSteps; i <= TurnSteps; i++)
+                var fist = new PoseMath.Fist
                 {
-                    float roll = _frameStartGripRoll + step * i / TurnSteps;
-                    float bent = Vector3.Angle(Quaternion.AngleAxis(roll, axis) * fingers, forearm);
-                    float wrung = 0f;
-                    if (TurnCare > 0f)
-                    {
-                        Quaternion hand = Quaternion.AngleAxis(roll, axis) * edgeOn * Quaternion.Inverse(_gripFrameLocal);
-                        WristStrain(hand, _lower.rotation, forearm, out float turn, out _);
-                        // Counted on from last frame, so half a turn too far does not look like none.
-                        turn = float.IsNaN(_lastTurn) ? turn : _lastTurn + Mathf.DeltaAngle(_lastTurn, turn);
-                        wrung = TurnCare * Sq(Mathf.Max(0f, Mathf.Abs(turn) - EasyTurn) / 30f);
-                    }
-
-                    float cost = Sq(Mathf.Max(0f, bent - EasyWrist) / 20f) + wrung
-                        + HomePull * (1f - Mathf.Cos((roll - _heldRoll) * Mathf.Deg2Rad))
-                        + TurnCost * Mathf.Abs(i) / TurnSteps;
-                    if (cost < bestCost)
-                    {
-                        bestCost = cost;
-                        best = roll;
-                    }
-                }
-
-                return best;
+                    Axis = axis, Forearm = (_hand.position - _lower.position).normalized, Fingers = edgeOn * _fingersInFrame,
+                    EdgeOn = edgeOn, GripFrameInverse = Quaternion.Inverse(_gripFrameLocal), Resting = _lower.rotation * _handRest,
+                    Roll = _frameStartGripRoll, Step = step, HeldRoll = _heldRoll,
+                    HomePull = HomePull, TurnCare = TurnCare, EasyTurn = EasyTurn, LastTurn = _lastTurn,
+                };
+                return PoseMath.TurnInHand(fist);
             }
 
             /// <summary>Remembers where the elbow, grip and forearm were as this frame began: each turns from there at its own pace.</summary>
@@ -2093,96 +2062,27 @@ namespace MedievalCombat.Combat
 
             /// <summary>
             /// The hand's turn round the handle (degrees, within <see cref="MaxGripRoll"/>) and the
-            /// elbow's direction that hold the grip with the least strain: the wrist bent and wrung
-            /// as little as it can be, the grip within reach, the knuckles near the edge and the
-            /// elbow near its usual place, and both near where they were last frame.
+            /// elbow's direction that hold the grip with the least strain (see <see cref="PoseMath.ChooseHold"/>).
             /// </summary>
             private void ChooseHold(Vector3 target, Vector3 axis, Quaternion edgeOn, Vector3 hint, Transform body, out float bestRoll, out Vector3 bestBend)
             {
-                Vector3 shoulder = _upper.position;
-                float a = _upperLength;
-                float b = _lowerLength;
                 // In a guard the arm settles into the best hold there is (moving there at its own
                 // pace). In an attack the fist turns on its own (see TurnInHand) and only the elbow
                 // is chosen here, for the wrist as it is and partly for what the fist will ease it
                 // to: judged by the wrist of this frame alone the elbow runs up beside the head.
-                bool local = _holdKnown && !AllowRegrip;
-                bestRoll = local ? _frameStartGripRoll : 0f;
-                bestBend = hint;
-                float bestCost = float.PositiveInfinity;
-                int rolls = MaxGripRoll <= 0f || local ? 0 : RollSteps;
-                for (int i = -rolls; i <= rolls; i++)
+                bool attacking = _holdKnown && !AllowRegrip;
+                var hold = new PoseMath.Hold
                 {
-                    float roll = local
-                        ? _frameStartGripRoll
-                        : (rolls > 0 ? MaxGripRoll * i / rolls : 0f);
-                    Quaternion grip = Mathf.Abs(roll) < 1e-3f ? edgeOn : Quaternion.AngleAxis(roll, axis) * edgeOn;
-                    Quaternion hand = grip * Quaternion.Inverse(_gripFrameLocal);
-                    Vector3 toWrist = WristFor(target, grip) - shoulder;
-                    float dist = toWrist.magnitude;
-                    if (dist < 1e-4f)
-                    {
-                        continue;
-                    }
-
-                    Vector3 dir = toWrist / dist;
-                    float outBy = (dist - Length + 0.02f) / 0.04f;
-                    // Knuckles near the edge; the grip within reach; settling, near last frame's grip.
-                    float rollCost = Sq(roll / 180f) * 0.3f + (outBy > 0f ? outBy * outBy : 0f)
-                        + (local || !_holdKnown ? 0f : Sq(Mathf.DeltaAngle(_frameStartGripRoll, roll) / 60f) * 0.5f);
-                    if (rollCost >= bestCost)
-                    {
-                        continue;
-                    }
-
-                    float d = Mathf.Clamp(dist, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
-                    float cos = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
-                    float sin = Mathf.Sqrt(1f - cos * cos);
-                    Vector3 wristAt = shoulder + dir * d;
-                    Vector3 usual = Vector3.ProjectOnPlane(hint, dir);
-                    if (usual.sqrMagnitude < 1e-6f)
-                    {
-                        usual = Vector3.ProjectOnPlane(-body.up, dir);
-                    }
-
-                    usual.Normalize();
-                    Vector3 previous = Vector3.ProjectOnPlane(_frameStartBend, dir);
-                    bool hasPrevious = _holdKnown && previous.sqrMagnitude > 1e-6f;
-                    for (int k = 0; k < SwivelOffsets.Length; k++)
-                    {
-                        float offset = SwivelOffsets[k];
-                        Vector3 bend = Quaternion.AngleAxis(offset, dir) * usual;
-                        Vector3 elbow = shoulder + (dir * cos + bend * sin) * a;
-                        Vector3 forearm = (wristAt - elbow).normalized;
-                        Quaternion lower = Quaternion.LookRotation(forearm, Vector3.Cross(bend, dir).normalized) * _lowerFrameInverse;
-                        WristStrain(hand, lower, forearm, out float turn, out float bent);
-                        if (local)
-                        {
-                            float ideal = Mathf.Abs(Vector3.Angle(forearm, axis) - Vector3.Angle(_fingersInFrame, Vector3.forward));
-                            bent = Mathf.Lerp(bent, ideal, 0.3f);
-                            turn *= 0.5f;
-                        }
-
-                        // Above both the shoulder and the hand an elbow is wrung up beside the head.
-                        float raised = Vector3.Dot(elbow, body.up) - Mathf.Max(Vector3.Dot(shoulder, body.up), Vector3.Dot(wristAt, body.up));
-                        float cost = rollCost + Sq(Mathf.Max(0f, raised) / 0.05f)
-                            + Sq(bent / 45f) + Sq(Mathf.Max(0f, bent - 60f) / 15f)
-                            + Sq(turn / 90f) + Sq(Mathf.Max(0f, Mathf.Abs(turn) - MaxForearmRoll) / 15f)
-                            + Sq(Vector3.Angle(usual, bend) / 120f) * (local ? ElbowPull : 0.6f)
-                            + (hasPrevious ? Sq(Vector3.Angle(previous, bend) / 90f) * 0.4f : 0f);
-                        if (cost < bestCost)
-                        {
-                            bestCost = cost;
-                            bestRoll = roll;
-                            bestBend = bend;
-                        }
-                    }
-                }
-
+                    Shoulder = _upper.position, Target = target, Axis = axis, Hint = hint, LastBend = _frameStartBend, Up = body.up,
+                    Grip = Vector3.Scale(_gripLocal, _hand.lossyScale), Fingers = _fingersInFrame,
+                    EdgeOn = edgeOn, GripFrameInverse = Quaternion.Inverse(_gripFrameLocal), LowerFrameInverse = _lowerFrameInverse, HandRest = _handRest,
+                    UpperLength = _upperLength, LowerLength = _lowerLength, Roll = _frameStartGripRoll, MaxRoll = MaxGripRoll, ElbowPull = ElbowPull,
+                    Rolls = MaxGripRoll <= 0f || attacking ? 0 : RollSteps, Attacking = attacking ? 1 : 0, Known = _holdKnown ? 1 : 0,
+                };
+                PoseMath.ChooseHold(hold, out bestRoll, out Unity.Mathematics.float3 bend);
+                bestBend = bend;
                 _holdKnown = true;
             }
-
-            private static float Sq(float x) => x * x;
 
             /// <param name="bendTowards">Which way the elbow should point (world); it swings there at an arm's pace.</param>
             private void Solve(Vector3 wrist, Transform body, Vector3 bendTowards)
@@ -2241,24 +2141,6 @@ namespace MedievalCombat.Combat
             }
 
             /// <summary>
-            /// How the hand at <paramref name="hand"/> sits on a forearm at <paramref name="lower"/>
-            /// along <paramref name="axis"/>, against its rest: its turn about the forearm and how
-            /// far the wrist bends (degrees), by swing–twist.
-            /// </summary>
-            private void WristStrain(Quaternion hand, Quaternion lower, Vector3 axis, out float turn, out float bent)
-            {
-                Quaternion q = hand * Quaternion.Inverse(lower * _handRest);
-                if (q.w < 0f)
-                {
-                    q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
-                }
-
-                float alongAxis = q.x * axis.x + q.y * axis.y + q.z * axis.z;
-                turn = Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(alongAxis, q.w) * Mathf.Rad2Deg);
-                bent = 2f * Mathf.Acos(Mathf.Clamp01(Mathf.Sqrt(q.w * q.w + alongAxis * alongAxis))) * Mathf.Rad2Deg;
-            }
-
-            /// <summary>
             /// Turns the forearm's skin with the hand (its twist about the forearm), so the wrist
             /// does not wring; the bones themselves stay where the elbow has them.
             /// </summary>
@@ -2314,8 +2196,23 @@ namespace MedievalCombat.Combat
             /// </summary>
             public void Wrap(Vector3 shaft, float radius, Vector3 maxDegrees)
             {
-                Vector3 centre = GripWorld;
                 Vector3 axis = shaft.normalized;
+                // A handle lies the same way in the hand however the arm moves, and so do the fingers
+                // round it: worked out once for each handle, and then only put back. The first frame's
+                // animation can still move where the fingers grow from.
+                Vector3 inHand = Quaternion.Inverse(_hand.rotation) * axis;
+                Vector3 root = _fingers.Length > 0 ? _fingers[0].Bone.localPosition : Vector3.zero;
+                if (_wrapped != null && root == _wrappedRoot && radius == _wrappedRadius && maxDegrees == _wrappedDegrees && (inHand - _wrappedAxis).sqrMagnitude < SameAxis)
+                {
+                    for (int i = 0; i < _fingers.Length; i++)
+                    {
+                        _fingers[i].Bone.localRotation = _wrapped[i];
+                    }
+
+                    return;
+                }
+
+                Vector3 centre = GripWorld;
                 float touch = radius + FingerHalfThickness;
                 foreach (Finger f in _fingers)
                 {
@@ -2341,6 +2238,13 @@ namespace MedievalCombat.Combat
                 Vector3 palm = _hand.rotation * _palmLocal;
                 Vector3 towardsIndex = _hand.rotation * _gripFrameLocal * Vector3.forward;
                 WrapThumb(centre, towardsIndex, palm, touch + FingerHalfThickness, ThumbUpTheHandle);
+                _wrapped ??= new Quaternion[_fingers.Length];
+                for (int i = 0; i < _fingers.Length; i++)
+                {
+                    _wrapped[i] = _fingers[i].Bone.localRotation;
+                }
+
+                (_wrappedAxis, _wrappedRoot, _wrappedRadius, _wrappedDegrees) = (inHand, root, radius, maxDegrees);
             }
 
             /// <summary>

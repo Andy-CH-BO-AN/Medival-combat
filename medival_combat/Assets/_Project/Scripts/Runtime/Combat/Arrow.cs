@@ -29,6 +29,7 @@ namespace MedievalCombat.Combat
         private const float GlanceSpeed = 0.07f, TumbleRate = 900f;
 
         private static readonly RaycastHit[] Hits = new RaycastHit[48];
+        private static int s_synced = -1; // the last frame whose bodies the arrows have waited for
         private static readonly List<Arrow> Stuck = new List<Arrow>();
         private static readonly List<Arrow> Flying = new List<Arrow>();
         private static readonly Comparer<RaycastHit> ByDistance =
@@ -92,7 +93,12 @@ namespace MedievalCombat.Combat
             }
 
             float dt = Time.deltaTime;
-            Physics.SyncTransforms(); // strike the bodies where they are drawn this frame
+            if (s_synced != Time.frameCount)
+            {
+                s_synced = Time.frameCount;
+                Physics.SyncTransforms(); // strike the bodies where they are drawn this frame; all arrows fly after them
+            }
+
             while (dt > 1e-6f && IsFlying)
             {
                 float step = Mathf.Min(dt, MaxStep);
