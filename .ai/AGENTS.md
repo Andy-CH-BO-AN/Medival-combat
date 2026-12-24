@@ -16,6 +16,8 @@
 
 新增 skill：建立 `.ai/skills/<name>/SKILL.md`（含 `name`、`description` frontmatter），每個工具會自動看到。
 
+只管一個資料夾的規範放在那個資料夾的 `AGENTS.md`，旁邊放一行 `@AGENTS.md` 的 `CLAUDE.md`。目前只有測試有：`medival_combat/Assets/_Project/Tests/`。
+
 ## 專案慣例
 
 - Unity 專案在 `medival_combat/`；Git LFS 管理模型、貼圖、音效。
@@ -25,4 +27,5 @@
 - 手、握持、手腕或手臂看起來不對，或改完角色和動畫要檢查：見 skill `fix-hand-animation`（近拍截圖、量測、靜音跑測試）。
 - 做場景畫面（打光、貼圖、反射、STP、APV）或修畫面問題：見 skill `unity-scene-realism`。
 - 做音效（找音檔、轉檔、音效庫、腳步聲）或修聲音問題：見 skill `unity-game-audio`。
+- 寫、改、刪或 review 測試：先讀 `medival_combat/Assets/_Project/Tests/AGENTS.md`。
 - 提交 Unity 資產時要一併提交 `.meta`，不要提交 `Library/`、`Temp/`、`Builds/`。
