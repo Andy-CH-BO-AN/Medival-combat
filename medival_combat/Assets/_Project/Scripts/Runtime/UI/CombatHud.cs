@@ -194,6 +194,11 @@ namespace MedievalCombat.UI
             }
 
             Vector2 aim = center + SwayOnScreen();
+            if (Event.current.type == EventType.Repaint)
+            {
+                _centerStyle.normal.textColor = OnEnemy() ? new Color(1f, 0.15f, 0.1f) : new Color(1f, 1f, 1f, 0.8f);
+            }
+
             GUI.Label(new Rect(aim.x - 10f, aim.y - 12f, 20f, 24f), "+", _centerStyle);
             if (_combatant.HasBow && (_combatant.CurrentPhase == MeleeCombatant.Phase.Idle || _combatant.CurrentAttack == AttackKind.Shot)
                 && _combatant.CurrentPhase != MeleeCombatant.Phase.Stunned)
@@ -385,6 +390,13 @@ namespace MedievalCombat.UI
             GUI.color = new Color(0.6f, 0f, 0f, alpha);
             GUI.DrawTexture(new Rect(0f, 0f, MenuStyle.Width, MenuStyle.Height), Texture2D.whiteTexture);
             GUI.color = previous;
+        }
+
+        /// <summary>In a battle of two sides the crosshair turns red on a living enemy.</summary>
+        private bool OnEnemy()
+        {
+            Health met = _combatant.Side == Sides.None ? null : _combatant.AimedAt();
+            return met != null && !met.IsDead && Sides.AreEnemies(_combatant, met);
         }
 
         private void DrawDeath()

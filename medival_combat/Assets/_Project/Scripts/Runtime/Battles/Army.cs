@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+
+namespace MedievalCombat.Battles
+{
+    /// <summary>
+    /// Who takes the field on one side: squads of about ten, foot and riders apart, men of a kind
+    /// together. Soldiers and veterans, and one of the elite or a hero to lead each squad.
+    /// </summary>
+    public static class Army
+    {
+        private const int SquadSize = 10;
+
+        /// <summary>How many of each kind: shares of the whole, rounded so that they add up; riders over the most go on foot with sword and shield.</summary>
+        public static int[] Count(int men, IReadOnlyList<int> shares, int mostRiders)
+        {
+            var counts = new int[shares.Count];
+            int all = 0;
+            foreach (int share in shares)
+            {
+                all += Math.Max(0, share);
+            }
+
+            if (all == 0)
+            {
+                counts[(int)TroopKind.Sword] = men; // nothing picked: swords
+                return counts;
+            }
+
+            int before = 0, given = 0;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                before += Math.Max(0, shares[i]);
+                int upTo = (int)Math.Round(men * before / (double)all, MidpointRounding.AwayFromZero);
+                counts[i] = upTo - given;
+                given = upTo;
+            }
+
+            int over = Math.Max(0, counts[(int)TroopKind.Rider] - mostRiders);
+            counts[(int)TroopKind.Rider] -= over;
+            counts[(int)TroopKind.Sword] += over;
+            return counts;
+        }
+
+        /// <summary>The squads, the leader first in each.</summary>
+        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, Random rng)
+        {
+            var foot = new List<FighterPick>();
+            var riders = new List<FighterPick>();
+            for (int kind = 0; kind < counts.Count; kind++)
+            {
+                for (int i = 0; i < counts[kind]; i++)
+                {
+                    (kind == (int)TroopKind.Rider ? riders : foot).Add(Arm((TroopKind)kind, weapons, rng));
+                }
+            }
+
+            List<int> men = Bodies(soldiers, SoldierTier.Soldier, SoldierTier.Veteran);
+            List<int> leaders = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Hero);
+            var squads = new List<List<FighterPick>>();
+            foreach (List<FighterPick> part in new[] { foot, riders })
+            {
+                int number = (part.Count + SquadSize - 1) / SquadSize;
+                for (int s = 0, i = 0; s < number; s++)
+                {
+                    var squad = new List<FighterPick>();
+                    for (int end = part.Count * (s + 1) / number; i < end; i++)
+                    {
+                        FighterPick man = part[i];
+                        List<int> from = squad.Count == 0 ? leaders : men;
+                        man.Look = from[rng.Next(from.Count)];
+                        squad.Add(man);
+                    }
+
+                    squads.Add(squad);
+                }
+            }
+
+            return squads;
+        }
+
+        private static List<int> Bodies(SoldierRoster soldiers, SoldierTier from, SoldierTier to)
+        {
+            var found = new List<int>();
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                SoldierTier tier = soldiers.Stats(i).tier;
+                if (tier >= from && tier <= to)
+                {
+                    found.Add(i);
+                }
+            }
+
+            if (found.Count == 0)
+            {
+                found.Add(0);
+            }
+
+            return found;
+        }
+
+        private static FighterPick Arm(TroopKind kind, WeaponCatalog weapons, Random rng)
+        {
+            var pick = new FighterPick();
+            var fitting = new List<int>();
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                if (Suits(kind, weapons.Get(i)))
+                {
+                    fitting.Add(i);
+                }
+            }
+
+            if (fitting.Count > 0)
+            {
+                pick.TakeWeapon(weapons, fitting[rng.Next(fitting.Count)]);
+            }
+
+            if (kind is TroopKind.Sword or TroopKind.Rider && weapons.Shields.Count > 0 && !weapons.Get(pick.Weapon).IsTwoHanded)
+            {
+                pick.TakeShield(weapons, 1 + rng.Next(weapons.Shields.Count));
+            }
+
+            pick.Mount = kind == TroopKind.Rider ? 1 : 0; // a horse
+            return pick;
+        }
+
+        /// <summary>What a man of this kind carries, by what the weapon is, so that a new one finds its place by itself.</summary>
+        private static bool Suits(TroopKind kind, WeaponDefinition weapon)
+        {
+            if (weapon.IsBareHanded || weapon.IsBow)
+            {
+                return kind == TroopKind.Bow && weapon.IsBow;
+            }
+
+            return kind switch
+            {
+                TroopKind.Spear => weapon.Couchable && weapon.BladeEnd < 2.3f, // the lance is for the saddle
+                TroopKind.Rider => weapon.Couchable || !weapon.IsTwoHanded,
+                TroopKind.Sword => !weapon.Couchable && !weapon.IsTwoHanded,
+                _ => false,
+            };
+        }
+    }
+}

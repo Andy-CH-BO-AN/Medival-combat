@@ -24,6 +24,13 @@ namespace MedievalCombat.Combat
         public static bool AreEnemies(MeleeCombatant a, MeleeCombatant b) =>
             a.Side != b.Side && a.Side is (First or Second) && b.Side is (First or Second);
 
+        /// <summary>The same for whoever this body belongs to; the rider for a mount.</summary>
+        public static bool AreEnemies(MeleeCombatant a, Health b)
+        {
+            MeleeCombatant other = FighterOf(b);
+            return other != null && AreEnemies(a, other);
+        }
+
         private static MeleeCombatant FighterOf(Health health)
         {
             if (health == null)

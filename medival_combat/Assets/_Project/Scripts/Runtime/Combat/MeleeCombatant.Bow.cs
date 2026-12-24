@@ -148,20 +148,41 @@ namespace MedievalCombat.Combat
         /// <summary>Where the (swaying) line of sight meets something; past his friends, as the arrow goes past them.</summary>
         private Vector3 AimPoint()
         {
+            float distance = Sight(true, out _);
+            return viewAnchor.position + viewAnchor.rotation * Sway * Vector3.forward * Mathf.Max(nearestAim, distance);
+        }
+
+        /// <summary>Whoever the crosshair is on, or his mount, dead or alive; null for nobody, or somebody out of reach.</summary>
+        public Health AimedAt()
+        {
+            Sight(false, out Health met);
+            return met;
+        }
+
+        /// <summary>How far along the line of sight the first thing is, and whose body it is.</summary>
+        private float Sight(bool pastFriends, out Health met)
+        {
+            met = null;
             Vector3 eye = viewAnchor.position;
             Vector3 line = viewAnchor.rotation * Sway * Vector3.forward;
             int count = Physics.RaycastNonAlloc(eye, line, AimHits, FarAim, hitMask, QueryTriggerInteraction.Collide);
             float distance = FarAim;
             for (int i = 0; i < count; i++)
             {
-                if (AimHits[i].distance < distance && !IsOwn(AimHits[i].transform)
-                    && !Sides.AreFriends(this, AimHits[i].collider.GetComponentInParent<Health>()))
+                if (AimHits[i].distance >= distance || IsOwn(AimHits[i].transform))
+                {
+                    continue;
+                }
+
+                var body = AimHits[i].collider.GetComponentInParent<Health>();
+                if (!pastFriends || !Sides.AreFriends(this, body))
                 {
                     distance = AimHits[i].distance;
+                    met = body;
                 }
             }
 
-            return eye + line * Mathf.Max(nearestAim, distance);
+            return distance;
         }
 
         /// <summary>Drawing, holding and loosing, as one step of <see cref="Tick"/>.</summary>

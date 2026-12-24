@@ -1,11 +1,12 @@
 using System;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using UnityEngine;
 
 namespace MedievalCombat.App
 {
     /// <summary>
-    /// The settings, one list: sound, blood, motion blur, depth of field, how fast the mouse turns
+    /// The settings, one list: sound, blood, motion blur, depth of field, the hardcore mode of battles, how fast the mouse turns
     /// the view, what the keys do, and at the bottom the animation studio where it can be left for.
     /// </summary>
     public sealed class SettingsPage
@@ -41,7 +42,8 @@ namespace MedievalCombat.App
             _list.Add(MenuRow.Switch("音效", () => SoundSettings.Enabled, on => SoundSettings.Enabled = on))
                 .Add(MenuRow.Switch("血跡", () => EffectSettings.Blood, on => EffectSettings.Blood = on))
                 .Add(MenuRow.Switch("動態模糊", () => EffectSettings.MotionBlur, on => EffectSettings.MotionBlur = on))
-                .Add(MenuRow.Switch("景深", () => EffectSettings.DepthOfField, on => EffectSettings.DepthOfField = on));
+                .Add(MenuRow.Switch("景深", () => EffectSettings.DepthOfField, on => EffectSettings.DepthOfField = on))
+                .Add(MenuRow.Switch("硬核模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             var reader = UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>();
             if (reader != null)
             {

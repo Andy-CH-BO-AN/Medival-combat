@@ -163,8 +163,8 @@ namespace MedievalCombat.Combat
         public bool IsFirstPerson => firstPerson;
 
         /// <summary>
-        /// Draws the head of a first-person body too, for a camera that looks at it from outside (a
-        /// photo of the player riding). Off in the game: the player's own camera sits inside it.
+        /// Draws the head of a first-person body too, for a camera that looks at it from outside
+        /// (watching on after he has fallen in a battle, a photo). Off while the camera sits inside it.
         /// </summary>
         public bool ShowsOwnHead
         {

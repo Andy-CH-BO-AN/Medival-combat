@@ -103,7 +103,7 @@ namespace MedievalCombat.Tests
         public IEnumerator AFriendInFront_DoesNotChangeWhereTheArrowIsAimed()
         {
             var archers = new[] { Fighter(Sides.First, Vector3.zero, 0f, "W_Bow"), Fighter(Sides.First, new Vector3(5f, 0f, 0f), 0f, "W_Bow") };
-            Fighter(Sides.First, new Vector3(5f, 0f, 4f), 0f);
+            MeleeCombatant friend = Fighter(Sides.First, new Vector3(5f, 0f, 4f), 0f);
             _world.Box("Wall", new Vector3(0f, 2f, 20f), new Vector3(20f, 4f, 1f));
             var ways = new Vector3[2];
             for (int i = 0; i < 2; i++)
@@ -119,6 +119,7 @@ namespace MedievalCombat.Tests
 
             yield return null;
             yield return null;
+            Assert.That(archers[1].AimedAt(), Is.EqualTo(friend.Health), "the crosshair is on him all the same");
             foreach (MeleeCombatant archer in archers)
             {
                 Assert.That(archer.TryStartDraw(), Is.True, "the draw did not start");
