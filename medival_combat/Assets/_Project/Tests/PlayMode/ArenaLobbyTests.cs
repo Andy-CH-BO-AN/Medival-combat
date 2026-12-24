@@ -19,9 +19,9 @@ namespace MedievalCombat.Tests
     /// Where the game starts: standing in the arena, what is picked is in the hand and on the body,
     /// and the ways out (gong, gates, quick list) go where they should. Going there is caught, so no
     /// test leaves the scene.
-    /// Loading the scene builds the whole colosseum, which nothing here changes, so it is loaded once
-    /// for all of them. Each test gets a new lobby in it, as in the scene file, with everything else on
-    /// that object: sounds, marks on the sand, and the weather, which sets the light anew.
+    /// Loading the scene builds the whole colosseum, which nothing here changes for good, so it is
+    /// loaded once for all of them. Each test gets a new lobby in it, as in the scene file, with everything else on
+    /// that object: sounds, marks on the sand, and the weather, which puts the light and the fires back.
     /// </summary>
     public class ArenaLobbyTests
     {
@@ -724,13 +724,13 @@ namespace MedievalCombat.Tests
 
         private void WalkTo(Vector3 place) => _lobby.Player.GetComponent<FirstPersonMotor>().Teleport(place, 0f);
 
-        /// <summary>Waits for it, but not for ever. By the wall clock, which the blink of the eyes keeps to.</summary>
+        /// <summary>Waits for it, but not for ever.</summary>
         private static IEnumerator Until(System.Func<bool> done, string otherwise)
         {
-            float end = Time.unscaledTime + 10f;
+            float end = Time.time + 3f;
             while (!done())
             {
-                Assert.That(Time.unscaledTime, Is.LessThan(end), otherwise);
+                Assert.That(Time.time, Is.LessThan(end), otherwise);
                 yield return null;
             }
         }
@@ -738,7 +738,13 @@ namespace MedievalCombat.Tests
         /// <summary>Another player stands (or sits) there behind the blink, and is left alone for a while: he stays so.</summary>
         private IEnumerator Redressed(MeleeCombatant before)
         {
-            yield return Until(() => _lobby.Player != before && !Blink.IsBusy, "nobody else came behind the blink");
+            float end = Time.unscaledTime + 10f; // the lids keep to the wall clock
+            while (_lobby.Player == before || Blink.IsBusy)
+            {
+                Assert.That(Time.unscaledTime, Is.LessThan(end), "nobody else came behind the blink");
+                yield return null;
+            }
+
             yield return new WaitForSeconds(1f);
         }
 
@@ -770,6 +776,13 @@ namespace MedievalCombat.Tests
                 new LoadSceneParameters(LoadSceneMode.Additive));
             var original = Object.FindAnyObjectByType<ArenaLobby>();
             Assert.That(original, Is.Not.Null);
+            yield return null;
+
+            // The scene's own, which wakes before the arena round it is built, as it does in the game.
+            Assert.That((original.Player.transform.position - ArenaLobby.StartPlace).magnitude, Is.LessThan(0.3f));
+            Assert.That(original.Gong, Is.Not.Null);
+            Assert.That(original.Challenger, Is.Not.Null);
+            Assert.That(original.Gates, Is.Not.Empty);
 
             // Copied under an object that is switched off, so that it does not wake; in the scene, so
             // that the copies of it are in there too. What the lobby has put up by now is not in the
