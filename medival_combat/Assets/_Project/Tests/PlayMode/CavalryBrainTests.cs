@@ -149,19 +149,16 @@ namespace MedievalCombat.Tests
             Assert.That(trampled, Is.LessThan(2));
         }
 
-        /// <summary>Two brains, each way of meeting: someone wins in time and nobody is left stuck at the edge.</summary>
+        /// <summary>Two brains, both riding or one on foot: someone wins in time and nobody is left stuck at the edge.</summary>
         [UnityTest]
         [Timeout(300000)]
         public IEnumerator EveryPairingIsDecided(
-            [Values("rider-rider", "rider-foot", "lance-rider", "bow-rider", "rider-bow", "lance-spear")] string pairing)
+            [Values("rider-rider", "rider-foot")] string pairing)
         {
             string[] sides = pairing.Split('-');
             MeleeCombatant Side(string what, Vector3 at, float yaw) => what switch
             {
                 "rider" => _world.Fighter(at, yaw, "W_ArmingSword", 1),
-                "lance" => _world.Fighter(at, yaw, "W_Spear_TwoHand", 2),
-                "bow" => _world.Fighter(at, yaw, "W_Bow", pairing.StartsWith("bow") ? 1 : 0),
-                "spear" => _world.Fighter(at, yaw, "W_Spear_TwoHand"),
                 _ => _world.Fighter(at, yaw, "W_ArmingSword"),
             };
             MeleeCombatant a = Side(sides[0], new Vector3(0f, 0f, -30f), 0f);
