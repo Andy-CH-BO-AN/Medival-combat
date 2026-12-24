@@ -64,6 +64,9 @@ namespace MedievalCombat.Tests
             _spawned.Add(mesh);
             mesh.SetTriangles(new[] { 0, 1, 2 }, 0);
             mesh.SetTriangles(new[] { 0, 2, 1 }, 1);
+            var held = new BoneWeight { weight0 = 1f };
+            mesh.boneWeights = new[] { held, held, held };
+            mesh.bindposes = new[] { Matrix4x4.identity };
             skin.sharedMesh = mesh;
             yield return null;
 

@@ -48,6 +48,8 @@ namespace MedievalCombat.Feedback
             public readonly Wound[] Wounds = new Wound[Room];
             public int Next, Levels;
             public bool Worn;
+            /// <summary>A blow has drawn blood: the marks of how badly he is hurt are blood too, whatever the last one was.</summary>
+            public bool Bled;
         }
 
         private readonly Dictionary<GameObject, Canvas> _canvases = new Dictionary<GameObject, Canvas>();
@@ -130,9 +132,10 @@ namespace MedievalCombat.Feedback
                 canvas.Next = (canvas.Next + 1) % (Room - levels);
             }
 
+            canvas.Bled |= !blunt && !stopped;
             for (; canvas.Levels < CueTuning.WoundLevels.Length && health.Current < health.Max * CueTuning.WoundLevels[canvas.Levels]; canvas.Levels++)
             {
-                MarkLevel(canvas, canvas.Levels, !blunt && !stopped);
+                MarkLevel(canvas, canvas.Levels, canvas.Bled);
             }
         }
 
@@ -369,6 +372,7 @@ namespace MedievalCombat.Feedback
         {
             System.Array.Clear(canvas.Wounds, 0, Room);
             canvas.Next = canvas.Levels = 0;
+            canvas.Bled = false;
         }
 
         private void Forget(Canvas canvas)

@@ -47,6 +47,7 @@ namespace MedievalCombat.Modes
 
         private Health _opponentHealth;
         private MeleeCombatant _opponentFighter;
+        private MeleeCombatant _playerFighter;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
         private PauseMenu _pauseMenu;
@@ -116,6 +117,7 @@ namespace MedievalCombat.Modes
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             _opponentHealth = opponent.GetComponent<Health>();
             _opponentFighter = opponent.GetComponent<MeleeCombatant>();
+            _playerFighter = player.GetComponent<MeleeCombatant>();
             if (player.TryGetComponent(out PlayerVitals vitals))
             {
                 vitals.AutoRespawn = false;
@@ -227,7 +229,7 @@ namespace MedievalCombat.Modes
 
             switch (Current)
             {
-                case State.Countdown when Time.time >= _stateSince + countdownSeconds:
+                case State.Countdown when CountdownRemaining <= 0f:
                     Enter(State.Fighting);
                     break;
                 case State.Over when ShowingResult:
@@ -326,12 +328,12 @@ namespace MedievalCombat.Modes
 
             if (!CueSettings.Words)
             {
-                if (CueSettings.Style == CueStyle.Signs)
+                if (CueSettings.Style == CueStyle.Signs || IsFoughtFromAfar)
                 {
                     DrawOpponentSigns(w);
                 }
 
-                return; // otherwise he and his mount show it themselves
+                return; // otherwise he shows it himself
             }
 
             const float width = 420f;
@@ -358,6 +360,12 @@ namespace MedievalCombat.Modes
             _bar.normal.textColor = Color.white;
             GUI.Label(new Rect(back.x, below, width, 22f), mount != null ? "對手和坐騎" : "對手", _bar);
         }
+
+        /// <summary>With a bow or a mount on either side his wounds are mostly too far off to be seen.</summary>
+        private bool IsFoughtFromAfar =>
+            IsFar(_opponentFighter) || IsFar(_playerFighter);
+
+        private static bool IsFar(MeleeCombatant one) => one != null && (one.HasBow || one.Ride != null);
 
         /// <summary>How he and his mount are, without words: thin bars, once they are hurt.</summary>
         private void DrawOpponentSigns(float w)
