@@ -147,7 +147,14 @@ namespace MedievalCombat.Combat
         private float _animWeight;  // 0: copies the mannequin; 1: animated
         private float _upperWeight;
         private float _kickWeight;
-        private float _standing;      // 0 walking .. 1 standing: how much of a whole-body swing the legs play
+        private float _standing = 1f; // 0 walking .. 1 standing: how much of a whole-body swing the legs play
+        private (Transform bone, Quaternion turn)[] _stance;
+        private Quaternion[] _striding;
+        private static readonly HumanBodyBones[] LegBones =
+        {
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot,
+            HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot,
+        };
         private float _chopTime;
         private bool _chopMirrored;
         private Quaternion _chopTurn = Quaternion.identity;
@@ -387,6 +394,7 @@ namespace MedievalCombat.Combat
             _waistRadius = BodyGirth.Waist(_animator, transform);
             _right.Twist = _rightTwist;
             _left.Twist = _leftTwist;
+            MeasureStance();
             MeasureFeet();
             MeasureSpine();
             MeasureReach();
@@ -674,6 +682,7 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            StandAtEase();
             bool standing = !_mannequin.IsLimp && !_mannequin.IsGettingUp;
             _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, Time.deltaTime / standBlendSeconds) : 0f;
             if (_animWeight < 1f)
@@ -721,6 +730,46 @@ namespace MedievalCombat.Combat
             if (standing)
             {
                 LeadMannequin();
+            }
+        }
+
+        /// <summary>
+        /// How each leg bone is turned in the model, seen from how the avatar has it with its legs
+        /// straight (see SoldiersBuilder.StraightenLegs). Call it while the model is in its rest pose.
+        /// </summary>
+        private void MeasureStance()
+        {
+            SkeletonBone[] avatar = _animator.avatar.humanDescription.skeleton;
+            _stance = LegBones.Select(b => Bone(b)).Where(b => b != null).Select(bone =>
+            {
+                Quaternion own = Quaternion.identity, straight = Quaternion.identity; // both seen from the hips
+                for (Transform t = bone; t != null && t != _hips; t = t.parent)
+                {
+                    int i = System.Array.FindIndex(avatar, b => b.name == t.name);
+                    own = t.localRotation * own;
+                    straight = (i >= 0 ? avatar[i].rotation : t.localRotation) * straight;
+                }
+
+                return (bone, Quaternion.Inverse(straight) * own);
+            }).ToArray();
+            _striding = new Quaternion[_stance.Length];
+        }
+
+        /// <summary>
+        /// The clips move the legs straight ahead, which is how a man runs. Standing, each has his feet
+        /// as far apart and his toes as far out as he was modelled; walking off, he brings them in.
+        /// </summary>
+        private void StandAtEase()
+        {
+            // Read them all first: turning a thigh turns the rest of the leg.
+            for (int i = 0; i < _stance.Length; i++)
+            {
+                _striding[i] = _stance[i].bone.rotation;
+            }
+
+            for (int i = 0; i < _stance.Length; i++)
+            {
+                _stance[i].bone.rotation = _striding[i] * Quaternion.Slerp(Quaternion.identity, _stance[i].turn, _standing);
             }
         }
 

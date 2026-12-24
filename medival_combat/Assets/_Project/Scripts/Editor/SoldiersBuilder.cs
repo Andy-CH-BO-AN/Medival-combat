@@ -358,6 +358,12 @@ namespace MedievalCombat.EditorTools
                 dirty = true;
             }
 
+            if (StraightenLegs(AssetDatabase.LoadAssetAtPath<GameObject>(path), description.skeleton))
+            {
+                importer.humanDescription = description;
+                dirty = true;
+            }
+
             if (dirty)
             {
                 importer.SaveAndReimport();
@@ -421,6 +427,122 @@ namespace MedievalCombat.EditorTools
                 Object.DestroyImmediate(go);
             }
         }
+
+        /// <summary>
+        /// Stands the avatar's reference skeleton with its legs straight down and its feet straight
+        /// ahead. The models stand at ease, legs apart and toes out; the clips' own skeleton does not.
+        /// A Humanoid avatar measures its muscles from this pose, so whatever a body's legs are turned
+        /// here is added to every step it takes: it would run with its feet turned out and its shins
+        /// swinging out to the sides. False if they stand so already.
+        /// </summary>
+        private static bool StraightenLegs(GameObject model, SkeletonBone[] skeleton)
+        {
+            GameObject go = Object.Instantiate(model);
+            try
+            {
+                Dictionary<string, Transform> all = go.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+                Vector3 across = Vector3.ProjectOnPlane(all["upper_leg_r"].position - all["upper_leg_l"].position, Vector3.up).normalized;
+                Vector3 ahead = Vector3.Cross(across, Vector3.up);
+                string[] sides = { "_r", "_l" };
+                Vector3[] soles = sides.Select(s => all["foot" + s].InverseTransformDirection(SoleWay(go, all["foot" + s], all["toe" + s]))).ToArray();
+
+                // From here on it stands in the avatar's pose instead of the model's own.
+                foreach (SkeletonBone b in skeleton)
+                {
+                    if (all.TryGetValue(b.name, out Transform t))
+                    {
+                        t.localPosition = b.position;
+                        t.localRotation = b.rotation;
+                    }
+                }
+
+                // One angle for both feet: soles are not modelled so alike that each could be trusted alone.
+                float ToesOut(int i) => Vector3.SignedAngle(ahead, Vector3.ProjectOnPlane(all["foot" + sides[i]].TransformDirection(soles[i]), Vector3.up), Vector3.up) * (i == 0 ? 1f : -1f);
+                float toesOut = (ToesOut(0) + ToesOut(1)) * 0.5f;
+                for (int i = 0; i < 2; i++)
+                {
+                    Transform thigh = all["upper_leg" + sides[i]], shin = all["lower_leg" + sides[i]], foot = all["foot" + sides[i]];
+                    Quaternion footWas = foot.rotation;
+                    Quaternion inwards = Quaternion.AngleAxis(toesOut * (i == 0 ? -1f : 1f), Vector3.up);
+                    thigh.rotation = inwards * thigh.rotation; // the whole leg from the hip, or the ankle would look wrung
+                    Upright(thigh, shin);
+                    Upright(shin, foot);
+                    foot.rotation = inwards * footWas;
+                }
+
+                // No sideways lean from this joint to the next; how far it is bent is left as it is.
+                void Upright(Transform joint, Transform next)
+                {
+                    Vector3 way = next.position - joint.position;
+                    joint.rotation = Quaternion.FromToRotation(way, Vector3.ProjectOnPlane(way, across)) * joint.rotation;
+                }
+
+                bool changed = false;
+                for (int i = 0; i < skeleton.Length; i++)
+                {
+                    string bone = skeleton[i].name;
+                    if (LegBones.Any(b => bone == b + "_r" || bone == b + "_l") && Quaternion.Angle(skeleton[i].rotation, all[bone].localRotation) > 0.1f)
+                    {
+                        skeleton[i].rotation = all[bone].localRotation;
+                        changed = true;
+                    }
+                }
+
+                return changed;
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        private static readonly string[] LegBones = { "upper_leg", "lower_leg", "foot" };
+
+        /// <summary>
+        /// Which way a sole points on the ground, heel to toes, from its shape: the toe bones of some
+        /// rigs point straight ahead whatever the foot around them does.
+        /// </summary>
+        private static Vector3 SoleWay(GameObject go, Transform foot, Transform toe)
+        {
+            var points = new List<Vector3>();
+            foreach (SkinnedMeshRenderer smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                Vector3[] vertices = baked.vertices;
+                BoneWeight[] weights = smr.sharedMesh.boneWeights;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Transform bone = smr.bones[weights[i].boneIndex0];
+                    if (bone == foot || bone == toe)
+                    {
+                        points.Add(smr.transform.TransformPoint(vertices[i]));
+                    }
+                }
+
+                Object.DestroyImmediate(baked);
+            }
+
+            float ground = points.Min(p => p.y);
+            points.RemoveAll(p => p.y > ground + SoleThickness);
+            Vector3 middle = points.Aggregate(Vector3.zero, (a, b) => a + b) / points.Count;
+            float xx = 0f, xz = 0f, zz = 0f;
+            foreach (Vector3 p in points)
+            {
+                Vector3 d = p - middle;
+                xx += d.x * d.x;
+                xz += d.x * d.z;
+                zz += d.z * d.z;
+            }
+
+            // The long axis of the points, seen from above.
+            float angle = 0.5f * Mathf.Atan2(2f * xz, xx - zz);
+            var way = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            return Vector3.Dot(way, toe.position - foot.position) < 0f ? -way : way;
+        }
+
+        /// <summary>How much of a foot counts as its sole, from the ground up (m).</summary>
+        private const float SoleThickness = 0.03f;
 
         /// <summary>Arms that hang more than this below level are no T pose, degrees.</summary>
         private const float HangingArm = 35f;

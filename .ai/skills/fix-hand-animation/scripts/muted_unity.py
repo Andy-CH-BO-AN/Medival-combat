@@ -11,7 +11,7 @@ the Unity editor may stay open on it. Each copy is brought up to date before eve
   --copies N   how many Unity processes at once (default 2: about 3 GB of memory each)
   --work DIR   where the copies, logs, results and pictures live (default: a folder in the temp dir)
 """
-import argparse, concurrent.futures as cf, glob, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures as cf, glob, os, pathlib, re, shutil, subprocess, sys, tempfile, time, zlib
 import xml.etree.ElementTree as ET
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -57,13 +57,13 @@ def unity():
 
 
 def sync(k):
-    """Brings copy k up to date with the project, then mutes it and gives it preferences of its own. The first time it clones Library too (instant on APFS)."""
+    """Brings copy k up to date with the project, then mutes it and gives it preferences of its own, also apart from another work folder's. The first time it clones Library too (instant on APFS)."""
     copy = work / f'copy{k}'
     if not (copy / 'Library').is_dir():
         copy.mkdir(exist_ok=True)
         subprocess.run(['cp', '-Rc', str(PROJECT / 'Library'), str(copy / 'Library')], check=True)
     subprocess.run(['rsync', '-a', '--delete', '--exclude=/Assets/ZzMute*', *(str(PROJECT / d) for d in ('Assets', 'Packages', 'ProjectSettings')), str(copy)], check=True)
-    for name, line, value in (('AudioManager', 'm_Volume', '0'), ('ProjectSettings', 'productName', f'medival_muted{k}')):
+    for name, line, value in (('AudioManager', 'm_Volume', '0'), ('ProjectSettings', 'productName', f'medival_muted_{zlib.crc32(str(work).encode()):08x}_{k}')):
         f = copy / f'ProjectSettings/{name}.asset'
         f.write_text(re.sub(rf'(?m)^(\s*){line}: .*$', rf'\g<1>{line}: {value}', f.read_text(), count=1))
     mute = copy / MUTE

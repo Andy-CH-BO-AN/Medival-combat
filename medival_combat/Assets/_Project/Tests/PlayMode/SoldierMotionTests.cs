@@ -15,7 +15,7 @@ namespace MedievalCombat.Tests
     /// arms' reach, no bone turns over from one frame to the next, the hands stay on their grips,
     /// each weapon attacks the way it can (fists punch, a one-handed spear stabs, axes do not
     /// cut upwards), two-handed cuts are swung with the whole body and whole wrists, a windup never starts inside the floor, the shield and the spear rest where
-    /// a soldier holds them, and a kick lands only where the foot gets.
+    /// a soldier holds them, a kick lands only where the foot gets, and running feet point ahead.
     /// </summary>
     public class SoldierMotionTests
     {
@@ -665,6 +665,77 @@ namespace MedievalCombat.Tests
             }
 
             go.AddComponent<MeleeCombatant>().Configure(Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_ArmingSword.asset"), eye);
+        }
+
+        // ------------------------------------------------------------------ running
+
+        [UnityTest]
+        public IEnumerator Running_EverySoldiersFeetPointWhereHeRuns()
+        {
+            string[] weapons = { "W_ArmingSword", "W_GreatAxe", "W_Bow", "W_Spear_TwoHand" };
+            HumanBodyBones[] feet = { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
+            var men = Soldiers.Select((_, i) => Spawn(i, weapons[i % weapons.Length], i % weapons.Length == 0)).ToArray();
+            var bodies = men.Select(m => m.GetComponent<SoldierBody>()).ToArray();
+            var soles = bodies.Select(b => feet.Select(f => HeelToToes(b, f)).ToArray()).ToArray(); // not animated yet
+            var steps = bodies.Select(_ => new[] { new List<(float height, float outwards)>(), new List<(float height, float outwards)>() }).ToArray();
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                foreach (MeleeCombatant man in men)
+                {
+                    man.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, false);
+                }
+
+                yield return null;
+                for (int i = 0; i < men.Length && t > 0.6f; i++) // at full speed, for more than a stride
+                {
+                    for (int side = 0; side < 2; side++)
+                    {
+                        Transform foot = bodies[i].Bone(feet[side]);
+                        Vector3 way = men[i].transform.InverseTransformDirection(foot.TransformDirection(soles[i][side]));
+                        steps[i][side].Add((foot.position.y, Mathf.Atan2(side == 0 ? -way.x : way.x, way.z) * Mathf.Rad2Deg));
+                    }
+                }
+            }
+
+            var turnedOut = new List<string>();
+            for (int i = 0; i < men.Length; i++)
+            {
+                Assert.That(men[i].GetComponent<FirstPersonMotor>().Velocity.magnitude, Is.GreaterThan(3f), $"{Soldiers[i].name} runs");
+                for (int side = 0; side < 2; side++)
+                {
+                    float ground = steps[i][side].Min(s => s.height);
+                    float outwards = steps[i][side].Where(s => s.height < ground + 0.03f).Average(s => s.outwards);
+                    if (outwards > 8f || outwards < -12f) // straight ones measure 5 to -8: a forefoot's middle lies towards the big toe
+                    {
+                        turnedOut.Add($"{Soldiers[i].name} {feet[side]} {outwards:F0}");
+                    }
+                }
+            }
+
+            Assert.That(turnedOut, Is.Empty, "degrees the toes point outwards while the foot is on the ground");
+        }
+
+        /// <summary>Which way a sole points, in the foot bone's own space: the middle of its back third to that of its front third. The soldier must still stand in his rest pose.</summary>
+        private static Vector3 HeelToToes(SoldierBody body, HumanBodyBones side)
+        {
+            Transform foot = body.Bone(side);
+            var points = new List<Vector3>();
+            foreach (SkinnedMeshRenderer skin in body.Model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh();
+                skin.BakeMesh(mesh, true);
+                BoneWeight[] weights = skin.sharedMesh.boneWeights;
+                points.AddRange(mesh.vertices.Where((_, v) => skin.bones[weights[v].boneIndex0].IsChildOf(foot)).Select(v => skin.transform.TransformPoint(v)));
+                Object.Destroy(mesh);
+            }
+
+            float ground = points.Min(p => p.y);
+            Vector3 ahead = body.transform.forward;
+            Vector3[] sole = points.Where(p => p.y < ground + 0.03f).OrderBy(p => Vector3.Dot(p, ahead)).ToArray();
+            float heel = Vector3.Dot(sole[0], ahead), third = (Vector3.Dot(sole[^1], ahead) - heel) / 3f;
+            Vector3 Middle(IEnumerable<Vector3> part) => part.Aggregate(Vector3.zero, (a, b) => a + b) / part.Count();
+            Vector3 way = Middle(sole.Where(p => Vector3.Dot(p, ahead) > heel + 2f * third)) - Middle(sole.Where(p => Vector3.Dot(p, ahead) < heel + third));
+            return foot.InverseTransformDirection(Vector3.ProjectOnPlane(way, Vector3.up).normalized);
         }
 
         // ------------------------------------------------------------------ setup

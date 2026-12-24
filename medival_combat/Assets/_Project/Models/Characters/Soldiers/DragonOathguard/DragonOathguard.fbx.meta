@@ -749,17 +749,17 @@ ModelImporter:
     - name: upper_leg_l
       parentName: hips
       position: {x: -0.11776095, y: -0.102244005, z: -0.0034321595}
-      rotation: {x: 0.9945621, y: -0.06874361, z: -0.07109957, w: 0.032641746}
+      rotation: {x: 0.98919475, y: -0.006400761, z: -0.13923028, w: 0.045474026}
       scale: {x: 0.9999907, y: 0.9999999, z: 0.9999971}
     - name: lower_leg_l
       parentName: upper_leg_l
       position: {x: 0.00000022072345, y: 0.41528782, z: 0.0000000949949}
-      rotation: {x: 0.098604195, y: 0.033368558, z: -0.043434512, w: 0.99361825}
+      rotation: {x: 0.10301476, y: 0.031461727, z: -0.026087416, w: 0.9938398}
       scale: {x: 1, y: 0.99999994, z: 1}
     - name: foot_l
       parentName: lower_leg_l
       position: {x: -0.00000010826625, y: 0.40105823, z: -0.00000014528632}
-      rotation: {x: -0.37531844, y: -0.024574718, z: 0.052150417, w: 0.9251014}
+      rotation: {x: -0.36583248, y: -0.027932072, z: 0.091997385, w: 0.9257013}
       scale: {x: 1.0000001, y: 1, z: 1.0000001}
     - name: toe_l
       parentName: foot_l
@@ -769,17 +769,17 @@ ModelImporter:
     - name: upper_leg_r
       parentName: hips
       position: {x: 0.11761936, y: -0.10136878, z: -0.0034027605}
-      rotation: {x: 0.9944486, y: 0.06945435, z: 0.07182685, w: 0.03300065}
+      rotation: {x: 0.98905873, y: 0.006513412, z: 0.14001235, w: 0.046011027}
       scale: {x: 1.0000019, y: 1.0000001, z: 1.0000007}
     - name: lower_leg_r
       parentName: upper_leg_r
       position: {x: 0.00000002514571, y: 0.41184694, z: -0.00000019930303}
-      rotation: {x: 0.09401832, y: -0.04039129, z: 0.049277082, w: 0.9935295}
+      rotation: {x: 0.10011557, y: -0.0377938, z: 0.024844702, w: 0.99394727}
       scale: {x: 0.9999999, y: 0.99999994, z: 1}
     - name: foot_r
       parentName: lower_leg_r
       position: {x: -0.00000013923272, y: 0.40493342, z: 0.00000020768493}
-      rotation: {x: -0.36541823, y: 0.06763438, z: -0.09379583, w: 0.92363274}
+      rotation: {x: -0.35605714, y: 0.06865409, z: -0.1272133, w: 0.92321545}
       scale: {x: 1, y: 1, z: 1}
     - name: toe_r
       parentName: foot_r
