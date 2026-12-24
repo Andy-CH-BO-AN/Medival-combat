@@ -117,6 +117,7 @@ namespace MedievalCombat.Arena
             }
 
             Deck(deck + 0.01f, half + 0.2f, deep + 0.35f);
+            _colWood.Box(center + rot * new Vector3(0f, deck - 0.06f, 0f), new Vector3((half + 0.2f) * 2f, 0.16f, (deep + 0.35f) * 2f), rot);
             foreach (float z in new[] { -1f, 1f })
             {
                 Beam(new Vector3(-half - 0.25f, deck - 0.36f, z * (deep - 0.2f)), new Vector3(half + 0.25f, deck - 0.36f, z * (deep - 0.2f)), 0.3f, 0.3f, Vector3.forward, Tone(1f));
@@ -716,6 +717,184 @@ namespace MedievalCombat.Arena
                 }
 
                 _villagers.Add(go.transform);
+            }
+        }
+
+        /// <summary>
+        /// Explore-mode garrison for the medieval town (30 guards total):
+        /// 4 mounted patrol + 8 gate + 3 watchtower archers + 4 gatehouse archers +
+        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol.
+        /// </summary>
+        private void BuildGuards()
+        {
+            if (guardKit.soldiers == null || guardKit.soldiers.Length == 0)
+            {
+                return;
+            }
+
+            var guardsRoot = new GameObject("Guards") { hideFlags = HideFlags.DontSave };
+            guardsRoot.transform.SetParent(_generated, false);
+
+            int meleeIdx = 0, bowIdx = 0, cavIdx = 0;
+            Arms NextMelee() => guardKit.arms != null && guardKit.arms.Length > 0 ? guardKit.arms[meleeIdx++ % guardKit.arms.Length] : default;
+            Arms NextBow() => guardKit.bows != null && guardKit.bows.Length > 0
+                ? new Arms { weapon = guardKit.bows[bowIdx++ % guardKit.bows.Length] }
+                : NextMelee();
+            Arms NextCavalry() => guardKit.cavalryArms != null && guardKit.cavalryArms.Length > 0
+                ? guardKit.cavalryArms[cavIdx++ % guardKit.cavalryArms.Length]
+                : NextMelee();
+
+            const int totalGuards = 30;
+
+            Transform SpawnGuard(Vector3 pos, Vector3 facing, Arms arms, bool holdPost = false, bool snapGround = true)
+            {
+                GameObject look = guardKit.soldiers[_guards.Count % guardKit.soldiers.Length];
+                if (look == null)
+                {
+                    return null;
+                }
+
+                if (snapGround)
+                {
+                    pos.y = Ground(pos.x, pos.z);
+                }
+
+                facing.y = 0f;
+                Quaternion rot = Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward);
+                if (!Application.isPlaying || arms.weapon == null)
+                {
+                    GameObject shown = Instantiate(look, guardsRoot.transform);
+                    shown.name = $"Guard_{_guards.Count + 1:00}";
+                    shown.transform.SetPositionAndRotation(pos, rot);
+                    MarkDontSave(shown);
+                    _guards.Add(shown.transform);
+                    return shown.transform;
+                }
+
+                var go = new GameObject($"Guard_{_guards.Count + 1:00}_{look.name}");
+                go.transform.SetParent(guardsRoot.transform, false);
+                go.transform.SetPositionAndRotation(pos + Vector3.up * 0.03f, rot);
+                TownVillagerBrain brain = TownFighter.Build(go, look, arms.weapon, arms.shield);
+                brain.Configure(transform, _guards.Count, totalGuards, seed + 503 + (_guards.Count + 1) * 97);
+                brain.StandGuard(holdPost);
+
+                var lod = go.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(0.018f, go.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
+                lod.RecalculateBounds();
+                MarkDontSave(go);
+                _guards.Add(go.transform);
+                return go.transform;
+            }
+
+            // 1. Gate guards (8): 2 flanking each of the 4 palisade gates.
+            foreach (L.GateSpec gate in L.Gates)
+            {
+                float theta = gate.AngleDeg * Mathf.Deg2Rad;
+                Vector3 center = L.PalisadePoint(theta, -2.5f);
+                Vector3 outward = L.PalisadeNormal(theta);
+                Vector3 tangent = L.PalisadeTangent(theta);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    SpawnGuard(center + tangent * (side * 2.1f), outward, NextMelee());
+                }
+            }
+
+            // 2. Watchtower archers (3): 1 on each wooden watchtower deck (y = 4.43 m).
+            foreach (float deg in L.WatchtowerAnglesDeg)
+            {
+                float theta = deg * Mathf.Deg2Rad;
+                Vector3 center = L.PalisadePoint(theta, -1.5f);
+                Vector3 outward = L.PalisadeNormal(theta);
+                SpawnGuard(new Vector3(center.x, 4.43f, center.z), outward, NextBow(), holdPost: true, snapGround: false);
+            }
+
+            // 3. Gatehouse archers (4): 1 on each gatehouse upper hoarding deck (y = 3.58 m).
+            foreach (L.GateSpec gate in L.Gates)
+            {
+                float theta = gate.AngleDeg * Mathf.Deg2Rad;
+                Vector3 center = L.PalisadePoint(theta);
+                Vector3 outward = L.PalisadeNormal(theta);
+                SpawnGuard(new Vector3(center.x, 3.58f, center.z), outward, NextBow(), holdPost: true, snapGround: false);
+            }
+
+            // 4. Stone bridge & watermill guards (3).
+            Vector3 bridgeAxis = L.BridgeAxis;
+            Vector3 bridgeAside = Vector3.Cross(Vector3.up, bridgeAxis);
+            SpawnGuard(L.BridgeEnd(-1.12f) + bridgeAside * 1.9f, bridgeAxis, NextMelee());
+            SpawnGuard(L.BridgeEnd(1.12f) - bridgeAside * 1.9f, -bridgeAxis, NextMelee());
+            Vector3 millPos = L.WatermillPosition;
+            SpawnGuard(new Vector3(millPos.x - 4.4f, 0f, millPos.z - 2.6f), Vector3.left, NextMelee());
+
+            // 5. Market square guards (4): corners outside the duel clearing.
+            foreach ((float x, float z) in new[] { (-12.2f, -10.8f), (12.2f, -10.8f), (11.8f, 11.4f), (-11.8f, 11.4f) })
+            {
+                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), NextMelee());
+            }
+
+            // 6. Church & graveyard guards (2).
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextMelee());
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextMelee());
+
+            // 7. Foot patrol guards (2): walking the inner ring lane.
+            var ringWay = new Vector3[16];
+            for (int i = 0; i < ringWay.Length; i++)
+            {
+                float a = i * Mathf.PI * 2f / ringWay.Length;
+                float x = 37.8f * Mathf.Cos(a);
+                float z = 33.8f * Mathf.Sin(a);
+                ringWay[i] = new Vector3(x, Ground(x, z), z);
+            }
+
+            foreach (int start in new[] { 2, 10 })
+            {
+                Vector3 face = ringWay[(start + 1) % ringWay.Length] - ringWay[start];
+                Transform g = SpawnGuard(ringWay[start], face, NextMelee());
+                if (g != null && Application.isPlaying)
+                {
+                    g.gameObject.AddComponent<TownPatrol>().Configure(ringWay, start, loop: true, pace: 1.5f);
+                }
+            }
+
+            // 8. Mounted cavalry patrols (4): 2 along the inner ring lane + 2 patrolling southern outside roads.
+            foreach (int start in new[] { 6, 14 })
+            {
+                Vector3 face = ringWay[(start + 1) % ringWay.Length] - ringWay[start];
+                Transform g = SpawnGuard(ringWay[start], face, NextCavalry());
+                if (g != null && Application.isPlaying)
+                {
+                    if (guardKit.horse != null)
+                    {
+                        TownFighter.Mount(g.GetComponent<MeleeCombatant>(), guardKit.horse, guardsRoot.transform, g.position, g.rotation);
+                    }
+
+                    g.gameObject.AddComponent<TownPatrol>().Configure(ringWay, start, loop: true, pace: 3.4f);
+                }
+            }
+
+            var southOuterWay = new[]
+            {
+                new Vector3(-42f, 0f, -58f), new Vector3(-24f, 0f, -54f), new Vector3(0f, 0f, -52f),
+                new Vector3(26f, 0f, -50f), new Vector3(44f, 0f, -56f), new Vector3(36f, 0f, -72f),
+                new Vector3(0f, 0f, -74f), new Vector3(-36f, 0f, -74f),
+            };
+            for (int i = 0; i < southOuterWay.Length; i++)
+            {
+                southOuterWay[i].y = Ground(southOuterWay[i].x, southOuterWay[i].z);
+            }
+
+            foreach (int start in new[] { 0, 4 })
+            {
+                Vector3 face = southOuterWay[(start + 1) % southOuterWay.Length] - southOuterWay[start];
+                Transform g = SpawnGuard(southOuterWay[start], face, NextCavalry());
+                if (g != null && Application.isPlaying)
+                {
+                    if (guardKit.horse != null)
+                    {
+                        TownFighter.Mount(g.GetComponent<MeleeCombatant>(), guardKit.horse, guardsRoot.transform, g.position, g.rotation);
+                    }
+
+                    g.gameObject.AddComponent<TownPatrol>().Configure(southOuterWay, start, loop: true, pace: 3.6f);
+                }
             }
         }
 

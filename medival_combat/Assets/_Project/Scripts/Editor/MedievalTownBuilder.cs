@@ -19,7 +19,18 @@ namespace MedievalCombat.EditorTools
         private const string SmokeMaterialPath = "Assets/_Project/Materials/M_FX_Alpha.mat";
         private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
         private const string FistsWeaponPath = "Assets/_Project/Data/Weapons/W_Fists.asset";
+        private const string WeaponsFolder = "Assets/_Project/Data/Weapons";
+        private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
         private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
+        private static readonly string[] GuardSoldierNames = { "NordicWarrior", "DragonOathguard", "VarangianCaptain", "VikingInfantry" };
+        private static readonly (string weapon, string shield)[] GuardArms =
+        {
+            ("W_Partisan", null), ("W_ArmingSword", "S_Shield"), ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
+        };
+        private static readonly (string weapon, string shield)[] CavalryArms =
+        {
+            ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
+        };
         /// <summary>The people of the town, by turns.</summary>
         private static readonly string[] VillagerPrefabPaths =
         {
@@ -69,7 +80,7 @@ namespace MedievalCombat.EditorTools
         private static readonly TextureSet Grass = new TextureSet(ColosseumTexturesFolder, "Grass", 2.51f, 1024);
         private static readonly TextureSet Linen = new TextureSet(ColosseumTexturesFolder, "Linen", 0.2707f, 1024);
 
-        public static MedievalTown Build(Transform root)
+        public static MedievalTown Build(Transform root, bool forDuels = false)
         {
             var villagers = new System.Collections.Generic.List<GameObject>();
             foreach (string path in VillagerPrefabPaths)
@@ -92,8 +103,39 @@ namespace MedievalCombat.EditorTools
             }
 
             LivestockBuilder.Build(out GameObject cow, out GameObject sheep);
+            var guards = new System.Collections.Generic.List<GameObject>();
+            foreach (string name in GuardSoldierNames)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{SoldiersBuilder.PrefabsFolder}/Soldier_{name}.prefab");
+                if (prefab != null)
+                {
+                    guards.Add(prefab);
+                }
+            }
+
+            var guardKit = new MedievalTown.GuardKit
+            {
+                soldiers = guards.ToArray(),
+                arms = System.Array.ConvertAll(GuardArms, pair => new MedievalTown.Arms
+                {
+                    weapon = AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{WeaponsFolder}/{pair.weapon}.asset"),
+                    shield = pair.shield != null ? AssetDatabase.LoadAssetAtPath<ShieldDefinition>($"{WeaponsFolder}/{pair.shield}.asset") : null,
+                }),
+                bows = new[]
+                {
+                    AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{WeaponsFolder}/W_HuntingBow.asset"),
+                    AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{WeaponsFolder}/W_Bow.asset"),
+                },
+                horse = AssetDatabase.LoadAssetAtPath<GameObject>(HorsePath),
+                cavalryArms = System.Array.ConvertAll(CavalryArms, pair => new MedievalTown.Arms
+                {
+                    weapon = AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{WeaponsFolder}/{pair.weapon}.asset"),
+                    shield = pair.shield != null ? AssetDatabase.LoadAssetAtPath<ShieldDefinition>($"{WeaponsFolder}/{pair.shield}.asset") : null,
+                }),
+            };
+
             var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists, cow, sheep);
+            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists, cow, sheep, forDuels, guardKit);
             AssetDatabase.SaveAssets();
             return town;
         }

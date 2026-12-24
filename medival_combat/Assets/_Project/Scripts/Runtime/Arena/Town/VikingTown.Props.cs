@@ -861,9 +861,10 @@ namespace MedievalCombat.Arena
                 Gate(gate);
             }
 
-            Tower(-106f, 30f, 105f);
-            Tower(-70f, 77f, 150f);
-            Tower(24f, 92f, 185f);
+            foreach ((float x, float z, float yaw) in L.Watchtowers)
+            {
+                Tower(x, z, yaw);
+            }
         }
 
         private static float NearGate(Vector2 p)

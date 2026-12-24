@@ -23,6 +23,7 @@ namespace MedievalCombat.EditorTools
         private const string Linen = "Assets/_Project/Textures/Colosseum/Linen/T_Linen";
         private const string WeaponsAt = "Assets/_Project/Data/Weapons/";
         private const string WeaponPrefabsAt = "Assets/_Project/Prefabs/Weapons/";
+        private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
         private const float SnowTile = 2f;
 
         private static readonly string[] Villagers = { "VillagerMan", "VillagerWoman" };
@@ -51,11 +52,30 @@ namespace MedievalCombat.EditorTools
                 RoundShieldPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray(),
                 SmithyWeaponPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray());
             root.gameObject.AddComponent<TownFolk>().Configure(Folk(), Walkers(), SoldierPrefabs(Guards),
-                Load<WeaponDefinition>(WeaponsAt + "W_Fists.asset"), new[]
+                Load<WeaponDefinition>(WeaponsAt + "W_Fists.asset"),
+                new[]
                 {
                     Arm("W_HandAxe", "S_DragonShield"),
                     Arm("W_ArmingSword", "S_BerserkerShield"),
                     Arm("W_Spear_OneHand", "S_BerserkerShield"),
+                },
+                bows: new[]
+                {
+                    Load<WeaponDefinition>(WeaponsAt + "W_HuntingBow.asset"),
+                    Load<WeaponDefinition>(WeaponsAt + "W_Bow.asset"),
+                },
+                mount: Load<GameObject>(HorsePath),
+                riders: new[]
+                {
+                    Arm("W_Spear_OneHand", "S_DragonShield"),
+                    Arm("W_HandAxe", "S_BerserkerShield"),
+                    Arm("W_ArmingSword", "S_DragonShield"),
+                },
+                huscarls: new[]
+                {
+                    Arm("W_GreatAxe", null),
+                    Arm("W_HandAxe", "S_DragonShield"),
+                    Arm("W_ArmingSword", "S_BerserkerShield"),
                 });
             EditorUtility.SetDirty(town);
             return town;
@@ -64,7 +84,7 @@ namespace MedievalCombat.EditorTools
         private static TownFolk.Arms Arm(string weapon, string shield) => new TownFolk.Arms
         {
             weapon = Load<WeaponDefinition>($"{WeaponsAt}{weapon}.asset"),
-            shield = Load<ShieldDefinition>($"{WeaponsAt}{shield}.asset"),
+            shield = shield != null ? Load<ShieldDefinition>($"{WeaponsAt}{shield}.asset") : null,
         };
 
         // ------------------------------------------------------------------ materials

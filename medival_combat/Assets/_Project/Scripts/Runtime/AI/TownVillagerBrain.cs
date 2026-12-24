@@ -13,7 +13,7 @@ namespace MedievalCombat.AI
     /// jabs, kicks and brief forearm blocks) without harming one another.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor), typeof(Health))]
-    public sealed class TownVillagerBrain : MonoBehaviour
+    public sealed partial class TownVillagerBrain : MonoBehaviour
     {
         [Tooltip("Town villagers within this radius of the victim or attacker join the brawl (metres).")]
         [SerializeField, Min(1f)] private float aggroRadius = 45f;
@@ -78,11 +78,14 @@ namespace MedievalCombat.AI
         private float _wonAt = float.PositiveInfinity;
         private bool _returning;
         private bool _armed;
+        private bool _holdPost;
 
         /// <summary>What to do in peace instead of standing at home; home is then wherever the fight broke out.</summary>
         public System.Action<float> Errand { get; set; }
 
         public bool IsProvoked { get; private set; }
+        public bool IsArmed => _armed;
+        public bool HoldsPost => _holdPost;
         public Transform Target { get; private set; }
         public int AttacksStarted { get; private set; }
         public int KicksStarted { get; private set; }
@@ -108,13 +111,19 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>A trained man with a weapon: he keeps its length away, parries more and strikes less wildly.</summary>
-        public void StandGuard()
+        public void StandGuard(bool holdPost = false)
         {
             _armed = true;
+            _holdPost = holdPost;
             defendChance = 0.65f;
             kickMixupChance = 0.08f;
             maxBlockHold = 0.8f;
-            attackInterval = new Vector2(0.8f, 1.5f);
+            attackInterval = _self.HasBow ? new Vector2(0.9f, 1.8f) : new Vector2(0.8f, 1.5f);
+            if (_self.HasBow)
+            {
+                aggroRadius = Mathf.Max(aggroRadius, holdPost ? 65f : 50f);
+            }
+
             _ringRadius = Mathf.Max(_ringRadius, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.35f);
             SetWeaponRigVisible(true);
         }
@@ -199,7 +208,6 @@ namespace MedievalCombat.AI
             Transform attackerRoot = attackerHealth != null ? attackerHealth.transform : attackerObject.transform;
             Vector3 victimPos = transform.position;
             Vector3 attackerPos = attackerRoot.position;
-            float maxDistSq = aggroRadius * aggroRadius;
 
             for (int i = 0; i < Active.Count; i++)
             {
@@ -209,6 +217,8 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
+                float radius = Mathf.Max(aggroRadius, villager.aggroRadius);
+                float maxDistSq = radius * radius;
                 Vector3 pos = villager.transform.position;
                 if ((pos - victimPos).sqrMagnitude <= maxDistSq || (pos - attackerPos).sqrMagnitude <= maxDistSq)
                 {
@@ -232,6 +242,12 @@ namespace MedievalCombat.AI
             {
                 _motor.SetMoveInput(Vector2.zero, false);
                 LowerBlock();
+                if (_self.IsDrawing)
+                {
+                    _self.CancelDraw();
+                }
+
+                StopMount();
                 if (targetGone && !incapacitated)
                 {
                     _wonAt = Mathf.Min(_wonAt, Time.time);
@@ -246,7 +262,31 @@ namespace MedievalCombat.AI
 
             _wonAt = float.PositiveInfinity;
             float dt = Time.deltaTime;
+            WatchTarget(dt);
+            if (_self.Ride != null)
+            {
+                FaceMounted(dt);
+                RideInCombat(dt);
+                if (_self.HasBow)
+                {
+                    Shoot();
+                }
+                else
+                {
+                    AttackMounted();
+                }
+
+                return;
+            }
+
             Face(dt);
+            if (_self.HasBow)
+            {
+                MoveAsArcher(dt);
+                Shoot();
+                return;
+            }
+
             UpdateDefense();
             Move(dt);
             Attack();
@@ -258,8 +298,15 @@ namespace MedievalCombat.AI
             Target = null;
             _targetHealth = null;
             _targetCombatant = null;
+            _targetKnown = false;
             _wonAt = float.PositiveInfinity;
-            _returning = true;
+            if (_self.IsDrawing)
+            {
+                _self.CancelDraw();
+            }
+
+            StopMount();
+            _returning = Errand == null || _self.Ride == null;
             SetWeaponRigVisible(false);
         }
 
@@ -269,6 +316,7 @@ namespace MedievalCombat.AI
             if (_townScope == null || _health.IsDead)
             {
                 _motor.SetMoveInput(Vector2.zero, false);
+                StopMount();
                 return;
             }
 
@@ -277,6 +325,12 @@ namespace MedievalCombat.AI
                 _homeAt = transform.position;
                 _homeFacing = transform.rotation;
                 Errand(dt);
+                return;
+            }
+
+            if (_self.Ride != null)
+            {
+                StopMount();
                 return;
             }
 
@@ -306,7 +360,7 @@ namespace MedievalCombat.AI
 
         private void Face(float dt)
         {
-            Vector3 aimPoint = Target.position + Vector3.up * aimHeight;
+            Vector3 aimPoint = _self.HasBow ? AimPoint() : Target.position + Vector3.up * aimHeight;
             Vector3 to = aimPoint - transform.position;
             to.y = 0f;
             if (to.sqrMagnitude < 1e-4f)
@@ -405,6 +459,12 @@ namespace MedievalCombat.AI
 
         private void Move(float dt)
         {
+            if (_holdPost)
+            {
+                _motor.SetMoveInput(Vector2.zero, false);
+                return;
+            }
+
             _motor.SpeedScale = _self.MoveScale;
             Vector3 toTarget = FlatToTarget();
             float distance = toTarget.magnitude;
