@@ -261,7 +261,7 @@ namespace MedievalCombat.App
 
         private static Choice Troops(TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(kind),
             BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i),
-            kind == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0 ? "鎮上不騎馬" : null);
+            kind == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0 ? "這裡不騎馬" : null);
 
         /// <summary>What is worth knowing before this battle, or nothing.</summary>
         private static string BattleNote()

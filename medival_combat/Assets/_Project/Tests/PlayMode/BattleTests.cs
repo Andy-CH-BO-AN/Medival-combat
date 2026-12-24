@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
@@ -44,6 +45,21 @@ namespace MedievalCombat.Tests
 
         private static T Load<T>(string path) where T : Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
+        /// <summary>Swordsmen only, and the same ones every time.</summary>
+        private IEnumerator LoadBattle(DuelField field, int size)
+        {
+            var plan = new BattlePlan
+            {
+                Field = field, Size = size, Shares = new[] { 1, 0, 0, 0 }, Seed = 1,
+                FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
+                Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
+            };
+            BattleMatch.Prepare(plan);
+            string path = $"Assets/_Project/Scenes/{plan.Scene}.unity";
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
+            _scene = SceneManager.GetSceneByPath(path);
+        }
+
         [Test]
         public void AnArmy_IsAsManyAsAsked_WithRidersApart_AndTheBestInTheLead()
         {
@@ -73,16 +89,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator WhenYouFall_YouWatchAComrade_UntilOneSideIsGone()
         {
-            var plan = new BattlePlan
-            {
-                Field = DuelField.Grassland, Size = 5, Shares = new[] { 1, 0, 0, 0 }, Seed = 1,
-                FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
-                Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
-            };
-            BattleMatch.Prepare(plan);
-            string path = $"Assets/_Project/Scenes/{plan.Scene}.unity";
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
-            _scene = SceneManager.GetSceneByPath(path);
+            yield return LoadBattle(DuelField.Grassland, 5);
             TestClock.Fast();
             BattleMatch match = BattleMatch.Active;
             Assert.That(match, Is.Not.Null);
@@ -114,6 +121,35 @@ namespace MedievalCombat.Tests
 
             Assert.That((match.Current, match.Won), Is.EqualTo((BattleMatch.State.Over, true)));
         }
+
+        /// <summary>
+        /// About 10 s of play, the countdown and the march. Yours stand still here, so that the others have to
+        /// come all the way: a squad through each gate, in less time than it takes to go round to the other one.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheFortress_IsStormedThroughBothGates_WithItsGarrisonOutOfTheWay()
+        {
+            yield return LoadBattle(DuelField.Fortress, 11); // the fewest that make two squads
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            Assert.That(match, Is.Not.Null);
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            Assert.That(Object.FindObjectsByType<TownVillagerBrain>(), Is.Empty, "the garrison is not there");
+            Assert.That(match.Men(true).Select(Outside), Is.All.Negative, "yours are within the walls");
+            Assert.That(match.Men(false).Select(Outside), Is.All.GreaterThan(FortressLayout.DitchTo), "theirs are beyond the ditch");
+
+            foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
+            {
+                man.GetComponent<DuelistBrain>().enabled = false;
+            }
+
+            Squad[] storming = match.Host.Squads.Where(s => s.Side == Sides.Second).ToArray();
+            Assert.That(storming.Length, Is.EqualTo(FortressLayout.Gates.Length));
+            yield return Until(() => storming.All(s => s.Members.Any(m => Outside(m) < -FortressLayout.WallThick)), 14f);
+        }
+
+        /// <summary>From the outer face of the wall (m); negative within.</summary>
+        private static float Outside(Component man) => FortressLayout.WallGap(man.transform.position.x, man.transform.position.z);
 
         private static void Fell(MeleeCombatant man) =>
             man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 10000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
