@@ -96,6 +96,42 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator HisOwnBlock_IsHeardThoughAllVoicesAreBusy()
+        {
+            _audio.Library = Library(SoundId.Block);
+            yield return null;
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.True);
+            }
+
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.False, "four at once at most");
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero, 1f, 1f, true), Is.True, "his own");
+            Assert.That(_audio.ActiveVoices, Is.EqualTo(4), "in place of another");
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyAWearyMan_IsHeardBreathing()
+        {
+            _audio.Library = Library(0.05f, SoundId.Breath);
+            var ear = new GameObject("Ear") { tag = "MainCamera" };
+            _spawned.Add(ear);
+            ear.AddComponent<Camera>().transform.position = new Vector3(0f, 1.5f, -2f);
+            MeleeCombatant man = Fighter("Man", Vector3.zero, 0f);
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
+            Assert.That(_played, Is.Empty, "fresh");
+
+            man.GetComponent<Stamina>().SetCurrent(0f);
+            float until = Time.realtimeSinceStartup + 2f;
+            while (!_played.Contains(SoundId.Breath) && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
+
+            Assert.That(_played, Has.Member(SoundId.Breath), "worn out");
+        }
+
+        [UnityTest]
         public IEnumerator Footsteps_FollowTheGroundUnderfoot()
         {
             // Short steps, so earlier steps have finished before the next ones need a voice.

@@ -38,8 +38,7 @@ namespace MedievalCombat.UI
         private int _calloutPriority;
         private float _hurtTime = float.NegativeInfinity;
         private Vector3 _hurtFrom; // which way it came from (world)
-        // A broken guard sounds like any block, so it is said even without words, whatever else the blow does.
-        private string _broken;
+        // Whose guard was broken last, by its colour. A sign of its own, whatever else the blow does.
         private Color _brokenColor;
         private float _brokenTime = float.NegativeInfinity;
 
@@ -119,7 +118,7 @@ namespace MedievalCombat.UI
                     break;
                 case ContactType.GuardBroken:
                     Callout(defending ? "破防！" : "破防對手", defending ? new Color(1f, 0.35f, 0.25f) : new Color(0.4f, 1f, 0.5f));
-                    (_broken, _brokenColor, _brokenTime) = (_callout, _calloutColor, _calloutTime);
+                    (_brokenColor, _brokenTime) = (defending ? CombatSigns.Bad : CombatSigns.Good, Time.unscaledTime);
                     break;
                 case ContactType.Clash:
                     Callout("互撞", new Color(1f, 0.85f, 0.4f));
@@ -311,7 +310,11 @@ namespace MedievalCombat.UI
                 CombatSigns.Thin(new Rect(24f, y - 16f, 150f, 5f), mount.Health.Current / mount.Health.Max, CombatSigns.Plain);
             }
 
-            DrawCallout(center, _broken, _brokenColor, now - _brokenTime);
+            float broken = (now - _brokenTime) / calloutSeconds;
+            if (broken < 1f && (CueSettings.Style == CueStyle.Signs || !SoundSettings.Enabled))
+            {
+                CombatSigns.Split(center, broken, _brokenColor); // its own sound tells it otherwise
+            }
         }
 
         /// <summary>How far a shaking bow arm has carried the aim (menu units, y down).</summary>

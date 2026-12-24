@@ -56,6 +56,15 @@ namespace MedievalCombat.UI
             }
         }
 
+        /// <summary>A guard breaking: a line over the crosshair whose halves fall apart (age from 0 to 1).</summary>
+        public static void Split(Vector2 center, float age, Color color)
+        {
+            color.a *= 1f - age * age;
+            float apart = 8f + 26f * age;
+            Bar(center + new Vector2(-apart, -84f), -90f - 25f * age, 0f, 7f, 34f, color);
+            Bar(center + new Vector2(apart, -84f), 90f + 25f * age, 0f, 7f, 34f, color);
+        }
+
         /// <summary>A thin bar. Broken in the middle when what is left will not do.</summary>
         public static void Thin(Rect rect, float fraction, Color fill, bool broken = false)
         {

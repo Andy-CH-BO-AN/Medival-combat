@@ -570,7 +570,7 @@ namespace MedievalCombat.Lobby
         {
             if (_audio != null)
             {
-                _audio.Play(SoundId.Parry, Gong.Point);
+                _audio.PlayThrough(SoundId.Gong, Gong.Point); // it rings on into the arena
             }
 
             if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)
