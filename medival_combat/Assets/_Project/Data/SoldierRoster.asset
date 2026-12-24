@@ -47,3 +47,4 @@ MonoBehaviour:
     prefab: {fileID: 7069988107645059053, guid: 8ce65da8d68af45bbb98b91251b43b14, type: 3}
   - displayName: "\u5F37\u76DC"
     prefab: {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
+  allegianceLight: {fileID: 2100000, guid: 1249c9cd83424e6faf2a9381be5d613b, type: 2}

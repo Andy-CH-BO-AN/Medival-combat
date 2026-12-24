@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
@@ -29,7 +31,7 @@ namespace MedievalCombat.Tests
         private const string HintsKey = "MedievalCombat.HintsSeen";
 
         private FighterPick _mine, _theirs;
-        private DuelField _field;
+        private DuelField _field, _battleField;
         private DuelDifficulty _difficulty;
         private int _hintsSeen;
         private ArenaLobby _lobby;
@@ -44,6 +46,7 @@ namespace MedievalCombat.Tests
             _mine = new FighterPick { Look = DuelSettings.PlayerLook, Weapon = DuelSettings.PlayerWeapon, Shield = DuelSettings.PlayerShield, Mount = DuelSettings.PlayerMount };
             _theirs = new FighterPick { Look = DuelSettings.OpponentLook, Weapon = DuelSettings.OpponentWeapon, Shield = DuelSettings.OpponentShield, Mount = DuelSettings.OpponentMount, RandomGear = DuelSettings.OpponentRandom };
             _field = DuelSettings.Field;
+            _battleField = BattleSettings.Field;
             _difficulty = DuelSettings.Difficulty;
             _hintsSeen = PlayerPrefs.GetInt(HintsKey, 0);
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
@@ -77,6 +80,8 @@ namespace MedievalCombat.Tests
             }
 
             Remember(_mine, _theirs);
+            BattleSettings.Field = _battleField;
+            BattleMatch.Prepare(null);
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
             PlayerPrefs.SetInt(HintsKey, _hintsSeen);
@@ -549,6 +554,19 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(seen.Count, Is.EqualTo(DuelSettings.Fields.Length));
+        }
+
+        [UnityTest]
+        public IEnumerator TheQuickList_HasAPageForTheBattle_WhichGoesToItsOwnField()
+        {
+            yield return Load();
+            DuelSettings.Field = DuelField.Colosseum;
+            BattleSettings.Field = DuelField.VikingTown;
+            _lobby.QuickList.Open();
+            _lobby.QuickList.List.Rows.First(row => row.Value() == "小隊對戰").Go();
+            _lobby.QuickList.List.Rows[0].Go();
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
         }
 
         [UnityTest]

@@ -224,6 +224,7 @@ namespace MedievalCombat.EditorTools
             }
 
             roster.SetEntries(Roster.Select((r, i) => new SoldierRoster.Entry { displayName = r.displayName, prefab = prefabs[i] }).ToArray());
+            roster.AllegianceLight = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/M_AllegianceLight.mat");
             EditorUtility.SetDirty(roster);
         }
 

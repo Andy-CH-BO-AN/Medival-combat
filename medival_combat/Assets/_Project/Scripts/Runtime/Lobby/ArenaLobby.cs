@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -119,7 +120,7 @@ namespace MedievalCombat.Lobby
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Train, Visit);
+            _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
@@ -592,6 +593,14 @@ namespace MedievalCombat.Lobby
         {
             DuelSettings.Field = field;
             FightAgain();
+        }
+
+        /// <summary>The battle of squads as picked on the quick list.</summary>
+        public void Battle()
+        {
+            BattlePlan plan = BattlePlan.FromSettings(Picks, opponentPrefab);
+            BattleMatch.Prepare(plan);
+            Leave(() => plan.Scene);
         }
 
         public void Train() => Leave(() => DuelSettings.TrainingScene);

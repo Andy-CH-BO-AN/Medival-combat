@@ -18,8 +18,11 @@ namespace MedievalCombat.Combat
         }
 
         [SerializeField] private Entry[] entries = new Entry[0];
+        [Tooltip("Drawn over a body in a battle, to tell friend from foe.")]
+        [SerializeField] private Material allegianceLight;
 
         public int Count => entries.Length;
+        public Material AllegianceLight { get => allegianceLight; set => allegianceLight = value; }
         public string Name(int index) => index >= 0 && index < entries.Length ? entries[index].displayName : string.Empty;
         /// <summary>What this one wears; plain clothes for a number that is not in the list.</summary>
         public ArmourSet Armour(int index) =>

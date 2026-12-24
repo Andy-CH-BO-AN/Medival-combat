@@ -103,8 +103,7 @@ namespace MedievalCombat.Arena
             Mesh(Part.Planks).Box(new Vector3(-half + 0.05f, -0.3f, -Deep(half) + 0.06f), new Vector3(half - 0.05f, wall + 0.1f, Deep(half) - 0.06f), Tone(level * 0.6f, 0f, 0f));
             RidgeCap(x => new Vector3(x, Ridge(x) + (thatch ? 0.24f : 0.14f), 0f), half + GableOverhang - 0.1f, level);
             Banks(half, deep, house.SideDoor);
-            Solid().Box(new Vector3(-half, -0.5f, -deep), new Vector3(half, wall, deep), Plain);
-            SolidRoof(half + GableOverhang, deep + Eaves, wall - 0.28f, wall + rise + 0.15f);
+            SolidHouse(half, deep, wall, wall + rise + 0.15f);
 
             if (house.Smoke)
             {
@@ -348,6 +347,41 @@ namespace MedievalCombat.Arena
                 high *= Mathf.SmoothStep(0f, 1f, (Vector3.Distance(p, door) - 0.8f) / 0.9f);
                 return p + away * (wide * v) + Vector3.up * (high * (1f - v) * (1f - v * 0.4f) - 0.12f * v);
             }, (_, __) => Plain, true);
+        }
+
+        /// <summary>
+        /// A house nobody can go into is solid all through, walls and roof: through thin walls a crowd
+        /// presses men in, and out of a solid one they are pushed again.
+        /// </summary>
+        private void SolidHouse(float half, float deep, float wall, float top)
+        {
+            var walls = new Vector3[8];
+            for (int i = 0; i < walls.Length; i++)
+            {
+                walls[i] = new Vector3((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -0.5f : wall, (i & 4) == 0 ? -deep : deep);
+            }
+
+            SolidBlock(walls, new[] { 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3 });
+            float end = half + GableOverhang, out_ = deep + Eaves, foot = wall - 0.28f;
+            SolidBlock(new[]
+            {
+                new Vector3(-end, foot, -out_), new Vector3(end, foot, -out_), new Vector3(-end, foot, out_),
+                new Vector3(end, foot, out_), new Vector3(-end, top, 0f), new Vector3(end, top, 0f),
+            }, new[] { 0, 4, 5, 0, 5, 1, 2, 3, 5, 2, 5, 4, 0, 2, 4, 1, 5, 3, 0, 1, 3, 0, 3, 2 });
+        }
+
+        private void SolidBlock(Vector3[] corners, int[] triangles, SurfaceKind kind = SurfaceKind.Wood)
+        {
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = _place.MultiplyPoint3x4(corners[i]);
+            }
+
+            GameObject go = Child("House");
+            go.AddComponent<Surface>().Kind = kind;
+            var block = go.AddComponent<MeshCollider>();
+            block.convex = true;
+            block.sharedMesh = Keep(new Mesh { name = "Solid House", vertices = corners, triangles = triangles, hideFlags = HideFlags.DontSave });
         }
 
         private void SolidRoof(float half, float deep, float foot, float top)

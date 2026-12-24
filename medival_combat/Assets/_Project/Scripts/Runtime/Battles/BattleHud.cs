@@ -1,0 +1,140 @@
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+using MedievalCombat.Modes;
+using UnityEngine;
+
+namespace MedievalCombat.Battles
+{
+    /// <summary>
+    /// How the battle stands: how many are left on each side (yours with a blue wedge, theirs with an
+    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result.
+    /// </summary>
+    public sealed class BattleHud : MonoBehaviour
+    {
+        private BattleMatch _match;
+        private Texture2D _wedge, _diamond;
+        private GUIStyle _big, _count, _small;
+
+        private void Awake()
+        {
+            _match = GetComponent<BattleMatch>();
+            _wedge = Shape((x, y) => y > 0.12f && Mathf.Abs(x - 0.5f) < (y - 0.12f) * 0.55f);
+            _diamond = Shape((x, y) => Mathf.Abs(x - 0.5f) + Mathf.Abs(y - 0.5f) < 0.48f);
+        }
+
+        private void OnDestroy()
+        {
+            Destroy(_wedge);
+            Destroy(_diamond);
+        }
+
+        /// <summary>White inside with a dark rim, to be tinted. (0, 0) is the lower left corner.</summary>
+        private static Texture2D Shape(System.Func<float, float, bool> inside)
+        {
+            const int size = 32;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                    bool rim = !inside(0.5f + (u - 0.5f) * 1.35f, 0.5f + (v - 0.5f) * 1.35f);
+                    texture.SetPixel(x, y, !inside(u, v) ? Color.clear : rim ? new Color(0f, 0f, 0f, 0.75f) : Color.white);
+                }
+            }
+
+            texture.Apply();
+            return texture;
+        }
+
+        // ------------------------------------------------------------------ drawing
+
+        private void OnGUI()
+        {
+            if (GamePause.IsPaused)
+            {
+                return;
+            }
+
+            MenuStyle.Fit();
+            _big ??= new GUIStyle(GUI.skin.label) { fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _count ??= new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _small ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            if (_match.ShowingResult)
+            {
+                DrawResult();
+                return;
+            }
+
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
+            if (_match.Current == BattleMatch.State.DrawingUp)
+            {
+                Say("整隊中…", MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
+                return;
+            }
+
+            DrawCounts();
+            if (_match.Current == BattleMatch.State.Countdown)
+            {
+                Say(Mathf.CeilToInt(_match.CountdownRemaining).ToString(), MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
+                Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
+            }
+            else if (_match.Current == BattleMatch.State.Fighting && _match.SinceState < 1f)
+            {
+                Say("開打！", new Color(1f, 0.85f, 0.4f, 1f - _match.SinceState), _big, MenuStyle.Height * 0.28f, 80f);
+            }
+
+            MeleeCombatant watched = _match.Spectator.enabled ? _match.Spectator.Watched : null;
+            if (watched != null)
+            {
+                Say($"你倒下了，正在看 {watched.name}", Color.white, _small, MenuStyle.Height - 110f, 30f);
+                Say(MenuInput.UsingPad ? "LB、RB 換人" : "A、D 換人，滑鼠轉視角", new Color(1f, 1f, 1f, 0.75f), _small, MenuStyle.Height - 78f, 30f);
+            }
+        }
+
+        private static void Say(string text, Color color, GUIStyle style, float top, float height)
+        {
+            style.normal.textColor = new Color(0f, 0f, 0f, color.a * 0.7f);
+            GUI.Label(new Rect(2f, top + 2f, MenuStyle.Width, height), text, style);
+            style.normal.textColor = color;
+            GUI.Label(new Rect(0f, top, MenuStyle.Width, height), text, style);
+        }
+
+        private void DrawCounts()
+        {
+            float middle = MenuStyle.Width * 0.5f;
+            MenuStyle.Fill(new Rect(middle - 190f, 20f, 380f, 48f), new Color(0f, 0f, 0f, 0.5f));
+            Side(_wedge, "我方", _match.Standing(true), AllegianceLight.Friend, middle - 180f);
+            Side(_diamond, "敵方", _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
+        }
+
+        private void Side(Texture2D mark, string label, int count, Color color, float left)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(left, 33f, 22f, 22f), mark);
+            GUI.color = previous;
+            _small.normal.textColor = Color.white;
+            GUI.Label(new Rect(left + 26f, 20f, 60f, 48f), label, _small);
+            _count.normal.textColor = color;
+            GUI.Label(new Rect(left + 86f, 20f, 84f, 48f), count.ToString(), _count);
+        }
+
+        private void DrawResult()
+        {
+            const float left = 90f, width = 700f;
+            MenuStyle.ShadeLeft(1150f);
+            float y = MenuStyle.Height * 0.36f;
+            MenuStyle.Word(new Rect(left + 22f, y - 146f, width, 80f), _match.Won ? "勝利" : "敗北", MenuStyle.Name, _match.Won ? MenuStyle.Gold : MenuStyle.Blood);
+            string say = _match.Won
+                ? _match.Player.IsDead ? $"你倒下了，但我方贏了，還有 {_match.Standing(true)} 人站著" : $"敵方全倒，我方還有 {_match.Standing(true)} 人站著"
+                : $"我方全倒，敵方還有 {_match.Standing(false)} 人站著";
+            MenuStyle.Word(new Rect(left + 24f, y - 62f, width, 34f), say, MenuStyle.Row, 0.8f);
+            _match.Result?.Draw(left, y, width);
+        }
+    }
+}
