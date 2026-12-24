@@ -20,6 +20,14 @@ namespace MedievalCombat.Combat
 
         private void Awake() => Current = maxHealth;
 
+        /// <summary>Another body with more or less in it. He stays as hurt as he was.</summary>
+        public void SetMax(float max)
+        {
+            float share = maxHealth > 0f ? Current / maxHealth : 1f;
+            maxHealth = Mathf.Max(1f, max);
+            Current = maxHealth * share;
+        }
+
         public void ApplyHit(in HitInfo hit)
         {
             if (IsDead)

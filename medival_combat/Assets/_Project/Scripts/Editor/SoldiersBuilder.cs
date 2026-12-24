@@ -53,7 +53,37 @@ namespace MedievalCombat.EditorTools
             head = head, openFace = openFace, torso = torso, upperArm = upperArm, forearm = forearm, thigh = thigh, shin = shin,
         };
 
-        /// <summary>Writes <see cref="Wears"/> into the prefabs that are already built, and touches nothing else.</summary>
+        /// <summary>
+        /// How strong each one is: who looks it, is. The Romans' officers last by plate and breath; the
+        /// berserker is quick and hits hard, with next to nothing on him. Anyone not listed is a common
+        /// soldier.
+        /// </summary>
+        private static readonly Dictionary<string, BodyStats> Strengths = new Dictionary<string, BodyStats>
+        {
+            ["RomanStatesman"] = Body(SoldierTier.Civilian, 80f, 80f, 0.93f, 0.85f),
+            ["NordicWarrior"] = Body(SoldierTier.Civilian, 90f, 90f, 1f, 0.9f),
+            ["Bandit"] = Body(SoldierTier.Civilian, 95f, 100f, 1.04f, 0.95f),
+            ["RomanInfantry"] = Body(SoldierTier.Veteran, 110f, 110f, 1f, 1.05f),
+            ["VikingInfantry"] = Body(SoldierTier.Veteran, 115f, 105f, 1f, 1.1f),
+            ["RomanCenturion"] = Body(SoldierTier.Elite, 125f, 120f, 1.03f, 1.12f),
+            ["MaskedRoman"] = Body(SoldierTier.Elite, 120f, 120f, 1.05f, 1.12f),
+            ["ByzantineCataphract"] = Body(SoldierTier.Elite, 120f, 115f, 1f, 1.1f),
+            ["VarangianCaptain"] = Body(SoldierTier.Elite, 125f, 115f, 1.02f, 1.15f),
+            ["ShadowWarden"] = Body(SoldierTier.Elite, 105f, 125f, 1.1f, 1.05f),
+            ["VikingChampion"] = Body(SoldierTier.Hero, 135f, 125f, 1.1f, 1.2f),
+            ["DragonOathguard"] = Body(SoldierTier.Hero, 130f, 115f, 1f, 1.15f),
+            ["IronbloodWarlord"] = Body(SoldierTier.Hero, 145f, 120f, 1.03f, 1.25f),
+        };
+
+        private static BodyStats Body(SoldierTier tier, float health, float stamina, float speed, float strength) => new BodyStats
+        {
+            tier = tier, health = health, stamina = stamina, speed = speed, strength = strength,
+        };
+
+        /// <summary>
+        /// Writes <see cref="Wears"/> and <see cref="Strengths"/> into the prefabs that are already built,
+        /// and touches nothing else.
+        /// </summary>
         [MenuItem("Medieval Combat/Dress Soldiers In Their Armour")]
         public static void WriteArmour()
         {
@@ -81,6 +111,12 @@ namespace MedievalCombat.EditorTools
             }
 
             armour.Worn = Wears.TryGetValue(name, out ArmourSet set) ? set : default;
+            if (!root.TryGetComponent(out SoldierStats stats))
+            {
+                stats = root.AddComponent<SoldierStats>();
+            }
+
+            stats.Body = Strengths.TryGetValue(name, out BodyStats body) ? body : BodyStats.Common;
         }
 
         /// <summary>Folder and menu name. New ones last: the menu saves its pick by the place in the list.</summary>

@@ -235,6 +235,8 @@ namespace MedievalCombat.Combat
         public Func<Health, bool> IgnoreTarget { get; set; }
         /// <summary>What he wears, for whoever fights him; his body puts it on him.</summary>
         public ArmourSet Armour { get; set; }
+        /// <summary>Times the damage of his blows by hand; his body sets it.</summary>
+        public float Strength { get; set; } = 1f;
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -1330,8 +1332,8 @@ namespace MedievalCombat.Combat
                 Vector3 point = other.ClosestPoint(face);
                 owner.TryGetComponent(out MeleeCombatant defender);
                 bool guarded = defender != null && defender.CurrentPhase == Phase.Block && defender.IsInBlockCone(viewAnchor.position);
-                var hit = new HitInfo(zone.Zone, guarded ? 0f : damage, false, point, push, 4f, gameObject, weapon,
-                    CurrentAttack);
+                var hit = new HitInfo(zone.Zone, guarded ? 0f : damage * Strength, false, point, push, 4f, gameObject, weapon,
+                    CurrentAttack, strength: Strength);
                 if (guarded)
                 {
                     defender.EndBlock();
@@ -1918,12 +1920,13 @@ namespace MedievalCombat.Combat
             speedFactor *= RideDamageFactor(ride);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
+            float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
             HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
             float damage = verdict.Lethal
                 ? float.PositiveInfinity
-                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor;
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor * strength;
             var hit = new HitInfo(zone, damage, verdict.Lethal, candidate.Point, travelWorld,
-                contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour);
+                contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour, strength);
 
             _hitThisSwing.Add(owner);
             if (PartnerOf(owner) is { } partner)

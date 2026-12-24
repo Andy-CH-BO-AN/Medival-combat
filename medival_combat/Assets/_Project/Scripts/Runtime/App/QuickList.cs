@@ -24,7 +24,7 @@ namespace MedievalCombat.App
         private MenuList _list;
         private MenuList _grid;
         private string _gridName;
-        private Func<int, string> _gridNote;
+        private Func<int, SoldierCard?> _gridCard;
 
         public bool IsOpen { get; private set; }
         /// <summary>The list on show: the rows, or the choices of one of them.</summary>
@@ -68,12 +68,12 @@ namespace MedievalCombat.App
             public readonly Action<int> Take;
             /// <summary>Why there is nothing to choose just now, or null.</summary>
             public readonly string Fixed;
-            /// <summary>A few words on each, shown while it is picked out, or null.</summary>
-            public readonly Func<int, string> Note;
+            /// <summary>What there is to know of each, shown while it is picked out, or null.</summary>
+            public readonly Func<int, SoldierCard?> Card;
 
-            public Choice(int count, int now, Func<int, string> name, Action<int> take, string isFixed = null, Func<int, string> note = null)
+            public Choice(int count, int now, Func<int, string> name, Action<int> take, string isFixed = null, Func<int, SoldierCard?> card = null)
             {
-                Note = note;
+                Card = card;
                 Count = count;
                 Now = now;
                 Name = name;
@@ -110,7 +110,7 @@ namespace MedievalCombat.App
             }
 
             _gridName = label;
-            _gridNote = c.Note;
+            _gridCard = c.Card;
             _grid = new MenuList(3);
             for (int i = 0; i < c.Count; i++)
             {
@@ -143,10 +143,9 @@ namespace MedievalCombat.App
             FighterPick pick = _picks.Mine;
             pick.Look = i;
             _picks.SetMine(pick);
-        }, note: Wears);
+        }, card: Card);
 
-        /// <summary>What protects a soldier.</summary>
-        private string Wears(int look) => look < _picks.Soldiers.Count ? _picks.Soldiers.Armour(look).Describe() : "每場來的人都不一樣";
+        private SoldierCard? Card(int look) => look < _picks.Soldiers.Count ? new SoldierCard(_picks.Soldiers, look) : (SoldierCard?)null;
 
         /// <summary>The last one is a random one.</summary>
         private Choice TheirLook()
@@ -157,7 +156,7 @@ namespace MedievalCombat.App
                 FighterPick pick = _picks.Theirs;
                 pick.Look = i < count ? i : FighterPick.Random;
                 _picks.SetTheirs(pick);
-            }, note: Wears);
+            }, card: Card);
         }
 
         private Choice TheirWeapon()
@@ -305,9 +304,9 @@ namespace MedievalCombat.App
                 float top = MenuStyle.Height * 0.3f;
                 MenuStyle.Word(new Rect(Left + 22f, top - 104f, ListWidth, 80f), _gridName, MenuStyle.Name);
                 _grid.Draw(Left, top, GridWidth);
-                if (_gridNote != null && _grid != null) // a click may just have shut it
+                if (_grid != null) // a click may just have shut it
                 {
-                    MenuStyle.Word(new Rect(Left + 22f, top + _grid.Height + 18f, GridWidth, 40f), _gridNote(_grid.Selected), MenuStyle.Row, 0.85f);
+                    _gridCard?.Invoke(_grid.Selected)?.Draw(new Rect(Left + 22f, top + _grid.Height + 24f, 800f, SoldierCard.Height), MenuStyle.Row);
                 }
 
                 return;

@@ -16,6 +16,8 @@ namespace MedievalCombat.Combat
     {
         public const string MoveX = "MoveX";
         public const string MoveZ = "MoveZ";
+        /// <summary>How fast the steps are played.</summary>
+        public const string Stride = "Stride";
         public const string AttackTime = "AttackTime";
         public const string KickTime = "KickTime";
         public const string Mirror = "Mirror";
@@ -35,12 +37,19 @@ namespace MedievalCombat.Combat
 
         public static readonly int MoveXId = Animator.StringToHash(MoveX);
         public static readonly int MoveZId = Animator.StringToHash(MoveZ);
+        public static readonly int StrideId = Animator.StringToHash(Stride);
         public static readonly int AttackTimeId = Animator.StringToHash(AttackTime);
         public static readonly int KickTimeId = Animator.StringToHash(KickTime);
         public static readonly int MirrorId = Animator.StringToHash(Mirror);
         public static readonly int EmptyStateId = Animator.StringToHash(EmptyState);
         public static readonly int BlockStateId = Animator.StringToHash(BlockState);
         public static readonly int KickStateId = Animator.StringToHash(KickState);
+
+        /// <summary>How fast the feet of the running clip travel (m/s, measured where they touch the ground).</summary>
+        private const float RunningFeet = 5.05f;
+
+        /// <summary>Whoever runs faster than the clip takes quicker steps, or his feet would slide.</summary>
+        public static float StrideFor(float forwardSpeed) => Mathf.Max(1f, forwardSpeed / RunningFeet);
 
         /// <summary>
         /// One attack clip: the state that plays it and where (normalised) its windup ends and its
