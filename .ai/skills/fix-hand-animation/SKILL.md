@@ -73,6 +73,8 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | All joints a little off | the Humanoid avatar was built from hanging arms | give the avatar a real T-pose |
 | Thumb looks cut off | its first bone starts at the edge of the palm | root it inside the palm, near the wrist |
 | Thumb stands off the handle in a hook, as if broken | only its tip is aimed, so the last joint folds back | lay every joint on the handle in turn (`WrapThumb`); look from the player's eye and from the far side |
+| Hand breaks into shards when it closes, fine when open | the model's fingers have no edges at their joints | give it other hands: `replace_hands.py` in `import-glb-assets` |
+| Thumb hooks off the handle on one character only | a bone past the fingertip still points where an older finger ended | move the `_04` bones along with the finger |
 | Reversed grip | the hand picked the wrong way round the handle | fix the sign of the edge, not the elbow |
 | The player's own shoulder shrugged, opponents' fine | first person puts the shoulder at its bind place under the eyes, higher than the posed chest has it (most mounted) | limit rise and spread from the posed shoulder (`SlideShoulder`); narrowing a folded arm's shoulder flares its elbow |
 | Elbow thrown up beside the head | the wrist comes within a few cm of its own shoulder joint | turn the torso so that the shoulder goes back |
