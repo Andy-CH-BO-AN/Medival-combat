@@ -238,6 +238,8 @@ namespace MedievalCombat.Feedback
             source.clip = clip;
             source.volume = volume;
             source.spatialBlend = SignalSpatial;
+            source.dopplerLevel = 0f; // he may be walking as it rings
+            source.maxDistance = audibleDistance;
             source.minDistance = 1.5f;
             source.Play();
             Destroy(go, clip.length + 0.1f);

@@ -125,9 +125,7 @@ namespace MedievalCombat.Tests
             signals.Standing(true, 2, 10, Vector3.zero);
             signals.Standing(false, 1, 10, Vector3.zero);
             Assert.That(_played.Count, Is.EqualTo(3), "each side at its last");
-            Time.timeScale = 20f;
             yield return new WaitForSeconds(CueTuning.HornAgain + 0.1f);
-            Time.timeScale = 1f;
             signals.Tick();
             signals.Tick();
             Assert.That(_played.Count, Is.EqualTo(5), "and once more for each");

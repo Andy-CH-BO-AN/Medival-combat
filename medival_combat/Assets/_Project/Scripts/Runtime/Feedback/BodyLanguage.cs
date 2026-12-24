@@ -212,7 +212,7 @@ namespace MedievalCombat.Feedback
                 if (_body != null)
                 {
                     float stoop = Mathf.Max(tired * CueTuning.StoopTired, hurt * CueTuning.StoopHurt) + _heave * 100f;
-                    _body.Stoop = Mathf.MoveTowards(_body.Stoop, Mathf.Max(0f, stoop) * _shown * _free, 40f * dt);
+                    _body.Stoop = Mathf.MoveTowards(_body.Stoop, Mathf.Max(0f, stoop) * _shown * _free, (striking ? 140f : 40f) * dt); // upright before the blow comes round
                 }
 
                 return near || _shown > 0f;

@@ -219,7 +219,7 @@ namespace MedievalCombat.UI
             Hint.Mount => _fighter.Ride == null && _fighter.TryGetComponent(out Rider rider) && rider.FindMount() != null,
             Hint.Couch => _fighter.CanCouch,
             Hint.Sides => _fighter.Side != Combat.Sides.None && !BattleSettings.Hardcore,
-            Hint.Tired => _fighter.Ride == null && !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
+            Hint.Tired => !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
             Hint.Hurt => _fighter.Health != null && _fighter.Health.Current < _fighter.Health.Max * 0.67f,
             Hint.Lean => CueSettings.Style == CueStyle.Body && IsSeen(Hint.Swing) && _fighter.Ride == null && _fighter.Weapon != null && _fighter.Weapon.AllowsSwings,
             Hint.Counts => CueSettings.Style == CueStyle.Body && SoundSettings.Enabled && BattleMatch.Active != null && BattleMatch.Active.Current == BattleMatch.State.Fighting,
@@ -292,7 +292,7 @@ namespace MedievalCombat.UI
             }
         }
 
-        private static string Words(Hint hint, bool pad) => hint switch
+        private string Words(Hint hint, bool pad) => hint switch
         {
             Hint.Walk => pad ? "左搖桿走路，右搖桿轉頭" : "WASD 走路，滑鼠轉頭",
             Hint.Swing => pad ? "右搖桿往一邊甩，按 X 就往那邊砍" : "滑鼠往一邊甩，按左鍵就往那邊砍",
@@ -307,7 +307,7 @@ namespace MedievalCombat.UI
             Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
-            Hint.Tired when CueSettings.Style == CueStyle.Signs => "準心下的線斷開：快擋不住了",
+            Hint.Tired when CueSettings.Style == CueStyle.Signs || _fighter.Ride != null => "準心下的線斷開：快擋不住了",
             Hint.Tired => "刀往下垂、手在抖：快擋不住了",
             Hint.Lean => "刀往哪邊歪，下一刀就砍哪邊",
             Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",

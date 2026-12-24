@@ -518,11 +518,12 @@ namespace MedievalCombat.UI
 
             float bearing = CombatSigns.Bearing(_combatant.ViewAnchor.forward, _hurtFrom) * Mathf.Deg2Rad;
             float side = Mathf.Sin(bearing), ahead = Mathf.Cos(bearing);
+            bool nowhere = new Vector2(_hurtFrom.x, _hurtFrom.z).sqrMagnitude < 0.01f; // a fall: from all round
             float w = MenuStyle.Width * CueTuning.HurtEdge, h = MenuStyle.Height * CueTuning.HurtEdge;
-            CombatSigns.Edge(new Rect(0f, 0f, w, MenuStyle.Height), false, false, alpha * Mathf.Max(0f, -side));
-            CombatSigns.Edge(new Rect(MenuStyle.Width - w, 0f, w, MenuStyle.Height), false, true, alpha * Mathf.Max(0f, side));
-            CombatSigns.Edge(new Rect(0f, 0f, MenuStyle.Width, h), true, false, alpha * Mathf.Max(0f, ahead));
-            CombatSigns.Edge(new Rect(0f, MenuStyle.Height - h, MenuStyle.Width, h), true, true, alpha * Mathf.Max(0f, -ahead));
+            CombatSigns.Edge(new Rect(0f, 0f, w, MenuStyle.Height), false, false, alpha * (nowhere ? 0.6f : Mathf.Max(0f, -side)));
+            CombatSigns.Edge(new Rect(MenuStyle.Width - w, 0f, w, MenuStyle.Height), false, true, alpha * (nowhere ? 0.6f : Mathf.Max(0f, side)));
+            CombatSigns.Edge(new Rect(0f, 0f, MenuStyle.Width, h), true, false, alpha * (nowhere ? 0.6f : Mathf.Max(0f, ahead)));
+            CombatSigns.Edge(new Rect(0f, MenuStyle.Height - h, MenuStyle.Width, h), true, true, alpha * (nowhere ? 0.6f : Mathf.Max(0f, -ahead)));
         }
 
         /// <summary>In a battle of two sides the crosshair turns red on a living enemy.</summary>
