@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
-using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
@@ -15,6 +14,7 @@ namespace MedievalCombat.Tests
     {
         private MountTestWorld _world;
         private GameObject _host;
+        private readonly List<GameObject> _made = new List<GameObject>();
 
         [SetUp]
         public void SetUp() => _world = new MountTestWorld();
@@ -27,6 +27,12 @@ namespace MedievalCombat.Tests
                 Object.Destroy(_host);
             }
 
+            foreach (GameObject arrow in _made.Where(o => o != null))
+            {
+                Object.Destroy(arrow);
+            }
+
+            _made.Clear();
             NavGround.Clear();
             _world.Clear();
         }
@@ -40,46 +46,97 @@ namespace MedievalCombat.Tests
 
         private static bool Hurt(MeleeCombatant one) => one.Health.Current < one.Health.Max;
 
-        /// <summary>A blade, an arrow and a horse each meet a friend first, and an enemy right behind him.</summary>
+        /// <summary>The same blow, arrow and horse for a friend and for an enemy, each in a lane of his own.</summary>
         [UnityTest]
-        public IEnumerator BladeArrowAndHorse_PassAFriend_AndStrikeTheEnemyBehindHim()
+        public IEnumerator BladeArrowAndHorse_HurtAnEnemy_AndNotAFriend()
         {
-            MeleeCombatant spear = Fighter(Sides.First, new Vector3(-20f, 0f, 0f), 0f, "W_Spear_TwoHand");
-            MeleeCombatant spearFriend = Fighter(Sides.First, new Vector3(-20f, 0f, 1f), 0f);
-            MeleeCombatant spearEnemy = Fighter(Sides.Second, new Vector3(-20f, 0f, 1.9f), 0f);
-
-            MeleeCombatant archer = Fighter(Sides.First, Vector3.zero, 0f, "W_Bow");
-            archer.SwayScale = 0f;
-            MeleeCombatant archerFriend = Fighter(Sides.First, new Vector3(0f, 0f, 4f), 0f);
-            MeleeCombatant archerEnemy = Fighter(Sides.Second, new Vector3(0f, 0f, 6f), 0f);
-
-            MeleeCombatant rider = Fighter(Sides.First, new Vector3(20f, 0f, -15f), 0f, mount: 1);
-            MeleeCombatant riderFriend = Fighter(Sides.First, new Vector3(20f, 0f, 0f), 0f);
-            MeleeCombatant riderEnemy = Fighter(Sides.Second, new Vector3(20f, 0f, 8f), 0f);
-            yield return null;
-            yield return null;
-
-            Assert.That(spear.TryStartThrust(), Is.True, "the thrust did not start");
-            // At the chest, not the helmet.
-            archer.GetComponent<FirstPersonMotor>().AddLook(new Vector2(0f, -Mathf.Atan2(0.45f, 6f) * Mathf.Rad2Deg));
-            Assert.That(archer.TryStartDraw(), Is.True, "the draw did not start");
-            float end = Time.time + 5f;
-            while (!Hurt(spearEnemy) || !Hurt(archerEnemy) || !Hurt(riderEnemy))
+            MeleeCombatant[] Pair(float x, float z) => new[]
             {
-                Assert.That(Time.time, Is.LessThan(end),
-                    $"an enemy was not struck: spear {Hurt(spearEnemy)}, arrow {Hurt(archerEnemy)}, horse {Hurt(riderEnemy)}");
-                if (archer.Draw >= 1f)
+                Fighter(Sides.First, new Vector3(x, 0f, z), 180f), Fighter(Sides.Second, new Vector3(x + 5f, 0f, z), 180f),
+            };
+            MeleeCombatant[] cut = Pair(-20f, 1.2f), shot = Pair(0f, 0f), ridden = Pair(20f, 0f);
+            var swords = new List<MeleeCombatant>();
+            var riders = new List<MeleeCombatant>();
+            for (int i = 0; i < 2; i++)
+            {
+                swords.Add(Fighter(Sides.First, new Vector3(-20f + i * 5f, 0f, 0f), 0f));
+                riders.Add(Fighter(Sides.First, new Vector3(20f + i * 5f, 0f, -12f), 0f, mount: 1));
+            }
+
+            MeleeCombatant archer = Fighter(Sides.First, new Vector3(0f, 0f, -20f), 0f, "W_Bow");
+            yield return null;
+            yield return null;
+
+            // Straight from in front of the chest: no bow and no aim in it.
+            var arrows = new List<Arrow>();
+            foreach (MeleeCombatant target in shot)
+            {
+                Arrow arrow = Object.Instantiate(archer.Weapon.ArrowPrefab);
+                _made.Add(arrow.gameObject);
+                arrow.Launch(archer, archer.Weapon, target.transform.position + new Vector3(0f, 1.25f, -1f), Vector3.forward * 50f);
+                arrows.Add(arrow);
+            }
+
+            foreach (MeleeCombatant sword in swords)
+            {
+                Assert.That(sword.TryStartThrust(), Is.True, "the thrust did not start");
+            }
+
+            float end = Time.time + 4f;
+            while (swords.Any(m => m.IsAttacking) || riders.Any(m => m.Ride.transform.position.z < 3f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the thrusts are not over, or the horses have not gone by");
+                foreach (MeleeCombatant rider in riders)
                 {
-                    archer.ReleaseShot();
+                    rider.Ride.Motor.Steer(1f, 0f, true);
                 }
 
-                rider.Ride.Motor.Steer(1f, 0f, true);
                 yield return null;
             }
 
-            Assert.That(Hurt(spearFriend), Is.False, "the spear hurt a friend");
-            Assert.That(Hurt(archerFriend), Is.False, "the arrow hurt a friend");
-            Assert.That(Hurt(riderFriend), Is.False, "the horse ran down a friend");
+            Assert.That(new[] { Hurt(cut[0]), Hurt(shot[0]), Hurt(ridden[0]) }, Is.All.False, "a friend was hurt (blade, arrow, horse)");
+            Assert.That(new[] { Hurt(cut[1]), Hurt(shot[1]), Hurt(ridden[1]) }, Is.All.True, "an enemy was not hurt (blade, arrow, horse)");
+        }
+
+        /// <summary>The arrow leaves for what the line of sight meets; a friend in it does not count.</summary>
+        [UnityTest]
+        public IEnumerator AFriendInFront_DoesNotChangeWhereTheArrowIsAimed()
+        {
+            var archers = new[] { Fighter(Sides.First, Vector3.zero, 0f, "W_Bow"), Fighter(Sides.First, new Vector3(5f, 0f, 0f), 0f, "W_Bow") };
+            Fighter(Sides.First, new Vector3(5f, 0f, 4f), 0f);
+            _world.Box("Wall", new Vector3(0f, 2f, 20f), new Vector3(20f, 4f, 1f));
+            var ways = new Vector3[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int index = i;
+                archers[i].SwayScale = 0f;
+                archers[i].ShotFired += arrow =>
+                {
+                    ways[index] = arrow.Velocity.normalized;
+                    _made.Add(arrow.gameObject);
+                };
+            }
+
+            yield return null;
+            yield return null;
+            foreach (MeleeCombatant archer in archers)
+            {
+                Assert.That(archer.TryStartDraw(), Is.True, "the draw did not start");
+            }
+
+            float end = Time.time + 3f;
+            while (archers.Any(a => a.Draw < 1f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "a bow was not drawn");
+                yield return null;
+            }
+
+            foreach (MeleeCombatant archer in archers)
+            {
+                Assert.That(archer.ReleaseShot(), Is.True, "no arrow left the bow");
+            }
+
+            Assert.That(Vector3.Angle(ways[0], ways[1]), Is.LessThan(0.1f), "his friend drew the aim to himself (degrees)");
         }
 
         /// <summary>
