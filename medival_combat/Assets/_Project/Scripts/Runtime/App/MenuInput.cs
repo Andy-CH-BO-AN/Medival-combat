@@ -108,6 +108,11 @@ namespace MedievalCombat.App
             (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame && !SystemKeyHeld(Keyboard.current))
             || (Gamepad.current != null && Gamepad.current.selectButton.wasPressedThisFrame);
 
+        /// <summary>The same keys, held down.</summary>
+        public static bool ListHeld =>
+            (Keyboard.current != null && Keyboard.current.tabKey.isPressed && !SystemKeyHeld(Keyboard.current))
+            || (Gamepad.current != null && Gamepad.current.selectButton.isPressed);
+
         private static bool SystemKeyHeld(Keyboard keyboard) =>
             keyboard.leftCommandKey.isPressed || keyboard.rightCommandKey.isPressed
             || keyboard.leftAltKey.isPressed || keyboard.rightAltKey.isPressed;

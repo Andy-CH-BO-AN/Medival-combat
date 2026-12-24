@@ -270,7 +270,7 @@ namespace MedievalCombat.UI
                 Did(Hint.Couch);
             }
 
-            if (BattleHud.AsksForCounts && BattleMatch.Active != null && !IsSeen(Hint.Counts))
+            if (BattleHud.AsksForCounts && Fits(Hint.Counts) && !IsSeen(Hint.Counts))
             {
                 Did(Hint.Counts);
             }

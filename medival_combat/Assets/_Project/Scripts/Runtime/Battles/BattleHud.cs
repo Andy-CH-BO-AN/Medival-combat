@@ -3,7 +3,6 @@ using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace MedievalCombat.Battles
 {
@@ -121,8 +120,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>He holds the key that shows how many are left, where only the horns tell it otherwise.</summary>
-        public static bool AsksForCounts =>
-            (Keyboard.current != null && Keyboard.current.tabKey.isPressed) || (Gamepad.current != null && Gamepad.current.selectButton.isPressed);
+        public static bool AsksForCounts => MenuInput.ListHeld;
 
         private static void Say(string text, Color color, GUIStyle style, float top, float height)
         {

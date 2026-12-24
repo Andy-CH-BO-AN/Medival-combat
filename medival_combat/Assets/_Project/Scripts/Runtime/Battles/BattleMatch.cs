@@ -348,7 +348,7 @@ namespace MedievalCombat.Battles
             {
                 _signals.CountDown(CountdownRemaining, (Middle(true) + Middle(false)) * 0.5f);
             }
-            else
+            else if (Current == State.Fighting)
             {
                 _signals.Tick();
             }

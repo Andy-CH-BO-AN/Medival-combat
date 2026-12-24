@@ -60,7 +60,7 @@ namespace MedievalCombat.Modes
         public State Current { get; private set; } = State.Countdown;
         public bool PlayerWon { get; private set; }
         public bool ShowingResult => Current == State.Over && Time.time >= _stateSince + resultDelay;
-        public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, _stateSince + countdownSeconds - Time.time) : 0f;
+        public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, countdownSeconds - (Time.time - _stateSince)) : 0f;
         public Health Player => player;
         public DuelistBrain Opponent => opponent;
         /// <summary>What there is to do once it is decided; null before.</summary>

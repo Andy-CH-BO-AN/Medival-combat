@@ -43,7 +43,7 @@ namespace MedievalCombat.App
         /// <summary>How far in from its side of the picture the red of a blow reaches (share of the width), and how strong.</summary>
         public const float HurtEdge = 0.42f, HurtAlpha = 0.6f;
         /// <summary>How long a dying man's lids take to fall (s), and how nearly they shut (1: all the way).</summary>
-        public const float LidSeconds = 1.8f, LidsShut = 0.9f;
+        public const float LidSeconds = 1.8f, LidsShut = 0.62f;
 
         // ------------------------------------------------------------------ gong and horns
 

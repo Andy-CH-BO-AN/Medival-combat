@@ -1,5 +1,4 @@
 using MedievalCombat.App;
-using MedievalCombat.Combat;
 using UnityEngine;
 
 namespace MedievalCombat.Feedback
@@ -14,9 +13,8 @@ namespace MedievalCombat.Feedback
         private readonly int[] _blown = new int[2];
         private CombatAudio _audio;
         private int _counted = int.MaxValue;
-        private float _again = float.PositiveInfinity;
-        private bool _againMine;
-        private Vector3 _againAt;
+        private readonly float[] _again = { float.PositiveInfinity, float.PositiveInfinity }; // the second call, of each side
+        private readonly Vector3[] _againAt = new Vector3[2];
 
         /// <summary>The countdown is also written: by choice, or because nothing can be heard.</summary>
         public static bool WritesCountdown => CueSettings.Style != CueStyle.Body || !SoundSettings.Enabled;
@@ -57,17 +55,20 @@ namespace MedievalCombat.Feedback
             Horn(mine, at);
             if (now == 2)
             {
-                (_again, _againMine, _againAt) = (Time.time + CueTuning.HornAgain, mine, at);
+                (_again[side], _againAt[side]) = (Time.time + CueTuning.HornAgain, at);
             }
         }
 
         /// <summary>Call every frame of a battle: the second call of a horn.</summary>
         public void Tick()
         {
-            if (Time.time >= _again)
+            for (int side = 0; side < 2; side++)
             {
-                _again = float.PositiveInfinity;
-                Horn(_againMine, _againAt);
+                if (Time.time >= _again[side])
+                {
+                    _again[side] = float.PositiveInfinity;
+                    Horn(side == 0, _againAt[side]);
+                }
             }
         }
 
