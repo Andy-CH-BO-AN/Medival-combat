@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -43,7 +44,7 @@ namespace MedievalCombat.Tests
 
         private IEnumerator Load(string path)
         {
-            _world.Clear();
+            _world.Clear(); // back on the wall clock too: the scenes run in real time
             _loaded = path;
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
         }
@@ -175,19 +176,23 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator TheRiderSits_WithALegOnEitherSide_AtEveryGait()
         {
+            // Every mount at once, side by side.
+            var riders = new List<(Mount mount, SoldierBody body, string name)>();
             for (int i = 1; i <= _world.Mounts.Count; i++)
             {
-                string name = _world.Mounts.Name(i);
                 MeleeCombatant man = _world.Fighter(new Vector3(i * 12f, 0f, -150f), 0f, mount: i);
-                Mount mount = man.Ride;
-                var body = man.GetComponent<SoldierBody>();
-                yield return new WaitForSeconds(0.4f);
-                foreach (float drive in new[] { 0f, 0.4f, 1f })
+                riders.Add((man.Ride, man.GetComponent<SoldierBody>(), _world.Mounts.Name(i)));
+            }
+
+            yield return new WaitForSeconds(0.4f);
+            foreach (float drive in new[] { 0f, 0.4f, 1f })
+            {
+                for (float t = 0f; t < 1.5f; t += Time.deltaTime)
                 {
-                    for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+                    riders.ForEach(r => r.mount.Motor.Steer(drive, 0f, drive >= 1f));
+                    yield return null;
+                    foreach ((Mount mount, SoldierBody body, string name) in riders)
                     {
-                        mount.Motor.Steer(drive, 0f, drive >= 1f);
-                        yield return null;
                         Pose saddle = mount.Saddle;
                         Vector3 In(HumanBodyBones b) => Quaternion.Inverse(mount.transform.rotation) * (body.Bone(b).position - saddle.position);
                         string when = $"{name}, {mount.Motor.Speed:0.0} m/s";

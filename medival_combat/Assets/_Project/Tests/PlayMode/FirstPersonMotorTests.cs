@@ -24,13 +24,11 @@ namespace MedievalCombat.Tests
         private GameObject _player;
         private FirstPersonMotor _motor;
         private PlayerInputReader _reader;
-        private int _previousTargetFrameRate;
 
         public override void Setup()
         {
             base.Setup();
-            _previousTargetFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _mouse = InputSystem.AddDevice<Mouse>();
             _actions = InputActionAsset.FromJson(File.ReadAllText(ActionsPath));
@@ -58,7 +56,7 @@ namespace MedievalCombat.Tests
             Object.Destroy(_player);
             Object.Destroy(_floor);
             Object.Destroy(_actions);
-            Application.targetFrameRate = _previousTargetFrameRate;
+            TestClock.Restore();
             base.TearDown();
         }
 
