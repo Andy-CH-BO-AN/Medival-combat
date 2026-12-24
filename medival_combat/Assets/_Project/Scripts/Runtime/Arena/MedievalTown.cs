@@ -18,6 +18,23 @@ namespace MedievalCombat.Arena
     [ExecuteAlways]
     public sealed partial class MedievalTown : MedievalPlace
     {
+        [Serializable]
+        public struct Arms
+        {
+            public WeaponDefinition weapon;
+            public ShieldDefinition shield;
+        }
+
+        [Serializable]
+        public struct GuardKit
+        {
+            public GameObject[] soldiers;
+            public Arms[] arms;
+            public WeaponDefinition[] bows;
+            public GameObject horse;
+            public Arms[] cavalryArms;
+        }
+
         [SerializeField] private Material wheatMaterial;
         [SerializeField] private Material wheatTuftsMaterial;
         [SerializeField] private Material cropMaterial;
@@ -30,6 +47,9 @@ namespace MedievalCombat.Arena
         [SerializeField] private GameObject cowPrefab;
         [Tooltip("Realistic animated sheep prefab (3-LOD) placed in the pen and pastures.")]
         [SerializeField] private GameObject sheepPrefab;
+        [Tooltip("Duel scene keeps only the townsfolk; explore scene spawns the full town garrison.")]
+        [SerializeField] private bool forDuels;
+        [SerializeField] private GuardKit guardKit;
 
         private const float WaterwheelSpeedDeg = 14f;
 
@@ -38,6 +58,7 @@ namespace MedievalCombat.Arena
         private readonly List<Transform> _villagers = new List<Transform>();
         private readonly List<Transform> _livestock = new List<Transform>();
         private readonly List<(bool cow, Vector3 at, float yaw)> _pastureSpots = new List<(bool, Vector3, float)>();
+        private readonly List<Transform> _guards = new List<Transform>();
 
         public Transform Waterwheel => _waterwheel;
         public ReflectionProbe RiverReflectionProbe => _riverProbe;
@@ -45,13 +66,16 @@ namespace MedievalCombat.Arena
         public override bool Sheltered(Vector3 position) => false;
         public IReadOnlyList<Transform> Villagers => _villagers;
         public IReadOnlyList<Transform> Livestock => _livestock;
+        public IReadOnlyList<Transform> Guards => _guards;
+        public bool IsForDuels => forDuels;
         protected override float WalkRadius => L.WorldWalkRadius;
         protected override float TerrainHalfSize => L.TerrainHalfSize;
         protected override float TerrainHeight(float x, float z) => L.TerrainHeight(x, z);
         protected override float RoadGap(float x, float z) => L.RoadGap(x, z);
 
         public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke = null,
-            GameObject[] villagers = null, WeaponDefinition fists = null, GameObject cow = null, GameObject sheep = null)
+            GameObject[] villagers = null, WeaponDefinition fists = null, GameObject cow = null, GameObject sheep = null,
+            bool duel = false, GuardKit garrison = default)
         {
             Take(partMaterials, plants, smoke);
             wheatMaterial = plants.Wheat;
@@ -62,6 +86,8 @@ namespace MedievalCombat.Arena
             fistsWeapon = fists;
             cowPrefab = cow;
             sheepPrefab = sheep;
+            forDuels = duel;
+            guardKit = garrison;
             Rebuild();
         }
 
@@ -96,6 +122,10 @@ namespace MedievalCombat.Arena
         {
             BuildVillagers(_detail);
             BuildLivestock(_detail);
+            if (!forDuels)
+            {
+                BuildGuards();
+            }
         }
 
         protected override void Forget()
@@ -105,6 +135,7 @@ namespace MedievalCombat.Arena
             _villagers.Clear();
             _livestock.Clear();
             _pastureSpots.Clear();
+            _guards.Clear();
         }
 
         protected override void BuildReflectionProbes(int arenaLayer)

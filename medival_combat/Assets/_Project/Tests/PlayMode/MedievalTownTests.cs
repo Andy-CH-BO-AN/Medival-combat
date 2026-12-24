@@ -78,6 +78,7 @@ namespace MedievalCombat.Tests
 
             // Real SagaBurst character villagers (skinned meshes + animators + slashable hit zones & ragdoll!).
             Assert.That(town.Villagers.Count, Is.GreaterThanOrEqualTo(12));
+            Assert.That(town.Guards.Count, Is.EqualTo(0), "duel medieval town spawns no guards");
             foreach (Transform villager in town.Villagers)
             {
                 var smr = villager.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -335,6 +336,27 @@ namespace MedievalCombat.Tests
                 Health h = other.GetComponent<Health>();
                 Assert.That(h.Current, Is.EqualTo(h.Max), $"{other.name} must not take friendly fire from fellow villagers");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ExploreTown_HasThirtyGuards_WithCavalryAndWatchtowerArchers()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            Assert.That(town, Is.Not.Null);
+            Assert.That(town.Villagers.Count, Is.EqualTo(16), "explore medieval town keeps 16 bare-handed villagers");
+            Assert.That(town.Guards.Count, Is.EqualTo(30), "explore medieval town spawns 30 guards");
+
+            TownVillagerBrain[] guards = town.Guards.Select(g => g.GetComponent<TownVillagerBrain>()).ToArray();
+            Assert.That(guards.All(b => b != null && b.IsArmed && !b.IsProvoked), Is.True, "all 30 guards start armed and peaceful");
+            Assert.That(guards.Count(b => b.GetComponent<MeleeCombatant>().HasBow && b.HoldsPost), Is.EqualTo(7), "3 watchtower + 4 gatehouse archers");
+            Assert.That(guards.Count(b => b.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(4), "4 mounted cavalry patrols");
         }
 
         [UnityTearDown]

@@ -162,7 +162,11 @@ namespace MedievalCombat.Tests
             Assert.That(town.HasRing, Is.False);
 
             var folk = Object.FindAnyObjectByType<TownFolk>().All;
-            Assert.That(folk.Count, Is.GreaterThan(40));
+            TownVillagerBrain[] guards = folk.Select(v => v.GetComponent<TownVillagerBrain>()).Where(b => b != null && b.IsArmed).ToArray();
+            Assert.That(guards.Length, Is.EqualTo(50), "explore Viking town has 50 armed guards");
+            Assert.That(guards.Count(g => g.GetComponent<MeleeCombatant>().HasBow && g.HoldsPost), Is.EqualTo(6), "6 watchtower archers");
+            Assert.That(guards.Count(g => g.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(6), "6 mounted cavalry patrol");
+
             Villager[] walkers = folk.Where(v => v.Walks).ToArray();
             Assert.That(walkers.Length, Is.GreaterThan(5));
             Vector3[] before = walkers.Select(v => v.transform.position).ToArray();
@@ -171,12 +175,29 @@ namespace MedievalCombat.Tests
             Assert.That(walkers.Where((v, i) => (v.transform.position - before[i]).magnitude > 1f).Count(), Is.GreaterThan(walkers.Length / 2), "people walk");
             foreach (Villager one in folk)
             {
+                TownVillagerBrain brain = one.GetComponent<TownVillagerBrain>();
+                MeleeCombatant combatant = one.GetComponent<MeleeCombatant>();
                 Vector3 p = one.transform.position;
-                Assert.That(p.y, Is.InRange(town.GroundHeight(p) - 0.15f, Mathf.Max(town.GroundHeight(p), TownLayout.PierHeight) + 0.7f), $"{one.name} at {p} floats or sinks");
-                foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                if (brain != null && brain.HoldsPost)
                 {
-                    Vector3 at = one.transform.InverseTransformPoint(one.Animator.GetBoneTransform(hand).position);
-                    Assert.That(Mathf.Abs(at.x), Is.LessThan(0.5f), $"{one.name} holds an arm out");
+                    Assert.That(p.y, Is.GreaterThan(town.GroundHeight(p) + 4.5f), $"{one.name} stands on a watchtower");
+                }
+                else if (combatant != null && combatant.Ride != null)
+                {
+                    Assert.That(p.y, Is.InRange(town.GroundHeight(p) + 0.2f, town.GroundHeight(p) + 2.2f), $"{one.name} sits in the saddle");
+                }
+                else
+                {
+                    Assert.That(p.y, Is.InRange(town.GroundHeight(p) - 0.15f, Mathf.Max(town.GroundHeight(p), TownLayout.PierHeight) + 0.7f), $"{one.name} at {p} floats or sinks");
+                }
+
+                if (brain == null || !brain.IsArmed)
+                {
+                    foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                    {
+                        Vector3 at = one.transform.InverseTransformPoint(one.Animator.GetBoneTransform(hand).position);
+                        Assert.That(Mathf.Abs(at.x), Is.LessThan(0.5f), $"{one.name} holds an arm out");
+                    }
                 }
             }
 
@@ -229,7 +250,7 @@ namespace MedievalCombat.Tests
             Assert.That(guards, Is.Not.Empty, "the guards carry weapons");
             Assert.That(town.Length, Is.GreaterThan(guards.Length), "the people do not");
 
-            TownVillagerBrain guard = guards.OrderBy(b => b.transform.position.sqrMagnitude).First();
+            TownVillagerBrain guard = guards.Where(g => !g.HoldsPost && g.GetComponent<MeleeCombatant>().Ride == null).OrderBy(b => b.transform.position.sqrMagnitude).First();
             Vector3 before = guard.transform.position + guard.transform.forward * 4f;
             player.GetComponent<FirstPersonMotor>().Teleport(before + Vector3.up * 0.1f, guard.transform.eulerAngles.y + 180f);
             var mine = player.GetComponent<Health>();

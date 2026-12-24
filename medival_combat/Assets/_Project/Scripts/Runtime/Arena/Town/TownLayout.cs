@@ -141,6 +141,14 @@ namespace MedievalCombat.Arena
 
         public static readonly Vector2[] Gates = { new Vector2(-114f, -5f), new Vector2(-27f, 97.5f) };
 
+        /// <summary>Palisade watchtowers: (x, z, yaw facing inward); deck stands 5.9 m above local ground.</summary>
+        public static readonly (float x, float z, float yaw)[] Watchtowers =
+        {
+            (-106f, 30f, 105f),
+            (-70f, 77f, 150f),
+            (24f, 92f, 185f),
+        };
+
         /// <summary>Roads as lines of points; X is the half width.</summary>
         private static readonly (float half, Vector2[] way)[] Roads =
         {

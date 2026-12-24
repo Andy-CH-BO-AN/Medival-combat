@@ -258,7 +258,7 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- medieval town duel
 
-        public static void BuildDuelTownScene() => BuildTownDuelScene(DuelTownScenePath, () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform));
+        public static void BuildDuelTownScene() => BuildTownDuelScene(DuelTownScenePath, () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform, forDuels: true));
 
         /// <summary>A duel under the sky of the medieval town, wherever <paramref name="buildPlace"/> puts it.</summary>
         private static void BuildTownDuelScene(string path, System.Action buildPlace)
@@ -288,7 +288,7 @@ namespace MedievalCombat.EditorTools
         // ---------------------------------------------------------------- medieval town free-roam
 
         public static void BuildTownExploreScene() => BuildTownWalkScene(TownExploreScenePath, TownExplorePlayerSpawn, Vector3.zero,
-            () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform));
+            () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform, forDuels: false));
 
         /// <summary>A place to walk about in under the sky of the medieval town, armed as picked before coming.</summary>
         private static void BuildTownWalkScene(string path, Vector3 spawn, Vector3 lookAt, System.Action buildPlace)
@@ -318,9 +318,9 @@ namespace MedievalCombat.EditorTools
         [MenuItem("Medieval Combat/Build Fortress Scenes")]
         public static void BuildFortressScenes()
         {
-            void Place() => FortressBuilder.Build(new GameObject("Fortress").transform);
-            BuildTownDuelScene(FortressDuelScenePath, Place);
-            BuildTownWalkScene(FortressExploreScenePath, FortressExploreSpawn, FortressLayout.MainGate.Position, Place);
+            BuildTownDuelScene(FortressDuelScenePath, () => FortressBuilder.Build(new GameObject("Fortress").transform, forDuels: true));
+            BuildTownWalkScene(FortressExploreScenePath, FortressExploreSpawn, FortressLayout.MainGate.Position,
+                () => FortressBuilder.Build(new GameObject("Fortress").transform, forDuels: false));
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
             Debug.Log("[GameScenesBuilder] Built Duel_Fortress and Explore_Fortress");

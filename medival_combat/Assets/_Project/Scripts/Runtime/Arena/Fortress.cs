@@ -30,9 +30,15 @@ namespace MedievalCombat.Arena
             public Material fire;
             [Tooltip("Whose body stands in the stable and the paddock.")]
             public GameObject horse;
+            [Tooltip("Heavy mount ridden by fortress cavalry patrols.")]
+            public GameObject armouredHorse;
             public GameObject[] soldiers;
             [Tooltip("What the soldiers carry, by turns.")]
             public Arms[] arms;
+            [Tooltip("Bows carried by tower, wall, battlement and keep-roof archers.")]
+            public WeaponDefinition[] bows;
+            [Tooltip("Weapons carried by patrolling cavalry.")]
+            public Arms[] cavalryArms;
             [Tooltip("Smith, cook and grooms.")]
             public GameObject[] servants;
             public WeaponDefinition fists;
@@ -47,6 +53,8 @@ namespace MedievalCombat.Arena
         }
 
         [SerializeField] private Kit kit;
+        [Tooltip("Duel scene keeps a light garrison; explore scene mans the full 100-man garrison.")]
+        [SerializeField] private bool forDuels;
 
         private readonly List<Light> _torches = new List<Light>();
         private readonly List<Transform> _garrison = new List<Transform>();
@@ -59,6 +67,7 @@ namespace MedievalCombat.Arena
         /// <summary>The fires out of doors; the ones inside do not change with the weather.</summary>
         public override IReadOnlyList<Light> BrazierLights => _torches;
         public IReadOnlyList<Transform> Garrison => _garrison;
+        public bool IsForDuels => forDuels;
         protected override float WalkRadius => L.WalkRadius;
         protected override float TerrainHalfSize => L.TerrainHalfSize;
         protected override int GroundCells => 380;
@@ -66,10 +75,11 @@ namespace MedievalCombat.Arena
         protected override float TerrainHeight(float x, float z) => L.TerrainHeight(x, z);
         protected override float RoadGap(float x, float z) => L.WayGap(x, z);
 
-        public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke, Kit rest)
+        public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke, Kit rest, bool duel = false)
         {
             Take(partMaterials, plants, smoke);
             kit = rest;
+            forDuels = duel;
             Rebuild();
         }
 

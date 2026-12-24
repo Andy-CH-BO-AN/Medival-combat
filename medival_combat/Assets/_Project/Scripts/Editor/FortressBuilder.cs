@@ -14,6 +14,7 @@ namespace MedievalCombat.EditorTools
     {
         private const string FirePath = "Assets/_Project/Materials/M_FX_Additive.mat";
         private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
+        private const string ArmouredHorsePath = "Assets/_Project/Prefabs/Mounts/ArmouredHorse.prefab";
         private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
         private const string WeaponsFolder = "Assets/_Project/Data/Weapons";
         private const string WeaponPrefabsFolder = "Assets/_Project/Prefabs/Weapons";
@@ -27,16 +28,31 @@ namespace MedievalCombat.EditorTools
         {
             ("W_Partisan", null), ("W_ArmingSword", "S_Shield"), ("W_Partisan", null), ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
         };
+        private static readonly (string weapon, string shield)[] CavalryArms =
+        {
+            ("W_BannerLance", "S_PaladinShield"), ("W_ArmingSword", "S_Shield"), ("W_Spear_OneHand", "S_PaladinShield"),
+        };
 
-        public static Fortress Build(Transform root)
+        public static Fortress Build(Transform root, bool forDuels = false)
         {
             var kit = new Fortress.Kit
             {
                 boughs = MedievalTownBuilder.SpruceBoughs(),
                 fire = Load<Material>(FirePath),
                 horse = Load<GameObject>(HorsePath),
+                armouredHorse = Load<GameObject>(ArmouredHorsePath),
                 soldiers = Array.ConvertAll(Soldiers, name => Load<GameObject>($"{SoldiersBuilder.PrefabsFolder}/Soldier_{name}.prefab")),
                 arms = Array.ConvertAll(Arms, pair => new Fortress.Arms
+                {
+                    weapon = Load<WeaponDefinition>($"{WeaponsFolder}/{pair.weapon}.asset"),
+                    shield = pair.shield != null ? Load<ShieldDefinition>($"{WeaponsFolder}/{pair.shield}.asset") : null,
+                }),
+                bows = new[]
+                {
+                    Load<WeaponDefinition>($"{WeaponsFolder}/W_Bow.asset"),
+                    Load<WeaponDefinition>($"{WeaponsFolder}/W_HuntingBow.asset"),
+                },
+                cavalryArms = Array.ConvertAll(CavalryArms, pair => new Fortress.Arms
                 {
                     weapon = Load<WeaponDefinition>($"{WeaponsFolder}/{pair.weapon}.asset"),
                     shield = pair.shield != null ? Load<ShieldDefinition>($"{WeaponsFolder}/{pair.shield}.asset") : null,
@@ -50,7 +66,7 @@ namespace MedievalCombat.EditorTools
             };
 
             var fortress = root.gameObject.AddComponent<Fortress>();
-            fortress.Configure(MedievalTownBuilder.Parts(), MedievalTownBuilder.PlantMaterials(), MedievalTownBuilder.Smoke(), kit);
+            fortress.Configure(MedievalTownBuilder.Parts(), MedievalTownBuilder.PlantMaterials(), MedievalTownBuilder.Smoke(), kit, forDuels);
             AssetDatabase.SaveAssets();
             return fortress;
         }

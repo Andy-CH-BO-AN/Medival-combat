@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
@@ -130,23 +131,39 @@ namespace MedievalCombat.Tests
         public IEnumerator TheHorsesInTheStable_HaveNobodyOnThem_AndCanBeRidden()
         {
             yield return Load(ExplorePath);
-            Mount[] horses = Mount.All.ToArray(); // a search of the scene leaves out what is never saved with it
-            Assert.That(horses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");
-            Assert.That(horses.Count(horse => FortressLayout.Stable.Holds(horse.transform.position)), Is.EqualTo(3), "three in the stable");
-            Assert.That(horses.Count(horse => FortressLayout.Paddock.Holds(horse.transform.position)), Is.EqualTo(2), "two in the paddock");
-            Assert.That(horses.Select(horse => horse.Rider), Is.All.Null);
+            var fortress = Object.FindAnyObjectByType<Fortress>();
+            TownVillagerBrain[] armed = fortress.Garrison.Select(t => t.GetComponent<TownVillagerBrain>()).Where(b => b != null && b.IsArmed).ToArray();
+            Assert.That(armed.Length, Is.EqualTo(100), "explore fortress has 100 armed guards");
+            Assert.That(armed.Count(b => b.GetComponent<MeleeCombatant>().HasBow && b.HoldsPost), Is.EqualTo(48), "48 elevated archers (16 tower + 8 keep roof + 16 wall + 8 gatehouse)");
+            Assert.That(armed.Count(b => b.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(8), "8 mounted cavalry patrols");
+
+            Mount[] freeHorses = Mount.All.Where(h => h.Rider == null).ToArray();
+            Assert.That(freeHorses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");
+            Assert.That(freeHorses.Count(horse => FortressLayout.Stable.Holds(horse.transform.position)), Is.EqualTo(3), "three in the stable");
+            Assert.That(freeHorses.Count(horse => FortressLayout.Paddock.Holds(horse.transform.position)), Is.EqualTo(2), "two in the paddock");
 
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
             Assert.That(player.Ride, Is.Null);
-            Mount horse = horses[0];
+            Mount horse = freeHorses[0];
             Vector3 beside = horse.transform.position + horse.transform.right * 1.3f;
             player.GetComponent<FirstPersonMotor>().Teleport(beside + Vector3.up * 0.05f, horse.transform.eulerAngles.y);
             yield return null;
             Rider rider = Rider.Of(player);
-            Assert.That(rider.FindMount(), Is.EqualTo(horse));
-            Assert.That(rider.Mount(horse), Is.True);
+            Mount found = rider.FindMount();
+            Assert.That(freeHorses, Does.Contain(found));
+            Assert.That(rider.Mount(found), Is.True);
             yield return new WaitForSeconds(1.2f);
             Assert.That(rider.IsRiding, Is.True);
+
+            foreach (TownVillagerBrain g in armed)
+            {
+                Vector3 p = g.transform.position;
+                Assert.That(p.y, Is.GreaterThan(-0.35f), $"{g.name} fell into the ditch at {p}");
+                if (g.HoldsPost)
+                {
+                    Assert.That(p.y, Is.GreaterThan(FortressLayout.WallTop - 0.2f), $"{g.name} fell off elevated post at {p}");
+                }
+            }
         }
 
         [UnityTest]
@@ -159,6 +176,7 @@ namespace MedievalCombat.Tests
             Transform weaponProps = fortress.Generated.Find("WeaponProps");
             Assert.That(weaponProps, Is.Not.Null, "real weapon and shield models placed in fortress");
             Assert.That(weaponProps.GetComponentsInChildren<MeshFilter>().Count(mf => mf.sharedMesh != null), Is.GreaterThan(30), "fortress racks, walls, smithy and targets use real weapon models");
+            Assert.That(fortress.Garrison.Count, Is.EqualTo(20), "duel fortress keeps the 16-guard + 4-servant garrison");
             MeleeCombatant[] fighters = Object.FindObjectsByType<MeleeCombatant>().Where(f => !f.transform.IsChildOf(fortress.transform)).ToArray();
             Assert.That(fighters.Length, Is.EqualTo(2));
             foreach (MeleeCombatant fighter in fighters)

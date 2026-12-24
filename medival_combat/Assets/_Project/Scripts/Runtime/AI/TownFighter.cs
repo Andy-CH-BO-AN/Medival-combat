@@ -1,5 +1,6 @@
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.AI
@@ -40,6 +41,22 @@ namespace MedievalCombat.AI
 
             go.AddComponent<HitReactions>();
             return go.AddComponent<TownVillagerBrain>();
+        }
+
+        /// <summary>Spawns a mount at <paramref name="position"/> and seats <paramref name="fighter"/> in the saddle at once.</summary>
+        public static Mount Mount(MeleeCombatant fighter, GameObject mountPrefab, Transform parent, Vector3 position, Quaternion rotation)
+        {
+            if (fighter == null || mountPrefab == null || !mountPrefab.TryGetComponent(out Mount prefab))
+            {
+                return null;
+            }
+
+            Vector3 spawnPos = position + Vector3.up * 0.35f;
+            Mount mount = Object.Instantiate(prefab, spawnPos, rotation, parent);
+            mount.name = $"GuardMount_{fighter.name}";
+            mount.Motor.Place(spawnPos, rotation.eulerAngles.y);
+            Rider.Of(fighter).Mount(mount, atOnce: true);
+            return mount;
         }
     }
 }
