@@ -1,11 +1,13 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Combat
 {
     /// <summary>
-    /// Practice target: flashes and shows the damage on every hit, falls over in the direction of
-    /// the killing blow, and stands back up where it started after a delay.
+    /// Practice target: falls over in the direction of the killing blow, and stands back up where it
+    /// started after a delay. Every hit makes it flash and shows the damage, where the player wants a
+    /// fight told in words (see <see cref="CueSettings"/>).
     /// A post dummy (one Rigidbody on the root) topples as a whole; a <see cref="Mannequin"/>
     /// goes ragdoll (through <see cref="HitReactions"/> when it has them).
     /// </summary>
@@ -95,6 +97,11 @@ namespace MedievalCombat.Combat
 
         private void OnDamaged(Health health, HitInfo hit)
         {
+            if (!CueSettings.Words)
+            {
+                return;
+            }
+
             SetFlash(true);
             _flashUntil = Time.time + flashSeconds;
 

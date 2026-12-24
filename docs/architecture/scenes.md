@@ -7,9 +7,9 @@
 | 0 | `MainMenu` | 開場：人在競技場裡，走著選裝備 |
 | 1 | `Duel_Colosseum` | 競技場單挑 |
 | 2 | `Duel_Grassland` | 草地單挑 |
-| 3 | `M0_Arena` | 訓練場 |
+| 3 | `M0_Arena` | 舊的訓練場，測試用 |
 | 4 | `AnimationStudio` | 動畫檢視室 |
-| 5 | `Training_Grassland` | 草地騎馬訓練 |
+| 5 | `Training_Grassland` | 草地練武場：靶場、馬廄、繩圈和教官 |
 | 6 | `Duel_MedievalTown` | 中世紀城鎮單挑 |
 | 7 | `MedievalTown` | 中世紀城鎮逛街 |
 | 8 | `Duel_VikingTown` | 維京城鎮單挑 |

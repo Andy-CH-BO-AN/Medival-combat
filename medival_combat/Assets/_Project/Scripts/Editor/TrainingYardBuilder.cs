@@ -10,9 +10,9 @@ using UnityEngine.SceneManagement;
 namespace MedievalCombat.EditorTools
 {
     /// <summary>
-    /// Places the weapon and shield racks beside the 0 m stone, and the wooden paddock with
-    /// every mount, from <see cref="TrainingLayout"/>. Play then takes gear the way the lobby
-    /// armoury does.
+    /// Hangs the weapons and shields beside the milestone and puts every mount in the stable, from
+    /// <see cref="TrainingLayout"/>. The timbers they hang and stand in are <see cref="TrainingGround"/>'s.
+    /// Play then takes gear the way the lobby armoury does.
     /// </summary>
     public static class TrainingYardBuilder
     {
@@ -23,15 +23,14 @@ namespace MedievalCombat.EditorTools
             WeaponCatalog weapons = WeaponsBuilder.LoadCatalog();
             MountRoster roster = MountsBuilder.LoadRoster();
             Material wood = Load<Material>("Assets/_Project/Materials/M_Wood.mat");
-            Material cloth = Load<Material>("Assets/_Project/Materials/Colosseum/M_Col_RedCloth.mat");
 
             var root = new GameObject("Yard").transform;
-            BuildWeapons(root, weapons, wood, cloth);
+            BuildWeapons(root, weapons, wood);
             BuildShields(root, weapons, wood);
-            BuildPaddock(root, scene, roster, wood);
+            BuildMounts(root, scene, roster);
         }
 
-        private static void BuildWeapons(Transform parent, WeaponCatalog weapons, Material wood, Material cloth)
+        private static void BuildWeapons(Transform parent, WeaponCatalog weapons, Material wood)
         {
             Vector3 at = TrainingLayout.WeaponRackAt;
             Transform rack = Stand(parent, "Weapon rack", at);
@@ -63,33 +62,12 @@ namespace MedievalCombat.EditorTools
                     models[i].transform.SetLocalPositionAndRotation(
                         new Vector3(places[i], middle, depth + 0.03f) - turned[i] * boxes[i].center, turned[i]);
                 }
-                else
-                {
-                    Solid(PrimitiveType.Cube, "Bandage", rack, new Vector3(places[i] - 0.05f, WeaponsHeight - 0.02f, 0.05f),
-                        new Vector3(0.06f, 0.5f, 0.03f), cloth);
-                    Solid(PrimitiveType.Cube, "Bandage", rack, new Vector3(places[i] + 0.05f, WeaponsHeight - 0.1f, 0.05f),
-                        new Vector3(0.06f, 0.66f, 0.03f), cloth);
-                }
-
-                foreach (float side in new[] { -0.07f, 0.07f })
-                {
-                    Solid(PrimitiveType.Cube, "Peg", rack, new Vector3(places[i] + side, WeaponsHeight + 0.12f, 0.05f),
-                        new Vector3(0.025f, 0.025f, 0.14f), wood);
-                }
 
                 BindWeapon(rack, weapons.Get(kinds[i][0]).DisplayName, kinds[i], models[i],
                     rack.TransformPoint(new Vector3(places[i], WeaponsHeight, 0.1f)));
             }
 
-            foreach (float height in new[] { 0.7f, WeaponsHeight + 0.12f })
-            {
-                Solid(PrimitiveType.Cube, "Bar", rack, new Vector3(0f, height, -0.06f), new Vector3(width + 0.3f, 0.12f, 0.07f), wood);
-            }
-
-            Solid(PrimitiveType.Cube, "Sill", rack, new Vector3(0f, 0.07f, 0.08f), new Vector3(width + 0.3f, 0.1f, 0.42f), wood);
-            Posts(rack, wood, width, 1.85f);
-            Solid(PrimitiveType.Cube, "Frame", rack, new Vector3(0f, 0.9f, 0f), new Vector3(width + 0.3f, 1.8f, 0.36f), wood)
-                .GetComponent<MeshRenderer>().enabled = false;
+            Frame(rack, new Vector3(width + 0.3f, 1.8f, 0.36f), wood);
         }
 
         private static void BuildShields(Transform parent, WeaponCatalog weapons, Material wood)
@@ -114,7 +92,6 @@ namespace MedievalCombat.EditorTools
             for (int row = 0; row < 2; row++)
             {
                 float height = 0.2f + (1.5f - row) * (tallest + 0.1f);
-                Solid(PrimitiveType.Cube, "Bar", rack, new Vector3(0f, height, -0.06f), new Vector3(width + 0.3f, 0.12f, 0.07f), wood);
                 for (int i = row * columns; i < Mathf.Min(count, (row + 1) * columns); i++)
                 {
                     float x = places[i % columns];
@@ -129,13 +106,10 @@ namespace MedievalCombat.EditorTools
                 }
             }
 
-            float top = 0.3f + 2f * (tallest + 0.1f);
-            Posts(rack, wood, width, top);
-            Solid(PrimitiveType.Cube, "Frame", rack, new Vector3(0f, top * 0.5f, 0f), new Vector3(width + 0.3f, top, 0.3f), wood)
-                .GetComponent<MeshRenderer>().enabled = false;
+            Frame(rack, new Vector3(width + 0.3f, 0.3f + 2f * (tallest + 0.1f), 0.3f), wood);
         }
 
-        private static void BuildPaddock(Transform parent, Scene scene, MountRoster roster, Material wood)
+        private static void BuildMounts(Transform parent, Scene scene, MountRoster roster)
         {
             var paddock = new GameObject("Paddock").transform;
             paddock.SetParent(parent, false);
@@ -144,23 +118,6 @@ namespace MedievalCombat.EditorTools
             {
                 throw new System.InvalidOperationException($"[TrainingYardBuilder] roster has {roster.Count} mounts, need {TrainingLayout.MountCount}");
             }
-
-            float half = (count - 1) * 0.5f * TrainingLayout.StallWidth;
-            float length = count * TrainingLayout.StallWidth;
-            float midZ = TrainingLayout.MountStalls.z;
-            float stallX = TrainingLayout.MountStalls.x;
-            float railX = stallX + TrainingLayout.PaddockRail;
-            float backX = stallX - TrainingLayout.PaddockBack;
-            float z0 = midZ - half - TrainingLayout.PaddockSide;
-            float z1 = midZ + half + TrainingLayout.PaddockSide;
-
-            Fence(paddock, wood, backX, z0, backX, z1);
-            Fence(paddock, wood, backX, z0, railX, z0);
-            Fence(paddock, wood, backX, z1, railX, z1);
-            // Tying rail on the spawn side, with a gap in the middle so a rider can lead a mount out.
-            float gap = 2.4f;
-            Fence(paddock, wood, railX, z0, railX, midZ - gap * 0.5f);
-            Fence(paddock, wood, railX, midZ + gap * 0.5f, railX, z1);
 
             for (int i = 0; i < count; i++)
             {
@@ -177,40 +134,7 @@ namespace MedievalCombat.EditorTools
                 go.transform.SetPositionAndRotation(stall, Quaternion.Euler(0f, TrainingLayout.MountStallYaw, 0f));
                 var home = go.AddComponent<TrainingMountHome>();
                 home.Configure(stall, TrainingLayout.MountStallYaw);
-
-                Vector3 post = TrainingLayout.OnGround(railX, stall.z);
-                Solid(PrimitiveType.Cube, "StallPost", paddock, post + Vector3.up * 0.52f, new Vector3(0.13f, 1.04f, 0.13f), wood);
             }
-
-            Vector3 railMid = TrainingLayout.OnGround(railX, midZ);
-            Solid(PrimitiveType.Cube, "TieRailLow", paddock, railMid + Vector3.up * 0.55f, new Vector3(0.1f, 0.1f, length), wood);
-            Solid(PrimitiveType.Cube, "TieRailHigh", paddock, railMid + Vector3.up * 0.95f, new Vector3(0.1f, 0.1f, length), wood);
-        }
-
-        private static void Fence(Transform parent, Material wood, float x0, float z0, float x1, float z1)
-        {
-            Vector3 a = TrainingLayout.OnGround(x0, z0);
-            Vector3 b = TrainingLayout.OnGround(x1, z1);
-            Vector3 mid = (a + b) * 0.5f;
-            Vector3 delta = b - a;
-            float length = new Vector2(delta.x, delta.z).magnitude;
-            if (length < 0.05f)
-            {
-                return;
-            }
-
-            Quaternion turn = Quaternion.LookRotation(new Vector3(delta.x, 0f, delta.z));
-            int posts = Mathf.Max(1, Mathf.RoundToInt(length / 2.05f));
-            for (int i = 0; i <= posts; i++)
-            {
-                Vector3 at = Vector3.Lerp(a, b, i / (float)posts);
-                Solid(PrimitiveType.Cube, "Post", parent, at + Vector3.up * 0.55f, new Vector3(0.12f, 1.1f, 0.12f), wood);
-            }
-
-            GameObject low = Solid(PrimitiveType.Cube, "BarLow", parent, mid + Vector3.up * 0.42f, new Vector3(0.08f, 0.08f, length), wood);
-            low.transform.rotation = turn;
-            GameObject high = Solid(PrimitiveType.Cube, "BarHigh", parent, mid + Vector3.up * 0.92f, new Vector3(0.08f, 0.08f, length), wood);
-            high.transform.rotation = turn;
         }
 
         private static List<List<int>> Kinds(WeaponCatalog weapons)
@@ -270,25 +194,17 @@ namespace MedievalCombat.EditorTools
             bind.point = point;
         }
 
-        private static void Posts(Transform rack, Material wood, float width, float height)
+        /// <summary>A rack's size, solid and unseen: <see cref="TrainingGround"/> builds the timbers to it.</summary>
+        private static void Frame(Transform rack, Vector3 size, Material wood)
         {
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float x = side * (width * 0.5f + 0.12f);
-                Solid(PrimitiveType.Cube, "Post", rack, new Vector3(x, height * 0.5f, -0.06f), new Vector3(0.12f, height, 0.12f), wood);
-                Solid(PrimitiveType.Cube, "Foot", rack, new Vector3(x, 0.05f, 0f), new Vector3(0.16f, 0.1f, 0.8f), wood);
-            }
-        }
-
-        private static GameObject Solid(PrimitiveType type, string name, Transform parent, Vector3 local, Vector3 size, Material material)
-        {
-            GameObject go = GameObject.CreatePrimitive(type);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = local;
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "Frame";
+            go.transform.SetParent(rack, false);
+            go.transform.localPosition = Vector3.up * (size.y * 0.5f);
             go.transform.localScale = size;
-            go.GetComponent<MeshRenderer>().sharedMaterial = material;
-            return go;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = wood;
+            renderer.enabled = false;
         }
 
         private static T Load<T>(string path) where T : Object
