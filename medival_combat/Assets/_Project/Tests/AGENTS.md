@@ -61,6 +61,7 @@ while (_contacts.Count == 0)
 
 - 測試可以用任何順序跑，也可以單獨跑。
 - `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
+- 坐騎的設定由 `EverybodyOnFoot` 在開始前統一設成步行。要有坐騎的測試自己選，並在 `TearDown` 還原。
 - 隨機要固定：`DuelistBrain.Seed` 給固定值，弓的晃動用 `SwayScale = 0f` 關掉。
 - 用 `transform` 搬動碰撞體後，馬上要打射線的話先呼叫 `Physics.SyncTransforms()`。
 - 時好時壞的測試要找出原因再修。不可以用重跑、`[Ignore]`、`[Retry]` 或放寬門檻蓋過去。（現有的 `Assert.Ignore` 只用在不是 editor、讀不到資產的時候。）

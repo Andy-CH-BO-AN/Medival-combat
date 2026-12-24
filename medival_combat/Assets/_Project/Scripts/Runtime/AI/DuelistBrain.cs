@@ -184,7 +184,8 @@ namespace MedievalCombat.AI
             _sinceThought = 0f;
             _fighting = false;
             bool down = _reactions != null && _reactions.IsDown;
-            if (Squad != null && !down && !_self.IsDead && !FindsAFight(dt))
+            bool able = !down && !_self.IsDead;
+            if (able && (Squad != null ? !FindsAFight(dt) : opponent != null && !opponent.IsDead && GoesRound(dt)))
             {
                 _self.CancelDraw();
                 _self.LowerLance();
@@ -233,7 +234,8 @@ namespace MedievalCombat.AI
 
         private float Distance => ToOpponent().magnitude;
 
-        private bool InAwareness() => Distance <= awarenessRange;
+        /// <summary>A rider is seen from anywhere, and from the saddle one sees everybody.</summary>
+        private bool InAwareness() => Distance <= awarenessRange || Mine != null || Theirs != null;
 
         private bool OpponentThreatens => OpponentShoots || Distance <= (opponent.CurrentAttack is AttackKind.Thrust or AttackKind.Lance
             ? opponent.ApproximateThrustReach

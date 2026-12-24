@@ -225,7 +225,7 @@ namespace MedievalCombat.EditorTools
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
-            match.FindProperty("mounts").objectReferenceValue = awareness > 0f ? MountsBuilder.LoadRoster() : null; // room to ride
+            match.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
 
             buildPlace();
@@ -258,6 +258,7 @@ namespace MedievalCombat.EditorTools
             var match = new SerializedObject(app.AddComponent<DuelMatch>());
             match.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
+            match.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
 
             MedievalTownBuilder.Build(new GameObject("MedievalTown").transform);
@@ -283,6 +284,7 @@ namespace MedievalCombat.EditorTools
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
+            loadout.Mounts = MountsBuilder.LoadRoster();
 
             MedievalTownBuilder.Build(new GameObject("MedievalTown").transform);
 
@@ -331,6 +333,7 @@ namespace MedievalCombat.EditorTools
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
+            loadout.Mounts = MountsBuilder.LoadRoster();
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
             player.transform.SetPositionAndRotation(VikingExploreSpawn, Quaternion.Euler(0f, -52f, 0f)); // towards the mead hall
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);

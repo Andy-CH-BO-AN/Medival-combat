@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.Mounts
 {
@@ -39,6 +40,11 @@ namespace MedievalCombat.Mounts
 
             Transform t = fighter.transform;
             Mount mount = Instantiate(prefab, t.position, Quaternion.Euler(0f, t.eulerAngles.y, 0f), t.parent);
+            if (t.parent == null)
+            {
+                SceneManager.MoveGameObjectToScene(mount.gameObject, fighter.gameObject.scene); // it goes when he goes
+            }
+
             mount.name = prefab.name;
             Rider.Of(fighter).Mount(mount, atOnce: true);
             return mount;

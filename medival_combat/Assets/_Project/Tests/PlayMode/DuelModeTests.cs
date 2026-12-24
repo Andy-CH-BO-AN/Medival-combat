@@ -127,7 +127,7 @@ namespace MedievalCombat.Tests
                 DuelSettings.Field = DuelField.VikingTown;
                 Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelVikingTown));
                 DuelSettings.OpponentMount = 1;
-                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel), "nobody rides in the towns");
+                Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.DuelVikingTown), "one can ride there too");
                 DuelSettings.OpponentMount = 0;
                 DuelSettings.Field = DuelField.Colosseum;
                 Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));

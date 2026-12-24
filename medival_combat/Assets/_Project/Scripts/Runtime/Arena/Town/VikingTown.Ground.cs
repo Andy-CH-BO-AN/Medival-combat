@@ -215,6 +215,28 @@ namespace MedievalCombat.Arena
             Wall("Bounds", wall);
         }
 
+        /// <summary>Nobody rides into the fjord, onto a pier or into the hall.</summary>
+        private void LimitRiding()
+        {
+            var limits = _generated.gameObject.AddComponent<RidingLimits>();
+            limits.Water(L.SeaLevel);
+            limits.Close(L.Hall.Position + Vector3.up * 3f, L.Hall.Rotation, new Vector3(L.Hall.Length, 8f, L.Hall.Width));
+            foreach (L.Pier pier in L.Piers)
+            {
+                // From where the boards leave the bank.
+                Vector2 way = pier.To - pier.From;
+                float from = 0f;
+                while (from < 1f && L.Height(pier.From.x + way.x * from, pier.From.y + way.y * from) > L.PierHeight + 0.1f)
+                {
+                    from += 0.01f;
+                }
+
+                Vector2 middle = pier.From + way * ((from + 1f) * 0.5f);
+                limits.Close(new Vector3(middle.x, L.PierHeight, middle.y), Quaternion.LookRotation(new Vector3(way.x, 0f, way.y)),
+                    new Vector3(pier.Half * 2f + 0.6f, 1.2f, way.magnitude * (1f - from)));
+            }
+        }
+
         private static void Cross(float a, float b, Vector2 at, Vector2 way, List<Vector2> cut)
         {
             if (a > 0f != b > 0f)

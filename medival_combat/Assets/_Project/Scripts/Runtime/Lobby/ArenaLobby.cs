@@ -141,9 +141,7 @@ namespace MedievalCombat.Lobby
             go.transform.SetPositionAndRotation(GongPlace, Quaternion.LookRotation(StartPlace - GongPlace));
             Gong = go.AddComponent<Gong>();
             Gong.Build(materials);
-            Gong.Says = () => DuelSettings.AnyMounted
-                ? $"對 {Picks.TheirName}，有人騎馬，到草地上打"
-                : $"對 {Picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}";
+            Gong.Says = () => $"對 {Picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}";
             Gong.Struck += OnGong;
         }
 
@@ -173,10 +171,8 @@ namespace MedievalCombat.Lobby
         /// <summary>Walk in to look round, or have it out there.</summary>
         private void AddTown(float degrees, DuelField field, string scene)
         {
-            // Nobody rides in the towns.
-            Gate gate = AddGate(degrees, DuelSettings.Label(field),
-                () => DuelSettings.AnyMounted ? "鎮上一律步行，有人騎馬就到草地上打" : "自由探索，或在鎮上單挑", () => Visit(scene), "進去逛");
-            gate.OrFight(() => DuelSettings.AnyMounted ? "到草地上單挑" : "在那裡單挑", () => Fight(field));
+            Gate gate = AddGate(degrees, DuelSettings.Label(field), () => "自由探索，或在鎮上單挑", () => Visit(scene), "進去逛");
+            gate.OrFight(() => "在那裡單挑", () => Fight(field));
         }
 
         private Gate AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")

@@ -187,6 +187,7 @@ namespace MedievalCombat.Arena
             BuildMeadow();
             BuildTreesAndForests();
             BuildWorldBoundary();
+            _generated.gameObject.AddComponent<RidingLimits>().Water(L.WaterSurfaceY);
             BuildAtmosphereParticles();
 
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)

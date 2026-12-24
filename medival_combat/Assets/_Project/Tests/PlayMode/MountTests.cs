@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
@@ -16,6 +18,7 @@ namespace MedievalCombat.Tests
     public class MountTests
     {
         private const string FieldPath = "Assets/_Project/Scenes/Duel_Grassland.unity";
+        private const string VikingPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string TrainingPath = "Assets/_Project/Scenes/Training_Grassland.unity";
 
         private MountTestWorld _world;
@@ -152,6 +155,37 @@ namespace MedievalCombat.Tests
             Assert.That(slanting.transform.position.z, Is.LessThan(41f));
         }
 
+        /// <summary>Nothing solid keeps it out of the water or off a pier: it refuses by itself, and can be turned away again.</summary>
+        [UnityTest]
+        public IEnumerator AtFullGallop_ItStopsOnTheShore()
+        {
+            _world.Box("Shore", new Vector3(0f, 0.5f, 0f), new Vector3(60f, 1f, 60f));
+            var limits = new GameObject("Limits").AddComponent<RidingLimits>();
+            try
+            {
+                limits.Water(0.7f); // over the ground beyond the shore
+                limits.Close(new Vector3(20f, 1f, 24f), Quaternion.identity, new Vector3(6f, 2f, 10f));
+                Mount atWater = _world.Mount(1, new Vector3(0f, 1f, -10f));
+                Mount atPier = _world.Mount(1, new Vector3(20f, 1f, -10f));
+                for (float t = 0f; t < 6f; t += Time.deltaTime)
+                {
+                    atWater.Motor.Steer(1f, 0f, true);
+                    atPier.Motor.Steer(1f, 0f, true);
+                    yield return null;
+                }
+
+                Assert.That(atWater.transform.position.z, Is.InRange(20f, 30f), "at the water, still ashore");
+                Assert.That(atWater.transform.position.y, Is.GreaterThan(0.9f), "and dry");
+                Assert.That(atPier.transform.position.z, Is.InRange(9f, 19f), "before the closed place");
+                yield return MountTestWorld.Drive(atWater, 2f, drive: -1f, full: false);
+                Assert.That(atWater.Motor.Speed, Is.LessThan(-0.5f), "it backs away from it");
+            }
+            finally
+            {
+                Object.Destroy(limits.gameObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator ItJumps_AndComesDownRunning()
         {
@@ -260,25 +294,26 @@ namespace MedievalCombat.Tests
         // ------------------------------------------------------------------ picked in the menu
 
         [Test]
-        public void SomeoneMounted_NeedsTheOpenField()
+        public void SomeoneMounted_StaysOnTheFieldPicked()
         {
             DuelSettings.Field = DuelField.Colosseum;
             DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
             Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.Training));
             DuelSettings.OpponentMount = 1;
-            Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.FieldDuel));
+            Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.Training), "only his own mount counts there");
             DuelSettings.PlayerMount = 2;
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining));
         }
 
+        /// <summary>On the open field, and in a town, where they start further apart and the ropes of the ring are gone.</summary>
         [UnityTest]
-        public IEnumerator TheFieldDuel_StartsBothInTheSaddle()
+        public IEnumerator ADuel_StartsBothInTheSaddle_WithRoomToCharge([Values(FieldPath, VikingPath)] string path)
         {
             DuelSettings.PlayerMount = 1;
             DuelSettings.OpponentMount = 2;
-            yield return Load(FieldPath);
+            yield return Load(path);
             yield return null;
             yield return null;
             var match = Object.FindAnyObjectByType<DuelMatch>();
@@ -288,6 +323,8 @@ namespace MedievalCombat.Tests
             Assert.That(theirs.name, Is.EqualTo("ArmouredHorse"));
             Assert.That(mine.Motor.IsGrounded, Is.True);
             Assert.That(match.Player.GetComponent<FirstPersonMotor>().IsCarried, Is.True);
+            Assert.That(Vector3.Distance(mine.transform.position, theirs.transform.position), Is.GreaterThan(35f), "room to charge");
+            Assert.That(Object.FindObjectsByType<InvisibleWall>().Any(w => w.name == "Ring"), Is.False, "no ropes round them");
         }
 
         [UnityTest]

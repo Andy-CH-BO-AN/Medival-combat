@@ -6,7 +6,7 @@ namespace MedievalCombat.Mounts
 {
     /// <summary>
     /// Moves a mount over the ground: it has weight. It gathers speed and loses it over metres,
-    /// turns in a wider circle the faster it goes, and pulls up before a wall. Whoever rides it,
+    /// turns in a wider circle the faster it goes, and pulls up before a wall or deep water. Whoever rides it,
     /// player or NPC, steers with the same two calls (<see cref="Steer"/>, <see cref="RequestJump"/>).
     /// </summary>
     [DefaultExecutionOrder(20)] // after whoever steers it this frame
@@ -191,6 +191,14 @@ namespace MedievalCombat.Mounts
             float way = Mathf.Sign(Speed);
             float half = definition.Length * 0.5f;
             float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff;
+            // Water and the like stop it as a wall does.
+            float dry = Arena.RidingLimits.Clear(transform.position, transform.forward * way, half + look);
+            if (dry < half + look)
+            {
+                float most = Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, dry - half));
+                Speed = Mathf.Clamp(Speed, -most, most);
+            }
+
             const float radius = 0.25f;
             Vector3 from = transform.position + Vector3.up * (definition.Height * 0.55f);
             int count = Physics.SphereCastNonAlloc(from, radius, transform.forward * way, Hits, half + look - radius,

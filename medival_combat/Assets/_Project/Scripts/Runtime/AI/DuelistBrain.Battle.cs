@@ -120,6 +120,31 @@ namespace MedievalCombat.AI
             return true;
         }
 
+        /// <summary>In a duel among houses: he goes round them to where he sees his opponent.</summary>
+        /// <returns>True while something is between them.</returns>
+        private bool GoesRound(float dt)
+        {
+            if (NavGround.Current == null)
+            {
+                return false;
+            }
+
+            if (Time.time >= _nextSearch)
+            {
+                _nextSearch = Time.time + 0.3f;
+                bool riding = Mine != null;
+                _behindSomething = Distance > (riding ? 5f : 2f)
+                    && !NavGround.Current.IsStraight(transform.position, opponent.transform.position, riding, out _);
+            }
+
+            if (_behindSomething)
+            {
+                GoTo(opponent.transform.position, transform.forward, dt, hurry: true);
+            }
+
+            return _behindSomething;
+        }
+
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
@@ -247,11 +272,18 @@ namespace MedievalCombat.AI
             }
             else
             {
-                if (!_askedTheWay && Host != null && (_way.Count == 0 || (goal - _wayGoal).sqrMagnitude > 9f))
+                if (!_askedTheWay && (_way.Count == 0 || (goal - _wayGoal).sqrMagnitude > 9f))
                 {
                     _askedTheWay = true;
                     _wayGoal = goal;
-                    Host.AskTheWay(this);
+                    if (Host != null)
+                    {
+                        Host.AskTheWay(this);
+                    }
+                    else
+                    {
+                        FindWay(); // he is the only one to ask
+                    }
                 }
 
                 float near = riding ? 2.5f : 0.6f;
