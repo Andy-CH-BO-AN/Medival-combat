@@ -1,0 +1,532 @@
+using MedievalCombat.Climbing;
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
+using UnityEngine;
+
+namespace MedievalCombat.AI
+{
+    /// <summary>
+    /// The duelist and towers. In a battle an archer with nobody near him takes a free one and shoots
+    /// from its rail until there is nobody left to shoot at, or somebody has come up. Whoever has no bow
+    /// climbs up to an enemy there, one at a time; the others look for somebody else, or wait under the
+    /// deck where no arrow finds them. Who stands on the deck kicks down whoever comes up the ladder.
+    /// </summary>
+    public sealed partial class DuelistBrain
+    {
+        /// <summary>An archer goes to a tower this near (m), with no enemy nearer to him than that, if his opponent is within a bowshot of it (m).</summary>
+        private const float TowerWithin = 45f, TowerQuiet = 12f;
+        private const float Bowshot = 50f;
+        /// <summary>Nobody to shoot at for this long: he comes down (s), and leaves towers alone for a while (s).</summary>
+        private const float WatchSeconds = 7f, TowerPause = 25f;
+        /// <summary>Thrown off or turned back, he tries again after this long (s).</summary>
+        private static readonly Vector2 TryAgain = new Vector2(2f, 4.5f);
+        /// <summary>Two are on one level when neither stands higher than this above the other (m).</summary>
+        private const float SameLevel = 1.5f;
+
+        /// <summary>From this far off a man behind the rail shows over it (m), and nearer than that he soon does not.</summary>
+        private const float ShootsUpFrom = 19f, HiddenWithin = 15f;
+
+        private Vector3 _lookout;
+        private Ladder _lookoutFor;
+        private float _nextLookout;
+
+        private Climber _climber;
+        private bool _goesUp;
+        private float _stuckSince;
+        private Ladder _post;            // the tower he keeps, or is on his way to
+        private float _nextTower;
+        private float _lastTarget;
+        private bool _comesDown;
+        private float _mayClimbAt;
+        private int _shelter = -1;
+
+        /// <summary>He climbs, keeps a tower or is on his way to one.</summary>
+        internal bool Aloft => _self.OnLadder != null || _post != null || Ladder.Under(transform.position) != null;
+
+        /// <summary>He and his opponent stand about as high.</summary>
+        private bool Level => Mathf.Abs(opponent.transform.position.y - transform.position.y) < SameLevel;
+
+        /// <summary>How far off he really is, up or down as well.</summary>
+        private float Apart => Level ? Distance : Vector3.Distance(opponent.transform.position, transform.position);
+
+        /// <summary>The tower his opponent is up on, or the ladder he is on, out of reach from here; null: he is not.</summary>
+        private Ladder Above
+        {
+            get
+            {
+                if (opponent == null || opponent.transform.position.y - transform.position.y < SameLevel)
+                {
+                    return null;
+                }
+
+                return Ladder.Of(opponent);
+            }
+        }
+
+        /// <summary>Where one has to walk to get at him: before his ladder, or with a bow, back to where he shows over the rail.</summary>
+        private Vector3 WayTo(MeleeCombatant one)
+        {
+            Ladder ladder = Ladder.Of(one);
+            if (ladder == null || one.transform.position.y - transform.position.y < SameLevel)
+            {
+                return one.transform.position;
+            }
+
+            return _self.HasBow ? PlaceToShootUp(ladder, one) : ladder.Foot;
+        }
+
+        /// <summary>The nearest place in a ring round the tower from which nothing hides him; without any, before the ladder.</summary>
+        private Vector3 PlaceToShootUp(Ladder ladder, MeleeCombatant one)
+        {
+            if (Time.time < _nextLookout && _lookoutFor == ladder)
+            {
+                return _lookout;
+            }
+
+            _nextLookout = Time.time + 1.5f;
+            _lookoutFor = ladder;
+            _lookout = ladder.Foot;
+            float least = float.PositiveInfinity;
+            NavGround ground = NavGround.Current;
+            Vector3 middle = ladder.transform.position;
+            for (int i = 0; i < 12 && ground != null; i++)
+            {
+                Vector3 away = Quaternion.Euler(0f, i * 30f, 0f) * ladder.Facing * ShootsUpFrom;
+                if (!ground.TryPlace(middle + away, false, out Vector3 place))
+                {
+                    continue;
+                }
+
+                float far = Flat(place - transform.position).sqrMagnitude;
+                Vector3 eye = place + Vector3.up * EyeHeight;
+                if (far < least && !Blocked(eye, Chest(one) - eye) && ground.IsReachable(transform.position, place, false))
+                {
+                    least = far;
+                    _lookout = place;
+                }
+            }
+
+            return _lookout;
+        }
+
+        /// <returns>True when a tower is what he is busy with; otherwise he goes on as on any ground.</returns>
+        private bool MindsTowers(float dt)
+        {
+            if (Ladder.All.Count == 0)
+            {
+                return false;
+            }
+
+            if (_self.OnLadder != null)
+            {
+                Climb(dt);
+                return true;
+            }
+
+            Ladder deck = Ladder.Under(transform.position);
+            if (deck != null)
+            {
+                return KeepsDeck(deck, dt);
+            }
+
+            if (_self.HasBow && Mine == null)
+            {
+                return GoesToPost(dt);
+            }
+
+            Ladder above = opponent != null && !opponent.IsDead ? Above : null;
+            if (above == null)
+            {
+                GiveUpTurn();
+                return false;
+            }
+
+            return GoesAfterHim(above, dt);
+        }
+
+        private void GiveUpTurn()
+        {
+            _shelter = -1;
+            if (_nextUp != null && _nextUp.Next == _self)
+            {
+                _nextUp.Next = null;
+            }
+
+            _nextUp = null;
+        }
+
+        private Ladder _nextUp; // it is his turn on this one
+
+        // ------------------------------------------------------------------ up and down
+
+        private bool Take(Ladder ladder, bool up)
+        {
+            _climber ??= Climber.Of(_self);
+            _self.CancelDraw();
+            LowerBlock();
+            if (!_climber.TryTake(ladder))
+            {
+                return false;
+            }
+
+            _goesUp = up;
+            _stuckSince = Time.time;
+            return true;
+        }
+
+        private void Climb(float dt)
+        {
+            Ladder ladder = _self.OnLadder;
+            if (_goesUp && _post == null && (opponent == null || opponent.IsDead || Ladder.Of(opponent) != ladder))
+            {
+                _goesUp = false; // nobody up there any more
+            }
+
+            if (_climber.Height < ladder.Highest - 0.05f || !_goesUp)
+            {
+                _stuckSince = Time.time;
+            }
+            else if (Time.time > _stuckSince + 3f)
+            {
+                _goesUp = false; // they stand in the gap
+                _mayClimbAt = Time.time + Range(TryAgain);
+            }
+
+            _climber.Steer(_goesUp ? 1f : -1f);
+            float yaw = Vector3.SignedAngle(transform.forward, ladder.Facing, Vector3.up), pitch = _motor.Pitch - (_goesUp ? -25f : 30f);
+            _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -120f * dt, 120f * dt), Mathf.Clamp(pitch, -90f * dt, 90f * dt)));
+        }
+
+        // ------------------------------------------------------------------ on the deck
+
+        private bool KeepsDeck(Ladder deck, float dt)
+        {
+            Climber guest = deck.User;
+            bool enemyComes = guest != null && Sides.AreEnemies(_self, guest.GetComponent<MeleeCombatant>());
+            MeleeCombatant intruder = EnemyOn(deck);
+            if (intruder != null)
+            {
+                Engage(intruder);
+                _behindSomething = false;
+                _lastTarget = Time.time;
+                bool nearerOut = (deck.Mouth - transform.position).sqrMagnitude < (deck.Mouth - intruder.transform.position).sqrMagnitude;
+                if (_self.HasBow && _post != null && nearerOut && deck.User == null && !_self.IsAttacking)
+                {
+                    _comesDown = true; // the tower is lost
+                }
+                else
+                {
+                    return false; // up here they fight as anywhere
+                }
+            }
+            else if (enemyComes)
+            {
+                Engage(guest.GetComponent<MeleeCombatant>());
+                KickDown(deck, guest, dt);
+                return true;
+            }
+
+            bool shoots = _self.HasBow && (Squad == null || _post == deck) && !_comesDown;
+            if (shoots)
+            {
+                if (Squad != null)
+                {
+                    if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
+                    {
+                        _nextSearch = Time.time + Mathf.Lerp(0.4f, 0.8f, Roll());
+                        Engage(BestBelow(deck));
+                    }
+                }
+
+                if (opponent != null && !opponent.IsDead && (Squad != null || Sees(deck, opponent)))
+                {
+                    _lastTarget = Time.time;
+                    ShootFrom(deck, dt);
+                    return true;
+                }
+
+                if (Time.time < _lastTarget + WatchSeconds)
+                {
+                    LowerBlock();
+                    _self.CancelDraw();
+                    WalkOnDeck(deck, transform.position, deck.transform.position - deck.Facing * 20f, dt);
+                    return true;
+                }
+            }
+
+            // Nothing to do up here.
+            _comesDown = true;
+            Vector3 mouth = deck.Mouth;
+            LowerBlock();
+            _self.CancelDraw();
+            if (deck.User == null && deck.InReach(transform.position) && Take(deck, false))
+            {
+                LeavePost(TowerPause);
+                return true;
+            }
+
+            WalkOnDeck(deck, mouth, mouth + deck.Facing * 5f, dt);
+            return true;
+        }
+
+        private void LeavePost(float pause)
+        {
+            if (_post != null && _post.Keeper == _self)
+            {
+                _post.Keeper = null;
+            }
+
+            _post = null;
+            _comesDown = false;
+            _nextTower = Time.time + pause;
+        }
+
+        private MeleeCombatant EnemyOn(Ladder deck)
+        {
+            Crowd.Near(deck.Deck, 4f, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one != _self && !one.IsDead && one.OnLadder == null && deck.Holds(one.transform.position)
+                    && (Squad != null ? Sides.AreEnemies(_self, one) : one == opponent))
+                {
+                    return one;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>At the gap, his back to the deck: as soon as the head of whoever comes up is within reach he kicks.</summary>
+        private void KickDown(Ladder deck, Climber guest, float dt)
+        {
+            _fighting = true;
+            _lastTarget = Time.time;
+            _self.CancelDraw();
+            LowerBlock();
+            Vector3 mouth = deck.Mouth;
+            bool there = Flat(mouth - transform.position).sqrMagnitude < 0.05f;
+            WalkOnDeck(deck, mouth, mouth - deck.Facing * 5f, dt, keepOff: false);
+            if (there && guest.Height > deck.Highest - 0.9f && Vector3.Angle(transform.forward, -deck.Facing) < 25f && Time.time >= _nextAttackAt && _self.TryStartKick())
+            {
+                KicksStarted++;
+                AttacksStarted++;
+                _nextAttackAt = Time.time + Range(profile.attackInterval) * 0.4f;
+            }
+        }
+
+        /// <summary>Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has.</summary>
+        private MeleeCombatant BestBelow(Ladder deck)
+        {
+            Crowd.Near(transform.position, BowSight * 1.4f, Around);
+            MeleeCombatant best = null;
+            float least = float.PositiveInfinity;
+            for (int look = 0; look < 4; look++)
+            {
+                best = null;
+                float next = float.PositiveInfinity;
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one == null || one.IsDead || !Sides.AreEnemies(_self, one))
+                    {
+                        continue;
+                    }
+
+                    float cost = Flat(one.transform.position - transform.position).magnitude - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f);
+                    if (cost < next && (look == 0 || cost > least))
+                    {
+                        next = cost;
+                        best = one;
+                    }
+                }
+
+                if (best == null || Sees(deck, best))
+                {
+                    return best;
+                }
+
+                least = next; // on to the one after him
+            }
+
+            return null;
+        }
+
+        /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
+        private bool Sees(Ladder deck, MeleeCombatant one)
+        {
+            Vector3 eye = deck.AtTheRail(one.transform.position) + Vector3.up * EyeHeight;
+            return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
+        }
+
+        private float EyeHeight => _self.ViewAnchor != null ? _self.ViewAnchor.position.y - transform.position.y : 1.6f;
+
+        private void ShootFrom(Ladder deck, float dt)
+        {
+            _fighting = true;
+            _friendInWay = false;
+            WatchOpponent(dt);
+            Face(Time.deltaTime);
+            Vector3 place = deck.AtTheRail(opponent.transform.position);
+            Vector3 to = Flat(place - transform.position);
+            _motor.SpeedScale = _self.MoveScale;
+            StepOnDeck(deck, to.magnitude < 0.12f ? Vector3.zero : Vector3.ClampMagnitude(to * 2f, 1f), true);
+            if (to.magnitude < 0.6f || _self.IsDrawing)
+            {
+                Shoot();
+            }
+        }
+
+        private void WalkOnDeck(Ladder deck, Vector3 place, Vector3 lookAt, float dt, bool keepOff = true)
+        {
+            Vector3 to = Flat(place - transform.position);
+            float yaw = Vector3.SignedAngle(transform.forward, Flat(lookAt - transform.position), Vector3.up);
+            _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -turnSpeed * dt, turnSpeed * dt), Mathf.Clamp(_motor.Pitch - 20f, -90f * dt, 90f * dt)));
+            _motor.SpeedScale = _self.MoveScale;
+            StepOnDeck(deck, to.magnitude < 0.08f ? Vector3.zero : Vector3.ClampMagnitude(to * 2f, 0.8f), keepOff);
+        }
+
+        private void StepOnDeck(Ladder deck, Vector3 step, bool keepOff)
+        {
+            Vector3 local = transform.InverseTransformDirection(keepOff ? deck.KeepOffTheGap(transform.position, step) : step);
+            _motor.SetMoveInput(new Vector2(local.x, local.z), false);
+        }
+
+        // ------------------------------------------------------------------ an archer goes up
+
+        private bool GoesToPost(float dt)
+        {
+            if (Squad == null)
+            {
+                return false; // in a duel he keeps his distance on the ground
+            }
+
+            bool pressed = opponent != null && !opponent.IsDead && Apart < TowerQuiet;
+            if (_post == null)
+            {
+                if (pressed || Time.time < _nextTower)
+                {
+                    return false;
+                }
+
+                _nextTower = Time.time + Mathf.Lerp(0.8f, 1.6f, Roll());
+                _post = FreeTower();
+                if (_post == null)
+                {
+                    return false;
+                }
+
+                _post.Keeper = _self;
+                _comesDown = false;
+            }
+
+            if (_post.Keeper != _self || pressed || EnemyOn(_post) != null)
+            {
+                LeavePost(6f);
+                return false;
+            }
+
+            Astray = 0f; // his squad does not wait for him
+            _self.CancelDraw();
+            if (_post.InReachBelow(transform.position))
+            {
+                if (_post.User == null)
+                {
+                    Take(_post, true);
+                    _lastTarget = Time.time;
+                }
+                else
+                {
+                    Walk(Vector2.zero, false);
+                }
+
+                return true;
+            }
+
+            GoTo(_post.Foot, _post.Facing, dt, hurry: true);
+            return true;
+        }
+
+        private Ladder FreeTower()
+        {
+            Ladder best = null;
+            float least = TowerWithin;
+            foreach (Ladder ladder in Ladder.All)
+            {
+                float distance = Flat(ladder.Foot - transform.position).magnitude;
+                bool taken = ladder.User != null || (ladder.Keeper != null && !ladder.Keeper.IsDead);
+                bool useful = opponent != null && Flat(opponent.transform.position - ladder.Foot).magnitude < Bowshot;
+                if (distance < least && useful && !taken && EnemyOn(ladder) == null
+                    && (NavGround.Current == null || NavGround.Current.IsReachable(transform.position, ladder.Foot, false)))
+                {
+                    least = distance;
+                    best = ladder;
+                }
+            }
+
+            return best;
+        }
+
+        // ------------------------------------------------------------------ after one who is up there
+
+        /// <summary>His opponent is out of his reach: up after him, when it is his turn, or out of his sight.</summary>
+        private bool GoesAfterHim(Ladder ladder, float dt)
+        {
+            if (Mine != null)
+            {
+                return RidesUpTo(ladder, dt);
+            }
+
+            if (_self.OnLadder == null && _reactions != null && _reactions.IsStaggered)
+            {
+                _mayClimbAt = Time.time + Range(TryAgain);
+            }
+
+            bool turn = ladder.Next == null || ladder.Next == _self || ladder.Next.IsDead || Ladder.Of(ladder.Next) == ladder;
+            if (turn && ladder.User == null && Time.time >= _mayClimbAt)
+            {
+                ladder.Next = _self;
+                _nextUp = ladder;
+                _shelter = -1;
+                if (ladder.InReachBelow(transform.position))
+                {
+                    if (Take(ladder, true))
+                    {
+                        _mayClimbAt = Time.time + Range(TryAgain) + 1.5f; // should they throw him down
+                    }
+                }
+                else
+                {
+                    GoTo(ladder.Foot, ladder.Facing, dt, hurry: true);
+                }
+
+                return true;
+            }
+
+            if (_nextUp == ladder && ladder.User == null)
+            {
+                GiveUpTurn(); // not yet: let another try
+            }
+
+            if (_shelter < 0)
+            {
+                _shelter = Mathf.FloorToInt(Roll() * 5f);
+            }
+
+            GoTo(ladder.Shelter(_shelter), ladder.Foot - transform.position, dt, hurry: true);
+            return true;
+        }
+
+        /// <summary>Nobody rides up a ladder: he gets off before it.</summary>
+        private bool RidesUpTo(Ladder ladder, float dt)
+        {
+            if (Flat(ladder.Foot - Mine.transform.position).magnitude < 7f)
+            {
+                StopRiding();
+                Rider.Of(_self).TryDismount();
+                return true;
+            }
+
+            GoTo(ladder.Foot, ladder.Facing, dt, hurry: true);
+            return true;
+        }
+    }
+}

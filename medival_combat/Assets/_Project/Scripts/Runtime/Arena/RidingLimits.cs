@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.Climbing;
 using MedievalCombat.Mounts;
 using UnityEngine;
 using UnityEngine.AI;
@@ -49,6 +50,16 @@ namespace MedievalCombat.Arena
 
         /// <summary>Nobody rides in this box, wherever its floor is.</summary>
         public void Close(Vector3 centre, Quaternion turned, Vector3 size) => _closed.Add(new Closed(centre, turned, size));
+
+        /// <summary>Nor in between the legs of the towers here.</summary>
+        public void CloseTowers()
+        {
+            foreach (Ladder ladder in transform.GetComponentsInChildren<Ladder>())
+            {
+                Bounds ground = ladder.Footprint;
+                Close(ladder.transform.TransformPoint(ground.center), ladder.transform.rotation, ground.size);
+            }
+        }
 
         private void OnEnable() => All.Add(this);
 

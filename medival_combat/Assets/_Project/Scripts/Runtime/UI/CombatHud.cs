@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Battles;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
@@ -427,6 +428,15 @@ namespace MedievalCombat.UI
             else if (_combatant.TryGetComponent(out Rider rider) && !rider.IsMounted && rider.FindMount() != null)
             {
                 hint = "長按 E：上馬";
+            }
+
+            if (_combatant.OnLadder != null)
+            {
+                hint = "W、S：上下爬   空白鍵：放手";
+            }
+            else if (Climber.Find(_combatant) != null)
+            {
+                hint = "E：爬梯子";
             }
 
             if (hint != null)
