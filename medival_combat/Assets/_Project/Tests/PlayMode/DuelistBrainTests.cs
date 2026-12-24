@@ -88,6 +88,7 @@ namespace MedievalCombat.Tests
             DuelistProfile p = Passive();
             p.defendChance = 1f;
             p.parryChance = 0f;
+            p.reactionTime = 0.05f; // up early: a blade that meets a block just raised is parried
             yield return DefendAgainstOneSwing(p);
 
             Assert.That(_contacts.Count, Is.GreaterThan(0), "the swing was stopped");

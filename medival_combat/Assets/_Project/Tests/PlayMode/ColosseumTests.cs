@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
+using MedievalCombat.Environment;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -13,6 +14,24 @@ namespace MedievalCombat.Tests
     public class ColosseumTests
     {
         private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
+
+        private WeatherKind _savedWeather;
+        private bool _savedRandom;
+
+        [SetUp]
+        public void ClearWeather()
+        {
+            _savedWeather = WeatherSettings.Selected;
+            _savedRandom = WeatherSettings.Random;
+            WeatherSettings.Selected = WeatherKind.Clear; // rain and snow lay the dust
+        }
+
+        [TearDown]
+        public void RestoreWeather()
+        {
+            WeatherSettings.Selected = _savedWeather;
+            WeatherSettings.Random = _savedRandom;
+        }
 
         [Test]
         public void Layout_MatchesTheReferenceSection()
