@@ -45,6 +45,34 @@ namespace MedievalCombat.App
         /// <summary>How long a dying man's lids take to fall (s), and how nearly they shut (1: all the way).</summary>
         public const float LidSeconds = 1.8f, LidsShut = 0.62f;
 
+        // ------------------------------------------------------------------ how weapon and body are carried
+
+        /// <summary>Those this near to the eye are seen to tire (m).</summary>
+        public const float CarriedWithin = 10f;
+        /// <summary>
+        /// The player's blade leans to where the next cut will go: to the side, up or down (degrees), and his
+        /// hand with it (m); how many times that when a parry has just opened the other's guard; how fast (1/s).
+        /// </summary>
+        public const float LeanAside = 18f, LeanUpright = 20f, LeanHand = 0.045f, LeanRiposte = 1.6f, LeanSpeed = 12f;
+        /// <summary>He starts to sag below this share of stamina, and hangs at the second.</summary>
+        public const float TiredFrom = 0.65f, TiredAt = 0.2f;
+        /// <summary>The same for wounds, by the share of health; they count for this much of it.</summary>
+        public const float HurtFrom = 0.55f, HurtAt = 0.15f, HurtShare = 0.6f;
+        /// <summary>At his last strength the weapon tips forward and outward (degrees) and sinks (m); the shield too.</summary>
+        public const float SagForward = 26f, SagOutward = 10f, SagDown = 0.07f, ShieldSag = 0.07f, ShieldSagTips = 10f;
+        /// <summary>Too weak to block: it shakes this much (degrees, and m), this often (1/s).</summary>
+        public const float Shake = 2.4f, ShakeHand = 0.007f, ShakeRate = 7f;
+        /// <summary>While he blocks only this share of sagging is seen, since the guard is where it is; the shaking stays.</summary>
+        public const float SagInBlock = 0.2f, ShakeInBlock = 0.6f;
+        /// <summary>His hand rises and falls with his breath (m), at rest and at his last strength.</summary>
+        public const float HeaveCalm = 0.002f, HeaveHard = 0.013f;
+        /// <summary>How far a blow knocks the weapon aside (degrees): his guard broken, his blow parried, stopped, stopping one.</summary>
+        public const float JoltBroken = 42f, JoltParried = 34f, JoltStopped = 10f, JoltStopping = 7f;
+        /// <summary>How far it goes with that (m per degree), and the spring that brings it back (stiffness, damping).</summary>
+        public const float JoltHand = 0.0022f, JoltSpring = 190f, JoltDamping = 15f;
+        /// <summary>An opponent stoops this far when he is worn out, and when he is badly hurt (degrees).</summary>
+        public const float StoopTired = 9f, StoopHurt = 15f;
+
         // ------------------------------------------------------------------ gong and horns
 
         /// <summary>The gong's light strokes before a fight: how loud, and how much higher than the full one.</summary>

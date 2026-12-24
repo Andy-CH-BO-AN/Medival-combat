@@ -670,7 +670,7 @@ namespace MedievalCombat.Feedback
                 }
 
                 Vector3 mouth = pair.Key.ViewAnchor != null ? pair.Key.ViewAnchor.position : pair.Key.transform.position + Vector3.up * 1.5f;
-                float effort = fighter.Health != null && fighter.Health.IsDead ? 0f : Effort(fighter);
+                float effort = Effort(fighter.Stamina, fighter.Health);
                 if (effort <= 0f || (!fighter.IsPlayer && (mouth - at).sqrMagnitude > CueTuning.BreathWithin * CueTuning.BreathWithin))
                 {
                     fighter.NextBreath = Time.time + 0.25f; // look again soon, not every frame
@@ -682,18 +682,23 @@ namespace MedievalCombat.Feedback
             }
         }
 
-        /// <summary>0: breathes easily; 1: nothing left, or all but dead.</summary>
-        private static float Effort(Fighter fighter)
+        /// <summary>How hard somebody breathes. 0: easily, or no more at all; 1: nothing left, or all but dead.</summary>
+        public static float Effort(Stamina stamina, Health health)
         {
-            float left = 1f;
-            if (fighter.Stamina != null && fighter.Stamina.Max > 0f)
+            if (health != null && health.IsDead)
             {
-                left = fighter.Stamina.Current / fighter.Stamina.Max;
+                return 0f;
             }
 
-            if (fighter.Health != null && fighter.Health.Max > 0f)
+            float left = 1f;
+            if (stamina != null && stamina.Max > 0f)
             {
-                left = Mathf.Min(left, fighter.Health.Current / fighter.Health.Max);
+                left = stamina.Current / stamina.Max;
+            }
+
+            if (health != null && health.Max > 0f)
+            {
+                left = Mathf.Min(left, health.Current / health.Max);
             }
 
             return Mathf.Clamp01(1f - left / CueTuning.BreathFrom);

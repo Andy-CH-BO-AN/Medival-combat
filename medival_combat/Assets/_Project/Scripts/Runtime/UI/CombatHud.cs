@@ -55,7 +55,8 @@ namespace MedievalCombat.UI
         {
             if (FindAnyObjectByType<Wounds>() == null)
             {
-                gameObject.AddComponent<Wounds>(); // wherever there is a fight there is this
+                gameObject.AddComponent<Wounds>(); // wherever there is a fight there are these
+                gameObject.AddComponent<BodyLanguage>();
             }
 
             _match = FindAnyObjectByType<DuelMatch>();
@@ -276,11 +277,19 @@ namespace MedievalCombat.UI
                 return;
             }
 
+            // In the Body style his blade, arms, wounds and ears tell him the rest. In the saddle weapons are
+            // held as they are, so there the next cut and the stamina keep their signs.
+            bool signs = CueSettings.Style == CueStyle.Signs;
+            bool carried = signs || _combatant.Ride != null;
             CombatSigns.Dot(aim, OnEnemy() ? CombatSigns.Bad : CombatSigns.Plain);
             bool shooting = _combatant.HasBow && _combatant.CurrentPhase != MeleeCombatant.Phase.Stunned;
             if (shooting)
             {
                 DrawBow(aim);
+            }
+            else if (!carried)
+            {
+                // his blade leans there
             }
             else if (_combatant.CurrentPhase == MeleeCombatant.Phase.Stunned)
             {
@@ -298,14 +307,13 @@ namespace MedievalCombat.UI
                 CombatSigns.Notch(center, next, _combatant.IsAttacking ? CombatSigns.Strike : riposte ? CombatSigns.Good : CombatSigns.Plain, riposte);
             }
 
-            bool signs = CueSettings.Style == CueStyle.Signs; // otherwise his wounds, his mount's and the edge of the picture say it
             float hurt = 1f - (now - _hurtTime) / HurtArcSeconds;
             if (signs && hurt > 0f)
             {
                 CombatSigns.Arc(center, CombatSigns.Bearing(_combatant.ViewAnchor.forward, _hurtFrom), hurt);
             }
 
-            if (_stamina != null && _stamina.Current < _stamina.Max)
+            if (carried && _stamina != null && _stamina.Current < _stamina.Max)
             {
                 bool tooLow = !_combatant.HasBow && _stamina.Current < _combatant.BlockStaminaCost;
                 CombatSigns.Thin(new Rect(center.x - 42f, center.y + 72f, 84f, 5f), _stamina.Current / _stamina.Max,

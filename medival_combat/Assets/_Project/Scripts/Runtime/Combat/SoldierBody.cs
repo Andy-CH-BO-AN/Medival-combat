@@ -789,9 +789,28 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>How far he is bent forward by weariness and wounds (degrees).</summary>
+        public float Stoop { get; set; }
+
+        private void AddStoop()
+        {
+            Transform spine = Bone(HumanBodyBones.Spine), head = Bone(HumanBodyBones.Head);
+            if (Stoop <= 0.01f || firstPerson || spine == null)
+            {
+                return;
+            }
+
+            spine.rotation = Quaternion.AngleAxis(Stoop, transform.right) * spine.rotation;
+            if (head != null)
+            {
+                head.rotation = Quaternion.AngleAxis(Stoop * 0.4f, transform.right) * head.rotation; // it hangs
+            }
+        }
+
         /// <summary>The mannequin's flinch (see <see cref="Mannequin.Lean"/>), on top of the animation.</summary>
         private void AddLean()
         {
+            AddStoop();
             float lean = _mannequin.CurrentLeanDegrees;
             if (lean <= 0.01f)
             {
