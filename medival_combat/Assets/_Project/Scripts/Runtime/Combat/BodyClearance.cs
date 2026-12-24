@@ -7,7 +7,8 @@ namespace MedievalCombat.Combat
     /// legs, and within reach of both hands. The body is a few capsules in view space (x right,
     /// y up, z forward); a weapon pose that would pass through one is pushed forward, out in
     /// front of the body, just far enough to clear it, and one whose grips are further from the
-    /// shoulders than the arms reach is drawn in until they are not. Both are the same function
+    /// shoulders than the arms reach is drawn in until they are not. A spear goes past the body's
+    /// side instead (see <see cref="PassesBeside"/>). Both are the same function
     /// of the pose every frame, so a swing stays one smooth arc, and hit detection uses the
     /// result: what is seen is what strikes.
     /// </summary>
@@ -44,9 +45,32 @@ namespace MedievalCombat.Combat
         public float RightReach { get; set; } = float.PositiveInfinity;
         public float LeftReach { get; set; } = float.PositiveInfinity;
 
+        /// <summary>
+        /// A spear held with the left hand leading runs past the body's right side, not out of its
+        /// middle: held clear of the waist the weapon goes square to its own haft, out to the
+        /// right as far as it points forward and forward as far as it points across.
+        /// </summary>
+        public bool PassesBeside { get; set; }
+
+        /// <summary>Half the width of this body's waist, armour included (m): what such a haft must pass.</summary>
+        public float WaistRadius { get; set; } = 0.2f;
+
+        /// <summary>How far down the haft of such a spear the front hand may slide to stay on it now (m).</summary>
+        public float FrontHandSlide { get; set; }
+
         /// <summary>How far from the left shoulder a bow can be held up, the body leaning into it.</summary>
         public float BowReach { get; set; } = float.PositiveInfinity;
 
+        /// <summary>Which of the <see cref="Volumes"/> is the torso.</summary>
+        private const int Waist = 1;
+        /// <summary>Kept between the fist at a spear's butt and the body (m).</summary>
+        private const float FistMargin = 0.07f;
+        /// <summary>How many times sooner a haft that points to the right goes forward instead of aside.</summary>
+        private const float ForwardSooner = 3f;
+        /// <summary>A haft's butt is behind the body's middle more often than not, and must come all the way out from there.</summary>
+        private const float RoundTheBack = 4f;
+        /// <summary>How far the shoulders are above the top of the torso's capsule (m).</summary>
+        private const float ShouldersAbove = 0.08f;
         private const int MaxPoints = 40;
         // Arms are checked from about the elbow out: the upper arm may lie against the chest.
         private static readonly float[] ArmSamples = { 0.6f, 0.75f, 0.9f };
@@ -84,6 +108,15 @@ namespace MedievalCombat.Combat
         /// <param name="leftHandZ">Where the left hand holds it (rig z), or null when it does not.</param>
         public Pose Clear(Pose pose, float buttZ, float tipZ, float? rightHandZ, float? leftHandZ)
         {
+            if (PassesBeside)
+            {
+                // Held as it always was; only as far as the body then pushes it out, the front hand
+                // gives by sliding down the haft.
+                pose = InReach(pose, rightHandZ, leftHandZ);
+                pose = PushedOut(pose, buttZ, tipZ, rightHandZ, leftHandZ);
+                return InReach(pose, rightHandZ, leftHandZ, FrontHandSlide);
+            }
+
             // Twice round: drawing the grips in can take the weapon back towards the body. The
             // reach has the last word: a hand off its grip shows more than a graze of the body.
             for (int round = 0; round < 2; round++)
@@ -96,7 +129,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>The pose moved the least way that brings each grip within its arm's reach.</summary>
-        private Pose InReach(Pose pose, float? rightHandZ, float? leftHandZ)
+        private Pose InReach(Pose pose, float? rightHandZ, float? leftHandZ, float slide = 0f)
         {
             Vector3 along = pose.rotation * Vector3.forward;
             Vector3 position = pose.position;
@@ -110,11 +143,25 @@ namespace MedievalCombat.Combat
 
                 if (leftHandZ.HasValue)
                 {
-                    position += Pull(position + along * leftHandZ.Value, LeftShoulder, LeftReach);
+                    float at = FrontHand(new Pose(position, pose.rotation), leftHandZ.Value, slide);
+                    position += Pull(position + along * at, LeftShoulder, LeftReach);
                 }
             }
 
             return new Pose(position, pose.rotation);
+        }
+
+        /// <summary>
+        /// Where the front hand holds a spear (rig z): at <paramref name="grip"/>, or as little nearer
+        /// the other hand, down to <paramref name="slide"/>, as brings it within the left arm's reach.
+        /// </summary>
+        public float FrontHand(Pose pose, float grip, float slide)
+        {
+            Vector3 toShoulder = LeftShoulder - pose.position;
+            float nearest = Vector3.Dot(toShoulder, pose.rotation * Vector3.forward);
+            float aside = toShoulder.sqrMagnitude - nearest * nearest;
+            float within = Mathf.Sqrt(Mathf.Max(0f, LeftReach * LeftReach - aside));
+            return Mathf.Clamp(nearest + within, grip - slide, grip);
         }
 
         /// <summary>A pose held by the left hand at its origin (a shield's handle), drawn within the left arm's reach.</summary>
@@ -167,24 +214,38 @@ namespace MedievalCombat.Combat
                 Add(ref count, pose.position + along * z, 1f, WeaponMargin);
             }
 
-            if (rightHandZ.HasValue)
+            Vector3 way = Vector3.forward;
+            if (PassesBeside)
             {
-                AddArm(ref count, RightShoulder, pose.position + along * rightHandZ.Value);
+                // Only the fists: beside the body the arms lie against it, as arms do.
+                way = WayBeside(along);
+                if (rightHandZ.HasValue)
+                {
+                    Add(ref count, pose.position + along * rightHandZ.Value, 1f, FistMargin);
+                }
+            }
+            else
+            {
+                if (rightHandZ.HasValue)
+                {
+                    AddArm(ref count, RightShoulder, pose.position + along * rightHandZ.Value);
+                }
+
+                if (leftHandZ.HasValue)
+                {
+                    AddArm(ref count, LeftShoulder, pose.position + along * leftHandZ.Value);
+                }
             }
 
-            if (leftHandZ.HasValue)
-            {
-                AddArm(ref count, LeftShoulder, pose.position + along * leftHandZ.Value);
-            }
-
-            // One pass: moving forward only takes a point in front of a volume further out, so the
+            // One pass: moving that way only takes a point in front of a volume further out, so the
             // largest need clears them all; a point behind is helped out only as far as it is in.
             float push = 0f;
             for (int i = 0; i < count; i++)
             {
                 for (int v = 0; v < Volumes.Length; v++)
                 {
-                    float needed = ForwardToClear(_points[i], Volumes[v], _margin[i]);
+                    Capsule volume = PassesBeside && v == Waist ? WideWaist(Volumes[v]) : Volumes[v];
+                    float needed = ToClear(_points[i], volume, volume.Radius + _margin[i], way, PassesBeside ? RoundTheBack : 1f);
                     if (needed > 0f)
                     {
                         push = Mathf.Max(push, needed / _gain[i]);
@@ -193,7 +254,25 @@ namespace MedievalCombat.Combat
             }
 
             push = Mathf.Min(push, MaxPush);
-            return push > 0f ? new Pose(pose.position + Vector3.forward * push, pose.rotation) : pose;
+            return push > 0f ? new Pose(pose.position + way * push, pose.rotation) : pose;
+        }
+
+        /// <summary>The torso as wide as this body is, and up to its shoulders: a cut takes the haft past them.</summary>
+        private Capsule WideWaist(Capsule torso) =>
+            new Capsule(torso.A + Vector3.up * ShouldersAbove, torso.B, Mathf.Max(WaistRadius, torso.Radius));
+
+        /// <summary>
+        /// The way a haft pointing <paramref name="along"/> is moved to pass the body on its right:
+        /// square to it, right for one that points ahead and forward for one across to the left.
+        /// Pointing to the right the butt is what crosses the belly, and only forward clears that:
+        /// the way turns there early, but never in a jump.
+        /// </summary>
+        private static Vector3 WayBeside(Vector3 along)
+        {
+            float level = new Vector2(along.x, along.z).magnitude;
+            float across = Mathf.Atan2(along.x, Mathf.Max(0f, along.z)) * Mathf.Rad2Deg * Mathf.Clamp01(level * 2f);
+            float turn = Mathf.Min(90f, across < 0f ? -across : across * ForwardSooner) * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
         }
 
         private void AddArm(ref int count, Vector3 shoulder, Vector3 hand)
@@ -220,24 +299,25 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
-        /// How far forward (+z) the point must move to reach the volume's front surface; 0 outside.
-        /// A point behind the middle gets the same amount less how far behind it is: the need is 0
-        /// on the whole surface and grows smoothly inside, so the push never jumps as a point
-        /// slips out of a volume sideways.
+        /// How far the point must move along <paramref name="way"/> to reach the volume's surface; 0
+        /// outside. A point behind the middle gets less, down to nothing at the back: the need is 0
+        /// on the whole surface and grows smoothly inside, so the push never jumps as a point slips
+        /// out of a volume sideways. <paramref name="soon"/> is how fast it grows from the back.
         /// </summary>
-        private static float ForwardToClear(Vector3 p, Capsule capsule, float margin)
+        private static float ToClear(Vector3 p, Capsule capsule, float r, Vector3 way, float soon)
         {
             Vector3 ab = capsule.B - capsule.A;
             float t = ab.sqrMagnitude > 1e-8f ? Mathf.Clamp01(Vector3.Dot(p - capsule.A, ab) / ab.sqrMagnitude) : 0f;
             Vector3 w = p - (capsule.A + ab * t);
-            float r = capsule.Radius + margin;
             if (w.sqrMagnitude >= r * r)
             {
                 return 0f;
             }
 
-            float across = w.sqrMagnitude - w.z * w.z;
-            return Mathf.Max(0f, Mathf.Sqrt(Mathf.Max(0f, r * r - across)) - Mathf.Abs(w.z));
+            float ahead = Vector3.Dot(w, way);
+            float across = w.sqrMagnitude - ahead * ahead;
+            float surface = Mathf.Sqrt(Mathf.Max(0f, r * r - across));
+            return Mathf.Max(0f, Mathf.Min(surface - ahead, soon * (surface + ahead)));
         }
     }
 }

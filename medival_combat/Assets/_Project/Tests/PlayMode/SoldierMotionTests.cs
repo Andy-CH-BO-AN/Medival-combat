@@ -380,6 +380,10 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(body.RightGripPoint, rightGrip), Is.LessThan(0.1f), $"{what}: right hand on its grip");
             if (left && w.IsTwoHanded)
             {
+                // Cutting with a spear the front hand slides down the haft, but never off it.
+                Vector3 haft = f.WeaponRig.forward;
+                float slid = f.BodyClearance.PassesBeside ? f.BodyClearance.FrontHandSlide : 0f;
+                leftGrip -= haft * Mathf.Clamp(Vector3.Dot(leftGrip - body.LeftGripPoint, haft), 0f, slid);
                 Assert.That(Vector3.Distance(body.LeftGripPoint, leftGrip), Is.LessThan(0.1f), $"{what}: left hand on its grip");
             }
         }
@@ -561,6 +565,51 @@ namespace MedievalCombat.Tests
         }
 
         // ------------------------------------------------------------------ kick
+
+        [UnityTest]
+        public IEnumerator TwoHandedSpear_InTheGuardAndInAThrust_PassesBesideEverySoldiersBelly()
+        {
+            MeleeCombatant[] fighters = Soldiers.Select((_, look) => Spawn(look, "W_Spear_TwoHand", false)).ToArray();
+            yield return new WaitForSeconds(0.6f); // settled into the guard
+            var nearest = fighters.Select(f => HaftToSpine(f)).ToArray();
+            foreach (MeleeCombatant f in fighters)
+            {
+                Assert.That(f.TryStartThrust(), Is.True, "a spear thrusts");
+            }
+
+            while (fighters.Any(f => f.IsAttacking))
+            {
+                yield return null;
+                for (int i = 0; i < fighters.Length; i++)
+                {
+                    nearest[i] = Mathf.Min(nearest[i], HaftToSpine(fighters[i]));
+                }
+            }
+
+            string[] inside = nearest.Select((d, i) => (d, name: Soldiers[i].name)).Where(n => n.d < BellyDepth)
+                .Select(n => $"{n.name}: the haft comes within {n.d * 100f:F0} cm of the spine").ToArray();
+            Assert.That(inside, Is.Empty, string.Join("\n", inside));
+        }
+
+        /// <summary>A haft nearer to the spine than this is inside the belly of even the slimmest soldier (m).</summary>
+        private const float BellyDepth = 0.13f;
+
+        /// <summary>How near the haft, from its butt to its middle, comes to the line from the hips to the chest (m).</summary>
+        private static float HaftToSpine(MeleeCombatant f)
+        {
+            var body = f.GetComponent<SoldierBody>();
+            Vector3 hips = body.Bone(HumanBodyBones.Hips).position;
+            Vector3 chest = body.Bone(HumanBodyBones.Chest).position;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i <= 20; i++)
+            {
+                Vector3 p = f.WeaponRig.TransformPoint(0f, 0f, Mathf.Lerp(f.WeaponExtent.x, f.Weapon.SupportGrip, i / 20f));
+                float up = Mathf.Clamp01(Vector3.Dot(p - hips, chest - hips) / (chest - hips).sqrMagnitude);
+                nearest = Mathf.Min(nearest, Vector3.Distance(p, Vector3.Lerp(hips, chest, up)));
+            }
+
+            return nearest;
+        }
 
         [UnityTest]
         public IEnumerator Kick_LandsOnlyWhereTheFootGets()
