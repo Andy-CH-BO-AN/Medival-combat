@@ -133,6 +133,15 @@ namespace MedievalCombat.Arena
 
             void Horse(Vector3 at, float yaw)
             {
+                // In play these are real mounts with nobody on them, so anyone can walk up and ride.
+                if (Application.isPlaying && kit.horse.TryGetComponent(out Mount prefab))
+                {
+                    Mount mount = Instantiate(prefab, root);
+                    mount.transform.SetPositionAndRotation(at + Vector3.up * 0.02f, Quaternion.Euler(0f, yaw, 0f));
+                    mount.name = "Horse";
+                    return;
+                }
+
                 var go = new GameObject("Horse");
                 go.transform.SetParent(root, false);
                 go.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
