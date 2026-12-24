@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.Arena;
+using MedievalCombat.Combat;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,6 +21,7 @@ namespace MedievalCombat.EditorTools
         private const string VillagersFolder = "Assets/_Project/Models/Characters/Villagers";
         private const string PrefabsFolder = "Assets/_Project/Prefabs/Villagers";
         private const string Linen = "Assets/_Project/Textures/Colosseum/Linen/T_Linen";
+        private const string WeaponsAt = "Assets/_Project/Data/Weapons/";
         private const float SnowTile = 2f;
 
         private static readonly string[] Villagers = { "VillagerMan", "VillagerWoman" };
@@ -43,10 +45,22 @@ namespace MedievalCombat.EditorTools
             var town = root.gameObject.AddComponent<VikingTown>();
             town.Configure(Parts(), GroundMaterial(), Layers(), WaterMaterial(), Load<Material>("Assets/_Project/Materials/M_FX_Additive.mat"),
                 Load<Material>("Assets/_Project/Materials/M_FX_Alpha.mat"), ring);
-            root.gameObject.AddComponent<TownFolk>().Configure(Folk(), Walkers(), SoldierPrefabs(Guards));
+            root.gameObject.AddComponent<TownFolk>().Configure(Folk(), Walkers(), SoldierPrefabs(Guards),
+                Load<WeaponDefinition>(WeaponsAt + "W_Fists.asset"), new[]
+                {
+                    Arm("W_HandAxe", "S_DragonShield"),
+                    Arm("W_ArmingSword", "S_BerserkerShield"),
+                    Arm("W_Spear_OneHand", "S_BerserkerShield"),
+                });
             EditorUtility.SetDirty(town);
             return town;
         }
+
+        private static TownFolk.Arms Arm(string weapon, string shield) => new TownFolk.Arms
+        {
+            weapon = Load<WeaponDefinition>($"{WeaponsAt}{weapon}.asset"),
+            shield = Load<ShieldDefinition>($"{WeaponsAt}{shield}.asset"),
+        };
 
         // ------------------------------------------------------------------ materials
 

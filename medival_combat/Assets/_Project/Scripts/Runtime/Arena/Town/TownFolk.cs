@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
 using UnityEngine;
 using L = MedievalCombat.Arena.TownLayout;
 using Random = System.Random;
@@ -9,7 +11,8 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// Fills the town when play starts: sellers and buyers at the stalls, guards at the hall and the
     /// gates, people talking, working at the harbour and walking the roads. Round the duelling ring
-    /// they stand and watch.
+    /// they stand and watch, and no blade reaches them. Where there is no duel they are flesh and
+    /// blood: strike one, and those near come for you, bare-handed, the guards with their weapons.
     /// </summary>
     [RequireComponent(typeof(VikingTown))]
     public sealed class TownFolk : MonoBehaviour
@@ -26,6 +29,20 @@ namespace MedievalCombat.Arena
         /// <summary>The roads walked, the main ones first (4 leads into the hall).</summary>
         private static readonly int[] Roads = { 1, 2, 3, 0, 6, 7, 5, 8, 9, 10 };
 
+        [Tooltip("What the townspeople fight with: their fists.")]
+        [SerializeField] private WeaponDefinition fists;
+        [Tooltip("What the guards carry, in turn.")]
+        [SerializeField] private Arms[] guardArms = Array.Empty<Arms>();
+
+        [Serializable]
+        public struct Arms
+        {
+            public WeaponDefinition weapon;
+            public ShieldDefinition shield;
+        }
+
+        private bool _fighters;
+        private int _armed;
         private readonly List<Villager> _all = new List<Villager>();
         private readonly Random _random = new Random(5);
         private VikingTown _town;
@@ -33,11 +50,13 @@ namespace MedievalCombat.Arena
 
         public IReadOnlyList<Villager> All => _all;
 
-        public void Configure(GameObject[] townspeople, GameObject[] onTheRoads, GameObject[] armed)
+        public void Configure(GameObject[] townspeople, GameObject[] onTheRoads, GameObject[] armed, WeaponDefinition bareHands, Arms[] theirArms)
         {
             walkers = onTheRoads;
             people = townspeople;
             guards = armed;
+            fists = bareHands;
+            guardArms = theirArms;
         }
 
         private void Start()
@@ -48,6 +67,7 @@ namespace MedievalCombat.Arena
                 return;
             }
 
+            _fighters = !_town.HasRing && fists != null;
             Market();
             Guards();
             if (_town.HasRing)
@@ -152,10 +172,43 @@ namespace MedievalCombat.Arena
         private Villager Place(Vector3 position, Vector3 facing, GameObject[] from)
         {
             position.y = Floor(position);
+            if (_fighters)
+            {
+                return Fighter(position, facing, from);
+            }
+
             GameObject go = Instantiate(from[_drawn++ % from.Length], position, Quaternion.LookRotation(facing), transform);
             go.transform.localScale = Vector3.one * Next(0.95f, 1.04f);
             var lod = go.AddComponent<LODGroup>();
             lod.SetLODs(new[] { new LOD(smallest, go.GetComponentsInChildren<Renderer>()) });
+            lod.RecalculateBounds();
+            var one = go.AddComponent<Villager>();
+            _all.Add(one);
+            return one;
+        }
+
+        private Villager Fighter(Vector3 position, Vector3 facing, GameObject[] from)
+        {
+            GameObject look = from[_drawn++ % from.Length];
+            bool guard = from == guards && guardArms.Length > 0;
+            Arms arms = guard ? guardArms[_armed++ % guardArms.Length] : default;
+            var go = new GameObject(look.name);
+            go.transform.SetParent(transform, false);
+            facing.y = 0f;
+            go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(facing));
+            TownVillagerBrain brain = TownFighter.Build(go, look, guard ? arms.weapon : fists, arms.shield);
+            brain.Configure(transform, _all.Count, 12, 97 * (_all.Count + 1));
+            if (guard)
+            {
+                brain.StandGuard();
+            }
+            else
+            {
+                go.AddComponent<RestingArms>();
+            }
+
+            var lod = go.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(smallest, go.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
             lod.RecalculateBounds();
             var one = go.AddComponent<Villager>();
             _all.Add(one);

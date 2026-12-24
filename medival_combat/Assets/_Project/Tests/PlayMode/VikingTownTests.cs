@@ -38,6 +38,7 @@ namespace MedievalCombat.Tests
         public IEnumerator TearDown()
         {
             GamePause.Reset();
+            TestClock.Restore();
             DuelSettings.Field = _savedField;
             WeatherSettings.Selected = _savedWeather;
             WeatherSettings.Random = _savedRandom;
@@ -127,7 +128,7 @@ namespace MedievalCombat.Tests
             var town = Object.FindAnyObjectByType<VikingTown>();
             Assert.That(town.HasRing, Is.True);
             Assert.That(Object.FindAnyObjectByType<DuelMatch>(), Is.Not.Null);
-            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(2));
+            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(2), "those who watch are no fighters");
             foreach (MeleeCombatant fighter in Object.FindObjectsByType<MeleeCombatant>())
             {
                 Vector3 p = fighter.transform.position;
@@ -147,7 +148,7 @@ namespace MedievalCombat.Tests
         // ------------------------------------------------------------------ walking about
 
         [UnityTest]
-        public IEnumerator Explore_HasYouAndTheTownsfolk_AndNobodyToFight()
+        public IEnumerator Explore_HasYouAndTheTownsfolk_AtPeace()
         {
             yield return Load(ExplorePath);
             var town = Object.FindAnyObjectByType<VikingTown>();
@@ -178,6 +179,45 @@ namespace MedievalCombat.Tests
 
             Vector3 me = player.transform.position;
             Assert.That(me.y, Is.EqualTo(town.GroundHeight(me)).Within(0.3f), "you stand on the snow");
+        }
+
+        /// <summary>One blow, and those near come: the people with their fists, the guards with what they carry.</summary>
+        [UnityTest]
+        public IEnumerator StrikingAVillager_BringsTheTownDownOnYou_AndTheGuardsArmed()
+        {
+            yield return Load(ExplorePath);
+            TestClock.Fast();
+            var player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            TownVillagerBrain[] town = Object.FindObjectsByType<TownVillagerBrain>();
+            Assert.That(town.Any(b => b.IsProvoked), Is.False, "at peace until someone is struck");
+            TownVillagerBrain[] guards = town.Where(b => !b.GetComponent<MeleeCombatant>().Weapon.IsBareHanded).ToArray();
+            Assert.That(guards, Is.Not.Empty, "the guards carry weapons");
+            Assert.That(town.Length, Is.GreaterThan(guards.Length), "the people do not");
+
+            TownVillagerBrain guard = guards.OrderBy(b => b.transform.position.sqrMagnitude).First();
+            Vector3 before = guard.transform.position + guard.transform.forward * 4f;
+            player.GetComponent<FirstPersonMotor>().Teleport(before + Vector3.up * 0.1f, guard.transform.eulerAngles.y + 180f);
+            var mine = player.GetComponent<Health>();
+            TownVillagerBrain victim = town.Where(b => b != guard && !guards.Contains(b)).OrderBy(b => Vector3.Distance(b.transform.position, before)).First();
+            Health hurt = victim.GetComponent<Health>();
+            hurt.ApplyHit(new HitInfo(BodyZone.Torso, 10f, false, victim.transform.position + Vector3.up, Vector3.forward, 0f, player.gameObject, null));
+            Assert.That(hurt.Current, Is.LessThan(hurt.Max), "they can be hurt");
+            Assert.That(victim.IsProvoked && guard.IsProvoked, Is.True, "both turn on you");
+
+            float end = Time.time + 8f;
+            while (guard.AttacksStarted == 0 || mine.Current >= mine.Max)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"nobody hurt the player in time; the guard struck {guard.AttacksStarted} times");
+                yield return null;
+            }
+
+            mine.ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, player.transform.position, Vector3.forward, 0f, null, null));
+            end = Time.time + 2.8f; // before the player is back on their feet
+            while (town.Any(b => b.IsProvoked))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the town does not calm down");
+                yield return null;
+            }
         }
 
         [UnityTest]
