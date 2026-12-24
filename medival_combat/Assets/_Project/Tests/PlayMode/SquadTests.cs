@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
@@ -178,6 +179,41 @@ namespace MedievalCombat.Tests
                     "still before the wall: " + string.Join(", ", squad.Where(m => m.transform.position.z < 2f).Select(m => m.transform.position)));
                 yield return null;
             }
+        }
+
+        /// <summary>All of them press to the same place, striking as they go: the arm of one is always in another.</summary>
+        [UnityTest]
+        public IEnumerator ACrowdPressedTogether_StaysOnTheGround()
+        {
+            const int count = 24;
+            var men = new List<MeleeCombatant>();
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * 360f / count * 2f;
+                Vector3 at = Quaternion.Euler(0f, angle, 0f) * Vector3.back * (i < count / 2 ? 2f : 3f);
+                men.Add(_world.Fighter(at, angle, look: i % 10));
+            }
+
+            yield return null;
+            int blows = 0;
+            float end = Time.time + 4f;
+            while (Time.time < end)
+            {
+                foreach (MeleeCombatant man in men)
+                {
+                    Vector3 way = man.transform.InverseTransformDirection(-man.transform.position);
+                    man.GetComponent<FirstPersonMotor>().SetMoveInput(new Vector2(way.x, way.z).normalized, false);
+                    blows += !man.IsAttacking && man.TryStartThrust() ? 1 : 0;
+                }
+
+                yield return null;
+                foreach (MeleeCombatant man in men)
+                {
+                    Assert.That(man.transform.position.y, Is.GreaterThan(-0.1f), $"man {men.IndexOf(man)} was put down through the ground");
+                }
+            }
+
+            Assert.That(blows, Is.GreaterThan(count), "they did not strike");
         }
 
         [UnityTest]

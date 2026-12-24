@@ -49,6 +49,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0.1f)] private float fullSwingSpeed = 3f;
 
         private Rigidbody[] _bones;
+        private int _standingLayer;
+        private int _limpLayer;
         private Pose[] _stand;
         private Pose[] _getUpFrom;
         private MeleeCombatant _combatant;
@@ -117,6 +119,12 @@ namespace MedievalCombat.Combat
         private const float DroppedWeaponMass = 2f; // kg
         private const float DroppedShieldMass = 5f;
 
+        /// <summary>
+        /// The limbs of whoever is on his feet and has a capsule of his own: blades and arrows meet them, but
+        /// nobody who walks does (see <see cref="FirstPersonMotor"/>). A limp body lies in the way as before.
+        /// </summary>
+        public const string LimbsLayerName = "Limbs";
+
         private void Awake()
         {
             _combatant = GetComponent<MeleeCombatant>();
@@ -176,11 +184,13 @@ namespace MedievalCombat.Combat
 
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
             _forearmLength = Vector3.Distance(forearmRight.transform.position, handRight.position);
+            _limpLayer = gameObject.layer;
+            _standingLayer = TryGetComponent(out CharacterController controller) ? LayerMask.NameToLayer(LimbsLayerName) : _limpLayer;
             SetKinematic(true);
             _lastRootPosition = transform.position;
 
             // The player's own capsule must neither be pushed by its bones nor push the ragdoll.
-            if (TryGetComponent(out CharacterController controller))
+            if (controller != null)
             {
                 foreach (Rigidbody bone in _bones)
                 {
@@ -568,6 +578,7 @@ namespace MedievalCombat.Combat
         {
             foreach (Rigidbody bone in _bones)
             {
+                bone.gameObject.layer = kinematic ? _standingLayer : _limpLayer;
                 if (!kinematic)
                 {
                     bone.isKinematic = false;
