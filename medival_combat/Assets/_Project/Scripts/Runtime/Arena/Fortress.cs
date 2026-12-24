@@ -92,6 +92,8 @@ namespace MedievalCombat.Arena
             _garrison.Clear();
             _fires.Clear();
             _wicks.Clear();
+            _towerStairs.Clear();
+            _towerRooms.Clear();
         }
 
         protected override void BuildReflectionProbes(int arenaLayer)
@@ -110,7 +112,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>Out of the rain and the snow: in the keep and the barracks, and under the open sheds.</summary>
+        /// <summary>Out of the rain and the snow: in the keep, the barracks and the towers, and under the open sheds.</summary>
         public override bool Sheltered(Vector3 position)
         {
             Vector3 p = position - transform.position;
@@ -127,7 +129,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            return p.y < 3f && (L.Stable.Holds(p) || L.Smithy.Holds(p) || L.Shed.Holds(p));
+            return InATower(p) || p.y < 3f && (L.Stable.Holds(p) || L.Smithy.Holds(p) || L.Shed.Holds(p));
         }
 
         // ------------------------------------------------------------------ fire and light

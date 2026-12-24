@@ -186,14 +186,14 @@ namespace MedievalCombat.Arena
 
             if (o.Arched)
             {
-                int stones = Mathf.Max(5, Mathf.RoundToInt(Mathf.PI * o.Half / 0.34f)) | 1;
+                int stones = Mathf.Max(5, Mathf.RoundToInt(Mathf.PI * o.Half / Mathf.Min(0.34f, o.Half * 0.4f))) | 1;
                 for (int i = 0; i < stones; i++)
                 {
                     float a = Mathf.PI * (i + 0.5f) / stones;
                     var way = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                     Vector3 middle = new Vector3(o.X, spring, 0f);
                     float wide = 2f * o.Half * Mathf.Tan(Mathf.PI * 0.5f / stones) - 0.01f;
-                    Fine(Part.StoneWall).Beam(middle + way * o.Half, middle + way * (o.Half + (i == stones / 2 ? 0.52f : 0.42f)), wide, i == stones / 2 ? 0.2f : 0.12f, Vector3.forward, Tone(level, 0.1f), Next(0f, 5f), 1.2f);
+                    Fine(Part.StoneWall).Beam(middle + way * o.Half, middle + way * (o.Half + (i == stones / 2 ? 0.52f : 0.42f)), wide, i == stones / 2 ? 0.2f : 0.12f, Vector3.forward, Tone(level, 0.1f), Next(0f, 5f), 1f + 0.4f / o.Half);
                 }
             }
             else

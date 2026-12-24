@@ -8,6 +8,8 @@ namespace MedievalCombat.Arena
     public sealed partial class Fortress
     {
         private const float WalkInner = L.WallThick + L.WalkWide;
+        /// <summary>The towers: half as wide as they are, and how far out from their corner of the wall they stand.</summary>
+        private const float SquareHalf = 2.75f, SquareOut = 1.1f, RoundBody = 2.5f, RoundOut = 0.95f, CrownJut = 0.34f;
 
         /// <summary>Where stairs go up to the walk: the side of the wall, and where along it their foot and head are.</summary>
         private static readonly (int side, float foot, float head)[] WalkStairs = { (10, 27.4f, 33f), (7, 5f, 10.6f), (3, 5.2f, 10.8f), (5, 4.4f, 10f) };
@@ -19,6 +21,7 @@ namespace MedievalCombat.Arena
                 L.Side side = L.Sides[i];
                 At(side.Origin, side.Rotation);
                 L.Gate? gate = null;
+                int next = (i + 1) % L.Corners.Length; // the side starts there, and ends at its own corner
                 foreach (L.Gate g in L.Gates)
                 {
                     gate = g.Side == i ? g : gate;
@@ -27,12 +30,12 @@ namespace MedievalCombat.Arena
                 if (gate is L.Gate through)
                 {
                     float left = through.Along - through.Reach, right = through.Along + through.Reach;
-                    Curtain(z => side.Start(z), _ => left);
-                    Curtain(_ => right, z => side.End(z));
+                    Curtain(z => side.Start(z), _ => left, ClearOfTower(next), 0.02f);
+                    Curtain(_ => right, z => side.End(z), 0.02f, ClearOfTower(i));
                 }
                 else
                 {
-                    Curtain(z => side.Start(z), z => side.End(z));
+                    Curtain(z => side.Start(z), z => side.End(z), ClearOfTower(next), ClearOfTower(i));
                 }
 
                 Walk(i, side, gate);
@@ -50,11 +53,11 @@ namespace MedievalCombat.Arena
                 Quaternion a = L.Sides[i].Rotation, b = L.Sides[(i + L.Sides.Length - 1) % L.Sides.Length].Rotation;
                 Quaternion turn = Quaternion.Slerp(a, b, 0.5f);
                 bool square = corner.Tower == L.Tower.Square;
-                Vector3 at = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? 1.1f : 0.95f);
+                Vector3 at = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? SquareOut : RoundOut);
                 At(at, turn);
                 if (square)
                 {
-                    SquareTower(2.75f, 9.6f);
+                    SquareTower(SquareHalf, 9.6f);
                 }
                 else
                 {
@@ -72,8 +75,8 @@ namespace MedievalCombat.Arena
             BuildStakes();
         }
 
-        /// <summary>A stretch of wall in the space of its side; its ends are given for each distance outwards.</summary>
-        private void Curtain(System.Func<float, float> start, System.Func<float, float> end)
+        /// <summary>A stretch of wall in the space of its side; its ends are given for each distance outwards, and how far from them the breastwork keeps.</summary>
+        private void Curtain(System.Func<float, float> start, System.Func<float, float> end, float clearAtStart, float clearAtEnd)
         {
             const float foot = -0.7f, batter = 1.5f, spread = 0.38f, thick = L.WallThick, top = L.WallTop;
             TownMesh stone = Fine(Part.StoneWall);
@@ -97,7 +100,7 @@ namespace MedievalCombat.Arena
                 stone.Beam(new Vector3(x, 3.02f, 0.56f), new Vector3(x, 3.62f, -0.02f), 1.16f, 0.14f, new Vector3(0f, 0.7f, 0.7f), Tone(1.12f));
             }
 
-            Battlement(s0 + 0.02f, e0 - 0.02f, top);
+            Battlement(s0 + clearAtStart, e0 - clearAtEnd, top);
             float from = Mathf.Min(s0, start(-thick)), to = Mathf.Max(e0, end(-thick));
             Solid(_colStone, new Vector3(from, foot, -thick), new Vector3(to, top, 0f));
         }
@@ -184,7 +187,8 @@ namespace MedievalCombat.Arena
         {
             TownMesh stone = Fine(Part.StoneWall);
             stone.Box(new Vector3(-half - 0.25f, -0.9f, -half - 0.05f), new Vector3(half + 0.25f, 1.1f, half + 0.25f), Tone(0.95f, 0.04f));
-            stone.Box(new Vector3(-half, 1.1f, -half), new Vector3(half, top, half), Tone(1f, 0.04f));
+            stone.Box(new Vector3(-half, 1.1f, -half), new Vector3(half, L.WallTop, half), Tone(1f, 0.04f));
+            TowerWalls(half, half, 0.5f, top - 0.14f, k => 6.4f);
             foreach (float x in new[] { -1f, 1f })
             {
                 foreach (float z in new[] { -1f, 1f })
@@ -193,13 +197,13 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            Solid(_colStone, new Vector3(-half, -0.9f, -half), new Vector3(half, top, half));
-            Crown(half, top);
+            Solid(_colStone, new Vector3(-half, -0.9f, -half), new Vector3(half, TowerFloor, half));
+            Crown(half, top, false);
+            TowerInside(Outline.Rectangle(half - 0.5f, half - 0.5f), 0.8f, top + 0.02f, Outline.Rectangle(half + CrownJut - 0.05f, half + CrownJut - 0.05f), false, 0.5f);
             for (int k = 0; k < 4; k++)
             {
                 Within(Vector3.zero, Quaternion.Euler(0f, k * 90f, 0f), () =>
                 {
-                    Slit(new Vector3(0f, 6f, half));
                     if (k != 2)
                     {
                         Slit(new Vector3(0f, 2.6f, half));
@@ -208,10 +212,10 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>A crenellated top that stands out on corbels.</summary>
-        private void Crown(float half, float top)
+        /// <summary>A crenellated top that stands out on corbels; <paramref name="floored"/> unless stairs come up through it.</summary>
+        private void Crown(float half, float top, bool floored = true)
         {
-            const float jut = 0.34f;
+            const float jut = CrownJut;
             for (int k = 0; k < 4; k++)
             {
                 Within(Vector3.zero, Quaternion.Euler(0f, k * 90f, 0f), () =>
@@ -228,15 +232,23 @@ namespace MedievalCombat.Arena
                 });
             }
 
-            Fine(Part.StoneWall).Box(new Vector3(-half - jut + 0.05f, top - 0.14f, -half - jut + 0.05f), new Vector3(half + jut - 0.05f, top + 0.02f, half + jut - 0.05f), Tone(0.95f));
+            if (floored)
+            {
+                Fine(Part.StoneWall).Box(new Vector3(-half - jut + 0.05f, top - 0.14f, -half - jut + 0.05f), new Vector3(half + jut - 0.05f, top + 0.02f, half + jut - 0.05f), Tone(0.95f));
+            }
         }
 
-        private void Slit(Vector3 at, float height = 1.15f)
+        /// <summary>The dressed stones of an arrow loop, and the dark behind it unless there is a real opening.</summary>
+        private void Slit(Vector3 at, float height = 1.15f, bool open = false)
         {
             Within(at, Quaternion.identity, () =>
             {
-                Fine(Part.Opening).Quad(new Vector3(-0.07f, -height * 0.5f, 0.012f), new Vector3(0.07f, -height * 0.5f, 0.012f), new Vector3(0.07f, height * 0.5f, 0.012f), new Vector3(-0.07f, height * 0.5f, 0.012f), Tone(1f));
-                Fine(Part.Opening).Quad(new Vector3(-0.2f, -0.06f, 0.013f), new Vector3(0.2f, -0.06f, 0.013f), new Vector3(0.2f, 0.06f, 0.013f), new Vector3(-0.2f, 0.06f, 0.013f), Tone(1f));
+                if (!open)
+                {
+                    Fine(Part.Opening).Quad(new Vector3(-0.07f, -height * 0.5f, 0.012f), new Vector3(0.07f, -height * 0.5f, 0.012f), new Vector3(0.07f, height * 0.5f, 0.012f), new Vector3(-0.07f, height * 0.5f, 0.012f), Tone(1f));
+                    Fine(Part.Opening).Quad(new Vector3(-0.2f, -0.06f, 0.013f), new Vector3(0.2f, -0.06f, 0.013f), new Vector3(0.2f, 0.06f, 0.013f), new Vector3(-0.2f, 0.06f, 0.013f), Tone(1f));
+                }
+
                 foreach (float x in new[] { -1f, 1f })
                 {
                     Fine(Part.StoneWall).Box(new Vector3(x * 0.15f - 0.08f, -height * 0.5f - 0.1f, -0.02f), new Vector3(x * 0.15f + 0.08f, -0.1f, 0.05f), Tone(1.12f, 0.1f), Next(0f, 5f));
@@ -245,11 +257,12 @@ namespace MedievalCombat.Arena
             });
         }
 
-        /// <summary>An eight-sided tower with a boarded gallery that stands out under a pointed roof of shingles.</summary>
+        /// <summary>An eight-sided tower with a boarded gallery to look out from, under a pointed roof of shingles.</summary>
         private void RoofedTower(int index)
         {
             const int sides = 8;
-            float body = 2.5f, top = 8.4f + index % 3 * 0.55f, gallery = body + 0.72f, eave = top + 2.5f, rise = 4.3f + index % 2 * 0.5f, reach = gallery + 0.62f;
+            const float body = RoundBody, thick = 0.4f;
+            float top = 8.4f + index % 3 * 0.55f, gallery = body + 0.72f, eave = top + 2.5f, rise = 4.3f + index % 2 * 0.5f, reach = gallery + 0.62f;
             float corner = 1f / Mathf.Cos(Mathf.PI / sides), side = Mathf.Tan(Mathf.PI / sides) * 2f;
             for (int k = 0; k < sides; k++)
             {
@@ -259,13 +272,14 @@ namespace MedievalCombat.Arena
                     float half = body * side * 0.5f, broad = (body + 0.3f) * side * 0.5f;
                     Vector2 uv = new Vector2(face * body * side, 0f);
                     Face(Fine(Part.StoneWall), new Vector3(-broad, -0.9f, body + 0.3f), new Vector3(broad, -0.9f, body + 0.3f), new Vector3(half, 1.4f, body), new Vector3(-half, 1.4f, body), Vector3.forward, Tone(0.95f, 0.04f), uv);
-                    Face(Fine(Part.StoneWall), new Vector3(-half, 1.4f, body), new Vector3(half, 1.4f, body), new Vector3(half, top, body), new Vector3(-half, top, body), Vector3.forward, Tone(1f, 0.04f), uv + Vector2.up * 2.3f);
-                    Fine(Part.StoneWall).Box(new Vector3(-half - 0.04f, 4.35f, body - 0.1f), new Vector3(half + 0.04f, 4.55f, body + 0.08f), Tone(1.12f));
-                    if (face % 2 == 0)
+                    Face(Fine(Part.StoneWall), new Vector3(-half, 1.4f, body), new Vector3(half, 1.4f, body), new Vector3(half, L.WallTop, body), new Vector3(-half, L.WallTop, body), Vector3.forward, Tone(1f, 0.04f), uv + Vector2.up * 1.4f);
+                    TowerWall(half, body, thick, top + 0.14f, face == 4, face % 2 == 0 ? 6.3f : 0f);
+                    if (face != 4)
                     {
-                        Slit(new Vector3(0f, 6.3f, body));
+                        Fine(Part.StoneWall).Box(new Vector3(-half - 0.04f, 4.1f, body - 0.1f), new Vector3(half + 0.04f, 4.3f, body + 0.08f), Tone(1.12f));
                     }
-                    else if (face == 1 || face == 7)
+
+                    if (face == 1 || face == 7)
                     {
                         Slit(new Vector3(0f, 2.9f, body));
                     }
@@ -275,10 +289,9 @@ namespace MedievalCombat.Arena
                     foreach (float x in new[] { -0.6f, 0.6f })
                     {
                         Beam(new Vector3(x, top - 0.95f, body - 0.02f), new Vector3(x * 1.1f, top + 0.02f, gallery - 0.06f), 0.15f, 0.14f, Vector3.right, Tone(1f));
-                        Beam(new Vector3(x * 1.1f, top + 0.08f, body - 0.3f), new Vector3(x * 1.1f, top + 0.08f, gallery + 0.12f), 0.17f, 0.17f, Vector3.up, Tone(1f));
+                        Beam(new Vector3(x * 1.1f, top + 0.08f, body - thick + 0.02f), new Vector3(x * 1.1f, top + 0.08f, gallery + 0.12f), 0.17f, 0.17f, Vector3.up, Tone(1f));
                     }
 
-                    Fine(Part.WoodPlanks).Box(new Vector3(-g, top + 0.14f, body - 0.5f), new Vector3(g, top + 0.2f, gallery), Tone(0.8f));
                     BoardWall(new Vector3(-g, 0f, gallery), new Vector3(g, 0f, gallery), top + 0.1f, top + 1.25f, 1.05f, 0.02f);
                     foreach (float x in new[] { -1f, 1f })
                     {
@@ -288,15 +301,24 @@ namespace MedievalCombat.Arena
                     Beam(new Vector3(-g, top + 1.25f, gallery + 0.03f), new Vector3(g, top + 1.25f, gallery + 0.03f), 0.13f, 0.1f, Vector3.forward, Tone(1f));
                     Beam(new Vector3(-g, eave - 0.06f, gallery), new Vector3(g, eave - 0.06f, gallery), 0.2f, 0.2f, Vector3.forward, Tone(1f));
                     Beam(new Vector3(g, top, gallery), new Vector3(g, eave, gallery), 0.19f, 0.19f, Vector3.forward, Tone(1f));
-                    Fine(Part.Opening).Quad(new Vector3(-g, top + 0.2f, body - 0.2f), new Vector3(g, top + 0.2f, body - 0.2f), new Vector3(g, eave + 0.2f, body - 0.2f), new Vector3(-g, eave + 0.2f, body - 0.2f), Tone(1f));
+                    Solid(_colWood, new Vector3(-g, top, gallery - 0.05f), new Vector3(g, top + 1.3f, gallery + 0.08f));
+                    foreach (float x in new[] { -1f, 1f })
+                    {
+                        Solid(_colWood, new Vector3(x < 0f ? -g : g - 0.62f, top + 1.3f, gallery - 0.05f), new Vector3(x < 0f ? -g + 0.62f : g, eave, gallery + 0.08f));
+                    }
+
 
                     PointedRoof(sides, reach, eave - 0.25f, rise);
                 });
             }
 
             Crest(eave - 0.25f + rise, index % 2 == 0);
-            _colStone.Cylinder(_place.MultiplyPoint3x4(new Vector3(0f, -0.9f, 0f)), Vector3.up, body * corner, body * corner, top + 0.9f, sides);
-            _colWood.Cylinder(_place.MultiplyPoint3x4(new Vector3(0f, top, 0f)), Vector3.up, gallery * corner, gallery * corner, 2.4f, sides);
+            Vector3 king = new Vector3(0f, top + 0.1f, 0f);
+            Fine(Part.Timber).Log(king, new Vector3(0f, eave + rise - 0.7f, 0f), 0.13f, 0.1f, 9, Tone(0.95f));
+            _colWood.Cylinder(_place.MultiplyPoint3x4(king), Vector3.up, 0.13f, 0.13f, 3f, 8);
+            TowerInside(Outline.Octagon(body - thick), 0.8f, top + 0.2f, Outline.Octagon(gallery), true, thick);
+            _colStone.Cylinder(_place.MultiplyPoint3x4(new Vector3(0f, -0.9f, 0f)), Vector3.up, body * corner, body * corner, TowerFloor + 0.9f, sides);
+            _colWood.Cylinder(_place.MultiplyPoint3x4(new Vector3(0f, eave - 0.25f, 0f)), Vector3.up, reach * corner, 0.05f, rise, sides, false);
         }
 
         /// <summary>The side towards +Z of a pointed roof, flared at its foot.</summary>
@@ -373,23 +395,23 @@ namespace MedievalCombat.Arena
                 {
                     TownMesh stone = Fine(Part.StoneWall);
                     stone.Box(new Vector3(-tower - 0.02f, -0.7f, -deep), new Vector3(tower + 0.02f, 1.2f, deep + 0.22f), Tone(0.95f, 0.04f));
-                    stone.Box(new Vector3(-tower, 1.2f, -deep), new Vector3(tower, gate.TowerTop, deep), Tone(1f, 0.04f));
+                    stone.Box(new Vector3(-tower, 1.2f, -deep), new Vector3(tower, L.WallTop, deep), Tone(1f, 0.04f));
+                    TowerWalls(tower, deep, 0.45f, gate.TowerTop - 0.14f, k => k == 0 ? gate.TowerTop - 1.9f : 0f);
                     foreach (float x in new[] { -1f, 1f })
                     {
                         Within(new Vector3(0f, 1.2f, 0f), Quaternion.identity, () => Quoins(new Vector3(x * tower, 0f, deep), x, 1f, gate.TowerTop - 1.6f));
                     }
 
-                    Solid(_colStone, new Vector3(-tower, -0.7f, -deep), new Vector3(tower, gate.TowerTop, deep));
-                    CrownOver(tower, deep, gate.TowerTop);
+                    Solid(_colStone, new Vector3(-tower, -0.7f, -deep), new Vector3(tower, TowerFloor, deep));
+                    CrownOver(tower, deep, gate.TowerTop, false);
+                    TowerInside(Outline.Rectangle(tower - 0.45f, deep - 0.45f), main ? 0.78f : 0.5f, gate.TowerTop + 0.02f, Outline.Rectangle(tower + 0.25f, deep + 0.25f), false, 0.45f);
                     Slit(new Vector3(0f, 2.4f, deep + 0.0f));
-                    Slit(new Vector3(0f, gate.TowerTop - 1.9f, deep));
                     if (main)
                     {
                         Banner(new Vector3(0f, 6.3f, deep), 1.25f, 2.7f, Part.ClothRed);
                     }
 
                     Torch(new Vector3(-side * (tower - 0.45f), 2.35f, deep + 0.22f), 9f, 2.2f, true);
-                    Within(Vector3.zero, Quaternion.Euler(0f, 180f, 0f), () => Slit(new Vector3(0f, gate.TowerTop - 1.9f, deep)));
                 });
             }
 
@@ -439,7 +461,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Like <see cref="Crown"/>, for a tower that is not square.</summary>
-        private void CrownOver(float half, float deep, float top)
+        private void CrownOver(float half, float deep, float top, bool floored = true)
         {
             for (int k = 0; k < 4; k++)
             {
@@ -458,7 +480,10 @@ namespace MedievalCombat.Arena
                 });
             }
 
-            Fine(Part.StoneWall).Box(new Vector3(-half - 0.25f, top - 0.14f, -deep - 0.25f), new Vector3(half + 0.25f, top + 0.02f, deep + 0.25f), Tone(0.95f));
+            if (floored)
+            {
+                Fine(Part.StoneWall).Box(new Vector3(-half - 0.25f, top - 0.14f, -deep - 0.25f), new Vector3(half + 0.25f, top + 0.02f, deep + 0.25f), Tone(0.95f));
+            }
         }
 
         /// <summary>One leaf of a gate, hinged at <paramref name="hinge"/> and folded back into the passage.</summary>

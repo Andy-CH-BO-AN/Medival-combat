@@ -98,7 +98,7 @@ namespace MedievalCombat.Arena
         }
 
         public static readonly Gate MainGate = new Gate(10, 17.8f, 2.1f, 2.3f, 9.4f, 6.9f);
-        public static readonly Gate EastGate = new Gate(2, 13.2f, 1.7f, 1.55f, 7.4f, 6.2f);
+        public static readonly Gate EastGate = new Gate(2, 13.2f, 1.7f, 1.95f, 7.4f, 6.2f);
         public static readonly Gate[] Gates = { MainGate, EastGate };
 
         // ---- What stands in the yard ----

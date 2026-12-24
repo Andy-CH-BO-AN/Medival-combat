@@ -84,6 +84,47 @@ namespace MedievalCombat.Tests
             Assert.That(Roofed(player), Is.False, "out in the open");
         }
 
+        /// <summary>
+        /// About 40 s of play: from the yard up onto the wall-walk and to the top of the square tower,
+        /// then up a watchtower and a tower of each gate, whose stairs are all of another size.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThePlayer_ClimbsTheTowers_FromTheYard_ToTheirTops()
+        {
+            yield return Load(ExplorePath);
+            FirstPersonMotor player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<FirstPersonMotor>();
+            player.GetComponent<PlayerInputReader>().enabled = false; // the test steers him
+            var fortress = Object.FindAnyObjectByType<Fortress>();
+
+            Vector3[] To(Vector3 near) => fortress.TowerStairs.OrderBy(way => Vector3.Distance(way[0], near)).First();
+            Vector3[] square = To(CornerWith(FortressLayout.Tower.Square));
+
+            // Up the stairs by the wall west of it.
+            FortressLayout.Side side = FortressLayout.Sides[7];
+            const float walk = -FortressLayout.WallThick - FortressLayout.WalkWide * 0.5f, stairs = -FortressLayout.WallThick - FortressLayout.WalkWide - 0.68f;
+            player.Teleport(side.At(4f, stairs, 0.1f), 0f);
+            yield return Walk(player, "up onto the wall-walk", side.At(11.2f, stairs), side.At(11.2f, walk), side.At(side.Length - 1.5f, walk));
+            Assert.That(player.transform.position.y, Is.EqualTo(FortressLayout.WallTop).Within(0.12f), "on the wall-walk");
+
+            foreach (Vector3[] way in new[] { square, To(CornerWith(FortressLayout.Tower.Roofed)), To(FortressLayout.MainGate.Position), To(FortressLayout.EastGate.Position) })
+            {
+                if (way != square)
+                {
+                    player.Teleport(way[0] + Vector3.up * 0.1f, 0f);
+                }
+
+                yield return Walk(player, "up the tower", way);
+                Assert.That(player.transform.position.y, Is.EqualTo(way[^1].y).Within(0.12f), "on its top");
+                Assert.That(way[^1].y, Is.GreaterThan(FortressLayout.WallTop + 3f), "well above the wall");
+            }
+        }
+
+        private static Vector3 CornerWith(FortressLayout.Tower tower)
+        {
+            Vector2 at = FortressLayout.Corners.First(c => c.Tower == tower).At;
+            return new Vector3(at.x, FortressLayout.WallTop, at.y);
+        }
+
         [UnityTest]
         public IEnumerator TheDuel_IsFoughtInTheYard_ByTwo_WhileTheGarrisonLooksOn()
         {
