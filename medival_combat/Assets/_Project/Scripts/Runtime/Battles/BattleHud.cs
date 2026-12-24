@@ -1,13 +1,16 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace MedievalCombat.Battles
 {
     /// <summary>
     /// How the battle stands: how many are left on each side (yours with a blue wedge, theirs with an
-    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result.
+    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result. In the
+    /// Body style the gong and the horns tell it (<see cref="FightSignals"/>), and the numbers show while Tab is held.
     /// </summary>
     public sealed class BattleHud : MonoBehaviour
     {
@@ -82,8 +85,12 @@ namespace MedievalCombat.Battles
             }
 
             bool words = CueSettings.Words;
-            DrawCounts(words);
-            if (_match.Current == BattleMatch.State.Countdown)
+            if (CueSettings.Style != CueStyle.Body || !SoundSettings.Enabled || AsksForCounts)
+            {
+                DrawCounts(words);
+            }
+
+            if (_match.Current == BattleMatch.State.Countdown && FightSignals.WritesCountdown)
             {
                 Say(Mathf.CeilToInt(_match.CountdownRemaining).ToString(), MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
                 if (words)
@@ -112,6 +119,10 @@ namespace MedievalCombat.Battles
                 Say(MenuInput.UsingPad ? "LB、RB 換人" : "A、D 換人，滑鼠轉視角", new Color(1f, 1f, 1f, 0.75f), _small, MenuStyle.Height - 78f, 30f);
             }
         }
+
+        /// <summary>He holds the key that shows how many are left, where only the horns tell it otherwise.</summary>
+        public static bool AsksForCounts =>
+            (Keyboard.current != null && Keyboard.current.tabKey.isPressed) || (Gamepad.current != null && Gamepad.current.selectButton.isPressed);
 
         private static void Say(string text, Color color, GUIStyle style, float top, float height)
         {

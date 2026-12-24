@@ -111,6 +111,21 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator ASidesHorn_SoundsAtHalf_AndAgainAtItsLast()
+        {
+            _audio.Library = Library(0.05f, SoundId.Horn);
+            yield return null;
+            var signals = new FightSignals();
+            signals.Standing(true, 6, 10, Vector3.zero);
+            Assert.That(_played, Is.Empty, "more than half stand");
+            signals.Standing(true, 5, 10, Vector3.zero);
+            signals.Standing(true, 4, 10, Vector3.zero);
+            Assert.That(_played.Count, Is.EqualTo(1), "once at half");
+            signals.Standing(true, 2, 10, Vector3.zero);
+            Assert.That(_played.Count, Is.EqualTo(2), "at its last");
+        }
+
+        [UnityTest]
         public IEnumerator OnlyAWearyMan_IsHeardBreathing()
         {
             _audio.Library = Library(0.05f, SoundId.Breath);

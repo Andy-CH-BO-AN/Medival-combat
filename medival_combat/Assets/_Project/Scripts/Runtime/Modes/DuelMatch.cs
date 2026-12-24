@@ -3,6 +3,7 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Mounts;
 using MedievalCombat.UI;
 using UnityEngine;
@@ -51,6 +52,7 @@ namespace MedievalCombat.Modes
         private PauseMenu _pauseMenu;
         private float _stateSince;
         private readonly MenuInput _input = new MenuInput();
+        private readonly FightSignals _signals = new FightSignals();
         private MenuList _result;
         private GUIStyle _big;
         private GUIStyle _bar;
@@ -218,6 +220,11 @@ namespace MedievalCombat.Modes
 
         private void Update()
         {
+            if (Current == State.Countdown)
+            {
+                _signals.CountDown(CountdownRemaining, (player.transform.position + opponent.transform.position) * 0.5f);
+            }
+
             switch (Current)
             {
                 case State.Countdown when Time.time >= _stateSince + countdownSeconds:
@@ -288,7 +295,7 @@ namespace MedievalCombat.Modes
             }
 
             bool words = CueSettings.Words;
-            if (Current == State.Countdown)
+            if (Current == State.Countdown && FightSignals.WritesCountdown)
             {
                 int n = Mathf.CeilToInt(CountdownRemaining);
                 _big.normal.textColor = MenuStyle.Gold;
@@ -319,8 +326,12 @@ namespace MedievalCombat.Modes
 
             if (!CueSettings.Words)
             {
-                DrawOpponentSigns(w);
-                return;
+                if (CueSettings.Style == CueStyle.Signs)
+                {
+                    DrawOpponentSigns(w);
+                }
+
+                return; // otherwise he and his mount show it themselves
             }
 
             const float width = 420f;
