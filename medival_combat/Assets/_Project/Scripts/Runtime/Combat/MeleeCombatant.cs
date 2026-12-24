@@ -903,6 +903,7 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            DropShieldOverhead();
             EnterPhase(Phase.Stunned);
             _phaseDuration = Mathf.Max(0.01f, seconds);
         }
@@ -1055,6 +1056,7 @@ namespace MedievalCombat.Combat
 
         private void OnDied(Health health, HitInfo hit)
         {
+            ShieldOverhead = false;
             EnterPhase(Phase.Idle);
         }
 
@@ -1449,6 +1451,12 @@ namespace MedievalCombat.Combat
                 push = push.sqrMagnitude > 1e-6f ? push.normalized : transform.forward;
                 Vector3 point = other.ClosestPoint(face);
                 owner.TryGetComponent(out MeleeCombatant defender);
+                if (defender != null && defender.BearsOverhead(viewAnchor.position))
+                {
+                    Raise(new CombatContact(ContactType.Blocked, point, push, this, defender, SurfaceKind.Wood));
+                    return true;
+                }
+
                 bool guarded = defender != null && defender.CurrentPhase == Phase.Block && defender.IsInBlockCone(viewAnchor.position);
                 var hit = new HitInfo(zone.Zone, guarded ? 0f : damage * Strength, false, point, push, 4f, gameObject, weapon,
                     CurrentAttack, strength: Strength);

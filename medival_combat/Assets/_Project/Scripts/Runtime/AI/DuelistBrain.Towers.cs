@@ -8,8 +8,9 @@ namespace MedievalCombat.AI
     /// <summary>
     /// The duelist and towers. In a battle an archer with nobody near him takes a free one and shoots
     /// from its rail until there is nobody left to shoot at, or somebody has come up. Whoever has no bow
-    /// climbs up to an enemy there, one at a time; the others look for somebody else, or wait under the
-    /// deck where no arrow finds them. Who stands on the deck kicks down whoever comes up the ladder.
+    /// climbs up to an enemy there, one close behind the other, his shield over his head if he has one; the
+    /// others look for somebody else, or wait under the deck where no arrow finds them. Who stands on the
+    /// deck kicks down whoever comes up the ladder.
     /// </summary>
     public sealed partial class DuelistBrain
     {
@@ -32,7 +33,13 @@ namespace MedievalCombat.AI
 
         private Climber _climber;
         private bool _goesUp;
+        /// <summary>He has got no further since then; and how high he was.</summary>
         private float _stuckSince;
+        private float _climbedTo;
+        /// <summary>He gives up behind another on the ladder after this long, and before the full deck (s).</summary>
+        private const float StuckBehind = 6f, StuckAtTheTop = 3f;
+        /// <summary>Somebody below him does not make way: he drops after this long, and from where it would hurt after that (s).</summary>
+        private const float DropsAfter = 3f, DropsFarAfter = 8f;
         private Ladder _post;            // the tower he keeps, or is on his way to
         private float _nextTower;
         private float _lastTarget;
@@ -88,7 +95,7 @@ namespace MedievalCombat.AI
             _lookout = ladder.Foot;
             float least = float.PositiveInfinity;
             NavGround ground = NavGround.Current;
-            Vector3 middle = ladder.transform.position;
+            Vector3 middle = ladder.Base;
             for (int i = 0; i < 12 && ground != null; i++)
             {
                 Vector3 away = Quaternion.Euler(0f, i * 30f, 0f) * ladder.Facing * ShootsUpFrom;
@@ -171,6 +178,7 @@ namespace MedievalCombat.AI
 
             _goesUp = up;
             _stuckSince = Time.time;
+            _climbedTo = _climber.Height;
             return true;
         }
 
@@ -179,30 +187,50 @@ namespace MedievalCombat.AI
             Ladder ladder = _self.OnLadder;
             if (_goesUp && _post == null && (opponent == null || opponent.IsDead || Ladder.Of(opponent) != ladder))
             {
-                _goesUp = false; // nobody up there any more
+                MeleeCombatant another = EnemyOn(ladder);
+                if (another != null)
+                {
+                    Engage(another);
+                }
+                else
+                {
+                    TurnBack(); // nobody up there any more
+                }
             }
 
-            if (_climber.Height < ladder.Highest - 0.05f || !_goesUp)
+            float still = Time.time - _stuckSince;
+            if (Mathf.Abs(_climber.Height - _climbedTo) > 0.05f || !_climber.HasHold)
             {
-                _stuckSince = Time.time;
+                (_stuckSince, _climbedTo) = (Time.time, _climber.Height);
             }
-            else if (Time.time > _stuckSince + 3f)
+            else if (_goesUp && (ladder.ComesDownFrom(_climber.Height) || still > (_climber.Height < ladder.Highest - 0.05f ? StuckBehind : StuckAtTheTop)))
             {
-                _goesUp = false; // they stand in the gap
+                TurnBack(); // they stand in the gap, or he before him does not get on
                 _mayClimbAt = Time.time + Range(TryAgain);
             }
+            else if (!_goesUp && still > (_climber.Height < MeleeCombatant.SafeFall ? DropsAfter : DropsFarAfter))
+            {
+                _climber.LetGo();
+                return;
+            }
 
+            _self.HoldShieldOverhead(_goesUp && _post == null);
             _climber.Steer(_goesUp ? 1f : -1f);
             float yaw = Vector3.SignedAngle(transform.forward, ladder.Facing, Vector3.up), pitch = _motor.Pitch - (_goesUp ? -25f : 30f);
             _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -120f * dt, 120f * dt), Mathf.Clamp(pitch, -90f * dt, 90f * dt)));
+        }
+
+        private void TurnBack()
+        {
+            _goesUp = false;
+            (_stuckSince, _climbedTo) = (Time.time, _climber.Height);
         }
 
         // ------------------------------------------------------------------ on the deck
 
         private bool KeepsDeck(Ladder deck, float dt)
         {
-            Climber guest = deck.User;
-            bool enemyComes = guest != null && Sides.AreEnemies(_self, guest.GetComponent<MeleeCombatant>());
+            Climber guest = deck.EnemyOf(_self);
             MeleeCombatant intruder = EnemyOn(deck);
             if (intruder != null)
             {
@@ -210,7 +238,7 @@ namespace MedievalCombat.AI
                 _behindSomething = false;
                 _lastTarget = Time.time;
                 bool nearerOut = (deck.Mouth - transform.position).sqrMagnitude < (deck.Mouth - intruder.transform.position).sqrMagnitude;
-                if (_self.HasBow && _post != null && nearerOut && deck.User == null && !_self.IsAttacking)
+                if (_self.HasBow && _post != null && nearerOut && deck.Climbers.Count == 0 && !_self.IsAttacking)
                 {
                     _comesDown = true; // the tower is lost
                 }
@@ -219,9 +247,9 @@ namespace MedievalCombat.AI
                     return false; // up here they fight as anywhere
                 }
             }
-            else if (enemyComes)
+            else if (guest != null && NearestToTheMouth(deck))
             {
-                Engage(guest.GetComponent<MeleeCombatant>());
+                Engage(guest.Fighter);
                 KickDown(deck, guest, dt);
                 return true;
             }
@@ -259,7 +287,7 @@ namespace MedievalCombat.AI
             Vector3 mouth = deck.Mouth;
             LowerBlock();
             _self.CancelDraw();
-            if (deck.User == null && deck.InReach(transform.position) && Take(deck, false))
+            if (deck.Climbers.Count == 0 && deck.InReach(transform.position) && Take(deck, false))
             {
                 LeavePost(TowerPause);
                 return true;
@@ -269,11 +297,28 @@ namespace MedievalCombat.AI
             return true;
         }
 
+        /// <summary>Of several up here one keeps the ladder; the others shoot on.</summary>
+        private bool NearestToTheMouth(Ladder deck)
+        {
+            float mine = (deck.Mouth - transform.position).sqrMagnitude;
+            foreach (MeleeCombatant one in deck.Keepers)
+            {
+                if (one != _self && one != null && !one.IsDead && deck.Holds(one.transform.position)
+                    && (deck.Mouth - one.transform.position).sqrMagnitude < mine
+                    && !(one.TryGetComponent(out HitReactions reactions) && reactions.IsDown))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private void LeavePost(float pause)
         {
-            if (_post != null && _post.Keeper == _self)
+            if (_post != null)
             {
-                _post.Keeper = null;
+                _post.LeavePost(_self);
             }
 
             _post = null;
@@ -283,7 +328,7 @@ namespace MedievalCombat.AI
 
         private MeleeCombatant EnemyOn(Ladder deck)
         {
-            Crowd.Near(deck.Deck, 4f, Around);
+            Crowd.Near(deck.Deck, deck.Span + 0.3f, Around);
             foreach (MeleeCombatant one in Around)
             {
                 if (one != _self && !one.IsDead && one.OnLadder == null && deck.Holds(one.transform.position)
@@ -353,7 +398,7 @@ namespace MedievalCombat.AI
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
-            Vector3 eye = deck.AtTheRail(one.transform.position) + Vector3.up * EyeHeight;
+            Vector3 eye = deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight;
             return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
         }
 
@@ -365,7 +410,7 @@ namespace MedievalCombat.AI
             _friendInWay = false;
             WatchOpponent(dt);
             Face(Time.deltaTime);
-            Vector3 place = deck.AtTheRail(opponent.transform.position);
+            Vector3 place = deck.AtTheRail(opponent.transform.position, _self);
             Vector3 to = Flat(place - transform.position);
             _motor.SpeedScale = _self.MoveScale;
             StepOnDeck(deck, to.magnitude < 0.12f ? Vector3.zero : Vector3.ClampMagnitude(to * 2f, 1f), true);
@@ -414,11 +459,11 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
-                _post.Keeper = _self;
+                _post.TakePost(_self);
                 _comesDown = false;
             }
 
-            if (_post.Keeper != _self || pressed || EnemyOn(_post) != null)
+            if (pressed || EnemyOn(_post) != null)
             {
                 LeavePost(6f);
                 return false;
@@ -428,9 +473,8 @@ namespace MedievalCombat.AI
             _self.CancelDraw();
             if (_post.InReachBelow(transform.position))
             {
-                if (_post.User == null)
+                if (Take(_post, true))
                 {
-                    Take(_post, true);
                     _lastTarget = Time.time;
                 }
                 else
@@ -452,7 +496,7 @@ namespace MedievalCombat.AI
             foreach (Ladder ladder in Ladder.All)
             {
                 float distance = Flat(ladder.Foot - transform.position).magnitude;
-                bool taken = ladder.User != null || (ladder.Keeper != null && !ladder.Keeper.IsDead);
+                bool taken = !ladder.HasPost || ladder.EnemyOf(_self) != null;
                 bool useful = opponent != null && Flat(opponent.transform.position - ladder.Foot).magnitude < Bowshot;
                 if (distance < least && useful && !taken && EnemyOn(ladder) == null
                     && (NavGround.Current == null || NavGround.Current.IsReachable(transform.position, ladder.Foot, false)))
@@ -480,8 +524,7 @@ namespace MedievalCombat.AI
                 _mayClimbAt = Time.time + Range(TryAgain);
             }
 
-            bool turn = ladder.Next == null || ladder.Next == _self || ladder.Next.IsDead || Ladder.Of(ladder.Next) == ladder;
-            if (turn && ladder.User == null && Time.time >= _mayClimbAt)
+            if (MayFollow(ladder) && ladder.HasRoomBelow && Time.time >= _mayClimbAt)
             {
                 ladder.Next = _self;
                 _nextUp = ladder;
@@ -492,6 +535,10 @@ namespace MedievalCombat.AI
                     {
                         _mayClimbAt = Time.time + Range(TryAgain) + 1.5f; // should they throw him down
                     }
+                    else
+                    {
+                        Walk(Vector2.zero, false);
+                    }
                 }
                 else
                 {
@@ -501,7 +548,7 @@ namespace MedievalCombat.AI
                 return true;
             }
 
-            if (_nextUp == ladder && ladder.User == null)
+            if (_nextUp == ladder && ladder.HasRoomBelow)
             {
                 GiveUpTurn(); // not yet: let another try
             }
@@ -514,6 +561,10 @@ namespace MedievalCombat.AI
             GoTo(ladder.Shelter(_shelter), ladder.Foot - transform.position, dt, hurry: true);
             return true;
         }
+
+        /// <summary>It is nobody else's turn: whose it was is on his way up already, or up there.</summary>
+        private bool MayFollow(Ladder ladder) =>
+            ladder.Next == null || ladder.Next == _self || ladder.Next.IsDead || Ladder.Of(ladder.Next) == ladder;
 
         /// <summary>Nobody rides up a ladder: he gets off before it.</summary>
         private bool RidesUpTo(Ladder ladder, float dt)

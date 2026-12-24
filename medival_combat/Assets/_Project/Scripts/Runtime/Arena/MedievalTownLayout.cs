@@ -41,19 +41,22 @@ namespace MedievalCombat.Arena
             public readonly float AngleDeg;
             public readonly float HalfGapDeg;
             public readonly bool HasGatehouse;
+            /// <summary>Its ladder stands inside the wall, on this side of the way (1: the right of one who goes out).</summary>
+            public readonly float LadderSide;
 
-            public GateSpec(string name, float angleDeg, float halfGapDeg, bool hasGatehouse = true)
+            public GateSpec(string name, float angleDeg, float halfGapDeg, bool hasGatehouse = true, float ladderSide = 1f)
             {
                 Name = name;
                 AngleDeg = angleDeg;
                 HalfGapDeg = halfGapDeg;
                 HasGatehouse = hasGatehouse;
+                LadderSide = ladderSide;
             }
         }
 
         public static readonly GateSpec[] Gates =
         {
-            new GateSpec("Gate_SW", -118f, 4.8f),
+            new GateSpec("Gate_SW", -118f, 4.8f, ladderSide: -1f),
             new GateSpec("Gate_SE", -52f, 4.8f),
             new GateSpec("Gate_EastBridge", 7f, 5.2f),
             new GateSpec("Gate_NW", 136f, 4.2f),

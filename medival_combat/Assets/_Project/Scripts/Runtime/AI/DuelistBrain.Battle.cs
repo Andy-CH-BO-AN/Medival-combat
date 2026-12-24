@@ -235,8 +235,8 @@ namespace MedievalCombat.AI
             Ladder tower = one.transform.position.y - at.y > SameLevel ? Ladder.Of(one) : null;
             if (tower != null && !_self.HasBow)
             {
-                // Up a tower, and only one at a time gets there: sooner somebody down here.
-                waits = tower.User != null || (tower.Next != null && tower.Next != _self);
+                // Up a tower, where they get one after the other: sooner somebody down here.
+                waits = !tower.HasRoomBelow || !MayFollow(tower);
                 return cost + (waits ? 24f : 10f) + (Mine != null ? 20f : 0f);
             }
 
