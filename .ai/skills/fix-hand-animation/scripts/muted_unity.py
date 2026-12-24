@@ -92,10 +92,12 @@ def test():
         k = load.index(min(load))
         parts[k].append(n)
         load[k] += weight(n.split('.')[0])
+    began = time.time()
     with cf.ThreadPoolExecutor(len(parts)) as pool:
         results = list(pool.map(lambda k: run(k, sync(k), parts[k], f'tests{k}'), range(len(parts))))
     total = passed = 0
     seconds = {}
+    slow = []
     ok = True
     for k, (root, _) in enumerate(results):
         if root is None:
@@ -107,12 +109,14 @@ def test():
         for case in root.iter('test-case'):
             cls = case.get('classname', '').split('.')[-1]
             seconds[cls] = seconds.get(cls, 0) + float(case.get('duration', 0))
+            slow.append((float(case.get('duration', 0)), f"{cls}.{case.get('name')}"))
             if case.get('result') != 'Passed':
                 message = case.find('.//message')
                 print(f"FAIL {case.get('fullname')}\n{(message.text if message is not None else '') or ''}"[:2500])
     if not a.what and ok:
         (work / 'seconds.txt').write_text('\n'.join(f'{c} {s:.1f}' for c, s in seconds.items()))
-    print(f'{passed} of {total} passed')
+    print('slowest:', *(f'{s:7.1f} s  {name}' for s, name in sorted(slow, reverse=True)[:15]), sep='\n')
+    print(f'{passed} of {total} passed; the tests took {sum(seconds.values()):.0f} s, the whole run {time.time() - began:.0f} s')
     return ok and total > 0 and passed == total
 
 

@@ -20,7 +20,6 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
-            Time.captureDeltaTime = 1f / 60f;
             _world = new MountTestWorld();
             MountSteps.Any += _steps.Add;
         }
@@ -28,7 +27,6 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
-            Time.captureDeltaTime = 0f;
             MountSteps.Any -= _steps.Add;
             _steps.Clear();
             _played.Clear();
@@ -42,6 +40,7 @@ namespace MedievalCombat.Tests
 
         private void Listen()
         {
+            Application.targetFrameRate = 60; // sounds last as long as they last: played faster, they would run out of voices
             _app = new GameObject("App");
             var audio = _app.AddComponent<CombatAudio>();
             audio.Library = MountTestWorld.Load<SoundLibrary>("Assets/_Project/Audio/SoundLibrary.asset");

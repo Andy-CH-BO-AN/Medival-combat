@@ -22,13 +22,11 @@ namespace MedievalCombat.Tests
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private readonly List<Arrow> _arrows = new List<Arrow>();
         private WeaponDefinition _bow;
-        private int _previousFrameRate;
 
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _bow = Load<WeaponDefinition>(Weapons + "W_Bow.asset");
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
@@ -62,7 +60,7 @@ namespace MedievalCombat.Tests
             _hits.Clear();
             _contacts.Clear();
             _arrows.Clear();
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone) => _hits.Add(hit);
@@ -189,7 +187,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator NeverPassesThroughAThinBoard_EvenAtALowFrameRate()
         {
-            Application.targetFrameRate = 15;
+            TestClock.Fast(15);
             GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
             board.transform.position = new Vector3(0f, 1.4f, 6f);
             board.transform.localScale = new Vector3(2f, 2f, 0.01f);

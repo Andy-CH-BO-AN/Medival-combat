@@ -1,18 +1,26 @@
+using System;
 using MedievalCombat.Environment;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace MedievalCombat.App
 {
     /// <summary>
-    /// Esc during play pauses: time stops, the cursor is freed, and a panel offers
-    /// 繼續 (Esc again also resumes), the sound, blood, motion blur and depth of field switches and 回主選單. A mode can switch it off (e.g. the duel
-    /// once it is decided, where Esc goes straight to the menu).
+    /// Esc (or the gamepad's Start) during play pauses: time stops and a short list opens:
+    /// 繼續 (Esc again also resumes), the weather where there is any, 設定 and a way out: back to
+    /// the arena the game starts in, or, there, out of the game (<see cref="LeaveBy"/>). A mode can
+    /// switch it off (e.g. the duel once it is decided).
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
-        [Tooltip("Extra line under the title, e.g. the controls.")]
-        [SerializeField, TextArea] private string hint = "";
+        private const float Left = 90f, ListWidth = 700f, ShadeWidth = 1150f;
+
+        private readonly MenuInput _input = new MenuInput();
+        private MenuList _list;
+        private SettingsPage _settings;
+        private bool _inSettings;
+        private string _leave = "回到場上";
+        private Action _onLeave = GameScenes.ToMainMenu;
+        private bool _studio;
 
         /// <summary>When false Esc does nothing here (and an open pause is closed).</summary>
         public bool Allowed
@@ -30,6 +38,20 @@ namespace MedievalCombat.App
 
         private bool _allowed = true;
 
+        /// <summary>The list on show while paused: the menu's own or the settings'.</summary>
+        public MenuList List => _inSettings ? _settings.List : _list;
+
+        /// <summary>
+        /// What the last row says and does, and whether the settings offer the animation studio
+        /// (where leaving loses nothing).
+        /// </summary>
+        public void LeaveBy(string label, Action leave, bool studio)
+        {
+            _leave = label;
+            _onLeave = leave;
+            _studio = studio;
+        }
+
         private void OnDisable()
         {
             if (GamePause.IsPaused)
@@ -40,102 +62,103 @@ namespace MedievalCombat.App
 
         private void Update()
         {
-            Keyboard keyboard = Keyboard.current;
-            if (!_allowed || keyboard == null || !keyboard.escapeKey.wasPressedThisFrame)
+            if (!_allowed)
             {
                 return;
             }
 
-            if (GamePause.IsPaused)
+            if (!GamePause.IsPaused)
             {
-                GamePause.Resume();
+                if (MenuInput.PausePressed && MenuInput.Free)
+                {
+                    Open();
+                }
+
+                return;
+            }
+
+            if (_list == null)
+            {
+                Build(); // paused by someone else
+            }
+
+            _input.Read();
+            if (MenuInput.StartPressed || (!_inSettings && _input.Back))
+            {
+                Resume();
+            }
+            else if (_inSettings)
+            {
+                _settings.Handle(_input);
             }
             else
             {
-                GamePause.Pause();
+                _list.Handle(_input);
             }
+        }
+
+        private static void Resume()
+        {
+            MenuInput.Take();
+            GamePause.Resume();
+        }
+
+        private void Open()
+        {
+            MenuInput.Take();
+            Build();
+            _input.Reset();
+            GamePause.Pause();
+        }
+
+        private void Build()
+        {
+            _inSettings = false;
+            _settings = new SettingsPage(() => _inSettings = false, _studio);
+            _list = new MenuList().Add(MenuRow.Do("繼續", Resume));
+            if (WeatherController.Active != null)
+            {
+                _list.Add(MenuRow.Choose("天氣", CurrentWeather, StepWeather, oneAtATime: true));
+            }
+
+            _list.Add(MenuRow.Do("設定", () => _inSettings = true))
+                .Add(MenuRow.Do(_leave, _onLeave, apart: true));
+        }
+
+        private static string CurrentWeather() =>
+            WeatherController.Active != null ? WeatherSettings.Label(WeatherController.Active.Current) : string.Empty;
+
+        private static void StepWeather(int way)
+        {
+            if (WeatherController.Active == null)
+            {
+                return;
+            }
+
+            int count = WeatherSettings.All.Length;
+            int now = Array.IndexOf(WeatherSettings.All, WeatherController.Active.Current);
+            WeatherSettings.Selected = WeatherSettings.All[((now + way) % count + count) % count];
         }
 
         private void OnGUI()
         {
-            if (!GamePause.IsPaused)
+            if (!GamePause.IsPaused || _list == null)
             {
                 return;
             }
 
             GUI.depth = -10;
             MenuStyle.Fit();
-            MenuStyle.Shade(0.45f);
-            WeatherController weather = WeatherController.Active;
-            bool hasWeather = weather != null;
-            const float width = 420f;
-            float panelHeight = hasWeather ? 520f : 396f;
-            float x = (MenuStyle.Width - width) * 0.5f;
-            float y = (MenuStyle.Height - panelHeight) * 0.5f + 20f;
-            MenuStyle.Panel(new Rect(x - 30f, y - 20f, width + 60f, panelHeight));
-            GUI.Label(new Rect(x, y, width, 60f), "暫停", MenuStyle.Title);
-            if (!string.IsNullOrEmpty(hint))
+            MenuStyle.ShadeLeft(ShadeWidth);
+            float y = MenuStyle.Height * 0.3f;
+            if (_inSettings)
             {
-                GUI.Label(new Rect(x - 20f, y + 60f, width + 40f, 30f), hint, MenuStyle.Text);
+                _settings.Draw(Left, y, ListWidth);
+                return;
             }
 
-            float cursor = y + 98f;
-            if (GUI.Button(new Rect(x, cursor, width, 52f), "繼續", MenuStyle.Button))
-            {
-                GamePause.Resume();
-            }
-
-            cursor += 64f;
-            const float toggleGap = 8f;
-            const float toggleH = 46f;
-            float half = (width - toggleGap) * 0.5f;
-            if (MenuStyle.Toggle(new Rect(x, cursor, half, toggleH), SoundSettings.Label, SoundSettings.Enabled))
-            {
-                SoundSettings.Enabled = !SoundSettings.Enabled;
-            }
-
-            if (MenuStyle.Toggle(new Rect(x + half + toggleGap, cursor, half, toggleH), EffectSettings.BloodLabel, EffectSettings.Blood))
-            {
-                EffectSettings.Blood = !EffectSettings.Blood;
-            }
-
-            cursor += toggleH + toggleGap;
-            if (MenuStyle.Toggle(new Rect(x, cursor, half, toggleH), EffectSettings.MotionBlurLabel, EffectSettings.MotionBlur))
-            {
-                EffectSettings.MotionBlur = !EffectSettings.MotionBlur;
-            }
-
-            if (MenuStyle.Toggle(new Rect(x + half + toggleGap, cursor, half, toggleH), EffectSettings.DepthOfFieldLabel, EffectSettings.DepthOfField))
-            {
-                EffectSettings.DepthOfField = !EffectSettings.DepthOfField;
-            }
-
-            cursor += toggleH + 14f;
-            if (hasWeather)
-            {
-                GUI.Label(new Rect(x, cursor, width, 26f), $"天氣：{WeatherSettings.Label(weather.Current)}", MenuStyle.Text);
-                cursor += 28f;
-                const int cols = 4;
-                const float gap = 6f;
-                const float cellH = 36f;
-                float cellW = (width - gap * (cols - 1)) / cols;
-                for (int i = 0; i < WeatherSettings.All.Length; i++)
-                {
-                    WeatherKind kind = WeatherSettings.All[i];
-                    var rect = new Rect(x + (i % cols) * (cellW + gap), cursor + (i / cols) * (cellH + gap), cellW, cellH);
-                    if (MenuStyle.Toggle(rect, WeatherSettings.Label(kind), weather.Current == kind))
-                    {
-                        WeatherSettings.Selected = kind;
-                    }
-                }
-
-                cursor += 2f * (cellH + gap) + 10f;
-            }
-
-            if (GUI.Button(new Rect(x, cursor, width, 52f), "回主選單", MenuStyle.Button))
-            {
-                GameScenes.ToMainMenu();
-            }
+            MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), "暫停", MenuStyle.Name);
+            _list.Draw(Left, y, ListWidth);
         }
     }
 }

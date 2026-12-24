@@ -20,13 +20,11 @@ namespace MedievalCombat.Tests
 
         private readonly List<Object> _spawned = new List<Object>();
         private WeaponDefinition _sword;
-        private int _previousFrameRate;
 
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _sword = Load<WeaponDefinition>(SwordPath);
 
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -45,7 +43,7 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             Time.timeScale = 1f;
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         // ------------------------------------------------------------------ rules

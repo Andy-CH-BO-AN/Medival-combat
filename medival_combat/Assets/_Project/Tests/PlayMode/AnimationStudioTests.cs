@@ -25,9 +25,13 @@ namespace MedievalCombat.Tests
         private MeleeCombatant Fighter => _studio.Fighter;
         private SoldierBody Body => Fighter.GetComponent<SoldierBody>();
 
+        [SetUp]
+        public void SetUp() => TestClock.Fast();
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
             GamePause.Reset();
             if (_loaded)
             {

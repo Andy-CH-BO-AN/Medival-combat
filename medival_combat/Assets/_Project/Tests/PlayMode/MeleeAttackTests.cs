@@ -19,7 +19,6 @@ namespace MedievalCombat.Tests
         private const float DummyDistance = 0.9f;
 
         private readonly List<Object> _spawned = new List<Object>();
-        private int _previousFrameRate;
         private MeleeCombatant _attacker;
         private Transform _eye;
         private Health _dummyHealth;
@@ -29,8 +28,7 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
 
             GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
@@ -62,7 +60,7 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             _hits.Clear();
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         [UnityTest]

@@ -52,7 +52,7 @@ namespace MedievalCombat.App
             Time.timeScale = 1f;
             if (was)
             {
-                Changed?.Invoke(false);
+                    Changed?.Invoke(false);
             }
         }
 

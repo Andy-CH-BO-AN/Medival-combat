@@ -20,7 +20,7 @@ namespace MedievalCombat.Modes
         MedievalTown = 3,
     }
 
-    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked in the main menu, remembered between runs.</summary>
+    /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked before a fight, remembered between runs.</summary>
     public static class DuelSettings
     {
         private const string PrefsKey = "settings.duel.difficulty";
@@ -117,7 +117,7 @@ namespace MedievalCombat.Modes
             }
         }
 
-        /// <summary>The fields to pick from, in the menu's order.</summary>
+        /// <summary>The fields to pick from, in the order they are listed.</summary>
         public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown, DuelField.VikingTown };
 
         /// <summary>Where the duel is fought.</summary>

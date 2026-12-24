@@ -190,6 +190,7 @@ namespace MedievalCombat.EditorTools
                 impulse.ImpulseDefinition.ImpulseDuration = 0.18f;
                 root.AddComponent<CombatFeedback>();
                 root.AddComponent<BowView>();
+                root.AddComponent<FirstTimeHints>();
 
                 return PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
