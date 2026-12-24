@@ -75,18 +75,10 @@ namespace MedievalCombat.Combat
             }
         }
 
-        /// <summary>How far back (z) the shield comes here; false beside it.</summary>
-        public bool TryDepth(float x, float y, out float z)
-        {
-            z = 0f;
-            int across = Mathf.FloorToInt((x - _corner.x) / Square), up = Mathf.FloorToInt((y - _corner.y) / Square);
-            if (across < 0 || up < 0 || across >= _across || up >= _up)
-            {
-                return false;
-            }
+        /// <summary>How far back (z) it comes in each square, row by row from the lower left; +infinity beside it.</summary>
+        internal float[] Squares => _back;
 
-            z = _back[across + up * _across];
-            return !float.IsPositiveInfinity(z);
-        }
+        /// <summary>The measured shield as <see cref="PoseMath"/> has it, but for the squares themselves.</summary>
+        internal PoseMath.Shield Sums => new PoseMath.Shield { Corner = _corner, Across = _across, Up = _up, Square = Square };
     }
 }

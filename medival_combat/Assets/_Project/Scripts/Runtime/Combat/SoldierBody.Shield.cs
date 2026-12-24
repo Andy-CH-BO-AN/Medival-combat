@@ -1,3 +1,4 @@
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace MedievalCombat.Combat
@@ -22,8 +23,6 @@ namespace MedievalCombat.Combat
         private static readonly float[] ShieldLifts = { 0f, 0.06f, 0.12f, 0.18f };
         /// <summary>What a degree of tipping and a metre of raising count for against a metre of holding it further out.</summary>
         private const float TipCost = 0.002f, LiftCost = 0.4f;
-        /// <summary>The room taken to be behind a shield with no body behind it (m).</summary>
-        private const float NothingBehind = 0.3f;
         /// <summary>What is further than this above or below it stays so, however it is tipped and raised (m).</summary>
         private const float Beyond = 0.4f;
         /// <summary>The same to either side: held at a slant, it moves over a little as it goes out (m).</summary>
@@ -47,6 +46,8 @@ namespace MedievalCombat.Combat
         private const float TakeUpTime = 0.2f;
 
         private BodySurface _surface;
+        private ShieldDefinition _backOf;
+        private ShieldBack _back;
         private Vector3[] _spots = new Vector3[0]; // seen from the shield's grip, untipped
         private int _spotCount;
         private float _shieldTaken;   // 0..1, back on his feet; the values below are last frame's
@@ -68,7 +69,7 @@ namespace MedievalCombat.Combat
 
             _shieldPosedAt = Time.time;
             bool onHisFeet = !_mannequin.IsLimp && !_mannequin.IsGettingUp;
-            ShieldBack back = onHisFeet && _left != null && _surface != null && _surface.Count > 0 ? ShieldBack.Of(_combatant.ShieldRig) : null;
+            ShieldBack back = onHisFeet && _left != null && _surface != null && _surface.Count > 0 ? BackOf(_combatant.Shield) : null;
             if (back == null)
             {
                 _shieldTaken = 0f;
@@ -126,41 +127,47 @@ namespace MedievalCombat.Combat
             return SwingMath.Blend(plain, held, SwingMath.SmoothStep01(_shieldTaken));
         }
 
-        /// <summary>How far to tip and raise it: whatever keeps it closest to where he would hold it.</summary>
-        private void ChooseShieldHold(ShieldBack back, Vector3 grip, Vector3 shoulder, float reach, float mostLift, float outNow,
-            Vector3 aheadInShield, Vector3 upInShield)
+        /// <summary>The back of the shield he carries, looked up when he takes another.</summary>
+        private ShieldBack BackOf(ShieldDefinition shield)
         {
-            Vector3 ahead = transform.forward, up = transform.up;
-            float bestCost = float.PositiveInfinity;
-            int bestTip = 0, bestLift = 0;
-            for (int l = 0; l < ShieldLifts.Length; l++)
+            if (_backOf != shield || _back == null)
             {
-                float lift = Mathf.Min(ShieldLifts[l], mostLift);
-                for (int t = 0; t < ShieldTips.Length; t++)
-                {
-                    float change = ShieldTips[t] * TipCost + lift * LiftCost
-                        + (Mathf.Abs(t - _shieldTip) + Mathf.Abs(l - _shieldLift)) * ShieldChangeCost;
-                    if (change >= bestCost)
-                    {
-                        continue; // worse even if it then needs no holding out
-                    }
-
-                    float need = Mathf.Max(0f, OutToClear(back, ShieldTips[t], lift, outNow, aheadInShield, upInShield, bestCost - change));
-                    float beyond = Vector3.Distance(grip + up * lift + ahead * need, shoulder) - reach;
-                    float cost = change + need + Mathf.Max(0f, beyond) * OutOfReachCost;
-                    if (cost < bestCost)
-                    {
-                        (bestCost, bestTip, bestLift) = (cost, t, l);
-                    }
-                }
-
-                if (lift >= mostLift)
-                {
-                    break;
-                }
+                _backOf = shield;
+                _back = ShieldBack.Of(_combatant.ShieldRig);
             }
 
-            (_shieldTip, _shieldLift) = (bestTip, bestLift);
+            return _back;
+        }
+
+        /// <summary>How far to tip and raise it: whatever keeps it closest to where he would hold it.</summary>
+        private unsafe void ChooseShieldHold(ShieldBack back, Vector3 grip, Vector3 shoulder, float reach, float mostLift, float outNow,
+            Vector3 aheadInShield, Vector3 upInShield)
+        {
+            fixed (float* squares = back.Squares, tips = ShieldTips, lifts = ShieldLifts)
+            fixed (Vector3* spots = _spots)
+            {
+                PoseMath.Shield sums = SumsOf(back, squares, spots, outNow, aheadInShield, upInShield);
+                var choice = new PoseMath.ShieldChoice
+                {
+                    Grip = grip, Shoulder = shoulder, Ahead = transform.forward, Up = transform.up, Reach = reach, MostLift = mostLift,
+                    Tip = _shieldTip, Lift = _shieldLift, Tips = tips, Lifts = lifts, TipCount = ShieldTips.Length, LiftCount = ShieldLifts.Length,
+                    TipCost = TipCost, LiftCost = LiftCost, ChangeCost = ShieldChangeCost, OutOfReachCost = OutOfReachCost,
+                };
+                PoseMath.ChooseShieldHold(sums, choice, out _shieldTip, out _shieldLift);
+            }
+        }
+
+        private unsafe PoseMath.Shield SumsOf(ShieldBack back, float* squares, Vector3* spots, float now, Vector3 aheadInShield, Vector3 upInShield)
+        {
+            PoseMath.Shield sums = back.Sums;
+            sums.Back = squares;
+            sums.Spots = (float3*)spots;
+            sums.SpotCount = _spotCount;
+            sums.AheadInShield = aheadInShield;
+            sums.UpInShield = upInShield;
+            sums.Now = now;
+            sums.Room = ShieldRoom;
+            return sums;
         }
 
         /// <summary>
@@ -192,7 +199,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>The body's spots as the shield has them, those that can come behind it.</summary>
-        private void GatherSpots(ShieldBack back, Vector3 grip, Quaternion toShield, Quaternion waist, Vector3 pivot)
+        private unsafe void GatherSpots(ShieldBack back, Vector3 grip, Quaternion toShield, Quaternion waist, Vector3 pivot)
         {
             if (_spots.Length < _surface.Count)
             {
@@ -203,21 +210,21 @@ namespace MedievalCombat.Combat
             bool kicking = _kickWeight > 0f || (_combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Kick);
             Matrix4x4 seen = Matrix4x4.TRS(toShield * -grip, toShield, Vector3.one);
             Matrix4x4 seenTurned = seen * Matrix4x4.TRS(pivot - waist * pivot, waist, Vector3.one);
+            var bounds = new float4(back.Left - Beside, back.Right + Beside, back.Bottom - Beyond, back.Top + Beyond);
             _spotCount = 0;
-            foreach (BodySurface.Piece piece in _surface.Pieces)
+            fixed (Vector3* into = _spots)
             {
-                if (kicking && piece.Part == BodySurface.Part.RightLeg)
+                foreach (BodySurface.Piece piece in _surface.Pieces)
                 {
-                    continue; // the leg goes out past the shield, not the shield before the leg
-                }
-
-                Matrix4x4 bone = (piece.Part == BodySurface.Part.Upper ? seenTurned : seen) * piece.Bone.localToWorldMatrix;
-                foreach (Vector3 spot in piece.Spots)
-                {
-                    Vector3 p = bone.MultiplyPoint3x4(spot);
-                    if (p.x > back.Left - Beside && p.x < back.Right + Beside && p.y > back.Bottom - Beyond && p.y < back.Top + Beyond)
+                    if (kicking && piece.Part == BodySurface.Part.RightLeg)
                     {
-                        _spots[_spotCount++] = p;
+                        continue; // the leg goes out past the shield, not the shield before the leg
+                    }
+
+                    float4x4 bone = (piece.Part == BodySurface.Part.Upper ? seenTurned : seen) * piece.Bone.localToWorldMatrix;
+                    fixed (Vector3* spots = piece.Spots)
+                    {
+                        _spotCount = PoseMath.Gather((float3*)spots, piece.Spots.Length, bone, bounds, (float3*)into, _spotCount);
                     }
                 }
             }
@@ -228,28 +235,13 @@ namespace MedievalCombat.Combat
         /// tipped and raised by this much; negative with room to spare. Which spots are behind it is
         /// judged from where it is <paramref name="now"/>.
         /// </summary>
-        /// <param name="enough">Once it must go this far out, how much further does not matter.</param>
-        private float OutToClear(ShieldBack back, float tip, float lift, float now, Vector3 aheadInShield, Vector3 upInShield,
-            float enough = float.PositiveInfinity)
+        private unsafe float OutToClear(ShieldBack back, float tip, float lift, float now, Vector3 aheadInShield, Vector3 upInShield)
         {
-            float cos = Mathf.Cos(tip * Mathf.Deg2Rad), sin = Mathf.Sin(tip * Mathf.Deg2Rad);
-            Vector3 moved = upInShield * lift + aheadInShield * now;
-            float perMetre = Mathf.Max(0.5f, aheadInShield.z * cos + aheadInShield.y * sin);
-            float most = -NothingBehind;
-            for (int i = 0; i < _spotCount; i++)
+            fixed (float* squares = back.Squares)
+            fixed (Vector3* spots = _spots)
             {
-                float x = _spots[i].x - moved.x, y = _spots[i].y - moved.y, z = _spots[i].z - moved.z;
-                if (back.TryDepth(x, y * cos - z * sin, out float depth))
-                {
-                    most = Mathf.Max(most, y * sin + z * cos - depth);
-                    if (now + (most + ShieldRoom) / perMetre >= enough)
-                    {
-                        break;
-                    }
-                }
+                return PoseMath.OutToClear(SumsOf(back, squares, spots, now, aheadInShield, upInShield), tip, lift, float.PositiveInfinity);
             }
-
-            return now + (most + ShieldRoom) / perMetre;
         }
     }
 }

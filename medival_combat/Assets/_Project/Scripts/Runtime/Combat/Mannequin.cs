@@ -238,6 +238,7 @@ namespace MedievalCombat.Combat
             if (!IsLimp)
             {
                 DetachWeapon();
+                Physics.SyncTransforms(); // it falls from where it is drawn, not from where the last physics step had it
                 SetKinematic(false);
                 IsLimp = true;
             }

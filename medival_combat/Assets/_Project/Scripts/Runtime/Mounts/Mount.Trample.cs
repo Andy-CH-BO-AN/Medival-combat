@@ -12,7 +12,10 @@ namespace MedievalCombat.Mounts
         /// <summary>How far past its nose and flanks it catches someone (m).</summary>
         private const float TrampleAhead = 0.35f, TrampleBeside = 0.2f;
 
-        private static readonly Collider[] Ahead = new Collider[48];
+        /// <summary>Further than anybody and the mount come together between two looks at where they are (m).</summary>
+        private const float Moment = 1.5f;
+
+        private static readonly Collider[] Ahead = new Collider[96];
 
         private readonly Dictionary<Health, float> _trampled = new Dictionary<Health, float>();
         private readonly List<Health> _passed = new List<Health>();
@@ -63,26 +66,25 @@ namespace MedievalCombat.Mounts
 
         private void Trample()
         {
+            // Bringing every body's colliders up to date is dear with hundreds of them: only when, going by
+            // where they were a moment ago, somebody is about to be ridden into.
+            int count = LookAhead(Moment);
+            bool any = count == Ahead.Length; // more than can be told: look properly
+            for (int i = 0; i < count && !any; i++)
+            {
+                any = CanBeRunDown(Ahead[i], out _, out _);
+            }
+
+            if (!any)
+            {
+                return;
+            }
+
             MeleeCombatant.SyncBodies();
-            float half = Definition.Length * 0.5f;
-            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead) * 0.5f);
-            Vector3 middle = transform.position + transform.forward * size.z + Vector3.up * (size.y + 0.1f);
-            int count = Physics.OverlapBoxNonAlloc(middle, size, Ahead, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            count = LookAhead(0f);
             for (int i = 0; i < count; i++)
             {
-                if (!Ahead[i].TryGetComponent(out HitZone zone))
-                {
-                    continue;
-                }
-
-                Health who = zone.Owner;
-                if (who == null || who.IsDead || who == Health || (Rider != null && who.gameObject == Rider.gameObject)
-                    || who.TryGetComponent(out Mount _) || (_trampled.TryGetValue(who, out float at) && Time.time < at + TrampleAgainAfter))
-                {
-                    continue;
-                }
-
-                if (who.TryGetComponent(out MeleeCombatant fighter) && fighter.Ride != null)
+                if (!CanBeRunDown(Ahead[i], out Health who, out HitZone zone))
                 {
                     continue;
                 }
@@ -95,6 +97,30 @@ namespace MedievalCombat.Mounts
 
                 RunDown(who, zone);
             }
+        }
+
+        /// <summary>Everything in its way, and <paramref name="further"/> (m) to every side of that.</summary>
+        private int LookAhead(float further)
+        {
+            float half = Definition.Length * 0.5f;
+            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead) * 0.5f);
+            Vector3 middle = transform.position + transform.forward * size.z + Vector3.up * (size.y + 0.1f);
+            return Physics.OverlapBoxNonAlloc(middle, size + Vector3.one * further, Ahead, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+        }
+
+        /// <summary>Somebody alive and on foot, not its own rider, whom it has not just run down.</summary>
+        private bool CanBeRunDown(Collider met, out Health who, out HitZone zone)
+        {
+            who = null;
+            if (!met.TryGetComponent(out zone))
+            {
+                return false;
+            }
+
+            who = zone.Owner;
+            return who != null && !who.IsDead && who != Health && (Rider == null || who.gameObject != Rider.gameObject)
+                && !who.TryGetComponent(out Mount _) && !(_trampled.TryGetValue(who, out float at) && Time.time < at + TrampleAgainAfter)
+                && !(who.TryGetComponent(out MeleeCombatant fighter) && fighter.Ride != null);
         }
 
         /// <summary>One of the rider's own: he jumps aside, and the mount goes by without touching him.</summary>

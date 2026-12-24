@@ -638,7 +638,9 @@ namespace MedievalCombat.Environment
                 return;
             }
 
-            IWeatherScenery scenery = Scenery;
+            // Every frame: only the scenery found when the weather was applied. Where there is none, a search
+            // goes through every bone of every soldier.
+            IWeatherScenery scenery = _scenery is UnityEngine.Object known && known != null ? _scenery : null;
             bool outdoors = scenery == null || !scenery.Sheltered(camera);
             if (_precipFollow.gameObject.activeSelf != outdoors)
             {

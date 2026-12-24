@@ -1725,6 +1725,7 @@ namespace MedievalCombat.Combat
             }
 
             float angularSpeed = Mathf.Abs(delta) * Mathf.Deg2Rad / dt;
+            FindNearBlades();
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxSweepStepDegrees)));
 
             for (int step = 1; step <= steps; step++)
@@ -1761,6 +1762,7 @@ namespace MedievalCombat.Combat
             float baseSpeed = baseTravel.magnitude / dt;
             float perMetre = (tipTravel.magnitude / dt - baseSpeed) / Mathf.Max(0.01f, weapon.BladeEnd - weapon.BladeStart);
             Vector3 travelWorld = (tipTravel.sqrMagnitude > 1e-8f ? tipTravel : baseTravel).normalized;
+            FindNearBlades();
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(travelled / maxThrustStep)));
             for (int step = 1; step <= steps; step++)
             {
@@ -1791,6 +1793,7 @@ namespace MedievalCombat.Combat
             }
 
             float speed = Mathf.Abs(delta) / dt;
+            FindNearBlades();
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxThrustStep)));
             Vector3 along = ThrustDirection;
             Vector3 travelWorld = viewAnchor.TransformDirection(along).normalized;
@@ -1829,12 +1832,48 @@ namespace MedievalCombat.Combat
                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
         }
 
-        private bool CheckBlades(Vector3 baseWorld, Vector3 tipWorld, Vector3 travelWorld)
+        /// <summary>Somebody whose weapon this frame's blow might meet.</summary>
+        private struct NearBlade
         {
+            public MeleeCombatant Owner;
+            /// <summary>Where his blade is: it stays there while this blow goes on, so it is looked up once.</summary>
+            public Vector3 Base, Tip;
+            public bool Known;
+        }
+
+        private static readonly List<NearBlade> NearBlades = new List<NearBlade>();
+        /// <summary>More than hands, body and a pose pushed clear of the body ever hold a weapon from the eyes (m).</summary>
+        private const float HeldWithin = 2.5f;
+
+        /// <summary>Called once before a sweep's steps: in a battle most are far too far away to meet his blade.</summary>
+        private void FindNearBlades()
+        {
+            NearBlades.Clear();
+            Vector3 eyes = viewAnchor.position;
+            float reach = weapon.BladeEnd + HeldWithin * 2f + _carried.magnitude;
             for (int i = 0; i < Active.Count; i++)
             {
                 MeleeCombatant other = Active[i];
-                if (other == this || !other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || Sides.AreFriends(this, other._health))))
+                if (other == this || other.weapon == null || other.viewAnchor == null)
+                {
+                    continue;
+                }
+
+                float near = reach + other.weapon.BladeEnd;
+                if ((other.viewAnchor.position - eyes).sqrMagnitude < near * near)
+                {
+                    NearBlades.Add(new NearBlade { Owner = other });
+                }
+            }
+        }
+
+        private bool CheckBlades(Vector3 baseWorld, Vector3 tipWorld, Vector3 travelWorld)
+        {
+            for (int i = 0; i < NearBlades.Count; i++)
+            {
+                NearBlade blade = NearBlades[i];
+                MeleeCombatant other = blade.Owner;
+                if (!other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || Sides.AreFriends(this, other._health))))
                 {
                     continue;
                 }
@@ -1848,9 +1887,15 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                other.GetBladeSegment(out Vector3 otherBase, out Vector3 otherTip);
+                if (!blade.Known)
+                {
+                    other.GetBladeSegment(out blade.Base, out blade.Tip);
+                    blade.Known = true;
+                    NearBlades[i] = blade;
+                }
+
                 float reach = weapon.BladeRadius + other.weapon.BladeRadius;
-                float distanceSq = SwingMath.SegmentSegmentClosest(baseWorld, tipWorld, otherBase, otherTip,
+                float distanceSq = SwingMath.SegmentSegmentClosest(baseWorld, tipWorld, blade.Base, blade.Tip,
                     out Vector3 mine, out Vector3 theirs);
                 if (distanceSq > reach * reach)
                 {
