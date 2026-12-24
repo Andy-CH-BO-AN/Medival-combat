@@ -1850,6 +1850,9 @@ MonoBehaviour:
   shieldRaisedFacing: {x: 0.15, y: 0.08, z: 1}
   shieldBashWindupPosition: {x: -0.08, y: -0.48, z: 0.16}
   shieldBashTravel: 0.22
+  spearTurn: 42
+  frontHandSlide: 0.27
+  maxSpearYaw: 60
   standBlendSeconds: 0.35
   actionBlendSeconds: 0.12
 --- !u!114 &7862957962843487439

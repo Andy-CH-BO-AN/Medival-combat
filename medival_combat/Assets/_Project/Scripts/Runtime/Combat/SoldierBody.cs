@@ -107,6 +107,14 @@ namespace MedievalCombat.Combat
         [Tooltip("How far side on the shoulders turn to draw a bow (degrees, left shoulder towards the target).")]
         [SerializeField, Range(0f, 85f)] private float sideOnTurn = 72f;
 
+        [Header("Spear")]
+        [Tooltip("How far the chest turns to its right behind a two-handed spear, left shoulder leading, so the butt passes beside the waist (degrees).")]
+        [SerializeField, Range(0f, 60f)] private float spearTurn = 42f;
+        [Tooltip("How far down the haft the front hand slides in a cut, where the spear must pass further out from the body than that arm reaches (m).")]
+        [SerializeField, Range(0f, 0.3f)] private float frontHandSlide = 0.27f;
+        [Tooltip("The most the upper body turns that way in all, reaching included (degrees).")]
+        [SerializeField, Range(0f, 80f)] private float maxSpearYaw = 60f;
+
         [Header("Animation")]
         [Tooltip("Seconds to blend from the ragdoll's pose back to the animation once standing.")]
         [SerializeField, Min(0.01f)] private float standBlendSeconds = 0.35f;
@@ -132,7 +140,9 @@ namespace MedievalCombat.Combat
         private float _torsoYaw;
         private float _torsoPitch;
         private float _sideOn;       // 0 facing front .. 1 side on to draw a bow
+        private float _behindSpear;  // the same behind a two-handed spear
 
+        private float _waistRadius;
         private bool _animated;
         private float _animWeight;  // 0: copies the mannequin; 1: animated
         private float _upperWeight;
@@ -374,6 +384,7 @@ namespace MedievalCombat.Combat
 
             _right = Arm.Create(_animator, true);
             _left = Arm.Create(_animator, false);
+            _waistRadius = BodyGirth.Waist(_animator, transform);
             _right.Twist = _rightTwist;
             _left.Twist = _leftTwist;
             MeasureFeet();
@@ -698,6 +709,7 @@ namespace MedievalCombat.Combat
             bool bowAiming = _combatant != null && !_combatant.HandsOpen && _combatant.HasBow
                 && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
             TurnSideOn(bowAiming);
+            TurnBehindSpear(standing);
             MeasureShoulders();
             PlaceHands();
             if (standing)
@@ -876,6 +888,7 @@ namespace MedievalCombat.Combat
             _combatant.BodyClearance.RightReach = _right.Length + reachAllowance;
             _combatant.BodyClearance.LeftReach = _left.Length + reachAllowance;
             _combatant.BodyClearance.BowReach = _left.Length * 0.985f + _left.GripOffset;
+            _combatant.BodyClearance.WaistRadius = _waistRadius;
         }
 
         /// <summary>
@@ -955,6 +968,14 @@ namespace MedievalCombat.Combat
             {
                 // A thrust spear slides through the front hand, as far as that arm goes.
                 leftTarget = SlideToReach(leftTarget, rightTarget);
+            }
+
+            else if (leftHolds && !firstPerson && _combatant.BodyClearance != null && _combatant.BodyClearance.PassesBeside)
+            {
+                BodyClearance clearance = _combatant.BodyClearance;
+                float grip = _combatant.Weapon.SupportGrip;
+                var held = new Pose(rig.localPosition, rig.localRotation);
+                leftTarget += rig.forward * (clearance.FrontHand(held, grip, clearance.FrontHandSlide) - grip);
             }
 
             _right.Clip = new Arm.ClipHold(clip, _clipRight, _clipRightBend);
@@ -1216,6 +1237,57 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>
+        /// Behind a two-handed spear a man stands with his left shoulder forward: his left hand then
+        /// reaches out along the haft, and its butt passes beside his waist. Square to the enemy he
+        /// would have to hold it in front of his belly, and the butt would be inside it. In the
+        /// saddle the body stays square: there the butt passes over the horse's back.
+        /// </summary>
+        private void TurnBehindSpear(bool standing)
+        {
+            WeaponDefinition weapon = _combatant != null && !_combatant.IsDead ? _combatant.Weapon : null;
+            bool spear = weapon != null && weapon.IsTwoHanded && !weapon.IsBow && !weapon.RightHandOnSupportGrip && _combatant.Ride == null;
+            _behindSpear = Mathf.MoveTowards(_behindSpear, spear ? 1f : 0f, Time.deltaTime / 0.3f);
+            if (_combatant != null && _combatant.BodyClearance != null)
+            {
+                // Only a cut takes the haft across the body. A thrust keeps the reach it has.
+                bool cutting = spear && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Swing;
+                _combatant.BodyClearance.PassesBeside = spear;
+                _combatant.BodyClearance.FrontHandSlide = Mathf.MoveTowards(
+                    _combatant.BodyClearance.FrontHandSlide, cutting ? frontHandSlide : 0f, Time.deltaTime * FrontHandSpeed);
+            }
+
+            if (_behindSpear > 0f && standing)
+            {
+                // A cut's clip turns the chest too, some of them back to the front: the left
+                // shoulder stays at least this far forward through them all.
+                Vector3 line = transform.InverseTransformVector(_right.Shoulder - _left.Shoulder);
+                float turned = Mathf.Atan2(-line.z, line.x) * Mathf.Rad2Deg;
+                TurnFromTheWaist(Mathf.Max(0f, spearTurn - turned) * SwingMath.SmoothStep01(_behindSpear));
+            }
+        }
+
+        /// <summary>How fast the front hand slides on a haft (m/s).</summary>
+        private const float FrontHandSpeed = 1.5f;
+
+        /// <summary>Turns the chest to its right (degrees) while the head keeps looking where it did.</summary>
+        private void TurnFromTheWaist(float degrees)
+        {
+            Transform spine = Bone(HumanBodyBones.Spine);
+            Transform head = Bone(HumanBodyBones.Head);
+            if (spine == null)
+            {
+                return;
+            }
+
+            Quaternion looking = head != null ? head.rotation : Quaternion.identity;
+            spine.rotation = Quaternion.AngleAxis(degrees, transform.up) * spine.rotation;
+            if (head != null)
+            {
+                head.rotation = looking;
+            }
+        }
+
         /// <summary>Nearest a wrist should come to its own shoulder joint (m).</summary>
         private const float HandRoom = 0.15f;
 
@@ -1279,7 +1351,8 @@ namespace MedievalCombat.Combat
             if (Shortfall(Quaternion.identity) > 1e-4f)
             {
                 float bestCost = float.PositiveInfinity;
-                for (float yaw = -maxTorsoYaw; yaw <= maxTorsoYaw + 0.01f; yaw += 5f)
+                float most = _behindSpear > 0f ? Mathf.Min(maxTorsoYaw, maxSpearYaw - spearTurn * _behindSpear) : maxTorsoYaw;
+                for (float yaw = -maxTorsoYaw; yaw <= most + 0.01f; yaw += 5f)
                 {
                     for (float pitch = 0f; pitch <= maxPitch + 0.01f; pitch += 4f)
                     {

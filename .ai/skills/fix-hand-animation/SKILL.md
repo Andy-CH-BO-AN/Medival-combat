@@ -79,6 +79,7 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | Two-handed poses break on one character | forearm is not 45–52 % of the arm, or the arm is under 0.50 m | fix the model: `--arm`, `--forearm` in `import-glb-assets` |
 | Hand floats off the weapon | the target is out of reach | bring the weapon nearer for that arm, do not stretch the arm |
 | Weapon goes through the body | the path was made for another body | move the weapon with `BodyClearance`, then check the hands again |
+| A two-handed spear's butt in the belly | the chest faces the enemy square, so the rear hand is in front of it | turn the body side on (`TurnBehindSpear`) and let the haft pass on the right (`PassesBeside`) |
 
 Is it the frame rate? Run the same swing at 20, 60 and 120 fps (`Time.captureFramerate`). If the
 picture is the same, it is the pose. If not, something moves a fixed amount per frame.
