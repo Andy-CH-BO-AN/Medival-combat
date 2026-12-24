@@ -18,6 +18,9 @@ namespace MedievalCombat.AI
         [Tooltip("Lets the bow down, or does not draw, with the opponent nearer than this (m).")]
         [SerializeField, Min(0.5f)] private float tooCloseToShoot = 2.2f;
 
+        /// <summary>A man at a rail shows from here up: his shoulders (m).</summary>
+        private const float BehindRail = 1.45f;
+
         private static readonly RaycastHit[] SightHits = new RaycastHit[32];
 
         private Vector3 _opponentWas;
@@ -69,10 +72,19 @@ namespace MedievalCombat.AI
             if (_self.HasBow && Time.time >= _nextLook)
             {
                 _nextLook = Time.time + 0.15f;
-                Vector3 eye = _self.ViewAnchor != null ? _self.ViewAnchor.position : transform.position + Vector3.up * 1.6f;
-                _inSight = !Blocked(eye, now + Vector3.up * aimHeight - eye);
+                Vector3 eye = Eye;
+                _inSight = !Blocked(eye, Chest(opponent) - eye);
                 _friendInWay = FriendBefore(eye, now - eye);
             }
+        }
+
+        private Vector3 Eye => _self.ViewAnchor != null ? _self.ViewAnchor.position : transform.position + Vector3.up * 1.6f;
+
+        /// <summary>What to aim at: the chest; of one behind the rail of a tower, what he shows over it.</summary>
+        private Vector3 Chest(MeleeCombatant one)
+        {
+            float up = one.transform.position.y - transform.position.y > SameLevel && Climbing.Ladder.Under(one.transform.position) != null ? BehindRail : aimHeight;
+            return one.transform.position + Vector3.up * up;
         }
 
         /// <summary>Anything that is not a fighter stands on the way (for a walk, the edge of the field too).</summary>
@@ -97,7 +109,7 @@ namespace MedievalCombat.AI
         {
             Vector3 chest = _aimAtMount && Theirs != null
                 ? Theirs.transform.position + Vector3.up * (Theirs.Definition.Height * 0.62f) + Theirs.transform.forward * (Theirs.Definition.Length * 0.15f)
-                : opponent.transform.position + Vector3.up * (_goesForLegs ? legHeight : aimHeight);
+                : _goesForLegs ? opponent.transform.position + Vector3.up * legHeight : Chest(opponent);
             if (!_self.IsDrawing || _self.ViewAnchor == null)
             {
                 return chest;
@@ -131,15 +143,25 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float far = Squad != null ? BattleRange : archerFar;
+            bool up = Above != null;
+            float far = Squad != null ? BattleRange : archerFar, near = archerNear;
+            if (up)
+            {
+                (near, far) = (HiddenWithin, Mathf.Max(far, ShootsUpFrom + 6f));
+            }
+
             float forward = 0f;
-            if (!_inSight || distance > far || (_kickPlanned && distance > _self.ApproximateKickReach - 0.25f))
+            if (!_inSight && up)
+            {
+                forward = distance < far ? -0.8f : 0f; // the rail hides him from close by
+            }
+            else if (!_inSight || distance > far || (_kickPlanned && distance > _self.ApproximateKickReach - 0.25f))
             {
                 forward = 1f;
             }
-            else if (distance < archerNear)
+            else if (distance < near)
             {
-                forward = distance < archerNear * 0.6f || _defense == Defense.Backstep ? -1f : -0.6f;
+                forward = distance < near * 0.6f || _defense == Defense.Backstep ? -1f : -0.6f;
             }
 
             if (Time.time >= _nextStrafeChange)
@@ -182,7 +204,7 @@ namespace MedievalCombat.AI
 
         private void Shoot()
         {
-            float distance = Distance;
+            float distance = Apart;
             if (_self.IsDrawing)
             {
                 if (distance < tooCloseToShoot && !_self.CanLoose)

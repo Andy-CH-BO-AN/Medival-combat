@@ -26,7 +26,7 @@ namespace MedievalCombat.Arena
                 ( 29.5f, -15.5f, 0.88f, TownTreeMesh.Kind.Oak),
                 ( 26.5f,  22.5f, 0.92f, TownTreeMesh.Kind.TallOak),
                 ( 14.5f,  34.5f, 0.96f, TownTreeMesh.Kind.Oak),
-                (-16.5f,  35.5f, 0.90f, TownTreeMesh.Kind.TallOak),
+                (-10.0f,  47.0f, 0.90f, TownTreeMesh.Kind.TallOak), // outside the wall, clear of the watchtowers
                 // Riverside oaks lining dry banks near the bridge and watermill
                 ( 56.5f,  44.5f, 1.00f, TownTreeMesh.Kind.Oak),
                 ( 48.0f,  55.5f, 1.05f, TownTreeMesh.Kind.TallOak),

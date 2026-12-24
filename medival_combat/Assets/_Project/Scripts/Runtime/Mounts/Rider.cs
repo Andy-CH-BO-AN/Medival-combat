@@ -129,7 +129,7 @@ namespace MedievalCombat.Mounts
         /// <summary>Gets on this mount: over a moment, or already in the saddle.</summary>
         public bool Mount(Mount mount, bool atOnce = false)
         {
-            if (mount == null || mount.IsDead || mount.Rider != null || Current != null
+            if (mount == null || mount.IsDead || mount.Rider != null || Current != null || _fighter.OnLadder != null
                 || (_health != null && _health.IsDead) || (_reactions != null && _reactions.IsDown))
             {
                 return false;

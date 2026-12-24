@@ -398,7 +398,7 @@ namespace MedievalCombat.Combat
             ? ShieldBashExtendedPose.position.z + shield.BashRadius + 0.2f
             : 0f;
 
-        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended;
+        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;
@@ -447,7 +447,11 @@ namespace MedievalCombat.Combat
             SpawnShieldModel();
         }
 
-        private void Start() => WearQuiver();
+        private void Start()
+        {
+            HearLandings(true); // built from code, he may have been given his legs after his arms
+            WearQuiver();
+        }
 
         private void OnEnable()
         {
@@ -457,6 +461,8 @@ namespace MedievalCombat.Combat
                 _health.Damaged += OnDamaged;
                 _health.Died += OnDied;
             }
+
+            HearLandings(true);
         }
 
         private void OnDisable()
@@ -467,6 +473,8 @@ namespace MedievalCombat.Combat
                 _health.Damaged -= OnDamaged;
                 _health.Died -= OnDied;
             }
+
+            HearLandings(false);
         }
 
         /// <summary>Wires the fighter from code (tests, spawned NPCs).</summary>

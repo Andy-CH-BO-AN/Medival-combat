@@ -1,6 +1,7 @@
 using System;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using UnityEngine;
 using L = MedievalCombat.Arena.MedievalTownLayout;
@@ -144,7 +145,9 @@ namespace MedievalCombat.Arena
         {
             Vector3 center = L.PalisadePoint(theta, -1.5f);
             Quaternion rot = Quaternion.LookRotation(L.PalisadeNormal(theta), Vector3.up);
-            const float half = 1.45f, deck = 4.4f, top = 6.6f;
+            const float half = 1.45f, deck = 4.4f, top = 6.6f, w = half + 0.28f;
+            var plan = new Ladder.Plan { Deck = deck + 0.03f, Rail = w, Foot = half + 1.1f };
+            const float mouth = Ladder.HalfMouth, rail = deck + Ladder.RailHeight;
             Stand(center, rot.eulerAngles.y, 2.8f, 2.8f);
             At(center, rot);
             foreach (float x in new[] { -1f, 1f })
@@ -152,6 +155,7 @@ namespace MedievalCombat.Arena
                 foreach (float z in new[] { -1f, 1f })
                 {
                     Fine(Part.Bark).Log(new Vector3(x * (half + 0.12f), -0.2f, z * (half + 0.12f)), new Vector3(x * (half - 0.05f), top, z * (half - 0.05f)), 0.18f, 0.14f, 10, Tone(1f, 0.15f), Next(0f, 9f));
+                    Solid(_colWood, new Vector3(x * (half + 0.03f) - 0.15f, -0.2f, z * (half + 0.03f) - 0.15f), new Vector3(x * (half + 0.03f) + 0.15f, top, z * (half + 0.03f) + 0.15f));
                 }
 
                 foreach ((float y0, float y1) in new[] { (0.3f, 2.2f), (2.2f, 4.1f) })
@@ -162,28 +166,43 @@ namespace MedievalCombat.Arena
                     Beam(new Vector3(-half - 0.16f, y0, -x * half), new Vector3(-half - 0.16f, y1, x * half), 0.13f, 0.1f, Vector3.right, Tone(1.05f));
                 }
 
-                float w = half + 0.28f;
                 Beam(new Vector3(-w, deck - 0.12f, x * half), new Vector3(w, deck - 0.12f, x * half), 0.2f, 0.2f, Vector3.forward, Tone(1f));
-                BoardWall(new Vector3(-w, 0f, x * w), new Vector3(w, 0f, x * w), deck - 0.05f, deck + 1.05f);
-                BoardWall(new Vector3(x * w, 0f, -w), new Vector3(x * w, 0f, w), deck - 0.05f, deck + 1.05f);
-                Beam(new Vector3(-w - 0.05f, deck + 1.05f, x * w), new Vector3(w + 0.05f, deck + 1.05f, x * w), 0.12f, 0.12f, Vector3.up, Tone(1f));
-                Beam(new Vector3(x * w, deck + 1.05f, -w - 0.05f), new Vector3(x * w, deck + 1.05f, w + 0.05f), 0.12f, 0.12f, Vector3.up, Tone(1f));
+                // The rail, boarded to the waist, with a gap where the ladder comes up.
+                BoardWall(new Vector3(x * w, 0f, -w), new Vector3(x * w, 0f, w), deck - 0.05f, rail - 0.06f);
+                Beam(new Vector3(x * w, rail - 0.06f, -w - 0.05f), new Vector3(x * w, rail - 0.06f, w + 0.05f), 0.12f, 0.12f, Vector3.up, Tone(1f));
+                BoardWall(new Vector3(x > 0f ? mouth + 0.08f : -w, 0f, -w), new Vector3(x > 0f ? w : -mouth - 0.08f, 0f, -w), deck - 0.05f, rail - 0.06f);
+                Beam(new Vector3(x * (mouth + 0.02f), rail - 0.06f, -w), new Vector3(x * (w + 0.05f), rail - 0.06f, -w), 0.12f, 0.12f, Vector3.up, Tone(1f));
+                Beam(new Vector3(x * (mouth + Ladder.PostRadius), deck - 0.3f, -w), new Vector3(x * (mouth + Ladder.PostRadius), deck + Ladder.PostHeight, -w), Ladder.PostRadius * 2f, Ladder.PostRadius * 2f, Vector3.forward, Tone(1.1f));
                 Beam(new Vector3(-w, top, x * (half - 0.05f)), new Vector3(w, top, x * (half - 0.05f)), 0.18f, 0.18f, Vector3.forward, Tone(1f));
                 RoofTruss(x * (half - 0.05f), top, half, 1.35f);
-                // The ladder's two poles.
-                Fine(Part.Bark).Log(new Vector3(x * 0.24f, 0f, -half - 1.1f), new Vector3(x * 0.2f, deck + 0.5f, -half - 0.3f), 0.045f, 0.04f, 7, Tone(1.3f), Next(0f, 9f));
+                Vector3 pole = Vector3.right * (x * Ladder.HalfWidth);
+                Fine(Part.Bark).Log(plan.On(-0.1f) + pole, plan.On(deck + 0.1f) + pole, 0.045f, 0.04f, 7, Tone(1.3f), Next(0f, 9f));
             }
 
-            for (float t = 0.07f; t < 0.95f; t += 0.075f)
+            BoardWall(new Vector3(-w, 0f, w), new Vector3(w, 0f, w), deck - 0.05f, rail - 0.06f);
+            Beam(new Vector3(-w - 0.05f, rail - 0.06f, w), new Vector3(w + 0.05f, rail - 0.06f, w), 0.12f, 0.12f, Vector3.up, Tone(1f));
+            for (int i = 0; i < plan.Rungs; i++)
             {
-                Vector3 p = Vector3.Lerp(new Vector3(0f, 0f, -half - 1.1f), new Vector3(0f, deck + 0.5f, -half - 0.3f), t);
-                Fine(Part.Bark).Log(p + Vector3.left * 0.27f, p + Vector3.right * 0.27f, 0.022f, 0.022f, 6, Tone(1.4f), Next(0f, 9f));
+                Vector3 p = plan.Rung(i);
+                Fine(Part.Bark).Log(p + Vector3.left * (Ladder.HalfWidth + 0.03f), p + Vector3.right * (Ladder.HalfWidth + 0.03f), Ladder.RungRadius, Ladder.RungRadius, 6, Tone(1.4f), Next(0f, 9f));
             }
 
             Deck(deck, half + 0.25f, half + 0.25f);
             GableRoof(Part.WoodPlanks, new Vector3(0f, top + 0.05f, 0f), Vector3.right, half * 2f, half * 2f, 1.35f, 0.5f, 0.45f);
+            foreach (Ladder.Piece piece in Ladder.Solids(plan))
+            {
+                _colWood.Box(_place.MultiplyPoint3x4(piece.Middle), piece.Size, _place.rotation * piece.Turned);
+            }
+
+            foreach (float z in new[] { -1f, 1f })
+            {
+                // The roof stops an arrow too.
+                var slope = new Ladder.Piece(new Vector3(0f, top + 1.4f, 0f), new Vector3(0f, top - 0.35f, z * (half + 0.42f)), half * 2f + 0.9f, 0.1f, new Vector3(0f, half + 0.42f, z * 1.75f));
+                _colWood.Box(_place.MultiplyPoint3x4(slope.Middle), slope.Size, _place.rotation * slope.Turned);
+            }
+
+            Ladder.Raise(_generated, center, rot, plan);
             AtTown();
-            _colWood.Box(center + Vector3.up * 2.4f, new Vector3(half * 2f + 0.4f, 4.8f, half * 2f + 0.4f), rot);
         }
 
         private void BuildChurchAndGraveyard()

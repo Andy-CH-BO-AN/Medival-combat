@@ -631,8 +631,9 @@ namespace MedievalCombat.Feedback
 
                 Vector3 position = pair.Key.transform.position;
                 Vector3 moved = position - pair.Value.LastStep;
-                moved.y = 0f;
-                if (moved.magnitude < stride)
+                bool climbs = pair.Key.OnLadder != null;
+                moved.y = climbs ? moved.y : 0f;
+                if (moved.magnitude < (climbs ? Climbing.Ladder.Gap : stride))
                 {
                     continue;
                 }
@@ -641,6 +642,12 @@ namespace MedievalCombat.Feedback
                 if (moved.magnitude > TeleportDistance || pair.Key.Ride != null)
                 {
                     continue; // placed or carried, not walking
+                }
+
+                if (climbs)
+                {
+                    Play(SoundId.StepStone, position); // a hand or a foot on the next rung
+                    continue;
                 }
 
                 if (Ground(position, out SurfaceKind surface))

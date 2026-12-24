@@ -115,6 +115,10 @@ namespace MedievalCombat.Combat
         [Tooltip("The most the upper body turns that way in all, reaching included (degrees).")]
         [SerializeField, Range(0f, 80f)] private float maxSpearYaw = 60f;
 
+        [Header("On a ladder")]
+        [Tooltip("How far behind the shoulder joints a weapon hangs on his back (m): clear of the armour.")]
+        [SerializeField, Range(0f, 0.4f)] private float slingDepth = 0.17f;
+
         [Header("Animation")]
         [Tooltip("Seconds to blend from the ragdoll's pose back to the animation once standing.")]
         [SerializeField, Min(0.01f)] private float standBlendSeconds = 0.35f;
@@ -682,8 +686,9 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            StandAtEase();
             bool standing = !_mannequin.IsLimp && !_mannequin.IsGettingUp;
+            LookForLadder(standing);
+            StandAtEase();
             _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, Time.deltaTime / standBlendSeconds) : 0f;
             if (_animWeight < 1f)
             {
@@ -701,6 +706,11 @@ namespace MedievalCombat.Combat
                 AddLean();
             }
 
+            if (_climbs)
+            {
+                HangOnLadder();
+            }
+
             if (firstPerson && standing)
             {
                 // The hit zones stay where the player stands; only what the eyes see steps back.
@@ -714,7 +724,12 @@ namespace MedievalCombat.Combat
                     DrawBackFromTheEyes();
                 }
 
-                PlaceHands();
+                if (_climbs)
+                {
+                    FeetOnRungs(); // he drew back, they stay
+                }
+
+                ReachOut();
                 LeadMannequinArms();
                 return;
             }
@@ -724,9 +739,9 @@ namespace MedievalCombat.Combat
             bool bowAiming = _combatant != null && !_combatant.HandsOpen && _combatant.HasBow
                 && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
             TurnSideOn(bowAiming);
-            TurnBehindSpear(standing);
+            TurnBehindSpear(standing && !_climbs);
             MeasureShoulders();
-            PlaceHands();
+            ReachOut();
             if (standing)
             {
                 LeadMannequin();
@@ -1780,6 +1795,19 @@ namespace MedievalCombat.Combat
                 }
 
                 moved.position += place - _upper.position;
+            }
+
+            /// <summary>The shoulder where the body has it, up to <paramref name="slide"/> nearer to a wrist out of reach.</summary>
+            public void KeepShoulder(Vector3 wrist, float slide)
+            {
+                Transform moved = _clavicle != null ? _clavicle : _upper;
+                moved.localPosition = _shoulderAtRest;
+                Vector3 to = wrist - _upper.position;
+                float shortfall = to.magnitude - Length * StraightestArm;
+                if (shortfall > 0f)
+                {
+                    moved.position += to.normalized * Mathf.Min(shortfall, slide);
+                }
             }
 
             /// <summary>An arm seen from the eyes keeps a little bend in its elbow (share of its length).</summary>

@@ -35,7 +35,7 @@ namespace MedievalCombat.AI
         public bool Riding { get; private set; }
         /// <summary>The enemies it goes for.</summary>
         public Squad Target { get; private set; }
-        /// <summary>The middle of those who still stand.</summary>
+        /// <summary>The middle of those who still stand, without the men on towers.</summary>
         public Vector3 Centre { get; private set; }
         public Vector3 Facing { get; private set; } = Vector3.forward;
         public int Standing { get; private set; }
@@ -53,7 +53,8 @@ namespace MedievalCombat.AI
         {
             Standing = 0;
             Leader = null;
-            int riding = 0, fighting = 0;
+            int riding = 0, fighting = 0, afoot = 0;
+            DuelistBrain aloft = null;
             Vector3 sum = Vector3.zero;
             _astray = 0f;
             foreach (DuelistBrain man in _members)
@@ -63,12 +64,19 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
-                Leader ??= man;
                 Standing++;
+                riding += man.Self.Ride != null ? 1 : 0;
+                if (man.Aloft)
+                {
+                    aloft ??= man; // the others go on without him
+                    continue;
+                }
+
+                Leader ??= man;
+                afoot++;
+                fighting += man.Opponent != null ? 1 : 0;
                 sum += man.transform.position;
                 _astray += Mathf.Min(man.Astray, 2f * Patience); // one who is lost does not hold up the rest
-                riding += man.Self.Ride != null ? 1 : 0;
-                fighting += man.Opponent != null ? 1 : 0;
             }
 
             if (Standing == 0)
@@ -76,10 +84,11 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            Centre = sum / Standing;
-            _astray /= Standing;
+            Leader ??= aloft;
+            Centre = afoot > 0 ? sum / afoot : Leader.transform.position;
+            _astray /= Mathf.Max(1, afoot);
             Riding = riding * 2 > Standing;
-            Engaged = fighting * 3 >= Standing;
+            Engaged = fighting * 3 >= Mathf.Max(1, afoot);
             if (!_started)
             {
                 _started = true;

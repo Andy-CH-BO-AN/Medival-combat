@@ -3,6 +3,7 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -38,6 +39,8 @@ namespace MedievalCombat.UI
             Hurt,
             Counts,
             Lean,
+            Ladder,
+            Rungs,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -47,7 +50,7 @@ namespace MedievalCombat.UI
         private const float ReadSeconds = 5f;
         private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f, GoneMetres = 9f;
         /// <summary>What cannot wait for the keys to be learnt, first of all. The rest come as they are numbered.</summary>
-        private static readonly Hint[] Urgent = { Hint.Sides, Hint.Tired, Hint.Hurt, Hint.Couch, Hint.Mount, Hint.Counts, Hint.Lean };
+        private static readonly Hint[] Urgent = { Hint.Sides, Hint.Tired, Hint.Hurt, Hint.Couch, Hint.Mount, Hint.Ladder, Hint.Rungs, Hint.Counts, Hint.Lean };
         private static readonly int Count = Enum.GetValues(typeof(Hint)).Length;
 
         private static int _forgotten; // how often they were asked for again
@@ -217,6 +220,8 @@ namespace MedievalCombat.UI
         private bool FitsWithoutWords(Hint hint) => hint switch
         {
             Hint.Mount => _fighter.Ride == null && _fighter.TryGetComponent(out Rider rider) && rider.FindMount() != null,
+            Hint.Ladder => Climber.Find(_fighter) != null,
+            Hint.Rungs => _fighter.OnLadder != null,
             Hint.Couch => _fighter.CanCouch,
             Hint.Sides => _fighter.Side != Combat.Sides.None && !BattleSettings.Hardcore,
             Hint.Tired => !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
@@ -267,6 +272,11 @@ namespace MedievalCombat.UI
                 Did(Hint.Mount);
             }
 
+            if (_fighter.OnLadder != null && !CueSettings.Words && !IsSeen(Hint.Ladder))
+            {
+                Did(Hint.Ladder);
+            }
+
             if (_fighter.IsAttacking && _fighter.CurrentAttack == AttackKind.Lance && !CueSettings.Words && !IsSeen(Hint.Couch))
             {
                 Did(Hint.Couch);
@@ -305,6 +315,8 @@ namespace MedievalCombat.UI
             Hint.Grip => pad ? "LB 換成單手或雙手握" : "F 換成單手或雙手握",
             Hint.Scroll => "滾輪換武器",
             Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
+            Hint.Ladder => pad ? "按 Y 爬梯子" : "按 E 爬梯子",
+            Hint.Rungs => pad ? "左搖桿上下爬，按 A 放手" : "W、S 上下爬，空白鍵放手",
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
             Hint.Tired when CueSettings.Style == CueStyle.Signs || _fighter.Ride != null => "準心下的線斷開：快擋不住了",
