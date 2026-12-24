@@ -80,9 +80,9 @@ namespace MedievalCombat.Combat
         /// <paramref name="tipZ"/>), the hands and the forearms clear the body, and drawn in
         /// until both hands reach their grips.
         /// </summary>
-        /// <param name="rightHandZ">Where the right hand holds the weapon (rig z).</param>
+        /// <param name="rightHandZ">Where the right hand holds the weapon (rig z), or null when it does not.</param>
         /// <param name="leftHandZ">Where the left hand holds it (rig z), or null when it does not.</param>
-        public Pose Clear(Pose pose, float buttZ, float tipZ, float rightHandZ, float? leftHandZ)
+        public Pose Clear(Pose pose, float buttZ, float tipZ, float? rightHandZ, float? leftHandZ)
         {
             // Twice round: drawing the grips in can take the weapon back towards the body. The
             // reach has the last word: a hand off its grip shows more than a graze of the body.
@@ -96,14 +96,18 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>The pose moved the least way that brings each grip within its arm's reach.</summary>
-        private Pose InReach(Pose pose, float rightHandZ, float? leftHandZ)
+        private Pose InReach(Pose pose, float? rightHandZ, float? leftHandZ)
         {
             Vector3 along = pose.rotation * Vector3.forward;
             Vector3 position = pose.position;
             // Each hand in turn, a few times: where both pull, this settles where both reach.
             for (int i = 0; i < 4; i++)
             {
-                position += Pull(position + along * rightHandZ, RightShoulder, RightReach);
+                if (rightHandZ.HasValue)
+                {
+                    position += Pull(position + along * rightHandZ.Value, RightShoulder, RightReach);
+                }
+
                 if (leftHandZ.HasValue)
                 {
                     position += Pull(position + along * leftHandZ.Value, LeftShoulder, LeftReach);
@@ -117,9 +121,28 @@ namespace MedievalCombat.Combat
         public Pose InLeftReach(Pose pose) =>
             new Pose(pose.position + Pull(pose.position, LeftShoulder, LeftReach), pose.rotation);
 
-        /// <summary>A bow's pose drawn in to where the left arm gets: a short-armed archer holds it nearer.</summary>
-        public Pose InBowReach(Pose pose) =>
-            new Pose(pose.position + Pull(pose.position, LeftShoulder, BowReach), pose.rotation);
+        /// <summary>
+        /// A bow's pose drawn in to where the left arm gets: kept on its aiming line (x, y) and
+        /// brought back along z so the bow and string stay clear of the chest instead of being
+        /// pulled sideways towards the shoulder.
+        /// </summary>
+        public Pose InBowReach(Pose pose)
+        {
+            Vector3 d = pose.position - LeftShoulder;
+            if (d.sqrMagnitude <= BowReach * BowReach)
+            {
+                return pose;
+            }
+
+            float sideSq = d.x * d.x + d.y * d.y;
+            if (sideSq < BowReach * BowReach && d.z > 0f)
+            {
+                float z = LeftShoulder.z + Mathf.Sqrt(BowReach * BowReach - sideSq);
+                return new Pose(new Vector3(pose.position.x, pose.position.y, z), pose.rotation);
+            }
+
+            return new Pose(pose.position + Pull(pose.position, LeftShoulder, BowReach), pose.rotation);
+        }
 
         private static Vector3 Pull(Vector3 grip, Vector3 shoulder, float reach)
         {
@@ -128,7 +151,7 @@ namespace MedievalCombat.Combat
             return distance > reach ? -d * ((distance - reach) / distance) : Vector3.zero;
         }
 
-        private Pose PushedOut(Pose pose, float buttZ, float tipZ, float rightHandZ, float? leftHandZ)
+        private Pose PushedOut(Pose pose, float buttZ, float tipZ, float? rightHandZ, float? leftHandZ)
         {
             if (Volumes == null || Volumes.Length == 0)
             {
@@ -144,7 +167,11 @@ namespace MedievalCombat.Combat
                 Add(ref count, pose.position + along * z, 1f, WeaponMargin);
             }
 
-            AddArm(ref count, RightShoulder, pose.position + along * rightHandZ);
+            if (rightHandZ.HasValue)
+            {
+                AddArm(ref count, RightShoulder, pose.position + along * rightHandZ.Value);
+            }
+
             if (leftHandZ.HasValue)
             {
                 AddArm(ref count, LeftShoulder, pose.position + along * leftHandZ.Value);

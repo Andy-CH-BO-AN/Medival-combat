@@ -520,7 +520,7 @@ namespace MedievalCombat.Tests
             Gate town = Gate(DuelSettings.Label(DuelField.VikingTown));
             WalkTo(town.transform.position + town.transform.forward * 1f);
             yield return new WaitForSeconds(0.3f);
-            Choose("小隊對戰");
+            Choose("會戰");
             Assert.That(_lobby.QuickList.IsOpen, Is.True);
             Assert.That(_lobby.QuickList.List.Rows.Any(row => row.Label == "每邊人數"), Is.True, "the page of the battle");
             Assert.That(BattleSettings.Field, Is.EqualTo(DuelField.VikingTown));
@@ -605,7 +605,7 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = DuelField.Colosseum;
             BattleSettings.Field = DuelField.VikingTown;
             _lobby.QuickList.Open();
-            _lobby.QuickList.List.Rows.First(row => row.Value() == "小隊對戰").Go();
+            _lobby.QuickList.List.Rows.First(row => row.Value() == "會戰").Go();
             _lobby.QuickList.List.Rows[0].Go();
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));

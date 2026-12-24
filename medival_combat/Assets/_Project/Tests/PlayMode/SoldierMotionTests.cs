@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
@@ -34,6 +35,8 @@ namespace MedievalCombat.Tests
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private readonly List<MeleeCombatant> _hitters = new List<MeleeCombatant>();
         private readonly List<string> _hitLog = new List<string>();
+        private Mesh _baked;
+        private readonly List<Vector3> _drawn = new List<Vector3>();
 
         [SetUp]
         public void SetUp()
@@ -41,11 +44,12 @@ namespace MedievalCombat.Tests
             _contacts.Clear();
             _hitters.Clear();
             _hitLog.Clear();
+            _baked = new Mesh();
             TestClock.Fast();
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
             floor.transform.position = new Vector3(-25f, -0.5f, 60f);
-            floor.transform.localScale = new Vector3(110f, 1f, 20f);
+            floor.transform.localScale = new Vector3(110f, 1f, 30f);
             _spawned.Add(floor);
             MeleeCombatant.AnyContact += OnContact;
             MeleeCombatant.AnyHitLanded += OnHit;
@@ -57,6 +61,7 @@ namespace MedievalCombat.Tests
             MeleeCombatant.AnyContact -= OnContact;
             MeleeCombatant.AnyHitLanded -= OnHit;
             TestClock.Restore();
+            Object.Destroy(_baked);
             if (_holder != null)
             {
                 Object.Destroy(_holder);
@@ -475,6 +480,49 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator RunningAndLookingDown_NoOneGoesThroughHisShield()
+        {
+            // Running he leans forward and his thighs come up; looking down must not swing it into him.
+            IReadOnlyList<ShieldDefinition> shields = Load<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset").Shields;
+            var runners = new List<MeleeCombatant>();
+            for (int look = 0; look < Soldiers.Length; look++)
+            {
+                MeleeCombatant f = Spawn(look, "W_ArmingSword", false);
+                f.SetShield(shields[look % shields.Count]);
+                runners.Add(f);
+            }
+
+            var bodies = runners.Select(WithoutArms).ToArray();
+            float start = Time.time;
+            bool lookedDown = false;
+            for (int frame = 0; Time.time - start < 1.4f; frame++)
+            {
+                if (!lookedDown && Time.time - start > 0.9f)
+                {
+                    lookedDown = true;
+                    runners.ForEach(f => f.GetComponent<FirstPersonMotor>().AddLook(new Vector2(0f, -20f)));
+                }
+
+                runners.ForEach(f => f.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, true));
+                yield return null; // what is seen now is the frame before, posed to the end
+                if (frame % 4 != 0 || Time.time - start < 0.4f) // under way
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < runners.Count; i++)
+                {
+                    float through = BodyThroughShield(runners[i], bodies[i], out float up);
+                    // A fold of cloth in the board's edge may go unseen; a chest or a thigh in front of it does not.
+                    Assert.That(through, Is.LessThan(0.02f),
+                        $"{Soldiers[i].name} with {runners[i].Shield.name}: his body {up:F1} m up is {through * 100f:F0} cm in front of it, {(lookedDown ? "looking down" : "looking ahead")}");
+                }
+            }
+
+            Assert.That(runners.Max(f => f.transform.position.z), Is.LessThan(56f), "they ran");
+        }
+
+        [UnityTest]
         public IEnumerator TwoHandedBlock_KeepsEachHandOnItsOwnSide_EdgeToTheEnemy()
         {
             string[] weapons = { "W_GreatAxe", "W_Longsword", "W_Spear_TwoHand" };
@@ -571,6 +619,48 @@ namespace MedievalCombat.Tests
         }
 
         // ------------------------------------------------------------------ setup
+
+        /// <summary>The soldier's skins with their vertices that are not on an arm: the left one holds the shield.</summary>
+        private static (SkinnedMeshRenderer skin, int[] vertices)[] WithoutArms(MeleeCombatant fighter)
+        {
+            Animator animator = fighter.GetComponent<SoldierBody>().Animator;
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), right = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            return animator.GetComponentsInChildren<SkinnedMeshRenderer>().Select(skin =>
+            {
+                bool[] ofAnArm = skin.bones.Select(b => b.IsChildOf(left) || b.IsChildOf(right)).ToArray();
+                BoneWeight[] weights = skin.sharedMesh.boneWeights;
+                return (skin, Enumerable.Range(0, weights.Length).Where(v => !ofAnArm[weights[v].boneIndex0]).ToArray());
+            }).ToArray();
+        }
+
+        /// <summary>
+        /// How far (m) the soldier's own body, as it is drawn this frame, comes out in front of the shield he
+        /// carries; 0 when all of it is behind.
+        /// </summary>
+        private float BodyThroughShield(MeleeCombatant fighter, (SkinnedMeshRenderer skin, int[] vertices)[] body, out float up)
+        {
+            var box = fighter.ShieldRig.GetComponentInChildren<ShieldFace>().GetComponent<BoxCollider>();
+            float most = 0f;
+            up = 0f;
+            foreach ((SkinnedMeshRenderer skin, int[] vertices) in body)
+            {
+                skin.BakeMesh(_baked, true);
+                _baked.GetVertices(_drawn);
+                Matrix4x4 toFace = box.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                foreach (int v in vertices)
+                {
+                    Vector3 p = toFace.MultiplyPoint3x4(_drawn[v]) - box.center;
+                    float through = p.z - box.size.z * 0.5f;
+                    // Well inside its outline: round shields have no corners.
+                    if (through > most && Mathf.Abs(p.x) < box.size.x * 0.33f && Mathf.Abs(p.y) < box.size.y * 0.33f)
+                    {
+                        (most, up) = (through, box.transform.TransformPoint(p + box.center).y - fighter.transform.position.y);
+                    }
+                }
+            }
+
+            return most;
+        }
 
         /// <summary>A duellist (brain off) wearing look <paramref name="look"/>, facing −Z, in its own lane.</summary>
         private MeleeCombatant Spawn(int look, string weapon, bool shield, int lane = -1)

@@ -171,7 +171,7 @@ namespace MedievalCombat.Lobby
 
         /// <summary>A field to fight on, and to look round in where there is a scene for that.</summary>
         private void AddField(float degrees, DuelField field, string walk = null) =>
-            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "小隊對戰、單挑、逛街" : "小隊對戰、單挑", () => AskWhatToDo(field, walk), "選擇");
+            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
 
         private void AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
         {
@@ -617,7 +617,7 @@ namespace MedievalCombat.Lobby
         private void AskWhatToDo(DuelField field, string walk)
         {
             MenuList answers = new MenuList()
-                .Add(MenuRow.Do("小隊對戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))))
+                .Add(MenuRow.Do("會戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))))
                 .Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
             if (walk != null)
             {

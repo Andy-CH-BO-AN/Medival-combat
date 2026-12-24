@@ -12,12 +12,12 @@ namespace MedievalCombat.Combat
         /// <summary>Looking further round than this he also turns his hips in the saddle (degrees).</summary>
         private const float WaistTurn = 75f;
         /// <summary>
-        /// Drawing a bow his chest comes this far round past where he looks (degrees). To his right,
-        /// the side away from the bow, the hips then turn too, up to <see cref="ArcherHips"/> from
-        /// the mount's nose, so that the waist takes no more than <see cref="ArcherWaist"/> of it
-        /// (more only when he looks almost straight back).
+        /// Drawing a bow his chest turns side on (left shoulder to the target) by the shortest path
+        /// from the mount's nose — so aiming backward-right (+150°) turns left like a Parthian shot
+        /// instead of wringing the waist past 180°. The hips turn up to <see cref="ArcherHips"/>
+        /// toward the chest so the waist stays comfortable at every angle.
         /// </summary>
-        private const float ArcherChest = 25f, ArcherWaist = 90f, ArcherHips = 60f;
+        private const float ArcherHips = 60f, ArcherHipShare = 0.4f;
         /// <summary>How much of the saddle's tipping the hips take up; the waist evens out the rest.</summary>
         private const float HipsFollowSaddle = 0.7f;
         /// <summary>Seen from his own eyes the shoulders turn less, or the near one would come round in front of them.</summary>
@@ -94,17 +94,28 @@ namespace MedievalCombat.Combat
                 _spineWas[i] = b != null ? b.rotation : Quaternion.identity;
             }
 
-            float hipsTurn = -twist + Mathf.Sign(twist) * Mathf.Max(0f, Mathf.Abs(twist) - WaistTurn) * 0.5f;
-            float fromNose = twist + hipsTurn;
-            float wanted = Mathf.Min(twist + ArcherChest - ArcherWaist, ArcherHips);
-            hipsTurn += Mathf.Max(0f, wanted - fromNose) * SwingMath.SmoothStep01(_sideOn);
+            float normalHips = Mathf.Sign(twist) * Mathf.Max(0f, Mathf.Abs(twist) - WaistTurn) * 0.5f;
+            float sideOn = firstPerson ? 0f : SwingMath.SmoothStep01(_sideOn);
+            float clipYaw = 0f;
+            if (sideOn > 0f && _right != null && _left != null)
+            {
+                Vector3 across = transform.InverseTransformDirection(_right.Shoulder - _left.Shoulder);
+                clipYaw = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg;
+            }
+
+            float archerTurn = Mathf.Max(0f, sideOnTurn - clipYaw) * sideOn;
+            float chestFromNose = Mathf.DeltaAngle(0f, twist + sideOnTurn);
+            float archerHips = Mathf.Clamp(chestFromNose * ArcherHipShare, -ArcherHips, ArcherHips);
+            float hipsFromNose = Mathf.Lerp(normalHips, archerHips, sideOn);
+            float hipsTurn = Mathf.DeltaAngle(twist, hipsFromNose);
             Quaternion toNose = Quaternion.AngleAxis(hipsTurn * seated, Vector3.up);
             Quaternion tip = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, saddle.rotation * Vector3.up), HipsFollowSaddle * seated);
             Quaternion turn = tip * toNose;
             _saddleTip = tip;
             _quietHips = quiet + Quaternion.Inverse(tip) * (saddle.rotation * hips);
             _seated = seated;
-            Quaternion shoulders = Quaternion.AngleAxis(turned * seated * (firstPerson ? OwnShoulderTurn : 1f), Vector3.up);
+            float shoulderAngle = (turned * (firstPerson ? OwnShoulderTurn : 1f) + archerTurn) * seated;
+            Quaternion shoulders = Quaternion.AngleAxis(shoulderAngle, Vector3.up);
             Transform head = Bone(HumanBodyBones.Head);
             Quaternion headWas = head != null ? head.rotation : Quaternion.identity;
             _hips.rotation = turn * _hips.rotation;
@@ -127,6 +138,12 @@ namespace MedievalCombat.Combat
                     float share = (i + 1f) / joints;
                     b.rotation = (i < joints - 1 ? lean : Quaternion.identity) * Quaternion.Slerp(turn, shoulders, share) * _spineWas[i];
                 }
+            }
+
+            Transform neck = Bone(HumanBodyBones.Neck);
+            if (neck != null && archerTurn > 0.01f)
+            {
+                neck.rotation = Quaternion.AngleAxis(-archerTurn * seated * 0.5f, Vector3.up) * neck.rotation;
             }
 
             if (head != null)

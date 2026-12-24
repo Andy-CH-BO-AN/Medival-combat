@@ -35,7 +35,7 @@ namespace MedievalCombat.Lobby
         public override string Title => "開打";
         public override string Trait => Says != null ? Says() : null;
         public override string MineVerb => "敲鑼";
-        public override string TheirVerb => "小隊對戰";
+        public override string TheirVerb => "會戰";
 
         public override void UseMine() => Ring(null);
 
