@@ -63,7 +63,7 @@ echo "Built $APP ($(du -sh "$APP" | cut -f1), $(file -b "$EXE" | cut -d, -f1))"
 AFTER="$(git -C "$REPO" status --porcelain)"
 if [ "$AFTER" != "$BEFORE" ]; then
   echo "warning: the build changed files in the repo:"
-  diff <(echo "$BEFORE") <(echo "$AFTER") | sed -n 's/^> /  /p'
+  diff <(echo "$BEFORE") <(echo "$AFTER") | sed -n 's/^> /  /p' || true  # diff ends with 1 when they differ
 fi
 
 if [ $SMOKE -eq 1 ]; then
