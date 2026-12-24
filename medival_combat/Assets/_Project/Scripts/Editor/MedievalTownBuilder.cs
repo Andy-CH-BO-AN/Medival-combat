@@ -91,8 +91,9 @@ namespace MedievalCombat.EditorTools
                 Debug.LogWarning($"[MedievalTownBuilder] missing fists weapon {FistsWeaponPath}");
             }
 
+            LivestockBuilder.Build(out GameObject cow, out GameObject sheep);
             var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists);
+            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists, cow, sheep);
             AssetDatabase.SaveAssets();
             return town;
         }

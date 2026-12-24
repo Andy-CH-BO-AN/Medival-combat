@@ -218,11 +218,38 @@ namespace MedievalCombat.Arena
                 Table(new Vector3(-half + 0.65f, 0f, 0.3f), 90f, 2.6f, 0.75f, false, false);
                 Sword(new Vector3(-half + 0.6f, 0.82f, -0.5f), new Vector3(0.1f, 0f, 1f), Vector3.up);
                 Sword(new Vector3(-half + 0.8f, 0.82f, 0.6f), new Vector3(-0.05f, 0f, 1f), Vector3.up);
-                for (int i = 0; i < 7; i++)
+                if (kit.rackSwords != null && kit.rackSwords.Length > 0)
                 {
-                    float x = -2f + i * 0.28f;
-                    Fine(Part.Iron).Log(new Vector3(x, 2.1f, deep - 0.09f), new Vector3(x + 0.03f, Next(1.45f, 1.65f), deep - 0.09f), 0.012f, 0.012f, 5, Dye(Color.white * 1.5f));
-                    Fine(Part.Iron).Box(new Vector3(x - 0.03f, 1.38f, deep - 0.12f), new Vector3(x + 0.08f, 1.46f, deep - 0.06f), Dye(Color.white * 1.5f));
+                    int[] wallOrder = { 0, 1, 2, 1, 0 }; // arming sword, hand axe, longsword, hand axe, arming sword
+                    for (int i = 0; i < wallOrder.Length; i++)
+                    {
+                        GameObject prefab = kit.rackSwords[wallOrder[i] % kit.rackSwords.Length];
+                        if (prefab == null)
+                        {
+                            continue;
+                        }
+
+                        float x = -2.02f + i * 0.42f;
+                        Bounds box = PropDisplay.BoundsOf(prefab);
+                        float depth = Mathf.Min(box.size.x, box.size.y) * 0.5f;
+                        Vector3 top = new Vector3(x, 2.08f, deep - 0.11f - depth);
+                        PropDisplay.PlaceWeaponFromButt(prefab, WeaponProps, _place, top, Vector3.down, Vector3.back, cullHeight: 0.01f);
+                    }
+
+                    if (kit.rackSwords.Length > 3 && kit.rackSwords[3] != null)
+                    {
+                        PropDisplay.PlaceWeaponFromButt(kit.rackSwords[3], WeaponProps, _place,
+                            new Vector3(-half + 0.36f, 0.02f, -1.25f), new Vector3(-0.14f, 1f, 0.04f), Vector3.right, cullHeight: 0.01f);
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float x = -2f + i * 0.28f;
+                        Fine(Part.Iron).Log(new Vector3(x, 2.1f, deep - 0.09f), new Vector3(x + 0.03f, Next(1.45f, 1.65f), deep - 0.09f), 0.012f, 0.012f, 5, Dye(Color.white * 1.5f));
+                        Fine(Part.Iron).Box(new Vector3(x - 0.03f, 1.38f, deep - 0.12f), new Vector3(x + 0.08f, 1.46f, deep - 0.06f), Dye(Color.white * 1.5f));
+                    }
                 }
 
                 Beam(new Vector3(-2.2f, 2.1f, deep - 0.06f), new Vector3(0f, 2.1f, deep - 0.06f), 0.08f, 0.05f, Vector3.forward, Tone(1.1f));
@@ -481,10 +508,19 @@ namespace MedievalCombat.Arena
                 for (int i = 0; i < 2 + kind; i++)
                 {
                     Vector3 hit = new Vector3(Next(-0.35f, 0.35f), Next(-0.35f, 0.35f), 0.1f), way = new Vector3(Next(-0.1f, 0.1f), Next(0.02f, 0.18f), 1f).normalized;
-                    Fine(Part.Timber).Log(hit, hit + way * 0.62f, 0.006f, 0.006f, 5, Tone(1.8f));
-                    foreach (float a in new[] { 0f, 60f, 120f })
+                    if (kit.arrow != null)
                     {
-                        Fine(Part.ClothCream).Beam(hit + way * 0.48f, hit + way * 0.61f, 0.055f, 0.003f, Quaternion.Euler(0f, 0f, a) * Vector3.up, Dye(Color.white * 1.2f));
+                        Vector3 tipAt = _place.MultiplyPoint3x4(hit - way * 0.08f);
+                        Quaternion rot = _place.rotation * Quaternion.LookRotation(-way, Vector3.up);
+                        PropDisplay.Place(kit.arrow, WeaponProps, tipAt, rot, 1f, cullHeight: 0.006f);
+                    }
+                    else
+                    {
+                        Fine(Part.Timber).Log(hit, hit + way * 0.62f, 0.006f, 0.006f, 5, Tone(1.8f));
+                        foreach (float a in new[] { 0f, 60f, 120f })
+                        {
+                            Fine(Part.ClothCream).Beam(hit + way * 0.48f, hit + way * 0.61f, 0.055f, 0.003f, Quaternion.Euler(0f, 0f, a) * Vector3.up, Dye(Color.white * 1.2f));
+                        }
                     }
                 }
             });

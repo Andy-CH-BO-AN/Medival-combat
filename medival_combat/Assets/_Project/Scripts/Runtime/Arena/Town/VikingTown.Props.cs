@@ -132,6 +132,16 @@ namespace MedievalCombat.Arena
 
         private void RoundShield(Vector3 at, Quaternion turned, bool red)
         {
+            if (shieldPrefabs != null && shieldPrefabs.Length > 0)
+            {
+                GameObject prefab = shieldPrefabs[(red ? 0 : 1) % shieldPrefabs.Length];
+                if (prefab != null)
+                {
+                    PropDisplay.PlaceShield(prefab, WeaponProps, _place, at, turned, 0.88f, clearance: 0.012f, cullHeight: 0.012f);
+                    return;
+                }
+            }
+
             Matrix4x4 place = _place;
             _place = place * Matrix4x4.TRS(at, turned * Quaternion.Euler(90f, 0f, 0f), Vector3.one);
             const int slices = 16;
@@ -611,11 +621,48 @@ namespace MedievalCombat.Arena
             Mesh(Part.Iron).Log(new Vector3(0.62f, 0.82f, -0.6f), new Vector3(0.9f, 0.84f, -0.6f), 0.06f, 0.012f, 8, Plain);
             Solid(SurfaceKind.Metal).Box(new Vector3(0.12f, 0f, -0.85f), new Vector3(0.68f, 0.87f, -0.35f), Plain);
             Table(new Vector3(2.7f, 0f, -deep + 0.55f), 2.6f, 0.7f, false);
-            for (int i = 0; i < 6; i++)
+            if (smithyWeapons != null && smithyWeapons.Length > 0)
             {
-                float x = 1.6f + i * 0.42f;
-                Mesh(Part.Wood).Log(new Vector3(x, 1.35f, -deep + 0.12f), new Vector3(x, 1.95f, -deep + 0.12f), 0.018f, 0.018f, 6, Tone(1.3f));
-                Mesh(Part.Iron).Box(new Vector3(x - 0.09f, 1.92f, -deep + 0.08f), new Vector3(x + 0.09f, 2f, -deep + 0.17f), Plain);
+                Mesh(Part.Wood).Beam(new Vector3(1.45f, 2.25f, -deep + 0.06f), new Vector3(3.95f, 2.25f, -deep + 0.06f), 0.08f, 0.05f, Vector3.forward, Tone(1.1f));
+                int[] wallOrder = { 0, 1, 2, 1, 0 }; // hand axe, arming sword, longsword, arming sword, hand axe
+                for (int i = 0; i < wallOrder.Length; i++)
+                {
+                    GameObject prefab = smithyWeapons[wallOrder[i] % smithyWeapons.Length];
+                    if (prefab == null)
+                    {
+                        continue;
+                    }
+
+                    float x = 1.65f + i * 0.52f;
+                    Bounds box = PropDisplay.BoundsOf(prefab);
+                    float depth = Mathf.Min(box.size.x, box.size.y) * 0.5f;
+                    PropDisplay.PlaceWeaponFromButt(prefab, WeaponProps, _place, new Vector3(x, 2.25f, -deep + 0.11f + depth), Vector3.down, Vector3.forward, cullHeight: 0.01f);
+                }
+
+                // A finished sword laid on the workbench, and heavier arms leaning beside it.
+                if (smithyWeapons.Length > 1 && smithyWeapons[1] != null)
+                {
+                    PropDisplay.PlaceWeaponCentered(smithyWeapons[1], WeaponProps, _place, new Vector3(2.65f, 0.815f, -deep + 0.54f), new Vector3(1f, 0f, 0.08f), Vector3.up, restOnSurface: true, cullHeight: 0.01f);
+                }
+
+                if (smithyWeapons.Length > 3 && smithyWeapons[3] != null)
+                {
+                    PropDisplay.PlaceWeaponFromButt(smithyWeapons[3], WeaponProps, _place, new Vector3(0.85f, 0.02f, -deep + 0.38f), new Vector3(0.03f, 1f, -0.15f), Vector3.forward, cullHeight: 0.01f);
+                }
+
+                if (smithyWeapons.Length > 4 && smithyWeapons[4] != null)
+                {
+                    PropDisplay.PlaceWeaponFromButt(smithyWeapons[4], WeaponProps, _place, new Vector3(1.18f, 0.02f, -deep + 0.36f), new Vector3(-0.02f, 1f, -0.14f), Vector3.forward, cullHeight: 0.01f);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    float x = 1.6f + i * 0.42f;
+                    Mesh(Part.Wood).Log(new Vector3(x, 1.35f, -deep + 0.12f), new Vector3(x, 1.95f, -deep + 0.12f), 0.018f, 0.018f, 6, Tone(1.3f));
+                    Mesh(Part.Iron).Box(new Vector3(x - 0.09f, 1.92f, -deep + 0.08f), new Vector3(x + 0.09f, 2f, -deep + 0.17f), Plain);
+                }
             }
 
             Barrel(new Vector3(-0.7f, 0f, -deep + 0.6f), 1f);

@@ -8,6 +8,6 @@
 
 塔的梯子見 [climbing.md](climbing.md)。坐騎限制見 [mounts.md](mounts.md)。天氣見 [weather.md](weather.md)。
 
-貼圖：`Assets/_Project/Textures/MedievalTown/ATTRIBUTION.md`。村民模型：`Models/Characters/Villagers/ATTRIBUTION.md`。
+貼圖：`Assets/_Project/Textures/MedievalTown/ATTRIBUTION.md`。村民模型：`Models/Characters/Villagers/ATTRIBUTION.md`。牲畜模型：`Models/Livestock/ATTRIBUTION.md`。
 
 編輯器：`MedievalTownBuilder`。測試：`MedievalTownTests`。

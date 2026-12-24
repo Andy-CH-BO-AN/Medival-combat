@@ -16,9 +16,13 @@ namespace MedievalCombat.EditorTools
         private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
         private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
         private const string WeaponsFolder = "Assets/_Project/Data/Weapons";
+        private const string WeaponPrefabsFolder = "Assets/_Project/Prefabs/Weapons";
 
         private static readonly string[] Soldiers = { "VarangianCaptain", "NordicWarrior", "DragonOathguard", "VikingInfantry", "ByzantineCataphract" };
         private static readonly string[] Servants = { "VillagerMan", "VillagerMan_B", "VillagerWoman_B" };
+        private static readonly string[] WallShields = { "SM_Shield", "SM_PaladinShield", "SM_EagleShield", "SM_LaurelShield", "SM_DragonShield", "SM_BerserkerShield" };
+        private static readonly string[] RackSwords = { "WM_ArmingSword", "WM_HandAxe", "WM_Longsword", "WM_GreatAxe" };
+        private static readonly string[] RackSpears = { "WM_Spear", "WM_Partisan" };
         private static readonly (string weapon, string shield)[] Arms =
         {
             ("W_Partisan", null), ("W_ArmingSword", "S_Shield"), ("W_Partisan", null), ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
@@ -39,6 +43,10 @@ namespace MedievalCombat.EditorTools
                 }),
                 servants = Array.ConvertAll(Servants, name => Load<GameObject>($"{VillagersFolder}/{name}.prefab")),
                 fists = Load<WeaponDefinition>($"{WeaponsFolder}/W_Fists.asset"),
+                wallShields = Array.ConvertAll(WallShields, name => Load<GameObject>($"{WeaponPrefabsFolder}/{name}.prefab")),
+                rackSwords = Array.ConvertAll(RackSwords, name => Load<GameObject>($"{WeaponPrefabsFolder}/{name}.prefab")),
+                rackSpears = Array.ConvertAll(RackSpears, name => Load<GameObject>($"{WeaponPrefabsFolder}/{name}.prefab")),
+                arrow = Load<GameObject>($"{WeaponPrefabsFolder}/Arrow.prefab"),
             };
 
             var fortress = root.gameObject.AddComponent<Fortress>();

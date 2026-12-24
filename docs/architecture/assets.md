@@ -17,6 +17,7 @@ Repo 是公開的：放進來的檔案等於再散布。匯入前先查授權，
 ## 坐騎、雕像、場景
 
 - 坐騎：`Models/Mounts/ATTRIBUTION.md`。貓科和柯基的步態取自 Animal Animator 的西伯利亞虎動畫（CC BY 4.0）。
+- 牲畜：`Models/Livestock/ATTRIBUTION.md`（牛：Rukh3D，羊：kenchoo，皆為 CC BY 4.0）。
 - 競技場雕像：`Models/Statues/ATTRIBUTION.md`（改自 SagaBurst 羅馬角色）。
 - 貼圖：Poly Haven CC0，見 `Textures/Colosseum/`、`Sky/`、`Field/`、`MedievalTown/`、`VikingTown/` 的 `ATTRIBUTION.md`。
 - 音效：OpenGameArt CC0，以及程式合成的弓、蹄、掌、天氣聲。見 `Audio/ATTRIBUTION.md`。

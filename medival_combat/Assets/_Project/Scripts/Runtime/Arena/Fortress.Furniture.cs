@@ -399,9 +399,19 @@ namespace MedievalCombat.Arena
 
         private static readonly Part[] ShieldPaints = { Part.ClothRed, Part.ClothBlue, Part.ClothOchre, Part.ClothCream };
 
-        /// <summary>A round shield of painted boards on a wall towards +Z.</summary>
+        /// <summary>A real shield hung on a wall towards +Z (falls back to a painted disc if no prefabs are wired).</summary>
         private void Shield(Vector3 at, float r, int kind)
         {
+            if (kit.wallShields != null && kit.wallShields.Length > 0)
+            {
+                GameObject prefab = kit.wallShields[Mathf.Abs(kind) % kit.wallShields.Length];
+                if (prefab != null)
+                {
+                    PropDisplay.PlaceShield(prefab, WeaponProps, _place, at, Quaternion.identity, r * 2f, clearance: 0.018f, cullHeight: 0.01f);
+                    return;
+                }
+            }
+
             Part paint = ShieldPaints[kind % 3], other = ShieldPaints[(kind + 3) % 4];
             const int slices = 24;
             for (int i = 0; i < slices; i++)
@@ -422,6 +432,14 @@ namespace MedievalCombat.Arena
         private void Sword(Vector3 hilt, Vector3 way, Vector3 flat, float length = 0.95f)
         {
             way.Normalize();
+            if (kit.rackSwords != null && kit.rackSwords.Length > 0 && kit.rackSwords[0] != null)
+            {
+                GameObject prefab = kit.rackSwords[0];
+                Vector3 center = hilt + way * (length * 0.4f) - flat.normalized * 0.02f;
+                PropDisplay.PlaceWeaponCentered(prefab, WeaponProps, _place, center, way, flat, restOnSurface: true, cullHeight: 0.01f);
+                return;
+            }
+
             Vector3 side = Vector3.Cross(way, flat).normalized;
             Fine(Part.Iron).Beam(hilt, hilt + way * length, 0.05f, 0.012f, flat, Dye(Color.white * 2f), 0f, 0.45f);
             Fine(Part.Iron).Beam(hilt - side * 0.11f, hilt + side * 0.11f, 0.03f, 0.03f, flat, Dye(Color.white * 1.5f));
@@ -432,12 +450,22 @@ namespace MedievalCombat.Arena
         private void Spear(Vector3 foot, Vector3 tip)
         {
             Vector3 way = (tip - foot).normalized;
+            if (kit.rackSpears != null && kit.rackSpears.Length > 0)
+            {
+                GameObject prefab = kit.rackSpears[_detail.Next(kit.rackSpears.Length)];
+                if (prefab != null)
+                {
+                    PropDisplay.PlaceWeaponFromButt(prefab, WeaponProps, _place, foot, way, Vector3.forward, cullHeight: 0.01f);
+                    return;
+                }
+            }
+
             Fine(Part.Timber).Log(foot, tip, 0.017f, 0.015f, 7, Tone(1.7f), Next(0f, 9f));
             Fine(Part.Iron).Beam(tip - way * 0.03f, tip + way * 0.12f, 0.055f, 0.016f, Vector3.forward, Dye(Color.white * 1.9f));
             Fine(Part.Iron).Beam(tip + way * 0.12f, tip + way * 0.28f, 0.055f, 0.016f, Vector3.forward, Dye(Color.white * 1.9f), 0f, 0.1f);
         }
 
-        /// <summary>A rack against a wall: spears upright along it and swords hung in front.</summary>
+        /// <summary>A rack against a wall: real spears and partisans upright along it, or swords and axes hung in front.</summary>
         private void ArmsRack(Vector3 at, float yaw, float wide, bool swords)
         {
             Piece(at, yaw, () =>
@@ -454,11 +482,35 @@ namespace MedievalCombat.Arena
                     Beam(new Vector3(-half - 0.05f, y, 0.16f), new Vector3(half + 0.05f, y, 0.16f), 0.1f, 0.06f, Vector3.forward, Tone(1.1f));
                 }
 
-                for (float x = -half + 0.16f; x < half - 0.08f; x += swords ? 0.24f : 0.2f)
+                bool realSwords = swords && kit.rackSwords != null && kit.rackSwords.Length > 0;
+                bool realSpears = !swords && kit.rackSpears != null && kit.rackSpears.Length > 0;
+                float step = realSwords ? 0.42f : realSpears ? 0.28f : swords ? 0.24f : 0.2f;
+                int index = 0;
+                for (float x = -half + (realSwords ? 0.26f : 0.18f); x < half - (realSwords ? 0.20f : 0.12f); x += step)
                 {
                     if (swords)
                     {
-                        Sword(new Vector3(x, 1.27f, 0.215f), new Vector3(Next(-0.02f, 0.02f), -1f, 0f), Vector3.forward);
+                        if (realSwords)
+                        {
+                            GameObject prefab = kit.rackSwords[index++ % kit.rackSwords.Length];
+                            if (prefab != null)
+                            {
+                                Bounds box = PropDisplay.BoundsOf(prefab);
+                                float buttY = Mathf.Max(0.04f, 1.48f - box.size.z);
+                                float depth = Mathf.Min(box.size.x, box.size.y) * 0.5f;
+                                Vector3 butt = new Vector3(x, buttY, 0.23f + depth);
+                                Vector3 along = new Vector3(Next(-0.02f, 0.02f), 1f, -0.02f).normalized;
+                                PropDisplay.PlaceWeaponFromButt(prefab, WeaponProps, _place, butt, along, Vector3.forward, cullHeight: 0.01f);
+                                foreach (float peg in new[] { -0.05f, 0.05f })
+                                {
+                                    Beam(new Vector3(x + peg, 1.35f, 0.16f), new Vector3(x + peg, 1.35f, 0.28f), 0.022f, 0.022f, Vector3.up, Tone(1.1f));
+                                }
+                            }
+                        }
+                        else
+                        {
+                            Sword(new Vector3(x, 1.27f, 0.215f), new Vector3(Next(-0.02f, 0.02f), -1f, 0f), Vector3.forward);
+                        }
                     }
                     else
                     {

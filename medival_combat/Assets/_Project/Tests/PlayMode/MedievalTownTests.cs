@@ -66,6 +66,16 @@ namespace MedievalCombat.Tests
                 Assert.That(float.IsNaN(size.x) || float.IsNaN(size.y) || float.IsNaN(size.z), Is.False, $"{mf.name} finite bounds");
             }
 
+            // Realistic 3-LOD animated cows and sheep in the pen and countryside pastures.
+            Assert.That(town.Livestock.Count, Is.GreaterThanOrEqualTo(18), "cows and sheep placed in pen and pastures");
+            foreach (Transform animal in town.Livestock)
+            {
+                LODGroup lod = animal.GetComponent<LODGroup>();
+                Assert.That(lod, Is.Not.Null, $"{animal.name} has LODGroup");
+                Assert.That(lod.lodCount, Is.EqualTo(3), $"{animal.name} has LOD0/LOD1/LOD2");
+                Assert.That(animal.GetComponentInChildren<Animator>(), Is.Not.Null, $"{animal.name} animated");
+            }
+
             // Real SagaBurst character villagers (skinned meshes + animators + slashable hit zones & ragdoll!).
             Assert.That(town.Villagers.Count, Is.GreaterThanOrEqualTo(12));
             foreach (Transform villager in town.Villagers)

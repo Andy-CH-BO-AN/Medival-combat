@@ -36,6 +36,14 @@ namespace MedievalCombat.Arena
             [Tooltip("Smith, cook and grooms.")]
             public GameObject[] servants;
             public WeaponDefinition fists;
+            [Tooltip("Real shield prefabs hung on walls, gatehouse and barracks.")]
+            public GameObject[] wallShields;
+            [Tooltip("Real sword and axe prefabs for racks, workbenches and smithy.")]
+            public GameObject[] rackSwords;
+            [Tooltip("Real polearm prefabs (spear, partisan) for racks.")]
+            public GameObject[] rackSpears;
+            [Tooltip("Real arrow prefab stuck in the training targets.")]
+            public GameObject arrow;
         }
 
         [SerializeField] private Kit kit;
@@ -44,6 +52,9 @@ namespace MedievalCombat.Arena
         private readonly List<Transform> _garrison = new List<Transform>();
         private readonly List<(Vector3 at, float radius, float reach, float power, bool flames, bool outside)> _fires =
             new List<(Vector3, float, float, float, bool, bool)>();
+        private Transform _weaponProps;
+
+        private Transform WeaponProps => _weaponProps != null ? _weaponProps : (_weaponProps = Group("WeaponProps"));
 
         /// <summary>The fires out of doors; the ones inside do not change with the weather.</summary>
         public override IReadOnlyList<Light> BrazierLights => _torches;
@@ -113,6 +124,7 @@ namespace MedievalCombat.Arena
             _wicks.Clear();
             _towerStairs.Clear();
             _towerRooms.Clear();
+            _weaponProps = null;
         }
 
         protected override void BuildReflectionProbes(int arenaLayer)

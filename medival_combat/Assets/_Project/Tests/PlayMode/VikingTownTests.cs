@@ -127,6 +127,9 @@ namespace MedievalCombat.Tests
             yield return Load(DuelPath);
             var town = Object.FindAnyObjectByType<VikingTown>();
             Assert.That(town.HasRing, Is.True);
+            Transform weaponProps = town.Generated.Find("WeaponProps");
+            Assert.That(weaponProps, Is.Not.Null, "real Viking shields and smithy weapons placed");
+            Assert.That(weaponProps.GetComponentsInChildren<MeshFilter>().Count(mf => mf.sharedMesh != null), Is.GreaterThan(100), "gates, hall, longships and smithy use real weapon models");
             Assert.That(Object.FindAnyObjectByType<DuelMatch>(), Is.Not.Null);
             Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(2), "those who watch are no fighters");
             foreach (MeleeCombatant fighter in Object.FindObjectsByType<MeleeCombatant>())
