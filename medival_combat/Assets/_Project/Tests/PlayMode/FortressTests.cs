@@ -130,7 +130,7 @@ namespace MedievalCombat.Tests
         public IEnumerator TheHorsesInTheStable_HaveNobodyOnThem_AndCanBeRidden()
         {
             yield return Load(ExplorePath);
-            Mount[] horses = Object.FindObjectsByType<Mount>();
+            Mount[] horses = Mount.All.ToArray(); // a search of the scene leaves out what is never saved with it
             Assert.That(horses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");
             Assert.That(horses.Select(horse => horse.Rider), Is.All.Null);
 
