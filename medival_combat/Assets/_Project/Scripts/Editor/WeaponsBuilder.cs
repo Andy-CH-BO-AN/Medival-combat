@@ -277,7 +277,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("recoveryTime").floatValue = 1.05f; // taking and nocking the next arrow
             so.FindProperty("shieldStaminaScale").floatValue = 0.8f;
             SetGuard(so, new Vector3(-0.16f, -0.3f, 0.46f), new Vector3(0.5f, 0.85f, 0.15f));
-            SetBodyGuard(so, new Vector3(-0.16f, -0.56f, 0.34f), new Vector3(0.45f, 0.85f, 0.1f));
+            SetBodyGuard(so, new Vector3(-0.27f, -0.68f, 0.24f), new Vector3(-0.06f, 0.98f, 0.16f));
         }
 
         /// <summary>Bow space (see <see cref="Bow"/>): the grip at the origin, limbs along ±Z, the shot along +Y.</summary>

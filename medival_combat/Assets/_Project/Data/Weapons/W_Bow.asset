@@ -59,8 +59,8 @@ MonoBehaviour:
   bareHanded: 0
   rightHandOnSupportGrip: 0
   overrideBodyGuard: 1
-  bodyGuardGripPosition: {x: -0.16, y: -0.56, z: 0.34}
-  bodyGuardBladeDirection: {x: 0.45, y: 0.85, z: 0.1}
+  bodyGuardGripPosition: {x: -0.27, y: -0.68, z: 0.24}
+  bodyGuardBladeDirection: {x: -0.06, y: 0.98, z: 0.16}
   isBow: 1
   arrowPrefab: {fileID: 2664762697386295713, guid: 9a657cca480694645a449a6372fa53ff, type: 3}
   drawTime: 0.95
