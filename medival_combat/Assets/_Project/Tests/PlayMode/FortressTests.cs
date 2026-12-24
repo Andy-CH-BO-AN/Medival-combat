@@ -6,6 +6,7 @@ using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -123,6 +124,27 @@ namespace MedievalCombat.Tests
         {
             Vector2 at = FortressLayout.Corners.First(c => c.Tower == tower).At;
             return new Vector3(at.x, FortressLayout.WallTop, at.y);
+        }
+
+        [UnityTest]
+        public IEnumerator TheHorsesInTheStable_HaveNobodyOnThem_AndCanBeRidden()
+        {
+            yield return Load(ExplorePath);
+            Mount[] horses = Object.FindObjectsByType<Mount>();
+            Assert.That(horses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");
+            Assert.That(horses.Select(horse => horse.Rider), Is.All.Null);
+
+            MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
+            Assert.That(player.Ride, Is.Null);
+            Mount horse = horses[0];
+            Vector3 beside = horse.transform.position + horse.transform.right * 1.3f;
+            player.GetComponent<FirstPersonMotor>().Teleport(beside + Vector3.up * 0.05f, horse.transform.eulerAngles.y);
+            yield return null;
+            Rider rider = Rider.Of(player);
+            Assert.That(rider.FindMount(), Is.EqualTo(horse));
+            Assert.That(rider.Mount(horse), Is.True);
+            yield return new WaitForSeconds(1.2f);
+            Assert.That(rider.IsRiding, Is.True);
         }
 
         [UnityTest]
