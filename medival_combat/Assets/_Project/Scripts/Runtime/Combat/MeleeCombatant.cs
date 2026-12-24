@@ -365,6 +365,8 @@ namespace MedievalCombat.Combat
 
         /// <summary>The weapon model under the rig (null before one is spawned).</summary>
         public GameObject WeaponModel => _model;
+        /// <summary>The shield in his hand; null without one.</summary>
+        public GameObject ShieldModel => _shieldModel;
 
         /// <summary>The wind-up and follow-through angles of the current (or last) swing.</summary>
         public Vector2 SwingAngles => new Vector2(_swingWindup, _swingFollow);

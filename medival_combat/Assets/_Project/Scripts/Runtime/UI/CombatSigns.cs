@@ -16,6 +16,9 @@ namespace MedievalCombat.UI
         public static readonly Color Good = new Color(0.4f, 1f, 0.5f);
         public static readonly Color Strike = new Color(1f, 0.6f, 0.2f);
 
+        private static readonly Color Red = new Color(0.6f, 0f, 0f);
+        private static Texture2D s_across, s_down; // fading from the first pixel to the last
+
         private const float NotchFrom = 26f, ArcRadius = 104f;
         private static readonly Color Rim = new Color(0f, 0f, 0f, 0.6f);
 
@@ -63,6 +66,41 @@ namespace MedievalCombat.UI
             float apart = 8f + 26f * age;
             Bar(center + new Vector2(-apart, -84f), -90f - 25f * age, 0f, 7f, 34f, color);
             Bar(center + new Vector2(apart, -84f), 90f + 25f * age, 0f, 7f, 34f, color);
+        }
+
+        /// <summary>Red fading out from one edge of <paramref name="rect"/>: its left (or top), or the far one.</summary>
+        public static void Edge(Rect rect, bool upright, bool far, float alpha)
+        {
+            if (alpha <= 0.01f)
+            {
+                return;
+            }
+
+            Texture2D fade = upright ? s_down != null ? s_down : s_down = Fade(true) : s_across != null ? s_across : s_across = Fade(false);
+            // Texture rows run upwards, the menu's downwards.
+            Rect part = upright ? (far ? new Rect(0f, 0f, 1f, 1f) : new Rect(0f, 1f, 1f, -1f)) : (far ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f));
+            Color previous = GUI.color;
+            GUI.color = new Color(Red.r, Red.g, Red.b, alpha);
+            GUI.DrawTextureWithTexCoords(rect, fade, part);
+            GUI.color = previous;
+        }
+
+        private static Texture2D Fade(bool upright)
+        {
+            const int steps = 64;
+            var fade = new Texture2D(upright ? 1 : steps, upright ? steps : 1, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            for (int i = 0; i < steps; i++)
+            {
+                float left = 1f - i / (steps - 1f);
+                fade.SetPixel(upright ? 0 : i, upright ? i : 0, new Color(1f, 1f, 1f, left * left));
+            }
+
+            fade.Apply();
+            return fade;
         }
 
         /// <summary>A thin bar. Broken in the middle when what is left will not do.</summary>

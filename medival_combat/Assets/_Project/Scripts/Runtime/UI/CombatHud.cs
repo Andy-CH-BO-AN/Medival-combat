@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -11,7 +12,8 @@ namespace MedievalCombat.UI
     /// In words: crosshair with the swing direction a click would use, guard state, health and
     /// stamina bars, a call-out for blocks, parries and clashes, the last hit landed, staggers and
     /// knockdowns, and the death screen. Without words: what the fight itself does not show yet, as
-    /// small signs (<see cref="CombatSigns"/>). Both: a red flash when hurt.
+    /// small signs (<see cref="CombatSigns"/>), and red at the edge a blow came from. In words the
+    /// whole picture flashes. How badly he is hurt shows on his own arms (<see cref="Wounds"/>).
     /// </summary>
     public sealed class CombatHud : MonoBehaviour
     {
@@ -50,6 +52,11 @@ namespace MedievalCombat.UI
 
         private void Start()
         {
+            if (FindAnyObjectByType<Wounds>() == null)
+            {
+                gameObject.AddComponent<Wounds>(); // wherever there is a fight there is this
+            }
+
             _match = FindAnyObjectByType<DuelMatch>();
             _input = FindAnyObjectByType<PlayerCombatInput>();
             if (_input == null)
@@ -285,8 +292,9 @@ namespace MedievalCombat.UI
                 CombatSigns.Notch(center, next, _combatant.IsAttacking ? CombatSigns.Strike : riposte ? CombatSigns.Good : CombatSigns.Plain, riposte);
             }
 
+            bool signs = CueSettings.Style == CueStyle.Signs; // otherwise his wounds, his mount's and the edge of the picture say it
             float hurt = 1f - (now - _hurtTime) / HurtArcSeconds;
-            if (hurt > 0f)
+            if (signs && hurt > 0f)
             {
                 CombatSigns.Arc(center, CombatSigns.Bearing(_combatant.ViewAnchor.forward, _hurtFrom), hurt);
             }
@@ -299,13 +307,13 @@ namespace MedievalCombat.UI
             }
 
             float y = MenuStyle.Height - 40f;
-            if (_health != null && _health.Current < _health.Max)
+            if (signs && _health != null && _health.Current < _health.Max)
             {
                 CombatSigns.Thin(new Rect(24f, y, 220f, 8f), _health.Current / _health.Max, CombatSigns.Plain);
             }
 
             Mount mount = _combatant.Ride;
-            if (mount != null && mount.Health.Current < mount.Health.Max)
+            if (signs && mount != null && mount.Health.Current < mount.Health.Max)
             {
                 CombatSigns.Thin(new Rect(24f, y - 16f, 150f, 5f), mount.Health.Current / mount.Health.Max, CombatSigns.Plain);
             }
@@ -474,10 +482,33 @@ namespace MedievalCombat.UI
                 return;
             }
 
+            if (!dead && !CueSettings.Words)
+            {
+                DrawHurtEdge(alpha / 0.35f * CueTuning.HurtAlpha);
+                return;
+            }
+
             Color previous = GUI.color;
             GUI.color = new Color(0.6f, 0f, 0f, alpha);
             GUI.DrawTexture(new Rect(0f, 0f, MenuStyle.Width, MenuStyle.Height), Texture2D.whiteTexture);
             GUI.color = previous;
+        }
+
+        /// <summary>Red from the side the blow came from: ahead is up, behind is down.</summary>
+        private void DrawHurtEdge(float alpha)
+        {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
+            float bearing = CombatSigns.Bearing(_combatant.ViewAnchor.forward, _hurtFrom) * Mathf.Deg2Rad;
+            float side = Mathf.Sin(bearing), ahead = Mathf.Cos(bearing);
+            float w = MenuStyle.Width * CueTuning.HurtEdge, h = MenuStyle.Height * CueTuning.HurtEdge;
+            CombatSigns.Edge(new Rect(0f, 0f, w, MenuStyle.Height), false, false, alpha * Mathf.Max(0f, -side));
+            CombatSigns.Edge(new Rect(MenuStyle.Width - w, 0f, w, MenuStyle.Height), false, true, alpha * Mathf.Max(0f, side));
+            CombatSigns.Edge(new Rect(0f, 0f, MenuStyle.Width, h), true, false, alpha * Mathf.Max(0f, ahead));
+            CombatSigns.Edge(new Rect(0f, MenuStyle.Height - h, MenuStyle.Width, h), true, true, alpha * Mathf.Max(0f, -ahead));
         }
 
         /// <summary>In a battle of two sides the crosshair turns red on a living enemy.</summary>

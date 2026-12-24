@@ -299,7 +299,8 @@ namespace MedievalCombat.UI
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
             Hint.Tired => "準心下的線斷開：快擋不住了",
-            Hint.Hurt => "左下的線越短，傷得越重",
+            Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",
+            Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
             _ => null,
         };
 
