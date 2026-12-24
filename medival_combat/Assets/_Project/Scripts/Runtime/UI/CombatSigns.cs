@@ -50,7 +50,7 @@ namespace MedievalCombat.UI
         /// <summary>Nothing can be done just now.</summary>
         public static void Cross(Vector2 center, Color color)
         {
-            foreach (float degrees in new[] { 45f, 135f, 225f, 315f })
+            for (float degrees = 45f; degrees < 360f; degrees += 90f)
             {
                 Bar(center, degrees, 9f, 5f, 17f, color);
             }

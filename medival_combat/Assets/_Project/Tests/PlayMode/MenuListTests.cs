@@ -52,7 +52,7 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
-        public void TheFightsCues_AreChosenRoundAndRound_AndRemembered()
+        public void TheFightsCues_AreChosenRoundAndRound()
         {
             CueStyle was = CueSettings.Style;
             try

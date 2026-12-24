@@ -38,7 +38,10 @@ namespace MedievalCombat.UI
         private int _calloutPriority;
         private float _hurtTime = float.NegativeInfinity;
         private Vector3 _hurtFrom; // which way it came from (world)
-        private bool _guardBroke;  // the call-out that has to be read, words or not: it sounds like any block
+        // A broken guard sounds like any block, so it is said even without words, whatever else the blow does.
+        private string _broken;
+        private Color _brokenColor;
+        private float _brokenTime = float.NegativeInfinity;
 
         private GUIStyle _centerStyle;
         private GUIStyle _arrowStyle;
@@ -115,7 +118,8 @@ namespace MedievalCombat.UI
                     Callout(defending ? "格擋" : "被擋下", new Color(0.75f, 0.85f, 1f));
                     break;
                 case ContactType.GuardBroken:
-                    Callout(defending ? "破防！" : "破防對手", defending ? new Color(1f, 0.35f, 0.25f) : new Color(0.4f, 1f, 0.5f), guardBroke: true);
+                    Callout(defending ? "破防！" : "破防對手", defending ? new Color(1f, 0.35f, 0.25f) : new Color(0.4f, 1f, 0.5f));
+                    (_broken, _brokenColor, _brokenTime) = (_callout, _calloutColor, _calloutTime);
                     break;
                 case ContactType.Clash:
                     Callout("互撞", new Color(1f, 0.85f, 0.4f));
@@ -163,7 +167,7 @@ namespace MedievalCombat.UI
         /// Shows a call-out. Within one frame a lower-priority call-out (e.g. "hurt") does not
         /// replace a higher one (e.g. "knocked down") raised by the same blow.
         /// </summary>
-        private void Callout(string text, Color color, int priority = 1, bool guardBroke = false)
+        private void Callout(string text, Color color, int priority = 1)
         {
             if (Time.frameCount == _calloutFrame && priority < _calloutPriority)
             {
@@ -175,7 +179,6 @@ namespace MedievalCombat.UI
             _callout = text;
             _calloutColor = color;
             _calloutTime = Time.unscaledTime;
-            _guardBroke = guardBroke;
         }
 
         private void OnGUI()
@@ -230,7 +233,7 @@ namespace MedievalCombat.UI
             }
 
             DrawBars();
-            DrawCallout(center, now);
+            DrawCallout(center, _callout, _calloutColor, now - _calloutTime);
 
             if (now - _lastHitTime < lastHitSeconds)
             {
@@ -241,14 +244,13 @@ namespace MedievalCombat.UI
             }
         }
 
-        private void DrawCallout(Vector2 center, float now)
+        private void DrawCallout(Vector2 center, string text, Color color, float age)
         {
-            if (now - _calloutTime < calloutSeconds && !string.IsNullOrEmpty(_callout))
+            if (age < calloutSeconds && !string.IsNullOrEmpty(text))
             {
-                Color color = _calloutColor;
-                color.a = 1f - (now - _calloutTime) / calloutSeconds;
+                color.a = 1f - age / calloutSeconds;
                 _bigStyle.normal.textColor = color;
-                GUI.Label(new Rect(center.x - 250f, MenuStyle.Height * 0.3f, 500f, 40f), _callout, _bigStyle);
+                GUI.Label(new Rect(center.x - 250f, MenuStyle.Height * 0.3f, 500f, 40f), text, _bigStyle);
             }
         }
 
@@ -257,6 +259,11 @@ namespace MedievalCombat.UI
         /// <summary>The fight without words: only what cannot be seen or heard in it.</summary>
         private void DrawSigns(Vector2 center, Vector2 aim, float now)
         {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
             CombatSigns.Dot(aim, OnEnemy() ? CombatSigns.Bad : CombatSigns.Plain);
             bool shooting = _combatant.HasBow && _combatant.CurrentPhase != MeleeCombatant.Phase.Stunned;
             if (shooting)
@@ -266,6 +273,10 @@ namespace MedievalCombat.UI
             else if (_combatant.CurrentPhase == MeleeCombatant.Phase.Stunned)
             {
                 CombatSigns.Cross(center, CombatSigns.Bad);
+            }
+            else if (_combatant.CanRiposte && _combatant.Weapon != null && !_combatant.Weapon.AllowsSwings)
+            {
+                CombatSigns.Notch(center, SwingDirection.Up, CombatSigns.Good, true); // fists and spears only go straight
             }
             else if (!_combatant.IsBlocking && _combatant.Weapon != null && _combatant.Weapon.AllowsSwings
                 && !(_combatant.IsAttacking && _combatant.CurrentAttack != AttackKind.Swing))
@@ -284,7 +295,7 @@ namespace MedievalCombat.UI
             if (_stamina != null && _stamina.Current < _stamina.Max)
             {
                 bool tooLow = !_combatant.HasBow && _stamina.Current < _combatant.BlockStaminaCost;
-                CombatSigns.Thin(new Rect(center.x - 42f, center.y + 58f, 84f, 5f), _stamina.Current / _stamina.Max,
+                CombatSigns.Thin(new Rect(center.x - 42f, center.y + 72f, 84f, 5f), _stamina.Current / _stamina.Max,
                     tooLow ? CombatSigns.Strike : CombatSigns.Plain, tooLow);
             }
 
@@ -300,10 +311,7 @@ namespace MedievalCombat.UI
                 CombatSigns.Thin(new Rect(24f, y - 16f, 150f, 5f), mount.Health.Current / mount.Health.Max, CombatSigns.Plain);
             }
 
-            if (_guardBroke)
-            {
-                DrawCallout(center, now);
-            }
+            DrawCallout(center, _broken, _brokenColor, now - _brokenTime);
         }
 
         /// <summary>How far a shaking bow arm has carried the aim (menu units, y down).</summary>

@@ -44,6 +44,8 @@ namespace MedievalCombat.UI
         /// <summary>One that says what is seen, not what to press: read in this long.</summary>
         private const float ReadSeconds = 5f;
         private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f, GoneMetres = 9f;
+        /// <summary>What cannot wait for the keys to be learnt, first of all. The rest come as they are numbered.</summary>
+        private static readonly Hint[] Urgent = { Hint.Sides, Hint.Tired, Hint.Hurt, Hint.Couch, Hint.Mount };
         private static readonly int Count = Enum.GetValues(typeof(Hint)).Length;
 
         private static int _forgotten; // how often they were asked for again
@@ -159,7 +161,7 @@ namespace MedievalCombat.UI
                 {
                     Did(Current.Value);
                 }
-                else if (!Fits(Current.Value))
+                else if (!IsRead(Current.Value) && !Fits(Current.Value))
                 {
                     Current = null; // another weapon, or nobody near any more
                     _quiet = WithdrawnSeconds;
@@ -174,6 +176,14 @@ namespace MedievalCombat.UI
 
         private Hint? Next()
         {
+            foreach (Hint hint in Urgent)
+            {
+                if (!IsSeen(hint) && Fits(hint))
+                {
+                    return hint;
+                }
+            }
+
             for (int i = 0; i < Count; i++)
             {
                 var hint = (Hint)i;
@@ -212,7 +222,10 @@ namespace MedievalCombat.UI
             _ => false,
         };
 
-        private static float Seconds(Hint hint) => hint is Hint.Sides or Hint.Tired or Hint.Hurt ? ReadSeconds : ShowSeconds;
+        /// <summary>It says what is seen, not what to press: it stays until it has been read, even if the moment has passed.</summary>
+        private static bool IsRead(Hint hint) => hint is Hint.Sides or Hint.Tired or Hint.Hurt;
+
+        private static float Seconds(Hint hint) => IsRead(hint) ? ReadSeconds : ShowSeconds;
 
         private void Measure()
         {
@@ -245,12 +258,12 @@ namespace MedievalCombat.UI
                 Did(Hint.Block);
             }
 
-            if (_fighter.Ride != null && !IsSeen(Hint.Mount))
+            if (_fighter.Ride != null && _walked > 0f && !CueSettings.Words && !IsSeen(Hint.Mount)) // not put in the saddle
             {
                 Did(Hint.Mount);
             }
 
-            if (_fighter.IsAttacking && _fighter.CurrentAttack == AttackKind.Lance && !IsSeen(Hint.Couch))
+            if (_fighter.IsAttacking && _fighter.CurrentAttack == AttackKind.Lance && !CueSettings.Words && !IsSeen(Hint.Couch))
             {
                 Did(Hint.Couch);
             }
@@ -285,7 +298,7 @@ namespace MedievalCombat.UI
             Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
-            Hint.Tired => "準心下的線斷開：再擋一下就會破防",
+            Hint.Tired => "準心下的線斷開：快擋不住了",
             Hint.Hurt => "左下的線越短，傷得越重",
             _ => null,
         };

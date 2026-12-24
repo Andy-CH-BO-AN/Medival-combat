@@ -351,6 +351,11 @@ namespace MedievalCombat.Modes
         /// <summary>How he and his mount are, without words: thin bars, once they are hurt.</summary>
         private void DrawOpponentSigns(float w)
         {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
             if (_opponentHealth.Current < _opponentHealth.Max)
             {
                 CombatSigns.Thin(new Rect(w * 0.5f - 130f, 24f, 260f, 6f), _opponentHealth.Current / _opponentHealth.Max, CombatSigns.Plain);
