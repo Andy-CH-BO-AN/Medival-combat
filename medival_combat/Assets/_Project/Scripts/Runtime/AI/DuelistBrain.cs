@@ -26,6 +26,7 @@ namespace MedievalCombat.AI
     /// dodging (DuelistBrain.Archery.cs).
     /// In the saddle, or against a rider, see DuelistBrain.Mounted.cs.
     /// In a squad it picks its opponents itself, see DuelistBrain.Battle.cs.
+    /// Up on a tower, or below one who is, see DuelistBrain.Towers.cs.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
@@ -185,6 +186,11 @@ namespace MedievalCombat.AI
             _fighting = false;
             bool down = _reactions != null && _reactions.IsDown;
             bool able = !down && !_self.IsDead;
+            if (able && MindsTowers(dt))
+            {
+                return;
+            }
+
             if (able && (Squad != null ? !FindsAFight(dt) : opponent != null && !opponent.IsDead && GoesRound(dt)))
             {
                 _self.CancelDraw();
@@ -195,6 +201,12 @@ namespace MedievalCombat.AI
 
             if (opponent == null || opponent.IsDead || _self.IsDead || down || (Squad == null && !InAwareness()))
             {
+                if (_self.IsDead)
+                {
+                    LeavePost(0f);
+                    GiveUpTurn();
+                }
+
                 _motor.SetMoveInput(Vector2.zero, false);
                 _self.CancelDraw();
                 StopRiding();
@@ -237,7 +249,7 @@ namespace MedievalCombat.AI
         /// <summary>A rider is seen from anywhere, and from the saddle one sees everybody.</summary>
         private bool InAwareness() => Distance <= awarenessRange || Mine != null || Theirs != null;
 
-        private bool OpponentThreatens => OpponentShoots || Distance <= (opponent.CurrentAttack is AttackKind.Thrust or AttackKind.Lance
+        private bool OpponentThreatens => OpponentShoots || Apart <= (opponent.CurrentAttack is AttackKind.Thrust or AttackKind.Lance
             ? opponent.ApproximateThrustReach
             : opponent.ApproximateReach) + 0.5f + ThreatMargin;
 

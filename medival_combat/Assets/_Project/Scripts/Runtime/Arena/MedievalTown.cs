@@ -78,7 +78,9 @@ namespace MedievalCombat.Arena
             BuildMeadow();
             BuildCrops();
             BuildTreesAndForests();
-            _generated.gameObject.AddComponent<RidingLimits>().Water(L.WaterSurfaceY);
+            var limits = _generated.gameObject.AddComponent<RidingLimits>();
+            limits.Water(L.WaterSurfaceY);
+            limits.CloseTowers();
         }
 
         protected override void Populate() => BuildVillagers(_detail);

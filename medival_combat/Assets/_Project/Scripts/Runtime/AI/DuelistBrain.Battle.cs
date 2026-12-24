@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MedievalCombat.Characters;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -106,14 +107,14 @@ namespace MedievalCombat.AI
             if (opponent == null)
             {
                 Vector3 place = Squad.PlaceOf(this);
-                Astray = Flat(place - transform.position).magnitude;
+                Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
                 GoTo(place, Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
                 return false;
             }
 
             if (_behindSomething && Distance > 2f)
             {
-                GoTo(opponent.transform.position, transform.forward, dt, hurry: true);
+                GoTo(WayTo(opponent), transform.forward, dt, hurry: true);
                 return false;
             }
 
@@ -134,12 +135,12 @@ namespace MedievalCombat.AI
                 _nextSearch = Time.time + 0.3f;
                 bool riding = Mine != null;
                 _behindSomething = Distance > (riding ? 5f : 2f)
-                    && !NavGround.Current.IsStraight(transform.position, opponent.transform.position, riding, out _);
+                    && !(_self.HasBow && Above != null ? !Blocked(Eye, Chest(opponent) - Eye) : NavGround.Current.IsStraight(transform.position, WayTo(opponent), riding, out _));
             }
 
             if (_behindSomething)
             {
-                GoTo(opponent.transform.position, transform.forward, dt, hurry: true);
+                GoTo(WayTo(opponent), transform.forward, dt, hurry: true);
             }
 
             return _behindSomething;
@@ -191,7 +192,8 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                if (NavGround.Current == null || NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _))
+                bool up = pick.transform.position.y - at.y > SameLevel && Ladder.Of(pick) != null;
+                if (NavGround.Current == null || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
                 {
                     best = pick;
                     bestWaits = pickWaits;
@@ -228,6 +230,14 @@ namespace MedievalCombat.AI
             if (one == opponent)
             {
                 cost -= 1.5f;
+            }
+
+            Ladder tower = one.transform.position.y - at.y > SameLevel ? Ladder.Of(one) : null;
+            if (tower != null && !_self.HasBow)
+            {
+                // Up a tower, and only one at a time gets there: sooner somebody down here.
+                waits = tower.User != null || (tower.Next != null && tower.Next != _self);
+                return cost + (waits ? 24f : 10f) + (Mine != null ? 20f : 0f);
             }
 
             if (Mine != null)
@@ -336,9 +346,16 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>Every step he takes goes through here: among friends he keeps a little room.</summary>
+        /// <summary>Every step he takes goes through here: among friends he keeps a little room, and on a tower he keeps off the gap.</summary>
         private void Walk(Vector2 input, bool sprint)
         {
+            Ladder deck = Ladder.All.Count > 0 ? Ladder.Under(transform.position) : null;
+            if (deck != null)
+            {
+                StepOnDeck(deck, transform.TransformDirection(new Vector3(input.x, 0f, input.y)), true);
+                return;
+            }
+
             if (Squad != null)
             {
                 Vector3 push = Vector3.zero;

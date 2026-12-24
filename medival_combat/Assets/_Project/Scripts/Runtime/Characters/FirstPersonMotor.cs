@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace MedievalCombat.Characters
@@ -44,6 +45,7 @@ namespace MedievalCombat.Characters
         private float _timeSinceJumpRequested = float.PositiveInfinity;
         private Vector3 _knockback;
         private float _knockbackDamping;
+        private float _highest = float.NegativeInfinity; // since he last stood
 
         public Transform CameraAnchor => cameraAnchor;
         public float Pitch => _pitch;
@@ -63,6 +65,9 @@ namespace MedievalCombat.Characters
         public float SprintSpeed => sprintSpeed;
         public float MinPitch => minPitch;
         public float MaxPitch => maxPitch;
+
+        /// <summary>Back on the ground after a jump or a fall: how far below the highest point of it (m).</summary>
+        public event Action<float> Landed;
 
         private void Awake()
         {
@@ -106,6 +111,7 @@ namespace MedievalCombat.Characters
             _planarVelocity = Vector3.zero;
             _verticalVelocity = 0f;
             _knockback = Vector3.zero;
+            _highest = float.NegativeInfinity;
         }
 
         /// <summary>Buffered: a press shortly before landing still jumps.</summary>
@@ -136,6 +142,7 @@ namespace MedievalCombat.Characters
             _planarVelocity = Vector3.zero;
             _verticalVelocity = 0f;
             _knockback = Vector3.zero;
+            _highest = float.NegativeInfinity;
         }
 
         private void Update() => Simulate(Time.deltaTime);
@@ -163,6 +170,24 @@ namespace MedievalCombat.Characters
             }
 
             _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt + shove);
+            WatchTheFall();
+        }
+
+        private void WatchTheFall()
+        {
+            float y = transform.position.y;
+            if (!_controller.isGrounded)
+            {
+                _highest = Mathf.Max(_highest, y);
+                return;
+            }
+
+            float drop = _highest - y;
+            _highest = y;
+            if (drop > 0.05f)
+            {
+                Landed?.Invoke(drop);
+            }
         }
 
         /// <summary>Nobody stands on somebody else: off his head and shoulders he slides down to the ground.</summary>

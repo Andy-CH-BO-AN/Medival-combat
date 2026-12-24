@@ -221,6 +221,7 @@ namespace MedievalCombat.Arena
             var limits = _generated.gameObject.AddComponent<RidingLimits>();
             limits.Water(L.SeaLevel);
             limits.Close(L.Hall.Position + Vector3.up * 3f, L.Hall.Rotation, new Vector3(L.Hall.Length, 8f, L.Hall.Width));
+            limits.CloseTowers();
             foreach (L.Pier pier in L.Piers)
             {
                 // From where the boards leave the bank.

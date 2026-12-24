@@ -1,3 +1,4 @@
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -129,6 +130,18 @@ namespace MedievalCombat.Characters
                 return;
             }
 
+            Climber climber = OnLadder;
+            if (climber != null)
+            {
+                Climb(climber);
+                return;
+            }
+
+            if (_interact != null && _interact.WasPressedThisFrame() && TakeLadder())
+            {
+                return;
+            }
+
             if (_interact != null && _interact.WasPerformedThisFrame())
             {
                 GetOnOrOff();
@@ -161,10 +174,36 @@ namespace MedievalCombat.Characters
                 }
             }
 
+            Look();
+        }
+
+        private void Look()
+        {
             if (!manageCursor || Cursor.lockState == CursorLockMode.Locked)
             {
                 _motor.AddLook(ReadLookDegrees());
             }
+        }
+
+        private Climber OnLadder => _fighter != null && _fighter.OnLadder != null ? Climber.Of(_fighter) : null;
+
+        /// <summary>A short press takes the ladder in front of him; a mount beside it takes a long one.</summary>
+        private bool TakeLadder()
+        {
+            Ladder ladder = _fighter != null ? Climber.Find(_fighter) : null;
+            return ladder != null && Climber.Of(_fighter).TryTake(ladder);
+        }
+
+        /// <summary>Up and down with the walking keys; the jump lets go.</summary>
+        private void Climb(Climber climber)
+        {
+            climber.Steer(_move.ReadValue<Vector2>().y);
+            if (_jump.WasPressedThisFrame())
+            {
+                climber.LetGo();
+            }
+
+            Look();
         }
 
         /// <summary>No movement keys: he stands, or his mount runs out.</summary>
@@ -175,6 +214,8 @@ namespace MedievalCombat.Characters
             {
                 _fighter.Ride.Motor.Steer(0f, 0f, false);
             }
+
+            OnLadder?.Steer(0f);
         }
 
         private void GetOnOrOff()

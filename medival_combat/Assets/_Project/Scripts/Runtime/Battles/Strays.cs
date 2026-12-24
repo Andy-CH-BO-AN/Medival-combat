@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -72,6 +73,12 @@ namespace MedievalCombat.Battles
             if (man.Self == null || man.Self.IsDead || man.Self.Ride != null)
             {
                 return; // a mount is too big to be pressed through anything
+            }
+
+            if (Ladder.Of(man.Self) != null)
+            {
+                man.OffSince = float.PositiveInfinity;
+                return; // on a tower, where he means to be
             }
 
             Vector3 at = man.Self.transform.position;

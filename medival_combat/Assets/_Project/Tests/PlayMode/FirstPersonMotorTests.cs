@@ -1,6 +1,8 @@
 using System.Collections;
 using System.IO;
 using MedievalCombat.Characters;
+using MedievalCombat.Climbing;
+using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -174,6 +176,47 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(_player.transform.position.x - start.x, Is.GreaterThan(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator E_TakesTheLadder_WAndSClimb_AndSpaceLetsGo()
+        {
+            var plan = new Ladder.Plan { Deck = 4f, Rail = 1.7f, Foot = 2.6f };
+            Ladder ladder = Ladder.Raise(null, new Vector3(0f, 0f, plan.Foot + 0.4f), Quaternion.identity, plan);
+            try
+            {
+                yield return SettleOnGround();
+                var fighter = _player.GetComponent<MeleeCombatant>();
+                Press(_keyboard.eKey, queueEventOnly: true);
+                yield return null;
+                yield return null;
+                Release(_keyboard.eKey, queueEventOnly: true);
+                yield return null;
+                Assert.That(fighter.OnLadder, Is.EqualTo(ladder), $"E did not take the ladder from {_player.transform.position}, its foot is at {ladder.Foot}");
+
+                float low = _player.transform.position.y;
+                Press(_keyboard.wKey, queueEventOnly: true);
+                yield return new WaitForSeconds(1.5f);
+                Release(_keyboard.wKey, queueEventOnly: true);
+                yield return null;
+                float high = _player.transform.position.y;
+                Assert.That(high, Is.GreaterThan(low + 0.5f), "W did not climb");
+
+                Press(_keyboard.sKey, queueEventOnly: true);
+                yield return new WaitForSeconds(0.5f);
+                Release(_keyboard.sKey, queueEventOnly: true);
+                yield return null;
+                Assert.That(_player.transform.position.y, Is.LessThan(high - 0.1f), "S did not climb down");
+
+                Press(_keyboard.spaceKey, queueEventOnly: true);
+                yield return null;
+                yield return null;
+                Assert.That(fighter.OnLadder, Is.Null, "Space did not let go");
+            }
+            finally
+            {
+                Object.Destroy(ladder.gameObject);
+            }
         }
 
         private IEnumerator SettleOnGround()
