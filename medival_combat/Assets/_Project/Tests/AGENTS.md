@@ -32,7 +32,7 @@
 1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。
 2. **空地上的一兩個戰士**：`[UnityTest]`，戰士用程式組出來。例：`MeleeDefenseTests`。
 3. **真的 prefab**：要測 AI、骨架、ragdoll 或輸入時才用。例：`DuelistBrainTests`；騎乘用 `MountTestWorld`，它自己會開關 `TestClock`。
-4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。
+4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`。
 
 `[UnityTest]` 只在需要跨幀時用。目前全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
 

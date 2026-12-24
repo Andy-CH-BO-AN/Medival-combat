@@ -19,15 +19,23 @@ namespace MedievalCombat.Tests
     /// Where the game starts: standing in the arena, what is picked is in the hand and on the body,
     /// and the ways out (gong, gates, quick list) go where they should. Going there is caught, so no
     /// test leaves the scene.
+    /// Loading the scene builds the whole colosseum, which nothing here changes for good, so it is
+    /// loaded once for all of them. Each test gets a new lobby in it, as in the scene file, with everything else on
+    /// that object: sounds, marks on the sand, and the weather, which puts the light and the fires back.
     /// </summary>
     public class ArenaLobbyTests
     {
         private const string Path = "Assets/_Project/Scenes/MainMenu.unity";
+        private const string HintsKey = "MedievalCombat.HintsSeen";
 
         private FighterPick _mine, _theirs;
         private DuelField _field;
         private DuelDifficulty _difficulty;
+        private int _hintsSeen;
         private ArenaLobby _lobby;
+        /// <summary>The object the lobby is on as the scene file has it, switched off, to be copied for each test.</summary>
+        private GameObject _pristine;
+        private Transform _place;
         private readonly List<string> _went = new List<string>();
 
         [SetUp]
@@ -37,25 +45,58 @@ namespace MedievalCombat.Tests
             _theirs = new FighterPick { Look = DuelSettings.OpponentLook, Weapon = DuelSettings.OpponentWeapon, Shield = DuelSettings.OpponentShield, Mount = DuelSettings.OpponentMount, RandomGear = DuelSettings.OpponentRandom };
             _field = DuelSettings.Field;
             _difficulty = DuelSettings.Difficulty;
+            _hintsSeen = PlayerPrefs.GetInt(HintsKey, 0);
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
             DuelSettings.Field = DuelField.Colosseum;
             _went.Clear();
+            TestClock.Fast(); // only the blink of the eyes keeps to the wall clock: see Redressed
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
+            float end = Time.unscaledTime + 2f;
+            while (Blink.IsBusy && Time.unscaledTime < end)
+            {
+                yield return null; // what it does behind the lids needs the lobby
+            }
+
             GamePause.Reset();
             Cursor.lockState = CursorLockMode.None;
-            Scene scene = SceneManager.GetSceneByPath(Path);
-            if (scene.isLoaded)
+            if (_lobby != null)
             {
-                yield return SceneManager.UnloadSceneAsync(scene);
+                Object.Destroy(_lobby.gameObject);
+                yield return null; // it and all it put up are gone before the next one wakes
+            }
+
+            Scene scene = SceneManager.GetSceneByPath(Path);
+            if (_pristine == null && scene.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(scene); // it did not load as it should: the next test tries again
             }
 
             Remember(_mine, _theirs);
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
+            PlayerPrefs.SetInt(HintsKey, _hintsSeen);
+        }
+
+        [OneTimeTearDown]
+        public void LeaveTheScene()
+        {
+            Scene scene = SceneManager.GetSceneByPath(Path);
+            if (!scene.isLoaded)
+            {
+                return;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                root.SetActive(false); // it takes some frames to unload, and must not stand in the way of the next suite
+            }
+
+            SceneManager.UnloadSceneAsync(scene);
         }
 
         private static void Remember(FighterPick mine, FighterPick theirs)
@@ -105,7 +146,7 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.PlayerWeapon, Is.EqualTo(3));
 
             // And the other way round: what is changed to by hand is the pick.
-            yield return new WaitUntil(() => _lobby.Player.TryChangeWeapon(_lobby.Picks.Weapons.Get(0)));
+            yield return Until(() => _lobby.Player.TryChangeWeapon(_lobby.Picks.Weapons.Get(0)), "the hands never came free");
             yield return new WaitForSeconds(1.5f);
             Assert.That(DuelSettings.PlayerWeapon, Is.Zero);
             Assert.That(_lobby.Player.Weapon, Is.EqualTo(_lobby.Picks.Weapons.Get(0)));
@@ -121,7 +162,7 @@ namespace MedievalCombat.Tests
             FighterPick pick = _lobby.Picks.Mine;
             pick.Look = 9;
             _lobby.Picks.SetMine(pick);
-            yield return new WaitForSeconds(1.5f);
+            yield return Redressed(before);
 
             Assert.That(before == null, Is.True, "the old body is gone");
             Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1));
@@ -134,16 +175,18 @@ namespace MedievalCombat.Tests
         public IEnumerator AMountPicked_IsRiddenHere()
         {
             yield return Load();
+            MeleeCombatant before = _lobby.Player;
             FighterPick pick = _lobby.Picks.Mine;
             pick.Mount = 1;
             _lobby.Picks.SetMine(pick);
-            yield return new WaitForSeconds(1.5f);
+            yield return Redressed(before);
             Assert.That(_lobby.Player.Ride, Is.Not.Null);
 
+            before = _lobby.Player;
             pick = _lobby.Picks.Mine;
             pick.Mount = 0;
             _lobby.Picks.SetMine(pick);
-            yield return new WaitForSeconds(1.5f);
+            yield return Redressed(before);
             Assert.That(_lobby.Player.Ride, Is.Null);
             Assert.That(DuelSettings.PlayerMount, Is.Zero);
         }
@@ -301,12 +344,14 @@ namespace MedievalCombat.Tests
         {
             yield return Load();
             MountStall stall = Find<MountStall>(s => s.Title == _lobby.Picks.Mounts.Name(2));
+            MeleeCombatant before = _lobby.Player;
             stall.UseMine();
-            yield return new WaitForSeconds(1.5f);
+            yield return Redressed(before);
             Assert.That(_lobby.Player.Ride, Is.Not.Null);
             Assert.That(stall.IsThere, Is.False);
+            before = _lobby.Player;
             stall.UseMine();
-            yield return new WaitForSeconds(1.5f);
+            yield return Redressed(before);
             Assert.That(_lobby.Player.Ride, Is.Null);
             Assert.That(stall.IsThere, Is.True);
         }
@@ -349,13 +394,13 @@ namespace MedievalCombat.Tests
             motor.AddLook(new Vector2(Mathf.DeltaAngle(motor.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg), 0f));
             yield return new WaitForSeconds(0.5f); // he takes aim
             Assert.That(_lobby.Focus, Is.EqualTo(man));
-            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Right));
+            yield return Until(() => _lobby.Player.TryStartAttack(SwingDirection.Right), "he never struck");
             Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
             Assert.That(_lobby.Challenger.Fighter, Is.Not.Null);
 
             // The next blow at the same place finds nobody, and not his neighbour.
             yield return new WaitForSeconds(1.5f);
-            yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Left));
+            yield return Until(() => _lobby.Player.TryStartAttack(SwingDirection.Left), "he never struck");
             Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
         }
 
@@ -612,11 +657,12 @@ namespace MedievalCombat.Tests
                 pick.Look = look;
                 _lobby.Picks.SetMine(pick);
                 yield return new WaitForSeconds(0.4f);
+                Assert.That(Blink.IsBusy, Is.False, "no blink while the list is open");
             }
 
             Assert.That(_lobby.Player, Is.EqualTo(before), "the same body behind the list");
             _lobby.QuickList.Close();
-            yield return new WaitForSeconds(1.2f);
+            yield return Redressed(before);
             Assert.That(_lobby.Player.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(3));
             Assert.That(_lobby.Player.GetComponent<PlayerInputReader>().Suppressed, Is.False);
         }
@@ -626,29 +672,21 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator AHint_GoesOnceItsKeyWasUsed_AndDoesNotComeBack()
         {
-            int seen = PlayerPrefs.GetInt("MedievalCombat.HintsSeen", 0);
-            try
-            {
-                FirstTimeHints.Forget();
-                FirstTimeHints.SetSeen(FirstTimeHints.Hint.Walk);
-                yield return Load();
-                var hints = _lobby.Player.GetComponent<FirstTimeHints>();
-                yield return new WaitForSeconds(2f);
-                Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Swing), "the first one not known yet");
+            FirstTimeHints.Forget();
+            FirstTimeHints.SetSeen(FirstTimeHints.Hint.Walk);
+            yield return Load();
+            var hints = _lobby.Player.GetComponent<FirstTimeHints>();
+            yield return new WaitForSeconds(2f);
+            Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Swing), "the first one not known yet");
 
-                yield return new WaitUntil(() => _lobby.Player.TryStartAttack(SwingDirection.Right));
-                Assert.That(hints.Current, Is.Null);
-                Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Swing), Is.True);
-                Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Block), Is.False, "nobody to block yet");
+            yield return Until(() => _lobby.Player.TryStartAttack(SwingDirection.Right), "he never struck");
+            Assert.That(hints.Current, Is.Null);
+            Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Swing), Is.True);
+            Assert.That(FirstTimeHints.IsSeen(FirstTimeHints.Hint.Block), Is.False, "nobody to block yet");
 
-                FirstTimeHints.Forget();
-                yield return new WaitForSeconds(0.5f);
-                Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Walk), "asked for again: from the first one on");
-            }
-            finally
-            {
-                PlayerPrefs.SetInt("MedievalCombat.HintsSeen", seen);
-            }
+            FirstTimeHints.Forget();
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Walk), "asked for again: from the first one on");
         }
 
         // ------------------------------------------------------------------ helpers
@@ -686,20 +724,94 @@ namespace MedievalCombat.Tests
 
         private void WalkTo(Vector3 place) => _lobby.Player.GetComponent<FirstPersonMotor>().Teleport(place, 0f);
 
+        /// <summary>Waits for it, but not for ever.</summary>
+        private static IEnumerator Until(System.Func<bool> done, string otherwise)
+        {
+            float end = Time.time + 3f;
+            while (!done())
+            {
+                Assert.That(Time.time, Is.LessThan(end), otherwise);
+                yield return null;
+            }
+        }
+
+        /// <summary>Another player stands (or sits) there behind the blink, and is left alone for a while: he stays so.</summary>
+        private IEnumerator Redressed(MeleeCombatant before)
+        {
+            float end = Time.unscaledTime + 10f; // the lids keep to the wall clock
+            while (_lobby.Player == before || Blink.IsBusy)
+            {
+                Assert.That(Time.unscaledTime, Is.LessThan(end), "nobody else came behind the blink");
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(1f);
+        }
+
+        /// <summary>A new lobby, which reads the settings as they are now. The first one loads the scene for it.</summary>
         private IEnumerator Load()
         {
 #if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Path,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-            _lobby = Object.FindAnyObjectByType<ArenaLobby>();
-            Assert.That(_lobby, Is.Not.Null);
+            if (_pristine == null)
+            {
+                yield return LoadTheScene();
+            }
+
+            _lobby = Object.Instantiate(_pristine, _place).GetComponent<ArenaLobby>();
             _lobby.Travel = _went.Add;
-            yield return null;
-            yield return null;
+            for (int frame = 0; frame < 3; frame++)
+            {
+                yield return null; // everybody is dressed and armed, and the colliders are where they belong
+            }
 #else
             Assert.Ignore("needs the editor to load scenes by path");
             yield break;
 #endif
         }
+
+#if UNITY_EDITOR
+        private IEnumerator LoadTheScene()
+        {
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(Path,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+            var original = Object.FindAnyObjectByType<ArenaLobby>();
+            Assert.That(original, Is.Not.Null);
+            yield return null;
+
+            // The scene's own, which wakes before the arena round it is built, as it does in the game.
+            Assert.That((original.Player.transform.position - ArenaLobby.StartPlace).magnitude, Is.LessThan(0.3f));
+            Assert.That(original.Gong, Is.Not.Null);
+            Assert.That(original.Challenger, Is.Not.Null);
+            Assert.That(original.Gates, Is.Not.Empty);
+
+            // Copied under an object that is switched off, so that it does not wake; in the scene, so
+            // that the copies of it are in there too. What the lobby has put up by now is not in the
+            // scene file: every copy puts up its own.
+            Transform kept = InTheScene("Kept");
+            kept.gameObject.SetActive(false);
+            GameObject copy = Object.Instantiate(original.gameObject, kept);
+            for (int i = copy.transform.childCount - 1; i >= 0; i--)
+            {
+                Object.DestroyImmediate(copy.transform.GetChild(i).gameObject);
+            }
+
+            foreach (AudioSource loop in copy.GetComponents<AudioSource>())
+            {
+                Object.DestroyImmediate(loop); // the crowd's and the weather's, made as they are first heard
+            }
+
+            _place = InTheScene("Place");
+            Object.Destroy(original.gameObject);
+            yield return null;
+            _pristine = copy;
+        }
+
+        private static Transform InTheScene(string name)
+        {
+            var go = new GameObject(name);
+            SceneManager.MoveGameObjectToScene(go, SceneManager.GetSceneByPath(Path));
+            return go.transform;
+        }
+#endif
     }
 }
