@@ -31,6 +31,8 @@ namespace MedievalCombat.Characters
 
         private const float GroundedStickVelocity = -2f;
         private const float SprintForwardThreshold = 0.1f;
+        /// <summary>How fast he slides off somebody he came down on (m/s).</summary>
+        private const float SlideOff = 2.5f;
 
         private CharacterController _controller;
         private Vector2 _moveInput;
@@ -161,6 +163,20 @@ namespace MedievalCombat.Characters
             }
 
             _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt + shove);
+        }
+
+        /// <summary>Nobody stands on somebody else: off his head and shoulders he slides down to the ground.</summary>
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (!(hit.collider is CharacterController other) || hit.normal.y < 0.3f || transform.position.y < other.bounds.center.y)
+            {
+                return;
+            }
+
+            Vector3 off = transform.position - other.transform.position;
+            off.y = 0f;
+            _knockback = (off.sqrMagnitude > 1e-4f ? off.normalized : transform.right) * SlideOff;
+            _knockbackDamping = 4f;
         }
 
         private void UpdatePlanarVelocity(bool grounded, float dt)

@@ -33,6 +33,7 @@ namespace MedievalCombat.Mounts
         private float _turnInput;
         private bool _full;
         private float _vertical;
+        private Vector3 _slide;
         private float _jumpAsked = float.PositiveInfinity;
 
         public MountDefinition Definition => definition;
@@ -115,7 +116,8 @@ namespace MedievalCombat.Mounts
             Fall(dt);
             // Down a slope at speed it must be pressed on, or it would sail off every rise.
             float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical;
-            _controller.Move((transform.forward * Speed + Vector3.up * press) * dt);
+            _controller.Move((transform.forward * Speed + _slide + Vector3.up * press) * dt);
+            _slide = Vector3.MoveTowards(_slide, Vector3.zero, 10f * dt);
             IsGrounded = _controller.isGrounded;
             if (IsGrounded && !was)
             {
@@ -133,6 +135,18 @@ namespace MedievalCombat.Mounts
             if (Mathf.Abs(Speed) > 0.5f && (_controller.collisionFlags & CollisionFlags.Sides) != 0 && Mathf.Abs(along) < Mathf.Abs(Speed) * 0.6f)
             {
                 Speed = Mathf.MoveTowards(Speed, along, 60f * dt);
+            }
+        }
+
+        /// <summary>It does not stand on anyone: off the back of another mount it slides down to the ground.</summary>
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit.normal.y > 0.3f && transform.position.y > hit.transform.position.y + 0.3f
+                && hit.collider.GetComponentInParent<Health>() is { } under && under.transform != transform)
+            {
+                Vector3 off = transform.position - under.transform.position;
+                off.y = 0f;
+                _slide = (off.sqrMagnitude > 1e-4f ? off.normalized : transform.right) * 2.5f;
             }
         }
 

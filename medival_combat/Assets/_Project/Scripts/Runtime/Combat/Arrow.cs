@@ -155,7 +155,7 @@ namespace MedievalCombat.Combat
         {
             if (other.TryGetComponent(out ShieldFace face))
             {
-                return face.Owner != null && StoppedBy(face.Owner, other, point, along, onShield: true);
+                return !Sides.AreFriends(Shooter, face.Owner) && face.Owner != null && StoppedBy(face.Owner, other, point, along, onShield: true);
             }
 
             if (!other.TryGetComponent(out HitZone zone))
@@ -172,7 +172,7 @@ namespace MedievalCombat.Combat
             }
 
             Health owner = zone.Owner;
-            if (owner == null)
+            if (owner == null || Sides.AreFriends(Shooter, owner))
             {
                 return false;
             }

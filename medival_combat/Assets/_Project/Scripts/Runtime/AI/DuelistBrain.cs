@@ -25,6 +25,7 @@ namespace MedievalCombat.AI
     /// With a bow it keeps its distance and shoots; against one it closes in, behind its shield or
     /// dodging (DuelistBrain.Archery.cs).
     /// In the saddle, or against a rider, see DuelistBrain.Mounted.cs.
+    /// In a squad it picks its opponents itself, see DuelistBrain.Battle.cs.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor))]
@@ -135,11 +136,18 @@ namespace MedievalCombat.AI
 
         private void OnEnable() => MeleeCombatant.AnyContact += OnContact;
 
-        private void OnDisable() => MeleeCombatant.AnyContact -= OnContact;
+        private void OnDisable()
+        {
+            MeleeCombatant.AnyContact -= OnContact;
+            if (Squad != null)
+            {
+                Engage(null);
+            }
+        }
 
         private void Start()
         {
-            if (opponent == null)
+            if (opponent == null && Squad == null)
             {
                 PlayerCombatInput player = FindAnyObjectByType<PlayerCombatInput>();
                 opponent = player != null ? player.GetComponent<MeleeCombatant>() : null;
@@ -161,17 +169,45 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            _sinceThought += Time.deltaTime;
+            if (_sinceThought < ThinkEvery)
+            {
+                if (_fighting && opponent != null)
+                {
+                    Face(Time.deltaTime);
+                }
+
+                return;
+            }
+
+            float dt = _thoughtFor = _sinceThought;
+            _sinceThought = 0f;
+            _fighting = false;
             bool down = _reactions != null && _reactions.IsDown;
-            if (opponent == null || opponent.IsDead || _self.IsDead || down || !InAwareness())
+            if (Squad != null && !down && !_self.IsDead && !FindsAFight(dt))
+            {
+                _self.CancelDraw();
+                _self.LowerLance();
+                LowerBlock();
+                return;
+            }
+
+            if (opponent == null || opponent.IsDead || _self.IsDead || down || (Squad == null && !InAwareness()))
             {
                 _motor.SetMoveInput(Vector2.zero, false);
                 _self.CancelDraw();
                 StopRiding();
                 LowerBlock();
+                if (Squad != null && _self.IsDead)
+                {
+                    Engage(null);
+                }
+
                 return;
             }
 
-            WatchOpponent(Time.deltaTime);
+            _fighting = true;
+            WatchOpponent(dt);
             Face(Time.deltaTime);
             ReadOpponent();
             if (Mine != null)
@@ -412,7 +448,7 @@ namespace MedievalCombat.AI
             }
 
             float distance = Distance;
-            float preferred = PreferredDistance;
+            float preferred = _waits ? Mathf.Max(PreferredDistance, OpponentReach + 1.2f) : PreferredDistance;
             float forward = 0f;
             bool sprint = false;
             bool shoving = _self.IsAttacking && (_self.CurrentAttack == AttackKind.Kick || _self.CurrentAttack == AttackKind.Bash);
@@ -439,7 +475,7 @@ namespace MedievalCombat.AI
             {
                 forward = 1f;
                 // Rush through the stretch where only the longer weapon reaches.
-                sprint = distance > 6f || opponent.HasBow || (Outreached && distance <= OpponentReach + 0.3f);
+                sprint = distance > 6f || opponent.HasBow || (Outreached && !_waits && distance <= OpponentReach + 0.3f);
             }
             else if (distance < preferred - 0.3f)
             {
@@ -455,7 +491,7 @@ namespace MedievalCombat.AI
 
             float strafe = _defense == Defense.Dodge ? DodgeSide() : distance < 3f ? _strafe : 0f;
             float scale = _self.IsBlocking ? 0.5f : 1f;
-            _motor.SetMoveInput(new Vector2(strafe, forward) * scale, sprint);
+            Walk(new Vector2(strafe, forward) * scale, sprint);
         }
 
         // ------------------------------------------------------------------ offense
@@ -499,7 +535,7 @@ namespace MedievalCombat.AI
                 _bashPlanned = false;
             }
 
-            if (!_self.CanAttack || _feinting || (_defending && !_self.CanBash && !_kickPlanned))
+            if (!_self.CanAttack || _waits || _feinting || (_defending && !_self.CanBash && !_kickPlanned))
             {
                 return;
             }

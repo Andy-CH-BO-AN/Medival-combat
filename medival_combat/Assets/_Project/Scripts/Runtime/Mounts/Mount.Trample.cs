@@ -87,7 +87,26 @@ namespace MedievalCombat.Mounts
                     continue;
                 }
 
+                if (Rider != null && Sides.AreFriends(Rider.GetComponent<MeleeCombatant>(), who))
+                {
+                    MakeWay(who);
+                    continue;
+                }
+
                 RunDown(who, zone);
+            }
+        }
+
+        /// <summary>One of the rider's own: he jumps aside, and the mount goes by without touching him.</summary>
+        private void MakeWay(Health who)
+        {
+            _trampled[who] = Time.time;
+            _passed.Add(who);
+            LetThrough(who, true);
+            if (who.TryGetComponent(out Characters.FirstPersonMotor motor))
+            {
+                float side = Mathf.Sign(Vector3.Dot(who.transform.position - transform.position, transform.right));
+                motor.AddKnockback(transform.right * (side * 4f), 4f);
             }
         }
 

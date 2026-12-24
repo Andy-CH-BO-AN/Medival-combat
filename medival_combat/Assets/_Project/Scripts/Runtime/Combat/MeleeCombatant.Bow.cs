@@ -145,7 +145,7 @@ namespace MedievalCombat.Combat
 
         private Quaternion Sway => Quaternion.Euler(-AimSway.y, AimSway.x, 0f);
 
-        /// <summary>Where the (swaying) line of sight meets something.</summary>
+        /// <summary>Where the (swaying) line of sight meets something; past his friends, as the arrow goes past them.</summary>
         private Vector3 AimPoint()
         {
             Vector3 eye = viewAnchor.position;
@@ -154,7 +154,8 @@ namespace MedievalCombat.Combat
             float distance = FarAim;
             for (int i = 0; i < count; i++)
             {
-                if (AimHits[i].distance < distance && !IsOwn(AimHits[i].transform))
+                if (AimHits[i].distance < distance && !IsOwn(AimHits[i].transform)
+                    && !Sides.AreFriends(this, AimHits[i].collider.GetComponentInParent<Health>()))
                 {
                     distance = AimHits[i].distance;
                 }
