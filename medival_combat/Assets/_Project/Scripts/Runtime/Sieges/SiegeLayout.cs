@@ -1,0 +1,93 @@
+using System.Collections.Generic;
+using MedievalCombat.Arena;
+using UnityEngine;
+
+namespace MedievalCombat.Sieges
+{
+    /// <summary>One place where the fortress is stormed: a gate, or a breach where ladders go up.</summary>
+    public readonly struct Assault
+    {
+        public readonly int Side;
+        public readonly float Along;
+        /// <summary>Its number in <see cref="FortressLayout.Gates"/>; -1: ladders.</summary>
+        public readonly int Gate;
+
+        public Assault(int side, float along, int gate) => (Side, Along, Gate) = (side, along, gate);
+
+        public bool IsGate => Gate >= 0;
+
+        /// <summary>This far out from the wall there, and this far to the side.</summary>
+        public Vector3 At(float outwards, float aside = 0f) => FortressLayout.Sides[Side].At(Along + aside, outwards);
+        public Vector3 Outwards => FortressLayout.Sides[Side].Rotation * Vector3.forward;
+    }
+
+    /// <summary>Where a siege of the fortress is fought, and where both sides stand when it begins.</summary>
+    public static class SiegeLayout
+    {
+        /// <summary>In the order in which they are taken on: a small army storms only the main gate.</summary>
+        private static readonly Assault[] InOrder =
+        {
+            new Assault(FortressLayout.MainGate.Side, FortressLayout.MainGate.Along, 0),
+            new Assault(FortressLayout.EastGate.Side, FortressLayout.EastGate.Along, 1),
+        };
+        private static readonly int[] MenFor = { 0, 40 };
+
+        /// <summary>The front of the first engine at each place, that of the one behind it, and the first squad (m from the wall).</summary>
+        public const float FirstEngine = 30f, SecondEngine = 39f, FirstSquad = 53f;
+        /// <summary>From one squad to the one behind it and to the one beside it (m).</summary>
+        private const float SquadDeep = 6.5f, SquadWide = 9.2f;
+        /// <summary>The attackers' archers stand between this and that far from the wall (m): beyond the stakes, near enough to see over the wall.</summary>
+        public const float ArchersFrom = 17f, ArchersTo = 22f;
+
+        /// <summary>The places an army of this size storms.</summary>
+        public static List<Assault> Of(int attackers)
+        {
+            var taken = new List<Assault>();
+            for (int i = 0; i < InOrder.Length; i++)
+            {
+                if (attackers >= MenFor[i])
+                {
+                    taken.Add(InOrder[i]);
+                }
+            }
+
+            return taken;
+        }
+
+        /// <summary>The middle of a squad's front rank before the siege, and the way it looks.</summary>
+        public static (Vector3 at, Vector3 facing) Front(bool attacking, int squad, int attackers)
+        {
+            List<Assault> places = Of(attackers);
+            Assault place = places[squad % places.Count];
+            int here = squad / places.Count;
+            if (attacking)
+            {
+                float aside = (here % 2 == 0 ? -0.5f : 0.5f) * SquadWide;
+                return (place.At(FirstSquad + here / 2 * SquadDeep, aside), -place.Outwards);
+            }
+
+            // Behind the gates, a throw away from the doors; the rest in the middle of the yard.
+            return here < 2 && place.IsGate
+                ? (place.At(-15f - here * 5f, here * 4f), place.Outwards)
+                : (place.Outwards * (2f - here * 3f), place.Outwards);
+        }
+
+        /// <summary>A place everybody of a side can walk to while the gates are shut.</summary>
+        public static Vector3 Anchor(bool attacking) => attacking ? FortressLayout.MainGate.Out(FirstSquad) : Vector3.zero;
+
+        /// <summary>The ground the engines stand on, so that nobody is drawn up there.</summary>
+        public static void KeepClear(int attackers, List<Vector3> taken)
+        {
+            foreach (Assault place in Of(attackers))
+            {
+                for (float z = FirstEngine - 2f; z < FirstSquad - 2f; z += 1f)
+                {
+                    for (float x = -3f; x <= 3f; x += 1f)
+                    {
+                        taken.Add(place.At(z, x));
+                    }
+                }
+            }
+        }
+    }
+}

@@ -692,6 +692,7 @@ namespace MedievalCombat.Combat
 
             bool standing = !_mannequin.IsLimp && !_mannequin.IsGettingUp;
             LookForLadder(standing);
+            LookForWork(standing);
             StandAtEase();
             _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, Time.deltaTime / standBlendSeconds) : 0f;
             if (_animWeight < 1f)
@@ -708,6 +709,7 @@ namespace MedievalCombat.Combat
             if (standing)
             {
                 AddLean();
+                StoopToWork();
             }
 
             if (_climbs)
@@ -743,7 +745,7 @@ namespace MedievalCombat.Combat
             bool bowAiming = _combatant != null && !_combatant.HandsOpen && _combatant.HasBow
                 && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
             TurnSideOn(bowAiming);
-            TurnBehindSpear(standing && !_climbs);
+            TurnBehindSpear(standing && !_climbs && !_works);
             MeasureShoulders();
             ReachOut();
             if (standing)

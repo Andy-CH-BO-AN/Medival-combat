@@ -369,6 +369,7 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has.</summary>
+        /// <param name="deck">Null: from where he stands.</param>
         private MeleeCombatant BestBelow(Ladder deck)
         {
             Crowd.Near(transform.position, BowSight * 1.4f, Around);
@@ -407,7 +408,7 @@ namespace MedievalCombat.AI
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
-            Vector3 eye = deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight;
+            Vector3 eye = deck != null ? deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight : Eye;
             return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
         }
 

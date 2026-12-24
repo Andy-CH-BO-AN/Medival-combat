@@ -8,6 +8,7 @@ using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
+using MedievalCombat.Sieges;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -130,13 +131,13 @@ namespace MedievalCombat.Tests
         }
 
         /// <summary>
-        /// About 10 s of play, the countdown and the march. Yours stand still here, so that the others have to
-        /// come all the way: a squad through each gate, in less time than it takes to go round to the other one.
+        /// About 80 s of play, as long as it takes to push a bridge and a ram up to the gate; the test helps with
+        /// the blows. Yours stand still, so that nothing but the engines decides it.
         /// </summary>
         [UnityTest]
-        public IEnumerator TheFortress_IsStormedThroughBothGates_WithItsGarrisonOutOfTheWay()
+        public IEnumerator TheFortress_IsShut_UntilACrewLaysABridge_AndTheRamBreaksTheGate()
         {
-            yield return LoadBattle(DuelField.Fortress, 11); // the fewest that make two squads
+            yield return LoadBattle(DuelField.Fortress, 12);
             TestClock.Fast();
             BattleMatch match = BattleMatch.Active;
             Assert.That(match, Is.Not.Null);
@@ -144,15 +145,29 @@ namespace MedievalCombat.Tests
             Assert.That(Object.FindObjectsByType<TownVillagerBrain>(), Is.Empty, "the garrison is not there");
             Assert.That(match.Men(true).Select(Outside), Is.All.Negative, "yours are within the walls");
             Assert.That(match.Men(false).Select(Outside), Is.All.GreaterThan(FortressLayout.DitchTo), "theirs are beyond the ditch");
-
+            Vector3 theirs = match.Men(false)[0].transform.position;
+            Assert.That(NavGround.Current.IsReachable(theirs, Vector3.zero, false), Is.False, "nobody gets in while the gates are shut");
             foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
             {
                 man.GetComponent<DuelistBrain>().enabled = false;
             }
 
-            Squad[] storming = match.Host.Squads.Where(s => s.Side == Sides.Second).ToArray();
-            Assert.That(storming.Length, Is.EqualTo(FortressLayout.Gates.Length));
-            yield return Until(() => storming.All(s => s.Members.Any(m => Outside(m) < -FortressLayout.WallThick)), 14f);
+            BridgeCart cart = match.Siege.Carts.First();
+            yield return Until(() => cart.Hands == cart.Places, 25f);
+            Fell(match.Men(false).First(m => m.AtWork != null));
+            yield return Until(() => cart.Hands == cart.Places, 25f);
+            yield return Until(() => cart.IsLaid, 40f);
+
+            Ram ram = match.Siege.Rams.First();
+            yield return Until(() => ram.Blows > 0, 60f);
+            CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
+            Assert.That(gate.Bars, Is.EqualTo(CastleGate.Barrier.Drawbridge), "it takes more than one blow");
+            while (!gate.IsOpen)
+            {
+                gate.Strike(100f);
+            }
+
+            yield return Until(() => match.Men(false).Any(m => !m.IsDead && m.AtWork == null && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
         /// <summary>From the outer face of the wall (m); negative within.</summary>

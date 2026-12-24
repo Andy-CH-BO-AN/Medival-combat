@@ -289,7 +289,7 @@ namespace MedievalCombat.Combat
             _stringHand = IsDrawing || (shot && CurrentPhase == Phase.Release)
                 ? hand
                 : Vector3.Lerp(_stringHand, hand, 1f - Mathf.Exp(-30f * Time.deltaTime));
-            _bow.Show(drawn, twang, arrow && CurrentPhase != Phase.Stunned && OnLadder == null, _stringHand, along);
+            _bow.Show(drawn, twang, arrow && CurrentPhase != Phase.Stunned && OnLadder == null && AtWork == null, _stringHand, along);
         }
 
         /// <summary>The way arrows hang in the quiver (world).</summary>

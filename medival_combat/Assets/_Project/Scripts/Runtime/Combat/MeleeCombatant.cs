@@ -398,7 +398,7 @@ namespace MedievalCombat.Combat
             ? ShieldBashExtendedPose.position.z + shield.BashRadius + 0.2f
             : 0f;
 
-        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null;
+        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null && AtWork == null;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;

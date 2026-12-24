@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+using MedievalCombat.AI;
+using MedievalCombat.Arena;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using UnityEngine;
+
+namespace MedievalCombat.Sieges
+{
+    /// <summary>
+    /// Something big that a crew takes straight up to the wall. It moves only while men have their hands on it,
+    /// and the more of them the faster. It cannot be destroyed: whoever wants to stop it has to shoot its crew,
+    /// and others take their places.
+    /// </summary>
+    public abstract class SiegeEngine : MonoBehaviour
+    {
+        /// <summary>With every place taken it goes this fast (m/s).</summary>
+        private const float FullSpeed = 1.15f;
+        /// <summary>What a single man gets out of it, of that.</summary>
+        private const float OneMan = 0.3f;
+        /// <summary>How fast it comes up to speed and stops (m/s²).</summary>
+        private const float Heaviness = 0.9f;
+        /// <summary>One end of it rises or sinks no faster than this (m/s).</summary>
+        private const float ClimbSpeed = 0.7f;
+
+        private sealed class Hand
+        {
+            public DuelistBrain Man;
+            public Station Post;
+            public int Place;
+        }
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[24];
+
+        private readonly List<Hand> _crew = new List<Hand>();
+        private Handhold[] _holds;
+        private FortressLayout.Side _side;
+        private float _along;
+        private float _creaksAt;
+        private float _foreAt, _aftAt;
+        private bool _stood;
+
+        /// <summary>How far its front is from the wall's outer face (m).</summary>
+        public float Out { get; private set; }
+        /// <summary>How fast it goes towards the wall now (m/s).</summary>
+        public float Speed { get; private set; }
+        public Vector3 Forward => -(_side.Rotation * Vector3.forward);
+        /// <summary>It is waiting for hands.</summary>
+        public abstract bool NeedsCrew { get; }
+        public int Places => _holds.Length;
+        public int Crew => _crew.Count;
+        /// <summary>How many have their hands on it.</summary>
+        public int Hands { get; private set; }
+        /// <summary>How much of a full crew is at it, 0..1.</summary>
+        protected float Strength => Hands == 0 ? 0f : Mathf.Lerp(OneMan, 1f, Hands / (float)Places);
+
+        protected void Set(FortressLayout.Side side, float along, float front, Handhold[] holds)
+        {
+            (_side, _along, Out, _holds) = (side, along, front, holds);
+        }
+
+        /// <summary>Where the man at this place stands, seen from the engine.</summary>
+        protected abstract Vector3 Stand(int place);
+
+        // ------------------------------------------------------------------ the crew
+
+        /// <summary>One more: the man who can be spared nearest to it takes the first free place.</summary>
+        public void TakeOn(DuelistBrain man)
+        {
+            int place = 0;
+            while (_crew.Exists(h => h.Place == place))
+            {
+                place++;
+            }
+
+            var hand = new Hand { Man = man, Place = place, Post = new Station { Leash = 0f, Work = _holds[place] } };
+            _crew.Add(hand);
+            Follow(hand);
+            man.Hold(hand.Post);
+        }
+
+        protected void DismissCrew()
+        {
+            foreach (Hand hand in _crew)
+            {
+                if (hand.Man != null && hand.Man.Station == hand.Post)
+                {
+                    hand.Man.Hold(null);
+                }
+            }
+
+            _crew.Clear();
+            Hands = 0;
+        }
+
+        private void Follow(Hand hand)
+        {
+            hand.Post.Place = transform.TransformPoint(Stand(hand.Place));
+            hand.Post.Facing = Forward;
+            hand.Post.Velocity = Forward * Speed;
+        }
+
+        private void CountHands()
+        {
+            Hands = 0;
+            for (int i = _crew.Count - 1; i >= 0; i--)
+            {
+                Hand hand = _crew[i];
+                if (hand.Man == null || hand.Man.Self.IsDead || hand.Man.Station != hand.Post)
+                {
+                    _crew.RemoveAt(i);
+                    continue;
+                }
+
+                Hands += hand.Man.LendsHand ? 1 : 0;
+                Follow(hand);
+            }
+        }
+
+        // ------------------------------------------------------------------ on its way
+
+        protected virtual void Update()
+        {
+            CountHands();
+            Work(Time.deltaTime);
+        }
+
+        protected abstract void Work(float dt);
+
+        /// <summary>Rolls on as far as this (its front, metres from the wall), if there is anybody to push it.</summary>
+        /// <returns>True once it is there.</returns>
+        protected bool RollTo(float front, float dt)
+        {
+            float left = Out - front;
+            float wanted = left <= 0f ? 0f : Mathf.Min(FullSpeed * Strength, Mathf.Sqrt(2f * Heaviness * left) + 0.05f);
+            Speed = Mathf.MoveTowards(Speed, wanted, Heaviness * dt);
+            Out = Mathf.Max(front, Out - Speed * dt);
+            if (Speed > 0.2f && Time.time >= _creaksAt)
+            {
+                _creaksAt = Time.time + Random.Range(1.4f, 2.6f);
+                SiegeSounds.Play(SoundId.CartCreak, transform.position + Vector3.up * 0.5f, 0.8f, Random.Range(0.9f, 1.1f));
+            }
+
+            if (left > 0.01f)
+            {
+                return false;
+            }
+
+            Speed = 0f;
+            return true;
+        }
+
+        /// <summary>Pushed on whether anybody has hold of it or not, this fast.</summary>
+        protected void SlideTo(float front, float speed, float dt)
+        {
+            Speed = Out > front ? speed : 0f;
+            Out = Mathf.Max(front, Out - Speed * dt);
+        }
+
+        /// <summary>Stands it on the ground under two points of its length, this far behind its front.</summary>
+        protected void StandOn(float fore, float aft)
+        {
+            Vector3 a = GroundAt(Out + fore), b = GroundAt(Out + aft);
+            float climbs = _stood ? ClimbSpeed * Time.deltaTime : float.PositiveInfinity; // over a step it does not jump
+            _stood = true;
+            a.y = _foreAt = Mathf.MoveTowards(_foreAt, a.y, climbs);
+            b.y = _aftAt = Mathf.MoveTowards(_aftAt, b.y, climbs);
+            Vector3 way = (a - b).normalized;
+            transform.SetPositionAndRotation(a + way * fore, Quaternion.LookRotation(way, Vector3.up));
+        }
+
+        /// <summary>The ground, or what has been laid over it, this far from the wall in its way.</summary>
+        protected Vector3 GroundAt(float outwards)
+        {
+            Vector3 at = _side.At(_along, outwards);
+            float from = Mathf.Max(FortressLayout.TerrainHeight(at.x, at.z), 0f) + 1.2f;
+            int count = Physics.RaycastNonAlloc(new Vector3(at.x, from, at.z), Vector3.down, Hits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            at.y = from - 1.2f;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                // Engines have a body as long as they go: neither this one nor another.
+                if (Hits[i].distance < nearest && Hits[i].rigidbody == null && MeleeCombatant.IsEnvironment(Hits[i].collider))
+                {
+                    nearest = Hits[i].distance;
+                    at.y = Hits[i].point.y;
+                }
+            }
+
+            return at;
+        }
+
+        protected Vector3 At(float outwards, float up) => _side.At(_along, outwards, up);
+
+        /// <summary>It stays where it is now for good, and is something to stand on and to walk round.</summary>
+        protected void ComeToRest()
+        {
+            DismissCrew();
+            Destroy(GetComponent<Rigidbody>());
+            StartCoroutine(TellTheGround());
+        }
+
+        private static System.Collections.IEnumerator TellTheGround()
+        {
+            yield return null; // the body is gone from the next frame on
+            NavGround.Current?.Refresh();
+        }
+
+        /// <summary>Turns a wheel as it rolls; the wheel's axle is its X.</summary>
+        protected void Turn(Transform[] wheels, float radius, float dt)
+        {
+            foreach (Transform wheel in wheels)
+            {
+                wheel.Rotate(Speed * dt / radius * Mathf.Rad2Deg, 0f, 0f, Space.Self);
+            }
+        }
+    }
+}

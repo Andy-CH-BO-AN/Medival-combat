@@ -14,6 +14,7 @@ Partial：
 - `DuelistBrain.Battle.cs` 會戰裡自己找對手
 - `DuelistBrain.Towers.cs` 箭塔
 - `DuelistBrain.Station.cs` 守在指定的位置，見 [raids.md](raids.md)
+- `DuelistBrain.Siege.cs` 攻城：推器械、站在牆上或陣前射箭，見 [siege.md](siege.md)
 
 難度是 `DuelistProfile` 的 Easy／Normal／Hard：反應時間、防禦率、parry、佯攻、弓的準度、`armourSense` 等。能力值不跟難度走。
 

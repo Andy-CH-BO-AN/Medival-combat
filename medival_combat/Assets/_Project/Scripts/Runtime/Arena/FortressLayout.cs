@@ -101,6 +101,56 @@ namespace MedievalCombat.Arena
         public static readonly Gate EastGate = new Gate(2, 13.2f, 1.7f, 1.95f, 7.4f, 6.2f);
         public static readonly Gate[] Gates = { MainGate, EastGate };
 
+        /// <summary>The part of the bridge before a gate that is drawn up, measured outwards: from its hinge, between the towers, to its free end. The rest stands on piers.</summary>
+        public const float DrawFrom = 2.75f, DrawTo = 6.75f;
+
+        // ---- Where the fortress is stormed ----
+
+        /// <summary>Where ladders go up beside each other on one stretch of wall, over a crossing laid for each of them.</summary>
+        public readonly struct Breach
+        {
+            public readonly int Side;
+            /// <summary>The middle of it, along its side of the wall.</summary>
+            public readonly float Along;
+
+            public Breach(int side, float along) => (Side, Along) = (side, along);
+        }
+
+        /// <summary>Ladders at one breach, and from one to the next (m): as wide as the crossing each is carried over.</summary>
+        public const int LaddersEach = 3;
+        public const float LadderApart = 2.05f;
+        /// <summary>To either side of the main gate, clear of its towers and those at the corners.</summary>
+        public static readonly Breach[] Breaches = { new Breach(10, 7.2f), new Breach(10, 28.9f) };
+        /// <summary>As far out as engines of war are drawn up; nothing big stands on their way from there (m).</summary>
+        public const float LaneFrom = 50f;
+
+        /// <summary>How far (x, z) is beside the ways that engines of war take to the gates and the breaches, metres; negative on one.</summary>
+        public static float LaneGap(float x, float z)
+        {
+            var p = new Vector3(x, 0f, z);
+            float gap = float.PositiveInfinity;
+            void Lane(Side side, float along, float half)
+            {
+                Vector3 local = Quaternion.Inverse(side.Rotation) * (p - side.Origin);
+                if (local.z > 0f && local.z < LaneFrom)
+                {
+                    gap = Mathf.Min(gap, Mathf.Abs(local.x - along) - half);
+                }
+            }
+
+            foreach (Gate gate in Gates)
+            {
+                Lane(Sides[gate.Side], gate.Along, 2.1f);
+            }
+
+            foreach (Breach breach in Breaches)
+            {
+                Lane(Sides[breach.Side], breach.Along, LadderApart * LaddersEach * 0.5f);
+            }
+
+            return gap;
+        }
+
         // ---- What stands in the yard ----
 
         public readonly struct Plot

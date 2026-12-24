@@ -30,6 +30,7 @@ namespace MedievalCombat.EditorTools
             { SoundId.HoofDirt, 0.42f }, { SoundId.HoofStone, 0.36f }, { SoundId.PawStep, 0.3f },
             { SoundId.Snort, 0.45f }, { SoundId.Hiss, 0.4f }, { SoundId.MountFall, 0.65f },
             { SoundId.GuardBreak, 0.75f }, { SoundId.Breath, 0.28f }, { SoundId.Gong, 0.7f }, { SoundId.Horn, 0.6f }, { SoundId.AlarmBell, 0.7f },
+            { SoundId.RamBlow, 0.85f }, { SoundId.WoodCrash, 0.75f }, { SoundId.CartCreak, 0.32f },
         };
 
         [MenuItem("Medieval Combat/Build Sound Library")]

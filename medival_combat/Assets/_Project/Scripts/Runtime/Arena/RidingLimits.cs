@@ -8,7 +8,8 @@ namespace MedievalCombat.Arena
 {
     /// <summary>
     /// Where no mount goes although nothing solid bars the way: into water above its knees or a deep ditch,
-    /// onto a pier or a wall, indoors. A place with such spots has one of these; men on foot do not care about it.
+    /// onto a pier or a wall, indoors. A place with such spots has one of these; men on foot do not care about it,
+    /// except for a ditch that bars everybody.
     /// </summary>
     public sealed class RidingLimits : MonoBehaviour
     {
@@ -47,6 +48,9 @@ namespace MedievalCombat.Arena
 
         /// <summary>No mount goes down to ground lower than this.</summary>
         public void Ditch(float lowest) => _lowest = lowest;
+
+        /// <summary>Nor does anybody look for a way through there on foot: it is dug too steep to climb out of under arrows.</summary>
+        public bool DitchBarsAll { get; set; }
 
         /// <summary>Nobody rides in this box, wherever its floor is.</summary>
         public void Close(Vector3 centre, Quaternion turned, Vector3 size) => _closed.Add(new Closed(centre, turned, size));
@@ -110,8 +114,8 @@ namespace MedievalCombat.Arena
             return far;
         }
 
-        /// <summary>Adds what is closed here to the sources of the ground one can ride on.</summary>
-        public static void Mark(List<NavMeshBuildSource> sources, Bounds bounds)
+        /// <summary>Adds what is closed here to the sources of the ground one can ride on, or walk on.</summary>
+        public static void Mark(List<NavMeshBuildSource> sources, Bounds bounds, bool riding = true)
         {
             void Box(Matrix4x4 place, Vector3 size) => sources.Add(new NavMeshBuildSource
             {
@@ -119,10 +123,15 @@ namespace MedievalCombat.Arena
             });
             foreach (RidingLimits place in All)
             {
-                if (place._lowest > float.NegativeInfinity)
+                if (place._lowest > float.NegativeInfinity && (riding || place.DitchBarsAll))
                 {
                     const float deep = 40f;
                     Box(Matrix4x4.Translate(new Vector3(bounds.center.x, place._lowest - deep * 0.5f, bounds.center.z)), new Vector3(bounds.size.x, deep, bounds.size.z));
+                }
+
+                if (!riding)
+                {
+                    continue;
                 }
 
                 foreach (Closed box in place._closed)

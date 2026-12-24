@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MedievalCombat.Combat;
 using UnityEngine;
@@ -39,6 +40,10 @@ namespace MedievalCombat.AI
         public Vector3 Centre { get; private set; }
         public Vector3 Facing { get; private set; } = Vector3.forward;
         public int Standing { get; private set; }
+        /// <summary>Where one has to go to get at these enemies; null: not now. Unset: to where they are.</summary>
+        public Func<Squad, Vector3?> WayTo { get; set; }
+        /// <summary>Where it waits while there is nobody it could get at; null: where it is.</summary>
+        public Vector3? Waits { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
 
@@ -106,6 +111,7 @@ namespace MedievalCombat.AI
             }
 
             Squad best = null;
+            Vector3 goal = default;
             float least = float.PositiveInfinity;
             foreach (Squad other in all)
             {
@@ -114,7 +120,13 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
-                float cost = Vector3.Distance(Centre, other.Centre) - (other == Target ? 8f : 0f);
+                Vector3? there = WayTo == null ? other.Centre : WayTo(other);
+                if (there == null)
+                {
+                    continue;
+                }
+
+                float cost = Vector3.Distance(Centre, there.Value) - (other == Target ? 8f : 0f);
                 foreach (Squad friend in all)
                 {
                     cost += friend != this && friend.Side == Side && friend.Standing > 0 && friend.Target == other ? 15f : 0f;
@@ -124,16 +136,16 @@ namespace MedievalCombat.AI
                 {
                     least = cost;
                     best = other;
+                    goal = there.Value;
                 }
             }
 
             Target = best;
-            Vector3 goal;
-            if (best != null)
+            if (best == null && Waits != null)
             {
-                goal = best.Centre;
+                goal = Waits.Value;
             }
-            else if (!FindSomebody(out goal))
+            else if (best == null && !FindSomebody(out goal))
             {
                 _way.Clear();
                 return;

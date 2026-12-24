@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Combat;
 using UnityEngine;
 using L = MedievalCombat.Arena.FortressLayout;
@@ -439,24 +440,8 @@ namespace MedievalCombat.Arena
                 Within(new Vector3(0f, 0f, front - 0.3f), Quaternion.identity, () => Battlement(-clear, clear, gate.RoomTop));
             }
 
-            // The portcullis, drawn up into its slot, and the two leaves thrown open.
-            for (float x = -clear + 0.3f; x < clear - 0.2f; x += 0.3f)
-            {
-                Fine(Part.Iron).Beam(new Vector3(x, arch - 0.72f, front - 1.42f), new Vector3(x, floor, front - 1.42f), 0.06f, 0.05f, Vector3.forward, Dye(Color.white * 0.9f));
-                Fine(Part.Iron).Beam(new Vector3(x, arch - 0.7f, front - 1.42f), new Vector3(x, arch - 0.88f, front - 1.42f), 0.07f, 0.05f, Vector3.forward, Dye(Color.white * 0.9f), 0f, 0.1f);
-            }
-
-            for (float y = arch - 0.45f; y < floor; y += 0.34f)
-            {
-                Fine(Part.Iron).Beam(new Vector3(-clear + 0.1f, y, front - 1.42f), new Vector3(clear - 0.1f, y, front - 1.42f), 0.06f, 0.06f, Vector3.forward, Dye(Color.white * 0.9f));
-            }
-
-            foreach (float side in new[] { -1f, 1f })
-            {
-                GateLeaf(new Vector3(side * (clear - 0.09f), 0f, front - 1.7f), side, clear - 0.1f, arch);
-            }
-
-            Bridge(clear + 0.25f, front, L.DitchTo + 0.8f);
+            HangGate(gate, front, arch);
+            Bridge(clear + 0.25f, L.DrawTo, L.DitchTo + 0.8f);
             AtTown();
         }
 
@@ -486,43 +471,24 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>One leaf of a gate, hinged at <paramref name="hinge"/> and folded back into the passage.</summary>
-        private void GateLeaf(Vector3 hinge, float side, float wide, float tall)
-        {
-            Within(hinge, Quaternion.Euler(0f, 90f + side * 7f, 0f), () =>
-            {
-                BoardWall(Vector3.zero, new Vector3(wide, 0f, 0f), 0.08f, tall - wide * 0.55f, 0.95f, 0.01f);
-                BoardWall(Vector3.zero, new Vector3(wide * 0.55f, 0f, 0f), tall - wide * 0.55f, tall - 0.45f, 0.95f, 0.01f);
-                foreach (float y in new[] { 0.5f, 1.5f, 2.5f })
-                {
-                    foreach (float z in new[] { -0.05f, 0.05f })
-                    {
-                        Fine(Part.Iron).Beam(new Vector3(0f, y, z * 0.75f), new Vector3(wide * 0.92f, y, z * 0.75f), 0.09f, 0.02f, Vector3.forward, Dye(Color.white), 0f, 0.6f);
-                    }
-
-                    Beam(new Vector3(0.05f, y + 0.12f, side * 0.06f), new Vector3(wide - 0.05f, y + 0.12f, side * 0.06f), 0.14f, 0.06f, Vector3.forward, Tone(0.9f));
-                }
-            });
-        }
-
-        /// <summary>A timber bridge over the ditch, outwards from the gate.</summary>
+        /// <summary>The outer part of the bridge, on its piers in the ditch; the inner part is drawn up (<see cref="CastleGate"/>).</summary>
         private void Bridge(float half, float from, float to)
         {
             const float top = 0.07f;
-            for (float z = from - 0.1f; z < to;)
+            for (float z = from + 0.02f; z < to;)
             {
                 float wide = Next(0.2f, 0.29f), over = Next(-0.06f, 0.06f);
                 Fine(Part.WoodPlanks).Beam(new Vector3(-half + over, top - 0.045f, z + wide * 0.5f), new Vector3(half + over, top - 0.045f, z + wide * 0.5f), wide - 0.012f, 0.09f, Vector3.up, Tone(1f, 0.16f), Next(0f, 9f));
                 z += wide;
             }
 
-            Solid(_colWood, new Vector3(-half, top - 0.3f, from - 0.6f), new Vector3(half, top, to));
+            Solid(_colWood, new Vector3(-half, top - 0.3f, from), new Vector3(half, top, to));
             foreach (float x in new[] { -half + 0.2f, 0f, half - 0.2f })
             {
                 Beam(new Vector3(x, top - 0.23f, from), new Vector3(x, top - 0.23f, to), 0.26f, 0.28f, Vector3.up, Tone(0.95f));
             }
 
-            foreach (float z in new[] { 5.6f, 8.8f })
+            foreach (float z in new[] { from + 0.25f, 9.6f })
             {
                 foreach (float x in new[] { -half + 0.15f, half - 0.15f })
                 {
@@ -535,15 +501,16 @@ namespace MedievalCombat.Arena
 
             foreach (float x in new[] { -half + 0.08f, half - 0.08f })
             {
-                Railing(new Vector3(x, top, from + 0.35f), new Vector3(x, top, to - 0.1f));
+                Railing(new Vector3(x, top, from + 0.1f), new Vector3(x, top, to - 0.1f));
             }
         }
 
         // ------------------------------------------------------------------ the ditch's outer edge
 
-        /// <summary>Sharpened stakes that lean out over the far edge of the ditch, except on the roads.</summary>
+        /// <summary>Sharpened stakes that lean out over the far edge of the ditch, except on the roads. Those before a breach can be cleared away.</summary>
         private void BuildStakes()
         {
+            var before = new List<(Vector3 at, Vector3 lean, float r)>();
             foreach (L.Side side in L.Sides)
             {
                 float s0 = side.Start(L.StakesAt), e0 = side.End(L.StakesAt);
@@ -563,6 +530,13 @@ namespace MedievalCombat.Arena
                     at.y = Ground(at.x, at.z);
                     Vector3 lean = side.Rotation * new Vector3(Next(-0.22f, 0.22f), Next(1.15f, 1.5f), Next(0.85f, 1.15f));
                     float r = Next(0.06f, 0.085f);
+                    if (L.LaneGap(at.x, at.z) < 0.3f)
+                    {
+                        before.Add((at, lean, r));
+                        run = false;
+                        continue;
+                    }
+
                     Fine(Part.Bark).Log(at - lean * 0.35f, at + lean, r, r * 0.8f, 7, Tone(1.15f, 0.2f), Next(0f, 9f), 0.34f, Tone(1.9f, 0.14f, 0.5f));
                     if (i % 3 == 0)
                     {
@@ -576,8 +550,21 @@ namespace MedievalCombat.Arena
                         run = true;
                     }
                 }
-
             }
+
+            _stakesInTheWay = Apart("StakesBeforeTheBreaches", null, Vector3.zero, Quaternion.identity, () =>
+            {
+                for (int i = 0; i < before.Count; i++)
+                {
+                    (Vector3 at, Vector3 lean, float r) = before[i];
+                    Fine(Part.Bark).Log(at - lean * 0.35f, at + lean, r, r * 0.8f, 7, Tone(1.15f, 0.2f), Next(0f, 9f), 0.34f, Tone(1.9f, 0.14f, 0.5f));
+                    if (i > 0 && Vector3.Distance(at, before[i - 1].at) < 1f)
+                    {
+                        Vector3 along = before[i - 1].at - at;
+                        _colWood.Box(at + along * 0.5f + lean * 0.5f, new Vector3(along.magnitude + 0.1f, 1.4f, 0.7f), Quaternion.LookRotation(Vector3.Cross(along, Vector3.up), Vector3.up));
+                    }
+                }
+            });
         }
     }
 }
