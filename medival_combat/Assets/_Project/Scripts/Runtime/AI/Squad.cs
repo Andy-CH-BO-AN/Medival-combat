@@ -71,7 +71,7 @@ namespace MedievalCombat.AI
 
                 Standing++;
                 riding += man.Self.Ride != null ? 1 : 0;
-                if (man.Aloft)
+                if (man.Aloft || man.HasOwnTask)
                 {
                     aloft ??= man; // the others go on without him
                     continue;
@@ -238,7 +238,7 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                rank += other != null && !other.Self.IsDead ? 1 : 0;
+                rank += other != null && !other.Self.IsDead && !other.HasOwnTask ? 1 : 0;
             }
 
             int files = Files;

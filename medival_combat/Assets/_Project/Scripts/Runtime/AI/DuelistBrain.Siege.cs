@@ -19,7 +19,10 @@ namespace MedievalCombat.AI
         private const float TooNear = 3.5f;
 
         /// <summary>He has both hands on what he was sent to work at.</summary>
-        public bool LendsHand => Station?.Work != null && _self.AtWork == Station.Work;
+        public bool LendsHand => Station?.Work != null && _self.AtWork == Station.Work && !(_reactions != null && _reactions.IsDown);
+
+        /// <summary>He has a place of his own away from his squad, which goes on without him.</summary>
+        internal bool HasOwnTask => Station != null && (Station.Rooted || Station.Work != null);
 
         /// <returns>True while he is busy with it; false: an enemy is upon him.</returns>
         private bool Works(float dt)
@@ -27,7 +30,9 @@ namespace MedievalCombat.AI
             if (Time.time >= _nextSearch)
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.3f, 0.5f, Roll());
-                Engage(Attacker(OwnSkin));
+                MeleeCombatant near = Attacker(OwnSkin);
+                // Not one on the other side of a door.
+                Engage(near != null && (NavGround.Current == null || NavGround.Current.IsStraight(transform.position, near.transform.position, false, out _)) ? near : null);
             }
 
             if (opponent != null && !opponent.IsDead && Apart < OwnSkin + 0.5f)

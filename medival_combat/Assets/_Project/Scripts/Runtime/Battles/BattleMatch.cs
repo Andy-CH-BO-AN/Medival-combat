@@ -224,8 +224,7 @@ namespace MedievalCombat.Battles
         {
             bool mine = side == 0;
             int number = mine ? _plan.Size - 1 : _plan.Size;
-            // Nobody rides up a wall or through a gate that is shut.
-            int room = _siege != null ? 0 : BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
+            int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
             List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.Shares, room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng);
             var taken = new List<Vector3>();
             Vector3 towards = Towards(mine);

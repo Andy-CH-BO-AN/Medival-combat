@@ -20,20 +20,24 @@ namespace MedievalCombat.Sieges
         private const float Sway = 0.85f;
         /// <summary>The yard behind a gate is clear as far in as this (m).</summary>
         private const float RestsAt = -13f;
+        /// <summary>Through the broken gate it goes at least this fast (m/s).</summary>
+        private const float ShoveSpeed = 0.7f;
 
         private Fortress.RamParts _parts;
         private CastleGate _gate;
         private float _swing;      // where the log is, forwards
         private float _beat;       // how far into this blow
         private bool _struck;
+        private bool _rests;
 
         /// <summary>The way to the gate has been laid.</summary>
         public bool Goes { get; set; }
+        /// <summary>It stands in the yard, and the ground takes account of it.</summary>
         public bool IsThrough { get; private set; }
         /// <summary>Blows struck so far.</summary>
         public int Blows { get; private set; }
 
-        public override bool NeedsCrew => Goes && !IsThrough;
+        public override bool NeedsCrew => Goes && !_rests;
 
         public static Ram Build(Fortress fortress, FortressLayout.Side side, float along, float from, CastleGate gate)
         {
@@ -57,19 +61,29 @@ namespace MedievalCombat.Sieges
 
         protected override void Work(float dt)
         {
-            if (!Goes || IsThrough)
+            if (!Goes || _rests)
             {
                 return;
             }
 
             float goal = _gate.IsOpen ? RestsAt : _gate.FaceOut + StandOff;
-            bool there = _swing == 0f && _beat == 0f ? RollTo(goal, dt) : Mathf.Abs(Out - goal) < 0.02f;
+            bool there = Mathf.Abs(Out - goal) < 0.02f;
+            if (_swing == 0f && _beat == 0f)
+            {
+                there = RollTo(goal, dt);
+                if (_gate.IsOpen && !there)
+                {
+                    // Those who come after it shove it on, whatever becomes of its crew: it must not block the way.
+                    ShoveTo(goal, ShoveSpeed, dt);
+                }
+            }
+
             Turn(_parts.Wheels, Fortress.RamWheel, dt);
             StandOn(0.9f, Fortress.RamLength - 0.9f);
             if (there && _gate.IsOpen && _beat == 0f)
             {
-                IsThrough = true;
-                ComeToRest();
+                _rests = true;
+                ComeToRest(() => IsThrough = true);
                 return;
             }
 

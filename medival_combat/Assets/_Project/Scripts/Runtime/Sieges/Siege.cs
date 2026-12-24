@@ -135,7 +135,7 @@ namespace MedievalCombat.Sieges
                 Storm storm = _goes[man.Squad];
                 next.TryGetValue(storm, out int i);
                 next[storm] = i + 1;
-                float aside = (4.2f + i / 4 * 1.7f) * (i % 2 == 0 ? -1f : 1f);
+                float aside = (4.2f + i / 4 * 1.7f + i % 4 / 2 * 0.85f) * (i % 2 == 0 ? -1f : 1f); // the second row looks between the first
                 float back = Mathf.Lerp(SiegeLayout.ArchersFrom, SiegeLayout.ArchersTo, i % 4 / 2 * 0.6f + (i % 3) * 0.15f);
                 Vector3 at = storm.Place.At(back, aside);
                 if (NavGround.Current.TryPlace(new Vector3(at.x, FortressLayout.TerrainHeight(at.x, at.z), at.z), false, out Vector3 place, 4f))
@@ -232,6 +232,14 @@ namespace MedievalCombat.Sieges
                     continue;
                 }
 
+                if (!storm.IsOpen && MayGoIn(storm) && !storm.Gate.IsOpen)
+                {
+                    // They go in elsewhere: nobody is to be called back out for this.
+                    storm.Cart.DismissCrew();
+                    storm.Ram.DismissCrew();
+                    continue;
+                }
+
                 Man(storm.Cart, storm);
                 storm.Ram.Goes = storm.Cart.IsLaid;
                 Man(storm.Ram, storm);
@@ -244,6 +252,13 @@ namespace MedievalCombat.Sieges
             if (IsBreached)
             {
                 SendTheArchersIn();
+                foreach (KeyValuePair<Squad, Storm> pair in _goes)
+                {
+                    if (MayGoIn(pair.Value))
+                    {
+                        pair.Key.Waits = null; // from now on it looks for the last man, and does not go back
+                    }
+                }
             }
         }
 
@@ -267,7 +282,7 @@ namespace MedievalCombat.Sieges
             }
         }
 
-        /// <summary>Whoever is nearest and has nothing better to do lends a hand, those of this place first.</summary>
+        /// <summary>Whoever is nearest and has nothing better to do lends a hand, those of this place first; archers only when nobody else is left.</summary>
         private void Man(SiegeEngine engine, Storm storm)
         {
             while (engine.NeedsCrew && engine.Crew < engine.Places)
@@ -276,13 +291,14 @@ namespace MedievalCombat.Sieges
                 float least = float.PositiveInfinity;
                 foreach (DuelistBrain man in _attackers)
                 {
-                    if (man == null || man.Self.IsDead || man.Station != null || man.Self.OnLadder != null || man.Self.HasBow)
+                    if (man == null || man.Self.IsDead || man.Station?.Work != null || man.Self.OnLadder != null
+                        || IsWithin(man.transform.position) || (IsBreached && man.Opponent != null))
                     {
                         continue;
                     }
 
                     float cost = Vector3.Distance(man.transform.position, engine.transform.position) + (_goes[man.Squad] == storm ? 0f : 40f)
-                        + (man.Opponent != null ? 30f : 0f) + (IsWithin(man.transform.position) ? 80f : 0f);
+                        + (man.Self.HasBow ? 1000f : 0f);
                     if (cost < least)
                     {
                         least = cost;
@@ -299,8 +315,14 @@ namespace MedievalCombat.Sieges
             }
         }
 
-        private void OnGave(CastleGate gate, CastleGate.Barrier barrier) =>
-            SiegeSounds.Play(barrier == CastleGate.Barrier.Portcullis ? SoundId.HitMetal : SoundId.WoodCrash, gate.transform.position + Vector3.up * 2f,
-                1f, barrier == CastleGate.Barrier.Portcullis ? 0.6f : 1f, matters: true);
+        private void OnGave(CastleGate gate, CastleGate.Barrier barrier)
+        {
+            bool iron = barrier == CastleGate.Barrier.Portcullis;
+            SiegeSounds.Play(iron ? SoundId.HitMetal : SoundId.WoodCrash, gate.transform.position + Vector3.up * 2f, 1f, iron ? 0.6f : 1f, matters: true);
+            if (gate.IsOpen)
+            {
+                NavGround.Current?.Refresh(); // whoever takes a fallen man's place at the ram has to get through
+            }
+        }
     }
 }

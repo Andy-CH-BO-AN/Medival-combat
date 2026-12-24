@@ -155,19 +155,21 @@ namespace MedievalCombat.Tests
             BridgeCart cart = match.Siege.Carts.First();
             yield return Until(() => cart.Hands == cart.Places, 25f);
             Fell(match.Men(false).First(m => m.AtWork != null));
-            yield return Until(() => cart.Hands == cart.Places, 25f);
+            yield return Until(() => cart.Hands < cart.Places, 2f);
+            yield return Until(() => cart.Hands == cart.Places, 25f); // another has taken his place
             yield return Until(() => cart.IsLaid, 40f);
 
             Ram ram = match.Siege.Rams.First();
             yield return Until(() => ram.Blows > 0, 60f);
             CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
             Assert.That(gate.Bars, Is.EqualTo(CastleGate.Barrier.Drawbridge), "it takes more than one blow");
+            MeleeCombatant[] crew = match.Men(false).Where(m => m.GetComponent<DuelistBrain>().Station?.Work != null).ToArray();
             while (!gate.IsOpen)
             {
                 gate.Strike(100f);
             }
 
-            yield return Until(() => match.Men(false).Any(m => !m.IsDead && m.AtWork == null && Outside(m) < -FortressLayout.WallThick), 60f);
+            yield return Until(() => match.Men(false).Except(crew).Any(m => !m.IsDead && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
         /// <summary>From the outer face of the wall (m); negative within.</summary>

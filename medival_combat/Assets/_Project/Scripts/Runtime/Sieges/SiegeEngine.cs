@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Arena;
@@ -64,22 +65,17 @@ namespace MedievalCombat.Sieges
 
         // ------------------------------------------------------------------ the crew
 
-        /// <summary>One more: the man who can be spared nearest to it takes the first free place.</summary>
+        /// <summary>One more, behind those who are there: the front places are always taken first.</summary>
         public void TakeOn(DuelistBrain man)
         {
-            int place = 0;
-            while (_crew.Exists(h => h.Place == place))
-            {
-                place++;
-            }
-
+            int place = _crew.Count;
             var hand = new Hand { Man = man, Place = place, Post = new Station { Leash = 0f, Work = _holds[place] } };
             _crew.Add(hand);
             Follow(hand);
             man.Hold(hand.Post);
         }
 
-        protected void DismissCrew()
+        public void DismissCrew()
         {
             foreach (Hand hand in _crew)
             {
@@ -102,16 +98,14 @@ namespace MedievalCombat.Sieges
 
         private void CountHands()
         {
+            _crew.RemoveAll(h => h.Man == null || h.Man.Self.IsDead || h.Man.Station != h.Post);
             Hands = 0;
-            for (int i = _crew.Count - 1; i >= 0; i--)
+            for (int i = 0; i < _crew.Count; i++)
             {
+                // Where somebody has fallen those behind him move up, or nobody could get past them to his place.
                 Hand hand = _crew[i];
-                if (hand.Man == null || hand.Man.Self.IsDead || hand.Man.Station != hand.Post)
-                {
-                    _crew.RemoveAt(i);
-                    continue;
-                }
-
+                hand.Place = i;
+                hand.Post.Work = _holds[i];
                 Hands += hand.Man.LendsHand ? 1 : 0;
                 Follow(hand);
             }
@@ -137,8 +131,8 @@ namespace MedievalCombat.Sieges
             Out = Mathf.Max(front, Out - Speed * dt);
             if (Speed > 0.2f && Time.time >= _creaksAt)
             {
-                _creaksAt = Time.time + Random.Range(1.4f, 2.6f);
-                SiegeSounds.Play(SoundId.CartCreak, transform.position + Vector3.up * 0.5f, 0.8f, Random.Range(0.9f, 1.1f));
+                _creaksAt = Time.time + UnityEngine.Random.Range(1.4f, 2.6f);
+                SiegeSounds.Play(SoundId.CartCreak, transform.position + Vector3.up * 0.5f, 0.8f, UnityEngine.Random.Range(0.9f, 1.1f));
             }
 
             if (left > 0.01f)
@@ -155,6 +149,16 @@ namespace MedievalCombat.Sieges
         {
             Speed = Out > front ? speed : 0f;
             Out = Mathf.Max(front, Out - Speed * dt);
+        }
+
+        /// <summary>On top of what the crew do: it goes on at least this fast.</summary>
+        protected void ShoveTo(float front, float speed, float dt)
+        {
+            if (Speed < speed)
+            {
+                Out = Mathf.Max(front, Out - (speed - Speed) * dt);
+                Speed = speed;
+            }
         }
 
         /// <summary>Stands it on the ground under two points of its length, this far behind its front.</summary>
@@ -193,17 +197,19 @@ namespace MedievalCombat.Sieges
         protected Vector3 At(float outwards, float up) => _side.At(_along, outwards, up);
 
         /// <summary>It stays where it is now for good, and is something to stand on and to walk round.</summary>
-        protected void ComeToRest()
+        /// <param name="then">Called once the ground is being worked out again with it in it.</param>
+        protected void ComeToRest(Action then = null)
         {
             DismissCrew();
             Destroy(GetComponent<Rigidbody>());
-            StartCoroutine(TellTheGround());
+            StartCoroutine(TellTheGround(then));
         }
 
-        private static System.Collections.IEnumerator TellTheGround()
+        private static System.Collections.IEnumerator TellTheGround(Action then)
         {
             yield return null; // the body is gone from the next frame on
             NavGround.Current?.Refresh();
+            then?.Invoke();
         }
 
         /// <summary>Turns a wheel as it rolls; the wheel's axle is its X.</summary>

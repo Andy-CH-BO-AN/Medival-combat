@@ -84,7 +84,9 @@ namespace MedievalCombat.Sieges
                 {
                     for (float x = -3f; x <= 3f; x += 1f)
                     {
-                        taken.Add(place.At(z, x));
+                        Vector3 at = place.At(z, x);
+                        at.y = FortressLayout.TerrainHeight(at.x, at.z);
+                        taken.Add(at);
                     }
                 }
             }
