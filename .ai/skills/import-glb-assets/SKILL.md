@@ -78,6 +78,11 @@ fails half way, the old file stays and the test measures the old model.
   quarter of the atlas each and packs up to four more in the last one. `--cutout HAIR` keeps the alpha of hair cards.
 - **No finger bones:** `finger_rig.py` finds the fingers in the mesh and adds them. Check both hands
   in the sheet, open and bent. The thumb must start inside the palm near the wrist, or it looks cut off.
+- **Hands too coarse to close** (100 to 300 faces, each finger one long prism): they look fine open and
+  break into shards round a handle, whatever the weights. `replace_hands.py` puts the hands of
+  `RomanSoldierA` in their place, in the character's own skin colour and inside its own cuffs. Then run
+  `add_backs.py`, and look at them closed, from both sides and in first person. Skin through the cuff:
+  lower `--fit`; too small beside the arm: raise `--size`.
 - **Sleeves that are loose pieces under a cloak** stick out when the arm moves: `--tuck-sleeves`.
 - **Props or parts by others in the mesh:** `--drop NAME`.
 - **Pale patches on armour or cloth that are not in the texture:** the inner skin of the shell comes
@@ -133,7 +138,8 @@ Things that go wrong:
   avatar; `SoldiersBuilder.TPose` makes it.
 - **Bones changed and the FBX was converted again:** the avatar in the `.meta` still has the old
   skeleton. Reset `humanDescription.human` and `.skeleton`, import again, and check that
-  `avatar.isValid && avatar.isHuman` for every character.
+  `avatar.isValid && avatar.isHuman` for every character. A skeleton that `SoldiersBuilder.TPose` made
+  is lost that way: if only the fingers changed, put just their new positions and rotations into it.
 - **A new default for a serialized field** does not reach existing assets, and definitions are only
   created when missing (`LoadOrCreate`). Change the asset as well.
 - **Rebuilding prefabs and scenes rewrites every file ID**, which buries the change in the diff. For
