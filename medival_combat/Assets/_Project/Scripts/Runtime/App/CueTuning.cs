@@ -33,6 +33,8 @@ namespace MedievalCombat.App
         public const float CutLength = 2.6f;
         /// <summary>Half the width of the marks that tell how much health is left (m), on a man and on a mount.</summary>
         public const float LevelMark = 0.05f, LevelMarkOnMount = 0.1f;
+        /// <summary>On the player's own arm they go all round it: as wide as this to each side (m), and as long as <see cref="LevelMark"/>.</summary>
+        public const float LevelRound = 0.11f;
         /// <summary>How far blood runs down from a wound (times its width), and how long that takes (s).</summary>
         public const float BloodRuns = 3.5f, BloodRunSeconds = 6f;
 
