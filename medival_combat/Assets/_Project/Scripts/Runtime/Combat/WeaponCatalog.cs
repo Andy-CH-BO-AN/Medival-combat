@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MedievalCombat.Combat
 {
-    /// <summary>The weapons the main menu offers for a duel, in menu order (a spear is listed once per grip), and the shields.</summary>
+    /// <summary>The weapons there are to pick for a duel, in the order they are listed (a spear is listed once per grip), and the shields.</summary>
     [CreateAssetMenu(menuName = "Medieval Combat/Weapon Catalog", fileName = "WeaponCatalog")]
     public sealed class WeaponCatalog : ScriptableObject
     {
@@ -39,7 +39,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>
-        /// Arms a fighter with a pick from the menu: the shield first (its number, 0 for none), then the weapon,
+        /// Arms a fighter with a pick: the shield first (its number, 0 for none), then the weapon,
         /// which a shield turns to its one-handed grip.
         /// </summary>
         public void Arm(MeleeCombatant fighter, int weaponIndex, int shield)

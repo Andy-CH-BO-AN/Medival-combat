@@ -45,6 +45,14 @@ namespace MedievalCombat.Feedback
             }
         }
 
+        private void OnDisable()
+        {
+            if (_camera != null)
+            {
+                _camera.Lens.FieldOfView = _usualFov; // the camera may go on to another body
+            }
+        }
+
         private void Update()
         {
             float wanted = Mathf.Lerp(1f, fullDrawZoom, SwingMath.SmoothStep01(_combatant.Draw));

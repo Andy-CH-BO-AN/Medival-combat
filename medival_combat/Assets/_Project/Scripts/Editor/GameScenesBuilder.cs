@@ -5,6 +5,7 @@ using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Feedback;
+using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.UI;
 using Unity.Cinemachine;
@@ -17,7 +18,7 @@ namespace MedievalCombat.EditorTools
 {
     /// <summary>
     /// Builds every scene of the game and their build order:
-    ///   0 MainMenu        title screen (1 vs 1 單挑, 訓練場, 中古城鎮, 維京城鎮, 動畫檢視室, 離開)
+    ///   0 MainMenu        where the game starts: the player alone in the colosseum, picking by walking about
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 Duel_Grassland  the same duel on the open field, 400 × 400 m
     ///   3 M0_Arena        the training ground (from M0ArenaBuilder)
@@ -188,12 +189,16 @@ namespace MedievalCombat.EditorTools
             EditorSceneManager.SaveScene(scene, FieldTrainingScenePath);
         }
 
-        /// <summary>What every fight has: the HUD, the feel of a blow, sounds, marks on the ground and the pause menu.</summary>
-        private static GameObject BuildApp(bool openField)
+        /// <summary>What every place has: the feel of a blow, sounds, marks on the ground, the pause menu and, in a fight, the HUD.</summary>
+        private static GameObject BuildApp(bool openField, bool hud = true)
         {
             var app = new GameObject("App");
             app.AddComponent<DisplayHotkeys>();
-            app.AddComponent<CombatHud>();
+            if (hud)
+            {
+                app.AddComponent<CombatHud>();
+            }
+
             app.AddComponent<HitStop>();
             app.AddComponent<ImpactEffects>().Library = AssetDatabase.LoadAssetAtPath<ImpactEffectLibrary>(EffectsPath);
             app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load();
@@ -316,7 +321,7 @@ namespace MedievalCombat.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>The town in the snow with only the player in it, armed as picked in the menu.</summary>
+        /// <summary>The town in the snow with only the player in it, armed as picked before he came.</summary>
         private static void BuildVikingExploreScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -342,45 +347,43 @@ namespace MedievalCombat.EditorTools
             VikingTownBuilder.Build(new GameObject("VikingTown").transform, duel);
         }
 
-        // ---------------------------------------------------------------- main menu
+        // ---------------------------------------------------------------- where the game starts
 
+        /// <summary>
+        /// The colosseum with its gates open and nobody in it: <see cref="ArenaLobby"/> brings the
+        /// player and everything to pick from. Same sun and same sand as the duel, so that striking
+        /// the gong does not seem to go anywhere.
+        /// </summary>
         public static void BuildMainMenuScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera();
-            Object.DestroyImmediate(mainCamera.GetComponent<CinemachineBrain>());
+            GameObject app = BuildApp(openField: false, hud: false);
+            app.AddComponent<QuickList>();
 
-            var app = new GameObject("App");
-            app.AddComponent<DisplayHotkeys>();
-            MainMenu menu = app.AddComponent<MainMenu>();
-            app.AddComponent<CombatAudio>().Library = SoundLibraryBuilder.Load(); // the crowd
-            AddWeather(app);
+            var colosseum = new SerializedObject(ColosseumBuilder.Build(new GameObject("Colosseum").transform));
+            colosseum.FindProperty("gatesOpen").boolValue = true;
+            colosseum.ApplyModifiedPropertiesWithoutUndo();
 
-            ColosseumBuilder.Build(new GameObject("Colosseum").transform);
-
-            // Two duellists squaring up in the middle of the sand, frozen mid-guard.
-            GameObject duelistPrefab = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var duelist = (GameObject)PrefabUtility.InstantiatePrefab(duelistPrefab, scene);
-                duelist.name = side < 0 ? "DuelistWest" : "DuelistEast";
-                duelist.transform.SetPositionAndRotation(new Vector3(side * 1.1f, 0f, 0f), Quaternion.Euler(0f, side < 0 ? 90f : -90f, 0f));
-                duelist.GetComponent<DuelistBrain>().enabled = false;
-            }
-
-            // The camera rides a rig turning around the pair.
-            var rig = new GameObject("MenuCameraRig").transform;
-            mainCamera.transform.SetParent(rig, false);
-            mainCamera.transform.localPosition = new Vector3(0f, 2.2f, -7.5f);
-            mainCamera.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
-            mainCamera.fieldOfView = 55f;
-            var serialized = new SerializedObject(menu);
-            serialized.FindProperty("orbit").objectReferenceValue = rig;
-            serialized.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
-            serialized.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
-            serialized.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
-            serialized.FindProperty("fighterPrefab").objectReferenceValue = duelistPrefab;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var lobby = new SerializedObject(app.AddComponent<ArenaLobby>());
+            lobby.FindProperty("weapons").objectReferenceValue = WeaponsBuilder.LoadCatalog();
+            lobby.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
+            lobby.FindProperty("mounts").objectReferenceValue = MountsBuilder.LoadRoster();
+            lobby.FindProperty("playerPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath);
+            lobby.FindProperty("dummyPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DummyPrefabPath);
+            lobby.FindProperty("opponentPrefab").objectReferenceValue = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
+            lobby.FindProperty("view").objectReferenceValue = BuildFirstPersonCamera(null, mainCamera);
+            SerializedProperty materials = lobby.FindProperty("materials");
+            void Use(string part, string material) =>
+                materials.FindPropertyRelative(part).objectReferenceValue = Load<Material>($"{MaterialsFolder}/{material}.mat");
+            Use(nameof(PropMaterials.Wood), "M_Wood");
+            Use(nameof(PropMaterials.Bronze), "Colosseum/M_Bronze");
+            Use(nameof(PropMaterials.Iron), "Colosseum/M_Iron");
+            Use(nameof(PropMaterials.Stone), "M_Stone");
+            Use(nameof(PropMaterials.Cloth), "Colosseum/M_Col_RedCloth");
+            Use(nameof(PropMaterials.Shadow), "Colosseum/M_Col_Opening");
+            Use(nameof(PropMaterials.Fire), "M_FX_Additive");
+            lobby.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, MainMenuScenePath);
         }
@@ -443,7 +446,8 @@ namespace MedievalCombat.EditorTools
             return camera;
         }
 
-        private static void BuildFirstPersonCamera(Transform anchor, Camera mainCamera)
+        /// <param name="anchor">The eyes to follow; null when the player only comes at run time.</param>
+        private static CinemachineCamera BuildFirstPersonCamera(Transform anchor, Camera mainCamera)
         {
             var go = new GameObject("FirstPersonCamera");
             var vcam = go.AddComponent<CinemachineCamera>();
@@ -454,7 +458,12 @@ namespace MedievalCombat.EditorTools
             go.AddComponent<CinemachineHardLockToTarget>();
             go.AddComponent<CinemachineRotateWithFollowTarget>();
             go.AddComponent<CinemachineImpulseListener>();
-            go.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
+            if (anchor != null)
+            {
+                go.transform.SetPositionAndRotation(anchor.position, anchor.rotation);
+            }
+
+            return vcam;
         }
 
         private static T Load<T>(string path) where T : Object

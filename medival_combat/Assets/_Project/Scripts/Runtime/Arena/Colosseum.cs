@@ -68,6 +68,8 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool braziersLit = true;
         [Tooltip("Seated spectators: cut-out figures from an atlas of 8 x 2 looks (the Crowd material).")]
         [SerializeField] private bool crowd = true;
+        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
+        [SerializeField] private bool gatesOpen;
         [SerializeField, Range(0f, 1f)] private float crowdFill = 0.62f;
         [SerializeField] private int crowdSeed = 17;
         [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
@@ -79,6 +81,8 @@ namespace MedievalCombat.Arena
         private const float StatueFigureHeight = 2.4f;
         private const float PedestalHalf = 0.6f;
         private const float PedestalHeight = 1.2f;
+        /// <summary>How high the points of a raised portcullis hang (m).</summary>
+        private const float RaisedBars = 1.95f;
 
         private Transform _generated;
         private Dictionary<Part, MeshBuilder> _parts;
@@ -109,6 +113,13 @@ namespace MedievalCombat.Arena
             dustMaterial = dust;
             oratorStatue = orator;
             legionaryStatue = legionary;
+            Rebuild();
+        }
+
+        /// <summary>Opens or shuts the gates (all but the one under the Imperial box) and builds it anew.</summary>
+        public void SetGatesOpen(bool open)
+        {
+            gatesOpen = open;
             Rebuild();
         }
 
@@ -365,18 +376,26 @@ namespace MedievalCombat.Arena
             Sweep(Part.Riser, -0.02f, 0f, -0.02f, 0.35f, Vector2.left);
 
             // Gates at the four compass points, the main one under the main entrance (-Z).
-            foreach (float degrees in new[] { 0f, 90f, 180f, 270f })
+            // Opened, the arena has one more to either side of the main one, for more places to go to.
+            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 240f, 270f, 300f } : new[] { 0f, 90f, 180f, 270f })
             {
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 n = L.Normal(theta), t = L.Tangent(theta);
                 float width = degrees == 270f ? 3.6f : 3f;
+                bool open = gatesOpen && degrees != 90f;
                 Mesh(Part.Opening).Arch(L.Point(theta, -0.03f), t, -n, width, 2.35f);
                 Mesh(Part.Trim).Box(L.Point(theta, -0.12f, 2.45f), new Vector3(width + 0.9f, 0.3f, 0.24f), Quaternion.LookRotation(-n));
                 for (int i = -3; i <= 3; i++)
                 {
                     float x = i * width / 7.5f;
                     float h = 2.35f - (width * 0.5f - Mathf.Sqrt(Mathf.Max(0f, width * width * 0.25f - x * x)));
-                    Mesh(Part.Iron).Box(L.Point(theta, -0.1f) + t * x + Vector3.up * h * 0.5f, new Vector3(0.06f, h, 0.06f), Quaternion.LookRotation(-n));
+                    float foot = open ? Mathf.Min(h - 0.05f, RaisedBars) : 0f; // drawn up into the arch
+                    Mesh(Part.Iron).Box(L.Point(theta, -0.1f) + t * x + Vector3.up * (h + foot) * 0.5f, new Vector3(0.06f, h - foot, 0.06f), Quaternion.LookRotation(-n));
+                }
+
+                if (open)
+                {
+                    continue;
                 }
 
                 Mesh(Part.Iron).Box(L.Point(theta, -0.1f, 1.3f), new Vector3(width * 0.95f, 0.08f, 0.07f), Quaternion.LookRotation(-n));
@@ -658,59 +677,12 @@ namespace MedievalCombat.Arena
 
         private void Fire(Vector3 position, float radius, bool light)
         {
-            var go = new GameObject("Fire") { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(_generated, false);
-            go.transform.localPosition = position;
-            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            var system = go.AddComponent<ParticleSystem>();
-            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ParticleSystem.MainModule main = system.main;
-            main.loop = true;
-            main.playOnAwake = true;
-            main.duration = 1f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.9f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(radius * 0.7f, radius * 1.4f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.12f, 0.9f), new Color(1f, 0.82f, 0.35f, 0.9f));
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 80;
-            main.gravityModifier = -0.15f;
-            ParticleSystem.EmissionModule emission = system.emission;
-            emission.rateOverTime = 40f;
-            ParticleSystem.ShapeModule shape = system.shape;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 8f;
-            shape.radius = radius * 0.6f;
-            ParticleSystem.ColorOverLifetimeModule colour = system.colorOverLifetime;
-            colour.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(1f, 0.35f, 0.08f), 0.6f), new GradientColorKey(new Color(0.3f, 0.1f, 0.05f), 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.9f, 0.15f), new GradientAlphaKey(0f, 1f) });
-            colour.color = gradient;
-            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
-            var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = fireMaterial;
-            if (Application.isPlaying)
-            {
-                system.Play();
-            }
-
+            Flames.Fire(_generated, position, radius, fireMaterial).gameObject.hideFlags = HideFlags.DontSave;
             if (light && braziersLit)
             {
-                var lightGo = new GameObject("FireLight") { hideFlags = HideFlags.DontSave };
-                lightGo.transform.SetParent(_generated, false);
-                lightGo.transform.localPosition = position + Vector3.up * 0.4f;
-                var pointLight = lightGo.AddComponent<Light>();
-                pointLight.type = LightType.Point;
-                pointLight.color = new Color(1f, 0.62f, 0.28f);
-                pointLight.range = 6f + radius * 4f;
-                pointLight.intensity = 2.2f;
-                pointLight.shadows = LightShadows.None;
-                lightGo.AddComponent<FireFlicker>();
-                _lights.Add(pointLight);
+                Light glow = Flames.Glow(_generated, position + Vector3.up * 0.4f, radius);
+                glow.gameObject.hideFlags = HideFlags.DontSave;
+                _lights.Add(glow);
             }
         }
 
@@ -723,7 +695,8 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < count; i++)
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
-                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f))
+                if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
+                    || (gatesOpen && (NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
                 {
                     continue;
                 }

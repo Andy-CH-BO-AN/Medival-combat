@@ -2,11 +2,12 @@ using UnityEngine;
 
 namespace MedievalCombat.App
 {
-    /// <summary>Shared IMGUI look for the menus: dark panel, large buttons, gold titles.</summary>
+    /// <summary>
+    /// Shared IMGUI look for the menus: large words on a dark shade (<see cref="MenuList"/>), and the
+    /// older panels and buttons.
+    /// </summary>
     public static class MenuStyle
     {
-        private static GUIStyle _title;
-        private static GUIStyle _subtitle;
         private static GUIStyle _button;
         private static GUIStyle _selected;
         private static GUIStyle _text;
@@ -41,24 +42,17 @@ namespace MedievalCombat.App
         public static GUIStyle Heading { get { Ensure(); return _heading; } }
         /// <summary>The name of a group of buttons.</summary>
         public static GUIStyle Section { get { Ensure(); return _section; } }
-        public static GUIStyle Title { get { Ensure(); return _title; } }
-        public static GUIStyle Subtitle { get { Ensure(); return _subtitle; } }
         public static GUIStyle Button { get { Ensure(); return _button; } }
-        public static GUIStyle Text { get { Ensure(); return _text; } }
 
         private static void Ensure()
         {
-            if (_title == null || _panel == null)
+            if (_button == null || _panel == null)
             {
                 _panel = Solid(new Color(0.1f, 0.08f, 0.06f, 0.965f));
                 _buttonNormal = Solid(new Color(0.29f, 0.22f, 0.15f, 0.97f));
                 _buttonHover = Solid(new Color(0.46f, 0.32f, 0.16f, 0.98f));
                 _buttonOn = Solid(new Color(0.72f, 0.5f, 0.16f, 1f));
 
-                _title = new GUIStyle(GUI.skin.label) { fontSize = 54, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                _title.normal.textColor = Gold;
-                _subtitle = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
-                _subtitle.normal.textColor = new Color(0.9f, 0.86f, 0.78f);
                 _text = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.MiddleCenter, wordWrap = true };
                 _text.normal.textColor = new Color(0.85f, 0.82f, 0.75f);
 
@@ -88,27 +82,95 @@ namespace MedievalCombat.App
             return GUI.Button(rect, label, style);
         }
 
-        /// <summary>The button that goes on: large and gold.</summary>
-        public static bool Go(Rect rect, string label)
+        // ------------------------------------------------------------------ words without buttons
+
+        /// <summary>What is picked out.</summary>
+        public static readonly Color Blood = new Color(0.86f, 0.13f, 0.2f);
+        /// <summary>Words.</summary>
+        public static readonly Color Paper = new Color(0.98f, 0.94f, 0.86f);
+
+        /// <summary>
+        /// A heavy song-style face for the few large words. It is taken from the system (macOS has
+        /// Songti), so no font file is in the project; where none of these is there, Unity uses its own.
+        /// </summary>
+        private static readonly string[] DisplayFonts = { "Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU" };
+
+        private static Font _display;
+        private static GUIStyle _name;
+        private static GUIStyle _row;
+        private static GUIStyle _rowOn;
+        private static GUIStyle _rowLabel;
+        private static Texture2D _fade;
+
+        /// <summary>The largest words: a title, the name of what you look at.</summary>
+        public static GUIStyle Name { get { EnsureWords(); return _name; } }
+        public static GUIStyle Row { get { EnsureWords(); return _row; } }
+        public static GUIStyle RowOn { get { EnsureWords(); return _rowOn; } }
+        public static GUIStyle RowLabel { get { EnsureWords(); return _rowLabel; } }
+
+        private static void EnsureWords()
         {
-            Ensure();
-            _go ??= new GUIStyle(_selected) { fontSize = 26 };
-            return GUI.Button(rect, label, _go);
+            if (_name != null && _fade != null && _display != null)
+            {
+                return;
+            }
+
+            _display = Font.CreateDynamicFontFromOSFont(DisplayFonts, 64);
+            _name = new GUIStyle(GUI.skin.label) { font = _display, fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            _rowOn = new GUIStyle(_name) { fontSize = 38 };
+            _row = new GUIStyle(GUI.skin.label) { fontSize = 27, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            _rowLabel = new GUIStyle(_row) { fontSize = 24 };
+
+            // Dark on the left, clear on the right.
+            _fade = new Texture2D(64, 1, TextureFormat.RGBA32, false, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < 64; i++)
+            {
+                float t = 1f - i / 63f;
+                _fade.SetPixel(i, 0, new Color(1f, 1f, 1f, t * t * (3f - 2f * t)));
+            }
+
+            _fade.Apply();
         }
 
-        private static GUIStyle _go;
-        private static GUIStyle _small;
-        private static GUIStyle SmallButton => _small ??= new GUIStyle(Button) { fontSize = 18 };
+        /// <summary>Words with a soft shadow, so they read on sand and sky alike.</summary>
+        public static void Word(Rect rect, string text, GUIStyle style, float alpha = 1f) => Word(rect, text, style, Paper, alpha);
 
-        /// <summary>Dims the whole screen (after <see cref="Fit"/>).</summary>
-        public static void Shade(float alpha)
+        public static void Word(Rect rect, string text, GUIStyle style, Color color, float alpha = 1f)
         {
-            Ensure();
+            if (string.IsNullOrEmpty(text) || alpha <= 0f)
+            {
+                return;
+            }
+
+            style.normal.textColor = style.hover.textColor = new Color(0.06f, 0.01f, 0.02f, 0.75f * alpha);
+            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, style);
+            color.a = alpha;
+            style.normal.textColor = style.hover.textColor = color; // under the mouse too
+            GUI.Label(rect, text, style);
+        }
+
+        /// <summary>A plain rectangle.</summary>
+        public static void Fill(Rect rect, Color color)
+        {
             Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, alpha);
-            GUI.DrawTexture(new Rect(0f, 0f, Width, Height), Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = previous;
         }
+
+        /// <summary>Shades the left of the screen, where the words stand, and leaves the rest to be seen.</summary>
+        public static void ShadeLeft(float width, float alpha = 0.92f)
+        {
+            EnsureWords();
+            Color previous = GUI.color;
+            GUI.color = new Color(0.07f, 0.02f, 0.03f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, width * 0.55f, Height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(width * 0.55f, 0f, width * 0.45f, Height), _fade);
+            GUI.color = previous;
+        }
+
+        private static GUIStyle _small;
+        private static GUIStyle SmallButton => _small ??= new GUIStyle(Button) { fontSize = 18 };
 
         public static void Panel(Rect rect)
         {

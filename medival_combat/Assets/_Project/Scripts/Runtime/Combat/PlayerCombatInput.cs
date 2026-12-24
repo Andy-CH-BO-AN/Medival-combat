@@ -78,6 +78,13 @@ namespace MedievalCombat.Combat
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
+        /// <summary>The player changed his grip, or his weapon with the wheel, by the key for it.</summary>
+        public event Action GripChanged;
+        public event Action WeaponScrolled;
+
+        /// <summary>When true the grip key is used by something else just now (giving away what is looked at).</summary>
+        public bool GripBusy { get; set; }
+
         public SwingDirection PredictedDirection { get; private set; }
 
         public WeaponDefinition[] Loadout
@@ -169,9 +176,12 @@ namespace MedievalCombat.Combat
             {
                 _combatant.TryStartKick();
             }
-            else if (_switchGrip != null && _switchGrip.WasPressedThisFrame())
+            else if (!GripBusy && _switchGrip != null && _switchGrip.WasPressedThisFrame())
             {
-                _combatant.TrySwitchGrip();
+                if (_combatant.TrySwitchGrip())
+                {
+                    GripChanged?.Invoke();
+                }
             }
         }
 
@@ -278,7 +288,11 @@ namespace MedievalCombat.Combat
             if (Mathf.Abs(_scrollSum) >= scrollPerWeapon)
             {
                 // Scrolling down (negative) takes the next weapon, like a weapon wheel.
-                StepLoadout(_scrollSum < 0f ? +1 : -1);
+                if (StepLoadout(_scrollSum < 0f ? +1 : -1))
+                {
+                    WeaponScrolled?.Invoke();
+                }
+
                 _scrollSum = 0f;
                 _nextScrollChange = now + scrollCooldown;
             }

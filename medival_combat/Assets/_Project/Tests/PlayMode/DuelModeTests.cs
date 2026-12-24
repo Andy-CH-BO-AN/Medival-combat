@@ -16,12 +16,11 @@ using UnityEngine.TestTools;
 namespace MedievalCombat.Tests
 {
     /// <summary>
-    /// The main menu, the 1 vs 1 duel flow (countdown, first death decides, no respawn, result)
-    /// and pausing. Scenes are loaded additively from the generated assets and unloaded after.
+    /// The 1 vs 1 duel flow (countdown, first death decides, no respawn, result), what is remembered
+    /// for it, and pausing. Where the game starts has its own tests (<see cref="ArenaLobbyTests"/>). Scenes are loaded additively from the generated assets and unloaded after.
     /// </summary>
     public class DuelModeTests
     {
-        private const string MenuPath = "Assets/_Project/Scenes/MainMenu.unity";
         private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
 
         private string _loaded;
@@ -80,77 +79,18 @@ namespace MedievalCombat.Tests
             }
         }
 
-        // ------------------------------------------------------------------ main menu
-
-        [UnityTest]
-        public IEnumerator MainMenu_LoadsFirst_WithTwoIdleDuellists()
-        {
 #if UNITY_EDITOR
+        [Test]
+        public void TheGameStartsInTheArena_AndTheDuelIsNext()
+        {
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
             Assert.That(scenes.Length, Is.EqualTo(10));
-            Assert.That(scenes[0].path, Is.EqualTo(MenuPath), "the game opens on the menu");
+            Assert.That(scenes[0].path, Is.EqualTo("Assets/_Project/Scenes/MainMenu.unity"));
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
             Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
             Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/MedievalTown.unity"));
+        }
 #endif
-            yield return Load(MenuPath);
-            yield return new WaitForSeconds(1f);
-
-            Assert.That(Object.FindAnyObjectByType<MainMenu>(), Is.Not.Null);
-            Assert.That(Object.FindAnyObjectByType<PlayerCombatInput>(), Is.Null, "no player on the menu");
-            DuelistBrain[] brains = Object.FindObjectsByType<DuelistBrain>();
-            Assert.That(brains.Length, Is.EqualTo(2));
-            foreach (DuelistBrain brain in brains)
-            {
-                Assert.That(brain.enabled, Is.False);
-                Assert.That(brain.GetComponent<Mannequin>().IsLimp, Is.False);
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator MainMenu_ModeFirst_ThenShowsTheFightersPicked()
-        {
-            DuelSettings.OpponentRandom = false;
-            yield return Load(MenuPath);
-            yield return null;
-            var menu = Object.FindAnyObjectByType<MainMenu>();
-            Assert.That(menu.Current, Is.EqualTo(MainMenu.Page.Modes));
-            Assert.That(menu.Mine, Is.Null, "nobody to pick before the mode");
-
-            menu.Open(MainMenu.Page.Duel);
-            menu.PickMine(new FighterPick { Look = 4, Weapon = 2, Shield = 0 });
-            menu.PickTheirs(new FighterPick { Look = 9, Weapon = 0, Shield = 6 });
-            yield return null;
-            yield return null;
-            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(2), "only the two picked");
-            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4));
-            Assert.That(menu.Mine.GetComponent<SoldierBody>().IsAnimated, Is.True);
-            Assert.That(menu.Mine.Weapon.IsTwoHanded, Is.True);
-            Assert.That(menu.Theirs.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(9));
-            Assert.That(menu.Theirs.ShieldActive, Is.True);
-            Assert.That((DuelSettings.PlayerLook, DuelSettings.PlayerWeapon), Is.EqualTo((4, 2)), "remembered for the duel");
-            Assert.That((DuelSettings.OpponentLook, DuelSettings.OpponentShield), Is.EqualTo((9, 6)));
-
-            menu.PickTheirs(new FighterPick { Look = FighterPick.Random, RandomGear = true });
-            Assert.That(menu.Theirs, Is.Null, "a random opponent is not given away");
-            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(-1));
-            Assert.That(DuelSettings.OpponentRandom, Is.True);
-
-            menu.Open(MainMenu.Page.Training);
-            yield return null;
-            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4), "the same pick for the training ground");
-            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1), "alone");
-
-            menu.Open(MainMenu.Page.Town);
-            yield return null;
-            Assert.That(menu.Mine.GetComponent<SoldierBody>().LookIndex, Is.EqualTo(4), "the same pick for medieval town free roam");
-            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1), "alone");
-
-            menu.Open(MainMenu.Page.Modes);
-            yield return null;
-            Assert.That(menu.Mine, Is.Null);
-            Assert.That(Object.FindObjectsByType<DuelistBrain>().Length, Is.EqualTo(2), "the backdrop is back");
-        }
 
 #if UNITY_EDITOR
         [Test]
@@ -432,13 +372,16 @@ namespace MedievalCombat.Tests
             Assert.That(decided, Is.True);
             Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
             Assert.That(match.PlayerWon, Is.True);
-            Assert.That(Object.FindAnyObjectByType<PauseMenu>().Allowed, Is.False, "Esc now goes to the menu");
+            Assert.That(Object.FindAnyObjectByType<PauseMenu>().Allowed, Is.False, "Esc now goes back to the arena");
             Assert.That(match.Opponent.GetComponent<Mannequin>().IsLimp, Is.True, "the opponent falls");
 
             yield return new WaitForSeconds(0.7f);
             Assert.That(match.ShowingResult, Is.True);
             Assert.That(match.Player.GetComponent<PlayerCombatInput>().Suppressed, Is.True, "the winner stands down");
             Assert.That(match.Opponent.GetComponent<Health>().IsDead, Is.True, "and the opponent stays down");
+            yield return null;
+            Assert.That(match.Result.Rows.Count, Is.EqualTo(2));
+            Assert.That(match.Result.Rows[match.Result.Selected].Value(), Is.EqualTo("再戰"), "one press and it goes on");
         }
 
         [UnityTest]
