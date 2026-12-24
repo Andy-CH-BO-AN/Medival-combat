@@ -69,17 +69,23 @@ namespace MedievalCombat.Raids
             Guards = 0;
             foreach (Townsman one in _people)
             {
-                if (one.Self.IsDead || !one.Brain.IsArmed)
+                if (one.Self.IsDead)
+                {
+                    continue;
+                }
+
+                if (one.Brain.Errand != null)
+                {
+                    (one.Home, one.Facing) = (one.Self.transform.position, one.Self.transform.rotation); // he goes on from here afterwards
+                }
+
+                if (!one.Brain.IsArmed)
                 {
                     continue;
                 }
 
                 Guards++;
                 one.OnDuty = true;
-                if (one.Brain.Errand != null)
-                {
-                    (one.Home, one.Facing) = (one.Self.transform.position, one.Self.transform.rotation); // he goes on from here afterwards
-                }
 
                 bool reaches = _ground.IsReachable(one.Self.transform.position, Inside(_plan.Entrances[0]), one.Self.Ride != null);
                 (one.Self.HasBow ? archers : !reaches ? lone : one.Self.Ride != null ? riders : foot).Add(one);
@@ -354,12 +360,26 @@ namespace MedievalCombat.Raids
             }
         }
 
-        /// <summary>Another takes the place of one who fell in the raid, where the player sees neither the dead man nor the place. One at a time.</summary>
+        /// <summary>
+        /// Another takes the place of one who fell in the raid, where the player sees neither the dead man nor
+        /// the place; and a rider who lost his horse gets one. One at a time.
+        /// </summary>
         private void ReplaceOne()
         {
             foreach (Townsman one in _people)
             {
-                if (one.Self == null || !one.Self.IsDead || Time.time < one.FellAt + settings.replacedAfter
+                if (one.Self == null)
+                {
+                    continue;
+                }
+
+                if (!one.Self.IsDead && one.Rode && one.Self.Ride == null && !one.Brain.IsProvoked && OutOfSight(one.Self.transform.position))
+                {
+                    GiveHorse(one, one.Self.transform.position, one.Self.transform.rotation);
+                    return;
+                }
+
+                if (!one.Self.IsDead || Time.time < one.FellAt + settings.replacedAfter
                     || !OutOfSight(one.Self.transform.position) || !OutOfSight(one.Home))
                 {
                     continue;
@@ -373,14 +393,9 @@ namespace MedievalCombat.Raids
 
                 one.Self.Health.Revive();
                 GoHome(one);
-                if (one.Rode && settings.horse != null)
+                if (one.Rode)
                 {
-                    if (one.Mount != null && one.Mount.IsDead)
-                    {
-                        Destroy(one.Mount.gameObject);
-                    }
-
-                    one.Mount = TownFighter.Mount(one.Self, settings.horse, transform, one.Home, one.Facing);
+                    GiveHorse(one, one.Home, one.Facing);
                 }
 
                 if (one.Brain.TryGetComponent(out Refuge refuge))
@@ -391,6 +406,23 @@ namespace MedievalCombat.Raids
                 one.Brain.enabled = true;
                 return;
             }
+        }
+
+        /// <summary>A new horse, and the old one is taken away, unless somebody rides it or the player sees it.</summary>
+        private void GiveHorse(Townsman one, Vector3 at, Quaternion facing)
+        {
+            if (settings.horse == null || one.Self.OnLadder != null)
+            {
+                one.Rode = false;
+                return;
+            }
+
+            if (one.Mount != null && one.Mount.Rider == null && OutOfSight(one.Mount.transform.position))
+            {
+                Destroy(one.Mount.gameObject);
+            }
+
+            one.Mount = TownFighter.Mount(one.Self, settings.horse, transform, at, facing);
         }
     }
 }

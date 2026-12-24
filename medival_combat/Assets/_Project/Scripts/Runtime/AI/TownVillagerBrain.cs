@@ -132,6 +132,14 @@ namespace MedievalCombat.AI
             SetWeaponRigVisible(true);
         }
 
+        /// <summary>Where he stands when nothing is going on.</summary>
+        public void SetHome(Vector3 at, Quaternion facing)
+        {
+            _homeAt = at;
+            _homeFacing = facing;
+            _returning = false;
+        }
+
         /// <summary>Turns this villager hostile against <paramref name="attacker"/>.</summary>
         public void Provoke(Transform attacker)
         {
@@ -310,7 +318,7 @@ namespace MedievalCombat.AI
             }
 
             StopMount();
-            _returning = Errand == null || _self.Ride == null;
+            _returning = Errand == null || (_self.Ride == null && !TakesShelter); // from there his errand finds the way
             SetWeaponRigVisible(false);
         }
 

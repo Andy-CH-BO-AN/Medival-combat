@@ -45,6 +45,7 @@ namespace MedievalCombat.Tests
             _settings.raidersPerGuard = 0.5f;
             _settings.bandAfterBell = Vector2.zero;
             raids.Settings = _settings;
+            raids.Seed = 7;
             raids.RaidNow();
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
             float end = Time.realtimeSinceStartup + 60f;

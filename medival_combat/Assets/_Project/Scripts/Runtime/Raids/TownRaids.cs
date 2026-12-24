@@ -69,13 +69,14 @@ namespace MedievalCombat.Raids
         private readonly List<Townsman> _people = new List<Townsman>();
         private readonly List<Band> _bands = new List<Band>();
         private readonly List<(DuelistBrain brain, MeleeCombatant man, Vector3 from)> _raiders = new List<(DuelistBrain, MeleeCombatant, Vector3)>();
-        private readonly Random _rng = new Random();
+        private Random _rng = new Random();
         private RaidPlan _plan;
         private Transform _camp;
         private Host _host;
         private MeleeCombatant _player;
         private CombatAudio _audio;
         private NavGround _ground;
+        private bool _preparing;
         private bool _now;
 
         public State Current { get; private set; } = State.Quiet;
@@ -88,6 +89,9 @@ namespace MedievalCombat.Raids
         public int GuardsStanding { get; private set; }
         /// <summary>The bell has rung this many strokes (for tests).</summary>
         public int Strokes { get; private set; }
+
+        /// <summary>The same number, the same raids; otherwise no two are alike (for tests).</summary>
+        public int Seed { set => _rng = new Random(value); }
 
         /// <summary>The next raid comes at once.</summary>
         [ContextMenu("Raid now")]
@@ -106,7 +110,10 @@ namespace MedievalCombat.Raids
             }
 
             _player = controls.GetComponent<MeleeCombatant>();
+            Meet();
+            _preparing = true;
             yield return NavGround.Prepare(_plan.Ground);
+            _preparing = false;
             _ground = NavGround.Current;
             float wait = Range(settings.firstAfter);
             while (true)
@@ -131,7 +138,7 @@ namespace MedievalCombat.Raids
 
         private void OnDestroy()
         {
-            if (_ground != null && NavGround.Current == _ground)
+            if (_preparing || (_ground != null && NavGround.Current == _ground))
             {
                 NavGround.Clear();
             }

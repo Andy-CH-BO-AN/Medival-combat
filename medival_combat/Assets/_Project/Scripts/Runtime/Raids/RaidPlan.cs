@@ -29,11 +29,11 @@ namespace MedievalCombat.Raids
 
         private static RaidPlan MedievalTown()
         {
-            // Along the roads, as far as the country goes.
+            // Along the roads, as far as the country goes; from the south-east on this side of the river.
             (int gate, Vector2[] from)[] roads =
             {
                 (0, new[] { new Vector2(-82f, -112f), new Vector2(-70f, -99f) }),
-                (1, new[] { new Vector2(93f, -104f), new Vector2(80f, -92f) }),
+                (1, new[] { new Vector2(50f, -110f), new Vector2(45f, -92f) }),
                 (2, new[] { new Vector2(140f, 16.5f), new Vector2(122f, 17.5f) }),
                 (3, new[] { new Vector2(-103f, 93f), new Vector2(-88f, 84f) }),
             };

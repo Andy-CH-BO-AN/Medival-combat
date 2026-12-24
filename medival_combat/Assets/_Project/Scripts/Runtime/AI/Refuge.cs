@@ -69,6 +69,7 @@ namespace MedievalCombat.AI
                 IsAway = false;
                 _brain.TakesShelter = false;
                 _brain.Errand = _before;
+                _brain.SetHome(_home, Quaternion.LookRotation(_homeFacing));
             }
         }
 
