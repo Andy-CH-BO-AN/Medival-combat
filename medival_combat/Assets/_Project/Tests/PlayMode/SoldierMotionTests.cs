@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
@@ -34,6 +35,7 @@ namespace MedievalCombat.Tests
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private readonly List<MeleeCombatant> _hitters = new List<MeleeCombatant>();
         private readonly List<string> _hitLog = new List<string>();
+        private Mesh _baked;
 
         [SetUp]
         public void SetUp()
@@ -41,11 +43,12 @@ namespace MedievalCombat.Tests
             _contacts.Clear();
             _hitters.Clear();
             _hitLog.Clear();
+            _baked = new Mesh();
             TestClock.Fast();
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "Floor";
             floor.transform.position = new Vector3(-25f, -0.5f, 60f);
-            floor.transform.localScale = new Vector3(110f, 1f, 20f);
+            floor.transform.localScale = new Vector3(110f, 1f, 30f);
             _spawned.Add(floor);
             MeleeCombatant.AnyContact += OnContact;
             MeleeCombatant.AnyHitLanded += OnHit;
@@ -57,6 +60,7 @@ namespace MedievalCombat.Tests
             MeleeCombatant.AnyContact -= OnContact;
             MeleeCombatant.AnyHitLanded -= OnHit;
             TestClock.Restore();
+            Object.Destroy(_baked);
             if (_holder != null)
             {
                 Object.Destroy(_holder);
@@ -475,6 +479,47 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator RunningAndLookingDown_NoOneGoesThroughHisShield()
+        {
+            // Running he leans forward and his thighs come up; looking down must not swing it into him.
+            IReadOnlyList<ShieldDefinition> shields = Load<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset").Shields;
+            var runners = new List<MeleeCombatant>();
+            for (int look = 0; look < Soldiers.Length; look++)
+            {
+                MeleeCombatant f = Spawn(look, "W_ArmingSword", false);
+                f.SetShield(shields[look % shields.Count]);
+                runners.Add(f);
+            }
+
+            float start = Time.time;
+            bool lookedDown = false;
+            for (int frame = 0; Time.time - start < 1.4f; frame++)
+            {
+                if (!lookedDown && Time.time - start > 0.9f)
+                {
+                    lookedDown = true;
+                    runners.ForEach(f => f.GetComponent<FirstPersonMotor>().AddLook(new Vector2(0f, -20f)));
+                }
+
+                runners.ForEach(f => f.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, true));
+                yield return null; // what is seen now is the frame before, posed to the end
+                if (frame % 4 != 0 || Time.time - start < 0.4f) // under way
+                {
+                    continue;
+                }
+
+                foreach (MeleeCombatant f in runners)
+                {
+                    float through = BodyThroughShield(f, out string where);
+                    Assert.That(through, Is.LessThan(0.02f),
+                        $"{Soldiers[runners.IndexOf(f)].name} with {f.Shield.name}: {where} is {through * 100f:F0} cm in front of it, {(lookedDown ? "looking down" : "looking ahead")}");
+                }
+            }
+
+            Assert.That(runners.Max(f => f.transform.position.z), Is.LessThan(56f), "they ran");
+        }
+
+        [UnityTest]
         public IEnumerator TwoHandedBlock_KeepsEachHandOnItsOwnSide_EdgeToTheEnemy()
         {
             string[] weapons = { "W_GreatAxe", "W_Longsword", "W_Spear_TwoHand" };
@@ -571,6 +616,40 @@ namespace MedievalCombat.Tests
         }
 
         // ------------------------------------------------------------------ setup
+
+        /// <summary>
+        /// How far (m) the soldier's own body, as it is drawn this frame, comes out in front of the shield he
+        /// carries; 0 when all of it is behind. Not the arms: the left one holds it.
+        /// </summary>
+        private float BodyThroughShield(MeleeCombatant fighter, out string where)
+        {
+            var box = fighter.ShieldRig.GetComponentInChildren<ShieldFace>().GetComponent<BoxCollider>();
+            Animator animator = fighter.GetComponent<SoldierBody>().Animator;
+            Transform leftArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), rightArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            float most = 0f;
+            where = "nothing";
+            foreach (SkinnedMeshRenderer skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                skin.BakeMesh(_baked, true);
+                Vector3[] vertices = _baked.vertices;
+                BoneWeight[] weights = skin.sharedMesh.boneWeights;
+                Transform[] bones = skin.bones;
+                bool[] ofAnArm = bones.Select(b => b.IsChildOf(leftArm) || b.IsChildOf(rightArm)).ToArray();
+                Matrix4x4 toFace = box.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    int bone = weights[i].boneIndex0;
+                    Vector3 p = toFace.MultiplyPoint3x4(vertices[i]) - box.center;
+                    // Well inside its outline: round shields have no corners.
+                    if (!ofAnArm[bone] && Mathf.Abs(p.x) < box.size.x * 0.33f && Mathf.Abs(p.y) < box.size.y * 0.33f && p.z - box.size.z * 0.5f > most)
+                    {
+                        (most, where) = (p.z - box.size.z * 0.5f, bones[bone].name);
+                    }
+                }
+            }
+
+            return most;
+        }
 
         /// <summary>A duellist (brain off) wearing look <paramref name="look"/>, facing −Z, in its own lane.</summary>
         private MeleeCombatant Spawn(int look, string weapon, bool shield, int lane = -1)
