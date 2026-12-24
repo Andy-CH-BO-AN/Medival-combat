@@ -96,7 +96,7 @@ while (_contacts.Count == 0)
 | 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
 | 盔甲擋下多少、頭盔和露臉、重量、AI 看盔甲出手 | `ArmourTests` |
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |
-| 陣營（打不到自己人）、小隊找路、不站在別人頭上 | `SquadTests` |
+| 陣營（打不到自己人）、小隊找路、不站在別人頭上、擠成一團不會被壓到地下 | `SquadTests` |
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
 | 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |

@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Combat;
 using UnityEngine;
 
 namespace MedievalCombat.Characters
@@ -72,6 +73,9 @@ namespace MedievalCombat.Characters
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            // Others stop him with their capsules. Their limbs are posed anew every frame, right into him in a
+            // crowd: getting clear of an arm above him, he would be put down through the ground.
+            _controller.excludeLayers = LayerMask.GetMask(Mannequin.LimbsLayerName);
             if (cameraAnchor != null)
             {
                 _pitch = NormalizeAngle(cameraAnchor.localEulerAngles.x);

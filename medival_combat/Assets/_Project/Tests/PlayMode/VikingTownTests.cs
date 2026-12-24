@@ -181,6 +181,38 @@ namespace MedievalCombat.Tests
             Assert.That(me.y, Is.EqualTo(town.GroundHeight(me)).Within(0.3f), "you stand on the snow");
         }
 
+        /// <summary>A crowd presses men under the eaves. One behind a house of every height, at the same time.</summary>
+        [UnityTest]
+        public IEnumerator PressedUnderTheEaves_AManGetsOutAgain()
+        {
+            yield return Load(ExplorePath);
+            TestClock.Fast();
+            var prefab = MountTestWorld.Load<GameObject>("Assets/_Project/Prefabs/Duelist.prefab");
+            TownLayout.House[] houses = TownLayout.Houses.GroupBy(h => h.Wall).Select(g => g.First()).ToArray();
+            FirstPersonMotor[] men = houses.Select(house =>
+            {
+                Vector3 at = house.Position + house.Rotation * new Vector3(-0.9f, 0.05f, -house.Width * 0.5f - 0.4f);
+                GameObject man = Object.Instantiate(prefab, at, house.Rotation * Quaternion.Euler(0f, 180f, 0f), Object.FindAnyObjectByType<VikingTown>().transform);
+                man.GetComponent<DuelistBrain>().enabled = false;
+                return man.GetComponent<FirstPersonMotor>();
+            }).ToArray();
+            float FromWall(int i) => houses[i].Distance(men[i].transform.position.x, men[i].transform.position.z);
+
+            float end = Time.time + 2f;
+            yield return null;
+            while (Enumerable.Range(0, men.Length).Any(i => FromWall(i) < 1.5f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "held fast: "
+                    + string.Join(", ", Enumerable.Range(0, men.Length).Select(i => $"{FromWall(i):0.0} m from a wall {houses[i].Wall} m high")));
+                foreach (FirstPersonMotor man in men)
+                {
+                    man.SetMoveInput(Vector2.up, false);
+                }
+
+                yield return null;
+            }
+        }
+
         /// <summary>One blow, and those near come: the people with their fists, the guards with what they carry.</summary>
         [UnityTest]
         public IEnumerator StrikingAVillager_BringsTheTownDownOnYou_AndTheGuardsArmed()

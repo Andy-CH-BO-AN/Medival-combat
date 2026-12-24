@@ -14,6 +14,10 @@ namespace MedievalCombat.Arena
     {
         private const float Eaves = 0.65f;
         private const float GableOverhang = 0.75f;
+        /// <summary>Eaves that a man fits under leave him this much (m): right over his head they would hold him fast against the ground.</summary>
+        private const float HeadRoom = 2f;
+        /// <summary>Under eaves lower than this (m) he does not fit.</summary>
+        private const float TooLow = 1.8f;
 
         /// <summary>One side of a roof: from a line along the ridge down to a line along the eaves.</summary>
         private struct Pitch
@@ -351,18 +355,22 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// A house nobody can go into is solid all through, walls and roof: through thin walls a crowd
-        /// presses men in, and out of a solid one they are pushed again.
+        /// presses men in, and out of a solid one they are pushed again. Nor may it press them fast under the
+        /// eaves: there is room for a man there, or none at all.
         /// </summary>
         private void SolidHouse(float half, float deep, float wall, float top)
         {
-            var walls = new Vector3[8];
-            for (int i = 0; i < walls.Length; i++)
+            SolidBox(half, deep, wall);
+            float end = half + GableOverhang, out_ = deep + Eaves, foot = wall - 0.28f;
+            if (foot < TooLow)
             {
-                walls[i] = new Vector3((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -0.5f : wall, (i & 4) == 0 ? -deep : deep);
+                SolidBox(end, out_, foot).AddComponent<InvisibleWall>();
+            }
+            else
+            {
+                foot = Mathf.Max(foot, HeadRoom);
             }
 
-            SolidBlock(walls, new[] { 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3 });
-            float end = half + GableOverhang, out_ = deep + Eaves, foot = wall - 0.28f;
             SolidBlock(new[]
             {
                 new Vector3(-end, foot, -out_), new Vector3(end, foot, -out_), new Vector3(-end, foot, out_),
@@ -370,7 +378,18 @@ namespace MedievalCombat.Arena
             }, new[] { 0, 4, 5, 0, 5, 1, 2, 3, 5, 2, 5, 4, 0, 2, 4, 1, 5, 3, 0, 1, 3, 0, 3, 2 });
         }
 
-        private void SolidBlock(Vector3[] corners, int[] triangles, SurfaceKind kind = SurfaceKind.Wood)
+        private GameObject SolidBox(float half, float deep, float top)
+        {
+            var corners = new Vector3[8];
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = new Vector3((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -0.5f : top, (i & 4) == 0 ? -deep : deep);
+            }
+
+            return SolidBlock(corners, new[] { 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3 });
+        }
+
+        private GameObject SolidBlock(Vector3[] corners, int[] triangles, SurfaceKind kind = SurfaceKind.Wood)
         {
             for (int i = 0; i < corners.Length; i++)
             {
@@ -382,6 +401,7 @@ namespace MedievalCombat.Arena
             var block = go.AddComponent<MeshCollider>();
             block.convex = true;
             block.sharedMesh = Keep(new Mesh { name = "Solid House", vertices = corners, triangles = triangles, hideFlags = HideFlags.DontSave });
+            return go;
         }
 
         private void SolidRoof(float half, float deep, float foot, float top)
