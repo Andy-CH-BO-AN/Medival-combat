@@ -50,16 +50,23 @@ namespace MedievalCombat.App
         /// <summary>Those this near to the eye are seen to tire (m).</summary>
         public const float CarriedWithin = 10f;
         /// <summary>
-        /// The player's blade leans to where the next cut will go: to the side, up or down (degrees), and his
-        /// hand with it (m); how many times that when a parry has just opened the other's guard; how fast (1/s).
+        /// The player's blade leans to where the next cut will go: to the side, back for a rising one, forward
+        /// for a falling one, a spear less (degrees), and his hand with it (m); how many times that when a parry
+        /// has just opened the other's guard; how fast (1/s).
         /// </summary>
-        public const float LeanAside = 18f, LeanUpright = 20f, LeanHand = 0.045f, LeanRiposte = 1.6f, LeanSpeed = 12f;
+        public const float LeanAside = 18f, LeanUp = 14f, LeanUpInward = 9f, LeanDown = 20f, LeanDownSpear = 12f;
+        public const float LeanHand = 0.045f, LeanLift = 0.07f, LeanRiposte = 1.6f, LeanSpeed = 12f;
         /// <summary>He starts to sag below this share of stamina, and hangs at the second.</summary>
         public const float TiredFrom = 0.65f, TiredAt = 0.2f;
         /// <summary>The same for wounds, by the share of health; they count for this much of it.</summary>
         public const float HurtFrom = 0.55f, HurtAt = 0.15f, HurtShare = 0.6f;
-        /// <summary>At his last strength the weapon tips forward and outward (degrees) and sinks (m); the shield too.</summary>
-        public const float SagForward = 26f, SagOutward = 10f, SagDown = 0.07f, ShieldSag = 0.07f, ShieldSagTips = 10f;
+        /// <summary>
+        /// At his last strength the weapon tips forward and outward (degrees) and sinks (m). The shield sinks only
+        /// a little, since it stops blades where it is held.
+        /// </summary>
+        public const float SagForward = 26f, SagOutward = 10f, SagDown = 0.07f, ShieldSag = 0.02f;
+        /// <summary>The player's own only tips this far, a sword and a spear (degrees).</summary>
+        public const float OwnSag = 14f, OwnSagSpear = 6f;
         /// <summary>Too weak to block: it shakes this much (degrees, and m), this often (1/s).</summary>
         public const float Shake = 2.4f, ShakeHand = 0.007f, ShakeRate = 7f;
         /// <summary>While he blocks only this share of sagging is seen, since the guard is where it is; the shaking stays.</summary>
@@ -70,6 +77,9 @@ namespace MedievalCombat.App
         public const float JoltBroken = 42f, JoltParried = 34f, JoltStopped = 10f, JoltStopping = 7f;
         /// <summary>How far it goes with that (m per degree), and the spring that brings it back (stiffness, damping).</summary>
         public const float JoltHand = 0.0022f, JoltSpring = 190f, JoltDamping = 15f;
+        /// <summary>While he can do nothing the player's hand hangs this far from where it was flung (m), and sways (degrees, 1/s).</summary>
+        public static readonly UnityEngine.Vector3 DazedHand = new UnityEngine.Vector3(-0.08f, 0.1f, 0.28f);
+        public const float DazedSway = 5f, DazedSwayRate = 6f;
         /// <summary>An opponent stoops this far when he is worn out, and when he is badly hurt (degrees).</summary>
         public const float StoopTired = 9f, StoopHurt = 15f;
 

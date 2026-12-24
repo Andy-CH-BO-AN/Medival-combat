@@ -670,6 +670,12 @@ namespace MedievalCombat.Combat
                 BlendTowardsMannequin(1f - _animWeight);
             }
 
+            if (_combatant != null && _combatant.BodySwingWeight <= 0f && _right != null && _left != null)
+            {
+                // As the animation has them, which is how a whole-body swing finds them next frame.
+                _stanceShoulders = transform.InverseTransformPoint((_right.Shoulder + _left.Shoulder) * 0.5f);
+            }
+
             if (standing)
             {
                 AddLean();
@@ -908,11 +914,6 @@ namespace MedievalCombat.Combat
             if (clearance == null || view == null || _right == null || _left == null)
             {
                 return;
-            }
-
-            if (_combatant.BodySwingWeight <= 0f)
-            {
-                _stanceShoulders = transform.InverseTransformPoint((_right.Shoulder + _left.Shoulder) * 0.5f);
             }
 
             clearance.RightShoulder = view.InverseTransformPoint(_right.Shoulder);

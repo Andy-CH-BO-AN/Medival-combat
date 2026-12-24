@@ -313,7 +313,7 @@ namespace MedievalCombat.UI
                 CombatSigns.Arc(center, CombatSigns.Bearing(_combatant.ViewAnchor.forward, _hurtFrom), hurt);
             }
 
-            if (carried && _stamina != null && _stamina.Current < _stamina.Max)
+            if ((carried || _combatant.HasBow) && _stamina != null && _stamina.Current < _stamina.Max)
             {
                 bool tooLow = !_combatant.HasBow && _stamina.Current < _combatant.BlockStaminaCost;
                 CombatSigns.Thin(new Rect(center.x - 42f, center.y + 72f, 84f, 5f), _stamina.Current / _stamina.Max,

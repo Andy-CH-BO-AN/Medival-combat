@@ -13,14 +13,21 @@ namespace MedievalCombat.Tests
     public class WoundsTests
     {
         private readonly List<Object> _spawned = new List<Object>();
+        private CueStyle _styleBefore;
 
         [SetUp]
-        public void SetUp() => TestClock.Fast();
+        public void SetUp()
+        {
+            TestClock.Fast();
+            _styleBefore = CueSettings.Style;
+            CueSettings.Style = CueStyle.Body;
+        }
 
         [TearDown]
         public void TearDown()
         {
             TestClock.Restore();
+            CueSettings.Style = _styleBefore;
             foreach (Object o in _spawned)
             {
                 Object.Destroy(o);
@@ -72,15 +79,15 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator AWearyMan_LetsHisSwordSink_ButStrikesFromWhereHeDid()
         {
-            CueStyle before = CueSettings.Style;
-            CueSettings.Style = CueStyle.Body;
             Stage(out GameObject man, out _, out _);
             var view = new GameObject("View").transform;
             view.SetParent(man.transform, false);
             view.localPosition = new Vector3(0f, 1.6f, 0f);
+            var rig = new GameObject("WeaponRig").transform;
+            rig.SetParent(view, false);
             var stamina = man.AddComponent<Stamina>();
             var fighter = man.AddComponent<MeleeCombatant>();
-            fighter.Configure(Sword(), view);
+            fighter.Configure(Sword(), view, rig);
             _spawned.Add(new GameObject("Body language", typeof(BodyLanguage)));
             yield return new WaitForSeconds(0.5f);
             fighter.GetBladeSegment(out Vector3 hilt, out _);
@@ -94,7 +101,6 @@ namespace MedievalCombat.Tests
             }
 
             fighter.GetBladeSegment(out Vector3 after, out _);
-            CueSettings.Style = before;
             Assert.That(fighter.WeaponRig.localPosition.y, Is.LessThan(carried - 0.03f), "it hangs");
             Assert.That(Vector3.Distance(hilt, after), Is.LessThan(0.001f), "a strike starts where it did");
         }

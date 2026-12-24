@@ -47,7 +47,7 @@ namespace MedievalCombat.Feedback
             if (Time.time >= _nextLook && !CueSettings.Words)
             {
                 _nextLook = Time.time + LookEvery;
-                foreach (MeleeCombatant man in FindObjectsByType<MeleeCombatant>())
+                foreach (MeleeCombatant man in MeleeCombatant.All)
                 {
                     if (!_seen.ContainsKey(man) && IsNear(man, eye) && !man.IsDead)
                     {
@@ -59,8 +59,8 @@ namespace MedievalCombat.Feedback
             _gone.Clear();
             foreach (KeyValuePair<MeleeCombatant, Carriage> pair in _seen)
             {
-                bool shows = pair.Key != null && !pair.Key.IsDead && !CueSettings.Words && IsNear(pair.Key, eye);
-                if (pair.Key == null || !pair.Value.Tick(Time.deltaTime, shows))
+                bool near = pair.Key != null && !pair.Key.IsDead && !CueSettings.Words && IsNear(pair.Key, eye);
+                if (pair.Key == null || !pair.Value.Tick(Time.deltaTime, near))
                 {
                     pair.Value.LetGo();
                     _gone.Add(pair.Key);
@@ -118,6 +118,7 @@ namespace MedievalCombat.Feedback
             private readonly float _own; // nobody shakes in time with another
             private float _shown;        // 0..1: comes and goes, never at once
             private float _free;         // 0 while he strikes .. 1 between blows
+            private float _dazed;        // 0..1: struck or parried, he cannot do anything
             private float _blocking;
             private float _tired;        // 0..1, wounds counted in
             private float _weak;         // 0..1: could not stop a blow
@@ -149,8 +150,7 @@ namespace MedievalCombat.Feedback
                 }
             }
 
-            /// <summary>He strikes as he always did, and what a bow, a lance or a rider's arm does is his own.</summary>
-            private bool LeavesAlone => _man.HasBow || _man.Ride != null || _man.WeaponPoseSuspended;
+            private bool LeavesAlone => _shown <= 0f || _man.WeaponPoseSuspended;
 
             /// <summary>A blow against what he holds, along <paramref name="direction"/> (world).</summary>
             public void Knock(Vector3 direction, float degrees)
@@ -164,15 +164,19 @@ namespace MedievalCombat.Feedback
                 Vector3 axis = Vector3.Cross(Vector3.up, way);
                 axis = axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right;
                 // This fast it swings out about that far before the spring has it back.
-                _knockSpeed += axis * (degrees * Mathf.Sqrt(CueTuning.JoltSpring) * 1.6f);
+                float most = CueTuning.JoltBroken * Mathf.Sqrt(CueTuning.JoltSpring) * 2.15f;
+                _knockSpeed = Vector3.ClampMagnitude(_knockSpeed + axis * (degrees * Mathf.Sqrt(CueTuning.JoltSpring) * 2.15f), most);
             }
 
             /// <summary>False once nothing of it is to be seen any more.</summary>
-            public bool Tick(float dt, bool shows)
+            public bool Tick(float dt, bool near)
             {
+                // What a bow or a rider's arm does is its own.
+                bool shows = near && !_man.HasBow && _man.Ride == null;
                 _shown = Mathf.MoveTowards(_shown, shows ? 1f : 0f, 3f * dt);
                 bool striking = _man.IsAttacking && _man.CurrentPhase != MeleeCombatant.Phase.Recovery;
-                _free = Mathf.MoveTowards(_free, striking || _man.IsStunned ? 0f : 1f, (striking ? 9f : 4f) * dt);
+                _free = Mathf.MoveTowards(_free, striking ? 0f : 1f, (striking ? 9f : 4f) * dt);
+                _dazed = Mathf.MoveTowards(_dazed, _man.IsStunned ? 1f : 0f, 8f * dt);
                 _blocking = Mathf.MoveTowards(_blocking, _man.IsBlocking ? 1f : 0f, 6f * dt);
 
                 Stamina stamina = _man.Stamina;
@@ -189,7 +193,7 @@ namespace MedievalCombat.Feedback
                 _heave = Mathf.Sin(_breath) * Mathf.Lerp(CueTuning.HeaveCalm, CueTuning.HeaveHard, effort);
 
                 Vector2 lean = Vector2.zero;
-                if (_input != null && !_man.HasBow && _man.Weapon != null && !_man.IsBlocking)
+                if (_input != null && !_man.HasBow && _man.Weapon != null && !_man.IsBlocking && !_man.IsStunned)
                 {
                     bool riposte = _man.CanRiposte;
                     lean = _man.Weapon.AllowsSwings ? _man.SwingFor(_input.PredictedDirection).ToVector() * (riposte ? CueTuning.LeanRiposte : 1f)
@@ -207,36 +211,52 @@ namespace MedievalCombat.Feedback
 
                 if (_body != null)
                 {
-                    float stoop = _man.Ride != null ? 0f : Mathf.Max(tired * CueTuning.StoopTired, hurt * CueTuning.StoopHurt) + _heave * 100f;
+                    float stoop = Mathf.Max(tired * CueTuning.StoopTired, hurt * CueTuning.StoopHurt) + _heave * 100f;
                     _body.Stoop = Mathf.MoveTowards(_body.Stoop, Mathf.Max(0f, stoop) * _shown * _free, 40f * dt);
                 }
 
-                return shows || _shown > 0f;
+                return near || _shown > 0f;
             }
 
             private Pose Weapon(Pose pose)
             {
-                if (LeavesAlone || _shown <= 0f)
+                if (LeavesAlone)
                 {
                     return pose;
                 }
 
+                // The blade's own way: a sword's stands up, a spear's lies along the view.
+                Vector3 blade = pose.rotation * Vector3.forward;
+                float upright = Mathf.Clamp01(Mathf.Abs(blade.y));
+                Vector3 aside = Vector3.Cross(blade, Vector3.right); // about this its point goes to the right
                 float sag = _tired * _free * Mathf.Lerp(1f, CueTuning.SagInBlock, _blocking);
                 float shake = _weak * _free * Mathf.Lerp(1f, CueTuning.ShakeInBlock, _blocking);
-                float lean = _free * (1f - 0.4f * _tired);
-                var turn = new Vector3(
-                    -_lean.y * CueTuning.LeanUpright * lean + CueTuning.SagForward * sag,
-                    0f,
-                    -_lean.x * CueTuning.LeanAside * lean - CueTuning.SagOutward * sag);
+
+                float up = Mathf.Max(0f, _lean.y) * _free, down = Mathf.Max(0f, -_lean.y) * _free;
+                Vector3 turn = aside * (_lean.x * _free * CueTuning.LeanAside);
+                turn.x += Mathf.Min(down * CueTuning.LeanDown, Mathf.Lerp(CueTuning.LeanDownSpear, 90f, upright)) - up * CueTuning.LeanUp;
+                turn.z += up * CueTuning.LeanUpInward * upright; // tipped back it seems to swing right: hold it in
+                // The player's own must still tell the next cut when he is worn out: it sinks more than it tips.
+                turn += _input != null
+                    ? new Vector3(Mathf.Lerp(CueTuning.OwnSagSpear, CueTuning.OwnSag, upright) * sag, 0f, 0f)
+                    : new Vector3(CueTuning.SagForward * sag, 0f, 0f) + aside * (CueTuning.SagOutward * sag);
                 turn += Shaking(0f) * (CueTuning.Shake * shake) + _knock;
-                var shift = new Vector3(_lean.x * CueTuning.LeanHand * lean, _lean.y * CueTuning.LeanHand * lean - CueTuning.SagDown * sag + _heave * _free, 0f);
+
+                var shift = new Vector3(_lean.x * _free * CueTuning.LeanHand, up * CueTuning.LeanLift - down * CueTuning.LeanHand - CueTuning.SagDown * sag + _heave * _free, 0f);
                 shift += Shaking(20f) * (CueTuning.ShakeHand * shake) + Vector3.Cross(_knock, Vector3.up) * CueTuning.JoltHand;
+                if (_input != null)
+                {
+                    // Knocked out to the side it would be out of his sight: he sees his hand sway there.
+                    shift += CueTuning.DazedHand * _dazed;
+                    turn.z += Mathf.Sin(Time.time * CueTuning.DazedSwayRate) * CueTuning.DazedSway * _dazed;
+                }
+
                 return Moved(pose, turn, shift);
             }
 
             private Pose Shield(Pose pose)
             {
-                if (LeavesAlone || _shown <= 0f)
+                if (LeavesAlone)
                 {
                     return pose;
                 }
@@ -244,7 +264,7 @@ namespace MedievalCombat.Feedback
                 // It is what stops a blade, too: it is never carried far from where the guard is.
                 float sag = _tired * _free * Mathf.Lerp(1f, CueTuning.SagInBlock, _blocking);
                 float shake = _weak * _free * Mathf.Lerp(1f, CueTuning.ShakeInBlock, _blocking);
-                Vector3 turn = new Vector3(CueTuning.ShieldSagTips * sag, 0f, 0f) + Shaking(40f) * (CueTuning.Shake * 0.6f * shake) + _knock * 0.5f;
+                Vector3 turn = Shaking(40f) * (CueTuning.Shake * 0.6f * shake) + _knock * 0.5f;
                 Vector3 shift = new Vector3(0f, _heave * _free - CueTuning.ShieldSag * sag, 0f) + Shaking(60f) * (CueTuning.ShakeHand * shake)
                     + Vector3.Cross(_knock, Vector3.up) * (CueTuning.JoltHand * 0.6f);
                 return Moved(pose, turn, shift);
