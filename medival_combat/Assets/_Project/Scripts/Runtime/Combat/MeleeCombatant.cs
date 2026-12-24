@@ -331,6 +331,14 @@ namespace MedievalCombat.Combat
         public ShieldStance ShieldStanceOverride { get; set; }
 
         /// <summary>
+        /// How the weapon, and the shield, is carried between blows: leaning to the next cut, sinking with
+        /// weariness, knocked aside. For where the fighter has it, where it is seen (both view space). A blade
+        /// strikes from where the fighter has it. Null: just there.
+        /// </summary>
+        public Func<Pose, Pose> CarryWeapon { get; set; }
+        public Func<Pose, Pose> CarryShield { get; set; }
+
+        /// <summary>
         /// For a visible body: where it holds the shield so that it stays out of itself as it is posed
         /// this frame, for where the fighter would have it (both view space). What is seen is what
         /// stops a blade. Null: where the fighter has it.
@@ -372,6 +380,8 @@ namespace MedievalCombat.Combat
 
         /// <summary>The weapon model under the rig (null before one is spawned).</summary>
         public GameObject WeaponModel => _model;
+        /// <summary>The shield in his hand; null without one.</summary>
+        public GameObject ShieldModel => _shieldModel;
 
         /// <summary>The wind-up and follow-through angles of the current (or last) swing.</summary>
         public Vector2 SwingAngles => new Vector2(_swingWindup, _swingFollow);
@@ -1267,7 +1277,7 @@ namespace MedievalCombat.Combat
             }
 
             _heldPose = WithBodySwing(Shown(_currentPose));
-            ApplyPose(_heldPose);
+            ApplyPose(CarryWeapon != null ? WithBodySwing(Shown(CarryWeapon(_currentPose))) : _heldPose);
             TickBowModel();
             TickShield(settle);
         }
@@ -1389,8 +1399,9 @@ namespace MedievalCombat.Combat
             if (shieldRig != null && !WeaponPoseSuspended)
             {
                 // Held where the left arm reaches: a body that leans (a kick) takes the shield with it.
-                Pose shown = HoldShield != null ? HoldShield(_shieldPose)
-                    : BodyClearance != null ? BodyClearance.InLeftReach(_shieldPose) : _shieldPose;
+                Pose carried = CarryShield != null ? CarryShield(_shieldPose) : _shieldPose;
+                Pose shown = HoldShield != null ? HoldShield(carried)
+                    : BodyClearance != null ? BodyClearance.InLeftReach(carried) : carried;
                 shieldRig.SetLocalPositionAndRotation(shown.position, shown.rotation);
             }
         }

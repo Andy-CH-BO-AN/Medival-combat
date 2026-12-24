@@ -18,6 +18,9 @@ namespace MedievalCombat.Combat
         public event Action<Health, HitInfo> Died;
         public event Action<Health> Revived;
 
+        /// <summary>Anybody's blow, fall or trampling, once it has taken effect.</summary>
+        public static event Action<Health, HitInfo> AnyDamaged;
+
         private void Awake() => Current = maxHealth;
 
         /// <summary>Another body with more or less in it. He stays as hurt as he was.</summary>
@@ -40,6 +43,7 @@ namespace MedievalCombat.Combat
             HasLastHit = true;
 
             Damaged?.Invoke(this, hit);
+            AnyDamaged?.Invoke(this, hit);
             if (IsDead)
             {
                 Died?.Invoke(this, hit);

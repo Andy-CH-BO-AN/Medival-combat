@@ -14,7 +14,7 @@ namespace MedievalCombat.Feedback
         HitWood,
         /// <summary>A blade striking the straw of a training dummy.</summary>
         HitStraw,
-        /// <summary>Steel on steel: a block, a guard break or two blades clashing.</summary>
+        /// <summary>Steel on steel: a block or two blades clashing.</summary>
         Block,
         /// <summary>A parry: a brighter ring than a block.</summary>
         Parry,
@@ -64,6 +64,14 @@ namespace MedievalCombat.Feedback
         Hiss,
         /// <summary>A mount's body hitting the ground.</summary>
         MountFall,
+        /// <summary>A guard beaten down or run out of strength.</summary>
+        GuardBreak,
+        /// <summary>One heavy breath, out and in again.</summary>
+        Breath,
+        /// <summary>The gong that starts a fight.</summary>
+        Gong,
+        /// <summary>A side's war horn.</summary>
+        Horn,
     }
 
     /// <summary>

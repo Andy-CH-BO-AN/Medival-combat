@@ -4,7 +4,9 @@ using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Mounts;
+using MedievalCombat.UI;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -46,11 +48,13 @@ namespace MedievalCombat.Modes
 
         private Health _opponentHealth;
         private MeleeCombatant _opponentFighter;
+        private MeleeCombatant _playerFighter;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
         private PauseMenu _pauseMenu;
         private float _stateSince;
         private readonly MenuInput _input = new MenuInput();
+        private readonly FightSignals _signals = new FightSignals();
         private MenuList _result;
         private NavGround _ground;
         private GUIStyle _big;
@@ -59,7 +63,7 @@ namespace MedievalCombat.Modes
         public State Current { get; private set; } = State.Countdown;
         public bool PlayerWon { get; private set; }
         public bool ShowingResult => Current == State.Over && Time.time >= _stateSince + resultDelay;
-        public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, _stateSince + countdownSeconds - Time.time) : 0f;
+        public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, countdownSeconds - (Time.time - _stateSince)) : 0f;
         public Health Player => player;
         public DuelistBrain Opponent => opponent;
         /// <summary>What there is to do once it is decided; null before.</summary>
@@ -115,6 +119,7 @@ namespace MedievalCombat.Modes
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             _opponentHealth = opponent.GetComponent<Health>();
             _opponentFighter = opponent.GetComponent<MeleeCombatant>();
+            _playerFighter = player.GetComponent<MeleeCombatant>();
             if (player.TryGetComponent(out PlayerVitals vitals))
             {
                 vitals.AutoRespawn = false;
@@ -275,9 +280,14 @@ namespace MedievalCombat.Modes
 
         private void Update()
         {
+            if (Current == State.Countdown)
+            {
+                _signals.CountDown(CountdownRemaining, (player.transform.position + opponent.transform.position) * 0.5f);
+            }
+
             switch (Current)
             {
-                case State.Countdown when Time.time >= _stateSince + countdownSeconds:
+                case State.Countdown when CountdownRemaining <= 0f:
                     Enter(State.Fighting);
                     break;
                 case State.Over when ShowingResult:
@@ -344,15 +354,19 @@ namespace MedievalCombat.Modes
                 DrawOpponentBar(w);
             }
 
-            if (Current == State.Countdown)
+            bool words = CueSettings.Words;
+            if (Current == State.Countdown && FightSignals.WritesCountdown)
             {
                 int n = Mathf.CeilToInt(CountdownRemaining);
                 _big.normal.textColor = MenuStyle.Gold;
                 GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), n > 0 ? n.ToString() : "", _big);
-                _bar.normal.textColor = Color.white;
-                GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                if (words)
+                {
+                    _bar.normal.textColor = Color.white;
+                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                }
             }
-            else if (Current == State.Fighting && Time.time < _stateSince + 1f)
+            else if (words && Current == State.Fighting && Time.time < _stateSince + 1f)
             {
                 _big.normal.textColor = new Color(1f, 0.85f, 0.4f, 1f - (Time.time - _stateSince));
                 GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), "開打！", _big);
@@ -368,6 +382,16 @@ namespace MedievalCombat.Modes
             if (_opponentHealth == null)
             {
                 return;
+            }
+
+            if (!CueSettings.Words)
+            {
+                if (CueSettings.Style == CueStyle.Signs || IsFoughtFromAfar)
+                {
+                    DrawOpponentSigns(w);
+                }
+
+                return; // otherwise he shows it himself
             }
 
             const float width = 420f;
@@ -393,6 +417,32 @@ namespace MedievalCombat.Modes
             GUI.color = previous;
             _bar.normal.textColor = Color.white;
             GUI.Label(new Rect(back.x, below, width, 22f), mount != null ? "對手和坐騎" : "對手", _bar);
+        }
+
+        /// <summary>With a bow or a mount on either side his wounds are mostly too far off to be seen.</summary>
+        private bool IsFoughtFromAfar =>
+            IsFar(_opponentFighter) || IsFar(_playerFighter);
+
+        private static bool IsFar(MeleeCombatant one) => one != null && (one.HasBow || one.Ride != null);
+
+        /// <summary>How he and his mount are, without words: thin bars, once they are hurt.</summary>
+        private void DrawOpponentSigns(float w)
+        {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
+            if (_opponentHealth.Current < _opponentHealth.Max)
+            {
+                CombatSigns.Thin(new Rect(w * 0.5f - 130f, 24f, 260f, 6f), _opponentHealth.Current / _opponentHealth.Max, CombatSigns.Plain);
+            }
+
+            Mount mount = _opponentFighter != null ? _opponentFighter.Ride : null;
+            if (mount != null && mount.Health.Current < mount.Health.Max)
+            {
+                CombatSigns.Thin(new Rect(w * 0.5f - 80f, 38f, 160f, 4f), mount.Health.Current / mount.Health.Max, CombatSigns.Plain);
+            }
         }
 
         private static string Ground(string scene) => scene switch

@@ -6,6 +6,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -42,6 +43,7 @@ namespace MedievalCombat.Battles
         private readonly List<MeleeCombatant>[] _men = { new List<MeleeCombatant>(), new List<MeleeCombatant>() };
         private readonly int[] _standing = new int[2];
         private readonly MenuInput _input = new MenuInput();
+        private readonly FightSignals _signals = new FightSignals();
         private BattlePlan _plan;
         private Host _host;
         private Fallen _fallen;
@@ -298,6 +300,11 @@ namespace MedievalCombat.Battles
                 Won = _standing[0] > 0;
                 Enter(State.Over);
             }
+            else if (Current == State.Fighting)
+            {
+                bool mine = man.Side == Sides.First;
+                _signals.Standing(mine, Standing(mine), _men[mine ? 0 : 1].Count, Amid(mine));
+            }
         }
 
         private void Count()
@@ -312,6 +319,23 @@ namespace MedievalCombat.Battles
             }
         }
 
+        /// <summary>In the midst of those of a side who still stand.</summary>
+        private Vector3 Amid(bool mine)
+        {
+            Vector3 sum = Vector3.zero;
+            int count = 0;
+            foreach (MeleeCombatant one in Men(mine))
+            {
+                if (one != null && !one.IsDead)
+                {
+                    sum += one.transform.position;
+                    count++;
+                }
+            }
+
+            return count > 0 ? sum / count + Vector3.up * 2f : transform.position;
+        }
+
         private void HoldPlayer(bool held)
         {
             _combatInput.Suppressed = held;
@@ -320,6 +344,15 @@ namespace MedievalCombat.Battles
 
         private void Update()
         {
+            if (Current == State.Countdown)
+            {
+                _signals.CountDown(CountdownRemaining, (Middle(true) + Middle(false)) * 0.5f);
+            }
+            else if (Current == State.Fighting)
+            {
+                _signals.Tick();
+            }
+
             if (Current == State.Countdown && CountdownRemaining <= 0f)
             {
                 Enter(State.Fighting);
