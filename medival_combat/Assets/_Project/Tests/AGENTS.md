@@ -1,0 +1,125 @@
+# 測試規範
+
+新增、修改、刪除或 review 這個資料夾裡的測試前先讀。專案共用規則在 repo 根目錄的 `AGENTS.md`。舊測試有不合的地方，改到那個測試時再順手改，不用一次改完。
+
+目標：測試紅了，代表玩家會遇到的事壞了；全部跑完要快到大家願意每次都跑。
+
+## 1. 先決定要不要寫
+
+- 先找誰負責這個行為（見第 7 節），在那個 suite 裡找有沒有測過，再決定要不要加。
+- 修 bug：加一個修之前會紅、修之後會綠的測試。
+- 新功能：0 到 2 個 case。0 個也可以。超過 2 個時，在 PR 說明每個各自保護什麼。
+- 一條規則只在負責它的 suite 完整測一次。用到它的地方只測「有接上」。
+
+**值得測**：命中、格擋、死亡和復活、控制權有沒有還給玩家、選擇有沒有記住並帶進對戰、AI 會不會卡住、低 fps 時攻擊會不會穿過目標、場景接線有沒有斷。
+
+**不要新增**：
+
+| 種類 | 例子 | 改成 |
+| --- | --- | --- |
+| 抄數值表 | 巨斧的 `cutDamage` 等於某個數字 | 測依賴它的行為：巨斧打中會擊倒 |
+| 畫面和聲音好不好看 | 太陽角度、貼圖、霧、後處理 | 截圖用眼睛看，見 skill `unity-scene-realism` |
+| 同一個流程每個變體各跑一次 | 九種坐騎、每把武器 | 只留會走到不同程式分支的，通常一到兩個 |
+| 別的 suite 已經測過 | 兩個 AI 打完整場，只為了看會不會攻擊 | 釘住 profile，只測一個決定 |
+| 開發工具的細節 | 動畫檢視室裡每個動作的細節 | 只測角色、裝備和動作都能載入、能播放 |
+
+**手和手腕是例外**：握持、手腕這類動作問題用眼睛容易漏，照 skill `fix-hand-animation` 用全部角色檢查。武器只選有代表性的，所有角色並排同時測。玩家的第一人稱手也是，每把武器都要看。
+
+## 2. 用最小的一種
+
+由上往下選，能用上面的就不要用下面的：
+
+1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。
+2. **空地上的一兩個戰士**：`[UnityTest]`，戰士用程式組出來。例：`MeleeDefenseTests`。
+3. **真的 prefab**：要測 AI、骨架、ragdoll 或輸入時才用。例：`DuelistBrainTests`；騎乘用 `MountTestWorld`，它自己會開關 `TestClock`。
+4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。
+
+`[UnityTest]` 只在需要跨幀時用。目前全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
+
+## 3. 時間
+
+- 需要等遊戲時間的 suite，`SetUp` 呼叫 `TestClock.Fast()`，`TearDown` 呼叫 `TestClock.Restore()`。每一幀固定是遊戲裡的 1/60 秒，電腦算多快就跑多快。
+- 測低 fps 用 `TestClock.Fast(15)`，不要用 `Application.targetFrameRate`。
+- 不要為了快去改 `Time.timeScale` 或 `Time.fixedDeltaTime`，那會改變物理和戰鬥結果。
+- 這些照真實時間走，`TestClock` 不會加速：`Time.unscaledTime`、`WaitForSecondsRealtime`、聲音播放。例如 `HitStop`、`CombatAudio`、`PlayerCombatInput` 的輸入緩衝和 `CombatHud`。只等真實時間時用 `WaitForSecondsRealtime`，等到剛好夠就好。如果結果取決於遊戲時間和真實時間誰先到，就不要用 `TestClock.Fast()`：改在 `SetUp` 設 `Application.targetFrameRate = 60`、`TearDown` 還原，並寫一行註解說明。例：`CombatAudioTests`。
+- 等「事情發生」，不要等固定秒數。迴圈一定要有遊戲時間上限，超過就失敗，並說明在等什麼。遊戲暫停時 `Time.time` 不會走，上限改用 `Time.unscaledTime`：
+
+```csharp
+float end = Time.time + 1.5f;
+while (_contacts.Count == 0)
+{
+    Assert.That(Time.time, Is.LessThan(end), "no contact happened");
+    yield return null;
+}
+```
+
+- 要證明「某件事沒有發生」時才等固定秒數，等到剛好夠就好。
+- 新的 case 以 5 遊戲秒內為目標。超過 10 秒，在測試上註解為什麼需要這麼久。
+- 多個角色或坐騎做同一件事時，隔開站好、同時測，不要輪流。訊息要寫出是哪一個失敗。
+
+## 4. 每次結果都一樣
+
+- 測試可以用任何順序跑，也可以單獨跑。
+- `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
+- 隨機要固定：`DuelistBrain.Seed` 給固定值，弓的晃動用 `SwayScale = 0f` 關掉。
+- 用 `transform` 搬動碰撞體後，馬上要打射線的話先呼叫 `Physics.SyncTransforms()`。
+- 時好時壞的測試要找出原因再修。不可以用重跑、`[Ignore]`、`[Retry]` 或放寬門檻蓋過去。（現有的 `Assert.Ignore` 只用在不是 editor、讀不到資產的時候。）
+
+## 5. 斷言
+
+- 測玩家或別的系統看得到的結果，不測內部怎麼做到。只重構、不改行為時，測試不應該變紅。
+- 不要把資料檔裡的數字抄進測試，直接讀它，例如劍擋下劍之後，體力是 `b.Stamina.Max - b.BlockStaminaCost`。也不要把實作的算法重寫一遍當預期值，那樣兩邊會一起錯。
+- 門檻留合理的空間，並寫出它代表什麼。剛好卡在邊緣的門檻，換一台電腦就會紅。
+- 確認事情真的發生過。迴圈可能一次都沒進去、攻擊可能根本沒開始，所以先斷言 `TryStartAttack(...)` 是 `True`。
+- 一個 case 一個行為，名稱寫出情境和結果，例如 `LetGoTooEarly_ShootsNothing_AndTheBowIsReadyAgain`。
+- 新測試不要用反射讀私有成員。
+
+## 6. 刪除和搬移
+
+- 可以列為候選：第 1 節「不要新增」的種類、已經移除的功能、同一個失敗已經有別的測試會抓到。符合種類不代表一定要刪，留下來的可能是刻意留的。
+- 使用者同意才刪。先把候選、理由和風險列給使用者，不要在別的工作裡順手刪。
+- 刪之前讀過接手的那個測試，確認它真的會紅。不要只看名稱。
+- PR 寫出刪掉後哪些錯不會被發現。最近才修好的 bug，它的測試不要為了省時間刪掉，除非使用者決定。
+- 刪完一併清掉沒人用的 helper、欄位、參數和 `using`。
+
+## 7. 誰負責什麼
+
+新增 suite 時補一列。
+
+| 行為 | suite |
+| --- | --- |
+| 揮砍方向、傷害倍率 | `CombatRulesTests` |
+| 命中部位、攻擊階段 | `MeleeAttackTests` |
+| 格擋、招架、拚刀、破防、擊中停頓 | `MeleeDefenseTests` |
+| 盾牌、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
+| 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
+| 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
+| 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
+| 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
+| 玩家移動、輸入、第一人稱身體 | `FirstPersonMotorTests`、`PlayerCombatInputTests`、`FirstPersonBodyTests` |
+| 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
+| 聲音、沙地痕跡 | `CombatAudioTests`、`SandMarksTests` |
+| 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
+| 開場的競技場、第一次的提示、視線選取、清單 | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
+| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`WeatherTests` |
+| 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
+
+## 8. 跑測試和回報
+
+```bash
+M=.ai/skills/fix-hand-animation/scripts/muted_unity.py
+python3 $M test BowTests ShieldTests   # 改到的 suite
+python3 $M test                        # 全部，發 PR 前跑
+```
+
+- 全部跑完會列出最慢的 15 個。新加的 case 如果在裡面，先縮小它。
+- PR 的 Validation 寫通過幾個、總共幾個、花多少秒。沒有在 Unity 跑過就直接寫沒跑過，不可以用型別檢查代替。
+
+## Review 時問
+
+1. 遊戲怎麼壞掉，這個測試才會紅？說不出來就不要加。
+2. 只重構，它會紅嗎？只調平衡，它會紅嗎？會的話就改寫。
+3. 別的 suite 是不是已經會抓到同一個錯？
+4. 能不能用更小的一種？能不能少載入一次場景？
+5. 它在等真實時間嗎？
+6. 中途失敗時，東西都還原了嗎？
