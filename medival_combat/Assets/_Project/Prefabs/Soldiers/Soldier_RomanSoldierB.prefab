@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3542048123284531175}
   - component: {fileID: 6332057528967443495}
+  - component: {fileID: 6192299828666246650}
   m_Layer: 0
   m_Name: Soldier_RomanSoldierB
   m_TagString: Untagged
@@ -53,6 +54,24 @@ MonoBehaviour:
     forearm: 0
     thigh: 0
     shin: 0
+--- !u!114 &6192299828666246650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5413341718392354729}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd21cd26b4e614239b8a77336c1eaba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierStats
+  body:
+    tier: 1
+    health: 100
+    stamina: 100
+    speed: 1
+    strength: 1
 --- !u!1001 &7516338315348904321
 PrefabInstance:
   m_ObjectHideFlags: 0

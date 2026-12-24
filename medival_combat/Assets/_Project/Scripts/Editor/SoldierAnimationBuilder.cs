@@ -118,6 +118,7 @@ namespace MedievalCombat.EditorTools
             AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             controller.AddParameter(SoldierAnimation.MoveX, AnimatorControllerParameterType.Float);
             controller.AddParameter(SoldierAnimation.MoveZ, AnimatorControllerParameterType.Float);
+            controller.AddParameter(new AnimatorControllerParameter { name = SoldierAnimation.Stride, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
             controller.AddParameter(SoldierAnimation.AttackTime, AnimatorControllerParameterType.Float);
             controller.AddParameter(SoldierAnimation.KickTime, AnimatorControllerParameterType.Float);
             controller.AddParameter(SoldierAnimation.Mirror, AnimatorControllerParameterType.Bool);
@@ -147,6 +148,8 @@ namespace MedievalCombat.EditorTools
             tree.AddChild(clip("Walking_Backwards"), new Vector2(0f, -1.6f));
             tree.AddChild(clip("Running_Strafe_Left"), new Vector2(-3.5f, 0f));
             tree.AddChild(clip("Running_Strafe_Right"), new Vector2(3.5f, 0f));
+            move.speedParameterActive = true;
+            move.speedParameter = SoldierAnimation.Stride;
             sm.defaultState = move;
         }
 

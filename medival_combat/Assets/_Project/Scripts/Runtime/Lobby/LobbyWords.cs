@@ -55,7 +55,8 @@ namespace MedievalCombat.Lobby
             Vector2 at = MenuStyle.FromScreen(screen);
             float x = Mathf.Clamp(at.x, 260f, MenuStyle.Width - 260f);
             // Never over the crosshair, which is on the thing.
-            float bottom = Mathf.Clamp(at.y, 170f, MenuStyle.Height * 0.5f - 30f);
+            SoldierCard? card = spot.Card;
+            float bottom = Mathf.Clamp(at.y, card != null ? 170f + SoldierCard.Height : 170f, MenuStyle.Height * 0.5f - 30f);
 
             string keys = null;
             if (spot.MineVerb != null)
@@ -73,6 +74,12 @@ namespace MedievalCombat.Lobby
             {
                 y -= 34f;
                 MenuStyle.Word(new Rect(x - half, y, width, 34f), keys, _small);
+            }
+
+            if (card is { } about)
+            {
+                y -= SoldierCard.Height;
+                about.Draw(new Rect(x - 330f, y, 660f, SoldierCard.Height), _small, 0.9f);
             }
 
             if (!string.IsNullOrEmpty(spot.Trait))

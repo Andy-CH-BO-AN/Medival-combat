@@ -52,6 +52,8 @@ namespace MedievalCombat.Characters
         public float SpeedScale { get; set; } = 1f;
         /// <summary>What the weight he wears leaves of every speed on foot; it does not keep him from sprinting.</summary>
         public float LoadScale { get; set; } = 1f;
+        /// <summary>How fast a runner he is; like the load, it does not keep him from sprinting.</summary>
+        public float BodyScale { get; set; } = 1f;
         /// <summary>Carried by something (a mount): only the view turns, whatever carries it does the moving.</summary>
         public bool IsCarried { get; private set; }
         public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
@@ -166,7 +168,7 @@ namespace MedievalCombat.Characters
             bool movingForward = _moveInput.y > SprintForwardThreshold;
             IsSprinting = _sprintHeld && movingForward && grounded && SpeedScale >= 1f;
 
-            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale;
+            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale * BodyScale;
             if (_moveInput.y < 0f)
             {
                 speed *= Mathf.Lerp(1f, backpedalMultiplier, -_moveInput.y);

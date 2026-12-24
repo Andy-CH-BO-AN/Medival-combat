@@ -21,7 +21,7 @@ namespace MedievalCombat.Combat
             GettingUp,
         }
 
-        [Header("Thresholds (damage after zone and speed)")]
+        [Header("Thresholds (damage after zone, armour and speed, before strength)")]
         [Tooltip("Blows weaker than this only flinch.")]
         [SerializeField, Min(0f)] private float flinchBelow = 20f;
         [Tooltip("Blows at least this strong knock down outright.")]
@@ -151,7 +151,7 @@ namespace MedievalCombat.Combat
             }
 
             bool reeling = Time.time < _staggerUntil + comboGrace;
-            Apply(HitReactionRules.Classify(hit.Damage, false, reeling, flinchBelow, knockdownAt), hit);
+            Apply(HitReactionRules.Classify(hit.Force, false, reeling, flinchBelow, knockdownAt), hit);
         }
 
         private void OnDied(Health health, HitInfo hit)

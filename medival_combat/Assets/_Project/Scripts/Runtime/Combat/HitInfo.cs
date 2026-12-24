@@ -21,9 +21,15 @@ namespace MedievalCombat.Combat
         public readonly bool ShaftHit;
         /// <summary>What it had to go through.</summary>
         public readonly ArmourMaterial Armour;
+        /// <summary>
+        /// The damage without the attacker's strength: how hard it rocks whoever takes it. A strong arm
+        /// hurts more, but does not throw a man down with every blow.
+        /// </summary>
+        public readonly float Force;
 
         public HitInfo(BodyZone zone, float damage, bool lethal, Vector3 point, Vector3 direction, float speed,
-            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing, bool shaftHit = false, ArmourMaterial armour = ArmourMaterial.None)
+            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing, bool shaftHit = false, ArmourMaterial armour = ArmourMaterial.None,
+            float strength = 1f)
         {
             Zone = zone;
             Damage = damage;
@@ -36,6 +42,7 @@ namespace MedievalCombat.Combat
             Kind = kind;
             ShaftHit = shaftHit;
             Armour = armour;
+            Force = damage / strength;
         }
 
         /// <summary>What it struck, for sparks and sounds: metal armour, or whatever the zone itself is.</summary>

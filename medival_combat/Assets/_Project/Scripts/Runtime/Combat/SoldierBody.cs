@@ -397,6 +397,11 @@ namespace MedievalCombat.Combat
             {
                 PutOn(armour.Worn);
             }
+
+            if (Model.TryGetComponent(out SoldierStats stats))
+            {
+                Become(stats.Body);
+            }
         }
 
         /// <summary>The soldier's armour covers the hit zones under it, and weighs on whoever wears it.</summary>
@@ -433,6 +438,30 @@ namespace MedievalCombat.Combat
             if (TryGetComponent(out Stamina stamina))
             {
                 stamina.RegenScale = armour.StaminaRegenScale;
+            }
+        }
+
+        /// <summary>Whoever wears a soldier is as strong as he is.</summary>
+        private void Become(BodyStats body)
+        {
+            if (TryGetComponent(out Health health))
+            {
+                health.SetMax(body.health);
+            }
+
+            if (TryGetComponent(out Stamina stamina))
+            {
+                stamina.SetMax(body.stamina);
+            }
+
+            if (TryGetComponent(out Characters.FirstPersonMotor motor))
+            {
+                motor.BodyScale = body.speed;
+            }
+
+            if (_combatant != null)
+            {
+                _combatant.Strength = body.strength;
             }
         }
 
@@ -514,6 +543,7 @@ namespace MedievalCombat.Combat
             Vector3 v = _mannequin.GaitVelocity;
             _animator.SetFloat(SoldierAnimation.MoveXId, v.x, 0.1f, dt);
             _animator.SetFloat(SoldierAnimation.MoveZId, v.z, 0.1f, dt);
+            _animator.SetFloat(SoldierAnimation.StrideId, SoldierAnimation.StrideFor(v.z), 0.1f, dt);
 
             float upper = 0f, kick = 0f;
             float whole = _combatant != null && !_combatant.IsDead ? _combatant.BodySwingWeight : 0f;

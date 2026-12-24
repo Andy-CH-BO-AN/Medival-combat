@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 564502878305716573}
   - component: {fileID: 8875059377718451333}
+  - component: {fileID: 5663658558385107885}
   m_Layer: 0
   m_Name: Soldier_ByzantineCataphract
   m_TagString: Untagged
@@ -53,6 +54,24 @@ MonoBehaviour:
     forearm: 3
     thigh: 2
     shin: 3
+--- !u!114 &5663658558385107885
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8705122067240429725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd21cd26b4e614239b8a77336c1eaba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierStats
+  body:
+    tier: 3
+    health: 120
+    stamina: 115
+    speed: 1
+    strength: 1.1
 --- !u!1001 &2120818925747620138
 PrefabInstance:
   m_ObjectHideFlags: 0

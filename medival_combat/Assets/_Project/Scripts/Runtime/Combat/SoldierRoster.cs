@@ -26,6 +26,11 @@ namespace MedievalCombat.Combat
             index >= 0 && index < entries.Length && entries[index].prefab != null && entries[index].prefab.TryGetComponent(out SoldierArmour armour)
                 ? armour.Worn
                 : default;
+        /// <summary>How strong this one is; a common soldier for a number that is not in the list.</summary>
+        public BodyStats Stats(int index) =>
+            index >= 0 && index < entries.Length && entries[index].prefab != null && entries[index].prefab.TryGetComponent(out SoldierStats stats)
+                ? stats.Body
+                : BodyStats.Common;
         public GameObject[] Prefabs => Array.ConvertAll(entries, e => e.prefab);
         public void SetEntries(Entry[] list) => entries = list ?? new Entry[0];
 
