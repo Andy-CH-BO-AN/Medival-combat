@@ -135,6 +135,9 @@ namespace MedievalCombat.Combat
 
         private static readonly List<MeleeCombatant> Active = new List<MeleeCombatant>();
 
+        /// <summary>Every fighter that is switched on, the dead too.</summary>
+        public static IReadOnlyList<MeleeCombatant> All => Active;
+
         private readonly Collider[] _overlaps = new Collider[OverlapBufferSize];
         private readonly HashSet<Health> _hitThisSwing = new HashSet<Health>();
         private readonly Dictionary<Health, Candidate> _candidates = new Dictionary<Health, Candidate>();
@@ -231,8 +234,8 @@ namespace MedievalCombat.Combat
         public bool WeaponPoseSuspended { get; set; }
         /// <summary>The hands have let go (death): weapon and shield lie on the ground.</summary>
         public bool HandsOpen { get; set; }
-        /// <summary>Optional target filter: healths matching this predicate are ignored by attacks, shoves and clashes.</summary>
-        public Func<Health, bool> IgnoreTarget { get; set; }
+        /// <summary>Whom he fights for (see <see cref="Sides"/>): his blows pass through his friends.</summary>
+        public int Side { get; set; }
         /// <summary>What he wears, for whoever fights him; his body puts it on him.</summary>
         public ArmourSet Armour { get; set; }
         /// <summary>Times the damage of his blows by hand; his body sets it.</summary>
@@ -1320,7 +1323,7 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner))
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || Sides.AreFriends(this, owner))
                 {
                     continue;
                 }
@@ -1680,7 +1683,7 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < Active.Count; i++)
             {
                 MeleeCombatant other = Active[i];
-                if (other == this || !other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || ShouldIgnore(other._health))))
+                if (other == this || !other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || Sides.AreFriends(this, other._health))))
                 {
                     continue;
                 }
@@ -1746,7 +1749,7 @@ namespace MedievalCombat.Combat
                 {
                     MeleeCombatant bearer = face.Owner;
                     if (bearer != null && bearer != this && bearer._health != null && !_hitThisSwing.Contains(bearer._health)
-                        && !ShouldIgnore(bearer._health) && bearer.ShieldActive)
+                        && !Sides.AreFriends(this, bearer._health) && bearer.ShieldActive)
                     {
                         _shieldContacts[bearer._health] = (bearer, other.ClosestPoint(Vector3.Lerp(baseWorld, tipWorld, 0.5f)));
                     }
@@ -1772,7 +1775,7 @@ namespace MedievalCombat.Combat
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || ShouldIgnore(owner)
+                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || Sides.AreFriends(this, owner)
                     || (CurrentAttack == AttackKind.Lance && IsAimedOver(owner, tipWorld, travelWorld)))
                 {
                     continue;
@@ -1837,8 +1840,6 @@ namespace MedievalCombat.Combat
             return !other.isTrigger && !(other is CharacterController) && other.GetComponentInParent<Health>() == null
                 && !other.TryGetComponent(out Arena.InvisibleWall _);
         }
-
-        private bool ShouldIgnore(Health target) => target != null && IgnoreTarget != null && IgnoreTarget(target);
 
         private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld,
             SurfaceKind surface = SurfaceKind.Metal)
