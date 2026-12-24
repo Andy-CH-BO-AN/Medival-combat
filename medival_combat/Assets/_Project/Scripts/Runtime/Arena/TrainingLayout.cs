@@ -9,8 +9,9 @@ namespace MedievalCombat.Arena
     /// 100 m stays in sight. Trees and bushes are cleared from that lane and from the middle of
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
-    /// The 0 m milestone, shooting rail, target rows and distance posts stand on the points
-    /// below. Later work places the racks, mounts, instructors and lesson boards.
+    /// The 0 m milestone, shooting rail, target rows, distance posts, weapon and shield
+    /// racks, and the paddock of mounts stand on the points below. Later work places the
+    /// instructors and lesson boards.
     /// </summary>
     public static class TrainingLayout
     {
@@ -56,8 +57,18 @@ namespace MedievalCombat.Arena
         public static readonly Vector3 WeaponRacks = new Vector3(-8f, 0f, -2f);
         /// <summary>Shield racks, beside the weapon racks.</summary>
         public static readonly Vector3 ShieldRacks = new Vector3(-8f, 0f, -6f);
-        /// <summary>The near end of the mount stalls, further on −X.</summary>
+        /// <summary>The middle of the mount stalls, further on −X.</summary>
         public static readonly Vector3 MountStalls = new Vector3(-18f, 0f, -4f);
+        /// <summary>How many mounts stand in the paddock.</summary>
+        public const int MountCount = 9;
+        /// <summary>Width of one stall along the paddock rail (m).</summary>
+        public const float StallWidth = 2.05f;
+        /// <summary>How far behind the stall line the back fence stands (m).</summary>
+        public const float PaddockBack = 2.1f;
+        /// <summary>How far in front of the stall line the tying rail stands (m).</summary>
+        public const float PaddockRail = 1.85f;
+        /// <summary>How far past the end stalls the side fences stand (m).</summary>
+        public const float PaddockSide = 1.15f;
         /// <summary>Melee posts and sparring, between the spawn and the duel ring.</summary>
         public static readonly Vector3 Melee = new Vector3(10f, 0f, -6f);
         /// <summary>The rope duel ring, on +X of the milestone.</summary>
@@ -143,6 +154,31 @@ namespace MedievalCombat.Arena
 
         /// <summary>The middle of the riding path beside the shooting lane.</summary>
         public static float HorseLaneCentre => (HorseLaneFrom + HorseLaneTo) * 0.5f;
+
+        /// <summary>The weapon rack, stood on the flattened yard.</summary>
+        public static Vector3 WeaponRackAt => OnGround(WeaponRacks.x, WeaponRacks.z);
+
+        /// <summary>The shield rack, stood on the flattened yard.</summary>
+        public static Vector3 ShieldRackAt => OnGround(ShieldRacks.x, ShieldRacks.z);
+
+        /// <summary>Stall <paramref name="index"/> of <paramref name="count"/>, counted from 0, along the paddock.</summary>
+        public static Vector3 MountStallAt(int index, int count = MountCount)
+        {
+            float z = MountStalls.z + (index - (count - 1) * 0.5f) * StallWidth;
+            return OnGround(MountStalls.x, z);
+        }
+
+        /// <summary>The yaw a paddock mount stands at: nose toward the tying rail, on +X.</summary>
+        public const float MountStallYaw = 90f;
+
+        /// <summary>Faces a rack toward the spawn, so its row runs across the view from there.</summary>
+        public static Quaternion FaceSpawn(Vector3 at)
+        {
+            Vector3 spawn = OnGround(Spawn.x, Spawn.z);
+            Vector3 look = spawn - at;
+            look.y = 0f;
+            return look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look) : Quaternion.identity;
+        }
 
         private static float Disk(float x, float z, float cx, float cz, float radius)
         {
