@@ -154,6 +154,9 @@ namespace MedievalCombat.Tests
             DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
             Assert.That(match, Is.Not.Null);
             var fortress = Object.FindAnyObjectByType<Fortress>();
+            Transform weaponProps = fortress.Generated.Find("WeaponProps");
+            Assert.That(weaponProps, Is.Not.Null, "real weapon and shield models placed in fortress");
+            Assert.That(weaponProps.GetComponentsInChildren<MeshFilter>().Count(mf => mf.sharedMesh != null), Is.GreaterThan(30), "fortress racks, walls, smithy and targets use real weapon models");
             MeleeCombatant[] fighters = Object.FindObjectsByType<MeleeCombatant>().Where(f => !f.transform.IsChildOf(fortress.transform)).ToArray();
             Assert.That(fighters.Length, Is.EqualTo(2));
             foreach (MeleeCombatant fighter in fighters)

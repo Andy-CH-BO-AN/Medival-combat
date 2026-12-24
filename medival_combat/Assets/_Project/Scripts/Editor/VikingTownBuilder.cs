@@ -22,11 +22,14 @@ namespace MedievalCombat.EditorTools
         private const string PrefabsFolder = "Assets/_Project/Prefabs/Villagers";
         private const string Linen = "Assets/_Project/Textures/Colosseum/Linen/T_Linen";
         private const string WeaponsAt = "Assets/_Project/Data/Weapons/";
+        private const string WeaponPrefabsAt = "Assets/_Project/Prefabs/Weapons/";
         private const float SnowTile = 2f;
 
         private static readonly string[] Villagers = { "VillagerMan", "VillagerWoman" };
         private static readonly string[] PlainFolk = { "NordicWarrior" };
         private static readonly string[] Guards = { "VikingSoldierA", "VikingInfantry", "VikingSoldierB" };
+        private static readonly string[] RoundShieldPrefabs = { "SM_DragonShield", "SM_BerserkerShield" };
+        private static readonly string[] SmithyWeaponPrefabs = { "WM_HandAxe", "WM_ArmingSword", "WM_Longsword", "WM_GreatAxe", "WM_Spear" };
 
         /// <summary>Imports the textures and villagers and (re)builds their materials and prefabs.</summary>
         public static void Prepare()
@@ -44,7 +47,9 @@ namespace MedievalCombat.EditorTools
         {
             var town = root.gameObject.AddComponent<VikingTown>();
             town.Configure(Parts(), GroundMaterial(), Layers(), WaterMaterial(), Load<Material>("Assets/_Project/Materials/M_FX_Additive.mat"),
-                Load<Material>("Assets/_Project/Materials/M_FX_Alpha.mat"), ring);
+                Load<Material>("Assets/_Project/Materials/M_FX_Alpha.mat"), ring,
+                RoundShieldPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray(),
+                SmithyWeaponPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray());
             root.gameObject.AddComponent<TownFolk>().Configure(Folk(), Walkers(), SoldierPrefabs(Guards),
                 Load<WeaponDefinition>(WeaponsAt + "W_Fists.asset"), new[]
                 {

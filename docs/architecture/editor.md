@@ -14,7 +14,7 @@
 | Capture Comparison Shots | `ComparisonShots`：五個固定視角 1600×900 PNG，存到 `medival_combat/Screenshots/<日期時間>/`（不進 git）。只在編輯模式。截圖用 SMAA，遊戲是 TAA；不含動態模糊和景深 |
 | Lighting > Bake APV | `ApvBake`，見 [../apv.md](../apv.md) |
 
-其他 builder：`M0ArenaBuilder`、`ColosseumBuilder`、`GrasslandBuilder`、`MedievalTownBuilder`、`VikingTownBuilder`、`FortressBuilder`、`SoldiersBuilder`、`SoldierAnimationBuilder`、`WeaponsBuilder`、`MountsBuilder`、`ImpactEffectsBuilder`、`SoundLibraryBuilder`。城鎮另有 `TownComparisonShots`。
+其他 builder：`M0ArenaBuilder`、`ColosseumBuilder`、`GrasslandBuilder`、`MedievalTownBuilder`、`VikingTownBuilder`、`FortressBuilder`、`SoldiersBuilder`、`SoldierAnimationBuilder`、`WeaponsBuilder`、`MountsBuilder`、`LivestockBuilder`、`ImpactEffectsBuilder`、`SoundLibraryBuilder`。城鎮另有 `TownComparisonShots`。
 
 場景設定寫在 builder 裡，不要只改 Inspector。
 

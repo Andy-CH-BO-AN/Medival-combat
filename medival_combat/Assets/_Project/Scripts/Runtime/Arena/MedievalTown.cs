@@ -26,25 +26,32 @@ namespace MedievalCombat.Arena
         [SerializeField] private GameObject[] villagerPrefabs = Array.Empty<GameObject>();
         [Tooltip("Unarmed weapon definition (W_Fists) equipped on townsfolk for bare-handed retaliation.")]
         [SerializeField] private WeaponDefinition fistsWeapon;
+        [Tooltip("Realistic animated cow prefab (3-LOD) placed in the countryside pastures.")]
+        [SerializeField] private GameObject cowPrefab;
+        [Tooltip("Realistic animated sheep prefab (3-LOD) placed in the pen and pastures.")]
+        [SerializeField] private GameObject sheepPrefab;
 
         private const float WaterwheelSpeedDeg = 14f;
 
         private Transform _waterwheel;
         private ReflectionProbe _riverProbe;
         private readonly List<Transform> _villagers = new List<Transform>();
+        private readonly List<Transform> _livestock = new List<Transform>();
+        private readonly List<(bool cow, Vector3 at, float yaw)> _pastureSpots = new List<(bool, Vector3, float)>();
 
         public Transform Waterwheel => _waterwheel;
         public ReflectionProbe RiverReflectionProbe => _riverProbe;
         public override IReadOnlyList<Light> BrazierLights => Array.Empty<Light>();
         public override bool Sheltered(Vector3 position) => false;
         public IReadOnlyList<Transform> Villagers => _villagers;
+        public IReadOnlyList<Transform> Livestock => _livestock;
         protected override float WalkRadius => L.WorldWalkRadius;
         protected override float TerrainHalfSize => L.TerrainHalfSize;
         protected override float TerrainHeight(float x, float z) => L.TerrainHeight(x, z);
         protected override float RoadGap(float x, float z) => L.RoadGap(x, z);
 
         public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke = null,
-            GameObject[] villagers = null, WeaponDefinition fists = null)
+            GameObject[] villagers = null, WeaponDefinition fists = null, GameObject cow = null, GameObject sheep = null)
         {
             Take(partMaterials, plants, smoke);
             wheatMaterial = plants.Wheat;
@@ -53,6 +60,8 @@ namespace MedievalCombat.Arena
             reedsMaterial = plants.Reeds;
             villagerPrefabs = villagers ?? Array.Empty<GameObject>();
             fistsWeapon = fists;
+            cowPrefab = cow;
+            sheepPrefab = sheep;
             Rebuild();
         }
 
@@ -83,13 +92,19 @@ namespace MedievalCombat.Arena
             limits.CloseTowers();
         }
 
-        protected override void Populate() => BuildVillagers(_detail);
+        protected override void Populate()
+        {
+            BuildVillagers(_detail);
+            BuildLivestock(_detail);
+        }
 
         protected override void Forget()
         {
             _riverProbe = null;
             _waterwheel = null;
             _villagers.Clear();
+            _livestock.Clear();
+            _pastureSpots.Clear();
         }
 
         protected override void BuildReflectionProbes(int arenaLayer)

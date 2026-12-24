@@ -974,6 +974,7 @@ namespace MedievalCombat.EditorTools
             material.EnableKeyword("_METALLICSPECGLOSSMAP");
             material.SetFloat("_Smoothness", 1f); // scales the map's alpha
             material.SetFloat("_Cull", (float)CullMode.Off); // the source material is double-sided
+            material.enableInstancing = true;
             EditorUtility.SetDirty(material);
             return material;
         }

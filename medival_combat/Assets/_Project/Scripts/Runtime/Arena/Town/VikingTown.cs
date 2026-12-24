@@ -56,6 +56,10 @@ namespace MedievalCombat.Arena
         [SerializeField] private Material fireMaterial;
         [Tooltip("Soft particles of the smoke.")]
         [SerializeField] private Material smokeMaterial;
+        [Tooltip("Real Viking round shield prefabs for the hall, gates and longships.")]
+        [SerializeField] private GameObject[] shieldPrefabs = Array.Empty<GameObject>();
+        [Tooltip("Real weapon prefabs for the smithy (hand axe, arming sword, longsword, great axe, spear).")]
+        [SerializeField] private GameObject[] smithyWeapons = Array.Empty<GameObject>();
         [Tooltip("Ropes off the duelling ring in the market square and keeps the fighters in it.")]
         [SerializeField] private bool duelRing;
         [SerializeField] private int seed = 11;
@@ -69,7 +73,10 @@ namespace MedievalCombat.Arena
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private readonly List<Light> _lights = new List<Light>();
         private Transform _generated;
+        private Transform _weaponProps;
         private ReflectionProbe _probe;
+
+        private Transform WeaponProps => _weaponProps != null ? _weaponProps : (_weaponProps = Child("WeaponProps").transform);
         private Terrain _terrain;
         private Random _random;
         private Matrix4x4 _place = Matrix4x4.identity;
@@ -90,7 +97,7 @@ namespace MedievalCombat.Arena
         public int TriangleCount { get; private set; }
 
         public void Configure(PartMaterial[] partMaterials, Material groundMaterial, TerrainLayer[] groundLayers, Material waterMaterial,
-            Material fire, Material smoke, bool ring)
+            Material fire, Material smoke, bool ring, GameObject[] shields = null, GameObject[] weapons = null)
         {
             materials = partMaterials;
             ground = groundMaterial;
@@ -99,6 +106,8 @@ namespace MedievalCombat.Arena
             fireMaterial = fire;
             smokeMaterial = smoke;
             duelRing = ring;
+            shieldPrefabs = shields ?? Array.Empty<GameObject>();
+            smithyWeapons = weapons ?? Array.Empty<GameObject>();
             Rebuild();
         }
 
@@ -311,6 +320,7 @@ namespace MedievalCombat.Arena
             _solid.Clear();
             _probe = null;
             _terrain = null;
+            _weaponProps = null;
             if (_generated == null)
             {
                 _generated = transform.Find(GeneratedName);
