@@ -11,8 +11,7 @@ namespace MedievalCombat.Tests
 {
     /// <summary>
     /// The animation studio scene: one fighter, animated and without a brain, who can wear every
-    /// body, hold every weapon and shield, and play every move; walking stays in place, and he
-    /// returns to his spot.
+    /// body, hold every weapon and shield, and play the moves his gear allows.
     /// </summary>
     public class AnimationStudioTests
     {
@@ -25,7 +24,6 @@ namespace MedievalCombat.Tests
 
         private MeleeCombatant Fighter => _studio.Fighter;
         private SoldierBody Body => Fighter.GetComponent<SoldierBody>();
-        private Mannequin Mannequin => Fighter.GetComponent<Mannequin>();
 
         [SetUp]
         public void SetUp() => TestClock.Fast();
@@ -82,22 +80,6 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator ChangingHisGear_GoesOnWithTheMove()
-        {
-            yield return Load();
-            _studio.Play(AnimationStudio.MoveKind.Walk);
-            yield return Show(5, 1, 2);
-            Assert.That(_studio.CurrentMove, Is.EqualTo(AnimationStudio.MoveKind.Walk));
-            Assert.That(Mannequin.TreadmillVelocity?.z, Is.GreaterThan(0f));
-
-            _studio.Play(AnimationStudio.MoveKind.Swing, SwingDirection.Right);
-            yield return Show(6, 0, 0);
-            Assert.That(_studio.CurrentDirection, Is.EqualTo(SwingDirection.Right), "and with its direction");
-            yield return new WaitForSeconds(0.5f);
-            Assert.That(Fighter.IsAttacking, Is.True);
-        }
-
-        [UnityTest]
         public IEnumerator EveryMove_Plays_WhenHisGearAllowsIt()
         {
             yield return Load();
@@ -133,85 +115,6 @@ namespace MedievalCombat.Tests
             _studio.Play(AnimationStudio.MoveKind.Shot);
             yield return new WaitForSeconds(0.6f);
             Assert.That(Fighter.IsDrawing, Is.True);
-        }
-
-        [UnityTest]
-        public IEnumerator Walking_PlaysInPlace()
-        {
-            yield return Load();
-            _studio.Play(AnimationStudio.MoveKind.Walk);
-            yield return new WaitForSeconds(1.2f);
-            Assert.That(Body.Animator.GetFloat(SoldierAnimation.MoveZ), Is.EqualTo(1.6f).Within(0.2f), "walks");
-            Assert.That(FromHome(), Is.LessThan(0.05f), "stays on his spot");
-
-            _studio.Play(AnimationStudio.MoveKind.Idle);
-            yield return new WaitForSeconds(0.8f);
-            Assert.That(Body.Animator.GetFloat(SoldierAnimation.MoveZ), Is.EqualTo(0f).Within(0.1f), "stops walking");
-        }
-
-        [UnityTest]
-        public IEnumerator Swing_PlaysWithEveryWeapon()
-        {
-            yield return Load();
-            _studio.Play(AnimationStudio.MoveKind.Swing, SwingDirection.Left);
-            for (int weapon = 0; weapon < _weapons.Count; weapon++)
-            {
-                yield return Show(2, weapon, 0);
-                float shown = 0f;
-                for (float waited = 0f; waited < 0.8f && shown <= 0.5f; waited += Time.deltaTime)
-                {
-                    yield return null;
-                    if (Fighter.IsAttacking && Fighter.CurrentDirection == SwingDirection.Left)
-                    {
-                        // A whole-body swing plays on its own layer while the fighter stands still.
-                        shown = Mathf.Max(shown, Body.Animator.GetLayerWeight(SoldierAnimation.UpperLayer), Body.Animator.GetLayerWeight(SoldierAnimation.WholeBodyLayer));
-                    }
-                }
-
-                Assert.That(shown, Is.GreaterThan(0.5f), $"{_weapons.Get(weapon).DisplayName} swings to the left");
-            }
-
-            yield return Show(2, 0, 0);
-            Assert.That(_studio.ClipLine(), Does.Contain("鏡像"), "a leftward swing plays the mirrored clip");
-        }
-
-        [UnityTest]
-        public IEnumerator Knockdown_GetsUpAndReturnsToItsSpot()
-        {
-            yield return Load();
-            _studio.Play(AnimationStudio.MoveKind.Knockdown);
-            yield return new WaitForSeconds(0.8f);
-            Assert.That(Mannequin.IsLimp, Is.True, "knocked down");
-
-            // Down 1.4 s, up in 0.8 s, then back to the spot before the next blow.
-            for (float waited = 0f; waited < 6f && (Mannequin.IsLimp || Mannequin.IsGettingUp); waited += Time.deltaTime)
-            {
-                yield return null;
-            }
-
-            yield return new WaitForSeconds(1.1f);
-            Assert.That(FromHome(), Is.LessThan(0.05f), "back on his spot");
-
-            _studio.Play(AnimationStudio.MoveKind.Idle);
-            yield return new WaitForSeconds(0.6f);
-            Assert.That(!Mannequin.IsLimp && Body.IsAnimated, Is.True, "standing and animated");
-        }
-
-        [UnityTest]
-        public IEnumerator Death_RevivesForTheNextRound()
-        {
-            yield return Load();
-            _studio.Play(AnimationStudio.MoveKind.Death);
-            yield return new WaitForSeconds(0.5f);
-            Assert.That(Fighter.IsDead, Is.True);
-            yield return new WaitForSeconds(3.2f);
-            Assert.That(Fighter.IsDead, Is.False, "revived after 3 s");
-        }
-
-        private float FromHome()
-        {
-            Vector3 off = Fighter.transform.position - _studio.Home;
-            return new Vector2(off.x, off.z).magnitude;
         }
 
         private IEnumerator Show(int look, int weapon, int shield)

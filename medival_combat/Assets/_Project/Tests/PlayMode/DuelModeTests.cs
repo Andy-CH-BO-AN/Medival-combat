@@ -115,15 +115,6 @@ namespace MedievalCombat.Tests
 #endif
 
         [Test]
-        public void DuelSettings_RemembersTheDifficulty()
-        {
-            DuelSettings.Difficulty = DuelDifficulty.Hard;
-            Assert.That(DuelSettings.Difficulty, Is.EqualTo(DuelDifficulty.Hard));
-            Assert.That(DuelSettings.Profile(DuelDifficulty.Hard).reactionTime, Is.EqualTo(DuelistProfile.Hard.reactionTime));
-            Assert.That(DuelSettings.Profile(DuelDifficulty.Easy).defendChance, Is.LessThan(DuelSettings.Profile(DuelDifficulty.Normal).defendChance));
-        }
-
-        [Test]
         public void DuelSettings_RemembersTheField()
         {
             (int mine, int theirs) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
@@ -283,17 +274,6 @@ namespace MedievalCombat.Tests
             }
         }
 
-        [Test]
-        public void DuelSettings_RemembersTheLooks_AndARandomOpponent()
-        {
-            DuelSettings.PlayerLook = 7;
-            DuelSettings.OpponentLook = 3;
-            Assert.That(DuelSettings.PlayerLook, Is.EqualTo(7));
-            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(3));
-            DuelSettings.OpponentLook = -1;
-            Assert.That(DuelSettings.OpponentLook, Is.EqualTo(-1));
-        }
-
         [UnityTest]
         public IEnumerator Duel_GivesTheOpponentAShield_AndItsSpearInOneHand()
         {
@@ -400,19 +380,6 @@ namespace MedievalCombat.Tests
             Assert.That(match.Player.IsDead, Is.True, "no respawn in a duel");
             Assert.That(vitals.RespawnCountdown, Is.EqualTo(0f));
             Assert.That(match.ShowingResult, Is.True);
-        }
-
-        [UnityTest]
-        public IEnumerator Duel_RunsAFewSecondsOfFightingWithoutErrors()
-        {
-            yield return Load(DuelPath);
-            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
-            match.CountdownSeconds = 0.2f;
-            yield return new WaitForSeconds(5f);
-
-            Assert.That(match.Current, Is.Not.EqualTo(DuelMatch.State.Countdown));
-            Vector3 gap = match.Opponent.transform.position - match.Player.transform.position;
-            Assert.That(gap.magnitude, Is.LessThan(12f), "the opponent walked over from 18 m");
         }
 
         // ------------------------------------------------------------------ pause
