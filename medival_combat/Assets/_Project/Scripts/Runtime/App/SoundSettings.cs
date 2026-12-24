@@ -24,6 +24,9 @@ namespace MedievalCombat.App
 
         /// <summary>Before the first scene loads, so a silenced game never makes a sound.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        public static void Apply() => AudioListener.volume = Enabled ? 1f : 0f;
+        public static void Apply() => AudioListener.volume = Enabled && !IsHeadless ? 1f : 0f;
+
+        /// <summary>The built game run without a window, as the build script's smoke check does: nobody is playing.</summary>
+        private static bool IsHeadless => Application.isBatchMode && !Application.isEditor;
     }
 }

@@ -19,6 +19,22 @@ REPO = pathlib.Path(subprocess.check_output(['git', '-C', str(HERE), 'rev-parse'
 PROJECT = REPO / 'medival_combat'
 TESTS = 'Assets/_Project/Tests/PlayMode'
 CAPTURE = f'{TESTS}/ZzCaptureTests.cs'
+# The game sets AudioListener.volume itself as it starts (SoundSettings), over whatever the project says,
+# so a copy is muted where no game code reaches: the editor's own Mute Audio, after the listener. The sound
+# device stays on, because tests count playing voices and read the volume.
+MUTE = 'Assets/ZzMute/Editor/ZzMute.cs'
+MUTE_CODE = '''using UnityEditor;
+
+[InitializeOnLoad]
+internal static class ZzMute
+{
+    static ZzMute()
+    {
+        EditorUtility.audioMasterMute = true;
+        EditorApplication.playModeStateChanged += _ => EditorUtility.audioMasterMute = true;
+    }
+}
+'''
 SPACE = 'MedievalCombat.Tests'
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -41,15 +57,19 @@ def unity():
 
 
 def sync(k):
-    """Brings copy k up to date with the project, then mutes it. The first time it clones Library too (instant on APFS)."""
+    """Brings copy k up to date with the project, then mutes it and gives it preferences of its own. The first time it clones Library too (instant on APFS)."""
     copy = work / f'copy{k}'
     if not (copy / 'Library').is_dir():
         copy.mkdir(exist_ok=True)
         subprocess.run(['cp', '-Rc', str(PROJECT / 'Library'), str(copy / 'Library')], check=True)
-    subprocess.run(['rsync', '-a', '--delete', *(str(PROJECT / d) for d in ('Assets', 'Packages', 'ProjectSettings')), str(copy)], check=True)
-    for name, line, value in (('AudioManager', 'm_Volume', '0'), ('ProjectSettings', 'productName', 'medival_muted')):
+    subprocess.run(['rsync', '-a', '--delete', '--exclude=/Assets/ZzMute*', *(str(PROJECT / d) for d in ('Assets', 'Packages', 'ProjectSettings')), str(copy)], check=True)
+    for name, line, value in (('AudioManager', 'm_Volume', '0'), ('ProjectSettings', 'productName', f'medival_muted{k}')):
         f = copy / f'ProjectSettings/{name}.asset'
         f.write_text(re.sub(rf'(?m)^(\s*){line}: .*$', rf'\g<1>{line}: {value}', f.read_text(), count=1))
+    mute = copy / MUTE
+    if not mute.exists():
+        mute.parent.mkdir(parents=True, exist_ok=True)
+        mute.write_text(MUTE_CODE)
     return copy
 
 
