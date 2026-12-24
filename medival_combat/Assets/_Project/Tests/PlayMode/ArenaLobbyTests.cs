@@ -554,6 +554,12 @@ namespace MedievalCombat.Tests
             Gate("訓練場").UseMine();
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.FieldTraining }));
+
+            DuelSettings.PlayerMount = 1;
+            _went.Clear();
+            Gate("訓練場").UseMine();
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.FieldTraining }), "mounted training still enters the grassland");
         }
 
         [UnityTest]

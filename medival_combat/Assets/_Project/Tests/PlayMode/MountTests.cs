@@ -5,6 +5,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using NUnit.Framework;
@@ -24,12 +25,14 @@ namespace MedievalCombat.Tests
 
         private MountTestWorld _world;
         private (int mine, int theirs, DuelField field) _saved;
+        private int _lessons;
         private string _loaded;
 
         [SetUp]
         public void SetUp()
         {
             _saved = (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field);
+            _lessons = PlayerPrefs.GetInt(TrainingLessons.PrefsKey, 0);
             _world = new MountTestWorld();
         }
 
@@ -37,6 +40,8 @@ namespace MedievalCombat.Tests
         public IEnumerator TearDown()
         {
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
+            PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
+            PlayerPrefs.Save();
             _world.Clear();
             GamePause.Reset();
             if (_loaded != null)
@@ -326,6 +331,46 @@ namespace MedievalCombat.Tests
             Assert.That(match.Player.GetComponent<FirstPersonMotor>().IsCarried, Is.True);
             Assert.That(Vector3.Distance(mine.transform.position, theirs.transform.position), Is.GreaterThan(35f), "room to charge");
             Assert.That(Object.FindObjectsByType<InvisibleWall>().Any(w => w.name == "Ring"), Is.False, "no ropes round them");
+        }
+
+        /// <summary>The grassland training ground the player walks into: the zero stone, the far targets, every mount, the instructors, and a finished lesson that stays finished.</summary>
+        [UnityTest]
+        public IEnumerator TrainingGround_HasTheRangeMountsAndInstructors_AndAFinishedLessonIsRemembered()
+        {
+            DuelSettings.PlayerMount = 0;
+            TrainingLessons.Forget();
+            yield return Load(TrainingPath);
+            yield return null;
+            yield return null;
+
+            Assert.That(Object.FindObjectsByType<LookSpot>().Any(spot => spot.Title == "零尺"), Is.True, "the 0 m stone");
+            Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_10m_")), Is.True, "a 10 m target");
+            Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_100m_")), Is.True, "a 100 m target");
+            Assert.That(Object.FindObjectsByType<TrainingMountHome>().Length, Is.EqualTo(9), "nine paddock mounts");
+
+            TrainingInstructor[] instructors = Object.FindObjectsByType<TrainingInstructor>();
+            Assert.That(instructors.Length, Is.EqualTo(3), "three instructors");
+            foreach (TrainingInstructor instructor in instructors)
+            {
+                Assert.That(instructor.Trait, Does.Contain("菁英").Or.Contain("英雄"), instructor.Title);
+            }
+
+            TrainingLessons lessons = Object.FindAnyObjectByType<TrainingLessons>();
+            Assert.That(lessons, Is.Not.Null);
+            lessons.Begin(0);
+            MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
+            GameObject post = GameObject.Find("MeleePost_1");
+            Assert.That(post, Is.Not.Null);
+            post.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Torso, 999f, true, post.transform.position + Vector3.up,
+                Vector3.forward, 8f, player.gameObject, player.Weapon));
+            yield return null;
+            Assert.That(TrainingLessons.IsDone(0), Is.True, "melee is remembered");
+
+            yield return SceneManager.UnloadSceneAsync(_loaded);
+            _loaded = null;
+            yield return Load(TrainingPath);
+            yield return null;
+            Assert.That(TrainingLessons.IsDone(0), Is.True, "still remembered after coming back");
         }
 
         [UnityTest]
