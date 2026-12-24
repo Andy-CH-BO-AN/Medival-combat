@@ -105,7 +105,7 @@ while (_contacts.Count == 0)
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
 | 開場的競技場、第一次的提示、視線選取、清單 | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
-| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`WeatherTests` |
+| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 
 ## 8. 跑測試和回報

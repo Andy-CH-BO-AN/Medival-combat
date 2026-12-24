@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Draws the snow-laden spruce branch of the Viking town (original art, cut out by alpha).
+"""Draws a spruce branch (original art, cut out by alpha).
 
-  python3 scripts/gen-spruce-branch.py      needs numpy, Pillow and scipy
+  python3 scripts/gen-spruce-branch.py          under snow, for the Viking town
+  python3 scripts/gen-spruce-branch.py --bare   green, for the fortress
+
+Needs numpy, Pillow and scipy.
 """
 import pathlib
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / 'medival_combat/Assets/_Project/Textures/VikingTown/Conifer/T_Conifer_Branch.png'
+BARE = '--bare' in sys.argv
+OUT = pathlib.Path(__file__).resolve().parent.parent / 'medival_combat/Assets/_Project/Textures' / (
+    'MedievalTown/Foliage/T_Town_Spruce.png' if BARE else 'VikingTown/Conifer/T_Conifer_Branch.png')
 W = 1024
 rng = np.random.default_rng(5)
 picture = Image.new('RGBA', (W, W), (0, 0, 0, 0))
@@ -47,9 +53,16 @@ twig(W / 2, W - 6, 0, W * .93, 16, 1)
 pixels = np.asarray(picture).astype(float)
 alpha, colour = pixels[..., 3] / 255, pixels[..., :3]
 
+if BARE:
+    # Fuller, and lighter towards the tips where the needles are young.
+    drawn = nd.distance_transform_edt(alpha <= .5, return_distances=False, return_indices=True)
+    colour = colour[drawn[0], drawn[1]]
+    alpha = np.maximum(alpha, (nd.gaussian_filter(alpha, 3) > .3) * 1.)
+    colour *= (1.45 + .12 * noise(30) + .5 * np.linspace(1, 0, W)[:, None])[..., None]
+
 # Snow lies in clumps where the needles are dense.
 dense, clumps, fine = nd.gaussian_filter(alpha, 14), noise(16), noise(4)
-snow = np.clip((dense - .52 + .13 * clumps + .05 * fine) * 5, 0, 1)
+snow = np.clip((dense - .52 + .13 * clumps + .05 * fine) * 5, 0, 1) * (not BARE)
 shade = np.clip(.80 + .06 * fine + .12 * (nd.gaussian_filter(snow, 3) - nd.shift(nd.gaussian_filter(snow, 8), (6, 0))), .5, 1)[..., None]
 colour = colour * (1 - snow[..., None]) + np.array([226, 233, 242]) * shade * snow[..., None]
 alpha = np.maximum(alpha, (snow > .25) * 1.)

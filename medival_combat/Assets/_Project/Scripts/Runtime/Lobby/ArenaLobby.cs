@@ -168,15 +168,16 @@ namespace MedievalCombat.Lobby
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
             AddTown(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddTown(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
+            AddTown(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress, "堡壘裡");
             AddGate(220f, "會戰", () => "兩隊人馬對打，先挑場地和人數", () => _quick.OpenBattle(), "挑選");
         }
 
         /// <summary>Walk in to look round, or have it out there.</summary>
-        private void AddTown(float degrees, DuelField field, string scene)
+        private void AddTown(float degrees, DuelField field, string scene, string there = "鎮上")
         {
-            // Nobody rides in the towns.
+            // Nobody rides in there.
             Gate gate = AddGate(degrees, DuelSettings.Label(field),
-                () => DuelSettings.AnyMounted ? "鎮上一律步行，有人騎馬就到草地上打" : "自由探索，或在鎮上單挑", () => Visit(scene), "進去逛");
+                () => DuelSettings.AnyMounted ? $"{there}一律步行，有人騎馬就到草地上打" : $"自由探索，或在{there}單挑", () => Visit(scene), "進去逛");
             gate.OrFight(() => DuelSettings.AnyMounted ? "到草地上單挑" : "在那裡單挑", () => Fight(field));
         }
 

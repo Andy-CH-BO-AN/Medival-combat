@@ -31,12 +31,15 @@ namespace MedievalCombat.Battles
 
         public static readonly TroopKind[] Kinds = { TroopKind.Sword, TroopKind.Spear, TroopKind.Bow, TroopKind.Rider };
 
+        /// <summary>The fields to pick from: those of the duel, without the fortress, where no army has a place to draw up yet.</summary>
+        public static readonly DuelField[] Fields = Array.FindAll(DuelSettings.Fields, field => field != DuelField.Fortress);
+
         public static DuelField Field
         {
             get
             {
                 var saved = (DuelField)PlayerPrefs.GetInt(FieldKey, (int)DuelField.Grassland);
-                return Array.IndexOf(DuelSettings.Fields, saved) >= 0 ? saved : DuelField.Grassland;
+                return Array.IndexOf(Fields, saved) >= 0 ? saved : DuelField.Grassland;
             }
             set => Save(FieldKey, (int)value);
         }

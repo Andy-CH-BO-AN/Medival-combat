@@ -392,6 +392,7 @@ namespace MedievalCombat.Modes
             GameScenes.FieldDuel => "草地",
             GameScenes.DuelTown => "城鎮的廣場",
             GameScenes.DuelVikingTown => "城鎮的雪地",
+            GameScenes.DuelFortress => "堡壘的中庭",
             _ => "競技場",
         };
 

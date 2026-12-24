@@ -19,6 +19,8 @@ namespace MedievalCombat.App
         public const string TownExplore = "MedievalTown";
         public const string DuelVikingTown = "Duel_VikingTown";
         public const string ExploreVikingTown = "Explore_VikingTown";
+        public const string DuelFortress = "Duel_Fortress";
+        public const string ExploreFortress = "Explore_Fortress";
 
         public static void Load(string scene)
         {
