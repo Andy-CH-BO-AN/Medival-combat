@@ -36,6 +36,7 @@ namespace MedievalCombat.Tests
         private readonly List<MeleeCombatant> _hitters = new List<MeleeCombatant>();
         private readonly List<string> _hitLog = new List<string>();
         private Mesh _baked;
+        private readonly List<Vector3> _drawn = new List<Vector3>();
 
         [SetUp]
         public void SetUp()
@@ -491,6 +492,7 @@ namespace MedievalCombat.Tests
                 runners.Add(f);
             }
 
+            var bodies = runners.Select(WithoutArms).ToArray();
             float start = Time.time;
             bool lookedDown = false;
             for (int frame = 0; Time.time - start < 1.4f; frame++)
@@ -508,11 +510,12 @@ namespace MedievalCombat.Tests
                     continue;
                 }
 
-                foreach (MeleeCombatant f in runners)
+                for (int i = 0; i < runners.Count; i++)
                 {
-                    float through = BodyThroughShield(f, out string where);
+                    float through = BodyThroughShield(runners[i], bodies[i], out float up);
+                    // A fold of cloth in the board's edge may go unseen; a chest or a thigh in front of it does not.
                     Assert.That(through, Is.LessThan(0.02f),
-                        $"{Soldiers[runners.IndexOf(f)].name} with {f.Shield.name}: {where} is {through * 100f:F0} cm in front of it, {(lookedDown ? "looking down" : "looking ahead")}");
+                        $"{Soldiers[i].name} with {runners[i].Shield.name}: his body {up:F1} m up is {through * 100f:F0} cm in front of it, {(lookedDown ? "looking down" : "looking ahead")}");
                 }
             }
 
@@ -617,33 +620,41 @@ namespace MedievalCombat.Tests
 
         // ------------------------------------------------------------------ setup
 
+        /// <summary>The soldier's skins with their vertices that are not on an arm: the left one holds the shield.</summary>
+        private static (SkinnedMeshRenderer skin, int[] vertices)[] WithoutArms(MeleeCombatant fighter)
+        {
+            Animator animator = fighter.GetComponent<SoldierBody>().Animator;
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), right = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            return animator.GetComponentsInChildren<SkinnedMeshRenderer>().Select(skin =>
+            {
+                bool[] ofAnArm = skin.bones.Select(b => b.IsChildOf(left) || b.IsChildOf(right)).ToArray();
+                BoneWeight[] weights = skin.sharedMesh.boneWeights;
+                return (skin, Enumerable.Range(0, weights.Length).Where(v => !ofAnArm[weights[v].boneIndex0]).ToArray());
+            }).ToArray();
+        }
+
         /// <summary>
         /// How far (m) the soldier's own body, as it is drawn this frame, comes out in front of the shield he
-        /// carries; 0 when all of it is behind. Not the arms: the left one holds it.
+        /// carries; 0 when all of it is behind.
         /// </summary>
-        private float BodyThroughShield(MeleeCombatant fighter, out string where)
+        private float BodyThroughShield(MeleeCombatant fighter, (SkinnedMeshRenderer skin, int[] vertices)[] body, out float up)
         {
             var box = fighter.ShieldRig.GetComponentInChildren<ShieldFace>().GetComponent<BoxCollider>();
-            Animator animator = fighter.GetComponent<SoldierBody>().Animator;
-            Transform leftArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), rightArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             float most = 0f;
-            where = "nothing";
-            foreach (SkinnedMeshRenderer skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
+            up = 0f;
+            foreach ((SkinnedMeshRenderer skin, int[] vertices) in body)
             {
                 skin.BakeMesh(_baked, true);
-                Vector3[] vertices = _baked.vertices;
-                BoneWeight[] weights = skin.sharedMesh.boneWeights;
-                Transform[] bones = skin.bones;
-                bool[] ofAnArm = bones.Select(b => b.IsChildOf(leftArm) || b.IsChildOf(rightArm)).ToArray();
+                _baked.GetVertices(_drawn);
                 Matrix4x4 toFace = box.transform.worldToLocalMatrix * skin.transform.localToWorldMatrix;
-                for (int i = 0; i < vertices.Length; i++)
+                foreach (int v in vertices)
                 {
-                    int bone = weights[i].boneIndex0;
-                    Vector3 p = toFace.MultiplyPoint3x4(vertices[i]) - box.center;
+                    Vector3 p = toFace.MultiplyPoint3x4(_drawn[v]) - box.center;
+                    float through = p.z - box.size.z * 0.5f;
                     // Well inside its outline: round shields have no corners.
-                    if (!ofAnArm[bone] && Mathf.Abs(p.x) < box.size.x * 0.33f && Mathf.Abs(p.y) < box.size.y * 0.33f && p.z - box.size.z * 0.5f > most)
+                    if (through > most && Mathf.Abs(p.x) < box.size.x * 0.33f && Mathf.Abs(p.y) < box.size.y * 0.33f)
                     {
-                        (most, where) = (p.z - box.size.z * 0.5f, bones[bone].name);
+                        (most, up) = (through, box.transform.TransformPoint(p + box.center).y - fighter.transform.position.y);
                     }
                 }
             }
