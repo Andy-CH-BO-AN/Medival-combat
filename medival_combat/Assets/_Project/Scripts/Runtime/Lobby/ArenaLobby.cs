@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -119,7 +120,7 @@ namespace MedievalCombat.Lobby
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Train, Visit);
+            _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
@@ -167,6 +168,7 @@ namespace MedievalCombat.Lobby
             AddTown(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddTown(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
             AddTown(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress, "堡壘裡");
+            AddGate(220f, "會戰", () => "兩隊人馬對打，先挑場地和人數", () => _quick.OpenBattle(), "挑選");
         }
 
         /// <summary>Walk in to look round, or have it out there.</summary>
@@ -593,6 +595,14 @@ namespace MedievalCombat.Lobby
         {
             DuelSettings.Field = field;
             FightAgain();
+        }
+
+        /// <summary>The battle of squads as picked on the quick list.</summary>
+        public void Battle()
+        {
+            BattlePlan plan = BattlePlan.FromSettings(Picks, opponentPrefab);
+            BattleMatch.Prepare(plan);
+            Leave(() => plan.Scene);
         }
 
         public void Train() => Leave(() => DuelSettings.TrainingScene);

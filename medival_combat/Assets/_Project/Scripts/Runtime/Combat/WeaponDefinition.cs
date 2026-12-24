@@ -94,6 +94,10 @@ namespace MedievalCombat.Combat
         [Tooltip("A blow stopped by a shield hooks it aside: the bearer is stunned for hookStun seconds.")]
         [SerializeField] private bool hooksShield;
         [SerializeField, Min(0f)] private float hookStun = 0.7f;
+        [Tooltip("A one-handed weapon cannot hold a block against this weapon's swings: only a timed parry, a two-handed weapon, or a shield stops it; a held block is crushed through for reduced damage.")]
+        [SerializeField] private bool crushesOneHandBlock;
+        [Tooltip("A one-handed weapon cannot hold a block against this weapon's thrusts: only a timed parry, a two-handed weapon, or a shield stops it; a held block is pierced through for reduced damage.")]
+        [SerializeField] private bool piercesOneHandBlock;
 
         [Header("Defending with it")]
         [Tooltip("Multiplies the fighter's parry window while blocking with this weapon (a longsword controls the bind).")]
@@ -139,8 +143,8 @@ namespace MedievalCombat.Combat
         [Tooltip("The bow raised to shoot (view space): the grip, and where its upper limb points.")]
         [SerializeField] private Vector3 aimGripPosition = new Vector3(0.07f, -0.18f, 0.56f);
         [SerializeField] private Vector3 aimBowDirection = new Vector3(0.42f, 0.9f, 0f);
-        [Tooltip("The same for a visible body: the string comes back to the corner of its jaw.")]
-        [SerializeField] private Vector3 bodyAimGripPosition = new Vector3(0.07f, -0.27f, 0.74f);
+        [Tooltip("The same for a visible body: drawn in to each archer's straight bow arm, so the string comes back to the corner of its jaw.")]
+        [SerializeField] private Vector3 bodyAimGripPosition = new Vector3(0.07f, -0.27f, 0.94f);
         [SerializeField] private Vector3 bodyAimBowDirection = new Vector3(0.14f, 1f, 0f);
         [Tooltip("Worn at the right hip with this weapon (optional).")]
         [SerializeField] private GameObject quiverPrefab;
@@ -220,6 +224,8 @@ namespace MedievalCombat.Combat
         public float ShieldStaminaScale => shieldStaminaScale;
         public bool HooksShield => hooksShield;
         public float HookStun => hookStun;
+        public bool CrushesOneHandBlock => crushesOneHandBlock;
+        public bool PiercesOneHandBlock => piercesOneHandBlock;
         public float ParryWindowScale => parryWindowScale;
         public float DefendStaminaScale => defendStaminaScale;
         public bool HeadHitKills => headHitKills;

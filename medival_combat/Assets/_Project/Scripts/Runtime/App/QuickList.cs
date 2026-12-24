@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Modes;
@@ -20,29 +21,37 @@ namespace MedievalCombat.App
         private Picks _picks;
         private Action _fight;
         private Action _train;
+        private Action _goToBattle;
         private Action<string> _visit;
         private MenuList _list;
+        private MenuList _battle;
+        private bool _inBattle;
+        private bool _onlyBattle; // opened at the battle page: back leads out, not to the list
         private MenuList _grid;
         private string _gridName;
-        private Func<int, string> _gridNote;
+        private Func<int, SoldierCard?> _gridCard;
 
         public bool IsOpen { get; private set; }
         /// <summary>The list on show: the rows, or the choices of one of them.</summary>
-        public MenuList List => _grid ?? _list;
+        public MenuList List => _grid ?? (_inBattle ? _battle : _list);
 
         /// <summary>Raised as it opens and shuts.</summary>
         public event Action<bool> Shown;
 
         /// <param name="fight">Starts the duel on the field picked.</param>
+        /// <param name="battle">Starts the battle of squads picked on its own page.</param>
         /// <param name="train">Goes to the training ground.</param>
         /// <param name="visit">Goes to this scene to look round.</param>
-        public void Configure(Picks picks, Action fight, Action train, Action<string> visit)
+        public void Configure(Picks picks, Action fight, Action battle, Action train, Action<string> visit)
         {
             _picks = picks;
             _fight = fight;
+            _goToBattle = battle;
             _train = train;
             _visit = visit;
-            _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)));
+            BuildBattlePage();
+            _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)))
+                .Add(MenuRow.Do("會戰", () => ShowBattle(true)));
             Row("武器", MyWeapon, apart: true);
             Row("盾牌", MyShield);
             Row("坐騎", MyMount);
@@ -60,6 +69,30 @@ namespace MedievalCombat.App
                 .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));
         }
 
+        /// <summary>The battle of squads: you go as you are picked on the first page.</summary>
+        private void BuildBattlePage()
+        {
+            _battle = new MenuList().Add(MenuRow.Do("開打", () => Leave(_goToBattle)));
+            Row(_battle, "場地", BattleField, apart: true);
+            Row(_battle, "天氣", Weather, oneAtATime: true);
+            Row(_battle, "難度", Difficulty);
+            Row(_battle, "每邊人數", BattleSize);
+            _battle.Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
+            foreach (TroopKind kind in BattleSettings.Kinds)
+            {
+                TroopKind of = kind;
+                Row(_battle, BattleSettings.Label(kind), () => Troops(of), apart: kind == TroopKind.Sword);
+            }
+
+            _battle.Add(MenuRow.Do("回上一頁", LeaveBattlePage, apart: true));
+        }
+
+        private void ShowBattle(bool show)
+        {
+            _inBattle = show;
+            List.Select(0);
+        }
+
         /// <summary>Something to choose: how many there are, which one it is, their names, and taking one.</summary>
         private readonly struct Choice
         {
@@ -69,12 +102,12 @@ namespace MedievalCombat.App
             public readonly Action<int> Take;
             /// <summary>Why there is nothing to choose just now, or null.</summary>
             public readonly string Fixed;
-            /// <summary>A few words on each, shown while it is picked out, or null.</summary>
-            public readonly Func<int, string> Note;
+            /// <summary>What there is to know of each, shown while it is picked out, or null.</summary>
+            public readonly Func<int, SoldierCard?> Card;
 
-            public Choice(int count, int now, Func<int, string> name, Action<int> take, string isFixed = null, Func<int, string> note = null)
+            public Choice(int count, int now, Func<int, string> name, Action<int> take, string isFixed = null, Func<int, SoldierCard?> card = null)
             {
-                Note = note;
+                Card = card;
                 Count = count;
                 Now = now;
                 Name = name;
@@ -83,9 +116,12 @@ namespace MedievalCombat.App
             }
         }
 
-        private void Row(string label, Func<Choice> choice, bool apart = false, bool oneAtATime = false)
+        private void Row(string label, Func<Choice> choice, bool apart = false, bool oneAtATime = false) =>
+            Row(_list, label, choice, apart, oneAtATime);
+
+        private void Row(MenuList list, string label, Func<Choice> choice, bool apart = false, bool oneAtATime = false)
         {
-            _list.Add(MenuRow.Choose(label,
+            list.Add(MenuRow.Choose(label,
                 () =>
                 {
                     Choice c = choice();
@@ -111,7 +147,7 @@ namespace MedievalCombat.App
             }
 
             _gridName = label;
-            _gridNote = c.Note;
+            _gridCard = c.Card;
             _grid = new MenuList(3);
             for (int i = 0; i < c.Count; i++)
             {
@@ -144,10 +180,9 @@ namespace MedievalCombat.App
             FighterPick pick = _picks.Mine;
             pick.Look = i;
             _picks.SetMine(pick);
-        }, note: Wears);
+        }, card: Card);
 
-        /// <summary>What protects a soldier.</summary>
-        private string Wears(int look) => look < _picks.Soldiers.Count ? _picks.Soldiers.Armour(look).Describe() : "每場來的人都不一樣";
+        private SoldierCard? Card(int look) => look < _picks.Soldiers.Count ? new SoldierCard(_picks.Soldiers, look) : (SoldierCard?)null;
 
         /// <summary>The last one is a random one.</summary>
         private Choice TheirLook()
@@ -158,7 +193,7 @@ namespace MedievalCombat.App
                 FighterPick pick = _picks.Theirs;
                 pick.Look = i < count ? i : FighterPick.Random;
                 _picks.SetTheirs(pick);
-            }, note: Wears);
+            }, card: Card);
         }
 
         private Choice TheirWeapon()
@@ -212,6 +247,31 @@ namespace MedievalCombat.App
                 i => DuelSettings.Field = all[i], DuelSettings.AnyMounted ? "草地（有人騎馬）" : null);
         }
 
+        private static Choice BattleField()
+        {
+            DuelField[] all = BattleSettings.Fields;
+            return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Field), i => DuelSettings.Label(all[i]), i => BattleSettings.Field = all[i]);
+        }
+
+        private static Choice BattleSize()
+        {
+            int[] all = BattleSettings.Sizes;
+            return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Size), i => $"{all[i]} 人", i => BattleSettings.Size = all[i]);
+        }
+
+        private static Choice Troops(TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(kind),
+            BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i),
+            kind == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0 ? "鎮上不騎馬" : null);
+
+        /// <summary>What is worth knowing before this battle, or nothing.</summary>
+        private static string BattleNote()
+        {
+            string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
+            note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
+            int riders = BattleSettings.MostRiders(BattleSettings.Field);
+            return riders > 0 && riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
+        }
+
         private static Choice Weather()
         {
             WeatherKind[] all = WeatherSettings.All;
@@ -231,7 +291,12 @@ namespace MedievalCombat.App
 
         // ------------------------------------------------------------------ opening and shutting
 
-        public void Open()
+        public void Open() => Open(battle: false);
+
+        /// <summary>Straight to the page of the battle, for the gate that leads there.</summary>
+        public void OpenBattle() => Open(battle: true);
+
+        private void Open(bool battle)
         {
             if (IsOpen || _list == null)
             {
@@ -241,7 +306,9 @@ namespace MedievalCombat.App
             MenuInput.Take();
             _input.Reset();
             _grid = null;
+            _onlyBattle = battle;
             _list.Select(0);
+            ShowBattle(battle);
             IsOpen = true;
             Shown?.Invoke(true);
         }
@@ -265,6 +332,18 @@ namespace MedievalCombat.App
             where();
         }
 
+        private void LeaveBattlePage()
+        {
+            if (_onlyBattle)
+            {
+                Close();
+            }
+            else
+            {
+                ShowBattle(false);
+            }
+        }
+
         private void Update()
         {
             if (!IsOpen || !MenuInput.Free)
@@ -284,6 +363,10 @@ namespace MedievalCombat.App
             else if (_grid != null)
             {
                 _grid = null;
+            }
+            else if (_inBattle)
+            {
+                LeaveBattlePage();
             }
             else
             {
@@ -306,11 +389,20 @@ namespace MedievalCombat.App
                 float top = MenuStyle.Height * 0.3f;
                 MenuStyle.Word(new Rect(Left + 22f, top - 104f, ListWidth, 80f), _gridName, MenuStyle.Name);
                 _grid.Draw(Left, top, GridWidth);
-                if (_gridNote != null && _grid != null) // a click may just have shut it
+                if (_grid != null) // a click may just have shut it
                 {
-                    MenuStyle.Word(new Rect(Left + 22f, top + _grid.Height + 18f, GridWidth, 40f), _gridNote(_grid.Selected), MenuStyle.Row, 0.85f);
+                    _gridCard?.Invoke(_grid.Selected)?.Draw(new Rect(Left + 22f, top + _grid.Height + 24f, 800f, SoldierCard.Height), MenuStyle.Row);
                 }
 
+                return;
+            }
+
+            if (_inBattle)
+            {
+                float y = Mathf.Max(140f, (MenuStyle.Height - _battle.Height) * 0.5f);
+                MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), "會戰", MenuStyle.Name);
+                MenuStyle.Word(new Rect(Left + 22f, y + _battle.Height + 16f, ShadeWidth - Left, 40f), BattleNote(), MenuStyle.Row, MenuStyle.Gold);
+                _battle.Draw(Left, y, ListWidth); // last: a click may turn the page
                 return;
             }
 

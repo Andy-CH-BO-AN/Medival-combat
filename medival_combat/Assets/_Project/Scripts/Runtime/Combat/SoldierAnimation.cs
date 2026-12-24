@@ -16,6 +16,8 @@ namespace MedievalCombat.Combat
     {
         public const string MoveX = "MoveX";
         public const string MoveZ = "MoveZ";
+        /// <summary>How fast the steps are played.</summary>
+        public const string Stride = "Stride";
         public const string AttackTime = "AttackTime";
         public const string KickTime = "KickTime";
         public const string Mirror = "Mirror";
@@ -35,12 +37,19 @@ namespace MedievalCombat.Combat
 
         public static readonly int MoveXId = Animator.StringToHash(MoveX);
         public static readonly int MoveZId = Animator.StringToHash(MoveZ);
+        public static readonly int StrideId = Animator.StringToHash(Stride);
         public static readonly int AttackTimeId = Animator.StringToHash(AttackTime);
         public static readonly int KickTimeId = Animator.StringToHash(KickTime);
         public static readonly int MirrorId = Animator.StringToHash(Mirror);
         public static readonly int EmptyStateId = Animator.StringToHash(EmptyState);
         public static readonly int BlockStateId = Animator.StringToHash(BlockState);
         public static readonly int KickStateId = Animator.StringToHash(KickState);
+
+        /// <summary>How fast the feet of the running clip travel (m/s, measured where they touch the ground).</summary>
+        private const float RunningFeet = 5.05f;
+
+        /// <summary>Whoever runs faster than the clip takes quicker steps, or his feet would slide.</summary>
+        public static float StrideFor(float forwardSpeed) => Mathf.Max(1f, forwardSpeed / RunningFeet);
 
         /// <summary>
         /// One attack clip: the state that plays it and where (normalised) its windup ends and its
@@ -82,7 +91,11 @@ namespace MedievalCombat.Combat
         public static readonly Move Chop2H = new Move("Chop2H", "Melee_2H_Attack_Chop", 1.63f, 0.38f, 0.53f);
         public static readonly Move Slice2H = new Move("Slice2H", "Melee_2H_Attack_Slice", 1.10f, 0.33f, 0.39f);
         public static readonly Move Stab2H = new Move("Stab2H", "Melee_2H_Attack_Stab", 1.60f, 0.21f, 0.27f);
-        public static readonly Move Punch = new Move("Punch", "Melee_Unarmed_Attack_Punch_A", 1.17f, 0.29f, 0.42f);
+        /// <summary>
+        /// The owner's Meshy unarmed punch (from SagaBurst's Punch_Combo_1): left jab natively from
+        /// boxing guard (fast travel 0.233–0.467 s), mirrored for the right punch.
+        /// </summary>
+        public static readonly Move Punch = new Move("Punch", "Melee_Unarmed_Punch", 0.80f, 0.233f, 0.467f);
         public static readonly Move Bash = new Move("Bash", "Melee_Block_Attack", 1.07f, 0.28f, 0.43f);
         public static readonly Move Kick = new Move(KickState, "Melee_Unarmed_Attack_Kick", 0.93f, 0.25f, 0.46f);
 
@@ -162,7 +175,7 @@ namespace MedievalCombat.Combat
         /// Which clip shows an attack. KayKit's slices travel to the character's right, so swings
         /// to the left are mirrored; rising cuts play a falling one backwards.
         /// </summary>
-        public static Pick For(AttackKind kind, SwingDirection direction, WeaponDefinition weapon)
+        public static Pick For(AttackKind kind, SwingDirection direction, WeaponDefinition weapon, bool leftHand = false)
         {
             bool twoHanded = weapon != null && weapon.IsTwoHanded;
             bool bare = weapon != null && weapon.IsBareHanded;
@@ -176,12 +189,12 @@ namespace MedievalCombat.Combat
                     return new Pick(BowDraw);
                 case AttackKind.Thrust:
                 case AttackKind.Lance:
-                    return new Pick(bare ? Punch : twoHanded ? Stab2H : Stab1H);
+                    return bare ? new Pick(Punch, mirrored: !leftHand) : new Pick(twoHanded ? Stab2H : Stab1H);
             }
 
             if (bare)
             {
-                return new Pick(Punch);
+                return new Pick(Punch, mirrored: !leftHand);
             }
 
             if (weapon != null && weapon.SwingsWithWholeBody(direction))

@@ -71,6 +71,7 @@ namespace MedievalCombat.AI
                 _nextLook = Time.time + 0.15f;
                 Vector3 eye = _self.ViewAnchor != null ? _self.ViewAnchor.position : transform.position + Vector3.up * 1.6f;
                 _inSight = !Blocked(eye, now + Vector3.up * aimHeight - eye);
+                _friendInWay = FriendBefore(eye, now - eye);
             }
         }
 
@@ -126,12 +127,13 @@ namespace MedievalCombat.AI
             float distance = Distance;
             if (_self.IsAttacking && _self.CurrentAttack == AttackKind.Kick)
             {
-                _motor.SetMoveInput(Vector2.zero, false);
+                Walk(Vector2.zero, false);
                 return;
             }
 
+            float far = Squad != null ? BattleRange : archerFar;
             float forward = 0f;
-            if (!_inSight || distance > archerFar || (_kickPlanned && distance > _self.ApproximateKickReach - 0.25f))
+            if (!_inSight || distance > far || (_kickPlanned && distance > _self.ApproximateKickReach - 0.25f))
             {
                 forward = 1f;
             }
@@ -147,7 +149,7 @@ namespace MedievalCombat.AI
                 _nextStrafeChange = Time.time + Mathf.Lerp(0.8f, 2.4f, Roll());
             }
 
-            float strafe = _defense == Defense.Dodge ? DodgeSide() : _strafe;
+            float strafe = _defense == Defense.Dodge ? DodgeSide() : _friendInWay ? (_strafe < 0f ? -0.8f : 0.8f) : _strafe;
             Vector3 chest = transform.position + Vector3.up;
             if (forward < 0f && Blocked(chest, -transform.forward * 1.5f, walking: true))
             {
@@ -163,7 +165,7 @@ namespace MedievalCombat.AI
                 _dodge = -_dodge;
             }
 
-            _motor.SetMoveInput(new Vector2(strafe, forward), forward > 0f && distance > archerFar + 4f);
+            Walk(new Vector2(strafe, forward), forward > 0f && distance > far + 4f);
         }
 
         /// <summary>Quick steps from side to side, at a rhythm that is hard to lead.</summary>
@@ -191,7 +193,7 @@ namespace MedievalCombat.AI
 
                 // Aims as long as it means to, but does not wait for someone running at it.
                 bool aimed = _self.HeldAtFullDraw >= _aimFor || (_self.Draw > 0.75f && distance < archerNear * 0.6f);
-                if (aimed && _inSight && OnTarget && _self.ReleaseShot())
+                if (aimed && _inSight && !_friendInWay && OnTarget && _self.ReleaseShot())
                 {
                     ShotsLoosed++;
                     AttacksStarted++;
@@ -229,7 +231,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (distance < tooCloseToShoot || !_inSight || Time.time < _nextAttackAt || !_self.TryStartDraw())
+            if (distance < tooCloseToShoot || !_inSight || _friendInWay || Time.time < _nextAttackAt || !_self.TryStartDraw())
             {
                 return;
             }

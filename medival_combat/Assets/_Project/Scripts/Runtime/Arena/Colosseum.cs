@@ -71,8 +71,8 @@ namespace MedievalCombat.Arena
         [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
         [SerializeField] private bool gatesOpen;
 
-        /// <summary>Where the gate to the fortress stands (degrees): seen from the start past the dummy and clear of the racks.</summary>
-        public const float FortressGate = 222f;
+        /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
+        public const float FortressGate = 318f;
         [SerializeField, Range(0f, 1f)] private float crowdFill = 0.62f;
         [SerializeField] private int crowdSeed = 17;
         [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
@@ -379,9 +379,8 @@ namespace MedievalCombat.Arena
             Sweep(Part.Riser, -0.02f, 0f, -0.02f, 0.35f, Vector2.left);
 
             // Gates at the four compass points, the main one under the main entrance (-Z).
-            // Opened, the arena has one more to either side of the main one, and one between those and
-            // the training ground, for more places to go to.
-            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, FortressGate, 240f, 270f, 300f } : new[] { 0f, 90f, 180f, 270f })
+            // Opened, the arena has more of them on the side of the main one, for more places to go to.
+            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 220f, 240f, 270f, 300f, FortressGate } : new[] { 0f, 90f, 180f, 270f })
             {
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 n = L.Normal(theta), t = L.Tangent(theta);
@@ -700,7 +699,7 @@ namespace MedievalCombat.Arena
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
                 if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
-                    || (gatesOpen && (NearAny(theta, FortressGate, 7f) || NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f))))
+                    || (gatesOpen && (NearAny(theta, 220f, 8f) || NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f) || NearAny(theta, FortressGate, 8f))))
                 {
                     continue;
                 }

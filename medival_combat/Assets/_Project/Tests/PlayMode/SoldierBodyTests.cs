@@ -152,6 +152,67 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>
+        /// Every soldier clenches both bare fists without curling the fingers past the palm or
+        /// poking the thumb out, and tracks alternating left and right punches on the weapon rig.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator EveryLook_ClenchesBothBareFists_AndTracksAlternatingPunches()
+        {
+            var fighters = new MeleeCombatant[Soldiers.Length];
+            for (int look = 0; look < Soldiers.Length; look++)
+            {
+                fighters[look] = Spawn(look, "W_Fists", false);
+            }
+
+            yield return null;
+            yield return null;
+
+            for (int punch = 0; punch < 2; punch++)
+            {
+                foreach (MeleeCombatant f in fighters)
+                {
+                    Assert.That(f.TryStartAttack(SwingDirection.Left), Is.True, $"{f.name}: punch {punch}");
+                }
+
+                float end = Time.time + 2f;
+                while (fighters.Any(f => f.IsAttacking))
+                {
+                    Assert.That(Time.time, Is.LessThan(end), $"punch {punch} never finished");
+                    yield return null;
+                    for (int look = 0; look < fighters.Length; look++)
+                    {
+                        MeleeCombatant f = fighters[look];
+                        if (!f.IsAttacking)
+                        {
+                            continue;
+                        }
+
+                        var body = f.GetComponent<SoldierBody>();
+                        Vector3 activeGrip = f.PunchingLeft ? body.LeftGripPoint : body.RightGripPoint;
+                        Assert.That(Vector3.Distance(activeGrip, f.WeaponRig.position), Is.LessThan(0.03f),
+                            $"{Soldiers[look].name} punch {punch} (left={f.PunchingLeft}): punching fist tracks weapon rig");
+
+                        // Neither hand's distal fingers curl back out past the back of the hand.
+                        foreach (bool right in new[] { true, false })
+                        {
+                            Transform hand = body.Bone(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                            Transform idx = body.Bone(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
+                            Transform mid = body.Bone(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
+                            Transform lit = body.Bone(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
+                            Transform tip = body.Bone(right ? HumanBodyBones.RightMiddleDistal : HumanBodyBones.LeftMiddleDistal);
+                            Vector3 fDir = (mid.position - hand.position).normalized;
+                            Vector3 across = lit.position - idx.position;
+                            Vector3 palm = (right ? Vector3.Cross(across, fDir) : Vector3.Cross(fDir, across)).normalized;
+                            float backOut = Vector3.Dot(tip.position - mid.position, -palm);
+                            Assert.That(backOut, Is.LessThan(0.015f),
+                                $"{Soldiers[look].name} {(right ? "R" : "L")}: distal finger folded out through back of hand");
+                        }
+                    }
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator GreatAxe_BothHandsOnTheShaft_AndShieldInTheLeftHand()
         {
@@ -261,8 +322,8 @@ namespace MedievalCombat.Tests
                 // Ground under where they stand, for a body to fall onto.
                 _floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 _floor.name = "Floor";
-                _floor.transform.position = new Vector3(-35f, -0.5f, 40f);
-                _floor.transform.localScale = new Vector3(30f, 1f, 20f);
+                _floor.transform.position = new Vector3(-16f, -0.5f, 40f);
+                _floor.transform.localScale = new Vector3(70f, 1f, 20f);
             }
 
             // Made where it stands: a character controller does not follow its transform being moved.

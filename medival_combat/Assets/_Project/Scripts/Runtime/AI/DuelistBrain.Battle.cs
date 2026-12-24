@@ -1,0 +1,423 @@
+using System.Collections.Generic;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using UnityEngine;
+
+namespace MedievalCombat.AI
+{
+    /// <summary>
+    /// The duelist among many. With a <see cref="Squad"/> he looks for an enemy near him rather than being
+    /// given one; with none about he keeps his place in the ranks. No more than a few go at the same man:
+    /// the others stand off until there is room. He finds his way round walls, and keeps clear of his
+    /// friends. Against the man he has picked he fights as in a duel.
+    /// </summary>
+    public sealed partial class DuelistBrain
+    {
+        private const int MostBesiegers = 3;
+        /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
+        private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
+        /// <summary>How near his friends may come to him before he makes room (m).</summary>
+        private const float ElbowRoom = 1.1f;
+        /// <summary>An archer in a battle walks closer than this (m).</summary>
+        private const float BattleRange = 32f;
+        /// <summary>A rider stays with the one he picked this long, unless he has ridden past him (s).</summary>
+        private const float RiderKeeps = 8f;
+
+        private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
+
+        private readonly List<Vector3> _way = new List<Vector3>();
+        private Vector3 _wayGoal;
+        private bool _askedTheWay;
+        private bool _straight = true;
+        private float _nextStraight;
+        private float _nextSearch;
+        private float _pickedAt;
+        private bool _claims;
+        private bool _waits;            // enough others are at him
+        private bool _behindSomething;  // the one he picked cannot be walked to straight
+        private bool _friendInWay;
+        private Vector3 _strayedFrom;
+        private float _strayedAt;
+        private float _queuedAt;
+        private float _sidestepUntil;
+        private float _sidestep = 1f;
+        private float _sinceThought;
+        private float _thoughtFor;      // the time between his last thought and this one
+        private bool _fighting;
+
+        /// <summary>Those he goes with; null: he fights only whom he is given.</summary>
+        public Squad Squad { get; private set; }
+        public Host Host { get; set; }
+        /// <summary>He makes up his mind this often (s); 0: every frame. His eyes follow the enemy all the while.</summary>
+        public float ThinkEvery { get; set; }
+        internal MeleeCombatant Self => _self;
+        /// <summary>How far he was from his place in the ranks when he last looked (m).</summary>
+        internal float Astray { get; private set; }
+
+        internal void Join(Squad squad)
+        {
+            Squad = squad;
+            Engage(null);
+            _nextSearch = Time.time + Roll() * 0.5f; // not all in the same frame
+        }
+
+        private void Engage(MeleeCombatant enemy, bool waits = false)
+        {
+            if (enemy == opponent && waits == _waits)
+            {
+                return;
+            }
+
+            if (_claims)
+            {
+                Crowd.Besiege(opponent, -1);
+            }
+
+            if (enemy != opponent)
+            {
+                _defense = Defense.Undecided;
+                _opponentWasWinding = false;
+                _opponentKnown = false;
+                _goesForLegs = _kickPlanned = _bashPlanned = _kickDecided = _bashDecided = false;
+                _lastBlockedDirection = null;
+                _lastBlockedThrust = false;
+                _pickedAt = Time.time;
+                _way.Clear();
+            }
+
+            opponent = enemy;
+            _waits = waits;
+            _claims = enemy != null && !waits && _self.Ride == null && !_self.HasBow;
+            if (_claims)
+            {
+                Crowd.Besiege(enemy, 1);
+            }
+        }
+
+        /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
+        private bool FindsAFight(float dt)
+        {
+            if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
+            {
+                _nextSearch = Time.time + Mathf.Lerp(0.35f, 0.6f, Roll());
+                Search();
+            }
+
+            if (opponent == null)
+            {
+                Vector3 place = Squad.PlaceOf(this);
+                Astray = Flat(place - transform.position).magnitude;
+                GoTo(place, Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
+                return false;
+            }
+
+            if (_behindSomething && Distance > 2f)
+            {
+                GoTo(opponent.transform.position, transform.forward, dt, hurry: true);
+                return false;
+            }
+
+            return true;
+        }
+
+        private void Search()
+        {
+            bool alive = opponent != null && !opponent.IsDead;
+            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight)
+            {
+                return;
+            }
+
+            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : FootSight;
+            if (Squad.Engaged && Mine == null)
+            {
+                sight *= 2f;
+            }
+
+            Vector3 at = transform.position;
+            Crowd.Near(at, sight, Around);
+            MeleeCombatant best = null, hidden = null;
+            bool bestWaits = false, hiddenWaits = false;
+            float least = float.PositiveInfinity;
+            // The nearest few are looked at closely: is there a wall between them and him?
+            for (int look = 0; look < 3 && best == null; look++)
+            {
+                MeleeCombatant pick = null;
+                bool pickWaits = false;
+                least = float.PositiveInfinity;
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one))
+                    {
+                        continue;
+                    }
+
+                    float cost = Cost(one, at, out bool waits);
+                    if (cost < least)
+                    {
+                        least = cost;
+                        pick = one;
+                        pickWaits = waits;
+                    }
+                }
+
+                if (pick == null)
+                {
+                    break;
+                }
+
+                if (NavGround.Current == null || NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _))
+                {
+                    best = pick;
+                    bestWaits = pickWaits;
+                }
+                else if (hidden == null)
+                {
+                    hidden = pick;
+                    hiddenWaits = pickWaits;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            _behindSomething = best == null && hidden != null;
+            if (_behindSomething && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
+            {
+                _behindSomething = false;
+                hidden = null; // on the other side of a house: the squad will come to him
+            }
+
+            Engage(best != null ? best : hidden, best != null ? bestWaits : hiddenWaits);
+        }
+
+        /// <summary>How little he wants to go for this one: mostly how far he is, and how many are at him already.</summary>
+        private float Cost(MeleeCombatant one, Vector3 at, out bool waits)
+        {
+            Vector3 to = one.transform.position - at;
+            to.y = 0f;
+            float distance = to.magnitude;
+            float cost = distance;
+            waits = false;
+            if (one == opponent)
+            {
+                cost -= 1.5f;
+            }
+
+            if (Mine != null)
+            {
+                // Ahead of him rather than behind: a mount turns in a wide circle.
+                return cost + Vector3.Angle(Mine.transform.forward, to) * 0.1f;
+            }
+
+            if (one.CurrentPhase is MeleeCombatant.Phase.Windup or MeleeCombatant.Phase.Release && distance < 3.5f
+                && Vector3.Dot(one.transform.forward, -to) > distance * 0.7f)
+            {
+                cost -= 3f; // he is striking at him this moment
+            }
+
+            if (!_self.HasBow)
+            {
+                int others = Crowd.BesiegersOf(one) - (_claims && one == opponent ? 1 : 0);
+                waits = others >= MostBesiegers;
+                cost += others * 1.5f + (waits ? 5f : 0f);
+            }
+
+            return cost;
+        }
+
+        // ------------------------------------------------------------------ on the way
+
+        /// <summary>Goes there, round what stands in between; once there he turns the way the others face.</summary>
+        private void GoTo(Vector3 goal, Vector3 facing, float dt, bool hurry)
+        {
+            Vector3 at = transform.position;
+            bool riding = Mine != null;
+            if (Time.time >= _nextStraight)
+            {
+                _nextStraight = Time.time + 0.3f;
+                _straight = NavGround.Current == null || NavGround.Current.IsStraight(at, goal, riding, out _);
+            }
+
+            Vector3 next = goal;
+            if (_straight)
+            {
+                _way.Clear();
+            }
+            else
+            {
+                if (!_askedTheWay && Host != null && (_way.Count == 0 || (goal - _wayGoal).sqrMagnitude > 9f))
+                {
+                    _askedTheWay = true;
+                    _wayGoal = goal;
+                    Host.AskTheWay(this);
+                }
+
+                float near = riding ? 2.5f : 0.6f;
+                while (_way.Count > 0 && Flat(_way[0] - at).sqrMagnitude < near * near)
+                {
+                    _way.RemoveAt(0);
+                }
+
+                next = _way.Count > 0 ? _way[0] : at;
+            }
+
+            Vector3 to = Flat(next - at);
+            float left = to.magnitude;
+            if (riding)
+            {
+                if ((left < 3f && _straight) || left < 0.1f || BehindAFriend(to / left))
+                {
+                    StopRiding();
+                }
+                else
+                {
+                    Head(to, hurry ? 0.9f : 0.6f, false, left + 1f);
+                }
+
+                return;
+            }
+
+            bool there = left < 0.5f;
+            Vector3 look = there ? facing : to;
+            float yaw = Vector3.SignedAngle(transform.forward, look, Vector3.up);
+            _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -turnSpeed * dt, turnSpeed * dt), Mathf.Clamp(_motor.Pitch, -90f * dt, 90f * dt)));
+            _motor.SpeedScale = _self.MoveScale;
+            if (there)
+            {
+                Walk(Vector2.zero, false);
+                return;
+            }
+
+            Vector3 step = transform.InverseTransformDirection(to / left);
+            Walk(new Vector2(step.x, step.z) * Mathf.Clamp(left, 0.35f, 1f), hurry && Mathf.Abs(yaw) < 30f);
+        }
+
+        /// <summary>The way he asked for, when it is his turn.</summary>
+        internal void FindWay()
+        {
+            _askedTheWay = false;
+            if (!_self.IsDead)
+            {
+                NavGround.Current?.TryFindWay(transform.position, _wayGoal, Mine != null, _way);
+            }
+        }
+
+        /// <summary>Every step he takes goes through here: among friends he keeps a little room.</summary>
+        private void Walk(Vector2 input, bool sprint)
+        {
+            if (Squad != null)
+            {
+                Vector3 push = Vector3.zero;
+                Vector3 at = transform.position;
+                input = RoundWhatHoldsHim(input, at);
+                Crowd.Near(at, ElbowRoom, Around);
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one == _self || !Sides.AreFriends(_self, one))
+                    {
+                        continue;
+                    }
+
+                    Vector3 away = Flat(at - one.transform.position);
+                    float distance = away.magnitude;
+                    away = distance > 0.01f ? away / distance : transform.right * _sidestep;
+                    push += away * (1f - distance / ElbowRoom);
+                }
+
+                if (push.sqrMagnitude > 0.01f)
+                {
+                    Vector3 local = transform.InverseTransformDirection(push);
+                    input = Vector2.ClampMagnitude(input + new Vector2(local.x, local.z) * 1.5f, 1f);
+                }
+            }
+
+            _motor.SetMoveInput(input, sprint);
+        }
+
+        /// <summary>Held up by something he does not see (a friend, a cart): a few steps to the side.</summary>
+        private Vector2 RoundWhatHoldsHim(Vector2 input, Vector3 at)
+        {
+            if (input.sqrMagnitude < 0.1f || (opponent != null && Distance < 4f))
+            {
+                _strayedFrom = at;
+                _strayedAt = Time.time;
+                return input;
+            }
+
+            if (Time.time >= _strayedAt + 1.2f)
+            {
+                if (Flat(at - _strayedFrom).sqrMagnitude < 0.16f)
+                {
+                    _sidestepUntil = Time.time + 0.6f;
+                    _sidestep = Roll() < 0.5f ? -1f : 1f;
+                    _way.Clear();
+                }
+
+                _strayedFrom = at;
+                _strayedAt = Time.time;
+            }
+
+            return Time.time < _sidestepUntil ? new Vector2(input.x + _sidestep, input.y * 0.3f) : input;
+        }
+
+        /// <summary>The mount of one of his own is close in front, going the same way: he waits his turn (at a gate).</summary>
+        private bool BehindAFriend(Vector3 way)
+        {
+            Vector3 at = Mine.transform.position;
+            float near = Mine.Definition.Length + 0.8f;
+            Crowd.Near(at, near, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one == _self || one.Ride == null || !Sides.AreFriends(_self, one))
+                {
+                    continue;
+                }
+
+                Vector3 to = Flat(one.Ride.transform.position - at);
+                if (Vector3.Angle(way, to) < 40f && Vector3.Angle(one.Ride.transform.forward, way) < 90f)
+                {
+                    // Not for ever: the other may have got where he wants to be.
+                    return Time.time < _queuedAt + 2f;
+                }
+            }
+
+            _queuedAt = Time.time;
+            return false;
+        }
+
+        /// <summary>One of his own stands close before his bow.</summary>
+        private bool FriendBefore(Vector3 eye, Vector3 way)
+        {
+            if (Squad == null)
+            {
+                return false;
+            }
+
+            const float far = 8f, beside = 0.45f;
+            way = Flat(way);
+            float distance = Mathf.Min(way.magnitude, far);
+            way.Normalize();
+            Crowd.Near(eye, far, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one == _self || !Sides.AreFriends(_self, one))
+                {
+                    continue;
+                }
+
+                Vector3 to = Flat(one.transform.position - eye);
+                float along = Vector3.Dot(to, way);
+                if (along > 0.3f && along < distance && (to - way * along).sqrMagnitude < beside * beside)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+    }
+}

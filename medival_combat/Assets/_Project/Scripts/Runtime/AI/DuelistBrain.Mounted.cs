@@ -143,7 +143,7 @@ namespace MedievalCombat.AI
             // makes room, so that they can come at each other again.
             bool tailing = _pass == Pass.Charge && Theirs != null && distance < 14f && Mathf.Abs(Closing) < 2.5f
                 && Mine.Motor.Speed > ChargeSpeed && Vector3.Angle(mount.forward, Theirs.transform.forward) < 60f && Mathf.Abs(bearing) < 60f;
-            _tailing = tailing ? _tailing + Time.deltaTime : 0f;
+            _tailing = tailing ? _tailing + _thoughtFor : 0f;
             if (_tailing > (opponent.HasBow ? TailSeconds * 2f : TailSeconds))
             {
                 _tailing = 0f;
@@ -209,9 +209,9 @@ namespace MedievalCombat.AI
 
         /// <summary>
         /// Rides this way, or as near to it as is clear: a wall or tree on the way is seen from as
-        /// far off as he needs to turn away from it.
+        /// far off as he needs to turn away from it. What is beyond <paramref name="noFurther"/> is not in his way.
         /// </summary>
-        private void Head(Vector3 way, float drive, bool full)
+        private void Head(Vector3 way, float drive, bool full, float noFurther = float.PositiveInfinity)
         {
             MountMotor motor = Mine.Motor;
             Transform mount = Mine.transform;
@@ -223,7 +223,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float look = 5f + Mathf.Abs(motor.Speed) * 1.7f;
+            float look = Mathf.Min(noFurther, 5f + Mathf.Abs(motor.Speed) * 1.7f);
             Vector3 from = mount.position + Vector3.up * (Mine.Definition.Height * 0.6f);
             float best = 0f, longest = -1f;
             foreach (float turn in Ways)
@@ -258,7 +258,7 @@ namespace MedievalCombat.AI
             motor.Steer(drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full);
 
             // Held up against something: back off and try the other side.
-            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + Time.deltaTime : 0f;
+            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + _thoughtFor : 0f;
             if (_stuckFor > 1.2f)
             {
                 _stuckFor = 0f;
@@ -425,7 +425,7 @@ namespace MedievalCombat.AI
             if (!charged)
             {
                 // No use in running after a mount: he turns with it and lets it come.
-                _motor.SetMoveInput(new Vector2(0f, distance > 30f ? 0.5f : 0f), false);
+                Walk(new Vector2(0f, distance > 30f ? 0.5f : 0f), false);
                 return true;
             }
 
@@ -438,7 +438,7 @@ namespace MedievalCombat.AI
             float room = braced ? 1f : 1.7f;
             Vector3 step = Mathf.Abs(beside) < room && distance / speed < (braced ? 0.8f : 1.1f) ? across * side : Vector3.zero;
             Vector3 local = transform.InverseTransformDirection(step);
-            _motor.SetMoveInput(new Vector2(local.x, local.z), !_self.IsBlocking);
+            Walk(new Vector2(local.x, local.z), !_self.IsBlocking);
             return true;
         }
     }

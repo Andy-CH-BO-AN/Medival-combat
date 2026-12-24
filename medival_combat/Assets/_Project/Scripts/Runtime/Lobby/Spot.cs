@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Lobby
@@ -27,6 +28,8 @@ namespace MedievalCombat.Lobby
         public abstract string Title { get; }
         /// <summary>A few words more, or null.</summary>
         public virtual string Trait => null;
+        /// <summary>For a soldier: how strong he is and what he wears.</summary>
+        public virtual SoldierCard? Card => null;
         /// <summary>What E does, or null when it does nothing.</summary>
         public virtual string MineVerb => null;
         /// <summary>What F does, or null.</summary>

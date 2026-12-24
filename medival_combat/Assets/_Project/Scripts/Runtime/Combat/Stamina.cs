@@ -20,6 +20,14 @@ namespace MedievalCombat.Combat
 
         private void Awake() => Current = maxStamina;
 
+        /// <summary>Another body with more or less breath. The share that is left stays.</summary>
+        public void SetMax(float max)
+        {
+            float share = maxStamina > 0f ? Current / maxStamina : 1f;
+            maxStamina = Mathf.Max(1f, max);
+            Current = maxStamina * share;
+        }
+
         private void Update()
         {
             if (Time.time - _lastSpendTime >= regenDelay)

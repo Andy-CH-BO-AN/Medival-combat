@@ -1,0 +1,199 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Combat;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>Fighters with a side: who can be hurt by whom, and squads that find their way to the enemy.</summary>
+    public class SquadTests
+    {
+        private MountTestWorld _world;
+        private GameObject _host;
+        private readonly List<GameObject> _made = new List<GameObject>();
+
+        [SetUp]
+        public void SetUp() => _world = new MountTestWorld();
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_host != null)
+            {
+                Object.Destroy(_host);
+            }
+
+            foreach (GameObject arrow in _made.Where(o => o != null))
+            {
+                Object.Destroy(arrow);
+            }
+
+            _made.Clear();
+            NavGround.Clear();
+            _world.Clear();
+        }
+
+        private MeleeCombatant Fighter(int side, Vector3 at, float yaw, string weapon = "W_ArmingSword", int mount = 0)
+        {
+            MeleeCombatant one = _world.Fighter(at, yaw, weapon, mount);
+            one.Side = side;
+            return one;
+        }
+
+        private static bool Hurt(MeleeCombatant one) => one.Health.Current < one.Health.Max;
+
+        /// <summary>The same blow, arrow and horse for a friend and for an enemy, each in a lane of his own.</summary>
+        [UnityTest]
+        public IEnumerator BladeArrowAndHorse_HurtAnEnemy_AndNotAFriend()
+        {
+            MeleeCombatant[] Pair(float x, float z) => new[]
+            {
+                Fighter(Sides.First, new Vector3(x, 0f, z), 180f), Fighter(Sides.Second, new Vector3(x + 5f, 0f, z), 180f),
+            };
+            MeleeCombatant[] cut = Pair(-20f, 1.2f), shot = Pair(0f, 0f), ridden = Pair(20f, 0f);
+            var swords = new List<MeleeCombatant>();
+            var riders = new List<MeleeCombatant>();
+            for (int i = 0; i < 2; i++)
+            {
+                swords.Add(Fighter(Sides.First, new Vector3(-20f + i * 5f, 0f, 0f), 0f));
+                riders.Add(Fighter(Sides.First, new Vector3(20f + i * 5f, 0f, -12f), 0f, mount: 1));
+            }
+
+            MeleeCombatant archer = Fighter(Sides.First, new Vector3(0f, 0f, -20f), 0f, "W_Bow");
+            yield return null;
+            yield return null;
+
+            // Straight from in front of the chest: no bow and no aim in it.
+            var arrows = new List<Arrow>();
+            foreach (MeleeCombatant target in shot)
+            {
+                Arrow arrow = Object.Instantiate(archer.Weapon.ArrowPrefab);
+                _made.Add(arrow.gameObject);
+                arrow.Launch(archer, archer.Weapon, target.transform.position + new Vector3(0f, 1.25f, -1f), Vector3.forward * 50f);
+                arrows.Add(arrow);
+            }
+
+            foreach (MeleeCombatant sword in swords)
+            {
+                Assert.That(sword.TryStartThrust(), Is.True, "the thrust did not start");
+            }
+
+            float end = Time.time + 4f;
+            while (swords.Any(m => m.IsAttacking) || riders.Any(m => m.Ride.transform.position.z < 3f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the thrusts are not over, or the horses have not gone by");
+                foreach (MeleeCombatant rider in riders)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, true);
+                }
+
+                yield return null;
+            }
+
+            Assert.That(new[] { Hurt(cut[0]), Hurt(shot[0]), Hurt(ridden[0]) }, Is.All.False, "a friend was hurt (blade, arrow, horse)");
+            Assert.That(new[] { Hurt(cut[1]), Hurt(shot[1]), Hurt(ridden[1]) }, Is.All.True, "an enemy was not hurt (blade, arrow, horse)");
+        }
+
+        /// <summary>The arrow leaves for what the line of sight meets; a friend in it does not count.</summary>
+        [UnityTest]
+        public IEnumerator AFriendInFront_DoesNotChangeWhereTheArrowIsAimed()
+        {
+            var archers = new[] { Fighter(Sides.First, Vector3.zero, 0f, "W_Bow"), Fighter(Sides.First, new Vector3(5f, 0f, 0f), 0f, "W_Bow") };
+            MeleeCombatant friend = Fighter(Sides.First, new Vector3(5f, 0f, 4f), 0f);
+            _world.Box("Wall", new Vector3(0f, 2f, 20f), new Vector3(20f, 4f, 1f));
+            var ways = new Vector3[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int index = i;
+                archers[i].SwayScale = 0f;
+                archers[i].ShotFired += arrow =>
+                {
+                    ways[index] = arrow.Velocity.normalized;
+                    _made.Add(arrow.gameObject);
+                };
+            }
+
+            yield return null;
+            yield return null;
+            Assert.That(archers[1].AimedAt(), Is.EqualTo(friend.Health), "the crosshair is on him all the same");
+            foreach (MeleeCombatant archer in archers)
+            {
+                Assert.That(archer.TryStartDraw(), Is.True, "the draw did not start");
+            }
+
+            float end = Time.time + 3f;
+            while (archers.Any(a => a.Draw < 1f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "a bow was not drawn");
+                yield return null;
+            }
+
+            foreach (MeleeCombatant archer in archers)
+            {
+                Assert.That(archer.ReleaseShot(), Is.True, "no arrow left the bow");
+            }
+
+            Assert.That(Vector3.Angle(ways[0], ways[1]), Is.LessThan(0.1f), "his friend drew the aim to himself (degrees)");
+        }
+
+        /// <summary>
+        /// Longer than the usual five seconds: they walk 40 m. A wall with one gate stands between a squad and
+        /// its enemy, and all of them get through.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ASquadGoesThroughTheOnlyGate_AndNobodyIsLeftBehind()
+        {
+            // A wall from side to side, open for 3 m at x = 16.
+            _world.Box("Wall", new Vector3(-22.75f, 2f, 0f), new Vector3(74.5f, 4f, 1f));
+            _world.Box("Wall", new Vector3(38.75f, 2f, 0f), new Vector3(42.5f, 4f, 1f));
+            var squad = new List<MeleeCombatant>();
+            for (int i = 0; i < 10; i++)
+            {
+                squad.Add(_world.Fighter(new Vector3(i % 5 * 1.7f - 3.4f, 0f, -12f - i / 5 * 1.7f), 0f, look: i));
+            }
+
+            MeleeCombatant enemy = _world.Fighter(new Vector3(0f, 0f, 14f), 180f);
+            yield return null;
+            enemy.Health.SetMax(100000f);
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(120f, 20f, 80f)));
+            _host = new GameObject("Host");
+            var host = _host.AddComponent<Host>();
+            host.Enlist(Sides.First, squad);
+            host.Enlist(Sides.Second, new[] { enemy });
+            foreach (MeleeCombatant man in squad)
+            {
+                var brain = man.GetComponent<DuelistBrain>();
+                brain.Seed = squad.IndexOf(man) + 1;
+                brain.enabled = true;
+            }
+
+            float end = Time.time + 25f;
+            while (squad.Any(m => m.transform.position.z < 2f))
+            {
+                Assert.That(Time.time, Is.LessThan(end),
+                    "still before the wall: " + string.Join(", ", squad.Where(m => m.transform.position.z < 2f).Select(m => m.transform.position)));
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WhoComesDownOnSomeonesHead_SlidesToTheGround()
+        {
+            MeleeCombatant under = _world.Fighter(Vector3.zero, 0f);
+            MeleeCombatant over = _world.Fighter(new Vector3(0.05f, 2.2f, 0f), 0f);
+            float end = Time.time + 2f;
+            yield return null;
+            while (over.transform.position.y > 0.1f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"he still stands {over.transform.position.y:0.0} m up");
+                yield return null;
+            }
+
+            Assert.That(under.transform.position.y, Is.LessThan(0.1f));
+        }
+    }
+}

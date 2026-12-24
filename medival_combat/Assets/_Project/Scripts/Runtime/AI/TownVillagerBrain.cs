@@ -149,14 +149,13 @@ namespace MedievalCombat.AI
             _reactions = GetComponent<HitReactions>();
             _rng = new System.Random();
             _ringRadius = Mathf.Lerp(ringDistanceRange.x, ringDistanceRange.y, Roll());
-            _self.IgnoreTarget = IsFellowVillager;
+            _self.Side = Sides.Townsfolk;
             SetWeaponRigVisible(false);
         }
 
         private void OnEnable()
         {
             Active.Add(this);
-            _self.IgnoreTarget = IsFellowVillager;
             if (_health != null)
             {
                 _health.Damaged += OnHealthDamaged;
@@ -173,9 +172,6 @@ namespace MedievalCombat.AI
                 _health.Died -= OnHealthDied;
             }
         }
-
-        private static bool IsFellowVillager(Health target) =>
-            target != null && target.GetComponent<TownVillagerBrain>() != null;
 
         private void OnHealthDamaged(Health health, HitInfo hit) => AlertTown(hit.Attacker);
 

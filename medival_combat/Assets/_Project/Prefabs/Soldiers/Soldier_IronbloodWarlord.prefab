@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2886506739152449506}
   - component: {fileID: 3747978612427585004}
+  - component: {fileID: 6693562664188148605}
   m_Layer: 0
   m_Name: Soldier_IronbloodWarlord
   m_TagString: Untagged
@@ -53,6 +54,24 @@ MonoBehaviour:
     forearm: 1
     thigh: 1
     shin: 1
+--- !u!114 &6693562664188148605
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 41936815922606886}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd21cd26b4e614239b8a77336c1eaba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierStats
+  body:
+    tier: 4
+    health: 145
+    stamina: 120
+    speed: 1.03
+    strength: 1.25
 --- !u!1001 &6310087399680149285
 PrefabInstance:
   m_ObjectHideFlags: 0

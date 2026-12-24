@@ -21,7 +21,7 @@ namespace MedievalCombat.Tests
         private const string FieldPath = "Assets/_Project/Scenes/Duel_Grassland.unity";
 
         private DuelField _savedField;
-        private int _savedPlayerWeapon, _savedOpponentWeapon, _savedPlayerShield, _savedOpponentShield;
+        private int _savedPlayerWeapon, _savedOpponentWeapon, _savedPlayerShield, _savedOpponentShield, _savedPlayerMount, _savedOpponentMount;
         private bool _savedRandom;
 
         [SetUp]
@@ -30,9 +30,11 @@ namespace MedievalCombat.Tests
             _savedField = DuelSettings.Field;
             (_savedPlayerWeapon, _savedOpponentWeapon) = (DuelSettings.PlayerWeapon, DuelSettings.OpponentWeapon);
             (_savedPlayerShield, _savedOpponentShield) = (DuelSettings.PlayerShield, DuelSettings.OpponentShield);
+            (_savedPlayerMount, _savedOpponentMount) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
             _savedRandom = DuelSettings.OpponentRandom;
             DuelSettings.PlayerWeapon = DuelSettings.OpponentWeapon = 0;
             DuelSettings.PlayerShield = DuelSettings.OpponentShield = 0;
+            DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
             DuelSettings.OpponentRandom = false;
         }
 
@@ -43,6 +45,7 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = _savedField;
             (DuelSettings.PlayerWeapon, DuelSettings.OpponentWeapon) = (_savedPlayerWeapon, _savedOpponentWeapon);
             (DuelSettings.PlayerShield, DuelSettings.OpponentShield) = (_savedPlayerShield, _savedOpponentShield);
+            (DuelSettings.PlayerMount, DuelSettings.OpponentMount) = (_savedPlayerMount, _savedOpponentMount);
             DuelSettings.OpponentRandom = _savedRandom;
             Scene scene = SceneManager.GetSceneByPath(FieldPath);
             if (scene.isLoaded)

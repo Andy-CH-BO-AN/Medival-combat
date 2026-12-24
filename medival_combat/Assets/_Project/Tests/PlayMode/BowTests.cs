@@ -291,6 +291,58 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator AtFullDraw_EverySoldierTurnsSideOn_WithTheDrawingArmClearOfTheBody()
+        {
+            var roster = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
+            var archers = new List<MeleeCombatant>();
+            for (int i = 0; i < roster.Count; i++)
+            {
+                DuelistBrain brain = Duelist(new Vector3((i - roster.Count / 2) * 3f, 0f, 0f), 0f, null, DuelistProfile.Normal, "W_Bow");
+                roster.Dress(brain, i);
+                brain.enabled = false;
+                archers.Add(brain.GetComponent<MeleeCombatant>());
+            }
+
+            SoldierBody[] bodies = archers.ConvertAll(a => a.GetComponent<SoldierBody>()).ToArray();
+            yield return new WaitForSeconds(0.5f);
+            archers.ForEach(a => Assert.That(a.TryStartDraw(), Is.True));
+            float end = Time.time + 3f;
+            while (archers.Exists(a => a.HeldAtFullDraw < 0.25f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "waiting for full draw");
+                yield return null;
+            }
+
+            for (int i = 0; i < archers.Count; i++)
+            {
+                string who = roster.Prefabs[i].name;
+                Transform t = archers[i].transform;
+                SoldierBody b = bodies[i];
+                Vector3 ls = t.InverseTransformPoint(b.Bone(HumanBodyBones.LeftUpperArm).position);
+                Vector3 rs = t.InverseTransformPoint(b.Bone(HumanBodyBones.RightUpperArm).position);
+                Vector3 le = t.InverseTransformPoint(b.Bone(HumanBodyBones.LeftLowerArm).position);
+                Vector3 re = t.InverseTransformPoint(b.Bone(HumanBodyBones.RightLowerArm).position);
+                Vector3 lw = t.InverseTransformPoint(b.Bone(HumanBodyBones.LeftHand).position);
+                Vector3 rw = t.InverseTransformPoint(b.Bone(HumanBodyBones.RightHand).position);
+                Assert.That(archers[i].TryGetRightHandTarget(out Vector3 nockWorld), Is.True, who);
+                Vector3 nock = t.InverseTransformPoint(nockWorld);
+
+                Vector3 across = rs - ls;
+                float shoulderYaw = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg;
+                float bowArmOut = Vector3.Distance(ls, lw) / (Vector3.Distance(ls, le) + Vector3.Distance(le, lw));
+
+                Assert.That(shoulderYaw, Is.GreaterThan(55f), $"{who}: turns side on to draw");
+                Assert.That(bowArmOut, Is.GreaterThan(0.95f), $"{who}: bow arm stays straight");
+                Assert.That(Vector3.Distance(rs, rw), Is.GreaterThan(0.14f), $"{who}: drawing wrist stays clear of right shoulder");
+                Assert.That(rw.z - rs.z, Is.GreaterThan(0.10f), $"{who}: drawing wrist stays in front of right shoulder");
+                Assert.That(re.x - rs.x, Is.GreaterThan(0.12f), $"{who}: drawing elbow stays outside the torso");
+                Assert.That(re.y, Is.GreaterThan(rs.y - 0.16f), $"{who}: drawing elbow stays up near shoulder level");
+                Assert.That(nock.x, Is.GreaterThan(0.04f), $"{who}: arrow nock stays on the aiming side");
+                Assert.That(nock.z, Is.GreaterThan(0.05f), $"{who}: arrow nock stays clear in front of the neck");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AnArcher_KeepsItsDistance_AndHitsAStandingTarget()
         {
             MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 9f), 180f, _bow);

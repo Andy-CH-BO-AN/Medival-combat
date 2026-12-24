@@ -16,10 +16,12 @@ namespace MedievalCombat.Tests
         private const string OneHandPath = "Assets/_Project/Data/Weapons/W_Spear_OneHand.asset";
         private const string TwoHandPath = "Assets/_Project/Data/Weapons/W_Spear_TwoHand.asset";
         private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
+        private const string LongswordPath = "Assets/_Project/Data/Weapons/W_Longsword.asset";
         private const string DummyPath = "Assets/_Project/Prefabs/TrainingDummy.prefab";
 
         private readonly List<Object> _spawned = new List<Object>();
         private readonly List<HitInfo> _hits = new List<HitInfo>();
+        private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private WeaponDefinition _oneHand;
         private WeaponDefinition _twoHand;
         private MeleeCombatant _fighter;
@@ -49,11 +51,13 @@ namespace MedievalCombat.Tests
             _fighter = go.AddComponent<MeleeCombatant>();
             _fighter.Configure(_oneHand, _eye, _rig);
             _fighter.HitLanded += (hit, _) => _hits.Add(hit);
+            MeleeCombatant.AnyContact += OnContact;
         }
 
         [TearDown]
         public void TearDown()
         {
+            MeleeCombatant.AnyContact -= OnContact;
             foreach (Object o in _spawned)
             {
                 Object.Destroy(o);
@@ -61,8 +65,11 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             _hits.Clear();
+            _contacts.Clear();
             TestClock.Restore();
         }
+
+        private void OnContact(CombatContact contact) => _contacts.Add(contact);
 
         [Test]
         public void TheTwoGrips_AreOneWeapon_WithTheTwoHandedReachingFurthest()
@@ -169,7 +176,107 @@ namespace MedievalCombat.Tests
             Assert.That(_fighter.TrySwitchGrip(), Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator TwoHandedThrust_PiercesOneHandHeldBlock_ButParryAndTwoHandedBlockStopIt()
+        {
+            var sword = Load<WeaponDefinition>(SwordPath);
+            var longsword = Load<WeaponDefinition>(LongswordPath);
+            Assert.That(_fighter.Equip(_twoHand), Is.True);
+            MeleeCombatant defender = Defender("Defender", new Vector3(0f, 0f, 2.2f), 180f, sword);
+
+            // Held 1H sword block is pierced through for reduced damage.
+            Assert.That(defender.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+            yield return Thrust(1.42f);
+            Assert.That(_contacts.Count, Is.GreaterThanOrEqualTo(1));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
+            Assert.That(defender.IsStunned, Is.True);
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            Assert.That(_hits[0].Lethal, Is.False);
+            Assert.That(_hits[0].Damage, Is.GreaterThan(0f));
+            Assert.That(_hits[0].Damage, Is.LessThan(_twoHand.ThrustDamage * _twoHand.SpeedFactorRange.y));
+
+            // Timed parry with a 1H sword still deflects the thrust.
+            _contacts.Clear();
+            _hits.Clear();
+            float idleEnd = Time.time + 3f;
+            while (defender.CurrentPhase != MeleeCombatant.Phase.Idle)
+            {
+                Assert.That(Time.time, Is.LessThan(idleEnd), "defender never recovered");
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(defender.BlockCooldown + 0.05f);
+            Assert.That(_fighter.TryStartThrust(), Is.True);
+            float releaseEnd = Time.time + 1f;
+            while (_fighter.CurrentPhase != MeleeCombatant.Phase.Release)
+            {
+                Assert.That(Time.time, Is.LessThan(releaseEnd), "thrust never entered release");
+                yield return null;
+            }
+
+            Assert.That(defender.TryStartBlock(), Is.True);
+            idleEnd = Time.time + 3f;
+            while (_fighter.CurrentPhase != MeleeCombatant.Phase.Idle)
+            {
+                Assert.That(Time.time, Is.LessThan(idleEnd), "thrust never finished");
+                yield return null;
+            }
+
+            Assert.That(_contacts.Count, Is.GreaterThanOrEqualTo(1));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Parried));
+            Assert.That(_hits, Is.Empty);
+
+            // Held 2H longsword block stops the thrust cleanly.
+            _contacts.Clear();
+            _hits.Clear();
+            idleEnd = Time.time + 3f;
+            while (_fighter.CurrentPhase != MeleeCombatant.Phase.Idle)
+            {
+                Assert.That(Time.time, Is.LessThan(idleEnd), "attacker never recovered");
+                yield return null;
+            }
+
+            defender.EndBlock();
+            Assert.That(defender.TryChangeWeapon(longsword), Is.True);
+            yield return new WaitForSeconds(defender.WeaponChangeTime + 0.1f);
+            defender.Stamina.Refill();
+            Assert.That(defender.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+            yield return Thrust(1.42f);
+            Assert.That(_contacts.Count, Is.GreaterThanOrEqualTo(1));
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(_hits, Is.Empty);
+        }
+
         // ------------------------------------------------------------------ helpers
+
+        private MeleeCombatant Defender(string name, Vector3 feet, float yaw, WeaponDefinition weapon)
+        {
+            var go = new GameObject(name);
+            _spawned.Add(go);
+            go.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
+
+            var eye = new GameObject("Eye").transform;
+            eye.SetParent(go.transform, false);
+            eye.localPosition = new Vector3(0f, 1.42f, 0f);
+
+            go.AddComponent<Health>();
+            go.AddComponent<Stamina>();
+
+            var torso = new GameObject("Torso");
+            torso.transform.SetParent(go.transform, false);
+            torso.transform.localPosition = new Vector3(0f, 1.3f, 0f);
+            var capsule = torso.AddComponent<CapsuleCollider>();
+            capsule.radius = 0.2f;
+            capsule.height = 0.8f;
+            capsule.isTrigger = true;
+            torso.AddComponent<HitZone>();
+
+            var combatant = go.AddComponent<MeleeCombatant>();
+            combatant.Configure(weapon, eye);
+            return combatant;
+        }
 
         private IEnumerator PlaceDummy(float distance)
         {
