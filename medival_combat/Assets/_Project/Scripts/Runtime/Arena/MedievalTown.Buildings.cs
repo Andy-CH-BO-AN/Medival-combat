@@ -775,7 +775,8 @@ namespace MedievalCombat.Arena
         /// <summary>
         /// Explore-mode garrison for the medieval town (30 guards total):
         /// 4 mounted patrol + 8 gate + 3 watchtower archers + 4 gatehouse archers +
-        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol.
+        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol. Two of those in the market and the two
+        /// at the church have bows: when the alarm is rung they join the archers on the gatehouses.
         /// </summary>
         private void BuildGuards()
         {
@@ -881,12 +882,12 @@ namespace MedievalCombat.Arena
             // 5. Market square guards (4): corners outside the duel clearing.
             foreach ((float x, float z) in new[] { (-12.2f, -10.8f), (12.2f, -10.8f), (11.8f, 11.4f), (-11.8f, 11.4f) })
             {
-                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), NextMelee());
+                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), x < 0f ? NextBow() : NextMelee());
             }
 
             // 6. Church & graveyard guards (2).
-            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextMelee());
-            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextMelee());
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextBow());
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextBow());
 
             // 7. Foot patrol guards (2): walking the inner ring lane.
             var ringWay = new Vector3[16];

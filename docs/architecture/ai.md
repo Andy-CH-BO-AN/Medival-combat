@@ -13,6 +13,7 @@ Partial：
 - `DuelistBrain.Mounted.cs` 騎乘與對付騎兵
 - `DuelistBrain.Battle.cs` 會戰裡自己找對手
 - `DuelistBrain.Towers.cs` 箭塔
+- `DuelistBrain.Station.cs` 守在指定的位置，見 [raids.md](raids.md)
 
 難度是 `DuelistProfile` 的 Easy／Normal／Hard：反應時間、防禦率、parry、佯攻、弓的準度、`armourSense` 等。能力值不跟難度走。
 
@@ -25,6 +26,7 @@ Partial：
 - `Crowd`：避免擠成一團、不要站在別人頭上。
 - `Squad`：會戰小隊走路，見 [battles.md](battles.md)。
 - `NavGround`：場上能不能走。
+- `Refuge`：強盜來襲時帶平民去躲，再帶回原位。
 - `RestingArms`：沒力或重傷時垂手、駝背。
 
 測試：`DuelistBrainTests`；弓在 `BowTests`；騎兵在 `CavalryBrainTests`；小隊在 `SquadTests`。

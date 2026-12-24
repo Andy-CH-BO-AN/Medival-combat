@@ -238,7 +238,7 @@ namespace MedievalCombat.AI
                 _behindSomething = false;
                 _lastTarget = Time.time;
                 bool nearerOut = (deck.Mouth - transform.position).sqrMagnitude < (deck.Mouth - intruder.transform.position).sqrMagnitude;
-                if (_self.HasBow && _post != null && nearerOut && deck.Climbers.Count == 0 && !_self.IsAttacking)
+                if (_self.HasBow && _post != null && nearerOut && !IsPostedOn(deck) && deck.Climbers.Count == 0 && !_self.IsAttacking)
                 {
                     _comesDown = true; // the tower is lost
                 }
@@ -270,6 +270,15 @@ namespace MedievalCombat.AI
                 {
                     _lastTarget = Time.time;
                     ShootFrom(deck, dt);
+                    return true;
+                }
+
+                if (IsPostedOn(deck))
+                {
+                    LowerBlock();
+                    _self.CancelDraw();
+                    Vector3 ahead = transform.position + Station.Facing * 20f;
+                    WalkOnDeck(deck, deck.AtTheRail(ahead, _self), ahead, dt);
                     return true;
                 }
 
@@ -453,13 +462,13 @@ namespace MedievalCombat.AI
                 }
 
                 _nextTower = Time.time + Mathf.Lerp(0.8f, 1.6f, Roll());
-                _post = FreeTower();
+                _post = Station == null ? FreeTower() : HisTower();
                 if (_post == null)
                 {
                     return false;
                 }
 
-                _post.TakePost(_self);
+                _post.TakePost(_self, ordered: Station != null);
                 _comesDown = false;
             }
 

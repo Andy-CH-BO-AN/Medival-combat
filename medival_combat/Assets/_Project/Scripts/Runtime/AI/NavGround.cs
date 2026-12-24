@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
@@ -23,6 +24,7 @@ namespace MedievalCombat.AI
             public readonly NavMeshData Data;
             public readonly NavMeshDataInstance Instance;
 
+            /// <param name="sources">Null: nothing is there yet, <see cref="WorkOut"/> follows.</param>
             public Kind(float radius, float height, List<NavMeshBuildSource> sources, Bounds bounds)
             {
                 NavMeshBuildSettings s = NavMesh.CreateSettings(); // an agent type of its own
@@ -33,12 +35,17 @@ namespace MedievalCombat.AI
                 s.minRegionArea = 4f; // no islands on table tops
                 Settings = s;
                 Filter = new NavMeshQueryFilter { agentTypeID = s.agentTypeID, areaMask = NavMesh.AllAreas };
-                Data = NavMeshBuilder.BuildNavMeshData(s, sources, bounds, Vector3.zero, Quaternion.identity);
+                Data = sources != null ? NavMeshBuilder.BuildNavMeshData(s, sources, bounds, Vector3.zero, Quaternion.identity) : new NavMeshData(s.agentTypeID);
                 Instance = NavMesh.AddNavMeshData(Data);
             }
 
+            /// <summary>Works it out (again) without holding up the game.</summary>
+            public AsyncOperation WorkOut(List<NavMeshBuildSource> sources, Bounds bounds) =>
+                NavMeshBuilder.UpdateNavMeshDataAsync(Data, Settings, sources, bounds);
+
             public void Remove()
             {
+                NavMeshBuilder.Cancel(Data);
                 Instance.Remove();
                 Object.Destroy(Data);
                 NavMesh.RemoveSettings(Settings.agentTypeID);
@@ -50,13 +57,20 @@ namespace MedievalCombat.AI
         private static readonly Vector3[] Corners = new Vector3[256];
 
         public static NavGround Current { get; private set; }
+        private static NavGround _coming;
 
         private NavGround(List<NavMeshBuildSource> sources, Bounds bounds)
         {
             _foot = new Kind(0.38f, 1.8f, sources, bounds);
+            _riding = new Kind(0.8f, 2.7f, sources != null ? Dry(sources, bounds) : null, bounds);
+        }
+
+        /// <summary>What there is for a mount: without the places closed to it.</summary>
+        private static List<NavMeshBuildSource> Dry(List<NavMeshBuildSource> sources, Bounds bounds)
+        {
             var dry = new List<NavMeshBuildSource>(sources);
             RidingLimits.Mark(dry, bounds);
-            _riding = new Kind(0.8f, 2.7f, dry, bounds);
+            return dry;
         }
 
         /// <summary>
@@ -66,13 +80,38 @@ namespace MedievalCombat.AI
         public static NavGround Build(Bounds bounds)
         {
             Clear();
+            Current = new NavGround(Sources(bounds), bounds);
+            return Current;
+        }
+
+        /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done.</summary>
+        public static IEnumerator Prepare(Bounds bounds)
+        {
+            Clear();
+            List<NavMeshBuildSource> sources = Sources(bounds);
+            NavGround ground = _coming = new NavGround(null, bounds);
+            AsyncOperation foot = ground._foot.WorkOut(sources, bounds), riding = ground._riding.WorkOut(Dry(sources, bounds), bounds);
+            while (!foot.isDone || !riding.isDone)
+            {
+                yield return null;
+            }
+
+            if (_coming == ground) // not cleared away meanwhile
+            {
+                _coming = null;
+                Current = ground;
+            }
+        }
+
+        /// <summary>What there is to stand on and to bump into, without fighters and mounts.</summary>
+        private static List<NavMeshBuildSource> Sources(Bounds bounds)
+        {
             Physics.SyncTransforms();
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             sources.RemoveAll(s => s.component is Collider c && (c.isTrigger || c is CharacterController
                 || c.GetComponentInParent<Health>() != null || c.GetComponentInParent<Rigidbody>() != null));
-            Current = new NavGround(sources, bounds);
-            return Current;
+            return sources;
         }
 
         public static void Clear()
@@ -80,10 +119,13 @@ namespace MedievalCombat.AI
             Current?._foot.Remove();
             Current?._riding.Remove();
             Current = null;
+            _coming?._foot.Remove();
+            _coming?._riding.Remove();
+            _coming = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOnDomainLoad() => Current = null;
+        private static void ResetOnDomainLoad() => Current = _coming = null;
 
         private NavMeshQueryFilter For(bool riding) => riding ? _riding.Filter : _foot.Filter;
 

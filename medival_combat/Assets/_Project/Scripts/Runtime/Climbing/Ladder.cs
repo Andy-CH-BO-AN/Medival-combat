@@ -296,14 +296,15 @@ namespace MedievalCombat.Climbing
             }
         }
 
-        public bool TakePost(MeleeCombatant archer)
+        /// <param name="ordered">He is told to stand there, room for him or not.</param>
+        public bool TakePost(MeleeCombatant archer, bool ordered = false)
         {
             if (_keepers.Contains(archer))
             {
                 return true;
             }
 
-            if (!HasPost)
+            if (!HasPost && !ordered)
             {
                 return false;
             }
@@ -349,10 +350,11 @@ namespace MedievalCombat.Climbing
             // Out to the rail in that direction.
             var on = new Vector2((p.x - plan.Middle) / wide, p.z / deep);
             on /= Mathf.Max(0.01f, Mathf.Abs(on.x), Mathf.Abs(on.y));
-            int place = keeper != null && IsWide ? _keepers.IndexOf(keeper) : -1;
+            int place = keeper != null && (IsWide || _keepers.Count > 1) ? _keepers.IndexOf(keeper) : -1;
             if (place >= 0)
             {
-                on = new Vector2(place == 0 ? 0f : place == 1 ? 0.55f : -0.55f, on.y < 0f ? -1f : 1f);
+                float aside = IsWide ? place == 0 ? 0f : place == 1 ? 0.55f : -0.55f : place == 0 ? 0.6f : -0.6f;
+                on = new Vector2(aside, on.y < 0f ? -1f : 1f);
             }
 
             on = Vector2.ClampMagnitude(on, 1.18f);
