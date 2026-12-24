@@ -162,6 +162,7 @@ namespace MedievalCombat.Combat
         private Pose _heldPose;       // the weapon as last shown (view space)
         private Pose _bodySwingPose;  // where the body's clip last held it (view space)
         private bool _bodyEdgeFlipped;
+        private bool _nextPunchLeft = true;
         private GameObject _model;
         private GameObject _shieldModel;
         private Pose _shieldPose;
@@ -246,6 +247,8 @@ namespace MedievalCombat.Combat
         public SwingDirection CurrentDirection { get; private set; } = SwingDirection.Left;
         /// <summary>Swing or thrust: what the current (or last) attack is.</summary>
         public AttackKind CurrentAttack { get; private set; } = AttackKind.Swing;
+        /// <summary>True while a bare-handed punch is thrown with the left fist.</summary>
+        public bool PunchingLeft { get; private set; }
         public bool CanThrust => weapon != null && weapon.CanThrust;
         /// <summary>
         /// A weapon or grip change can start: any time except while stunned, down or already
@@ -466,6 +469,8 @@ namespace MedievalCombat.Combat
             }
 
             shield = next;
+            PunchingLeft = false;
+            _nextPunchLeft = true;
             SpawnShieldModel();
             if (weapon != null && GripForShield(weapon) != weapon)
             {
@@ -622,6 +627,8 @@ namespace MedievalCombat.Combat
         private void SetWeapon(WeaponDefinition next)
         {
             weapon = next;
+            PunchingLeft = false;
+            _nextPunchLeft = true;
             SpawnModel();
             WearQuiver();
             UpdateShieldVisibility();
@@ -785,6 +792,21 @@ namespace MedievalCombat.Combat
             if (!CanAttack || !weapon.CanThrust)
             {
                 return false;
+            }
+
+            if (weapon.IsBareHanded)
+            {
+                PunchingLeft = !ShieldActive && _nextPunchLeft;
+                _nextPunchLeft = !ShieldActive && !PunchingLeft;
+                if (PunchingLeft)
+                {
+                    // Start from the left fist's guard instead of sweeping across from the right.
+                    _currentPose = GuardPose();
+                }
+            }
+            else
+            {
+                PunchingLeft = false;
             }
 
             CurrentAttack = AttackKind.Thrust;
@@ -1370,6 +1392,11 @@ namespace MedievalCombat.Combat
             {
                 StoppedAt = float.NaN;
             }
+            else if (PunchingLeft && phase != Phase.Release && phase != Phase.Recovery)
+            {
+                PunchingLeft = false;
+                _currentPose = GuardPose();
+            }
 
             CurrentPhase = phase;
             _phaseTime = 0f;
@@ -1395,8 +1422,23 @@ namespace MedievalCombat.Combat
             _ => weapon.RecoveryTime,
         };
 
+        /// <summary>
+        /// Where this thrust starts (view space): spears chamber at the hip in third person,
+        /// whereas bare fists punch from shoulder/chest guard and mirror X for the left hand.
+        /// </summary>
+        private Vector3 ActiveThrustOrigin
+        {
+            get
+            {
+                Vector3 origin = weapon != null && weapon.IsBareHanded && UsesBodyGuard
+                    ? new Vector3(0.18f, -0.24f, 0.08f)
+                    : thrustOrigin;
+                return PunchingLeft ? new Vector3(-origin.x, origin.y, origin.z) : origin;
+            }
+        }
+
         /// <summary>The thrust line: from the thrust origin towards the crosshair <see cref="thrustAimDistance"/> ahead.</summary>
-        private Vector3 ThrustDirection => (Vector3.forward * thrustAimDistance - thrustOrigin).normalized;
+        private Vector3 ThrustDirection => (Vector3.forward * thrustAimDistance - ActiveThrustOrigin).normalized;
 
         private Pose ThrustPose(float extension)
         {
@@ -1404,7 +1446,7 @@ namespace MedievalCombat.Combat
             Vector3 along = ThrustDirection;
             Quaternion guard = GuardPose().rotation;
             Quaternion rotation = Quaternion.FromToRotation(guard * Vector3.forward, along) * guard;
-            return new Pose(thrustOrigin + along * extension, rotation);
+            return new Pose(ActiveThrustOrigin + along * extension, rotation);
         }
 
         private Pose GuardPose()
@@ -1417,9 +1459,20 @@ namespace MedievalCombat.Combat
             if (weapon != null && weapon.OverrideGuard)
             {
                 // Fists keep their own frame: their "edge" is the knuckles' row.
-                return weapon.IsBareHanded
-                    ? new Pose(weapon.GuardGripPosition, Quaternion.LookRotation(weapon.GuardBladeDirection, Vector3.up))
-                    : new Pose(weapon.GuardGripPosition + (weapon.IsBow ? Vector3.zero : GuardOffset), HeldFacing(weapon.GuardBladeDirection));
+                if (weapon.IsBareHanded)
+                {
+                    Vector3 pos = weapon.GuardGripPosition;
+                    Vector3 dir = weapon.GuardBladeDirection;
+                    if (PunchingLeft)
+                    {
+                        pos.x = -pos.x;
+                        dir.x = -dir.x;
+                    }
+
+                    return new Pose(pos, Quaternion.LookRotation(dir, Vector3.up));
+                }
+
+                return new Pose(weapon.GuardGripPosition + (weapon.IsBow ? Vector3.zero : GuardOffset), HeldFacing(weapon.GuardBladeDirection));
             }
 
             return new Pose(guardGripPosition + GuardOffset, HeldFacing(guardBladeDirection));
@@ -1472,6 +1525,11 @@ namespace MedievalCombat.Combat
             if (weapon.IsBow)
             {
                 return BodyClearance.InBowReach(pose);
+            }
+
+            if (weapon.IsBareHanded && PunchingLeft)
+            {
+                return BodyClearance.Clear(pose, _weaponButt, _weaponTip, null, 0f);
             }
 
             float rightHand = weapon.IsTwoHanded && weapon.RightHandOnSupportGrip ? weapon.SupportGrip : 0f;

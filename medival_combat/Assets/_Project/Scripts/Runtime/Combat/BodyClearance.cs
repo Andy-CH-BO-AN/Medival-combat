@@ -80,9 +80,9 @@ namespace MedievalCombat.Combat
         /// <paramref name="tipZ"/>), the hands and the forearms clear the body, and drawn in
         /// until both hands reach their grips.
         /// </summary>
-        /// <param name="rightHandZ">Where the right hand holds the weapon (rig z).</param>
+        /// <param name="rightHandZ">Where the right hand holds the weapon (rig z), or null when it does not.</param>
         /// <param name="leftHandZ">Where the left hand holds it (rig z), or null when it does not.</param>
-        public Pose Clear(Pose pose, float buttZ, float tipZ, float rightHandZ, float? leftHandZ)
+        public Pose Clear(Pose pose, float buttZ, float tipZ, float? rightHandZ, float? leftHandZ)
         {
             // Twice round: drawing the grips in can take the weapon back towards the body. The
             // reach has the last word: a hand off its grip shows more than a graze of the body.
@@ -96,14 +96,18 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>The pose moved the least way that brings each grip within its arm's reach.</summary>
-        private Pose InReach(Pose pose, float rightHandZ, float? leftHandZ)
+        private Pose InReach(Pose pose, float? rightHandZ, float? leftHandZ)
         {
             Vector3 along = pose.rotation * Vector3.forward;
             Vector3 position = pose.position;
             // Each hand in turn, a few times: where both pull, this settles where both reach.
             for (int i = 0; i < 4; i++)
             {
-                position += Pull(position + along * rightHandZ, RightShoulder, RightReach);
+                if (rightHandZ.HasValue)
+                {
+                    position += Pull(position + along * rightHandZ.Value, RightShoulder, RightReach);
+                }
+
                 if (leftHandZ.HasValue)
                 {
                     position += Pull(position + along * leftHandZ.Value, LeftShoulder, LeftReach);
@@ -128,7 +132,7 @@ namespace MedievalCombat.Combat
             return distance > reach ? -d * ((distance - reach) / distance) : Vector3.zero;
         }
 
-        private Pose PushedOut(Pose pose, float buttZ, float tipZ, float rightHandZ, float? leftHandZ)
+        private Pose PushedOut(Pose pose, float buttZ, float tipZ, float? rightHandZ, float? leftHandZ)
         {
             if (Volumes == null || Volumes.Length == 0)
             {
@@ -144,7 +148,11 @@ namespace MedievalCombat.Combat
                 Add(ref count, pose.position + along * z, 1f, WeaponMargin);
             }
 
-            AddArm(ref count, RightShoulder, pose.position + along * rightHandZ);
+            if (rightHandZ.HasValue)
+            {
+                AddArm(ref count, RightShoulder, pose.position + along * rightHandZ.Value);
+            }
+
             if (leftHandZ.HasValue)
             {
                 AddArm(ref count, LeftShoulder, pose.position + along * leftHandZ.Value);
