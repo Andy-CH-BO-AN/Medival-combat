@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 
 namespace MedievalCombat.Battles
 {
@@ -45,7 +46,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>The squads, the leader first in each.</summary>
-        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, Random rng)
+        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var foot = new List<FighterPick>();
             var riders = new List<FighterPick>();
@@ -53,7 +54,7 @@ namespace MedievalCombat.Battles
             {
                 for (int i = 0; i < counts[kind]; i++)
                 {
-                    (kind == (int)TroopKind.Rider ? riders : foot).Add(Arm((TroopKind)kind, weapons, rng));
+                    (kind == (int)TroopKind.Rider ? riders : foot).Add(Arm((TroopKind)kind, weapons, mounts, rng));
                 }
             }
 
@@ -101,7 +102,7 @@ namespace MedievalCombat.Battles
             return found;
         }
 
-        private static FighterPick Arm(TroopKind kind, WeaponCatalog weapons, Random rng)
+        private static FighterPick Arm(TroopKind kind, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var pick = new FighterPick();
             var fitting = new List<int>();
@@ -123,9 +124,13 @@ namespace MedievalCombat.Battles
                 pick.TakeShield(weapons, 1 + rng.Next(weapons.Shields.Count));
             }
 
-            pick.Mount = kind == TroopKind.Rider ? 1 : 0; // a horse
+            pick.Mount = kind == TroopKind.Rider ? Ride(mounts, rng) : 0;
             return pick;
         }
+
+        /// <summary>Any mount in the roster; a horse when there is none to pick from.</summary>
+        private static int Ride(MountRoster mounts, Random rng) =>
+            mounts != null && mounts.Count > 0 ? 1 + rng.Next(mounts.Count) : 1;
 
         /// <summary>What a man of this kind carries, by what the weapon is, so that a new one finds its place by itself.</summary>
         private static bool Suits(TroopKind kind, WeaponDefinition weapon)

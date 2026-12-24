@@ -65,6 +65,7 @@ namespace MedievalCombat.Tests
         {
             var soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset");
             var weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset");
+            var mounts = Load<MountRoster>("Data/MountRoster.asset");
             var shares = new[] { 2, 1, 1, 1 };
             foreach (int size in BattleSettings.Sizes)
             {
@@ -75,7 +76,7 @@ namespace MedievalCombat.Tests
             Assert.That((few.Sum(), few[(int)TroopKind.Rider]), Is.EqualTo((50, 5)), "riders over the most go on foot");
             Assert.That(Army.Count(10, new int[4], 0)[(int)TroopKind.Sword], Is.EqualTo(10), "nothing picked: swords");
 
-            List<List<FighterPick>> squads = Army.Muster(few, soldiers, weapons, new System.Random(1));
+            List<List<FighterPick>> squads = Army.Muster(few, soldiers, weapons, mounts, new System.Random(1));
             Assert.That(squads.Sum(s => s.Count), Is.EqualTo(50));
             foreach (List<FighterPick> squad in squads)
             {
@@ -83,6 +84,12 @@ namespace MedievalCombat.Tests
                 Assert.That(soldiers.Stats(squad[0].Look).tier, Is.GreaterThanOrEqualTo(SoldierTier.Elite));
                 Assert.That(squad.Skip(1).Select(man => soldiers.Stats(man.Look).tier), Is.All.InRange(SoldierTier.Soldier, SoldierTier.Veteran));
             }
+
+            int[] cavalry = Army.Count(50, new[] { 0, 0, 0, 1 }, int.MaxValue);
+            List<int> ridden = Army.Muster(cavalry, soldiers, weapons, mounts, new System.Random(1))
+                .SelectMany(squad => squad).Select(man => man.Mount).ToList();
+            Assert.That(ridden, Is.All.InRange(1, mounts.Count), "every rider has a mount from the roster");
+            Assert.That(ridden.Distinct().Count(), Is.GreaterThan(1), "not every rider is on a horse");
         }
 
         /// <summary>Everybody falls by the test's own hand, long before the two sides meet, so it goes the same way every time.</summary>
