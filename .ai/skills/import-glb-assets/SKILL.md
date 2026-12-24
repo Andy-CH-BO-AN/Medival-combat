@@ -131,6 +131,9 @@ Things that go wrong:
 
 - **Arms that hang in the rest pose** (more than 35° below level) need a real T-pose skeleton in the
   avatar; `SoldiersBuilder.TPose` makes it.
+- **Legs apart and toes out in the rest pose** make a body run duck-footed: Humanoid adds the avatar's
+  own turn to every step. `SoldiersBuilder.StraightenLegs` makes the avatar's legs straight;
+  `SoldierBody.StandAtEase` gives the modelled stance back while he stands.
 - **Bones changed and the FBX was converted again:** the avatar in the `.meta` still has the old
   skeleton. Reset `humanDescription.human` and `.skeleton`, import again, and check that
   `avatar.isValid && avatar.isHuman` for every character.
