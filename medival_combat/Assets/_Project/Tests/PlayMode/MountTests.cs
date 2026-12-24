@@ -22,10 +22,12 @@ namespace MedievalCombat.Tests
         private const string VikingPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string FortressPath = "Assets/_Project/Scenes/Duel_Fortress.unity";
         private const string TrainingPath = "Assets/_Project/Scenes/Training_Grassland.unity";
+        private const string HintsKey = "MedievalCombat.HintsSeen";
 
         private MountTestWorld _world;
         private (int mine, int theirs, DuelField field) _saved;
         private int _lessons;
+        private int _hints;
         private string _loaded;
 
         [SetUp]
@@ -33,6 +35,7 @@ namespace MedievalCombat.Tests
         {
             _saved = (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field);
             _lessons = PlayerPrefs.GetInt(TrainingLessons.PrefsKey, 0);
+            _hints = PlayerPrefs.GetInt(HintsKey, 0); // a master who names a key marks its hint as seen
             _world = new MountTestWorld();
         }
 
@@ -41,6 +44,7 @@ namespace MedievalCombat.Tests
         {
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
             PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
+            PlayerPrefs.SetInt(HintsKey, _hints);
             PlayerPrefs.Save();
             _world.Clear();
             GamePause.Reset();

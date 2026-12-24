@@ -207,7 +207,12 @@ namespace MedievalCombat.Arena
 
         private IEnumerator Do(IEnumerator what)
         {
-            yield return null;
+            // What he was in the middle of comes to its end first.
+            for (float t = 0f; t < 2f && (t <= 0f || _man.CurrentPhase != MeleeCombatant.Phase.Idle); t += Time.deltaTime)
+            {
+                yield return null;
+            }
+
             yield return what;
             _doing = null;
             LetBe();
@@ -272,9 +277,10 @@ namespace MedievalCombat.Arena
         private IEnumerator ShowBow()
         {
             yield return WalkTo(_home);
-            foreach (int metres in new[] { 10, 20 })
+            // The near straw man before him; then past it, at the round butt in the middle of the next row.
+            foreach (Vector3 target in new[] { L.TargetsAt(10)[2], L.TargetsAt(20)[1] })
             {
-                Vector3 mark = L.TargetsAt(metres)[L.TargetAcross.Length - 1] + Chest;
+                Vector3 mark = target + Chest;
                 yield return Until(mark, 0.6f, () => false);
                 if (!_man.TryStartDraw())
                 {
@@ -294,14 +300,9 @@ namespace MedievalCombat.Arena
 
         private IEnumerator ShowCharge(bool withBow)
         {
-            int arms = withBow ? _bow : _lance;
-            if (arms != _pick.Weapon)
-            {
-                _pick.Weapon = arms;
-                _lessons.Arm(_man, _pick);
-                yield return null;
-            }
-
+            _pick.Weapon = withBow ? _bow : _lance;
+            _lessons.Arm(_man, _pick);
+            yield return null;
             yield return RideAlong(L.ChargeWay, L.ChargeLeg, withBow);
         }
 

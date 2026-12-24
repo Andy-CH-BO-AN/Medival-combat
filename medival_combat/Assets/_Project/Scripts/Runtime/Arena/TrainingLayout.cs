@@ -5,7 +5,7 @@ namespace MedievalCombat.Arena
 {
     /// <summary>
     /// The grassland training ground: the same 400 × 400 m field as <see cref="GrasslandLayout"/>,
-    /// with the spawn, the duel ring and the 0–110 m shooting lane pressed flat so a target at
+    /// with the spawn, the stable, the duel ring and the 0–110 m shooting lane pressed flat so a target at
     /// 100 m stays in sight. Trees and bushes are cleared from that lane and from the middle of
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
@@ -109,7 +109,8 @@ namespace MedievalCombat.Arena
             float spawn = Disk(x, z, Spawn.x, Spawn.z, 14f);
             float duel = Disk(x, z, DuelRing.x, DuelRing.z, DuelRadius + 4f);
             float lane = Lane(x, z);
-            return Mathf.Max(spawn, Mathf.Max(duel, lane));
+            float stable = 1f - Smooth(0f, FlattenBlend, Box(x, z, MountStalls.x, MountStalls.z, 4f, 11f));
+            return Mathf.Max(Mathf.Max(spawn, stable), Mathf.Max(duel, lane));
         }
 
         /// <summary>

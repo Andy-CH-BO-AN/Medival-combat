@@ -34,7 +34,6 @@ namespace MedievalCombat.Combat
         private Health _health;
         private Rigidbody _body;
         private Mannequin _mannequin;
-        private Renderer[] _renderers;
         private MaterialPropertyBlock _flashBlock;
         private Vector3 _homePosition;
         private Quaternion _homeRotation;
@@ -60,7 +59,6 @@ namespace MedievalCombat.Combat
                 _body.isKinematic = true;
             }
 
-            _renderers = GetComponentsInChildren<Renderer>();
             _flashBlock = new MaterialPropertyBlock();
             _flashBlock.SetColor(BaseColorId, flashColor);
             _homePosition = transform.position;
@@ -163,7 +161,7 @@ namespace MedievalCombat.Combat
 
         private void SetFlash(bool on)
         {
-            foreach (Renderer r in _renderers)
+            foreach (Renderer r in GetComponentsInChildren<Renderer>()) // it may have been dressed since (see TrainingGround)
             {
                 r.SetPropertyBlock(on ? _flashBlock : null);
             }

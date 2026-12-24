@@ -1656,7 +1656,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6134591700739482828, guid: fd7b96e609f9b4f86945836bd0354d64, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.5889649
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 6134591700739482828, guid: fd7b96e609f9b4f86945836bd0354d64, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1720,7 +1720,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.5889649, z: 2.1499999}
+  home: {x: -18, y: 1.6, z: 2.1499999}
   yaw: 90
   slack: 1.15
 --- !u!1 &337271198
@@ -2170,7 +2170,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1670488327328822645, guid: 7f83051b85ce4447a8f8b429efe90583, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6260897
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 1670488327328822645, guid: 7f83051b85ce4447a8f8b429efe90583, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2238,7 +2238,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.6260897, z: -4}
+  home: {x: -18, y: 1.6, z: -4}
   yaw: 90
   slack: 1.15
 --- !u!1001 &431360129
@@ -3818,7 +3818,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8086786679386481375, guid: 6a64a7a5a042f48748bfcfcb844e5e1c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6851494
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 8086786679386481375, guid: 6a64a7a5a042f48748bfcfcb844e5e1c, type: 3}
       propertyPath: m_LocalPosition.z
@@ -3882,7 +3882,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.6851494, z: -10.15}
+  home: {x: -18, y: 1.6, z: -10.15}
   yaw: 90
   slack: 1.15
 --- !u!1 &847794302
@@ -4056,7 +4056,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 308440752736939191, guid: c7baed3c8f1eb4198986edd9096dbd4e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.5811428
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 308440752736939191, guid: c7baed3c8f1eb4198986edd9096dbd4e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4124,7 +4124,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.5811428, z: 4.2}
+  home: {x: -18, y: 1.6, z: 4.2}
   yaw: 90
   slack: 1.15
 --- !u!1001 &890044484
@@ -4145,7 +4145,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1083342849776076962, guid: 5c64ec1cb59bc4812827a537eaadd2e4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6588913
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 1083342849776076962, guid: 5c64ec1cb59bc4812827a537eaadd2e4, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4209,7 +4209,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.6588913, z: -8.1}
+  home: {x: -18, y: 1.6, z: -8.1}
   yaw: 90
   slack: 1.15
 --- !u!1 &905265879
@@ -4342,7 +4342,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7662562530091313007, guid: a6f6b34de032d47d58dae53ff826658a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.5998831
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 7662562530091313007, guid: a6f6b34de032d47d58dae53ff826658a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4406,7 +4406,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.5998831, z: 0.099999905}
+  home: {x: -18, y: 1.6, z: 0.099999905}
   yaw: 90
   slack: 1.15
 --- !u!1 &959474412
@@ -4545,7 +4545,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3524381671351227878, guid: 87ee2d77cf6f84b4e8368c79710ccda0, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.7247511
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 3524381671351227878, guid: 87ee2d77cf6f84b4e8368c79710ccda0, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4613,7 +4613,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.7247511, z: -12.2}
+  home: {x: -18, y: 1.6, z: -12.2}
   yaw: 90
   slack: 1.15
 --- !u!1 &987944182
@@ -6623,7 +6623,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7435292630042532159, guid: 8e762fb8e0cb84255bc31c7a208eddb1, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6126504
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 7435292630042532159, guid: 8e762fb8e0cb84255bc31c7a208eddb1, type: 3}
       propertyPath: m_LocalPosition.z
@@ -6687,7 +6687,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.6126504, z: -1.95}
+  home: {x: -18, y: 1.6, z: -1.95}
   yaw: 90
   slack: 1.15
 --- !u!1 &1628897410
@@ -6890,7 +6890,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 752819750072869094, guid: d541af660350847a9be0dc4767e73347, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6406593
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 752819750072869094, guid: d541af660350847a9be0dc4767e73347, type: 3}
       propertyPath: m_LocalPosition.z
@@ -6958,7 +6958,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 077169cf845084f1eac0bbbdba893fe9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.TrainingMountHome
-  home: {x: -18, y: 1.6406593, z: -6.05}
+  home: {x: -18, y: 1.6, z: -6.05}
   yaw: 90
   slack: 1.15
 --- !u!1 &1677242334

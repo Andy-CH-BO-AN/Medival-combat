@@ -37,6 +37,9 @@ namespace MedievalCombat.Arena
         private MeleeCombatant _player;
         private int _active = -1;
         private int _last = -1;
+        /// <summary>The drill a challenge at the ring broke off: it goes on when he loses there.</summary>
+        private int _brokenOff = -1;
+        private bool _dueling;
         private string _wanted;
         private int _told;
         private float _tellAt;
@@ -123,7 +126,13 @@ namespace MedievalCombat.Arena
         internal MeleeCombatant Stand(FighterPick pick, Vector3 at, Quaternion rotation, Transform parent) =>
             pick.Stand(fighterPrefab, _yard.Soldiers, _yard.Weapons, parent, at + Vector3.up * 0.05f, rotation, _yard.Mounts);
 
-        internal void Arm(MeleeCombatant man, FighterPick pick) => _yard.Weapons.Arm(man, pick.Weapon, pick.Shield);
+        internal void Arm(MeleeCombatant man, FighterPick pick)
+        {
+            if (man.Weapon != _yard.Weapons.Get(pick.Weapon))
+            {
+                _yard.Weapons.Arm(man, pick.Weapon, pick.Shield);
+            }
+        }
 
         private DrillMaster MasterOf(int lesson) => lesson switch
         {
@@ -206,6 +215,16 @@ namespace MedievalCombat.Arena
             if (_player == null || GamePause.IsPaused || _player.IsDead || Time.time < _restUntil)
             {
                 return;
+            }
+
+            if (_dueling && !_duel.Fighting)
+            {
+                _dueling = false;
+                if (_active == Ring)
+                {
+                    _active = _brokenOff;
+                    _wanted = null;
+                }
             }
 
             if (_active >= 0)
@@ -320,6 +339,8 @@ namespace MedievalCombat.Arena
 
         private void OnChallenged(TrainingInstructor instructor)
         {
+            _brokenOff = _active;
+            _dueling = true;
             _active = Ring;
             _wanted = null;
             _tellAt = Time.time + LineSeconds;
