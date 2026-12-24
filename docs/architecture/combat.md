@@ -1,0 +1,41 @@
+# 近戰
+
+核心是 `MeleeCombatant`（`Scripts/Runtime/Combat/MeleeCombatant.cs`，弓／騎乘／爬梯拆在 partial）。它不讀輸入。
+
+## 階段
+
+`Idle` → `Windup` → `Release`（只有這段能打中）→ `Recovery`。另外有 `Block`、`Stunned`、`ChangingWeapon`。
+
+兩種近戰：8 向揮砍，以及朝準心的刺。姿勢在 view anchor 空間裡用程式擺，所以跟著視線。大斧和長劍的下劈／橫砍可以改走全身動畫（`wholeBodySwing`），武器跟著手走。
+
+## 判定
+
+出手時把刃上的 capsule 從上一格掃到這一格，轉太快就加 substep，避免穿過去。每一刀每個身體最多打中一次。順序：
+
+1. 別人的刃：對方在揮就拚刀（clash）；對方在格擋就走格擋／parry。
+2. 身體的 `HitZone`：先問防禦，沒擋住才扣血。
+3. 環境：刀彈開，這次揮砍結束。
+
+打在 `edgeStart` 以內（矛桿、斧柄）傷害乘 `shaftDamageScale`（預設 0.3），而且不會一擊殺。
+
+## 防禦
+
+`ResolveIncoming`：
+
+- 舉盾：盾吸收，不能 parry。盾放下時，真的砍到盾面也擋，一樣扣耐力。
+- 武器格擋：準心前方約 60°（盾約 80°，各盾不同）。
+- 剛按下格擋的 `ParryWindow` 內（長劍乘 1.5）是 parry：不扣耐力，對方僵直，自己下一刀蓄力減半。
+- 單手死擋接不住大斧揮砍（`crushesOneHandBlock`）和長矛／長槍／軍旗槍的刺（`piercesOneHandBlock`）：破防，傷害乘 `crushThroughDamageScale`（0.5），而且這一下不致死。雙手武器、盾、準時 parry 仍擋得住。
+- 平舉騎槍：沒舉盾就擋不住，也不能 parry。
+- 空手只能擋空手，擋不住兵器，也不跟兵器拚刀。
+- 耐力不夠就破防，僵直約 1 秒。
+
+盾擊、踢：打中舉著格擋的人會破防不扣血；打中沒防備的人扣血並踉蹌。騎乘時不能踢、不能盾擊。
+
+手斧砍在盾上會勾開盾（`hooksShield`）。
+
+## 耐力
+
+`Stamina`。格擋、盾擋、佯攻、盾擊、踢都會扣。盔甲重量降低恢復速度。數值在戰鬥元件和武器資產上，不要抄進測試。
+
+相關：[weapons.md](weapons.md)、[hits.md](hits.md)、[archery.md](archery.md)。測試：`CombatRulesTests`、`MeleeAttackTests`、`MeleeDefenseTests`，以及各武器 suite。

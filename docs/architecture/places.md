@@ -1,0 +1,29 @@
+# 場地產生（共用）
+
+多數場地在元件 `OnEnable` 時用程式長出來，場景檔裡幾乎不存網格。改外觀改產生器，不要只在 Scene 視窗裡手擺，否則 **Build All Scenes** 會蓋掉。
+
+## 共用工具
+
+| 程式 | 用途 |
+| --- | --- |
+| `MeshBuilder` | 組網格 |
+| `PlantMesh`、`TownGrassMesh`、`TownTreeMesh` | 植物 |
+| `MedievalPlace`（`.Ground` `.Houses` `.Masonry` `.Props` `.Trees` `.Life`） | 中世紀城鎮和堡壘共用的地面、房屋、石作、道具、樹 |
+| `InvisibleWall` | 擋人、不擋箭的邊界 |
+| `IWeatherScenery` | 場地怎麼回應天氣（濕地、積雪） |
+| `FireFlicker`、`Flames` | 火 |
+| `RidingLimits` | 坐騎禁區 |
+
+各場地入口：
+
+- 競技場 `Colosseum` + `ColosseumLayout` → [colosseum.md](colosseum.md)
+- 草地 `Grassland` + `GrasslandLayout` → [grassland.md](grassland.md)
+- 中世紀城鎮 `MedievalTown` + `MedievalTownLayout` → [medieval-town.md](medieval-town.md)
+- 維京城鎮 `VikingTown` + `TownLayout` → [viking-town.md](viking-town.md)
+- 堡壘 `Fortress` + `FortressLayout` → [fortress.md](fortress.md)
+
+訓練場 `M0_Arena` 由 `M0ArenaBuilder` 產生，裡面有木樁 `TrainingDummy`、陪練 `SparringPartner`、對決 NPC。
+
+貼圖產生腳本在 repo 根目錄 `scripts/gen-*.py`。畫面問題見 skill `unity-scene-realism`。
+
+測試：`MeshBuilderTests`、`ArenaSmokeTests`，以及各場地自己的 suite。

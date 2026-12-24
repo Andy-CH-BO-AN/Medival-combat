@@ -158,5 +158,5 @@ Things that go wrong:
 2. Measure: `… muted_unity.py capture …/photos/wrists.cs`.
 3. Look: `photos/hands.cs`, `photos/bodies.cs` and `photos/first_person.cs`. Zoom in on both hands.
    Passing numbers do not mean that it looks right.
-4. Update `ATTRIBUTION.md` and the README, then follow `git-change-conventions`. Models and
+4. Update `ATTRIBUTION.md` and `docs/architecture/assets.md`, then follow `git-change-conventions`. Models and
    textures go through Git LFS.
