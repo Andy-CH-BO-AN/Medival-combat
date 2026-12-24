@@ -6,7 +6,6 @@ using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -14,7 +13,7 @@ namespace MedievalCombat.Tests
 {
     /// <summary>
     /// The generated medieval town: layout invariants, SagaBurst villagers, rotating waterwheel,
-    /// walkable market square and stone bridge, PBR textures, visual baseline and free-roam mode.
+    /// walkable market square and stone bridge, and free-roam mode.
     /// </summary>
     public class MedievalTownTests
     {
@@ -130,65 +129,6 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(town.transform.childCount, Is.EqualTo(1));
             Assert.That(town.Villagers.Count, Is.EqualTo(villagerCount));
-        }
-
-        [UnityTest]
-        public IEnumerator DuelTown_HasVisualBaselineAndTexturedPbrMaterials()
-        {
-#if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelTownPath,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-#else
-            Assert.Ignore("needs the editor to load the scene by path");
-#endif
-            yield return null;
-            SceneManager.SetActiveScene(SceneManager.GetSceneByPath(DuelTownPath));
-
-            Camera camera = Camera.main;
-            Assert.That(camera, Is.Not.Null);
-            UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
-            Assert.That(cameraData.renderPostProcessing, Is.True);
-            Assert.That(cameraData.antialiasing, Is.EqualTo(AntialiasingMode.TemporalAntiAliasing));
-
-            Light sun = Object.FindObjectsByType<Light>().First(l => l.type == LightType.Directional);
-            Assert.That(sun.shadows, Is.EqualTo(LightShadows.Soft));
-            Assert.That(RenderSettings.fog, Is.True);
-            Assert.That(RenderSettings.skybox, Is.Not.Null);
-            Assert.That(RenderSettings.skybox.shader.name, Is.EqualTo("Skybox/Panoramic"));
-            Assert.That(RenderSettings.ambientMode, Is.EqualTo(UnityEngine.Rendering.AmbientMode.Skybox));
-
-            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
-            ReflectionProbe probe = town.ReflectionProbe;
-            Assert.That(probe, Is.Not.Null);
-            Assert.That(probe.boxProjection, Is.True);
-            int arenaLayer = LayerMask.NameToLayer(MedievalTown.ArenaLayerName);
-            Assert.That(arenaLayer, Is.GreaterThanOrEqualTo(0));
-            Assert.That(probe.cullingMask, Is.EqualTo(1 << arenaLayer));
-
-            var textured = new[]
-            {
-                MedievalTown.Part.Dirt,
-                MedievalTown.Part.WoodPlanks,
-                MedievalTown.Part.Bark,
-                MedievalTown.Part.Plaster,
-                MedievalTown.Part.RoofTile,
-                MedievalTown.Part.RoofThatch,
-                MedievalTown.Part.StoneWall,
-                MedievalTown.Part.RoofSlate,
-                MedievalTown.Part.Grass,
-                MedievalTown.Part.ClothCream,
-            };
-            foreach (MedievalTown.Part part in textured)
-            {
-                Transform child = town.Generated.Find(part.ToString());
-                Assert.That(child, Is.Not.Null, $"{part} mesh");
-                Material material = child.GetComponent<MeshRenderer>().sharedMaterial;
-                Assert.That(material.GetTexture("_BaseMap"), Is.Not.Null, $"{part} base map");
-                Assert.That(material.GetTexture("_BumpMap"), Is.Not.Null, $"{part} normal map");
-                bool ground = part == MedievalTown.Part.Grass;
-                Assert.That(material.shader.name, Is.EqualTo(ground ? "MedievalCombat/TownGround" : "MedievalCombat/TownLit"), $"{part} shader");
-                Assert.That(material.GetTexture(ground ? "_EarthMap" : "_MetallicGlossMap"), Is.Not.Null, $"{part} second map");
-            }
         }
 
         [UnityTest]

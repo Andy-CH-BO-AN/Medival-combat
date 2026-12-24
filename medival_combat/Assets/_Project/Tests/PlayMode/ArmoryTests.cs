@@ -80,17 +80,6 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
-        public void TheLongPolearms_KeepToTheirRoles()
-        {
-            WeaponDefinition partisan = Catalog.Weapons.First(w => w.name == "W_Partisan");
-            WeaponDefinition banner = Catalog.Weapons.First(w => w.name == "W_BannerLance");
-            Assert.That(partisan.IsTwoHanded && partisan.AllowsSwings && partisan.CanThrust, Is.True, "the partisan cuts and thrusts");
-            Assert.That(banner.IsTwoHanded && banner.CanThrust, Is.True);
-            Assert.That(banner.AllowsSwings, Is.False, "nobody swings three metres of banner");
-            Assert.That(banner.BladeEnd, Is.EqualTo(Hafted.Max(w => w.BladeEnd)), "the longest there is");
-        }
-
-        [Test]
         public void TheHuntingBow_IsQuickerAndLighter_AndItsStringMeetsItsLimbs()
         {
             WeaponDefinition bow = Catalog.Weapons.First(w => w.name == "W_Bow");

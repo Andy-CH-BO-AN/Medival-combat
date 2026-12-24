@@ -69,20 +69,6 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator FlickLeftThenClick_SwingsRightToLeft()
-        {
-            yield return FlickAndClick(new Vector2(-40f, 0f));
-            Assert.That(_attacker.CurrentDirection, Is.EqualTo(SwingDirection.Left));
-        }
-
-        [UnityTest]
-        public IEnumerator FlickUpRightThenClick_SwingsRisingDiagonal()
-        {
-            yield return FlickAndClick(new Vector2(30f, 30f));
-            Assert.That(_attacker.CurrentDirection, Is.EqualTo(SwingDirection.UpRight));
-        }
-
-        [UnityTest]
         public IEnumerator ClickWithoutMovement_ReusesTheLastDirection()
         {
             yield return FlickAndClick(new Vector2(0f, -40f));

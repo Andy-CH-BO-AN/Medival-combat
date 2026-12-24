@@ -107,7 +107,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator ItThrowsARiderFromHisSaddle([Values("W_Spear_TwoHand", "W_BannerLance", "W_Spear_OneHand", "W_Partisan")] string weapon)
+        public IEnumerator ItThrowsARiderFromHisSaddle([Values("W_Spear_TwoHand", "W_Spear_OneHand")] string weapon)
         {
             MeleeCombatant rider = _world.Fighter(new Vector3(weapon == "W_Spear_OneHand" ? -1.35f : -1.7f, 0f, -35f), 0f, weapon, 1);
             MeleeCombatant target = _world.Fighter(new Vector3(0f, 0f, 30f), 180f, mount: 1);

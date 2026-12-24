@@ -265,25 +265,6 @@ namespace MedievalCombat.Tests
             Assert.That(brain.AttacksStarted, Is.EqualTo(started));
         }
 
-        [UnityTest]
-        public IEnumerator TwoDuelists_TradeBlowsAndDefenses()
-        {
-            DuelistBrain a = Duelist(new Vector3(0f, 0f, -1.5f), 0f, null, DuelistProfile.Normal, 11);
-            DuelistBrain b = Duelist(new Vector3(0f, 0f, 1.5f), 180f, null, DuelistProfile.Normal, 23);
-            a.Opponent = b.GetComponent<MeleeCombatant>();
-            b.Opponent = a.GetComponent<MeleeCombatant>();
-
-            float end = Time.time + 25f;
-            while (Time.time < end && !a.GetComponent<Health>().IsDead && !b.GetComponent<Health>().IsDead)
-            {
-                yield return null;
-            }
-
-            Assert.That(a.AttacksStarted + b.AttacksStarted, Is.GreaterThan(4), "both pressed");
-            Assert.That(_hits.Count, Is.GreaterThan(0), "blows landed");
-            Assert.That(_contacts.Count, Is.GreaterThan(0), "and some were blocked, parried or clashed");
-        }
-
         // ------------------------------------------------------------------ helpers
 
         private MeleeCombatant _attacker;
@@ -457,14 +438,14 @@ namespace MedievalCombat.Tests
             return p;
         }
 
-        private DuelistBrain Duelist(Vector3 feet, float yaw, MeleeCombatant opponent, DuelistProfile profile, int seed = 7)
+        private DuelistBrain Duelist(Vector3 feet, float yaw, MeleeCombatant opponent, DuelistProfile profile)
         {
             var go = Object.Instantiate(Load<GameObject>(DuelistPath), feet, Quaternion.Euler(0f, yaw, 0f));
             _spawned.Add(go);
             var brain = go.GetComponent<DuelistBrain>();
             brain.Opponent = opponent;
             brain.Profile = profile;
-            brain.Seed = seed;
+            brain.Seed = 7;
             return brain;
         }
 

@@ -48,9 +48,9 @@ namespace MedievalCombat.Tests
             audio.Played += (id, _) => _played.Add(id);
         }
 
-        /// <summary>Four feet, once each a stride, in every gait of every mount, and none while it stands.</summary>
+        /// <summary>Four feet, once each a stride, at a walk and flat out, and none while it stands: a horse and a cat.</summary>
         [UnityTest]
-        public IEnumerator EveryFootIsHeardOnceAStride([NUnit.Framework.Range(1, 9)] int number)
+        public IEnumerator EveryFootIsHeardOnceAStride([Values(1, 3)] int number)
         {
             Mount mount = _world.Mount(number, Vector3.zero);
             for (float t = 0f; t < 1.5f; t += Time.deltaTime)

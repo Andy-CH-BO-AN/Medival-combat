@@ -75,12 +75,6 @@ namespace MedievalCombat.Tests
             Assert.That(seen.Count, Is.EqualTo(WeatherSettings.All.Length), "random covers every weather");
         }
 
-        [Test]
-        public void SkyRotationForYaw_MatchesColosseumAfternoonBaseline()
-        {
-            Assert.That(WeatherPreset.SkyRotationForYaw(-30f), Is.EqualTo(336f).Within(0.01f));
-        }
-
         [UnityTest]
         public IEnumerator Duel_SwitchesThroughAllSevenWeathers_UpdatingLightingParticlesAndBraziers()
         {

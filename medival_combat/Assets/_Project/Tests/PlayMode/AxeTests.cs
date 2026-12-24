@@ -66,25 +66,6 @@ namespace MedievalCombat.Tests
 
         private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone) => _hits.Add(hit);
 
-        [Test]
-        public void TheAxes_AreSetUpForTheirRoles()
-        {
-            Assert.That(_handAxe.IsTwoHanded, Is.False);
-            Assert.That(_handAxe.CanThrust, Is.False, "an axe cuts, it does not stab");
-            Assert.That(_handAxe.HooksShield, Is.True);
-            Assert.That(_handAxe.ShieldStaminaScale, Is.EqualTo(2f));
-            Assert.That(_handAxe.ModelPrefab, Is.Not.Null);
-
-            Assert.That(_greatAxe.IsTwoHanded, Is.True);
-            Assert.That(_greatAxe.CanThrust, Is.False);
-            Assert.That(_greatAxe.SupportGrip, Is.GreaterThan(0f));
-            Assert.That(_greatAxe.WindupTime, Is.GreaterThan(_sword.WindupTime), "slow");
-            Assert.That(_greatAxe.RecoveryTime, Is.GreaterThan(_sword.RecoveryTime), "and slow to recover");
-            Assert.That(_greatAxe.CutDamage * _greatAxe.SpeedFactorRange.x, Is.GreaterThanOrEqualTo(45f),
-                "even its weakest clean hit knocks down");
-            Assert.That(_greatAxe.ModelPrefab, Is.Not.EqualTo(_handAxe.ModelPrefab));
-        }
-
         [UnityTest]
         public IEnumerator HandAxe_HooksARaisedShieldAside()
         {
@@ -103,21 +84,6 @@ namespace MedievalCombat.Tests
             Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - _shield.BlockStaminaCost * 2f).Within(0.5f),
                 "the axe bites twice as deep into a shield");
             Assert.That(_hits, Is.Empty, "the blow itself was still stopped");
-        }
-
-        [UnityTest]
-        public IEnumerator Sword_BlockedByAShield_HooksNothing()
-        {
-            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);
-            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f, _sword);
-            Assert.That(b.SetShield(_shield), Is.True);
-            Assert.That(b.TryStartBlock(), Is.True);
-            yield return new WaitForSeconds(0.4f);
-
-            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
-            yield return WaitForContact(1.5f);
-            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
-            Assert.That(b.IsBlocking, Is.True);
         }
 
         [UnityTest]

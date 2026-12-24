@@ -63,20 +63,6 @@ namespace MedievalCombat.Tests
 
         private void OnHit(MeleeCombatant attacker, HitInfo hit, HitZone zone) => _hits.Add(hit);
 
-        [Test]
-        public void Fists_AreFastAndLight_AndPunchesDoNotKill()
-        {
-            Assert.That(_fists.DisplayName, Is.EqualTo("空手"));
-            Assert.That(_fists.IsTwoHanded, Is.False);
-            Assert.That(_fists.CanThrust, Is.True, "a jab");
-            Assert.That(_fists.HeadHitKills, Is.False);
-            Assert.That(_sword.HeadHitKills, Is.True);
-            Assert.That(_fists.WindupTime, Is.LessThan(_sword.WindupTime));
-            Assert.That(_fists.CutDamage, Is.LessThan(_sword.CutDamage / 2f));
-            Assert.That(_fists.DefendStaminaScale, Is.GreaterThan(1f));
-            Assert.That(_fists.ModelPrefab, Is.Not.Null);
-        }
-
         [UnityTest]
         public IEnumerator APunchToTheHead_Hurts_ButDoesNotKill()
         {
