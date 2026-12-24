@@ -79,6 +79,36 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator BareFists_AlternateLeftAndRight_UnlessCarryingAShield()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _fists);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.75f), 180f, _sword);
+
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            bool firstLeft = a.PunchingLeft;
+            yield return WaitIdle(a);
+            Assert.That(_hits.Count, Is.EqualTo(1), "first punch landed");
+
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            bool secondLeft = a.PunchingLeft;
+            Assert.That(secondLeft, Is.Not.EqualTo(firstLeft), "second punch uses the other hand");
+            yield return WaitIdle(a);
+            Assert.That(_hits.Count, Is.EqualTo(2), "second punch landed");
+
+            Assert.That(a.TryStartAttack(SwingDirection.Right), Is.True);
+            Assert.That(a.PunchingLeft, Is.EqualTo(firstLeft), "third punch alternates back");
+            yield return WaitIdle(a);
+
+            Assert.That(a.SetShield(_shield), Is.True);
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(a.PunchingLeft, Is.False, "carrying a shield punches with the right hand only");
+            yield return WaitIdle(a);
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(a.PunchingLeft, Is.False, "still right hand with a shield");
+            yield return WaitIdle(a);
+        }
+
+        [UnityTest]
         public IEnumerator BlockingWithBareArms_CostsMoreStamina()
         {
             MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);

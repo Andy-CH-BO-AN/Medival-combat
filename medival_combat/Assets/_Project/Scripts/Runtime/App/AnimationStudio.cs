@@ -590,7 +590,7 @@ namespace MedievalCombat.App
 
                     if (weapon.IsBareHanded)
                     {
-                        return "（空手只出拳）" + SoldierAnimation.Punch.Clip;
+                        return "（空手只出拳）" + SoldierAnimation.Punch.Clip + (Fighter.PunchingLeft ? "・左" : "・右");
                     }
 
                     if (!weapon.AllowsSwings)
