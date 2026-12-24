@@ -132,6 +132,8 @@ namespace MedievalCombat.Tests
             yield return Load(ExplorePath);
             Mount[] horses = Mount.All.ToArray(); // a search of the scene leaves out what is never saved with it
             Assert.That(horses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");
+            Assert.That(horses.Count(horse => FortressLayout.Stable.Holds(horse.transform.position)), Is.EqualTo(3), "three in the stable");
+            Assert.That(horses.Count(horse => FortressLayout.Paddock.Holds(horse.transform.position)), Is.EqualTo(2), "two in the paddock");
             Assert.That(horses.Select(horse => horse.Rider), Is.All.Null);
 
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
