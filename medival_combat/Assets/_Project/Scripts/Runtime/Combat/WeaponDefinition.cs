@@ -139,8 +139,8 @@ namespace MedievalCombat.Combat
         [Tooltip("The bow raised to shoot (view space): the grip, and where its upper limb points.")]
         [SerializeField] private Vector3 aimGripPosition = new Vector3(0.07f, -0.18f, 0.56f);
         [SerializeField] private Vector3 aimBowDirection = new Vector3(0.42f, 0.9f, 0f);
-        [Tooltip("The same for a visible body: the string comes back to the corner of its jaw.")]
-        [SerializeField] private Vector3 bodyAimGripPosition = new Vector3(0.07f, -0.27f, 0.74f);
+        [Tooltip("The same for a visible body: drawn in to each archer's straight bow arm, so the string comes back to the corner of its jaw.")]
+        [SerializeField] private Vector3 bodyAimGripPosition = new Vector3(0.07f, -0.27f, 0.94f);
         [SerializeField] private Vector3 bodyAimBowDirection = new Vector3(0.14f, 1f, 0f);
         [Tooltip("Worn at the right hip with this weapon (optional).")]
         [SerializeField] private GameObject quiverPrefab;

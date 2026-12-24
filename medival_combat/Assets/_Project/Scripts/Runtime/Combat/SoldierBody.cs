@@ -71,8 +71,6 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 120f)] private float supportGripRoll = 30f;
         [Tooltip("How much further than the arm itself a grip may be from its shoulder: what the upper body's lean and turn add (m).")]
         [SerializeField, Min(0f)] private float reachAllowance = 0.05f;
-        [Tooltip("How much further forward than a straight arm the body brings a bow by leaning into it (m).")]
-        [SerializeField, Min(0f)] private float bowLean = 0.06f;
         [Tooltip("Fastest the upper body turns or bends to reach (degrees per second).")]
         [SerializeField, Min(1f)] private float maxTorsoTurnSpeed = 300f;
         [Tooltip("Most a shoulder comes forward (clavicle) to reach a grip.")]
@@ -98,16 +96,16 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float shieldBashTravel = 0.22f;
 
         [Header("Bow")]
-        [Tooltip("Where the right elbow points while drawing: back, in line with the arrow (body space).")]
-        [SerializeField] private Vector3 drawElbowHint = new Vector3(0.6f, 0.1f, -1f);
+        [Tooltip("Where the right elbow points while drawing: out to the right and slightly back, clear of the torso (body space).")]
+        [SerializeField] private Vector3 drawElbowHint = new Vector3(1f, 0f, -0.5f);
         [Tooltip("Where the left elbow points while holding the bow: out and down, clear of the string.")]
         [SerializeField] private Vector3 bowElbowHint = new Vector3(-1f, -0.35f, 0f);
         [Tooltip("The fingers' joints hooked on the string (degrees), and how far past a fist's hold it lies (m).")]
         [SerializeField] private Vector3 stringCurl = new Vector3(25f, 85f, 45f);
         [SerializeField, Min(0f)] private float stringInFingers = 0.03f;
         [SerializeField, Min(0.005f)] private float bowGripRadius = 0.026f;
-        [Tooltip("How much further than its clip the chest turns side on to draw (degrees).")]
-        [SerializeField, Range(0f, 80f)] private float sideOnTurn = 30f;
+        [Tooltip("How far side on the shoulders turn to draw a bow (degrees, left shoulder towards the target).")]
+        [SerializeField, Range(0f, 85f)] private float sideOnTurn = 72f;
 
         [Header("Animation")]
         [Tooltip("Seconds to blend from the ragdoll's pose back to the animation once standing.")]
@@ -689,6 +687,11 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            // Turn side on for a drawn bow before measuring the shoulders, so next frame's
+            // InBowReach knows where the side-on bow shoulder is (no feedback with ReachWithBody).
+            bool bowAiming = _combatant != null && !_combatant.HandsOpen && _combatant.HasBow
+                && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
+            TurnSideOn(bowAiming);
             MeasureShoulders();
             PlaceHands();
             if (standing)
@@ -866,7 +869,7 @@ namespace MedievalCombat.Combat
 
             _combatant.BodyClearance.RightReach = _right.Length + reachAllowance;
             _combatant.BodyClearance.LeftReach = _left.Length + reachAllowance;
-            _combatant.BodyClearance.BowReach = _left.Length + _left.GripOffset + bowLean;
+            _combatant.BodyClearance.BowReach = _left.Length * 0.985f + _left.GripOffset;
         }
 
         /// <summary>
@@ -1122,7 +1125,6 @@ namespace MedievalCombat.Combat
             // The string lies in the bend of the fingers, not in the palm.
             Vector3 drawing = nock - shot * stringInFingers;
             bool aiming = _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
-            TurnSideOn(aiming);
             if (!_mannequin.IsLimp)
             {
                 ReachWithBody(_right.WristFor(drawing, shaft, shot, transform), true,
@@ -1136,24 +1138,72 @@ namespace MedievalCombat.Combat
             _left.Wrap(rig.forward, bowGripRadius, gripCurl);
         }
 
+        /// <summary>Most the hips turn side on with the stance while drawing on foot (degrees).</summary>
+        private const float MaxArcherHipTurn = 32f;
+
         /// <summary>
-        /// An archer draws side on, the left shoulder towards the target: the chest turns from the
-        /// waist while the head keeps looking at it.
+        /// An archer draws side on, the left shoulder towards the target: on foot the hips take
+        /// part of the turn and the spine shares the rest, while the neck and head keep looking at
+        /// the target. In the saddle <see cref="Sit"/> already shares the main turn up the spine,
+        /// and this closes the remainder left by the clip.
         /// </summary>
         private void TurnSideOn(bool aiming)
         {
-            // It turns as the string comes back: before that the drawing hand could not reach it.
-            float wanted = !aiming ? 0f : _combatant.IsDrawing ? Mathf.InverseLerp(0.4f, 0.95f, _combatant.Draw) : 1f;
+            // Turns as the string comes back: before that the drawing hand could not reach it.
+            float wanted = !aiming ? 0f : _combatant.IsDrawing ? Mathf.InverseLerp(0.25f, 0.9f, _combatant.Draw) : 1f;
             _sideOn = firstPerson ? 0f : Mathf.MoveTowards(_sideOn, wanted, Time.deltaTime / 0.3f);
-            Transform spine = Bone(HumanBodyBones.Spine);
-            Transform head = Bone(HumanBodyBones.Head);
-            if (_sideOn <= 0f || spine == null || _mannequin.IsLimp)
+            if (_sideOn <= 0f || _mannequin.IsLimp || _right == null || _left == null)
             {
                 return;
             }
 
+            Vector3 across = transform.InverseTransformDirection(_right.Shoulder - _left.Shoulder);
+            float currentYaw = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg;
+            bool seated = _combatant != null && _combatant.Ride != null;
+            float delta = (sideOnTurn - currentYaw) * SwingMath.SmoothStep01(_sideOn);
+            if (delta <= 0.01f)
+            {
+                return;
+            }
+
+            Transform head = Bone(HumanBodyBones.Head);
+            Transform neck = Bone(HumanBodyBones.Neck);
             Quaternion looking = head != null ? head.rotation : Quaternion.identity;
-            spine.rotation = Quaternion.AngleAxis(sideOnTurn * SwingMath.SmoothStep01(_sideOn), transform.up) * spine.rotation;
+
+            float hipTurn = seated ? 0f : Mathf.Min(delta * 0.45f, MaxArcherHipTurn);
+            if (hipTurn > 0.01f && _hips != null)
+            {
+                _hips.rotation = Quaternion.AngleAxis(hipTurn, transform.up) * _hips.rotation;
+            }
+
+            float spineTurn = delta - hipTurn;
+            int joints = 0;
+            for (int i = 0; i < SpineBones.Length; i++)
+            {
+                if (Bone(SpineBones[i]) != null)
+                {
+                    joints++;
+                }
+            }
+
+            if (joints > 0 && spineTurn > 0.01f)
+            {
+                Quaternion step = Quaternion.AngleAxis(spineTurn / joints, transform.up);
+                for (int i = 0; i < SpineBones.Length; i++)
+                {
+                    Transform b = Bone(SpineBones[i]);
+                    if (b != null)
+                    {
+                        b.rotation = step * b.rotation;
+                    }
+                }
+            }
+
+            if (neck != null)
+            {
+                neck.rotation = Quaternion.AngleAxis(-delta * 0.5f, transform.up) * neck.rotation;
+            }
+
             if (head != null)
             {
                 head.rotation = looking;
