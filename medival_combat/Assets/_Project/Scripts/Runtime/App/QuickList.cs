@@ -26,7 +26,7 @@ namespace MedievalCombat.App
         private MenuList _list;
         private MenuList _battle;
         private bool _inBattle;
-        private bool _onlyBattle; // opened at the battle page: back leads out, not to the list
+        private Action _battleBack; // opened at the battle page: back leads there, not to the list
         private MenuList _grid;
         private string _gridName;
         private Func<int, SoldierCard?> _gridCard;
@@ -290,12 +290,17 @@ namespace MedievalCombat.App
 
         // ------------------------------------------------------------------ opening and shutting
 
-        public void Open() => Open(battle: false);
+        public void Open() => Open(null);
 
-        /// <summary>Straight to the page of the battle, for the gate that leads there.</summary>
-        public void OpenBattle() => Open(battle: true);
+        /// <summary>Straight to the page of the battle, with this field picked.</summary>
+        /// <param name="back">Done as the page is left again without a battle.</param>
+        public void OpenBattle(DuelField field, Action back)
+        {
+            BattleSettings.Field = field;
+            Open(back);
+        }
 
-        private void Open(bool battle)
+        private void Open(Action battleBack)
         {
             if (IsOpen || _list == null)
             {
@@ -305,9 +310,9 @@ namespace MedievalCombat.App
             MenuInput.Take();
             _input.Reset();
             _grid = null;
-            _onlyBattle = battle;
+            _battleBack = battleBack;
             _list.Select(0);
-            ShowBattle(battle);
+            ShowBattle(battleBack != null);
             IsOpen = true;
             Shown?.Invoke(true);
         }
@@ -333,9 +338,9 @@ namespace MedievalCombat.App
 
         private void LeaveBattlePage()
         {
-            if (_onlyBattle)
+            if (_battleBack != null)
             {
-                Close();
+                Leave(_battleBack);
             }
             else
             {

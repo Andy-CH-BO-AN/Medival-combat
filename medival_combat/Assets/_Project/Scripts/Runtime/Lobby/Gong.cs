@@ -7,7 +7,7 @@ namespace MedievalCombat.Lobby
 {
     /// <summary>
     /// The gong that starts the fight. Any blow or arrow of anybody's that meets its disc counts, and
-    /// so does E. Struck, it swings on its rope.
+    /// so does E. Struck, it swings on its rope. F is for a battle of squads here instead.
     /// </summary>
     public sealed class Gong : Spot
     {
@@ -22,6 +22,8 @@ namespace MedievalCombat.Lobby
 
         /// <summary>What a strike leads to, for the words beside it.</summary>
         public Func<string> Says { get; set; }
+        /// <summary>What F leads to: the battle of squads in this arena.</summary>
+        public Action Battle { get; set; }
 
         /// <summary>Struck by this fighter's weapon or arrow; null when it was only touched (E).</summary>
         public event Action<MeleeCombatant> Struck;
@@ -33,8 +35,11 @@ namespace MedievalCombat.Lobby
         public override string Title => "開打";
         public override string Trait => Says != null ? Says() : null;
         public override string MineVerb => "敲鑼";
+        public override string TheirVerb => "會戰";
 
         public override void UseMine() => Ring(null);
+
+        public override void UseTheirs() => Battle?.Invoke();
 
         public void Build(PropMaterials materials)
         {

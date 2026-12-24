@@ -18,7 +18,7 @@ namespace MedievalCombat.Lobby
     /// Where the game starts, instead of a menu: you stand in the arena in first person with the last
     /// weapon in your hand. Look at a thing and E takes it, F gives it to your opponent; strike with
     /// a man of the line in the crosshair and he is your opponent; strike the gong to fight; walk
-    /// through a gate to the grassland, the training ground or out of the game.
+    /// into a gate to choose what to do on the field behind it, to train or to leave the game.
     /// Whoever would rather not walk has Enter (the same fight again), Tab (the <see cref="QuickList"/>)
     /// and Esc (settings) from the first moment.
     ///
@@ -60,7 +60,7 @@ namespace MedievalCombat.Lobby
         private readonly List<Spot> _spots = new List<Spot>();
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
         private readonly MenuInput _askInput = new MenuInput();
-        private MenuList _ask;
+        private string _question;
         private QuickList _quick;
         private PauseMenu _pause;
         private CombatAudio _audio;
@@ -93,8 +93,9 @@ namespace MedievalCombat.Lobby
         public QuickList QuickList => _quick;
         /// <summary>What is being looked at, or null.</summary>
         public Spot Focus { get; private set; }
-        /// <summary>The question on leaving the game is up.</summary>
-        public bool IsAsking => _ask != null;
+        /// <summary>The answers to the question that is up (what to do behind a gate, or whether to leave the game), or null.</summary>
+        public MenuList Answers { get; private set; }
+        public bool IsAsking => Answers != null;
 
         /// <summary>How another scene is gone to; replaced by tests.</summary>
         public Action<string> Travel { get; set; } = Blink.Into;
@@ -144,6 +145,7 @@ namespace MedievalCombat.Lobby
             Gong.Build(materials);
             Gong.Says = () => $"對 {Picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}";
             Gong.Struck += OnGong;
+            Gong.Battle = () => _quick.OpenBattle(DuelField.Colosseum, StayHere);
         }
 
         private void BuildSundial()
@@ -161,23 +163,21 @@ namespace MedievalCombat.Lobby
         /// </summary>
         private void BuildGates()
         {
-            AddGate(0f, "草地", () => $"走進去就跟 {Picks.TheirName} 開打", () => Fight(DuelField.Grassland));
+            AddField(0f, DuelField.Grassland);
             AddGate(180f, "訓練場", () => Picks.Mine.Mount > 0 ? "騎馬練衝鋒" : "木樁和陪練", Train);
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
-            AddTown(240f, DuelField.MedievalTown, GameScenes.TownExplore);
-            AddTown(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
-            AddTown(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress, "堡壘裡");
-            AddGate(220f, "會戰", () => "兩隊人馬對打，先挑場地和人數", () => _quick.OpenBattle(), "挑選");
+            AddField(240f, DuelField.MedievalTown, GameScenes.TownExplore);
+            AddField(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
+            AddField(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress);
         }
 
-        /// <summary>Walk in to look round, or have it out there.</summary>
-        private void AddTown(float degrees, DuelField field, string scene, string there = "鎮上")
+        /// <summary>A field to fight on, and to look round in where there is a scene for that.</summary>
+        private void AddField(float degrees, DuelField field, string walk = null)
         {
-            Gate gate = AddGate(degrees, DuelSettings.Label(field), () => $"自由探索，或在{there}單挑", () => Visit(scene), "進去逛");
-            gate.OrFight(() => "在那裡單挑", () => Fight(field));
+            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
         }
 
-        private Gate AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
+        private void AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
         {
             float theta = degrees * Mathf.Deg2Rad;
             var go = new GameObject("Gate " + title);
@@ -186,7 +186,6 @@ namespace MedievalCombat.Lobby
             var gate = go.AddComponent<Gate>();
             gate.Configure(title, says, enter, verb);
             _gates.Add(gate);
-            return gate;
         }
 
         // ------------------------------------------------------------------ the player
@@ -440,7 +439,7 @@ namespace MedievalCombat.Lobby
 
             if (IsAsking)
             {
-                Ask();
+                Answer();
                 return;
             }
 
@@ -615,11 +614,35 @@ namespace MedievalCombat.Lobby
             _pause.Allowed = false;
         }
 
-        private void AskToQuit()
+        private void AskToQuit() =>
+            Ask("離開遊戲？", new MenuList().Add(MenuRow.Do("留下", StayHere)).Add(MenuRow.Do("離開", GameScenes.Quit)));
+
+        /// <summary>At the gate of a field: everything there is to do on it.</summary>
+        private void AskWhatToDo(DuelField field, string walk)
+        {
+            MenuList answers = new MenuList()
+                .Add(MenuRow.Do("會戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))))
+                .Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
+            if (walk != null)
+            {
+                answers.Add(MenuRow.Do("逛街", () => Go(() => Visit(walk))));
+            }
+
+            Ask(DuelSettings.Label(field), answers.Add(MenuRow.Do("留在場上", StayHere, apart: true)));
+        }
+
+        private void Go(Action where)
+        {
+            StayHere(); // the question is answered
+            where();
+        }
+
+        private void Ask(string question, MenuList answers)
         {
             MenuInput.Take();
             _askInput.Reset();
-            _ask = new MenuList().Add(MenuRow.Do("留下", StayHere)).Add(MenuRow.Do("離開", GameScenes.Quit));
+            _question = question;
+            Answers = answers;
             _pause.Allowed = false;
             Focus = _aimed = null;
             Hold(true);
@@ -628,11 +651,11 @@ namespace MedievalCombat.Lobby
         private void StayHere()
         {
             MenuInput.Take();
-            _ask = null;
+            Answers = null;
             Hold(false);
         }
 
-        private void Ask()
+        private void Answer()
         {
             if (!MenuInput.Free)
             {
@@ -646,7 +669,7 @@ namespace MedievalCombat.Lobby
             }
             else
             {
-                _ask.Handle(_askInput);
+                Answers.Handle(_askInput);
             }
         }
 
@@ -680,8 +703,8 @@ namespace MedievalCombat.Lobby
             {
                 MenuStyle.ShadeLeft(1000f);
                 float y = MenuStyle.Height * 0.4f;
-                MenuStyle.Word(new Rect(112f, y - 104f, 600f, 80f), "離開遊戲？", MenuStyle.Name);
-                _ask.Draw(90f, y, 500f);
+                MenuStyle.Word(new Rect(112f, y - 104f, 600f, 80f), _question, MenuStyle.Name);
+                Answers.Draw(90f, y, 500f);
                 return;
             }
 
