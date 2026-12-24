@@ -73,12 +73,15 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | All joints a little off | the Humanoid avatar was built from hanging arms | give the avatar a real T-pose |
 | Thumb looks cut off | its first bone starts at the edge of the palm | root it inside the palm, near the wrist |
 | Thumb stands off the handle in a hook, as if broken | only its tip is aimed, so the last joint folds back | lay every joint on the handle in turn (`WrapThumb`); look from the player's eye and from the far side |
+| Hand breaks into shards when it closes, fine when open | the model's fingers have no edges at their joints | give it other hands: `replace_hands.py` in `import-glb-assets` |
+| Thumb hooks off the handle on one character only | a bone past the fingertip still points where an older finger ended | move the `_04` bones along with the finger |
 | Reversed grip | the hand picked the wrong way round the handle | fix the sign of the edge, not the elbow |
 | The player's own shoulder shrugged, opponents' fine | first person puts the shoulder at its bind place under the eyes, higher than the posed chest has it (most mounted) | limit rise and spread from the posed shoulder (`SlideShoulder`); narrowing a folded arm's shoulder flares its elbow |
 | Elbow thrown up beside the head | the wrist comes within a few cm of its own shoulder joint | turn the torso so that the shoulder goes back |
 | Two-handed poses break on one character | forearm is not 45–52 % of the arm, or the arm is under 0.50 m | fix the model: `--arm`, `--forearm` in `import-glb-assets` |
 | Hand floats off the weapon | the target is out of reach | bring the weapon nearer for that arm, do not stretch the arm |
 | Weapon goes through the body | the path was made for another body | move the weapon with `BodyClearance`, then check the hands again |
+| A two-handed spear's butt in the belly | the chest faces the enemy square, so the rear hand is in front of it | turn the body side on (`TurnBehindSpear`) and let the haft pass on the right (`PassesBeside`) |
 
 Is it the frame rate? Run the same swing at 20, 60 and 120 fps (`Time.captureFramerate`). If the
 picture is the same, it is the pose. If not, something moves a fixed amount per frame.

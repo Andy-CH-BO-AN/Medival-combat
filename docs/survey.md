@@ -89,7 +89,7 @@
     - `DuelistBrain` 有了 `Squad` 就自己找附近的敵人（`Crowd` 用 4 m 格子找，不逐一比對全部人），同一個人最多三個人圍，其他人在外圈等。選定以後照 1 對 1 的打法。
     - 約十人一隊，一隊只算一條路，每個人站在隊形裡自己的位置；窄的地方變成一路縱隊。離隊太遠的人才自己找路，每幀最多算四條。
     - 路用 Unity 內建的 NavMesh（`NavGround`），載入後照實際的碰撞體建，步行和騎乘各一份。走路仍由 `FirstPersonMotor`、`MountMotor` 做。沒有加 `com.unity.ai.navigation` 套件：它只是多了場景元件，執行時建路用內建的 `NavMeshBuilder` 就夠。
-    - 會戰（`Battles/`）沒有自己的場景：`BattleMatch.Prepare` 之後載入決鬥或逛鎮的場景，把原本的流程和村民關掉，換它接手。編隊（`Army`）和佈陣（`BattleGround`）跟流程分開。
+    - 會戰（`Battles/`）沒有自己的場景：`BattleMatch.Prepare` 之後載入決鬥、逛鎮或逛堡壘的場景，把原本的流程、村民和守衛關掉，換它接手。編隊（`Army`）和佈陣（`BattleGround`）跟流程分開。
     - 人擠人會把人壓進薄牆。維京鎮進不去的房子改成實心的凸碰撞體，人會被推出來；還是卡住的，`Strays` 在 4 秒後放回他最後站得住的地方。
     - 敵我光（`AllegianceLight`）照 SagaBurst 的 PR 684：身體上多疊一層邊緣光材質，26–30 公尺淡出，30 公尺外不畫。顏色會蓋過底色，不然在雪地和白衣上看不見。
     - 倒下 5 秒後關掉那個人的元件和碰撞（`Fallen`），最多留 80 具。

@@ -31,8 +31,8 @@ namespace MedievalCombat.Battles
 
         public static readonly TroopKind[] Kinds = { TroopKind.Sword, TroopKind.Spear, TroopKind.Bow, TroopKind.Rider };
 
-        /// <summary>The fields to pick from: those of the duel, without the fortress, where no army has a place to draw up yet.</summary>
-        public static readonly DuelField[] Fields = Array.FindAll(DuelSettings.Fields, field => field != DuelField.Fortress);
+        /// <summary>The fields to pick from: those of the duel.</summary>
+        public static DuelField[] Fields => DuelSettings.Fields;
 
         public static DuelField Field
         {
@@ -70,12 +70,13 @@ namespace MedievalCombat.Battles
         /// <summary>Riders a side on this field at most.</summary>
         public static int MostRiders(DuelField field) => field == DuelField.Colosseum ? ColosseumRiders : int.MaxValue;
 
-        /// <summary>The towns are fought in as they are walked about in: without the ring of the duel.</summary>
+        /// <summary>The towns and the fortress are fought in as they are walked about in: without the ring of the duel.</summary>
         public static string SceneOf(DuelField field) => field switch
         {
             DuelField.Colosseum => GameScenes.Duel,
             DuelField.MedievalTown => GameScenes.TownExplore,
             DuelField.VikingTown => GameScenes.ExploreVikingTown,
+            DuelField.Fortress => GameScenes.ExploreFortress,
             _ => GameScenes.FieldDuel,
         };
 
