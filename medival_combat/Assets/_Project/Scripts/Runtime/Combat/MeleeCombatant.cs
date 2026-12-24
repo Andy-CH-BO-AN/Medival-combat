@@ -44,6 +44,7 @@ namespace MedievalCombat.Combat
             Blocked,
             Parried,
             GuardBroken,
+            CrushedThrough,
         }
 
         [SerializeField] private WeaponDefinition weapon;
@@ -91,6 +92,8 @@ namespace MedievalCombat.Combat
         [Tooltip("Pause after lowering the block before it can be raised again (stops parry spam).")]
         [SerializeField, Range(0f, 1f)] private float blockCooldown = 0.25f;
         [SerializeField, Min(0f)] private float blockStaminaCost = 25f;
+        [Tooltip("Share of damage that passes through when a heavy swing or spear thrust crushes a one-handed held block.")]
+        [SerializeField, Range(0f, 1f)] private float crushThroughDamageScale = 0.5f;
         [Tooltip("Cancelling a windup into a block costs this much stamina.")]
         [SerializeField, Min(0f)] private float feintStaminaCost = 15f;
 
@@ -140,6 +143,7 @@ namespace MedievalCombat.Combat
 
         private readonly Collider[] _overlaps = new Collider[OverlapBufferSize];
         private readonly HashSet<Health> _hitThisSwing = new HashSet<Health>();
+        private readonly HashSet<Health> _crushedThisSwing = new HashSet<Health>();
         private readonly Dictionary<Health, Candidate> _candidates = new Dictionary<Health, Candidate>();
 
         private Health _health;
@@ -569,6 +573,7 @@ namespace MedievalCombat.Combat
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
+            _crushedThisSwing.Clear();
             BashStarted?.Invoke();
             return true;
         }
@@ -589,6 +594,7 @@ namespace MedievalCombat.Combat
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
+            _crushedThisSwing.Clear();
             KickStarted?.Invoke();
             return true;
         }
@@ -779,6 +785,7 @@ namespace MedievalCombat.Combat
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
+            _crushedThisSwing.Clear();
             SwingStarted?.Invoke(direction);
             return true;
         }
@@ -814,6 +821,7 @@ namespace MedievalCombat.Combat
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
+            _crushedThisSwing.Clear();
             ThrustStarted?.Invoke();
             return true;
         }
@@ -877,6 +885,52 @@ namespace MedievalCombat.Combat
         // ------------------------------------------------------------------ defense
 
         /// <summary>
+        /// True when this fighter's active defence can catch or parry the attacker's blow.
+        /// Shields stop weapons and lances; bare fists only stop bare fists; a couched lance
+        /// blows past any weapon held without a shield.
+        /// </summary>
+        public bool CanBlockWeapon(MeleeCombatant attacker)
+        {
+            if (attacker == null)
+            {
+                return false;
+            }
+
+            if (ShieldActive)
+            {
+                return true;
+            }
+
+            if (attacker.CurrentAttack == AttackKind.Lance)
+            {
+                return false;
+            }
+
+            if (weapon != null && weapon.IsBareHanded && attacker.weapon != null && !attacker.weapon.IsBareHanded)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// True when holding a one-handed weapon block (past the parry window) will be crushed or
+        /// pierced through by the attacker's heavy swing or spear thrust.
+        /// </summary>
+        public bool HeldBlockOverwhelmedBy(MeleeCombatant attacker)
+        {
+            if (attacker == null || attacker.weapon == null || ShieldActive
+                || weapon == null || weapon.IsTwoHanded || weapon.IsBareHanded)
+            {
+                return false;
+            }
+
+            return (attacker.CurrentAttack == AttackKind.Swing && attacker.weapon.CrushesOneHandBlock)
+                || (attacker.CurrentAttack == AttackKind.Thrust && attacker.weapon.PiercesOneHandBlock);
+        }
+
+        /// <summary>
         /// Called by an attacker whose blade reached this fighter. Decides whether the blow is
         /// stopped and applies the defender's side of it (stamina, guard-break stun, riposte).
         /// </summary>
@@ -885,6 +939,11 @@ namespace MedievalCombat.Combat
         public DefenseResult ResolveIncoming(MeleeCombatant attacker, bool bladeContact)
         {
             if (CurrentPhase != Phase.Block || attacker == null)
+            {
+                return DefenseResult.None;
+            }
+
+            if (!CanBlockWeapon(attacker))
             {
                 return DefenseResult.None;
             }
@@ -907,6 +966,13 @@ namespace MedievalCombat.Combat
 
             float cost = blockStaminaCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f)
                 * (weapon != null ? weapon.DefendStaminaScale : 1f);
+            if (HeldBlockOverwhelmedBy(attacker))
+            {
+                _stamina?.TrySpend(cost);
+                Stun(guardBreakStun);
+                return DefenseResult.CrushedThrough;
+            }
+
             if (_stamina == null || _stamina.TrySpend(cost))
             {
                 return DefenseResult.Blocked;
@@ -1747,8 +1813,9 @@ namespace MedievalCombat.Combat
                 }
 
                 bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove
-                    && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance;
-                bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive;
+                    && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance
+                    && weapon.IsBareHanded == other.weapon.IsBareHanded;
+                bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive && other.CanBlockWeapon(this);
                 if (!swinging && !blocking)
                 {
                     continue;
@@ -1772,7 +1839,24 @@ namespace MedievalCombat.Combat
                     return true;
                 }
 
-                ApplyDefense(other, other.ResolveIncoming(this, bladeContact: true), point, travelWorld);
+                DefenseResult result = other.ResolveIncoming(this, bladeContact: true);
+                if (result == DefenseResult.None)
+                {
+                    continue;
+                }
+
+                if (result == DefenseResult.CrushedThrough)
+                {
+                    if (other._health != null)
+                    {
+                        _crushedThisSwing.Add(other._health);
+                    }
+
+                    Raise(new CombatContact(ContactType.GuardBroken, point, travelWorld, this, other, SurfaceKind.Metal));
+                    continue; // do not bounce or stop: the blow carries through into the body
+                }
+
+                ApplyDefense(other, result, point, travelWorld);
                 return true;
             }
 
@@ -1870,7 +1954,12 @@ namespace MedievalCombat.Combat
                 if (owner.TryGetComponent(out MeleeCombatant defender))
                 {
                     DefenseResult result = defender.ResolveIncoming(this, bladeContact: false);
-                    if (result != DefenseResult.None)
+                    if (result == DefenseResult.CrushedThrough)
+                    {
+                        _crushedThisSwing.Add(owner);
+                        Raise(new CombatContact(ContactType.GuardBroken, candidate.Point, travelWorld, this, defender, SurfaceKind.Metal));
+                    }
+                    else if (result != DefenseResult.None)
                     {
                         ApplyDefense(defender, result, candidate.Point, travelWorld,
                             defender.ShieldActive ? SurfaceKind.Wood : SurfaceKind.Metal);
@@ -1981,10 +2070,13 @@ namespace MedievalCombat.Combat
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
             HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
-            float damage = verdict.Lethal
+            bool crushed = _crushedThisSwing.Contains(owner);
+            bool lethal = !crushed && verdict.Lethal;
+            float damage = lethal
                 ? float.PositiveInfinity
-                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor * strength;
-            var hit = new HitInfo(zone, damage, verdict.Lethal, candidate.Point, travelWorld,
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor * strength
+                    * (crushed ? crushThroughDamageScale : 1f);
+            var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
                 contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour, strength);
 
             _hitThisSwing.Add(owner);

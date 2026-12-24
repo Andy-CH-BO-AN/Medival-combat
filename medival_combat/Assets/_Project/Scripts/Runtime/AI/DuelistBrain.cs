@@ -350,6 +350,11 @@ namespace MedievalCombat.AI
                 return Defense.Dodge; // nothing in his hands stops that
             }
 
+            if (!_self.CanBlockWeapon(opponent))
+            {
+                return Mine != null ? Defense.Ignore : Defense.Backstep;
+            }
+
             // A bash or a kick breaks a guard: the only answer is to step out of its way.
             if (opponent.CurrentAttack == AttackKind.Bash || opponent.CurrentAttack == AttackKind.Kick)
             {
@@ -368,11 +373,18 @@ namespace MedievalCombat.AI
                 return Defense.Block;
             }
 
-            // A heavy weapon (a great axe) drains a block: step back from it more often.
+            // A heavy weapon (a great axe) drains a block; a one-handed held block is crushed or
+            // pierced through by heavy swings and spear thrusts: step back more often or parry.
+            bool overwhelmed = _self.HeldBlockOverwhelmedBy(opponent);
             float heavy = opponent.Weapon != null ? opponent.Weapon.BlockStaminaScale : 1f;
-            if (heavy > 1.5f && r < profile.backstepChance * 3f)
+            if ((heavy > 1.5f || overwhelmed) && r < profile.backstepChance * 3f)
             {
                 return Defense.Backstep;
+            }
+
+            if (overwhelmed)
+            {
+                return Defense.Parry;
             }
 
             bool tired = _self.Stamina != null && _self.Stamina.Current < _self.BlockStaminaCost * heavy;
