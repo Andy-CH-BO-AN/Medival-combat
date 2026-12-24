@@ -119,6 +119,7 @@ namespace MedievalCombat.Lobby
 
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
+            gameObject.AddComponent<BodyLanguage>(); // he tries a blade here as he will hold it in the fight
             _quick = GetComponent<QuickList>();
             _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
             _quick.Shown += OnQuickList;
@@ -571,7 +572,7 @@ namespace MedievalCombat.Lobby
         {
             if (_audio != null)
             {
-                _audio.Play(SoundId.Parry, Gong.Point);
+                _audio.PlayThrough(SoundId.Gong, Gong.Point); // it rings on into the arena
             }
 
             if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)

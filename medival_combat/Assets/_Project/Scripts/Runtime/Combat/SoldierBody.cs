@@ -670,6 +670,12 @@ namespace MedievalCombat.Combat
                 BlendTowardsMannequin(1f - _animWeight);
             }
 
+            if (_combatant != null && _combatant.BodySwingWeight <= 0f && _right != null && _left != null)
+            {
+                // As the animation has them, which is how a whole-body swing finds them next frame.
+                _stanceShoulders = transform.InverseTransformPoint((_right.Shoulder + _left.Shoulder) * 0.5f);
+            }
+
             if (standing)
             {
                 AddLean();
@@ -789,9 +795,28 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>How far he is bent forward by weariness and wounds (degrees).</summary>
+        public float Stoop { get; set; }
+
+        private void AddStoop()
+        {
+            Transform spine = Bone(HumanBodyBones.Spine), head = Bone(HumanBodyBones.Head);
+            if (Stoop <= 0.01f || firstPerson || spine == null)
+            {
+                return;
+            }
+
+            spine.rotation = Quaternion.AngleAxis(Stoop, transform.right) * spine.rotation;
+            if (head != null)
+            {
+                head.rotation = Quaternion.AngleAxis(Stoop * 0.4f, transform.right) * head.rotation; // it hangs
+            }
+        }
+
         /// <summary>The mannequin's flinch (see <see cref="Mannequin.Lean"/>), on top of the animation.</summary>
         private void AddLean()
         {
+            AddStoop();
             float lean = _mannequin.CurrentLeanDegrees;
             if (lean <= 0.01f)
             {
@@ -889,11 +914,6 @@ namespace MedievalCombat.Combat
             if (clearance == null || view == null || _right == null || _left == null)
             {
                 return;
-            }
-
-            if (_combatant.BodySwingWeight <= 0f)
-            {
-                _stanceShoulders = transform.InverseTransformPoint((_right.Shoulder + _left.Shoulder) * 0.5f);
             }
 
             clearance.RightShoulder = view.InverseTransformPoint(_right.Shoulder);

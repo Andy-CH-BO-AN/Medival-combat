@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -7,11 +8,16 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// How the battle stands: how many are left on each side (yours with a blue wedge, theirs with an
-    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result.
+    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result. In the
+    /// Body style the gong and the horns tell it (<see cref="FightSignals"/>), and the numbers show while Tab is held.
     /// </summary>
     public sealed class BattleHud : MonoBehaviour
     {
+        /// <summary>Without words: how long the keys to watch others with are shown (s).</summary>
+        private const float KeysSeconds = 8f;
+
         private BattleMatch _match;
+        private float _watchingSince = float.PositiveInfinity;
         private Texture2D _wedge, _diamond;
         private GUIStyle _big, _count, _small;
 
@@ -77,13 +83,21 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            DrawCounts();
-            if (_match.Current == BattleMatch.State.Countdown)
+            bool words = CueSettings.Words;
+            if (CueSettings.Style != CueStyle.Body || !SoundSettings.Enabled || AsksForCounts)
+            {
+                DrawCounts(words);
+            }
+
+            if (_match.Current == BattleMatch.State.Countdown && FightSignals.WritesCountdown)
             {
                 Say(Mathf.CeilToInt(_match.CountdownRemaining).ToString(), MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
-                Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
+                if (words)
+                {
+                    Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
+                }
             }
-            else if (_match.Current == BattleMatch.State.Fighting && _match.SinceState < 1f)
+            else if (words && _match.Current == BattleMatch.State.Fighting && _match.SinceState < 1f)
             {
                 Say("開打！", new Color(1f, 0.85f, 0.4f, 1f - _match.SinceState), _big, MenuStyle.Height * 0.28f, 80f);
             }
@@ -91,10 +105,22 @@ namespace MedievalCombat.Battles
             MeleeCombatant watched = _match.Spectator.enabled ? _match.Spectator.Watched : null;
             if (watched != null)
             {
-                Say($"你倒下了，正在看 {watched.name}", Color.white, _small, MenuStyle.Height - 110f, 30f);
+                _watchingSince = Mathf.Min(_watchingSince, Time.time);
+                if (words)
+                {
+                    Say($"你倒下了，正在看 {watched.name}", Color.white, _small, MenuStyle.Height - 110f, 30f);
+                }
+                else if (Time.time > _watchingSince + KeysSeconds)
+                {
+                    return;
+                }
+
                 Say(MenuInput.UsingPad ? "LB、RB 換人" : "A、D 換人，滑鼠轉視角", new Color(1f, 1f, 1f, 0.75f), _small, MenuStyle.Height - 78f, 30f);
             }
         }
+
+        /// <summary>He holds the key that shows how many are left, where only the horns tell it otherwise.</summary>
+        public static bool AsksForCounts => MenuInput.ListHeld;
 
         private static void Say(string text, Color color, GUIStyle style, float top, float height)
         {
@@ -104,12 +130,12 @@ namespace MedievalCombat.Battles
             GUI.Label(new Rect(0f, top, MenuStyle.Width, height), text, style);
         }
 
-        private void DrawCounts()
+        private void DrawCounts(bool words)
         {
             float middle = MenuStyle.Width * 0.5f;
             MenuStyle.Fill(new Rect(middle - 190f, 20f, 380f, 48f), new Color(0f, 0f, 0f, 0.5f));
-            Side(_wedge, "我方", _match.Standing(true), AllegianceLight.Friend, middle - 180f);
-            Side(_diamond, "敵方", _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
+            Side(_wedge, words ? "我方" : null, _match.Standing(true), AllegianceLight.Friend, middle - 180f);
+            Side(_diamond, words ? "敵方" : null, _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
         }
 
         private void Side(Texture2D mark, string label, int count, Color color, float left)
@@ -119,7 +145,11 @@ namespace MedievalCombat.Battles
             GUI.DrawTexture(new Rect(left, 33f, 22f, 22f), mark);
             GUI.color = previous;
             _small.normal.textColor = Color.white;
-            GUI.Label(new Rect(left + 26f, 20f, 60f, 48f), label, _small);
+            if (label != null)
+            {
+                GUI.Label(new Rect(left + 26f, 20f, 60f, 48f), label, _small);
+            }
+
             _count.normal.textColor = color;
             GUI.Label(new Rect(left + 86f, 20f, 84f, 48f), count.ToString(), _count);
         }

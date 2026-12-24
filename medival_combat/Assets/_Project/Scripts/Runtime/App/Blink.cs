@@ -15,10 +15,10 @@ namespace MedievalCombat.App
         private const float LongestFrame = 0.04f;
 
         private static Blink _instance;
+        private static Texture2D _edge;
 
         private float _shut;
         private bool _busy;
-        private Texture2D _edge;
 
         /// <summary>From the moment they start to shut until the change behind them is done.</summary>
         public static bool IsBusy => _instance != null && _instance._busy;
@@ -76,11 +76,21 @@ namespace MedievalCombat.App
         private void OnGUI()
         {
             GUI.depth = -100; // over everything
-            if (_shut <= 0f || Event.current.type != EventType.Repaint)
+            if (_shut > 0f)
+            {
+                DrawLids(_shut);
+            }
+        }
+
+        /// <summary>The lids over the whole picture, in OnGUI: 0 open, 1 shut.</summary>
+        public static void DrawLids(float shut)
+        {
+            if (Event.current.type != EventType.Repaint)
             {
                 return;
             }
 
+            Matrix4x4 before = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
             if (_edge == null)
             {
@@ -94,7 +104,7 @@ namespace MedievalCombat.App
             }
 
             float w = Screen.width, h = Screen.height;
-            float s = _shut * _shut * (3f - 2f * _shut);
+            float s = shut * shut * (3f - 2f * shut);
             float soft = h * 0.14f;
             float lid = s * (h * 0.5f + soft); // the soft edges have passed each other when shut
             Color previous = GUI.color;
@@ -105,8 +115,7 @@ namespace MedievalCombat.App
             GUI.DrawTexture(new Rect(0f, lid - soft, w, soft), _edge);
             GUI.DrawTextureWithTexCoords(new Rect(0f, h - lid, w, soft), _edge, new Rect(0f, 1f, 1f, -1f));
             GUI.color = previous;
+            GUI.matrix = before;
         }
-
-        private void OnDestroy() => Destroy(_edge);
     }
 }

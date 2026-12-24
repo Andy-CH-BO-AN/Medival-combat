@@ -205,3 +205,27 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 73557b941e1c3431fb9b430850f33466, type: 3}
     volume: 0.65
     pitchSpread: 0.06
+  - id: 29
+    clips:
+    - {fileID: 8300000, guid: 7b4aa1c0448d452ba79cbde6c9b74727, type: 3}
+    - {fileID: 8300000, guid: d6d951c69787450d86f3e8fdbf04ce38, type: 3}
+    - {fileID: 8300000, guid: 5632c6ffa2ce4f3cba529a7ea72f93df, type: 3}
+    volume: 0.75
+    pitchSpread: 0.06
+  - id: 30
+    clips:
+    - {fileID: 8300000, guid: 4d676bb1dffd48f0983c2d639c920726, type: 3}
+    - {fileID: 8300000, guid: b34cd1338f2f431881aa1dac85174cfb, type: 3}
+    - {fileID: 8300000, guid: 5a1f84555a6c413a82694382928d96e3, type: 3}
+    volume: 0.28
+    pitchSpread: 0.05
+  - id: 31
+    clips:
+    - {fileID: 8300000, guid: 58df3bf54e7f4919a937bf80e055a23e, type: 3}
+    volume: 0.7
+    pitchSpread: 0
+  - id: 32
+    clips:
+    - {fileID: 8300000, guid: 947b078ff1fb4c789bb6bb47070324d7, type: 3}
+    volume: 0.6
+    pitchSpread: 0
