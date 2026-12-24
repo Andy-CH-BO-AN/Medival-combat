@@ -512,7 +512,7 @@ namespace MedievalCombat.Tests
         public IEnumerator TheBattleGate_OpensThePageOfTheBattle_AndNothingElse()
         {
             yield return Load();
-            Gate gate = Gate("小隊對戰");
+            Gate gate = Gate("會戰");
             WalkTo(gate.transform.position + gate.transform.forward * 1f);
             yield return new WaitForSeconds(0.3f);
             Assert.That(_lobby.QuickList.IsOpen, Is.True);
@@ -579,7 +579,7 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = DuelField.Colosseum;
             BattleSettings.Field = DuelField.VikingTown;
             _lobby.QuickList.Open();
-            _lobby.QuickList.List.Rows.First(row => row.Value() == "小隊對戰").Go();
+            _lobby.QuickList.List.Rows.First(row => row.Value() == "會戰").Go();
             _lobby.QuickList.List.Rows[0].Go();
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
