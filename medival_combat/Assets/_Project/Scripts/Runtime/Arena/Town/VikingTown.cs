@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MedievalCombat.Combat;
+using MedievalCombat.Modes;
 using UnityEngine;
 using UnityEngine.Rendering;
 using L = MedievalCombat.Arena.TownLayout;
@@ -81,7 +82,11 @@ namespace MedievalCombat.Arena
         /// <summary>Snow throws the sky's light back up under eaves and chins.</summary>
         public float AmbientScale => 1.7f;
         public Terrain Ground => _terrain;
-        public bool HasRing => duelRing;
+        /// <summary>A duel is fought here, with a ring or, on horseback, all over the town.</summary>
+        public bool IsForDuels => duelRing;
+
+        /// <summary>Not with a rider in the duel: he needs the whole town.</summary>
+        public bool HasRing => duelRing && !(Application.isPlaying && DuelSettings.AnyMounted);
         public int TriangleCount { get; private set; }
 
         public void Configure(PartMaterial[] partMaterials, Material groundMaterial, TerrainLayer[] groundLayers, Material waterMaterial,
@@ -133,7 +138,7 @@ namespace MedievalCombat.Arena
             BuildHarbour();
             BuildMarket();
             BuildYards();
-            if (duelRing)
+            if (HasRing)
             {
                 BuildRing();
             }
@@ -141,6 +146,7 @@ namespace MedievalCombat.Arena
             BuildRocks();
             BuildWoods();
             BuildBounds();
+            LimitRiding();
             Finish();
         }
 

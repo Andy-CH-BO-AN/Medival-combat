@@ -145,6 +145,30 @@ namespace MedievalCombat.Tests
             Assert.That(trampled, Is.LessThan(2));
         }
 
+        /// <summary>In a duel among houses: he rides round what stands between them.</summary>
+        [UnityTest]
+        public IEnumerator BehindAHouse_HeFindsTheWayRound()
+        {
+            _world.Box("House", new Vector3(-14f, 2f, 0f), new Vector3(60f, 4f, 6f));
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -14f), 0f, mount: 1);
+            MeleeCombatant target = _world.Fighter(new Vector3(0f, 0f, 14f), 180f);
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(Half * 2f, 20f, Half * 2f)));
+            try
+            {
+                Wake(rider, target, 7);
+                float end = Time.time + 15f;
+                while (Vector3.Distance(rider.transform.position, target.transform.position) > 5f)
+                {
+                    Assert.That(Time.time, Is.LessThan(end), $"he never came round; he is at {rider.transform.position}");
+                    yield return null;
+                }
+            }
+            finally
+            {
+                NavGround.Clear();
+            }
+        }
+
         /// <summary>Two brains, both riding or one on foot: someone wins in time and nobody is left stuck at the edge.</summary>
         [UnityTest]
         [Timeout(300000)]

@@ -180,7 +180,7 @@ namespace MedievalCombat.Battles
             NavGround ground = NavGround.Build(BattleGround.Of(_plan.Field));
             yield return null;
             var rng = _plan.Seed != 0 ? new System.Random(_plan.Seed) : new System.Random();
-            bool riding = _plan.Player.Mount > 0 && BattleSettings.MostRiders(_plan.Field) > 0;
+            bool riding = _plan.Player.Mount > 0;
             for (int side = 0; side < 2; side++)
             {
                 yield return DrawUp(ground, side, riding, rng);

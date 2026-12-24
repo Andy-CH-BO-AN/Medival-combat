@@ -743,7 +743,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Modes.MenuLoadout
   weapons: {fileID: 11400000, guid: c306e85fa21494aad92a3440c22abc79, type: 2}
   soldiers: {fileID: 11400000, guid: 65c9014f13f9540e88fad4a082edc9d4, type: 2}
-  mounts: {fileID: 0}
+  mounts: {fileID: 11400000, guid: 1d71336a0aa0941c2943337c06f9ab59, type: 2}
 --- !u!114 &1980328812
 MonoBehaviour:
   m_ObjectHideFlags: 0

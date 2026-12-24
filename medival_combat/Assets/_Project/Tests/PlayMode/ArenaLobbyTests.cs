@@ -488,13 +488,13 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheGong_WithAnyoneMounted_GoesToTheGrassland()
+        public IEnumerator TheGong_WithAnyoneMounted_StaysInTheArena()
         {
             DuelSettings.OpponentMount = 1;
             yield return Load();
             _lobby.Gong.UseMine();
             yield return new WaitForSeconds(1f);
-            Assert.That(_went, Is.EqualTo(new[] { GameScenes.FieldDuel }));
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.Duel }));
         }
 
         [UnityTest]

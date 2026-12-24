@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MedievalCombat.Modes
 {
     /// <summary>
-    /// Outside the duel (the training ground), dresses and arms the player as picked
+    /// Outside the duel (the training ground, a walk through a town), dresses and arms the player as picked
     /// before he came, so it can all be tried on the dummies.
     /// </summary>
     public sealed class MenuLoadout : MonoBehaviour

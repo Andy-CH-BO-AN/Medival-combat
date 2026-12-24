@@ -78,6 +78,25 @@ namespace MedievalCombat.Arena
             BuildWoods();
             BuildFires();
             BuildWicks();
+            LimitRiding();
+        }
+
+        /// <summary>Nobody rides into the ditch, under a roof or up to the wall-walk.</summary>
+        private void LimitRiding()
+        {
+            var limits = _generated.gameObject.AddComponent<RidingLimits>();
+            limits.Ditch(-0.7f);
+            limits.Close(L.Keep.Position + Vector3.up * 6f, L.Keep.Rotation, new Vector3(L.Keep.Width, 13f, L.Keep.Depth));
+            foreach (L.Plot house in L.Barracks)
+            {
+                limits.Close(house.Position + Vector3.up * 3f, house.Rotation, new Vector3(house.Width, 7f, house.Depth));
+            }
+
+            const float deep = L.WallThick + L.WalkWide + 1.6f, from = 0.6f, to = 14f; // with the stairs along its foot
+            foreach (L.Side side in L.Sides)
+            {
+                limits.Close(side.At(side.Length * 0.5f, -deep * 0.5f, (from + to) * 0.5f), side.Rotation, new Vector3(side.Length, to - from, deep));
+            }
         }
 
         protected override void Populate()

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using UnityEngine;
 using UnityEngine.AI;
@@ -53,7 +54,9 @@ namespace MedievalCombat.AI
         private NavGround(List<NavMeshBuildSource> sources, Bounds bounds)
         {
             _foot = new Kind(0.38f, 1.8f, sources, bounds);
-            _riding = new Kind(0.8f, 2.7f, sources, bounds);
+            var dry = new List<NavMeshBuildSource>(sources);
+            RidingLimits.Mark(dry, bounds);
+            _riding = new Kind(0.8f, 2.7f, dry, bounds);
         }
 
         /// <summary>

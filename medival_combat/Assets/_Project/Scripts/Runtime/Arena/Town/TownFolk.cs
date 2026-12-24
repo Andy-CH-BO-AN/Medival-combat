@@ -11,7 +11,8 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// Fills the town when play starts: sellers and buyers at the stalls, guards at the hall and the
     /// gates, people talking, working at the harbour and walking the roads. Round the duelling ring
-    /// they stand and watch, and no blade reaches them. Where there is no duel they are flesh and
+    /// they stand and watch, and no blade reaches them; from a duel on horseback all but the sellers and
+    /// guards keep away. Where there is no duel they are flesh and
     /// blood: strike one, and those near come for you, bare-handed, the guards with their weapons.
     /// </summary>
     [RequireComponent(typeof(VikingTown))]
@@ -67,7 +68,7 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            _fighters = !_town.HasRing && fists != null;
+            _fighters = !_town.IsForDuels && fists != null;
             Market();
             Guards();
             if (_town.HasRing)
@@ -75,7 +76,7 @@ namespace MedievalCombat.Arena
                 Spectators();
                 Walkers(3);
             }
-            else
+            else if (!_town.IsForDuels) // or they would be ridden down
             {
                 Talkers();
                 Walkers(10);
@@ -90,7 +91,7 @@ namespace MedievalCombat.Arena
                 var outwards = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Vector3 aside = Vector3.Cross(Vector3.up, outwards);
                 Stand(outwards * (_town.StallRadius + 0.35f) + aside * Next(-0.6f, 0.6f), -outwards);
-                if (!_town.HasRing && i % 2 == 0)
+                if (!_town.IsForDuels && i % 2 == 0)
                 {
                     Stand(outwards * (_town.StallRadius - 1.75f) + aside * Next(-0.8f, 0.8f), outwards);
                 }

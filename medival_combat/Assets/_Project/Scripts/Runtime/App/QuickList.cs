@@ -244,7 +244,7 @@ namespace MedievalCombat.App
         {
             DuelField[] all = DuelSettings.Fields;
             return new Choice(all.Length, Array.IndexOf(all, DuelSettings.Field), i => DuelSettings.Label(all[i]),
-                i => DuelSettings.Field = all[i], DuelSettings.AnyMounted ? "草地（有人騎馬）" : null);
+                i => DuelSettings.Field = all[i]);
         }
 
         private static Choice BattleField()
@@ -260,8 +260,7 @@ namespace MedievalCombat.App
         }
 
         private static Choice Troops(TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(kind),
-            BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i),
-            kind == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0 ? "這裡不騎馬" : null);
+            BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i));
 
         /// <summary>What is worth knowing before this battle, or nothing.</summary>
         private static string BattleNote()
@@ -269,7 +268,7 @@ namespace MedievalCombat.App
             string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
             note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
             int riders = BattleSettings.MostRiders(BattleSettings.Field);
-            return riders > 0 && riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
+            return riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
         }
 
         private static Choice Weather()

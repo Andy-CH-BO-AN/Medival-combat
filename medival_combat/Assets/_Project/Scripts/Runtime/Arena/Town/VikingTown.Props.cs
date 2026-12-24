@@ -296,7 +296,7 @@ namespace MedievalCombat.Arena
         /// <summary>Where the stalls stand round the square, degrees from east towards north.</summary>
         public static readonly float[] StallAngles = { 32f, 52f, 98f, 122f, 176f, 224f, 262f, 316f, 344f };
 
-        public float StallRadius => duelRing ? 16.6f : 14.2f;
+        public float StallRadius => HasRing ? 16.6f : 14.2f;
 
         /// <summary>Stalls round the edge of the square; the middle stays free.</summary>
         private void BuildMarket()

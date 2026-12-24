@@ -1,3 +1,4 @@
+using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -8,7 +9,7 @@ namespace MedievalCombat.AI
     /// The duelist and mounts. In the saddle he charges past his opponent, strikes as they meet
     /// (with a long weapon he levels it like a lance), rides out and turns round; with a bow he
     /// circles at a distance and shoots. He looks ahead for walls and trees and steers clear of
-    /// them early. On foot against a rider he steps out of the way of a charge, or with a spear
+    /// them early, and rides out no further than there is room. On foot against a rider he steps out of the way of a charge, or with a spear
     /// meets it with the point, and strikes or shoots at the mount as often as at the man.
     /// </summary>
     public sealed partial class DuelistBrain
@@ -19,14 +20,20 @@ namespace MedievalCombat.AI
             RideOut,
         }
 
-        /// <summary>He rides out this far before he turns for the next charge (m).</summary>
-        private const float RideOutTo = 20f;
+        /// <summary>He rides out this far before he turns for the next charge (m), where there is room; in a narrow place less, but not less than the second.</summary>
+        private const float RideOutTo = 20f, RideOutAtLeast = 8f;
+        /// <summary>The room round the opponent is looked at this often (s), and no further than this (m).</summary>
+        private const float RoomEvery = 1f, RoomSeen = 30f;
+        /// <summary>He rides flat out only with this much way before him (m).</summary>
+        private const float GallopRoom = 16f;
+        /// <summary>With less room than this round about he gallops only to charge, and canters away again (m).</summary>
+        private const float OpenField = 24f;
         private const float RideOutSeconds = 3.5f;
         private const float TurnSeconds = 6f;
         /// <summary>He follows on a tail this long before he gives it up.</summary>
         private const float TailSeconds = 2f;
-        /// <summary>A mounted archer circles at this distance (m).</summary>
-        private const float CircleAt = 20f;
+        /// <summary>A mounted archer circles at this distance (m), and where there is less room nearer, but no nearer than the second.</summary>
+        private const float CircleAt = 20f, CircleAtLeast = 9f;
         /// <summary>How far round he can still shoot well (degrees from the mount's nose).</summary>
         private const float ShootBehind = 120f;
         /// <summary>How far beside a rider, and beside a man on foot, he passes (m).</summary>
@@ -57,6 +64,9 @@ namespace MedievalCombat.AI
         private float _circle = 1f;
         private float _nextCircleChange;
         private float _blockedWay;          // which way round an obstacle he has begun to go
+
+        private float _room = RoomSeen;     // how far it is clear round the opponent, on the average
+        private float _nextRoom;
 
         private Mount Mine => _self.Ride;
         private Mount Theirs => opponent.Ride;
@@ -112,6 +122,7 @@ namespace MedievalCombat.AI
 
         private void Ride()
         {
+            LookRound();
             if (_self.HasBow)
             {
                 Circle();
@@ -133,7 +144,7 @@ namespace MedievalCombat.AI
                     _lanceDecided = false;
                     _self.LowerLance();
                     break;
-                case Pass.RideOut when distance > RideOutTo || Time.time > _passUntil:
+                case Pass.RideOut when distance > Mathf.Clamp(_room, RideOutAtLeast, RideOutTo) || Time.time > _passUntil:
                     _pass = Pass.Charge;
                     _turnUntil = Time.time + TurnSeconds;
                     break;
@@ -164,7 +175,7 @@ namespace MedievalCombat.AI
 
             if (_pass == Pass.RideOut)
             {
-                Head(Quaternion.AngleAxis(-_side * 8f, Vector3.up) * mount.forward, 1f, true);
+                Head(Quaternion.AngleAxis(-_side * 8f, Vector3.up) * mount.forward, 1f, _room > OpenField);
                 return;
             }
 
@@ -188,6 +199,26 @@ namespace MedievalCombat.AI
             Head(meet, off > 70f ? 0.7f : 1f, off < 30f);
         }
 
+        /// <summary>How much room there is where they fight: he rides out and circles no wider than that.</summary>
+        private void LookRound()
+        {
+            if (Time.time < _nextRoom)
+            {
+                return;
+            }
+
+            _nextRoom = Time.time + RoomEvery;
+            const int ways = 8;
+            Vector3 from = opponent.transform.position + Vector3.up;
+            float sum = 0f;
+            for (int i = 0; i < ways; i++)
+            {
+                sum += ClearFor(from, Quaternion.AngleAxis(i * 360f / ways, Vector3.up) * Vector3.forward, RoomSeen);
+            }
+
+            _room = sum / ways;
+        }
+
         /// <summary>Round and round him, nearer or further to keep the range; the other way now and then.</summary>
         private void Circle()
         {
@@ -201,10 +232,11 @@ namespace MedievalCombat.AI
             float distance = to.magnitude;
             Vector3 way = to.normalized;
             Vector3 round = Vector3.Cross(Vector3.up, way) * _circle;
-            float nearer = Mathf.Clamp((distance - CircleAt) / 8f, -1.5f, 1.5f);
+            float at = Mathf.Clamp(_room * 0.7f, CircleAtLeast, CircleAt);
+            float nearer = Mathf.Clamp((distance - at) / 8f, -1.5f, 1.5f);
             // One on his tail he keeps where he can still turn and shoot at him.
             Vector3 heading = Vector3.RotateTowards(way, (round + way * nearer).normalized, ShootBehind * Mathf.Deg2Rad, 0f);
-            Head(heading, 1f, distance < CircleAt * 0.5f || Closing > 8f);
+            Head(heading, 1f, distance < at * 0.5f || Closing > 8f);
         }
 
         /// <summary>
@@ -255,6 +287,7 @@ namespace MedievalCombat.AI
                 drive = Mathf.Min(drive, 0.6f); // turns shorter
             }
 
+            full &= ahead >= Mathf.Min(look, GallopRoom);
             motor.Steer(drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full);
 
             // Held up against something: back off and try the other side.
@@ -266,14 +299,21 @@ namespace MedievalCombat.AI
             }
         }
 
-        private float ClearFor(Vector3 from, Vector3 way, float far)
+        private static float ClearFor(Vector3 from, Vector3 way, float far)
         {
-            float clear = far;
+            if (NavGround.Current != null && NavGround.Current.TryPlace(from, true, out Vector3 start, 3f))
+            {
+                // It knows more than there is to bump into: water, doorways too low, gaps too narrow.
+                NavGround.Current.IsStraight(start, start + way * far, true, out Vector3 until);
+                return Mathf.Min(far, Flat(until - start).magnitude);
+            }
+
+            float clear = RidingLimits.Clear(from, way, far);
             int count = Physics.SphereCastNonAlloc(from, 0.35f, way, SightHits, far, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = SightHits[i];
-                bool wall = hit.collider.TryGetComponent(out Arena.InvisibleWall _)
+                bool wall = hit.collider.TryGetComponent(out InvisibleWall _)
                             || (MeleeCombatant.IsEnvironment(hit.collider) && hit.collider.GetComponentInParent<MeleeCombatant>() == null);
                 if (wall && hit.normal.y < 0.6f)
                 {

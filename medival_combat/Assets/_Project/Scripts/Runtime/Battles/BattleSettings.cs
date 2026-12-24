@@ -67,13 +67,8 @@ namespace MedievalCombat.Battles
             set => Save(HardcoreKey, value ? 1 : 0);
         }
 
-        /// <summary>Riders a side on this field at most. Nobody rides in the towns and the fortress.</summary>
-        public static int MostRiders(DuelField field) => field switch
-        {
-            DuelField.Grassland => int.MaxValue,
-            DuelField.Colosseum => ColosseumRiders,
-            _ => 0,
-        };
+        /// <summary>Riders a side on this field at most.</summary>
+        public static int MostRiders(DuelField field) => field == DuelField.Colosseum ? ColosseumRiders : int.MaxValue;
 
         /// <summary>The towns and the fortress are fought in as they are walked about in: without the ring of the duel.</summary>
         public static string SceneOf(DuelField field) => field switch

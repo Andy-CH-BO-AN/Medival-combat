@@ -103,7 +103,7 @@ namespace MedievalCombat.Tests
         public void Field_IsRemembered_AndEveryFieldIsBuilt()
         {
             (int mine, int theirs) = (DuelSettings.PlayerMount, DuelSettings.OpponentMount);
-            DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0; // on foot: a rider always gets the grassland
+            DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
             var scenes = new System.Collections.Generic.List<string>();
             foreach (DuelField field in DuelSettings.Fields)
             {

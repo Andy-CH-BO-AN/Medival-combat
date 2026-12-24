@@ -99,7 +99,7 @@ namespace MedievalCombat.Modes
             set => SaveInt(OpponentMountKey, value);
         }
 
-        /// <summary>Someone rides: that needs the open field, whatever field is picked.</summary>
+        /// <summary>Someone rides: the duel then takes the whole of the field.</summary>
         public static bool AnyMounted => PlayerMount > 0 || OpponentMount > 0;
 
         private static void SaveInt(string key, int value)
@@ -132,8 +132,8 @@ namespace MedievalCombat.Modes
             set => SaveInt(FieldKey, (int)value);
         }
 
-        /// <summary>The scene of the duel on the field picked, or the open field when someone rides.</summary>
-        public static string Scene => AnyMounted ? GameScenes.FieldDuel : Field switch
+        /// <summary>The scene of the duel on the field picked.</summary>
+        public static string Scene => Field switch
         {
             DuelField.Grassland => GameScenes.FieldDuel,
             DuelField.MedievalTown => GameScenes.DuelTown,

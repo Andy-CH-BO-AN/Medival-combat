@@ -1,6 +1,7 @@
 using System;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -39,7 +40,7 @@ namespace MedievalCombat.Modes
         [SerializeField] private WeaponCatalog weapons;
         [Tooltip("The bodies picked before the fight.")]
         [SerializeField] private SoldierRoster soldiers;
-        [Tooltip("The mounts picked before the fight. Empty where there is no room to ride.")]
+        [Tooltip("The mounts picked before the fight.")]
         [SerializeField] private MountRoster mounts;
 
         /// <summary>The result stands this long before it takes a key (s).</summary>
@@ -55,6 +56,7 @@ namespace MedievalCombat.Modes
         private readonly MenuInput _input = new MenuInput();
         private readonly FightSignals _signals = new FightSignals();
         private MenuList _result;
+        private NavGround _ground;
         private GUIStyle _big;
         private GUIStyle _bar;
 
@@ -143,6 +145,11 @@ namespace MedievalCombat.Modes
 
             if (mounts != null)
             {
+                if (DuelSettings.AnyMounted)
+                {
+                    StartApart();
+                }
+
                 mounts.GiveMount(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerMount);
                 mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentMount);
             }
@@ -153,8 +160,59 @@ namespace MedievalCombat.Modes
             Enter(countdownSeconds > 0f ? State.Countdown : State.Fighting);
         }
 
+        /// <summary>With a rider they start as far apart as a charge needs, on a clear line, and know the way round the houses.</summary>
+        private void StartApart()
+        {
+            DuelField field;
+            Vector2 mine, theirs;
+            switch (gameObject.scene.name)
+            {
+                case GameScenes.Duel: // along the arena, not across it
+                    (field, mine, theirs) = (DuelField.Colosseum, new Vector2(-20f, 0f), new Vector2(20f, 0f));
+                    break;
+                case GameScenes.DuelTown: // between the south-western gate and the market
+                    (field, mine, theirs) = (DuelField.MedievalTown, new Vector2(-18f, -28f), new Vector2(6.7f, 6f));
+                    break;
+                case GameScenes.DuelVikingTown: // the road through the square
+                    (field, mine, theirs) = (DuelField.VikingTown, new Vector2(-26f, -7.6f), new Vector2(27f, 3.7f));
+                    break;
+                case GameScenes.DuelFortress: // up the yard from the main gate
+                    (field, mine, theirs) = (DuelField.Fortress, new Vector2(-9f, -27f), new Vector2(-7f, 20f));
+                    break;
+                default:
+                    return; // the open field is made for it
+            }
+
+            Place(player, mine, theirs);
+            Place(opponent, theirs, mine);
+            StartCoroutine(LearnTheGround(field));
+        }
+
+        private static void Place(Component fighter, Vector2 at, Vector2 towards)
+        {
+            Vector3 place = BattleGround.Above(new Vector3(at.x, 0f, at.y));
+            Vector2 way = towards - at;
+            fighter.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg);
+        }
+
+        private System.Collections.IEnumerator LearnTheGround(DuelField field)
+        {
+            yield return null; // the place has been built
+            foreach (TownVillagerBrain villager in FindObjectsByType<TownVillagerBrain>())
+            {
+                villager.gameObject.SetActive(false); // ridden down, they would all join in
+            }
+
+            _ground = NavGround.Build(BattleGround.Of(field));
+        }
+
         private void OnDestroy()
         {
+            if (_ground != null && NavGround.Current == _ground)
+            {
+                NavGround.Clear();
+            }
+
             if (player != null)
             {
                 player.Died -= OnPlayerDied;
