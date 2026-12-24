@@ -194,7 +194,8 @@ namespace MedievalCombat.Feedback
         /// </summary>
         public void Bleed(HitInfo hit, HitZone zone)
         {
-            if (!blood || !EffectSettings.Blood || bloodMaterial == null || maxBlood == 0 || zone == null || zone.Surface != SurfaceKind.Flesh)
+            if (!blood || !EffectSettings.Blood || bloodMaterial == null || maxBlood == 0 || zone == null || zone.Surface != SurfaceKind.Flesh
+                || (hit.Armour.IsMetal() && hit.Damage < ArmourRules.BleedsFrom))
             {
                 return;
             }
@@ -208,7 +209,7 @@ namespace MedievalCombat.Feedback
                 return;
             }
 
-            float size = Random.Range(0.45f, 0.8f) * (hit.Lethal ? 1.6f : 1f);
+            float size = Random.Range(0.45f, 0.8f) * (hit.Lethal ? 1.6f : hit.Armour.IsMetal() ? 0.6f : 1f);
             Transform mark = Recycle(_blood, maxBlood, "Blood", bloodMaterial, BloodMesh(Random.Range(0, 4)));
             mark.SetPositionAndRotation(ground + up * Lift, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             mark.localScale = new Vector3(size, 1f, size);

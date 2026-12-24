@@ -58,11 +58,11 @@ namespace MedievalCombat.Tests
         }
 
         /// <summary>A soldier with this weapon standing here, on this mount (0 on foot), who does nothing by himself.</summary>
-        public MeleeCombatant Fighter(Vector3 at, float yaw, string weapon = "W_ArmingSword", int mount = 0, int shield = 0)
+        public MeleeCombatant Fighter(Vector3 at, float yaw, string weapon = "W_ArmingSword", int mount = 0, int shield = 0, int look = 0)
         {
             int index = Weapons.IndexOf(Load<WeaponDefinition>($"Assets/_Project/Data/Weapons/{weapon}.asset"));
             Assert.That(index, Is.GreaterThanOrEqualTo(0), weapon);
-            var pick = new FighterPick { Weapon = index, Shield = shield, Mount = mount };
+            var pick = new FighterPick { Look = look, Weapon = index, Shield = shield, Mount = mount };
             MeleeCombatant fighter = pick.Stand(_fighter, Soldiers, Weapons, null, at + Vector3.up * 0.03f, Quaternion.Euler(0f, yaw, 0f), Mounts);
             _made.Add(fighter.gameObject);
             if (fighter.Ride != null)

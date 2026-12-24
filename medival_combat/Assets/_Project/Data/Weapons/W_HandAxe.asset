@@ -40,6 +40,7 @@ MonoBehaviour:
   cutDamage: 38
   referenceSpeed: 12
   speedFactorRange: {x: 0.6, y: 1.2}
+  axeHead: 1
   canThrust: 0
   thrustWindupTime: 0.32
   thrustReleaseTime: 0.16

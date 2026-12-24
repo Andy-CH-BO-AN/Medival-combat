@@ -506,6 +506,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
             SetAxeBlade(so, HandAxeScale, radius: 0.05f);
             SetSwing(so, windup: 0.3f, release: 0.2f, recovery: 0.42f, damage: 38f);
+            so.FindProperty("axeHead").boolValue = true;
             so.FindProperty("windupAngle").floatValue = -100f;
             so.FindProperty("followThroughAngle").floatValue = 70f;
             so.FindProperty("reach").floatValue = 0.4f;
@@ -524,6 +525,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("supportGrip").floatValue = 0.3f; // as far apart as the swing clip's hands
             SetAxeBlade(so, GreatAxeScale, radius: 0.07f);
             SetSwing(so, windup: 0.55f, release: 0.3f, recovery: 0.75f, damage: 62f);
+            so.FindProperty("axeHead").boolValue = true;
             so.FindProperty("windupAngle").floatValue = -120f;
             so.FindProperty("followThroughAngle").floatValue = 80f;
             so.FindProperty("reach").floatValue = 0.3f;

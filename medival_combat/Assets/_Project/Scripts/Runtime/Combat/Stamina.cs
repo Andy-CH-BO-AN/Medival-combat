@@ -10,6 +10,9 @@ namespace MedievalCombat.Combat
         [Tooltip("Seconds after spending before regeneration starts.")]
         [SerializeField, Min(0f)] private float regenDelay = 1f;
 
+        /// <summary>How fast he gets his breath back under what he wears (1: unburdened).</summary>
+        public float RegenScale { get; set; } = 1f;
+
         private float _lastSpendTime = float.NegativeInfinity;
 
         public float Max => maxStamina;
@@ -21,7 +24,7 @@ namespace MedievalCombat.Combat
         {
             if (Time.time - _lastSpendTime >= regenDelay)
             {
-                Current = Mathf.Min(maxStamina, Current + regenPerSecond * Time.deltaTime);
+                Current = Mathf.Min(maxStamina, Current + regenPerSecond * RegenScale * Time.deltaTime);
             }
         }
 

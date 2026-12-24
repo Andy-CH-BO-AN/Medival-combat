@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7817956864964850564}
+  - component: {fileID: 6830009567993133813}
   m_Layer: 0
   m_Name: Soldier_MaskedRoman
   m_TagString: Untagged
@@ -32,6 +33,26 @@ Transform:
   - {fileID: 1124856875248554084}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6830009567993133813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 112168570416710572}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c9d1fbe52b4c415483b9475c61813a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierArmour
+  worn:
+    head: 3
+    openFace: 0
+    torso: 3
+    upperArm: 3
+    forearm: 3
+    thigh: 1
+    shin: 3
 --- !u!1001 &582919434849875855
 PrefabInstance:
   m_ObjectHideFlags: 0

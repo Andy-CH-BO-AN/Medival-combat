@@ -66,6 +66,8 @@ namespace MedievalCombat.Combat
         [Tooltip("Blade speed (m/s) at the contact point that deals exactly cutDamage.")]
         [SerializeField, Min(0.1f)] private float referenceSpeed = 18f;
         [SerializeField] private Vector2 speedFactorRange = new Vector2(0.6f, 1.2f);
+        [Tooltip("Its cuts bite into armour like an axe's, not like a sword's.")]
+        [SerializeField] private bool axeHead;
 
         [Header("Thrust (point driven along the line of sight)")]
         [SerializeField] private bool canThrust = true;
@@ -203,6 +205,7 @@ namespace MedievalCombat.Combat
         public float CutDamage => cutDamage;
         public float ReferenceSpeed => referenceSpeed;
         public Vector2 SpeedFactorRange => speedFactorRange;
+        public bool HasAxeHead => axeHead;
         public bool CanThrust => canThrust;
         public float ThrustWindupTime => thrustWindupTime;
         public float ThrustReleaseTime => thrustReleaseTime;

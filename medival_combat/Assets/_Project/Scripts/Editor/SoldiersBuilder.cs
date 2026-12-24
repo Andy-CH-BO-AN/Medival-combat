@@ -22,6 +22,67 @@ namespace MedievalCombat.EditorTools
 
         public const string RosterPath = "Assets/_Project/Data/SoldierRoster.asset";
 
+        private const ArmourMaterial None = ArmourMaterial.None, Leather = ArmourMaterial.Leather, Mail = ArmourMaterial.Mail, Plate = ArmourMaterial.Plate;
+
+        /// <summary>
+        /// What each model is seen to wear, from the front and from behind. Sleeves of mail and the
+        /// Romans' shoulder plates cover the upper arm; hanging leather straps or skirts, or a long coat
+        /// of mail, the thigh. Anyone not listed wears plain clothes.
+        /// </summary>
+        private static readonly Dictionary<string, ArmourSet> Wears = new Dictionary<string, ArmourSet>
+        {
+            ["RomanSoldierA"] = Set(Plate, true, None, None, None, None, None),
+            ["RomanSoldierB"] = Set(Plate, true, Mail, Mail, None, None, None),
+            ["VikingSoldierA"] = Set(None, false, None, None, Leather, None, None),
+            ["VikingSoldierB"] = Set(Plate, true, Mail, Mail, Leather, None, None),
+            ["RomanInfantry"] = Set(Plate, true, Plate, Plate, Plate, Leather, Plate),
+            ["RomanCenturion"] = Set(Plate, true, Plate, Plate, Plate, Leather, Plate),
+            ["MaskedRoman"] = Set(Plate, false, Plate, Plate, Plate, Leather, Plate),
+            ["ByzantineCataphract"] = Set(Plate, false, Mail, Mail, Plate, Mail, Plate),
+            ["VikingInfantry"] = Set(Plate, true, Leather, Leather, Leather, None, None),
+            ["VikingChampion"] = Set(Plate, true, Leather, None, Leather, Leather, Leather),
+            ["VarangianCaptain"] = Set(Plate, true, Mail, Mail, None, Mail, None),
+            ["DragonOathguard"] = Set(Plate, true, Mail, Leather, Plate, Leather, Leather),
+            ["IronbloodWarlord"] = Set(None, false, Mail, Leather, Leather, Leather, Leather),
+            ["ShadowWarden"] = Set(None, false, Leather, Leather, Leather, None, None),
+        };
+
+        private static ArmourSet Set(ArmourMaterial head, bool openFace, ArmourMaterial torso, ArmourMaterial upperArm,
+            ArmourMaterial forearm, ArmourMaterial thigh, ArmourMaterial shin) => new ArmourSet
+        {
+            head = head, openFace = openFace, torso = torso, upperArm = upperArm, forearm = forearm, thigh = thigh, shin = shin,
+        };
+
+        /// <summary>Writes <see cref="Wears"/> into the prefabs that are already built, and touches nothing else.</summary>
+        [MenuItem("Medieval Combat/Dress Soldiers In Their Armour")]
+        public static void WriteArmour()
+        {
+            foreach (string name in Names)
+            {
+                string path = $"{PrefabsFolder}/Soldier_{name}.prefab";
+                GameObject root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    Dress(root, name);
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+        }
+
+        private static void Dress(GameObject root, string name)
+        {
+            if (!root.TryGetComponent(out SoldierArmour armour))
+            {
+                armour = root.AddComponent<SoldierArmour>();
+            }
+
+            armour.Worn = Wears.TryGetValue(name, out ArmourSet set) ? set : default;
+        }
+
         /// <summary>Folder and menu name. New ones last: the menu saves its pick by the place in the list.</summary>
         public static readonly (string folder, string displayName)[] Roster =
         {
@@ -179,6 +240,7 @@ namespace MedievalCombat.EditorTools
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.runtimeAnimatorController = controller;
                 Face(instance.transform, animator);
+                Dress(root, name);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabsFolder}/Soldier_{name}.prefab");
             }
             finally

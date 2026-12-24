@@ -210,15 +210,15 @@ namespace MedievalCombat.Feedback
 
         private void OnHitLanded(MeleeCombatant attacker, HitInfo hit, HitZone zone)
         {
-            SurfaceKind surface = zone != null ? zone.Surface : SurfaceKind.Flesh;
+            SurfaceKind surface = hit.SurfaceOn(zone);
             bool blunt = hit.Kind == AttackKind.Kick || hit.Kind == AttackKind.Bash || hit.Kind == AttackKind.Trample || hit.ShaftHit;
             SoundId id = blunt ? SoundId.Thud
-                : hit.Kind == AttackKind.Shot && surface != SurfaceKind.Flesh ? SoundId.ArrowHit
+                : hit.Kind == AttackKind.Shot && surface != SurfaceKind.Flesh && surface != SurfaceKind.Metal ? SoundId.ArrowHit
                 : ImpactFor(surface);
             Play(id, hit.Point);
             // Health has taken the blow before this event, so a kill reads as dead here.
             bool killed = zone != null && zone.Owner != null && zone.Owner.IsDead;
-            if (surface == SurfaceKind.Flesh && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
+            if ((zone == null || zone.Surface == SurfaceKind.Flesh) && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
             {
                 Play(SoundId.CrowdCheer, transform.position, 0.8f);
             }

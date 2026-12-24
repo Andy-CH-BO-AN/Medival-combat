@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7747533040190676245}
+  - component: {fileID: 4153501335348724057}
   m_Layer: 0
   m_Name: Soldier_DragonOathguard
   m_TagString: Untagged
@@ -32,6 +33,26 @@ Transform:
   - {fileID: 5673834212612805296}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4153501335348724057
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 782501181408836255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c9d1fbe52b4c415483b9475c61813a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierArmour
+  worn:
+    head: 3
+    openFace: 1
+    torso: 2
+    upperArm: 1
+    forearm: 3
+    thigh: 1
+    shin: 1
 --- !u!1001 &5275750749635343707
 PrefabInstance:
   m_ObjectHideFlags: 0
