@@ -38,11 +38,15 @@ namespace MedievalCombat.Feedback
         /// <summary>A fighter moved further than this in one frame was placed (spawn, respawn), not walking.</summary>
         private const float TeleportDistance = 3f;
 
-        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result, Hoof }
+        /// <summary>A gong or a horn is heard over the whole field, yet from its side of it.</summary>
+        private const float SignalSpatial = 0.4f;
+
+        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result, Hoof, Breath, Signal }
 
         private static readonly Dictionary<Kind, int> MaxVoices = new Dictionary<Kind, int>
         {
             { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 }, { Kind.Hoof, 8 },
+            { Kind.Breath, 2 }, { Kind.Signal, 2 },
         };
 
         private sealed class Voice
@@ -54,6 +58,9 @@ namespace MedievalCombat.Feedback
         private sealed class Fighter
         {
             public Vector3 LastStep;
+            public Stamina Stamina;
+            public bool IsPlayer;
+            public float NextBreath;
             public Health Health;
             public Action<SwingDirection> Swing;
             public Action Thrust;
@@ -168,12 +175,17 @@ namespace MedievalCombat.Feedback
             }
 
             Footsteps();
+            Breaths();
         }
 
         /// <summary>Plays <paramref name="id"/> at <paramref name="position"/>; false when it has no clip or its kind is at its cap.</summary>
         public bool Play(SoundId id, Vector3 position) => Play(id, position, 1f);
 
-        private bool Play(SoundId id, Vector3 position, float volumeScale)
+        /// <summary>
+        /// Also scaled in loudness and pitch. A sound that <paramref name="matters"/> (the player's own
+        /// block) takes the place of the farthest of its kind when all its voices are busy.
+        /// </summary>
+        public bool Play(SoundId id, Vector3 position, float volumeScale, float pitchScale = 1f, bool matters = false)
         {
             if (library == null)
             {
@@ -187,7 +199,7 @@ namespace MedievalCombat.Feedback
             }
 
             Kind kind = KindOf(id);
-            Voice voice = FreeVoice(kind);
+            Voice voice = FreeVoice(kind) ?? (matters ? FarthestVoice(kind) : null);
             if (voice == null)
             {
                 return false;
@@ -197,10 +209,10 @@ namespace MedievalCombat.Feedback
             voice.Kind = kind;
             bool positional = kind != Kind.Cheer && kind != Kind.Result;
             source.transform.position = position;
-            source.spatialBlend = positional ? 1f : 0f;
+            source.spatialBlend = !positional ? 0f : kind == Kind.Signal ? SignalSpatial : 1f;
             source.clip = clip;
             source.volume = Mathf.Clamp01(volume * volumeScale);
-            source.pitch = 1f + UnityEngine.Random.Range(-spread, spread);
+            source.pitch = pitchScale * (1f + UnityEngine.Random.Range(-spread, spread));
             source.Play();
             Played?.Invoke(id, position);
             return true;
@@ -252,24 +264,30 @@ namespace MedievalCombat.Feedback
                 return;
             }
 
+            bool his = IsPlayer(contact.Attacker) || IsPlayer(contact.Defender);
             switch (contact.Type)
             {
                 case ContactType.Parried:
                     // Steel on steel rings; a parry on a wooden shield knocks like any blow on wood.
-                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Parry : ImpactFor(contact.Surface), contact.Point);
+                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Parry : ImpactFor(contact.Surface), contact.Point, 1f, 1f, his);
                     break;
+                case ContactType.GuardBroken when Play(SoundId.GuardBreak, contact.Point, 1f, 1f, his):
+                    break; // with no clip of its own it sounds like a block
                 case ContactType.Blocked:
                 case ContactType.GuardBroken:
-                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Block : ImpactFor(contact.Surface), contact.Point);
+                    Play(contact.Surface == SurfaceKind.Metal ? SoundId.Block : ImpactFor(contact.Surface), contact.Point, 1f, 1f, his);
                     break;
                 case ContactType.Clash:
-                    Play(SoundId.Block, contact.Point);
+                    Play(SoundId.Block, contact.Point, 1f, 1f, his);
                     break;
                 case ContactType.Environment:
                     Play(ImpactFor(contact.Surface), contact.Point);
                     break;
             }
         }
+
+        private bool IsPlayer(MeleeCombatant combatant) =>
+            combatant != null && _fighters.TryGetValue(combatant, out Fighter fighter) && fighter.IsPlayer;
 
         /// <summary>The pause menu silences every sound, the crowd included, until play resumes.</summary>
         private static void OnPauseChanged(bool paused) => AudioListener.pause = paused;
@@ -304,7 +322,13 @@ namespace MedievalCombat.Feedback
             {
                 case SoundId.Block:
                 case SoundId.Parry:
+                case SoundId.GuardBreak:
                     return Kind.Block;
+                case SoundId.Breath:
+                    return Kind.Breath;
+                case SoundId.Gong:
+                case SoundId.Horn:
+                    return Kind.Signal;
                 case SoundId.Whoosh:
                     return Kind.Whoosh;
                 case SoundId.Pain:
@@ -456,7 +480,13 @@ namespace MedievalCombat.Feedback
         private Fighter Hook(MeleeCombatant combatant)
         {
             Transform body = combatant.transform;
-            var fighter = new Fighter { LastStep = body.position, Health = combatant.GetComponent<Health>() };
+            var fighter = new Fighter
+            {
+                LastStep = body.position,
+                Health = combatant.GetComponent<Health>(),
+                Stamina = combatant.GetComponent<Stamina>(),
+                IsPlayer = combatant.GetComponent<PlayerCombatInput>() != null,
+            };
             fighter.Swing = _ => Play(SoundId.Whoosh, body.position + Vector3.up * 1.3f);
             fighter.Thrust = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.3f, 0.7f);
             fighter.Bash = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.2f, 0.5f);
@@ -587,6 +617,57 @@ namespace MedievalCombat.Feedback
             }
         }
 
+        /// <summary>
+        /// A tired or badly hurt man is heard to breathe, faster and harder the less he has left: the
+        /// player always, others only within arm's reach of the ear.
+        /// </summary>
+        private void Breaths()
+        {
+            Camera ear = Camera.main;
+            if (ear == null)
+            {
+                return;
+            }
+
+            Vector3 at = ear.transform.position;
+            foreach (KeyValuePair<MeleeCombatant, Fighter> pair in _fighters)
+            {
+                Fighter fighter = pair.Value;
+                if (Time.time < fighter.NextBreath || pair.Key == null)
+                {
+                    continue;
+                }
+
+                Vector3 mouth = pair.Key.ViewAnchor != null ? pair.Key.ViewAnchor.position : pair.Key.transform.position + Vector3.up * 1.5f;
+                float effort = fighter.Health != null && fighter.Health.IsDead ? 0f : Effort(fighter);
+                if (effort <= 0f || (!fighter.IsPlayer && (mouth - at).sqrMagnitude > CueTuning.BreathWithin * CueTuning.BreathWithin))
+                {
+                    fighter.NextBreath = Time.time + 0.25f; // look again soon, not every frame
+                    continue;
+                }
+
+                fighter.NextBreath = Time.time + Mathf.Lerp(CueTuning.BreathSlow, CueTuning.BreathFast, effort);
+                Play(SoundId.Breath, mouth, Mathf.Lerp(CueTuning.BreathSoft, CueTuning.BreathLoud, effort), 1f, fighter.IsPlayer);
+            }
+        }
+
+        /// <summary>0: breathes easily; 1: nothing left, or all but dead.</summary>
+        private static float Effort(Fighter fighter)
+        {
+            float left = 1f;
+            if (fighter.Stamina != null && fighter.Stamina.Max > 0f)
+            {
+                left = fighter.Stamina.Current / fighter.Stamina.Max;
+            }
+
+            if (fighter.Health != null && fighter.Health.Max > 0f)
+            {
+                left = Mathf.Min(left, fighter.Health.Current / fighter.Health.Max);
+            }
+
+            return Mathf.Clamp01(1f - left / CueTuning.BreathFrom);
+        }
+
         /// <summary>The surface under <paramref name="feet"/>, ignoring fighters' own colliders.</summary>
         private static bool Ground(Vector3 feet, out SurfaceKind surface)
         {
@@ -629,6 +710,26 @@ namespace MedievalCombat.Feedback
                     voice.Source.Stop();
                 }
             }
+        }
+
+        /// <summary>The voice of this kind farthest from the ear, cut short to be used again; null when none plays.</summary>
+        private Voice FarthestVoice(Kind kind)
+        {
+            Vector3 ear = Camera.main != null ? Camera.main.transform.position : transform.position;
+            Voice farthest = null;
+            float distance = -1f;
+            foreach (Voice voice in _voices)
+            {
+                float away = (voice.Source.transform.position - ear).sqrMagnitude;
+                if (voice.Kind == kind && voice.Source.isPlaying && away > distance)
+                {
+                    distance = away;
+                    farthest = voice;
+                }
+            }
+
+            farthest?.Source.Stop();
+            return farthest;
         }
 
         private Voice FreeVoice(Kind kind)

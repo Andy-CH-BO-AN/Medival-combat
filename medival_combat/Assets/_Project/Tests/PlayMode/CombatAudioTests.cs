@@ -93,6 +93,29 @@ namespace MedievalCombat.Tests
 
             Assert.That(flesh, Is.EqualTo(6), "six impacts at once at most");
             Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.True, "another kind still plays");
+            while (_audio.Play(SoundId.Block, Vector3.zero))
+            {
+            }
+
+            int active = _audio.ActiveVoices;
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero, 1f, 1f, true), Is.True, "his own block is always heard");
+            Assert.That(_audio.ActiveVoices, Is.EqualTo(active), "in place of another");
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyAWearyMan_IsHeardBreathing()
+        {
+            _audio.Library = Library(0.05f, SoundId.Breath);
+            var ear = new GameObject("Ear") { tag = "MainCamera" };
+            _spawned.Add(ear);
+            ear.AddComponent<Camera>().transform.position = new Vector3(0f, 1.5f, -2f);
+            MeleeCombatant man = Fighter("Man", Vector3.zero, 0f);
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
+            Assert.That(_played, Is.Empty, "fresh");
+
+            man.GetComponent<Stamina>().SetCurrent(0f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.That(_played, Has.Member(SoundId.Breath), "worn out");
         }
 
         [UnityTest]

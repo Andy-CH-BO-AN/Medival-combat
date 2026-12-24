@@ -29,6 +29,7 @@ namespace MedievalCombat.EditorTools
             { SoundId.WeatherRain, 0.28f }, { SoundId.WeatherSnow, 0.22f }, { SoundId.WeatherNight, 0.20f },
             { SoundId.HoofDirt, 0.42f }, { SoundId.HoofStone, 0.36f }, { SoundId.PawStep, 0.3f },
             { SoundId.Snort, 0.45f }, { SoundId.Hiss, 0.4f }, { SoundId.MountFall, 0.65f },
+            { SoundId.GuardBreak, 0.75f }, { SoundId.Breath, 0.28f }, { SoundId.Gong, 0.7f }, { SoundId.Horn, 0.6f },
         };
 
         [MenuItem("Medieval Combat/Build Sound Library")]
@@ -67,7 +68,8 @@ namespace MedievalCombat.EditorTools
                         .ToArray()
                     : Array.Empty<AudioClip>();
                 bool steady = id == SoundId.CrowdLoop || id == SoundId.CrowdCheer || id == SoundId.Victory || id == SoundId.Defeat
-                    || id == SoundId.WeatherRain || id == SoundId.WeatherSnow || id == SoundId.WeatherNight;
+                    || id == SoundId.WeatherRain || id == SoundId.WeatherSnow || id == SoundId.WeatherNight
+                    || id == SoundId.Gong || id == SoundId.Horn;
                 bool step = id == SoundId.StepSand || id == SoundId.StepStone
                     || id == SoundId.HoofDirt || id == SoundId.HoofStone || id == SoundId.PawStep;
                 entries.Add(new SoundLibrary.Entry
@@ -75,7 +77,7 @@ namespace MedievalCombat.EditorTools
                     id = id,
                     clips = clips,
                     volume = Volume.TryGetValue(id, out float volume) ? volume : 0.5f,
-                    pitchSpread = steady ? 0f : step ? 0.1f : 0.06f,
+                    pitchSpread = steady ? 0f : step ? 0.1f : id == SoundId.Breath ? 0.05f : 0.06f,
                 });
             }
 

@@ -64,6 +64,14 @@ namespace MedievalCombat.Feedback
         Hiss,
         /// <summary>A mount's body hitting the ground.</summary>
         MountFall,
+        /// <summary>A guard beaten down or run out of strength.</summary>
+        GuardBreak,
+        /// <summary>One heavy breath, out and in again.</summary>
+        Breath,
+        /// <summary>The gong that starts a fight.</summary>
+        Gong,
+        /// <summary>A side's war horn.</summary>
+        Horn,
     }
 
     /// <summary>

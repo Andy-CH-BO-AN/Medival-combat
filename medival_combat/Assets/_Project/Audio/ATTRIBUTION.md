@@ -51,6 +51,16 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 | CrowdCheer | `Clips/CrowdCheer/crowd_cheer.ogg` | https://opengameart.org/content/applause-in-a-large-hall-or-church | eXpl0it3r | `applause-clapping-church-crowd-immersive.wav` | +0.4 |
 | Victory | `Clips/Victory/victory.ogg` | https://opengameart.org/content/classic-fanfare-lick | fvcalderan | `fanfare_3.ogg` | +2.3 |
 | Defeat | `Clips/Defeat/defeat.ogg` | https://opengameart.org/content/game-over-trumpet-sfx | 0new4y | `losetrumpet_0.ogg` | +10.2 |
+| Breath | `Clips/Breath/breath_1.ogg` | https://opengameart.org/content/breathing-tired | mikeask | `breathing tired.wav` | cut |
+| Breath | `Clips/Breath/breath_2.ogg` | https://opengameart.org/content/breathing-tired | mikeask | `breathing tired.wav` | cut |
+| Breath | `Clips/Breath/breath_3.ogg` | https://opengameart.org/content/breathing-tired | mikeask | `breathing tired.wav` | cut |
+| GuardBreak | `Clips/GuardBreak/guard_break_1.ogg` | https://opengameart.org/content/100-cc0-sfx and https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | `slam_02.ogg`, `bfh1_wood_breaking_03.ogg`, `bfh1_metal_falling_02.ogg` | cut |
+| GuardBreak | `Clips/GuardBreak/guard_break_2.ogg` | https://opengameart.org/content/100-cc0-sfx and https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | `slam_06.ogg`, `bfh1_wood_breaking_04.ogg`, `bfh1_metal_falling_04.ogg` | cut |
+| GuardBreak | `Clips/GuardBreak/guard_break_3.ogg` | https://opengameart.org/content/100-cc0-sfx and https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | `slam_03.ogg`, `bfh1_wood_falling_02.ogg`, `bfh1_metal_falling_05.ogg` | cut |
+| Gong | `Clips/Gong/gong.ogg` | https://opengameart.org/content/100-cc0-sfx | rubberduck | `gong_01.ogg`, `gong_02.ogg` | cut |
+| Horn | `Clips/Horn/horn.ogg` | https://opengameart.org/content/war-horns | Eldritch Grim | `war_horns.wav` | cut |
+
+`cut` in the last column: trimmed, filtered, layered or slowed from the original by `scripts/cut-cue-sounds.py` (mono, peak -1 dBFS).
 
 ## Made for this game
 
