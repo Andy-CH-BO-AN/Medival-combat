@@ -6,8 +6,8 @@ using UnityEngine.AI;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// Where no mount goes although nothing solid bars the way: into water above its knees, onto a pier,
-    /// indoors. A place with such spots has one of these; men on foot do not care about it.
+    /// Where no mount goes although nothing solid bars the way: into water above its knees or a deep ditch,
+    /// onto a pier or a wall, indoors. A place with such spots has one of these; men on foot do not care about it.
     /// </summary>
     public sealed class RidingLimits : MonoBehaviour
     {
@@ -43,6 +43,9 @@ namespace MedievalCombat.Arena
 
         /// <summary>There is water, its surface at this height.</summary>
         public void Water(float surface) => _lowest = surface - WadeDepth;
+
+        /// <summary>No mount goes down to ground lower than this.</summary>
+        public void Ditch(float lowest) => _lowest = lowest;
 
         /// <summary>Nobody rides in this box, wherever its floor is.</summary>
         public void Close(Vector3 centre, Quaternion turned, Vector3 size) => _closed.Add(new Closed(centre, turned, size));

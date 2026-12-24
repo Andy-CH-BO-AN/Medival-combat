@@ -97,7 +97,7 @@ while (_contacts.Count == 0)
 | 盔甲擋下多少、頭盔和露臉、重量、AI 看盔甲出手 | `ArmourTests` |
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |
 | 陣營（打不到自己人）、小隊找路、不站在別人頭上 | `SquadTests` |
-| 小隊對戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和硬核模式 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
+| 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
 | 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
@@ -106,7 +106,7 @@ while (_contacts.Count == 0)
 | 聲音、沙地痕跡 | `CombatAudioTests`、`SandMarksTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
 | 開場的競技場、第一次的提示、視線選取、清單 | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
-| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`WeatherTests` |
+| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 
 ## 8. 跑測試和回報

@@ -37,7 +37,15 @@ namespace MedievalCombat.Lobby
 
             copy.transform.SetParent(parent, false);
             copy.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            Object.Destroy(holder);
+            if (Application.isPlaying)
+            {
+                Object.Destroy(holder);
+            }
+            else
+            {
+                Object.DestroyImmediate(holder);
+            }
+
             return copy;
         }
 

@@ -18,6 +18,7 @@ namespace MedievalCombat.Modes
         Grassland = 1,
         VikingTown = 2,
         MedievalTown = 3,
+        Fortress = 4,
     }
 
     /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked before a fight, remembered between runs.</summary>
@@ -118,7 +119,7 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>The fields to pick from, in the order they are listed.</summary>
-        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown, DuelField.VikingTown };
+        public static readonly DuelField[] Fields = { DuelField.Colosseum, DuelField.Grassland, DuelField.MedievalTown, DuelField.VikingTown, DuelField.Fortress };
 
         /// <summary>Where the duel is fought.</summary>
         public static DuelField Field
@@ -137,6 +138,7 @@ namespace MedievalCombat.Modes
             DuelField.Grassland => GameScenes.FieldDuel,
             DuelField.MedievalTown => GameScenes.DuelTown,
             DuelField.VikingTown => GameScenes.DuelVikingTown,
+            DuelField.Fortress => GameScenes.DuelFortress,
             _ => GameScenes.Duel,
         };
 
@@ -148,6 +150,7 @@ namespace MedievalCombat.Modes
             DuelField.Grassland => "草地",
             DuelField.MedievalTown => "中古城鎮",
             DuelField.VikingTown => "維京城鎮",
+            DuelField.Fortress => "中古堡壘",
             _ => "競技場",
         };
 

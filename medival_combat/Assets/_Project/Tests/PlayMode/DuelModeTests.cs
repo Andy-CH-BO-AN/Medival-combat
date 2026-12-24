@@ -84,11 +84,12 @@ namespace MedievalCombat.Tests
         public void TheGameStartsInTheArena_AndTheDuelIsNext()
         {
             UnityEditor.EditorBuildSettingsScene[] scenes = UnityEditor.EditorBuildSettings.scenes;
-            Assert.That(scenes.Length, Is.EqualTo(10));
+            Assert.That(scenes.Length, Is.EqualTo(12));
             Assert.That(scenes[0].path, Is.EqualTo("Assets/_Project/Scenes/MainMenu.unity"));
             Assert.That(scenes[1].path, Is.EqualTo(DuelPath));
             Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Duel_MedievalTown.unity"));
             Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/MedievalTown.unity"));
+            Assert.That(scenes.Select(s => s.path), Has.Member("Assets/_Project/Scenes/Explore_Fortress.unity"));
         }
 #endif
 

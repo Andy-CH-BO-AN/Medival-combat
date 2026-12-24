@@ -70,9 +70,12 @@ namespace MedievalCombat.Tests
             float out01 = Vector3.Distance(shoulder, hand) / (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand));
             Assert.That(out01, Is.GreaterThan(0.95f), "the arm that holds the bow is all but straight");
             Vector3 Across(HumanBodyBones left, HumanBodyBones right) => Vector3.ProjectOnPlane(Bone(right) - Bone(left), Vector3.up);
-            float waist = Vector3.Angle(Across(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm),
-                Across(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg));
+            Vector3 shoulders = Across(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm);
+            float waist = Vector3.Angle(shoulders, Across(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg));
             Assert.That(waist, Is.LessThan(125f), "he does not wring himself round at the waist");
+            Vector3 localShoulders = archer.transform.InverseTransformDirection(shoulders);
+            float shoulderYaw = Mathf.Atan2(-localShoulders.z, localShoulders.x) * Mathf.Rad2Deg;
+            Assert.That(shoulderYaw, Is.GreaterThan(55f), "turns side on to draw, whichever way he aims");
         }
 
         // ------------------------------------------------------------------ whose body

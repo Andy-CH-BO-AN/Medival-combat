@@ -51,7 +51,7 @@ namespace MedievalCombat.App
             _visit = visit;
             BuildBattlePage();
             _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)))
-                .Add(MenuRow.Do("小隊對戰", () => ShowBattle(true)));
+                .Add(MenuRow.Do("會戰", () => ShowBattle(true)));
             Row("武器", MyWeapon, apart: true);
             Row("盾牌", MyShield);
             Row("坐騎", MyMount);
@@ -65,7 +65,8 @@ namespace MedievalCombat.App
             Row("天氣", Weather, oneAtATime: true);
             _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
                 .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
-                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))));
+                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))))
+                .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));
         }
 
         /// <summary>The battle of squads: you go as you are picked on the first page.</summary>
@@ -76,7 +77,7 @@ namespace MedievalCombat.App
             Row(_battle, "天氣", Weather, oneAtATime: true);
             Row(_battle, "難度", Difficulty);
             Row(_battle, "每邊人數", BattleSize);
-            _battle.Add(MenuRow.Switch("硬核模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
+            _battle.Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             foreach (TroopKind kind in BattleSettings.Kinds)
             {
                 TroopKind of = kind;
@@ -248,7 +249,7 @@ namespace MedievalCombat.App
 
         private static Choice BattleField()
         {
-            DuelField[] all = DuelSettings.Fields;
+            DuelField[] all = BattleSettings.Fields;
             return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Field), i => DuelSettings.Label(all[i]), i => BattleSettings.Field = all[i]);
         }
 
@@ -264,7 +265,7 @@ namespace MedievalCombat.App
         /// <summary>What is worth knowing before this battle, or nothing.</summary>
         private static string BattleNote()
         {
-            string note = BattleSettings.Hardcore ? "硬核模式：身上沒有敵我光。" : "";
+            string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
             note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
             int riders = BattleSettings.MostRiders(BattleSettings.Field);
             return riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
@@ -398,7 +399,7 @@ namespace MedievalCombat.App
             if (_inBattle)
             {
                 float y = Mathf.Max(140f, (MenuStyle.Height - _battle.Height) * 0.5f);
-                MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), "小隊對戰", MenuStyle.Name);
+                MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), "會戰", MenuStyle.Name);
                 MenuStyle.Word(new Rect(Left + 22f, y + _battle.Height + 16f, ShadeWidth - Left, 40f), BattleNote(), MenuStyle.Row, MenuStyle.Gold);
                 _battle.Draw(Left, y, ListWidth); // last: a click may turn the page
                 return;

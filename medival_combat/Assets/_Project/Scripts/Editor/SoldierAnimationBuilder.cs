@@ -36,6 +36,8 @@ namespace MedievalCombat.EditorTools
         private const string AxeClipPath = "Assets/_Project/Animations/Meshy/Meshy_2H_Axe_Attack.fbx";
         /// <summary>The axe's path through that take (a <see cref="BodySwingTrack"/>).</summary>
         public const string AxeTrackPath = "Assets/_Project/Animations/Meshy/Meshy_2H_Axe_Attack.haft.json";
+        /// <summary>The owner's Meshy unarmed punch (from SagaBurst's Punch_Combo_1; see ATTRIBUTION.md).</summary>
+        private const string PunchClipPath = "Assets/_Project/Animations/Meshy/Meshy_Punch.fbx";
 
         /// <summary>Humanoid bone → bone name in the Meshy rig.</summary>
         private static readonly (HumanBodyBones human, string bone)[] MeshyBoneMap =
@@ -62,6 +64,10 @@ namespace MedievalCombat.EditorTools
             (HumanBodyBones.RightFoot, "foot_r"),
             (HumanBodyBones.RightToes, "toe_r"),
         };
+
+        /// <summary>Meshy rig with an upper chest bone (the unarmed punch clip).</summary>
+        private static readonly (HumanBodyBones human, string bone)[] MeshyUpperChestBoneMap =
+            MeshyBoneMap.Append((HumanBodyBones.UpperChest, "upper_chest")).ToArray();
 
         /// <summary>Humanoid bone → bone name in KayKit's Rig_Medium (no neck, clavicles or fingers).</summary>
         private static readonly (HumanBodyBones human, string bone)[] BoneMap =
@@ -97,7 +103,9 @@ namespace MedievalCombat.EditorTools
         {
             M0ArenaBuilder.EnsureFolder("Assets/_Project/Animations");
             var clips = new Dictionary<string, AnimationClip>();
-            var sources = Files.Select(f => (path: $"{Folder}/{f}.fbx", bones: BoneMap)).Append((path: AxeClipPath, bones: MeshyBoneMap));
+            var sources = Files.Select(f => (path: $"{Folder}/{f}.fbx", bones: BoneMap))
+                .Append((path: AxeClipPath, bones: MeshyBoneMap))
+                .Append((path: PunchClipPath, bones: MeshyUpperChestBoneMap));
             foreach ((string path, (HumanBodyBones, string)[] bones) in sources)
             {
                 ConfigureImporter(path, bones);

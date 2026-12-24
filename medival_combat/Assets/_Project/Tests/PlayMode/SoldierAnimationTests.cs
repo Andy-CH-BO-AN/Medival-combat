@@ -95,6 +95,8 @@ namespace MedievalCombat.Tests
             Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, sword).Move.State, Is.EqualTo(SoldierAnimation.Stab1H.State));
             Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, axe).Move.State, Is.EqualTo(SoldierAnimation.Stab2H.State));
             Assert.That(SoldierAnimation.For(AttackKind.Swing, SwingDirection.Left, fists).Move.State, Is.EqualTo(SoldierAnimation.Punch.State));
+            Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, fists, leftHand: true).Mirrored, Is.False, "punch clip is left natively");
+            Assert.That(SoldierAnimation.For(AttackKind.Thrust, SwingDirection.Down, fists, leftHand: false).Mirrored, Is.True, "right punch mirrors it");
             Assert.That(SoldierAnimation.For(AttackKind.Bash, SwingDirection.Down, sword).Move.State, Is.EqualTo(SoldierAnimation.Bash.State));
             Assert.That(SoldierAnimation.For(AttackKind.Kick, SwingDirection.Down, sword).Move.State, Is.EqualTo(SoldierAnimation.Kick.State));
         }

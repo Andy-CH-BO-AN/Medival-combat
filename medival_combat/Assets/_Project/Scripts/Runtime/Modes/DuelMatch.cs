@@ -171,6 +171,9 @@ namespace MedievalCombat.Modes
                 case GameScenes.DuelVikingTown: // the road through the square
                     (field, mine, theirs) = (DuelField.VikingTown, new Vector2(-26f, -7.6f), new Vector2(27f, 3.7f));
                     break;
+                case GameScenes.DuelFortress: // up the yard from the main gate
+                    (field, mine, theirs) = (DuelField.Fortress, new Vector2(-9f, -27f), new Vector2(-7f, 20f));
+                    break;
                 default:
                     return; // the open field is made for it
             }
@@ -397,6 +400,7 @@ namespace MedievalCombat.Modes
             GameScenes.FieldDuel => "草地",
             GameScenes.DuelTown => "城鎮的廣場",
             GameScenes.DuelVikingTown => "城鎮的雪地",
+            GameScenes.DuelFortress => "堡壘的中庭",
             _ => "競技場",
         };
 
