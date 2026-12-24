@@ -41,6 +41,7 @@ namespace MedievalCombat.Arena
 
         protected Matrix4x4 _place = Matrix4x4.identity;
         protected System.Random _detail;
+        private float _shade = 1f, _weather = 1f;
 
         // ------------------------------------------------------------------ the tools of the trade
 
@@ -62,11 +63,23 @@ namespace MedievalCombat.Arena
         /// <summary>A tint near <paramref name="level"/>; <paramref name="age"/> is how much dirt, streaks and moss show.</summary>
         protected Color32 Tone(float level, float spread = 0.1f, float age = 1f)
         {
-            float l = level * Next(1f - spread, 1f + spread), warm = Next(-0.035f, 0.035f);
-            return TownMesh.Paint(new Color(l * (1f + warm), l, l * (1f - warm)), age);
+            float l = level * _shade * Next(1f - spread, 1f + spread), warm = Next(-0.035f, 0.035f);
+            return TownMesh.Paint(new Color(l * (1f + warm), l, l * (1f - warm)), age * _weather);
         }
 
-        protected static Color32 Dye(Color color, float age = 1f) => TownMesh.Paint(color, age);
+        protected Color32 Dye(Color color, float age = 1f) => TownMesh.Paint(color * _shade, age * _weather);
+
+        /// <summary>
+        /// Builds what is under a roof: out of the rain, so nothing has aged it, and as dark as
+        /// <paramref name="shade"/> says, because light from the sky reaches everything alike.
+        /// </summary>
+        protected void Indoors(float shade, Action build)
+        {
+            (float shade, float weather) before = (_shade, _weather);
+            (_shade, _weather) = (shade, 0f);
+            build();
+            (_shade, _weather) = before;
+        }
 
         /// <summary>A surface that faces <paramref name="facing"/>, whichever way its U and V run.</summary>
         protected static void Sheet(TownMesh mesh, int nu, int nv, Func<float, float, Vector3> f, Color32 color, Vector3 facing)

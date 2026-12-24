@@ -25,4 +25,5 @@ Procedural art made for this project, under the project's own licence:
 
 - `Water/T_Water_Normal.png`: tileable river ripple normal map.
 - `Foliage/T_Town_Leaves.png`: 2 × 2 atlas of leaf sprays, drawn by `scripts/gen-town-leaves.py`.
+- `Foliage/T_Town_Spruce.png`: green spruce branch of the fortress, drawn by `scripts/gen-spruce-branch.py --bare`.
 - `Foliage/T_Town_Tufts.png`: grass tufts for the distance, from `scripts/gen-field-textures.py` in PR #54.

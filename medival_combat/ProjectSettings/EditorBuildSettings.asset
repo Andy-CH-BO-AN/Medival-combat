@@ -35,5 +35,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Explore_VikingTown.unity
     guid: 31d8dce3f23d146338a24a3ee9161d70
+  - enabled: 1
+    path: Assets/_Project/Scenes/Duel_Fortress.unity
+    guid: 3ae94db57dc8d49e0af29cbb0915c772
+  - enabled: 1
+    path: Assets/_Project/Scenes/Explore_Fortress.unity
+    guid: 4a93c4e32c3234c3091a6af19edfad43
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

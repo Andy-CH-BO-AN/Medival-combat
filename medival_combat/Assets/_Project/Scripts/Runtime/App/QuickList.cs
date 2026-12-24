@@ -56,7 +56,8 @@ namespace MedievalCombat.App
             Row("天氣", Weather, oneAtATime: true);
             _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
                 .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
-                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))));
+                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))))
+                .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));
         }
 
         /// <summary>Something to choose: how many there are, which one it is, their names, and taking one.</summary>
