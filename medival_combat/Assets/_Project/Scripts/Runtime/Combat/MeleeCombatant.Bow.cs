@@ -111,7 +111,7 @@ namespace MedievalCombat.Combat
             }
 
             float draw = Draw;
-            Pose aim = AimPose;
+            Pose aim = Shown(AimPose);
             Vector3 nock = viewAnchor.TransformPoint(aim.position + aim.rotation * Bow.NockAt(weapon.DrawLength * draw));
             Vector3 direction = (AimPoint() - nock).normalized;
             float speed = Mathf.Lerp(weapon.ArrowSpeedRange.x, weapon.ArrowSpeedRange.y,

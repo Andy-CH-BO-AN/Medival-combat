@@ -74,6 +74,6 @@ MonoBehaviour:
   drawMoveScale: 0.5
   aimGripPosition: {x: 0.07, y: -0.18, z: 0.56}
   aimBowDirection: {x: 0.42, y: 0.9, z: 0}
-  bodyAimGripPosition: {x: 0.07, y: -0.27, z: 0.74}
+  bodyAimGripPosition: {x: 0.07, y: -0.27, z: 0.94}
   bodyAimBowDirection: {x: 0.14, y: 1, z: 0}
   quiverPrefab: {fileID: 7302405470186236330, guid: c615fa8de78be492886745da4cb671b5, type: 3}

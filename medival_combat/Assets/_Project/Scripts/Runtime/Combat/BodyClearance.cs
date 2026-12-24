@@ -117,9 +117,28 @@ namespace MedievalCombat.Combat
         public Pose InLeftReach(Pose pose) =>
             new Pose(pose.position + Pull(pose.position, LeftShoulder, LeftReach), pose.rotation);
 
-        /// <summary>A bow's pose drawn in to where the left arm gets: a short-armed archer holds it nearer.</summary>
-        public Pose InBowReach(Pose pose) =>
-            new Pose(pose.position + Pull(pose.position, LeftShoulder, BowReach), pose.rotation);
+        /// <summary>
+        /// A bow's pose drawn in to where the left arm gets: kept on its aiming line (x, y) and
+        /// brought back along z so the bow and string stay clear of the chest instead of being
+        /// pulled sideways towards the shoulder.
+        /// </summary>
+        public Pose InBowReach(Pose pose)
+        {
+            Vector3 d = pose.position - LeftShoulder;
+            if (d.sqrMagnitude <= BowReach * BowReach)
+            {
+                return pose;
+            }
+
+            float sideSq = d.x * d.x + d.y * d.y;
+            if (sideSq < BowReach * BowReach && d.z > 0f)
+            {
+                float z = LeftShoulder.z + Mathf.Sqrt(BowReach * BowReach - sideSq);
+                return new Pose(new Vector3(pose.position.x, pose.position.y, z), pose.rotation);
+            }
+
+            return new Pose(pose.position + Pull(pose.position, LeftShoulder, BowReach), pose.rotation);
+        }
 
         private static Vector3 Pull(Vector3 grip, Vector3 shoulder, float reach)
         {
