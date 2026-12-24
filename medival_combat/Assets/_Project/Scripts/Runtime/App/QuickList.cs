@@ -65,7 +65,8 @@ namespace MedievalCombat.App
             Row("天氣", Weather, oneAtATime: true);
             _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
                 .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
-                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))));
+                .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))))
+                .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));
         }
 
         /// <summary>The battle of squads: you go as you are picked on the first page.</summary>
@@ -248,7 +249,7 @@ namespace MedievalCombat.App
 
         private static Choice BattleField()
         {
-            DuelField[] all = DuelSettings.Fields;
+            DuelField[] all = BattleSettings.Fields;
             return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Field), i => DuelSettings.Label(all[i]), i => BattleSettings.Field = all[i]);
         }
 

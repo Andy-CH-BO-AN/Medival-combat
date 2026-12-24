@@ -120,6 +120,7 @@ namespace MedievalCombat.Lobby
 
             Bind(InputSystem.actions);
             _audio = GetComponent<CombatAudio>();
+            gameObject.AddComponent<BodyLanguage>(); // he tries a blade here as he will hold it in the fight
             _quick = GetComponent<QuickList>();
             _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
             _quick.Shown += OnQuickList;
@@ -167,11 +168,17 @@ namespace MedievalCombat.Lobby
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
             AddField(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddField(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
+            AddField(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress);
         }
 
         /// <summary>A field to fight on, and to look round in where there is a scene for that.</summary>
-        private void AddField(float degrees, DuelField field, string walk = null) =>
-            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
+        private void AddField(float degrees, DuelField field, string walk = null)
+        {
+            string offers = (HasBattle(field) ? "會戰、" : "") + (walk != null ? "單挑、逛街" : "單挑");
+            AddGate(degrees, DuelSettings.Label(field), () => offers, () => AskWhatToDo(field, walk), "選擇");
+        }
+
+        private static bool HasBattle(DuelField field) => Array.IndexOf(BattleSettings.Fields, field) >= 0;
 
         private void AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
         {
@@ -563,7 +570,7 @@ namespace MedievalCombat.Lobby
         {
             if (_audio != null)
             {
-                _audio.Play(SoundId.Parry, Gong.Point);
+                _audio.PlayThrough(SoundId.Gong, Gong.Point); // it rings on into the arena
             }
 
             if ((by != null && by != _player) || _goTo != null || _quick.IsOpen || IsAsking)
@@ -616,9 +623,13 @@ namespace MedievalCombat.Lobby
         /// <summary>At the gate of a field: everything there is to do on it.</summary>
         private void AskWhatToDo(DuelField field, string walk)
         {
-            MenuList answers = new MenuList()
-                .Add(MenuRow.Do("會戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))))
-                .Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
+            var answers = new MenuList();
+            if (HasBattle(field))
+            {
+                answers.Add(MenuRow.Do("會戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))));
+            }
+
+            answers.Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
             if (walk != null)
             {
                 answers.Add(MenuRow.Do("逛街", () => Go(() => Visit(walk))));

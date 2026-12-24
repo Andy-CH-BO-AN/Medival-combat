@@ -19,6 +19,7 @@ namespace MedievalCombat.Tests
     {
         private const string FieldPath = "Assets/_Project/Scenes/Duel_Grassland.unity";
         private const string VikingPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
+        private const string FortressPath = "Assets/_Project/Scenes/Duel_Fortress.unity";
         private const string TrainingPath = "Assets/_Project/Scenes/Training_Grassland.unity";
 
         private MountTestWorld _world;
@@ -307,9 +308,9 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining));
         }
 
-        /// <summary>On the open field, and in a town, where they start further apart and the ropes of the ring are gone.</summary>
+        /// <summary>On the open field, in a town and in the fortress, where they start further apart and the ropes of the ring are gone.</summary>
         [UnityTest]
-        public IEnumerator ADuel_StartsBothInTheSaddle_WithRoomToCharge([Values(FieldPath, VikingPath)] string path)
+        public IEnumerator ADuel_StartsBothInTheSaddle_WithRoomToCharge([Values(FieldPath, VikingPath, FortressPath)] string path)
         {
             DuelSettings.PlayerMount = 1;
             DuelSettings.OpponentMount = 2;

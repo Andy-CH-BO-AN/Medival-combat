@@ -188,7 +188,7 @@ namespace MedievalCombat.Combat
             Transform spine = Bone(HumanBodyBones.Spine);
             pivot = spine != null ? spine.position : _hips.position;
             return Quaternion.AngleAxis(_torsoYaw, transform.up) * Quaternion.AngleAxis(_torsoPitch, transform.right)
-                * Quaternion.AngleAxis(_mannequin.CurrentLeanDegrees, _mannequin.LeanAxis);
+                * Quaternion.AngleAxis(_mannequin.CurrentLeanDegrees, _mannequin.LeanAxis) * Quaternion.AngleAxis(firstPerson ? 0f : Stoop, transform.right);
         }
 
         /// <summary>The body's spots as the shield has them, those that can come behind it.</summary>

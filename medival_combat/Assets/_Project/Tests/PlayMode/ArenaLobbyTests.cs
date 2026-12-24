@@ -570,6 +570,17 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheFortressGate_OffersNoBattle_SinceThereIsNone()
+        {
+            yield return Load();
+            Gate(DuelSettings.Label(DuelField.Fortress)).UseMine();
+            Assert.That(_lobby.Answers.Rows.Any(row => row.Value() == "會戰"), Is.False);
+            Choose("逛街");
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreFortress }));
+        }
+
+        [UnityTest]
         public IEnumerator FightingInATown_IsRememberedForTheNextFight()
         {
             yield return Load();
@@ -604,6 +615,7 @@ namespace MedievalCombat.Tests
             yield return Load();
             DuelSettings.Field = DuelField.Colosseum;
             BattleSettings.Field = DuelField.VikingTown;
+            Assert.That(BattleSettings.Fields.Select(BattleSettings.SceneOf), Is.Unique, "each field to pick is a place of its own");
             _lobby.QuickList.Open();
             _lobby.QuickList.List.Rows.First(row => row.Value() == "會戰").Go();
             _lobby.QuickList.List.Rows[0].Go();

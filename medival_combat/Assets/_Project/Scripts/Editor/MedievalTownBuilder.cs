@@ -71,6 +71,35 @@ namespace MedievalCombat.EditorTools
 
         public static MedievalTown Build(Transform root)
         {
+            var villagers = new System.Collections.Generic.List<GameObject>();
+            foreach (string path in VillagerPrefabPaths)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab != null)
+                {
+                    villagers.Add(prefab);
+                }
+                else
+                {
+                    Debug.LogWarning($"[MedievalTownBuilder] missing villager prefab {path}");
+                }
+            }
+
+            WeaponDefinition fists = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(FistsWeaponPath);
+            if (fists == null)
+            {
+                Debug.LogWarning($"[MedievalTownBuilder] missing fists weapon {FistsWeaponPath}");
+            }
+
+            var town = root.gameObject.AddComponent<MedievalTown>();
+            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists);
+            AssetDatabase.SaveAssets();
+            return town;
+        }
+
+        /// <summary>The material of every part, for the town and for what else is built in its manner.</summary>
+        internal static MedievalPlace.PartMaterial[] Parts()
+        {
             EnsureFolder(MaterialsFolder);
             ConfigureTownTextureImporters();
 
@@ -81,7 +110,7 @@ namespace MedievalCombat.EditorTools
             var roofing = new Weathering { Moss = 0.42f, Drift = 0.5f };
             var cloth = new Weathering { Streaks = 0.12f, Drift = 0.28f, Through = 0.42f };
             var plain = new Weathering { Drift = 0.2f };
-            var parts = new[]
+            return new[]
             {
                 Part(MedievalTown.Part.Grass, GroundMaterial()),
                 Part(MedievalTown.Part.Dirt, Lit("M_Town_Dirt", new Color(0.6f, 0.6f, 0.6f), 0.4f, Dirt, new Weathering { Drift = 0.4f }, saturation: 0.62f)),
@@ -113,31 +142,16 @@ namespace MedievalCombat.EditorTools
                 Part(MedievalTown.Part.Wool, Lit("M_Town_Wool", new Color(0.7f, 0.68f, 0.62f), 0.05f, null, new Weathering { Splash = 0.4f, Drift = 0.35f })),
                 Part(MedievalTown.Part.Hide, Lit("M_Town_Hide", new Color(0.72f, 0.72f, 0.72f), 0.25f, null, new Weathering { Splash = 0.3f, Drift = 0.2f })),
             };
+        }
 
-            var villagers = new System.Collections.Generic.List<GameObject>();
-            foreach (string path in VillagerPrefabPaths)
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (prefab != null)
-                {
-                    villagers.Add(prefab);
-                }
-                else
-                {
-                    Debug.LogWarning($"[MedievalTownBuilder] missing villager prefab {path}");
-                }
-            }
+        internal static Material Smoke() => AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath);
 
-            WeaponDefinition fists = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(FistsWeaponPath);
-            if (fists == null)
-            {
-                Debug.LogWarning($"[MedievalTownBuilder] missing fists weapon {FistsWeaponPath}");
-            }
-
-            var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(parts, PlantMaterials(), AssetDatabase.LoadAssetAtPath<Material>(SmokeMaterialPath), villagers.ToArray(), fists);
-            AssetDatabase.SaveAssets();
-            return town;
+        /// <summary>Spruce boughs in the green, for hills with woods on them.</summary>
+        internal static Material SpruceBoughs()
+        {
+            string boughs = $"{TownTexturesFolder}/Foliage/T_Town_Spruce.png";
+            ConfigureLeavesImporter(boughs, 1024);
+            return Vegetation("M_Town_Spruce", boughs, new Color(0.5f, 0.43f, 0.33f), new Color(0.6f, 0.47f, 0.3f), new Color(0.27f, 0.29f, 0.15f), 0.3f, 0.08f, false);
         }
 
         /// <summary>
@@ -208,7 +222,7 @@ namespace MedievalCombat.EditorTools
             importer.SaveAndReimport();
         }
 
-        private static MedievalTown.PlantMaterials PlantMaterials()
+        internal static MedievalTown.PlantMaterials PlantMaterials()
         {
             string leaves = $"{TownTexturesFolder}/Foliage/T_Town_Leaves.png", tufts = $"{TownTexturesFolder}/Foliage/T_Town_Tufts.png";
             Color meadow = new Color(0.24f, 0.33f, 0.13f), hay = new Color(0.45f, 0.41f, 0.25f), sod = new Color(0.27f, 0.29f, 0.15f);

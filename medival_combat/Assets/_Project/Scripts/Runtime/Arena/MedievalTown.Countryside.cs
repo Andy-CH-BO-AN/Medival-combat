@@ -6,79 +6,14 @@ namespace MedievalCombat.Arena
 {
     public sealed partial class MedievalTown
     {
-        // ------------------------------------------------------------------ branching LOD broadleaf trees & bushes (after PR #54)
-
-        private const int TreeVariants = 3;
-        private const float TreeFirstPersonFov = 70f;
-        private const float TreeLodReferenceBias = 2f;
-
         private void BuildTreesAndForests()
         {
-            Material barkMat = MaterialFor(Part.Bark);
-            Material leafMat = leavesMaterial;
-            if (barkMat == null || leafMat == null)
+            if (!GrowTrees())
             {
                 return;
             }
 
             System.Random random = _detail;
-
-            // Build 3 seeded mesh variants × 3 LODs for Oak, TallOak and Bush (shared across all instances via GPU instancing).
-            int kinds = Enum.GetValues(typeof(TownTreeMesh.Kind)).Length;
-            var woodMeshes = new Mesh[kinds, TreeVariants, TownTreeMesh.Levels];
-            var leafMeshes = new Mesh[kinds, TreeVariants, TownTreeMesh.Levels];
-            for (int k = 0; k < kinds; k++)
-            {
-                for (int v = 0; v < TreeVariants; v++)
-                {
-                    for (int level = 0; level < TownTreeMesh.Levels; level++)
-                    {
-                        TownTreeMesh.Build((TownTreeMesh.Kind)k, 200 * k + v + 1, level, out Mesh w, out Mesh l);
-                        woodMeshes[k, v, level] = w;
-                        leafMeshes[k, v, level] = l;
-                        _ownedMeshes.Add(w);
-                        _ownedMeshes.Add(l);
-                    }
-                }
-            }
-
-            var plantsRoot = new GameObject("Trees") { hideFlags = HideFlags.DontSave };
-            plantsRoot.transform.SetParent(_generated, false);
-            int nextVariant = 0;
-
-            void PlacePlant(Vector3 pos, float scale, TownTreeMesh.Kind kind, bool collide)
-            {
-                int k = (int)kind;
-                int v = nextVariant++ % TreeVariants;
-                bool bush = kind == TownTreeMesh.Kind.Bush;
-
-                var go = new GameObject($"TownTree_{kind}") { hideFlags = HideFlags.DontSave };
-                go.transform.SetParent(plantsRoot.transform, false);
-                go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f));
-                go.transform.localScale = Vector3.one * scale;
-
-                var renderers = new Renderer[TownTreeMesh.Levels][];
-                for (int level = 0; level < TownTreeMesh.Levels; level++)
-                {
-                    MeshRenderer leafy = MakeTreePart(go.transform, leafMeshes[k, v, level], leafMat);
-                    renderers[level] = bush && level > 0
-                        ? new Renderer[] { leafy }
-                        : new Renderer[] { leafy, MakeTreePart(go.transform, woodMeshes[k, v, level], barkMat) };
-                }
-
-                float size = leafMeshes[k, v, 0].bounds.size.y;
-                AttachLod(go, renderers, size, size * 0.5f, 32f, 85f, float.PositiveInfinity);
-
-                if (collide && !bush)
-                {
-                    var trunk = go.AddComponent<CapsuleCollider>();
-                    trunk.radius = 0.42f;
-                    trunk.height = 4.6f;
-                    trunk.center = Vector3.up * 2.0f;
-                    go.AddComponent<MedievalCombat.Combat.Surface>().Kind = MedievalCombat.Combat.SurfaceKind.Wood;
-                }
-            }
-
             // ---- 1. Iconic village & riverside branching oaks (clear of buildings, roads & river water) ----
             var villageTrees = new (float x, float z, float scale, TownTreeMesh.Kind kind)[]
             {
@@ -164,41 +99,6 @@ namespace MedievalCombat.Arena
                     PlacePlant(new Vector3(tx, Ground(tx, tz), tz), s, kind, collide: tx * tx + tz * tz < Sq(L.WorldWalkRadius + 2f));
                 }
             }
-        }
-
-        private static float Sq(float v) => v * v;
-
-        private static MeshRenderer MakeTreePart(Transform parent, Mesh mesh, Material material)
-        {
-            var go = new GameObject(mesh.name) { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-            return renderer;
-        }
-
-        private static void AttachLod(GameObject go, Renderer[][] levels, float size, float middle, params float[] distances)
-        {
-            var group = go.AddComponent<LODGroup>();
-            var lods = new LOD[levels.Length];
-            for (int i = 0; i < levels.Length; i++)
-            {
-                float h = float.IsPositiveInfinity(distances[i])
-                    ? 0f
-                    : Mathf.Min(0.999f, size * 0.5f * TreeLodReferenceBias / (distances[i] * Mathf.Tan(TreeFirstPersonFov * 0.5f * Mathf.Deg2Rad)));
-                lods[i] = new LOD(h, levels[i]) { fadeTransitionWidth = i == 0 ? 0.3f : 0.2f };
-            }
-
-            group.fadeMode = LODFadeMode.CrossFade;
-            group.animateCrossFading = false;
-            group.SetLODs(lods);
-            group.localReferencePoint = Vector3.up * middle;
-            group.size = size;
         }
     }
 }

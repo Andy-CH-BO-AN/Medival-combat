@@ -60,7 +60,7 @@ while (_contacts.Count == 0)
 ## 4. 每次結果都一樣
 
 - 測試可以用任何順序跑，也可以單獨跑。
-- `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
+- `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`CueSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
 - 坐騎的設定由 `EverybodyOnFoot` 在開始前統一設成步行。要有坐騎的測試自己選，並在 `TearDown` 還原。
 - 隨機要固定：`DuelistBrain.Seed` 給固定值，弓的晃動用 `SwayScale = 0f` 關掉。
 - 用 `transform` 搬動碰撞體後，馬上要打射線的話先呼叫 `Physics.SyncTransforms()`。
@@ -103,10 +103,10 @@ while (_contacts.Count == 0)
 | 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
 | 玩家移動、輸入、第一人稱身體 | `FirstPersonMotorTests`、`PlayerCombatInputTests`、`FirstPersonBodyTests` |
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
-| 聲音、沙地痕跡 | `CombatAudioTests`、`SandMarksTests` |
+| 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
 | 開場的競技場、第一次的提示、視線選取、清單 | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
-| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`WeatherTests` |
+| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 
 ## 8. 跑測試和回報

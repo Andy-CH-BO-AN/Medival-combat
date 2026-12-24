@@ -21,6 +21,7 @@ namespace MedievalCombat.Battles
         {
             DuelField.Colosseum => new Bounds(new Vector3(0f, 3f, 0f), new Vector3(70f, 12f, 50f)),
             DuelField.MedievalTown => new Bounds(new Vector3(0f, 5f, 0f), new Vector3(180f, 60f, 180f)),
+            DuelField.Fortress => new Bounds(new Vector3(0f, 5f, 0f), new Vector3(180f, 40f, 180f)),
             DuelField.VikingTown => new Bounds(new Vector3(-40f, 5f, 30f), new Vector3(240f, 60f, 240f)),
             _ => new Bounds(new Vector3(0f, 10f, 0f), new Vector3(340f, 60f, 340f)),
         };
