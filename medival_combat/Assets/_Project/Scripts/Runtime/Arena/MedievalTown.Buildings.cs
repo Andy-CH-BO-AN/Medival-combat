@@ -91,7 +91,8 @@ namespace MedievalCombat.Arena
             {
                 foreach (float z in new[] { -1f, 1f })
                 {
-                    Post(new Vector3(x * (clear + 0.2f), 0f, z * (deep - 0.2f)), top, 0.36f);
+                    // Where the ladder comes up, only the outer one goes on to the roof.
+                    Post(new Vector3(x * (clear + 0.2f), 0f, z * (deep - 0.2f)), z < 0f && x == gate.LadderSide ? deck : top, 0.36f);
                     Post(new Vector3(x * (half - 0.1f), 0f, z * (deep - 0.2f)), top, 0.3f);
                     Beam(new Vector3(x * (clear + 0.1f), deck - 1.15f, z * (deep - 0.2f)), new Vector3(x * (clear - 1f), deck - 0.2f, z * (deep - 0.2f)), 0.2f, 0.18f, Vector3.forward, Tone(1f));
                     BoardWall(new Vector3(x * clear, 0f, z * (deep - 0.12f)), new Vector3(x * half, 0f, z * (deep - 0.12f)), 0f, deck, 0.95f);

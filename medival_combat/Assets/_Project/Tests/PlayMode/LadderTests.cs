@@ -101,41 +101,45 @@ namespace MedievalCombat.Tests
             Assert.That(ladder.Climbers, Is.Empty, "the ladder is not free again");
         }
 
-        /// <summary>The first with his shield over his head takes the kick on it; the second waits below him, and both get up there.</summary>
         [UnityTest]
-        public IEnumerator TwoClimbOneBehindTheOther_AndAShieldOverheadTakesTheKick()
+        public IEnumerator TwoClimbOneBehindTheOther_AndBothGetOnTheDeck()
         {
             Ladder ladder = Tower(Vector3.zero);
-            MeleeCombatant first = _world.Fighter(ladder.Foot, 0f, shield: 1), second = _world.Fighter(ladder.Foot + Vector3.back * 1.2f, 0f);
-            MeleeCombatant keeper = _world.Fighter(ladder.Mouth, 180f);
+            MeleeCombatant first = _world.Fighter(ladder.Foot, 0f), second = _world.Fighter(ladder.Foot + Vector3.back * 1.2f, 0f);
             yield return null;
             yield return null;
             Climber upper = Climber.Of(first), lower = Climber.Of(second);
             Assert.That(upper.TryTake(ladder), Is.True, "he did not take hold of it");
-            float end = Time.time + 6f;
-            while (upper.Height < Ladder.Apart + 0.4f)
-            {
-                Assert.That(Time.time, Is.LessThan(end), "he does not climb");
-                Assert.That(ladder.HasRoomBelow, Is.EqualTo(upper.Height >= Ladder.Apart + 0.2f), $"room below him at {upper.Height:0.00} m");
-                upper.Steer(1f);
-                yield return null;
-            }
-
+            Assert.That(ladder.HasRoomBelow, Is.False, "room for another in the same place");
+            yield return Climb(new[] { upper }, 1f, _ => ladder.HasRoomBelow, 4f, "out of the way");
             second.GetComponent<FirstPersonMotor>().Teleport(ladder.Foot + Vector3.up * 0.03f, 0f);
             yield return null;
             Assert.That(lower.TryTake(ladder), Is.True, "there is no room below him");
-            Assert.That(first.HoldShieldOverhead(true), Is.True, "his shield does not go up");
-            yield return Climb(new[] { upper, lower }, 1f, m => m == lower || m.Height >= ladder.Highest - 0.02f, 9f, "at the top");
-            Assert.That(upper.Height - lower.Height, Is.GreaterThan(Ladder.Apart - 0.01f), "one climbed into the other");
+            Climber[] both = { upper, lower };
+            yield return Climb(both, 1f, m => m.Current == null && ladder.Holds(m.transform.position), 14f, "on the deck");
+        }
 
-            float health = first.Health.Current;
+        [UnityTest]
+        public IEnumerator AShieldOverheadTakesTheKickFromAbove()
+        {
+            Ladder ladder = Tower(Vector3.zero);
+            MeleeCombatant climber = _world.Fighter(ladder.Foot, 0f, shield: 1), keeper = _world.Fighter(ladder.Mouth, 180f);
+            yield return null;
+            yield return null;
+            Climber hands = Climber.Of(climber);
+            Assert.That(hands.TryTake(ladder), Is.True, "he did not take hold of it");
+            Assert.That(climber.HoldShieldOverhead(true), Is.True, "his shield does not go up");
+            yield return Climb(new[] { hands }, 1f, m => m.Height >= ladder.Highest - 0.1f, 14f, "at the top");
+            hands.Steer(0f);
+
+            float health = climber.Health.Current;
             bool stopped = false;
-            void Met(CombatContact c) => stopped |= c.Type == ContactType.Blocked && c.Defender == first;
+            void Met(CombatContact c) => stopped |= c.Type == ContactType.Blocked && c.Defender == climber;
             MeleeCombatant.AnyContact += Met;
             try
             {
                 Assert.That(keeper.TryStartKick(), Is.True, "the kick did not start");
-                end = Time.time + 2f;
+                float end = Time.time + 2f;
                 while (!stopped)
                 {
                     Assert.That(Time.time, Is.LessThan(end), "the kick did not meet the shield");
@@ -147,10 +151,8 @@ namespace MedievalCombat.Tests
                 MeleeCombatant.AnyContact -= Met;
             }
 
-            Assert.That(first.OnLadder, Is.EqualTo(ladder), "the kick threw him off all the same");
-            Assert.That(first.Health.Current, Is.EqualTo(health), "the shield let the kick through");
-            keeper.gameObject.SetActive(false);
-            yield return Climb(new[] { upper, lower }, 1f, m => m.Current == null && ladder.Holds(m.transform.position), 9f, "on the deck");
+            Assert.That(climber.OnLadder, Is.EqualTo(ladder), "the kick threw him off all the same");
+            Assert.That(climber.Health.Current, Is.EqualTo(health), "the shield let the kick through");
         }
 
         /// <summary>

@@ -22,7 +22,7 @@ namespace MedievalCombat.Climbing
         private const float OneHanded = 0.65f;
         private const float TakeSeconds = 0.45f, TurnSeconds = 0.95f, OverSeconds = 0.75f, DownSeconds = 0.25f;
         /// <summary>His feet hang no lower than this: from here he steps down (m above the ground).</summary>
-        private const float Lowest = 0.12f;
+        internal const float Lowest = 0.12f;
 
         private enum Step
         {
@@ -54,6 +54,8 @@ namespace MedievalCombat.Climbing
         public bool IsClimbing => Current != null;
         /// <summary>He has it in both hands and may go up or down.</summary>
         public bool HasHold => _step == Step.Climbing;
+        /// <summary>Where he is going: up (above 0), down (below 0), or he hangs on.</summary>
+        public float Way => _way;
         /// <summary>How high his feet are above the foot of the tower (m).</summary>
         public float Height => _height;
         /// <summary>How much of him is the ladder's rather than the ground's, 0..1.</summary>
@@ -114,7 +116,7 @@ namespace MedievalCombat.Climbing
 
         /// <summary>How high his feet are when he takes hold of it from here: at its foot, or up on the deck.</summary>
         private static float StartsAt(Ladder ladder, Vector3 at) =>
-            ladder.InReachBelow(at) ? Ground(ladder) + Lowest + 0.05f : ladder.Highest;
+            ladder.InReachBelow(at) ? ladder.Lowest : ladder.Highest;
 
         /// <summary>Takes hold of it, from below or from the deck. Not from the saddle, and not where another is in the way.</summary>
         public bool TryTake(Ladder ladder)
@@ -212,10 +214,6 @@ namespace MedievalCombat.Climbing
             _yawFrom = transform.eulerAngles.y;
         }
 
-        /// <summary>How high the ground before the ladder is above the foot of the tower.</summary>
-        private static float Ground(Ladder ladder) =>
-            MountGround.Below(ladder.Foot, out Vector3 ground, 1f, 3f) ? ladder.HeightOf(ground) : 0f;
-
         private void Update()
         {
             if (_step == Step.Off)
@@ -294,7 +292,7 @@ namespace MedievalCombat.Climbing
 
         private void Climb()
         {
-            float ground = Ground(Current), highest = Current.Highest;
+            float ground = Current.Ground, highest = Current.Highest;
             float speed = (_way > 0f ? UpSpeed : DownSpeed) * (_fighter.ShieldOverhead ? OneHanded : 1f);
             _height = Current.Between(this, _height, _height + _way * speed * Time.deltaTime);
             if (_way > 0f && _height >= highest && Current.TryFindLanding(_fighter, out Vector3 landing))

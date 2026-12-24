@@ -236,7 +236,7 @@ namespace MedievalCombat.AI
             if (tower != null && !_self.HasBow)
             {
                 // Up a tower, where they get one after the other: sooner somebody down here.
-                waits = !tower.HasRoomBelow || (tower.Next != null && tower.Next != _self);
+                waits = !tower.HasRoomBelow || !MayFollow(tower);
                 return cost + (waits ? 24f : 10f) + (Mine != null ? 20f : 0f);
             }
 

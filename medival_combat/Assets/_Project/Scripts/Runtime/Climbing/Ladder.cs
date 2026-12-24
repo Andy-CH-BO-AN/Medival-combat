@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.Climbing
@@ -201,8 +202,42 @@ namespace MedievalCombat.Climbing
             return true;
         }
 
-        /// <summary>Another can take hold at its foot.</summary>
-        public bool HasRoomBelow => HasRoomAt(0.2f);
+        /// <summary>Another can take hold at its foot, and nobody is on his way down to him.</summary>
+        public bool HasRoomBelow => HasRoomAt(Lowest) && !ComesDownFrom(Lowest);
+
+        /// <summary>The next one above this height is on his way down.</summary>
+        internal bool ComesDownFrom(float height)
+        {
+            Climber next = null;
+            foreach (Climber one in _climbers)
+            {
+                if (one.Height > height + 0.01f && (next == null || one.Height < next.Height))
+                {
+                    next = one;
+                }
+            }
+
+            return next != null && next.Way < 0f;
+        }
+
+        private float _ground = float.NaN;
+
+        /// <summary>How high the ground before the ladder is above the foot of the tower.</summary>
+        internal float Ground
+        {
+            get
+            {
+                if (float.IsNaN(_ground) && MountGround.Below(Foot, out Vector3 ground, 1f, 3f))
+                {
+                    _ground = HeightOf(ground);
+                }
+
+                return float.IsNaN(_ground) ? 0f : _ground;
+            }
+        }
+
+        /// <summary>How high the feet are of one who takes hold of it from the ground.</summary>
+        internal float Lowest => Ground + Climber.Lowest + 0.05f;
 
         /// <summary>How far a climber gets who goes from this height to that: the others keep him off (feet to feet).</summary>
         internal float Between(Climber climber, float from, float to)
