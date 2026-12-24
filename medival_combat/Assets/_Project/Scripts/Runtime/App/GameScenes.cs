@@ -12,8 +12,9 @@ namespace MedievalCombat.App
         /// <summary>The duel on the open field, 400 × 400 m of grassland.</summary>
         public const string FieldDuel = "Duel_Grassland";
         public const string DuelTown = "Duel_MedievalTown";
+        /// <summary>The old walled yard, kept for tests and animation shots. The player no longer enters it.</summary>
         public const string Training = "M0_Arena";
-        /// <summary>Dummies on the open field, to train on horseback.</summary>
+        /// <summary>The grassland training ground the player enters, on foot or mounted.</summary>
         public const string FieldTraining = "Training_Grassland";
         public const string Studio = "AnimationStudio";
         public const string TownExplore = "MedievalTown";

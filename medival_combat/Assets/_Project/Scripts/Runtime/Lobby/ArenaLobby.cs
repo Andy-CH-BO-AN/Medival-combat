@@ -164,7 +164,7 @@ namespace MedievalCombat.Lobby
         private void BuildGates()
         {
             AddField(0f, DuelField.Grassland);
-            AddGate(180f, "訓練場", () => Picks.Mine.Mount > 0 ? "騎馬練衝鋒" : "木樁和陪練", Train);
+            AddGate(180f, "訓練場", () => "練武場", Train);
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
             AddField(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddField(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);

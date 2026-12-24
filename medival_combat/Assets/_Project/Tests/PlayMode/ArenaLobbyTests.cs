@@ -553,7 +553,7 @@ namespace MedievalCombat.Tests
             yield return Load();
             Gate("訓練場").UseMine();
             yield return new WaitForSeconds(0.3f);
-            Assert.That(_went, Is.EqualTo(new[] { GameScenes.Training }));
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.FieldTraining }));
         }
 
         [UnityTest]

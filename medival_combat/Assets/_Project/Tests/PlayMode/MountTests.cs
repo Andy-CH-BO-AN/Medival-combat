@@ -300,10 +300,10 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = DuelField.Colosseum;
             DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
             Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
-            Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.Training));
+            Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining));
             DuelSettings.OpponentMount = 1;
             Assert.That(DuelSettings.Scene, Is.EqualTo(GameScenes.Duel));
-            Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.Training), "only his own mount counts there");
+            Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining), "training does not split by mount");
             DuelSettings.PlayerMount = 2;
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining));
         }
@@ -337,7 +337,7 @@ namespace MedievalCombat.Tests
             yield return null;
             var player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
             Assert.That(player.Ride, Is.Not.Null);
-            Assert.That(GameObject.Find("Dummies").transform.childCount, Is.GreaterThanOrEqualTo(8));
+            Assert.That(Object.FindAnyObjectByType<Grassland>(), Is.Not.Null);
             Mount first = player.Ride;
             player.GetComponent<PlayerVitals>().RespawnDelay = 0.5f;
             player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, float.PositiveInfinity, true, player.transform.position, Vector3.back, 5f, null, null));

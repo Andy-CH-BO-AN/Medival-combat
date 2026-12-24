@@ -142,8 +142,8 @@ namespace MedievalCombat.Modes
             _ => GameScenes.Duel,
         };
 
-        /// <summary>Where the player trains: on the open field if he rides.</summary>
-        public static string TrainingScene => PlayerMount > 0 ? GameScenes.FieldTraining : GameScenes.Training;
+        /// <summary>Where the player trains: the grassland training ground, on foot or mounted.</summary>
+        public static string TrainingScene => GameScenes.FieldTraining;
 
         public static string Label(DuelField field) => field switch
         {

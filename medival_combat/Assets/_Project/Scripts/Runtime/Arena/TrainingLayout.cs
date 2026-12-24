@@ -1,0 +1,152 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MedievalCombat.Arena
+{
+    /// <summary>
+    /// The grassland training ground: the same 400 × 400 m field as <see cref="GrasslandLayout"/>,
+    /// with the spawn, the duel ring and the 0–110 m shooting lane pressed flat so a target at
+    /// 100 m stays in sight. Trees and bushes are cleared from that lane and from the middle of
+    /// the field; grass stays, and the distant woods stay round the outside.
+    ///
+    /// Later work places the milestone, racks, mounts, targets, instructors and lesson boards
+    /// from the points below. This layout only shapes the ground and the plants.
+    /// </summary>
+    public static class TrainingLayout
+    {
+        /// <summary>The packed earth of the flattened yard (m).</summary>
+        public const float FlatHeight = 1.6f;
+        /// <summary>How far the flatten fades back into the rolling field (m).</summary>
+        public const float FlattenBlend = 10f;
+        /// <summary>Shooting lane runs from the 0 m line to this far along +Z.</summary>
+        public const float LaneFrom = 0f;
+        public const float LaneTo = 110f;
+        /// <summary>Half-width of the three-target rows (centre, left, right).</summary>
+        public const float LaneHalfWidth = 10f;
+        /// <summary>A horse lane sits on +X of the shooting lane, for mounted archery.</summary>
+        public const float HorseLaneFrom = 12f;
+        public const float HorseLaneTo = 22f;
+        public const float DuelRadius = 12f;
+        /// <summary>Trees and bushes stay out of this radius of the origin.</summary>
+        public const float ClearedCentre = 72f;
+        /// <summary>Woods from this reach outward are the distant ring, always kept.</summary>
+        public const float DistantTreesFrom = 165f;
+
+        /// <summary>Where the player appears, looking down the shooting lane.</summary>
+        public static readonly Vector3 Spawn = new Vector3(0f, 0f, -8f);
+        /// <summary>The 0 m milestone, in front of the spawn.</summary>
+        public static readonly Vector3 Zero = new Vector3(0f, 0f, 0f);
+        /// <summary>Weapon racks, on −X of the milestone.</summary>
+        public static readonly Vector3 WeaponRacks = new Vector3(-8f, 0f, -2f);
+        /// <summary>Shield racks, beside the weapon racks.</summary>
+        public static readonly Vector3 ShieldRacks = new Vector3(-8f, 0f, -6f);
+        /// <summary>The near end of the mount stalls, further on −X.</summary>
+        public static readonly Vector3 MountStalls = new Vector3(-18f, 0f, -4f);
+        /// <summary>Melee posts and sparring, between the spawn and the duel ring.</summary>
+        public static readonly Vector3 Melee = new Vector3(10f, 0f, -6f);
+        /// <summary>The rope duel ring, on +X of the milestone.</summary>
+        public static readonly Vector3 DuelRing = new Vector3(28f, 0f, 4f);
+        /// <summary>Lesson boards, just behind the milestone on the spawn side.</summary>
+        public static readonly Vector3 LessonBoards = new Vector3(4f, 0f, -3f);
+
+        public static float Height(float x, float z)
+        {
+            float rolling = GrasslandLayout.Height(x, z);
+            return Mathf.Lerp(rolling, FlatHeight, Flatten(x, z));
+        }
+
+        public static Vector3 OnGround(float x, float z) => new Vector3(x, Height(x, z), z);
+
+        /// <summary>How fully this place is pressed to <see cref="FlatHeight"/>: 1 on the yard, 0 on the open field.</summary>
+        public static float Flatten(float x, float z)
+        {
+            float spawn = Disk(x, z, Spawn.x, Spawn.z, 14f);
+            float duel = Disk(x, z, DuelRing.x, DuelRing.z, DuelRadius + 4f);
+            float lane = Lane(x, z);
+            return Mathf.Max(spawn, Mathf.Max(duel, lane));
+        }
+
+        /// <summary>True where a trunk or a bush would hide the lane or crowd the yard.</summary>
+        public static bool ClearsPlants(float x, float z)
+        {
+            if (GrasslandLayout.Reach(x, z) >= DistantTreesFrom)
+            {
+                return false;
+            }
+
+            if (new Vector2(x, z).magnitude < ClearedCentre)
+            {
+                return true;
+            }
+
+            if (Disk(x, z, DuelRing.x, DuelRing.z, DuelRadius + 8f) > 0f)
+            {
+                return true;
+            }
+
+            const float Margin = 8f;
+            float laneMinX = -LaneHalfWidth - Margin;
+            float laneMaxX = HorseLaneTo + Margin;
+            return x >= laneMinX && x <= laneMaxX && z >= LaneFrom - Margin && z <= LaneTo + Margin;
+        }
+
+        /// <summary>The field's plants, minus those cleared from the lane and the middle, stood on the training ground.</summary>
+        public static List<GrasslandLayout.Plant> Plants(int seed = 1066)
+        {
+            var kept = new List<GrasslandLayout.Plant>();
+            foreach (GrasslandLayout.Plant plant in GrasslandLayout.Plants(seed))
+            {
+                if (ClearsPlants(plant.Position.x, plant.Position.z))
+                {
+                    continue;
+                }
+
+                kept.Add(new GrasslandLayout.Plant(plant.Kind, OnGround(plant.Position.x, plant.Position.z), plant.Yaw, plant.Scale));
+            }
+
+            return kept;
+        }
+
+        /// <summary>A point on the shooting lane, <paramref name="metres"/> from the 0 m line.</summary>
+        public static Vector3 OnLane(float metres, float x = 0f) => OnGround(x, LaneFrom + metres);
+
+        private static float Disk(float x, float z, float cx, float cz, float radius)
+        {
+            float d = new Vector2(x - cx, z - cz).magnitude;
+            return 1f - Smooth(radius, radius + FlattenBlend, d);
+        }
+
+        private static float Lane(float x, float z)
+        {
+            float along = 1f;
+            if (z < LaneFrom)
+            {
+                along = 1f - Smooth(0f, FlattenBlend, LaneFrom - z);
+            }
+            else if (z > LaneTo)
+            {
+                along = 1f - Smooth(0f, FlattenBlend, z - LaneTo);
+            }
+
+            float across = 1f;
+            float minX = -LaneHalfWidth;
+            float maxX = HorseLaneTo;
+            if (x < minX)
+            {
+                across = 1f - Smooth(0f, FlattenBlend, minX - x);
+            }
+            else if (x > maxX)
+            {
+                across = 1f - Smooth(0f, FlattenBlend, x - maxX);
+            }
+
+            return along * across;
+        }
+
+        private static float Smooth(float from, float to, float value)
+        {
+            float t = Mathf.Clamp01((value - from) / (to - from));
+            return t * t * (3f - 2f * t);
+        }
+    }
+}
