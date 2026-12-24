@@ -4,13 +4,14 @@ using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>What a soldier wears: what it stops, what it costs him, and an opponent who sees it.</summary>
+    /// <summary>What a soldier or a mount wears: what it stops, what it costs, and an opponent who sees it.</summary>
     public class ArmourTests
     {
         private MountTestWorld _world;
@@ -40,6 +41,22 @@ namespace MedievalCombat.Tests
             _world.Fighter(at, yaw, weapon, look: System.Array.FindIndex(_world.Soldiers.Prefabs, p => p.name == "Soldier_" + name));
 
         private static HitZone Zone(MeleeCombatant of, string bone) => of.GetComponentsInChildren<HitZone>().First(z => z.name == bone);
+
+        private Mount NamedMount(string prefab, Vector3 at)
+        {
+            for (int i = 1; i <= _world.Mounts.Count; i++)
+            {
+                if (_world.Mounts.Prefab(i).name == prefab)
+                {
+                    return _world.Mount(i, at);
+                }
+            }
+
+            Assert.Fail(prefab);
+            return null;
+        }
+
+        private static HitZone MountZone(Mount of, string name) => of.GetComponentsInChildren<HitZone>().First(z => z.name == name);
 
         // ------------------------------------------------------------------ what it stops
 
@@ -97,6 +114,24 @@ namespace MedievalCombat.Tests
             Assert.That(On(plated).Damage, Is.LessThan(On(clothed).Damage * 0.7f));
             Assert.That(On(plated).SurfaceOn(null), Is.EqualTo(SurfaceKind.Metal), "it rings");
             Assert.That(On(clothed).SurfaceOn(null), Is.EqualTo(SurfaceKind.Flesh));
+        }
+
+        [Test]
+        public void TheSnowLeopardsPlatesTakePartOfACut_AndABareCatTakesAllOfIt()
+        {
+            Mount plated = NamedMount("SnowLeopard", Vector3.zero);
+            Mount bare = NamedMount("BlackCat", Vector3.right * 4f);
+            WeaponDefinition sword = Weapon("W_ArmingSword");
+            HitZone.Verdict Cut(Mount on) =>
+                MountZone(on, "Zone_Trunk").Judge(sword, AttackKind.Swing, MountZone(on, "Zone_Trunk").transform.position, Vector3.back);
+
+            HitZone.Verdict onPlate = Cut(plated);
+            HitZone.Verdict onBare = Cut(bare);
+            Assert.That(onPlate.Multiplier, Is.LessThan(onBare.Multiplier * 0.7f), "the plates take their share");
+            Assert.That(onPlate.Armour.IsMetal(), Is.True, "it rings");
+            Assert.That(MountZone(bare, "Zone_Trunk").Armour, Is.EqualTo(ArmourMaterial.None));
+            Assert.That(MountZone(plated, "Zone_Head").Armour.IsMetal(), Is.True, "the helmet is plate too");
+            Assert.That(MountZone(plated, "Zone_ForeLegL").Armour.IsMetal(), Is.True, "so is the shoulder plate");
         }
 
         [UnityTest]

@@ -91,6 +91,16 @@ namespace MedievalCombat.EditorTools
             };
         }
 
+        /// <summary>Adds bones the zone should also cover, such as a plate that is not on the body rig.</summary>
+        private static Zone[] AlsoCover(Zone[] zones, params (string zone, string bone)[] extra)
+        {
+            return zones.Select(z =>
+            {
+                string[] add = extra.Where(e => e.zone == z.Name).Select(e => e.bone).ToArray();
+                return add.Length == 0 ? z : new Zone(z.Name, z.Kind, z.Multiplier, z.Bones.Concat(add).ToArray());
+            }).ToArray();
+        }
+
         /// <summary>
         /// The tiger's three gaits, by the speeds they come to on this animal's legs (the converter
         /// prints them). Each is kept for a range of speeds and gives way to the next within a short
@@ -220,13 +230,23 @@ namespace MedievalCombat.EditorTools
             new Recipe
             {
                 Name = "SnowLeopard", DisplayName = "雪豹", Gaits = PawGaits(1.62f, 3.54f, 10.32f),
-                Zones = CatZones(new[] { 23, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38 },
-                    new[] { 14, 25, 24 },
-                    new[] { 0, 1, 2, 3, 15, 16, 17 },
-                    new[] { 30, 29, 28 },
-                    new[] { 36, 35, 34 },
-                    new[] { 22, 21, 20 },
-                    new[] { 13, 12, 11 }),
+                // Helmet, collar, body bands, and the shoulder and hip plates. Each leg is one zone,
+                // so the bare lower leg shares the plate above it.
+                Zones = AlsoCover(
+                    CatZones(new[] { 23, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38 },
+                        new[] { 14, 25, 24 },
+                        new[] { 0, 1, 2, 3, 15, 16, 17 },
+                        new[] { 30, 29, 28 },
+                        new[] { 36, 35, 34 },
+                        new[] { 22, 21, 20 },
+                        new[] { 13, 12, 11 }),
+                    ("Trunk", "plate_croup"),
+                    ("ForeLegL", "plate_shoulder_l"),
+                    ("ForeLegR", "plate_shoulder_r"),
+                    ("HindLegL", "plate_hip_l"),
+                    ("HindLegR", "plate_hip_r")),
+                Barding = ArmourMaterial.Plate,
+                Barded = new[] { "Head", "Neck", "Trunk", "ForeLegL", "ForeLegR", "HindLegL", "HindLegR" },
                 Feet = new[] { "Bone_027", "Bone_033", "Bone_019", "Bone_010" },
                 Data = Paws(hisses: true, top: 12.8f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f),
             },
