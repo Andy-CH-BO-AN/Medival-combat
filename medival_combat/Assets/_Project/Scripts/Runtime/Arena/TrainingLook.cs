@@ -9,9 +9,10 @@ using UnityEngine.InputSystem;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// On the training ground, looking at the milestone, a distance post, a weapon or a shield
-    /// shows its name. E takes a weapon or shield, the same way the arena does; a mount is
-    /// still got on and off by holding E.
+    /// On the training ground, looking at the milestone, a distance post, a weapon, a shield
+    /// or an instructor shows its name. E takes a weapon or shield, or sends an instructor
+    /// into the ring; a swing does the same for an instructor. A mount is still got on and
+    /// off by holding E.
     /// </summary>
     public sealed class TrainingLook : MonoBehaviour
     {
@@ -46,6 +47,11 @@ namespace MedievalCombat.Arena
             {
                 _motor = FindAnyObjectByType<FirstPersonMotor>();
                 _fighter = _motor != null ? _motor.GetComponent<MeleeCombatant>() : null;
+                if (_fighter != null)
+                {
+                    _fighter.SwingStarted += OnSwing;
+                    _fighter.ThrustStarted += OnThrust;
+                }
             }
 
             if (_motor == null || _motor.CameraAnchor == null)
@@ -67,6 +73,27 @@ namespace MedievalCombat.Arena
             _focus = looked >= 0 ? _spots[looked] : null;
 
             if (_focus != null && _focus.MineVerb != null && UsePressed())
+            {
+                _focus.UseMine();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_fighter != null)
+            {
+                _fighter.SwingStarted -= OnSwing;
+                _fighter.ThrustStarted -= OnThrust;
+            }
+        }
+
+        private void OnSwing(SwingDirection direction) => CallOut();
+
+        private void OnThrust() => CallOut();
+
+        private void CallOut()
+        {
+            if (_focus != null && _focus.StrikePicks && _focus.MineVerb != null)
             {
                 _focus.UseMine();
             }

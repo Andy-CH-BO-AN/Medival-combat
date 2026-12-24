@@ -10,8 +10,8 @@ namespace MedievalCombat.Arena
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
     /// The 0 m milestone, shooting rail, target rows, distance posts, weapon and shield
-    /// racks, and the paddock of mounts stand on the points below. Later work places the
-    /// instructors and lesson boards.
+    /// racks, the paddock of mounts, and the rope duel ring with its instructors stand on
+    /// the points below. Later work places the lesson boards.
     /// </summary>
     public static class TrainingLayout
     {
@@ -73,6 +73,12 @@ namespace MedievalCombat.Arena
         public static readonly Vector3 Melee = new Vector3(10f, 0f, -6f);
         /// <summary>The rope duel ring, on +X of the milestone.</summary>
         public static readonly Vector3 DuelRing = new Vector3(28f, 0f, 4f);
+        /// <summary>Wooden posts round the rope ring.</summary>
+        public const int DuelPosts = 16;
+        /// <summary>How far outside the rope the instructors stand (m).</summary>
+        public const float InstructorStandOut = 2.4f;
+        /// <summary>Spacing of the three instructors along the near side of the ring (m).</summary>
+        public const float InstructorSpacing = 2.3f;
         /// <summary>Lesson boards, just behind the milestone on the spawn side.</summary>
         public static readonly Vector3 LessonBoards = new Vector3(4f, 0f, -3f);
 
@@ -170,6 +176,40 @@ namespace MedievalCombat.Arena
 
         /// <summary>The yaw a paddock mount stands at: nose toward the tying rail, on +X.</summary>
         public const float MountStallYaw = 90f;
+
+        /// <summary>The rope duel ring, stood on the flattened yard.</summary>
+        public static Vector3 DuelRingAt => OnGround(DuelRing.x, DuelRing.z);
+
+        /// <summary>A post of the rope ring, counted from 0, starting on +X and going round.</summary>
+        public static Vector3 DuelPostAt(int index, int count = DuelPosts)
+        {
+            float a = index * Mathf.PI * 2f / count;
+            return OnGround(DuelRing.x + Mathf.Cos(a) * DuelRadius, DuelRing.z + Mathf.Sin(a) * DuelRadius);
+        }
+
+        /// <summary>Where instructor <paramref name="index"/> of three stands, on the spawn side of the ring.</summary>
+        public static Vector3 InstructorStandAt(int index)
+        {
+            Vector3 ring = DuelRingAt;
+            Vector3 spawn = OnGround(Spawn.x, Spawn.z);
+            Vector3 outward = spawn - ring;
+            outward.y = 0f;
+            outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : Vector3.left;
+            Vector3 along = Vector3.Cross(Vector3.up, outward);
+            float side = (index - 1) * InstructorSpacing;
+            Vector3 at = ring + outward * (DuelRadius + InstructorStandOut) + along * side;
+            return OnGround(at.x, at.z);
+        }
+
+        /// <summary>The yaw an instructor stands at: facing the spawn.</summary>
+        public static float InstructorYaw(int index)
+        {
+            Vector3 at = InstructorStandAt(index);
+            Vector3 spawn = OnGround(Spawn.x, Spawn.z);
+            Vector3 look = spawn - at;
+            look.y = 0f;
+            return look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look).eulerAngles.y : 180f;
+        }
 
         /// <summary>Faces a rack toward the spawn, so its row runs across the view from there.</summary>
         public static Quaternion FaceSpawn(Vector3 at)
