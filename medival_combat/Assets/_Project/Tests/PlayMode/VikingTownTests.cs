@@ -19,7 +19,6 @@ namespace MedievalCombat.Tests
     {
         private const string DuelPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string ExplorePath = "Assets/_Project/Scenes/Explore_VikingTown.unity";
-        private const string MenuPath = "Assets/_Project/Scenes/MainMenu.unity";
 
         private string _loaded;
         private DuelField _savedField;
@@ -117,18 +116,6 @@ namespace MedievalCombat.Tests
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount) = (mine, theirs);
             Assert.That(scenes.Distinct().Count(), Is.EqualTo(DuelSettings.Fields.Length));
             AssertBuilt(GameScenes.ExploreVikingTown);
-        }
-
-        [UnityTest]
-        public IEnumerator Menu_ExplorePage_ShowsYouAlone()
-        {
-            yield return Load(MenuPath);
-            var menu = Object.FindAnyObjectByType<MainMenu>();
-            menu.Open(MainMenu.Page.VikingTown);
-            yield return null;
-            Assert.That(menu.Mine, Is.Not.Null);
-            Assert.That(menu.Theirs, Is.Null);
-            Assert.That(Object.FindObjectsByType<MeleeCombatant>().Length, Is.EqualTo(1));
         }
 
         // ------------------------------------------------------------------ the duel

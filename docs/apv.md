@@ -38,6 +38,6 @@ APV（Adaptive Probe Volumes）把間接光存在空間中的探針裡，執行�
 
 - **Build All Scenes 會重建 Duel_Colosseum**，Probe Volume、lighting settings 和太陽的 Mixed 設定都會不見。重建場景後要再跑一次烘焙。
 - **改了競技場的形狀**（`Colosseum` 或 `ColosseumLayout`）**也要重新烘焙**，舊探針會和新牆面對不上。
-- 主選單場景沒有烘焙，畫面維持現在的天空環境光。
+- 開場的 `MainMenu`（站在競技場裡挑裝備的地方）沒有烘焙，畫面維持現在的天空環境光。烘焙過的單挑場景跟它的陰影會有一點差別。
 - 若烘焙後畫面變暗或變亮太多，可以在 Probe Volume Baking Set 調整，或在 Volume 加 **Probe Volumes Options** 覆寫。
 - 不想要 APV 時，把 PC_RPAsset 的 Light Probe System 改回 Light Probe Groups。太陽會維持 Mixed、Baked GI 也還開著，所以畫面接近現在，但不保證完全一樣；要完全回去就再跑一次 Build All Scenes。

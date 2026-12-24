@@ -25,7 +25,6 @@ namespace MedievalCombat.Tests
         private readonly List<HitInfo> _hits = new List<HitInfo>();
         private WeaponDefinition _sword;
         private GameObject _floor;
-        private int _previousFrameRate;
         private bool _bloodWas;
 
         [SetUp]
@@ -33,8 +32,7 @@ namespace MedievalCombat.Tests
         {
             _bloodWas = EffectSettings.Blood;
             EffectSettings.Blood = true;
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _sword = Load<WeaponDefinition>(SwordPath);
 
             _floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -61,7 +59,7 @@ namespace MedievalCombat.Tests
             _contacts.Clear();
             _hits.Clear();
             Time.timeScale = 1f;
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
             EffectSettings.Blood = _bloodWas;
         }
 

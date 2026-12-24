@@ -27,6 +27,7 @@ namespace MedievalCombat.Tests
         public override void Setup()
         {
             base.Setup();
+            // On the wall clock, not TestClock.Fast: the flick, scroll and block buffers count real time.
             _previousTargetFrameRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
             _keyboard = InputSystem.AddDevice<Keyboard>();

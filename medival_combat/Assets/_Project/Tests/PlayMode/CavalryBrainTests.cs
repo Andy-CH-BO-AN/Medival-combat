@@ -17,10 +17,7 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
-            // Every frame is a sixtieth of a second of play however busy the machine is, so a seed always plays the same duel.
-            Time.captureDeltaTime = 1f / 60f;
             _world = new MountTestWorld();
-            Application.targetFrameRate = -1;
             for (int i = 0; i < 4; i++)
             {
                 bool ns = i < 2;
@@ -33,7 +30,6 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
-            Time.captureDeltaTime = 0f;
             _world.Clear();
         }
 

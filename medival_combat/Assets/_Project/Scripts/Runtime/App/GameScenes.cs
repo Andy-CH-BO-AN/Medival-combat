@@ -6,6 +6,7 @@ namespace MedievalCombat.App
     /// <summary>The game's scenes (in build order) and switching between them.</summary>
     public static class GameScenes
     {
+        /// <summary>Where the game starts: you stand in the arena and pick by hand.</summary>
         public const string MainMenu = "MainMenu";
         public const string Duel = "Duel_Colosseum";
         /// <summary>The duel on the open field, 400 × 400 m of grassland.</summary>
@@ -25,12 +26,8 @@ namespace MedievalCombat.App
             SceneManager.LoadScene(scene);
         }
 
-        public static void ToMainMenu()
-        {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            Load(MainMenu);
-        }
+        /// <summary>Back to where the game starts: the arena with the racks and the gong.</summary>
+        public static void ToMainMenu() => Blink.Into(MainMenu);
 
         public static void Quit()
         {

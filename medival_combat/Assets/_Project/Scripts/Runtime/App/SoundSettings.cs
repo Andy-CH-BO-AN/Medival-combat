@@ -22,9 +22,6 @@ namespace MedievalCombat.App
             }
         }
 
-        /// <summary>What the switch reads in the menus.</summary>
-        public static string Label => Enabled ? "音效：開" : "音效：關";
-
         /// <summary>Before the first scene loads, so a silenced game never makes a sound.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void Apply() => AudioListener.volume = Enabled ? 1f : 0f;

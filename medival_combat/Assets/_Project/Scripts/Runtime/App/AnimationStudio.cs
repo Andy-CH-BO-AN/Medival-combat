@@ -544,7 +544,7 @@ namespace MedievalCombat.App
                 CenterView();
             }
 
-            if (MenuStyle.Toggle(new Rect(x + half + 8f, y, half, 38f), "主選單（Esc）", false))
+            if (MenuStyle.Toggle(new Rect(x + half + 8f, y, half, 38f), "回到場上（Esc）", false))
             {
                 GameScenes.ToMainMenu();
             }

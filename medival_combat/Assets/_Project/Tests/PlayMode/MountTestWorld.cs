@@ -12,7 +12,6 @@ namespace MedievalCombat.Tests
     internal sealed class MountTestWorld
     {
         private readonly List<GameObject> _made = new List<GameObject>();
-        private readonly int _frameRate;
 
         public readonly SoldierRoster Soldiers = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
         public readonly WeaponCatalog Weapons = Load<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset");
@@ -21,8 +20,7 @@ namespace MedievalCombat.Tests
 
         public MountTestWorld()
         {
-            _frameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             GameObject ground = Box("Ground", new Vector3(0f, -0.5f, 0f), new Vector3(400f, 1f, 400f));
             ground.AddComponent<Surface>().Kind = SurfaceKind.Dirt;
         }
@@ -39,7 +37,7 @@ namespace MedievalCombat.Tests
             }
 
             _made.Clear();
-            Application.targetFrameRate = _frameRate;
+            TestClock.Restore();
         }
 
         public static T Load<T>(string path) where T : Object

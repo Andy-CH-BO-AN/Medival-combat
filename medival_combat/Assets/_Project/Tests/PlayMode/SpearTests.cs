@@ -20,7 +20,6 @@ namespace MedievalCombat.Tests
 
         private readonly List<Object> _spawned = new List<Object>();
         private readonly List<HitInfo> _hits = new List<HitInfo>();
-        private int _previousFrameRate;
         private WeaponDefinition _oneHand;
         private WeaponDefinition _twoHand;
         private MeleeCombatant _fighter;
@@ -31,8 +30,7 @@ namespace MedievalCombat.Tests
         [SetUp]
         public void SetUp()
         {
-            _previousFrameRate = Application.targetFrameRate;
-            Application.targetFrameRate = 60;
+            TestClock.Fast();
             _oneHand = Load<WeaponDefinition>(OneHandPath);
             _twoHand = Load<WeaponDefinition>(TwoHandPath);
 
@@ -63,7 +61,7 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             _hits.Clear();
-            Application.targetFrameRate = _previousFrameRate;
+            TestClock.Restore();
         }
 
         [Test]

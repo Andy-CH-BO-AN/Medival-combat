@@ -27,9 +27,13 @@ namespace MedievalCombat.Tests
         private SoldierBody Body => Fighter.GetComponent<SoldierBody>();
         private Mannequin Mannequin => Fighter.GetComponent<Mannequin>();
 
+        [SetUp]
+        public void SetUp() => TestClock.Fast();
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
             GamePause.Reset();
             if (_loaded)
             {
