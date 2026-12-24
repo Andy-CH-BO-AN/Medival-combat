@@ -1,0 +1,25 @@
+# 坐騎
+
+`Scripts/Runtime/Mounts/`。九種定義在 `Data/Mounts/`，清單 `MountRoster.asset`。
+
+| 元件 | 做什麼 |
+| --- | --- |
+| `Mount` | 坐騎本體：自己的血、部位、鞍座。騎手不是它的子物件 |
+| `MountMotor` | 移動：慣性、轉彎半徑、速度。定義在 `MountDefinition` |
+| `MountBody` | 模型與步態 |
+| `MountGround` | 腳下地面 |
+| `MountSteps` | 蹄／掌落地，給音效和塵土 |
+| `Mount.Trample` | 小跑以上撞步兵 |
+| `Rider` | 上下馬、跟著鞍座、落馬 |
+| `RiderPose` | 騎姿 |
+| `RidingLimits` | 坐騎不去的地方：深水、壕溝、碼頭、城牆、室內 |
+
+騎手根節點跟著鞍座，仍面向自己看的方向，所以馬上揮砍規則和步戰相同。視線左右最多離馬頭 150°。上馬要在 2.4 m 內；下馬要慢於 2.5 m/s。
+
+馬上：相對速度加進近戰傷害；往正前方砍會偏到脖子旁。不能踢、不能盾擊。長矛／長槍／軍旗槍在速度超過約 6 m/s 時按住 Q 平舉騎槍，命中把騎手打下馬、把步兵撞倒。
+
+落馬：坐騎死、騎手被擊倒、或被騎槍打中。落馬扣一點血（`Rider.FallDamage`），勝負只看人。沒人騎的坐騎誰都能騎。
+
+重裝馬頭頸身體有鱗甲、腿沒有。雪豹頭頸身體和四肢有板甲，每條腿一個判定區。
+
+編輯器：`MountsBuilder`。模型見 [assets.md](assets.md)。測試：`MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests`。坐騎測試用 `MountTestWorld`；其他測試由 `EverybodyOnFoot` 先改成步行。

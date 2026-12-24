@@ -1,0 +1,26 @@
+# 開場競技場
+
+`MainMenu` 沒有傳統主選單。玩家一進場就站在競技場裡，手上是上次的武器。邏輯在 `Scripts/Runtime/Lobby/`。
+
+## 誰負責什麼
+
+| 元件 | 做什麼 |
+| --- | --- |
+| `ArenaLobby` | 生出玩家、接視線、處理 E／F、敲鑼、閘門 |
+| `Gaze` | 準星看著什麼；名字只在看著時出現 |
+| `WeaponSlot` / `ShieldSlot` / `Armoury` | 武器架、盾牌架；E 自己拿，F 給對手 |
+| `CoveredCrate` | 對手每場隨機抽武器 |
+| `MountStall` | 馬廄；E 自己騎，F 給對手 |
+| `LineUpMan` / `Opponents` / `Challenger` | 對面一排角色；揮刀或 F 選對手，E 換成他的樣子 |
+| `Torches` | 難度（一支簡單、兩支普通、三支困難） |
+| `Sundial` | 天氣 |
+| `Gong` | 砍鑼或看著按 E：單挑；看著按 F：會戰 |
+| `Gate` | 走進閘門跳出會戰／單挑／逛街（草地沒有逛街） |
+| `QuickList` | Tab 快速清單 |
+| `Picks` / `FighterPick` | 所有選法匯到同一處，檢查能不能這樣配，再寫進 `DuelSettings` |
+
+玩家在開場由程式生成，才能眨眼換身體。滾輪換武器、F 換握也算一次選擇。
+
+閘門後面的場地：右門草地、左門訓練場、背後大門離開；大門兩側是中世紀城鎮和維京城鎮；維京城鎮和草地之間是堡壘。
+
+測試：`ArenaLobbyTests`、`GazeTests`、`MenuListTests`。
