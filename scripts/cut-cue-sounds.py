@@ -1,7 +1,7 @@
 """Cuts the breath, broken-guard, gong and horn clips out of the CC0 recordings listed in
 Audio/ATTRIBUTION.md: trims, filters and layers them, 44.1 kHz mono, peak -1 dBFS, Ogg Vorbis.
 Needs numpy and ffmpeg. Usage: cut-cue-sounds.py <folder with the downloads> <Assets/_Project/Audio/Clips>
-The downloads folder holds breathing20tired.wav, war_horns.wav and the two unpacked packs, z100
+The downloads folder holds breathing20tired.wav (the site calls it "breathing tired.wav"), war_horns.wav and the two unpacked packs, z100
 (100-CC0-SFX_0.zip) and zb (sfx_breaking_and_falling.zip)."""
 import os, subprocess, sys
 import numpy as np

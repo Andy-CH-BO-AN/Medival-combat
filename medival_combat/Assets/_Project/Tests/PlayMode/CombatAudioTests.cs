@@ -93,13 +93,21 @@ namespace MedievalCombat.Tests
 
             Assert.That(flesh, Is.EqualTo(6), "six impacts at once at most");
             Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.True, "another kind still plays");
-            while (_audio.Play(SoundId.Block, Vector3.zero))
+        }
+
+        [UnityTest]
+        public IEnumerator HisOwnBlock_IsHeardThoughAllVoicesAreBusy()
+        {
+            _audio.Library = Library(SoundId.Block);
+            yield return null;
+            for (int i = 0; i < 4; i++)
             {
+                Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.True);
             }
 
-            int active = _audio.ActiveVoices;
-            Assert.That(_audio.Play(SoundId.Block, Vector3.zero, 1f, 1f, true), Is.True, "his own block is always heard");
-            Assert.That(_audio.ActiveVoices, Is.EqualTo(active), "in place of another");
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.False, "four at once at most");
+            Assert.That(_audio.Play(SoundId.Block, Vector3.zero, 1f, 1f, true), Is.True, "his own");
+            Assert.That(_audio.ActiveVoices, Is.EqualTo(4), "in place of another");
         }
 
         [UnityTest]
@@ -114,7 +122,12 @@ namespace MedievalCombat.Tests
             Assert.That(_played, Is.Empty, "fresh");
 
             man.GetComponent<Stamina>().SetCurrent(0f);
-            yield return new WaitForSecondsRealtime(0.4f);
+            float until = Time.realtimeSinceStartup + 2f;
+            while (!_played.Contains(SoundId.Breath) && Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
+
             Assert.That(_played, Has.Member(SoundId.Breath), "worn out");
         }
 

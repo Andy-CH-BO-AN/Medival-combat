@@ -28,7 +28,8 @@ namespace MedievalCombat.Feedback
         [Tooltip("Positional sounds stop getting quieter at this distance (m); they are faint well before it.")]
         [SerializeField, Min(5f)] private float audibleDistance = 45f;
 
-        private const int PoolSize = 24;
+        /// <summary>As many as all kinds together may play (<see cref="MaxVoices"/>); Unity itself mutes the faintest beyond 32.</summary>
+        private const int PoolSize = 36;
         private const float RefreshSeconds = 1f;
         private const float GroundRay = 1.5f;
         /// <summary>A mount goes down this long after the blow that killed it (s).</summary>
@@ -53,6 +54,8 @@ namespace MedievalCombat.Feedback
         {
             public AudioSource Source;
             public Kind Kind;
+            /// <summary>One of the player's own: the last to be cut short.</summary>
+            public bool Matters;
         }
 
         private sealed class Fighter
@@ -207,7 +210,9 @@ namespace MedievalCombat.Feedback
 
             AudioSource source = voice.Source;
             voice.Kind = kind;
-            bool positional = kind != Kind.Cheer && kind != Kind.Result;
+            voice.Matters = matters;
+            // His own breath goes where he goes.
+            bool positional = kind != Kind.Cheer && kind != Kind.Result && !(kind == Kind.Breath && matters);
             source.transform.position = position;
             source.spatialBlend = !positional ? 0f : kind == Kind.Signal ? SignalSpatial : 1f;
             source.clip = clip;
@@ -216,6 +221,27 @@ namespace MedievalCombat.Feedback
             source.Play();
             Played?.Invoke(id, position);
             return true;
+        }
+
+        /// <summary>Plays <paramref name="id"/> all the way through, even when the scene changes under it.</summary>
+        public void PlayThrough(SoundId id, Vector3 position)
+        {
+            if (library == null || !library.TryPick(id, out AudioClip clip, out float volume, out _))
+            {
+                return;
+            }
+
+            var go = new GameObject(id.ToString());
+            DontDestroyOnLoad(go);
+            go.transform.position = position;
+            var source = go.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.volume = volume;
+            source.spatialBlend = SignalSpatial;
+            source.minDistance = 1.5f;
+            source.Play();
+            Destroy(go, clip.length + 0.1f);
+            Played?.Invoke(id, position);
         }
 
         // ------------------------------------------------------------------ triggers
@@ -258,13 +284,18 @@ namespace MedievalCombat.Feedback
 
         private void OnContact(CombatContact contact)
         {
+            bool his = contact.Type != ContactType.Environment && (IsPlayer(contact.Attacker) || IsPlayer(contact.Defender));
             if (contact.ByArrow && contact.Surface != SurfaceKind.Stone && contact.Surface != SurfaceKind.Metal)
             {
-                Play(SoundId.ArrowHit, contact.Point);
+                if (contact.Type == ContactType.GuardBroken)
+                {
+                    Play(SoundId.GuardBreak, contact.Point, 1f, 1f, his);
+                }
+
+                Play(SoundId.ArrowHit, contact.Point, 1f, 1f, his);
                 return;
             }
 
-            bool his = IsPlayer(contact.Attacker) || IsPlayer(contact.Defender);
             switch (contact.Type)
             {
                 case ContactType.Parried:
@@ -646,8 +677,8 @@ namespace MedievalCombat.Feedback
                     continue;
                 }
 
-                fighter.NextBreath = Time.time + Mathf.Lerp(CueTuning.BreathSlow, CueTuning.BreathFast, effort);
-                Play(SoundId.Breath, mouth, Mathf.Lerp(CueTuning.BreathSoft, CueTuning.BreathLoud, effort), 1f, fighter.IsPlayer);
+                bool heard = Play(SoundId.Breath, mouth, Mathf.Lerp(CueTuning.BreathSoft, CueTuning.BreathLoud, effort), 1f, fighter.IsPlayer);
+                fighter.NextBreath = Time.time + (heard ? Mathf.Lerp(CueTuning.BreathSlow, CueTuning.BreathFast, effort) : 0.25f);
             }
         }
 
@@ -712,7 +743,7 @@ namespace MedievalCombat.Feedback
             }
         }
 
-        /// <summary>The voice of this kind farthest from the ear, cut short to be used again; null when none plays.</summary>
+        /// <summary>The voice of this kind farthest from the ear, the player's own last, cut short to be used again; null when none plays.</summary>
         private Voice FarthestVoice(Kind kind)
         {
             Vector3 ear = Camera.main != null ? Camera.main.transform.position : transform.position;
@@ -720,7 +751,7 @@ namespace MedievalCombat.Feedback
             float distance = -1f;
             foreach (Voice voice in _voices)
             {
-                float away = (voice.Source.transform.position - ear).sqrMagnitude;
+                float away = voice.Matters ? 0f : 1f + (voice.Source.transform.position - ear).sqrMagnitude;
                 if (voice.Kind == kind && voice.Source.isPlaying && away > distance)
                 {
                     distance = away;

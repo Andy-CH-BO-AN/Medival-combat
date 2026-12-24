@@ -311,7 +311,7 @@ namespace MedievalCombat.UI
             }
 
             float broken = (now - _brokenTime) / calloutSeconds;
-            if (broken < 1f && CueSettings.Style == CueStyle.Signs)
+            if (broken < 1f && (CueSettings.Style == CueStyle.Signs || !SoundSettings.Enabled))
             {
                 CombatSigns.Split(center, broken, _brokenColor); // its own sound tells it otherwise
             }

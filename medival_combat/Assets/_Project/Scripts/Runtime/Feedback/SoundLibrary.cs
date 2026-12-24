@@ -14,7 +14,7 @@ namespace MedievalCombat.Feedback
         HitWood,
         /// <summary>A blade striking the straw of a training dummy.</summary>
         HitStraw,
-        /// <summary>Steel on steel: a block, a guard break or two blades clashing.</summary>
+        /// <summary>Steel on steel: a block or two blades clashing.</summary>
         Block,
         /// <summary>A parry: a brighter ring than a block.</summary>
         Parry,
