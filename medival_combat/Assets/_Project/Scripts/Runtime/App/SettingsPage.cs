@@ -32,7 +32,7 @@ namespace MedievalCombat.App
             ("騎馬時", "W 加速，S 減速，A D 轉彎，Shift 全速"),
             ("E", "開場時：用看著的東西"),
             ("Enter　Tab", "開場時：再打一場、快速清單"),
-            ("按住 Tab", "兩邊人馬對打、選沉浸時：看還剩幾人"),
+            ("按住 Tab", "會戰選沉浸時：看兩邊還剩幾人"),
             ("Esc", "暫停"),
         };
 
@@ -44,7 +44,7 @@ namespace MedievalCombat.App
                 .Add(MenuRow.Switch("血跡", () => EffectSettings.Blood, on => EffectSettings.Blood = on))
                 .Add(MenuRow.Switch("動態模糊", () => EffectSettings.MotionBlur, on => EffectSettings.MotionBlur = on))
                 .Add(MenuRow.Switch("景深", () => EffectSettings.DepthOfField, on => EffectSettings.DepthOfField = on))
-                .Add(MenuRow.Switch("硬核模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
+                .Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             var reader = UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>();
             if (reader != null)
             {
