@@ -261,7 +261,7 @@ namespace MedievalCombat.Tests
                 for (int i = 0; i < archers.Count; i++)
                 {
                     worstLeft[i] = Mathf.Max(worstLeft[i], Vector3.Distance(bodies[i].LeftGripPoint, archers[i].WeaponRig.position));
-                    if (onString)
+                    if (onString && archers[i].Draw >= 0.3f)
                     {
                         worstRight[i] = Mathf.Max(worstRight[i], Vector3.Distance(bodies[i].RightGripPoint, bows[i].StringMiddle));
                     }
@@ -340,6 +340,74 @@ namespace MedievalCombat.Tests
                 Assert.That(nock.x, Is.GreaterThan(0.04f), $"{who}: arrow nock stays on the aiming side");
                 Assert.That(nock.z, Is.GreaterThan(0.05f), $"{who}: arrow nock stays clear in front of the neck");
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AtGuard_EverySoldierCarriesTheBowClearOfTheBody_StandingRunningAndLookingDown()
+        {
+            var roster = Load<SoldierRoster>("Assets/_Project/Data/SoldierRoster.asset");
+            var archers = new List<MeleeCombatant>();
+            for (int i = 0; i < roster.Count; i++)
+            {
+                DuelistBrain brain = Duelist(new Vector3((i - roster.Count / 2) * 3f, 0f, 0f), 0f, null, DuelistProfile.Normal, "W_Bow");
+                roster.Dress(brain, i);
+                brain.enabled = false;
+                archers.Add(brain.GetComponent<MeleeCombatant>());
+            }
+
+            SoldierBody[] bodies = archers.ConvertAll(a => a.GetComponent<SoldierBody>()).ToArray();
+            void Check(string pose)
+            {
+                for (int i = 0; i < archers.Count; i++)
+                {
+                    string who = $"{roster.Prefabs[i].name} ({pose})";
+                    Transform t = archers[i].transform;
+                    SoldierBody b = bodies[i];
+                    Vector3 chest = t.InverseTransformPoint(b.Bone(HumanBodyBones.Chest).position);
+                    Vector3 grip = t.InverseTransformPoint(archers[i].WeaponRig.position);
+                    Vector3 upLimb = t.InverseTransformPoint(archers[i].WeaponRig.TransformPoint(0f, 0f, 0.55f));
+                    Vector3 lowLimb = t.InverseTransformPoint(archers[i].WeaponRig.TransformPoint(0f, 0f, -0.55f));
+                    Vector3 rw = t.InverseTransformPoint(b.Bone(HumanBodyBones.RightHand).position);
+
+                    Assert.That(Vector3.Distance(b.LeftGripPoint, archers[i].WeaponRig.position), Is.LessThan(0.03f), $"{who}: left hand on bow grip");
+                    Assert.That(grip.z - chest.z, Is.GreaterThan(0.15f), $"{who}: bow grip stays in front of chest");
+                    Assert.That(grip.x, Is.LessThan(-0.15f), $"{who}: bow is carried on the left side");
+                    Assert.That(upLimb.x, Is.LessThan(-0.15f), $"{who}: upper limb stays clear of face and chest");
+                    Assert.That(lowLimb.z - chest.z, Is.GreaterThan(0.10f), $"{who}: lower limb stays ahead of torso");
+                    Assert.That(rw.x, Is.GreaterThan(0.15f), $"{who}: right hand stays clear on the right side");
+                }
+            }
+
+            yield return new WaitForSeconds(0.5f);
+            Check("standing");
+
+            for (int frame = 0; frame < 45; frame++)
+            {
+                foreach (MeleeCombatant a in archers)
+                {
+                    a.transform.position += a.transform.forward * (4.5f * Time.deltaTime);
+                }
+
+                yield return null;
+            }
+
+            Check("running");
+
+            foreach (MeleeCombatant a in archers)
+            {
+                a.ViewAnchor.localRotation = Quaternion.Euler(55f, 0f, 0f);
+            }
+
+            yield return new WaitForSeconds(0.5f);
+            Check("looking down");
+
+            foreach (MeleeCombatant a in archers)
+            {
+                a.ViewAnchor.localRotation = Quaternion.Euler(-45f, 0f, 0f);
+            }
+
+            yield return new WaitForSeconds(0.4f);
+            Check("looking up");
         }
 
         [UnityTest]

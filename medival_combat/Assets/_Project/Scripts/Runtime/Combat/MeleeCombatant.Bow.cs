@@ -14,7 +14,7 @@ namespace MedievalCombat.Combat
     {
         [Header("Bow (view space)")]
         [Tooltip("Where the right hand takes the next arrow from: the mouth of a quiver at the right hip.")]
-        [SerializeField] private Vector3 quiverPosition = new Vector3(0.27f, -0.52f, -0.04f);
+        [SerializeField] private Vector3 quiverPosition = new Vector3(0.21f, -0.52f, -0.04f);
         [Tooltip("The arrow is loosed towards what the crosshair is on, no nearer than this (m).")]
         [SerializeField, Min(0.5f)] private float nearestAim = 2.5f;
 

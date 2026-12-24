@@ -144,6 +144,8 @@ namespace MedievalCombat.Combat
         private float _torsoYaw;
         private float _torsoPitch;
         private float _sideOn;       // 0 facing front .. 1 side on to draw a bow
+        private float _bowRightHand; // 0 free idle/run arm .. 1 right hand on bowstring/arrow
+        private float _chestRestZ;   // standing chest Z in body space, to measure running forward lean
         private float _behindSpear;  // the same behind a two-handed spear
 
         private float _waistRadius;
@@ -401,6 +403,8 @@ namespace MedievalCombat.Combat
             MeasureStance();
             MeasureFeet();
             MeasureSpine();
+            Transform restChest = Bone(HumanBodyBones.Chest);
+            _chestRestZ = restChest != null ? transform.InverseTransformPoint(restChest.position).z : 0f;
             MeasureReach();
             _surface = firstPerson ? null : BodySurface.Of(_animator, transform);
             Transform view = _combatant != null ? _combatant.ViewAnchor : null;
@@ -995,6 +999,10 @@ namespace MedievalCombat.Combat
 
             clearance.RightShoulder = view.InverseTransformPoint(_right.Shoulder);
             clearance.LeftShoulder = view.InverseTransformPoint(_left.Shoulder);
+            Transform chest = Bone(HumanBodyBones.Chest);
+            clearance.TorsoForward = chest != null
+                ? Mathf.Max(0f, transform.InverseTransformPoint(chest.position).z - _chestRestZ)
+                : 0f;
         }
 
         private void PlaceHands()
@@ -1010,6 +1018,8 @@ namespace MedievalCombat.Combat
                 PlaceBowHands(rig);
                 return;
             }
+
+            _bowRightHand = 0f;
 
             bool holding = rig != null && _combatant.Weapon != null && rig.gameObject.activeInHierarchy;
             // A weapon's blade runs along the rig's +Z and its edges (the cross-guard, an axe's
@@ -1217,10 +1227,14 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>Seconds for a third-person archer's right hand to reach up onto the string (and back to rest).</summary>
+        private const float BowRightHandBlend = 0.16f;
+
         /// <summary>
         /// The left fist round the bow's grip, the right fingers hooked on its string (or bringing
         /// the next arrow to it). Both hands are square to what they hold, knuckles towards the
-        /// target, so each forearm runs along the arrow.
+        /// target, so each forearm runs along the arrow. While idle or running in third person, the
+        /// right arm stays free to swing naturally instead of crossing through the chest.
         /// </summary>
         private void PlaceBowHands(Transform rig)
         {
@@ -1236,16 +1250,38 @@ namespace MedievalCombat.Combat
             // The string lies in the bend of the fingers, not in the palm.
             Vector3 drawing = nock - shot * stringInFingers;
             bool aiming = _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
+            bool rightWanted = firstPerson || (_combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot);
+            _bowRightHand = firstPerson ? 1f : Mathf.MoveTowards(_bowRightHand, rightWanted ? 1f : 0f, Time.deltaTime / BowRightHandBlend);
+            float rightWeight = SwingMath.SmoothStep01(_bowRightHand);
+            bool blendingRight = rightWeight > 0f && rightWeight < 1f;
+            if (blendingRight)
+            {
+                _right.CapturePose();
+            }
+
             if (!_mannequin.IsLimp)
             {
-                ReachWithBody(_right.WristFor(drawing, shaft, shot, transform), true,
+                ReachWithBody(_right.WristFor(drawing, shaft, shot, transform), rightWeight > 0.5f,
                     _left.WristFor(rig.position, shaft, shot, transform), true,
                     bowOut: aiming ? SwingMath.SmoothStep01(_sideOn) : 0f);
             }
 
-            _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint);
+            if (rightWeight > 0f)
+            {
+                _right.Reach(drawing, shaft, shot, transform, aiming ? drawElbowHint : elbowHint);
+                _right.Curl(stringCurl, 0.3f);
+                if (blendingRight)
+                {
+                    _right.BlendFromCaptured(rightWeight);
+                }
+            }
+            else
+            {
+                _right.ReleaseHold();
+                _right.Curl(relaxedCurl, thumbCurl);
+            }
+
             _left.Reach(rig.position, shaft, shot, transform, bowElbowHint);
-            _right.Curl(stringCurl, 0.3f);
             _left.Wrap(rig.forward, bowGripRadius, gripCurl);
         }
 
@@ -1580,6 +1616,8 @@ namespace MedievalCombat.Combat
             private bool _isRight;
             private Quaternion _handRest;        // hand's rest rotation in forearm space
             private Finger[] _fingers;
+            private Quaternion _savedUpper, _savedLower, _savedHand;
+            private Quaternion[] _savedFingers;
             private Quaternion[] _wrapped;       // the fingers round the handle they held last (see Wrap)
             private Vector3 _wrappedAxis, _wrappedRoot, _wrappedDegrees;
             private float _wrappedRadius;
@@ -1638,6 +1676,47 @@ namespace MedievalCombat.Combat
                 _frameStartGripRoll = 0f;
                 _forearmRoll = 0f;
                 _frameStartRoll = 0f;
+            }
+
+            /// <summary>Releases IK control so the animator drives the arm freely without stale elbow or twist memory.</summary>
+            public void ReleaseHold()
+            {
+                _holdKnown = false;
+                _lastTurn = float.NaN;
+                _forearmRoll = 0f;
+                _frameStartRoll = 0f;
+                Twist?.Turn(0f);
+            }
+
+            /// <summary>Saves the arm's animated local rotations before IK so a partial blend can smoothly slerp from them.</summary>
+            public void CapturePose()
+            {
+                _savedUpper = _upper.localRotation;
+                _savedLower = _lower.localRotation;
+                _savedHand = _hand.localRotation;
+                if (_savedFingers == null || _savedFingers.Length != _fingers.Length)
+                {
+                    _savedFingers = new Quaternion[_fingers.Length];
+                }
+
+                for (int i = 0; i < _fingers.Length; i++)
+                {
+                    _savedFingers[i] = _fingers[i].Bone.localRotation;
+                }
+            }
+
+            /// <summary>Blends the arm from the pose saved by <see cref="CapturePose"/> toward the current IK pose.</summary>
+            public void BlendFromCaptured(float weight)
+            {
+                _upper.localRotation = Quaternion.Slerp(_savedUpper, _upper.localRotation, weight);
+                _lower.localRotation = Quaternion.Slerp(_savedLower, _lower.localRotation, weight);
+                _hand.localRotation = Quaternion.Slerp(_savedHand, _hand.localRotation, weight);
+                for (int i = 0; i < _fingers.Length; i++)
+                {
+                    _fingers[i].Bone.localRotation = Quaternion.Slerp(_savedFingers[i], _fingers[i].Bone.localRotation, weight);
+                }
+
+                Twist?.Turn(_forearmRoll * weight);
             }
 
             /// <summary>

@@ -1546,7 +1546,15 @@ namespace MedievalCombat.Combat
         {
             if (weapon != null && UsesBodyGuard && weapon.OverrideBodyGuard)
             {
-                return new Pose(weapon.BodyGuardGripPosition, HeldFacing(weapon.BodyGuardBladeDirection));
+                var bodyGuard = new Pose(weapon.BodyGuardGripPosition, HeldFacing(weapon.BodyGuardBladeDirection));
+                if (weapon.IsBow && viewAnchor != null && viewAnchor != transform)
+                {
+                    // Keep a carried bow upright in body space, not pitched with the eyes (e.g. looking down from a tower).
+                    Quaternion upright = Quaternion.Inverse(viewAnchor.rotation) * transform.rotation;
+                    return new Pose(upright * bodyGuard.position, upright * bodyGuard.rotation);
+                }
+
+                return bodyGuard;
             }
 
             if (weapon != null && weapon.OverrideGuard)
@@ -1617,6 +1625,16 @@ namespace MedievalCombat.Combat
 
             if (weapon.IsBow)
             {
+                if (viewAnchor != null)
+                {
+                    bool aiming = IsAttacking && CurrentAttack == AttackKind.Shot && AttackProgress < 2f;
+                    float guardWeight = aiming ? 1f - SwingMath.SmoothStep01(Draw / RaiseShare) : 1f;
+                    if (guardWeight > 1e-4f)
+                    {
+                        pose = BodyClearance.ClearBowGuard(pose, viewAnchor.InverseTransformDirection(transform.forward), guardWeight);
+                    }
+                }
+
                 return BodyClearance.InBowReach(pose);
             }
 

@@ -61,6 +61,9 @@ namespace MedievalCombat.Combat
         /// <summary>How far from the left shoulder a bow can be held up, the body leaning into it.</summary>
         public float BowReach { get; set; } = float.PositiveInfinity;
 
+        /// <summary>How far forward along body +Z the animated torso has leaned past standing rest (m).</summary>
+        public float TorsoForward { get; set; }
+
         /// <summary>
         /// The standard soldier: volumes measured on the KayKit-rigged soldiers with the view
         /// anchor at 1.70 m (head mesh to 0.12 m above it with a helmet, chest to 0.12 m in front).
@@ -116,6 +119,16 @@ namespace MedievalCombat.Combat
         /// <summary>A pose held by the left hand at its origin (a shield's handle), drawn within the left arm's reach.</summary>
         public Pose InLeftReach(Pose pose) =>
             new Pose(pose.position + Pull(pose.position, LeftShoulder, LeftReach), pose.rotation);
+
+        /// <summary>
+        /// Keeps a carried bow ahead of a torso that leans forward (running, stooping): shifts it
+        /// forward along the body's front by the live lean before <see cref="InBowReach"/> clamps it.
+        /// </summary>
+        public Pose ClearBowGuard(Pose pose, Vector3 bodyForward, float guardWeight = 1f)
+        {
+            float push = Mathf.Max(0f, TorsoForward) * Mathf.Clamp01(guardWeight);
+            return push > 1e-4f ? new Pose(pose.position + bodyForward * push, pose.rotation) : pose;
+        }
 
         /// <summary>
         /// A bow's pose drawn in to where the left arm gets: kept on its aiming line (x, y) and
