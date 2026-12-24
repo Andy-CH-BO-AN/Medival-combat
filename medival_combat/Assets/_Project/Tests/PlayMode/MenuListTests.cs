@@ -52,6 +52,24 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
+        public void TheFightsCues_AreChosenRoundAndRound_AndRemembered()
+        {
+            CueStyle was = CueSettings.Style;
+            try
+            {
+                CueSettings.Style = CueStyle.Body;
+                CueSettings.Step(-1);
+                Assert.That(CueSettings.Style, Is.EqualTo(CueStyle.Words), "back from the first is the last");
+                CueSettings.Step(1);
+                Assert.That(CueSettings.Style, Is.EqualTo(CueStyle.Body));
+            }
+            finally
+            {
+                CueSettings.Style = was;
+            }
+        }
+
+        [Test]
         public void AGrid_IsWalkedInBothWays()
         {
             var grid = new MenuList(3);

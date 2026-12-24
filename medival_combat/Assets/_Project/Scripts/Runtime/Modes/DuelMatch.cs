@@ -4,6 +4,7 @@ using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
+using MedievalCombat.UI;
 using UnityEngine;
 
 namespace MedievalCombat.Modes
@@ -286,15 +287,19 @@ namespace MedievalCombat.Modes
                 DrawOpponentBar(w);
             }
 
+            bool words = CueSettings.Words;
             if (Current == State.Countdown)
             {
                 int n = Mathf.CeilToInt(CountdownRemaining);
                 _big.normal.textColor = MenuStyle.Gold;
                 GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), n > 0 ? n.ToString() : "", _big);
-                _bar.normal.textColor = Color.white;
-                GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                if (words)
+                {
+                    _bar.normal.textColor = Color.white;
+                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                }
             }
-            else if (Current == State.Fighting && Time.time < _stateSince + 1f)
+            else if (words && Current == State.Fighting && Time.time < _stateSince + 1f)
             {
                 _big.normal.textColor = new Color(1f, 0.85f, 0.4f, 1f - (Time.time - _stateSince));
                 GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f, w, 80f), "開打！", _big);
@@ -309,6 +314,12 @@ namespace MedievalCombat.Modes
         {
             if (_opponentHealth == null)
             {
+                return;
+            }
+
+            if (!CueSettings.Words)
+            {
+                DrawOpponentSigns(w);
                 return;
             }
 
@@ -335,6 +346,21 @@ namespace MedievalCombat.Modes
             GUI.color = previous;
             _bar.normal.textColor = Color.white;
             GUI.Label(new Rect(back.x, below, width, 22f), mount != null ? "對手和坐騎" : "對手", _bar);
+        }
+
+        /// <summary>How he and his mount are, without words: thin bars, once they are hurt.</summary>
+        private void DrawOpponentSigns(float w)
+        {
+            if (_opponentHealth.Current < _opponentHealth.Max)
+            {
+                CombatSigns.Thin(new Rect(w * 0.5f - 130f, 24f, 260f, 6f), _opponentHealth.Current / _opponentHealth.Max, CombatSigns.Plain);
+            }
+
+            Mount mount = _opponentFighter != null ? _opponentFighter.Ride : null;
+            if (mount != null && mount.Health.Current < mount.Health.Max)
+            {
+                CombatSigns.Thin(new Rect(w * 0.5f - 80f, 38f, 160f, 4f), mount.Health.Current / mount.Health.Max, CombatSigns.Plain);
+            }
         }
 
         private static string Ground(string scene) => scene switch

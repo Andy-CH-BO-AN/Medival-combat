@@ -1,8 +1,10 @@
 using System;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.UI
@@ -28,11 +30,19 @@ namespace MedievalCombat.UI
             Kick,
             Grip,
             Scroll,
+            // From here on only without words (see CueSettings): the words of a fight say these all the time.
+            Mount,
+            Couch,
+            Sides,
+            Tired,
+            Hurt,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
         /// <summary>A hint nobody follows goes away after this long; the next one waits this long (s).</summary>
         private const float ShowSeconds = 12f, PauseSeconds = 4f, WithdrawnSeconds = 1f;
+        /// <summary>One that says what is seen, not what to press: read in this long.</summary>
+        private const float ReadSeconds = 5f;
         private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f, GoneMetres = 9f;
         private static readonly int Count = Enum.GetValues(typeof(Hint)).Length;
 
@@ -145,7 +155,7 @@ namespace MedievalCombat.UI
             if (Current != null)
             {
                 float shown = _shown[(int)Current.Value] += Time.deltaTime;
-                if (shown > ShowSeconds)
+                if (shown > Seconds(Current.Value))
                 {
                     Did(Current.Value);
                 }
@@ -189,8 +199,20 @@ namespace MedievalCombat.UI
             Hint.Kick => _near && _fighter.Ride == null,
             Hint.Grip => _fighter.CanSwitchGrip && !_combat.GripBusy,
             Hint.Scroll => _combat.Loadout.Length > 1 && !MenuInput.UsingPad, // a gamepad has no key for it
+            _ => !CueSettings.Words && FitsWithoutWords(hint),
+        };
+
+        private bool FitsWithoutWords(Hint hint) => hint switch
+        {
+            Hint.Mount => _fighter.Ride == null && _fighter.TryGetComponent(out Rider rider) && rider.FindMount() != null,
+            Hint.Couch => _fighter.CanCouch,
+            Hint.Sides => _fighter.Side != Combat.Sides.None && !BattleSettings.Hardcore,
+            Hint.Tired => _fighter.Ride == null && !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
+            Hint.Hurt => _fighter.Health != null && _fighter.Health.Current < _fighter.Health.Max * 0.67f,
             _ => false,
         };
+
+        private static float Seconds(Hint hint) => hint is Hint.Sides or Hint.Tired or Hint.Hurt ? ReadSeconds : ShowSeconds;
 
         private void Measure()
         {
@@ -223,6 +245,16 @@ namespace MedievalCombat.UI
                 Did(Hint.Block);
             }
 
+            if (_fighter.Ride != null && !IsSeen(Hint.Mount))
+            {
+                Did(Hint.Mount);
+            }
+
+            if (_fighter.IsAttacking && _fighter.CurrentAttack == AttackKind.Lance && !IsSeen(Hint.Couch))
+            {
+                Did(Hint.Couch);
+            }
+
             if (Time.time < _lookAgainAt)
             {
                 return;
@@ -250,6 +282,11 @@ namespace MedievalCombat.UI
             Hint.Kick => pad ? "十字鍵上，踢開他的格擋" : "V 踢開他的格擋",
             Hint.Grip => pad ? "LB 換成單手或雙手握" : "F 換成單手或雙手握",
             Hint.Scroll => "滾輪換武器",
+            Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
+            Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
+            Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
+            Hint.Tired => "準心下的線斷開：再擋一下就會破防",
+            Hint.Hurt => "左下的線越短，傷得越重",
             _ => null,
         };
 
@@ -266,7 +303,7 @@ namespace MedievalCombat.UI
                 _style = new GUIStyle(MenuStyle.RowOn) { fontSize = 32, alignment = TextAnchor.MiddleCenter };
             }
 
-            float alpha = Mathf.Clamp01(Mathf.Min((Time.time - _since) / 0.4f, (ShowSeconds - _shown[(int)Current.Value]) / 0.6f));
+            float alpha = Mathf.Clamp01(Mathf.Min((Time.time - _since) / 0.4f, (Seconds(Current.Value) - _shown[(int)Current.Value]) / 0.6f));
             MenuStyle.Word(new Rect(0f, MenuStyle.Height - 170f, MenuStyle.Width, 50f), Words(Current.Value, MenuInput.UsingPad), _style, alpha);
         }
     }

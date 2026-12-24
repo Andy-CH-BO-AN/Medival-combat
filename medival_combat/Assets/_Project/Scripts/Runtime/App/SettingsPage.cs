@@ -51,6 +51,7 @@ namespace MedievalCombat.App
                     way => reader.MouseSensitivity += way * SensitivityStep));
             }
 
+            _list.Add(MenuRow.Choose("戰鬥提示", () => CueSettings.Label, CueSettings.Step));
             _list.Add(MenuRow.Do("按鍵說明", () => _showKeys = true, apart: true));
             if (studio)
             {
