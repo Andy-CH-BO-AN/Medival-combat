@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using NUnit.Framework;
@@ -8,14 +9,25 @@ using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>Blows show on the body they landed on, and only near the eye.</summary>
+    /// <summary>What a body shows without words: the blows it took, and how weary it is; only near the eye.</summary>
     public class WoundsTests
     {
         private readonly List<Object> _spawned = new List<Object>();
+        private CueStyle _styleBefore;
+
+        [SetUp]
+        public void SetUp()
+        {
+            TestClock.Fast();
+            _styleBefore = CueSettings.Style;
+            CueSettings.Style = CueStyle.Body;
+        }
 
         [TearDown]
         public void TearDown()
         {
+            TestClock.Restore();
+            CueSettings.Style = _styleBefore;
             foreach (Object o in _spawned)
             {
                 Object.Destroy(o);
@@ -62,6 +74,45 @@ namespace MedievalCombat.Tests
             SkinnedMeshRenderer twin = drawn[0] == skin ? drawn[1] : drawn[0];
             Assert.That(twin.enabled, Is.True);
             Assert.That(twin.sharedMaterials.Length, Is.EqualTo(1), "one material draws the first part alone");
+        }
+
+        [UnityTest]
+        public IEnumerator AWearyMan_LetsHisSwordSink_ButStrikesFromWhereHeDid()
+        {
+            Stage(out GameObject man, out _, out _);
+            var view = new GameObject("View").transform;
+            view.SetParent(man.transform, false);
+            view.localPosition = new Vector3(0f, 1.6f, 0f);
+            var rig = new GameObject("WeaponRig").transform;
+            rig.SetParent(view, false);
+            var stamina = man.AddComponent<Stamina>();
+            var fighter = man.AddComponent<MeleeCombatant>();
+            fighter.Configure(Sword(), view, rig);
+            _spawned.Add(new GameObject("Body language", typeof(BodyLanguage)));
+            yield return new WaitForSeconds(0.5f);
+            fighter.GetBladeSegment(out Vector3 hilt, out _);
+            float carried = fighter.WeaponRig.localPosition.y;
+
+            float until = Time.time + 1f;
+            while (Time.time < until)
+            {
+                stamina.SetCurrent(0f);
+                yield return null;
+            }
+
+            fighter.GetBladeSegment(out Vector3 after, out _);
+            Assert.That(fighter.WeaponRig.localPosition.y, Is.LessThan(carried - 0.03f), "it hangs");
+            Assert.That(Vector3.Distance(hilt, after), Is.LessThan(0.001f), "a strike starts where it did");
+        }
+
+        private static WeaponDefinition Sword()
+        {
+#if UNITY_EDITOR
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponDefinition>("Assets/_Project/Data/Weapons/W_ArmingSword.asset");
+#else
+            Assert.Ignore("needs the editor asset database");
+            return null;
+#endif
         }
 
         private static void Hurt(Health health) =>

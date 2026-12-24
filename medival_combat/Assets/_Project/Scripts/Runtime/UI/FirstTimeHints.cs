@@ -37,6 +37,7 @@ namespace MedievalCombat.UI
             Tired,
             Hurt,
             Counts,
+            Lean,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -46,7 +47,7 @@ namespace MedievalCombat.UI
         private const float ReadSeconds = 5f;
         private const float WalkMetres = 3f, RideMetres = 20f, NearMetres = 7f, GoneMetres = 9f;
         /// <summary>What cannot wait for the keys to be learnt, first of all. The rest come as they are numbered.</summary>
-        private static readonly Hint[] Urgent = { Hint.Sides, Hint.Tired, Hint.Hurt, Hint.Couch, Hint.Mount, Hint.Counts };
+        private static readonly Hint[] Urgent = { Hint.Sides, Hint.Tired, Hint.Hurt, Hint.Couch, Hint.Mount, Hint.Counts, Hint.Lean };
         private static readonly int Count = Enum.GetValues(typeof(Hint)).Length;
 
         private static int _forgotten; // how often they were asked for again
@@ -220,12 +221,13 @@ namespace MedievalCombat.UI
             Hint.Sides => _fighter.Side != Combat.Sides.None && !BattleSettings.Hardcore,
             Hint.Tired => _fighter.Ride == null && !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
             Hint.Hurt => _fighter.Health != null && _fighter.Health.Current < _fighter.Health.Max * 0.67f,
+            Hint.Lean => CueSettings.Style == CueStyle.Body && IsSeen(Hint.Swing) && _fighter.Ride == null && _fighter.Weapon != null && _fighter.Weapon.AllowsSwings,
             Hint.Counts => CueSettings.Style == CueStyle.Body && SoundSettings.Enabled && BattleMatch.Active != null && BattleMatch.Active.Current == BattleMatch.State.Fighting,
             _ => false,
         };
 
         /// <summary>It says what is seen, not what to press: it stays until it has been read, even if the moment has passed.</summary>
-        private static bool IsRead(Hint hint) => hint is Hint.Sides or Hint.Tired or Hint.Hurt;
+        private static bool IsRead(Hint hint) => hint is Hint.Sides or Hint.Tired or Hint.Hurt or Hint.Lean;
 
         private static float Seconds(Hint hint) => IsRead(hint) ? ReadSeconds : ShowSeconds;
 
@@ -305,7 +307,9 @@ namespace MedievalCombat.UI
             Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
-            Hint.Tired => "準心下的線斷開：快擋不住了",
+            Hint.Tired when CueSettings.Style == CueStyle.Signs => "準心下的線斷開：快擋不住了",
+            Hint.Tired => "刀往下垂、手在抖：快擋不住了",
+            Hint.Lean => "刀往哪邊歪，下一刀就砍哪邊",
             Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",
             Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
