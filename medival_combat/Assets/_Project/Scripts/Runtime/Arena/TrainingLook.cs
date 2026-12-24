@@ -9,10 +9,10 @@ using UnityEngine.InputSystem;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// On the training ground, looking at the milestone, a distance post, a weapon, a shield
-    /// or an instructor shows its name. E takes a weapon or shield, or sends an instructor
-    /// into the ring; a swing does the same for an instructor. A mount is still got on and
-    /// off by holding E.
+    /// On the training ground, looking at the milestone, a distance post, a weapon, a shield,
+    /// an instructor or a lesson board shows its name. E takes a weapon or shield, sends an
+    /// instructor into the ring, or starts a lesson; a swing does the same for an instructor.
+    /// A mount is still got on and off by holding E.
     /// </summary>
     public sealed class TrainingLook : MonoBehaviour
     {

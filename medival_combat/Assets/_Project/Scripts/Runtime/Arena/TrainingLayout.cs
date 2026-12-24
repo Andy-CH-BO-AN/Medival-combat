@@ -10,8 +10,8 @@ namespace MedievalCombat.Arena
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
     /// The 0 m milestone, shooting rail, target rows, distance posts, weapon and shield
-    /// racks, the paddock of mounts, and the rope duel ring with its instructors stand on
-    /// the points below. Later work places the lesson boards.
+    /// racks, the paddock of mounts, the rope duel ring with its instructors, the melee
+    /// posts and the five lesson boards stand on the points below.
     /// </summary>
     public static class TrainingLayout
     {
@@ -81,6 +81,12 @@ namespace MedievalCombat.Arena
         public const float InstructorSpacing = 2.3f;
         /// <summary>Lesson boards, just behind the milestone on the spawn side.</summary>
         public static readonly Vector3 LessonBoards = new Vector3(4f, 0f, -3f);
+        /// <summary>How many lesson boards stand by the milestone.</summary>
+        public const int LessonCount = 5;
+        /// <summary>Spacing of the lesson boards (m).</summary>
+        public const float LessonSpacing = 1.35f;
+        /// <summary>Melee posts around <see cref="Melee"/>.</summary>
+        public const int MeleePosts = 3;
 
         public static float Height(float x, float z)
         {
@@ -210,6 +216,23 @@ namespace MedievalCombat.Arena
             look.y = 0f;
             return look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look).eulerAngles.y : 180f;
         }
+
+        /// <summary>Lesson board <paramref name="index"/> of five, counted from 0, beside the milestone.</summary>
+        public static Vector3 LessonBoardAt(int index)
+        {
+            float x = LessonBoards.x + (index - (LessonCount - 1) * 0.5f) * LessonSpacing;
+            return OnGround(x, LessonBoards.z);
+        }
+
+        /// <summary>A melee post around <see cref="Melee"/>, counted from 0.</summary>
+        public static Vector3 MeleePostAt(int index)
+        {
+            float x = Melee.x + (index - (MeleePosts - 1) * 0.5f) * 2.2f;
+            return OnGround(x, Melee.z);
+        }
+
+        /// <summary>The sparring partner beside the melee posts.</summary>
+        public static Vector3 SparringAt => OnGround(Melee.x + 4.2f, Melee.z - 1.4f);
 
         /// <summary>Faces a rack toward the spawn, so its row runs across the view from there.</summary>
         public static Quaternion FaceSpawn(Vector3 at)
