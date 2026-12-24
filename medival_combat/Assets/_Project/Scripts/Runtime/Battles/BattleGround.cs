@@ -8,8 +8,8 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// Where the two sides draw up on each field. Yours: the south of the grassland, the west end of the
-    /// colosseum, the market inside a town. Theirs: across from it, or on the roads outside the town, a
-    /// squad to each gate in turn.
+    /// colosseum, the market inside a town, the yard of the fortress. Theirs: across from it, or on the
+    /// roads outside the town or the fortress, a squad to each gate in turn.
     /// </summary>
     public static class BattleGround
     {
@@ -21,8 +21,8 @@ namespace MedievalCombat.Battles
         {
             DuelField.Colosseum => new Bounds(new Vector3(0f, 3f, 0f), new Vector3(70f, 12f, 50f)),
             DuelField.MedievalTown => new Bounds(new Vector3(0f, 5f, 0f), new Vector3(180f, 60f, 180f)),
-            DuelField.Fortress => new Bounds(new Vector3(0f, 5f, 0f), new Vector3(180f, 40f, 180f)),
             DuelField.VikingTown => new Bounds(new Vector3(-40f, 5f, 30f), new Vector3(240f, 60f, 240f)),
+            DuelField.Fortress => new Bounds(new Vector3(0f, 5f, 0f), new Vector3(230f, 60f, 230f)),
             _ => new Bounds(new Vector3(0f, 10f, 0f), new Vector3(340f, 60f, 340f)),
         };
 
@@ -56,6 +56,16 @@ namespace MedievalCombat.Battles
                     Vector2 gate = TownLayout.Gates[(squad + 1) % TownLayout.Gates.Length];
                     Vector3 outward = squad % 2 == 0 ? new Vector3(-0.15f, 0f, 1f).normalized : Vector3.left;
                     return (new Vector3(gate.x, 0f, gate.y) + outward * (12f + squad / 2 * 8f), -outward);
+                }
+
+                case DuelField.Fortress:
+                {
+                    FortressLayout.Gate gate = FortressLayout.Gates[squad % FortressLayout.Gates.Length];
+                    int row = squad / FortressLayout.Gates.Length;
+                    Vector3 outward = gate.Rotation * Vector3.forward;
+                    return mine
+                        ? (gate.Position.normalized * (6f - row * 4.5f), outward) // in the yard, each squad before its gate
+                        : (gate.Out(18f + row * 8f), -outward); // beyond the ditch and its stakes
                 }
 
                 default:

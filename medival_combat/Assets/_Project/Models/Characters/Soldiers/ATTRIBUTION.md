@@ -66,6 +66,7 @@ The owner's own Meshy models. SagaBurst's records say the owner supplied them fo
 - `<Name>.fbx`: exported from Blender 5.2 with the armature and the skinned body only, bones renamed to one set of names, all meshes joined into one.
 - Scaled by the height of the head joint: 1.58 m, and 1.64 m for `DragonOathguard`, `IronbloodWarlord` and `VikingChampion`.
 - Finger bones and their weights added (own work) where the rig had none: `ByzantineCataphract`, `DragonOathguard`, `IronbloodWarlord`, `VikingInfantry`, `Bandit`.
+- Hands replaced with those of `RomanSoldierA` (the owner's own Meshy model, above), coloured from each character's own skin: `IronbloodWarlord`, `DragonOathguard`, `RomanCenturion`, `ByzantineCataphract`. Their own were too coarse to close (`replace_hands.py`).
 - Arms lengthened or the elbow moved to a human place: `RomanInfantry`, `RomanCenturion`, `MaskedRoman`, `ByzantineCataphract`, `Bandit`.
 - `VarangianCaptain`: the shoulder ends of the sleeves follow the chest, under the cloak.
 - Unity imports each as Humanoid with an explicit bone map (`Scripts/Editor/SoldiersBuilder.cs`).

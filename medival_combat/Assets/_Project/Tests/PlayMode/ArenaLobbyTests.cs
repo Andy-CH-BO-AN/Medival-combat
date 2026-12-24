@@ -570,17 +570,6 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheFortressGate_OffersNoBattle_SinceThereIsNone()
-        {
-            yield return Load();
-            Gate(DuelSettings.Label(DuelField.Fortress)).UseMine();
-            Assert.That(_lobby.Answers.Rows.Any(row => row.Value() == "會戰"), Is.False);
-            Choose("逛街");
-            yield return new WaitForSeconds(0.3f);
-            Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreFortress }));
-        }
-
-        [UnityTest]
         public IEnumerator FightingInATown_IsRememberedForTheNextFight()
         {
             yield return Load();
