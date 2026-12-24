@@ -213,6 +213,7 @@ namespace MedievalCombat.Combat
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             _hitThisSwing.Clear();
+            _crushedThisSwing.Clear();
             _lanceHeld = true;
             return true;
         }

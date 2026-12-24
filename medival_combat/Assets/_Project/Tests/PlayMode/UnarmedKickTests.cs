@@ -109,17 +109,55 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator BlockingWithBareArms_CostsMoreStamina()
+        public IEnumerator BareFists_CannotBlockOrParryAColdWeapon_ButCanBlockBareFists()
         {
             MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _sword);
             MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f, _fists);
             Assert.That(b.TryStartBlock(), Is.True);
             yield return new WaitForSeconds(0.4f);
 
+            // Held block against a sword: goes straight through.
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            yield return WaitIdle(a);
+            Assert.That(_contacts, Is.Empty, "bare fists cannot block a sword");
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            Assert.That(b.Health.Current, Is.LessThan(b.Health.Max));
+
+            // Timed parry against a sword: still goes straight through.
+            _hits.Clear();
+            yield return new WaitForSeconds(0.5f); // b's flinch ends
+            b.EndBlock();
+            yield return new WaitForSeconds(b.BlockCooldown + 0.05f);
+            float healthBeforeParry = b.Health.Current;
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            float releaseEnd = Time.time + 1f;
+            while (a.CurrentPhase != MeleeCombatant.Phase.Release)
+            {
+                Assert.That(Time.time, Is.LessThan(releaseEnd), "sword never entered release");
+                yield return null;
+            }
+
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return WaitIdle(a);
+            Assert.That(_contacts, Is.Empty, "bare fists cannot parry a sword");
+            Assert.That(_hits.Count, Is.EqualTo(1));
+            Assert.That(b.Health.Current, Is.LessThan(healthBeforeParry));
+
+            // Against bare fists, blocking still works.
+            _hits.Clear();
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(a.TryChangeWeapon(_fists), Is.True);
+            yield return new WaitForSeconds(a.WeaponChangeTime + 0.1f);
+            b.EndBlock();
+            yield return new WaitForSeconds(b.BlockCooldown + 0.05f);
+            b.transform.position = new Vector3(0f, 0f, 0.75f);
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
             Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
             yield return WaitForContact(1.5f);
             Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
             Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - b.BlockStaminaCost * _fists.DefendStaminaScale).Within(0.5f));
+            Assert.That(_hits, Is.Empty);
         }
 
         [UnityTest]

@@ -60,6 +60,8 @@ namespace MedievalCombat.EditorTools
             Link(twoHand, model, new Vector3(0f, 0f, -TwoHandGrip), oneHand);
             SetName(oneHand, "單手矛");
             SetName(twoHand, "雙手矛");
+            SetFlag(oneHand, "piercesOneHandBlock", true);
+            SetFlag(twoHand, "piercesOneHandBlock", true);
             return oneHand;
         }
 
@@ -92,6 +94,7 @@ namespace MedievalCombat.EditorTools
             SetFlag(greatAxe, "rightHandOnSupportGrip", true);
             // Too heavy for the arms alone: a body raises it overhead and drops its weight with it.
             SetFlag(greatAxe, "wholeBodySwing", true);
+            SetFlag(greatAxe, "crushesOneHandBlock", true);
         }
 
         // The longsword mesh, from the lower hand: pommel at -0.045 m, guard 0.30–0.34 m, tip 1.30 m.
@@ -534,6 +537,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("canThrust").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.8f;
             so.FindProperty("shieldStaminaScale").floatValue = 1.8f;
+            so.FindProperty("crushesOneHandBlock").boolValue = true;
             SetGuard(so, new Vector3(0.26f, -0.52f, 0.32f), new Vector3(0.2f, 0.8f, 0.55f));
             so.FindProperty("risingSwings").boolValue = false;
             // The long haft turns in the hands as it swings.
@@ -586,6 +590,8 @@ namespace MedievalCombat.EditorTools
             Link(bannerLance, BuildModel("BannerLance"), Vector3.zero, null);
             SetName(partisan, "闊刃長槍");
             SetName(bannerLance, "軍旗槍");
+            SetFlag(partisan, "piercesOneHandBlock", true);
+            SetFlag(bannerLance, "piercesOneHandBlock", true);
         }
 
         private static void ConfigurePartisan(SerializedObject so)
@@ -772,6 +778,7 @@ namespace MedievalCombat.EditorTools
             // Held at mid-shaft, a swing sweeps the butt through the wielder's own head and chest.
             so.FindProperty("swings").boolValue = false;
             so.FindProperty("haftRoll").floatValue = 160f;
+            so.FindProperty("piercesOneHandBlock").boolValue = true;
         }
 
         private static void ConfigureTwoHand(SerializedObject so)
@@ -790,6 +797,7 @@ namespace MedievalCombat.EditorTools
             SetBodyGuard(so, new Vector3(0.2f, -0.64f, -0.1f), new Vector3(-0.5f, 0.15f, 1f));
             // A round shaft: the hands turn round it as it swings across.
             so.FindProperty("haftRoll").floatValue = 160f;
+            so.FindProperty("piercesOneHandBlock").boolValue = true;
         }
 
         /// <summary>The hit capsule runs from just ahead of the hand to the tip; only the head cuts.</summary>

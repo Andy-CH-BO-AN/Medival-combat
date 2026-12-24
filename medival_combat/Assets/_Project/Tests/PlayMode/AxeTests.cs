@@ -14,6 +14,7 @@ namespace MedievalCombat.Tests
     public class AxeTests
     {
         private const string SwordPath = "Assets/_Project/Data/Weapons/W_ArmingSword.asset";
+        private const string LongswordPath = "Assets/_Project/Data/Weapons/W_Longsword.asset";
         private const string HandAxePath = "Assets/_Project/Data/Weapons/W_HandAxe.asset";
         private const string GreatAxePath = "Assets/_Project/Data/Weapons/W_GreatAxe.asset";
         private const string ShieldPath = "Assets/_Project/Data/Weapons/S_Shield.asset";
@@ -22,6 +23,7 @@ namespace MedievalCombat.Tests
         private readonly List<CombatContact> _contacts = new List<CombatContact>();
         private readonly List<HitInfo> _hits = new List<HitInfo>();
         private WeaponDefinition _sword;
+        private WeaponDefinition _longsword;
         private WeaponDefinition _handAxe;
         private WeaponDefinition _greatAxe;
         private ShieldDefinition _shield;
@@ -31,6 +33,7 @@ namespace MedievalCombat.Tests
         {
             TestClock.Fast();
             _sword = Load<WeaponDefinition>(SwordPath);
+            _longsword = Load<WeaponDefinition>(LongswordPath);
             _handAxe = Load<WeaponDefinition>(HandAxePath);
             _greatAxe = Load<WeaponDefinition>(GreatAxePath);
             _shield = Load<ShieldDefinition>(ShieldPath);
@@ -85,18 +88,68 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator GreatAxe_Blocked_DrainsMoreStamina()
+        public IEnumerator GreatAxe_BlockedByTwoHandedWeapon_DrainsMoreStamina()
         {
             MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _greatAxe);
-            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 1.1f), 180f, _sword);
-            float swordBlock = b.BlockStaminaCost;
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 1.1f), 180f, _longsword);
+            float baseBlock = b.BlockStaminaCost;
             Assert.That(b.TryStartBlock(), Is.True);
             yield return new WaitForSeconds(0.4f);
 
             Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
             yield return WaitForContact(2f);
             Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
-            Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - swordBlock * _greatAxe.BlockStaminaScale).Within(0.5f));
+            Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - baseBlock * _greatAxe.BlockStaminaScale).Within(0.5f));
+            Assert.That(_hits, Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator GreatAxe_CrushesOneHandHeldBlock_ButCanBeParried()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f, _greatAxe);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 1.1f), 180f, _sword);
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return new WaitForSeconds(0.4f);
+
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            yield return WaitForContact(2f);
+            float hitEnd = Time.time + 1f;
+            while (_hits.Count == 0)
+            {
+                Assert.That(Time.time, Is.LessThan(hitEnd), "crush-through never landed damage");
+                yield return null;
+            }
+
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
+            Assert.That(b.IsStunned, Is.True);
+            Assert.That(_hits[0].Lethal, Is.False);
+            Assert.That(_hits[0].Damage, Is.GreaterThan(0f));
+            Assert.That(_hits[0].Damage, Is.LessThan(_greatAxe.CutDamage * _greatAxe.SpeedFactorRange.y));
+
+            // Timed parry with a one-handed sword still deflects the great axe.
+            _contacts.Clear();
+            _hits.Clear();
+            float idleEnd = Time.time + 3f;
+            while (a.CurrentPhase != MeleeCombatant.Phase.Idle || b.CurrentPhase != MeleeCombatant.Phase.Idle)
+            {
+                Assert.That(Time.time, Is.LessThan(idleEnd), "fighters never returned to idle");
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(b.BlockCooldown + 0.05f);
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            float releaseEnd = Time.time + 2f;
+            while (a.CurrentPhase != MeleeCombatant.Phase.Release)
+            {
+                Assert.That(Time.time, Is.LessThan(releaseEnd), "great axe never entered release");
+                yield return null;
+            }
+
+            Assert.That(b.TryStartBlock(), Is.True);
+            yield return WaitForContact(1.5f);
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Parried));
+            Assert.That(a.IsStunned, Is.True);
+            Assert.That(_hits, Is.Empty);
         }
 
         [UnityTest]
