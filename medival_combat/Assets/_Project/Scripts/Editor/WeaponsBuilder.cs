@@ -906,7 +906,7 @@ namespace MedievalCombat.EditorTools
         private static GameObject BuildShieldModel(string name)
         {
             string folder = $"{Root}/Models/Weapons/{name}";
-            Mesh mesh = ImportMesh($"{folder}/{name}.obj");
+            Mesh mesh = ImportMesh($"{folder}/{name}.obj", readable: true); // its back is measured, to be held off the body
             Material material = BuildMaterial(folder, name, $"{MaterialsFolder}/M_{name}.mat");
             var root = new GameObject("SM_" + name);
             try
