@@ -43,7 +43,7 @@ namespace MedievalCombat.App
                 .Add(MenuRow.Switch("血跡", () => EffectSettings.Blood, on => EffectSettings.Blood = on))
                 .Add(MenuRow.Switch("動態模糊", () => EffectSettings.MotionBlur, on => EffectSettings.MotionBlur = on))
                 .Add(MenuRow.Switch("景深", () => EffectSettings.DepthOfField, on => EffectSettings.DepthOfField = on))
-                .Add(MenuRow.Switch("硬核模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
+                .Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             var reader = UnityEngine.Object.FindAnyObjectByType<PlayerInputReader>();
             if (reader != null)
             {

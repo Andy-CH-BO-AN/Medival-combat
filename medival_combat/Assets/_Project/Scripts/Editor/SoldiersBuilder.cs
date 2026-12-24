@@ -122,23 +122,23 @@ namespace MedievalCombat.EditorTools
         /// <summary>Folder and menu name. New ones last: the menu saves its pick by the place in the list.</summary>
         public static readonly (string folder, string displayName)[] Roster =
         {
-            ("RomanSoldierA", "羅馬兵 A"),
-            ("RomanSoldierB", "羅馬兵 B"),
-            ("VikingSoldierA", "維京兵 A"),
-            ("VikingSoldierB", "維京兵 B"),
-            ("RomanInfantry", "羅馬步兵"),
+            ("RomanSoldierA", "軍團新刃"),
+            ("RomanSoldierB", "邊境戍卒"),
+            ("VikingSoldierA", "峽灣掠襲者"),
+            ("VikingSoldierB", "霜海劫掠者"),
+            ("RomanInfantry", "鷹旗老兵"),
             ("RomanCenturion", "百夫長"),
-            ("MaskedRoman", "面具羅馬人"),
+            ("MaskedRoman", "無面鐵衛"),
             ("RomanStatesman", "元老"),
             ("ByzantineCataphract", "拜占庭鐵騎"),
-            ("VikingInfantry", "維京步兵"),
-            ("VikingChampion", "維京勇士"),
+            ("VikingInfantry", "盾牆老兵"),
+            ("VikingChampion", "英靈殿鬥士"),
             ("VarangianCaptain", "瓦良格隊長"),
             ("DragonOathguard", "龍誓衛士"),
             ("IronbloodWarlord", "鐵血戰王"),
             ("NordicWarrior", "北地平民"),
             ("ShadowWarden", "暗影守望者"),
-            ("Bandit", "強盜"),
+            ("Bandit", "荒道劫匪"),
         };
 
         public static readonly string[] Names = Roster.Select(r => r.folder).ToArray();
