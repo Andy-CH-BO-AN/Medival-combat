@@ -4,36 +4,55 @@ using UnityEngine;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The town's houses. Each stands in its own space: ridge along X, front to -Z, ground at 0.
-    /// Plaster lies between hewn posts that are never quite straight, upper floors jut out over the
-    /// street, and old roofs dip in the middle.
+    /// The tools of the trade, and houses. Each house stands in its own space: ridge along X, front to
+    /// -Z, ground at 0. Plaster lies between hewn posts that are never quite straight, upper floors jut
+    /// out over the street, and old roofs dip in the middle.
     /// </summary>
-    public sealed partial class MedievalTown
+    public abstract partial class MedievalPlace
     {
-        private enum RoofKind { Thatch, ClayTile, ClayDark, Slate }
-        private enum WallKind { Plaster, PlasterWarm, Stone, WoodBarn }
+        // ------------------------------------------------------------------ medieval houses & key buildings
 
-        private const float Plinth = 0.55f;
+        protected readonly struct HouseSpec
+        {
+            public readonly float X, Z, Yaw, Width, Depth, WallH, RoofH;
+            public readonly WallKind Wall;
+            public readonly RoofKind Roof;
+            public readonly bool Chimney;
+            public readonly bool Smoke;
+            public readonly bool TwoStory;
 
-        private static readonly Color[] ShutterPaints =
+            public HouseSpec(float x, float z, float yaw, float w, float d, float wallH, float roofH,
+                WallKind wall, RoofKind roof, bool chimney = false, bool smoke = false, bool twoStory = false)
+            {
+                X = x; Z = z; Yaw = yaw; Width = w; Depth = d; WallH = wallH; RoofH = roofH;
+                Wall = wall; Roof = roof; Chimney = chimney; Smoke = smoke; TwoStory = twoStory;
+            }
+        }
+        protected enum RoofKind { Thatch, ClayTile, ClayDark, Slate }
+        protected enum WallKind { Plaster, PlasterWarm, Stone, WoodBarn }
+
+        protected const float Plinth = 0.55f;
+
+        protected static readonly Color[] ShutterPaints =
         {
             new Color(0.95f, 0.85f, 0.72f), new Color(0.66f, 0.82f, 0.68f), new Color(0.62f, 0.76f, 0.9f),
             new Color(1.15f, 0.62f, 0.5f), new Color(0.85f, 0.8f, 0.74f),
         };
 
-        private Matrix4x4 _place = Matrix4x4.identity;
-        private System.Random _detail;
+        protected Matrix4x4 _place = Matrix4x4.identity;
+        protected System.Random _detail;
+        private float _shade = 1f, _weather = 1f;
 
         // ------------------------------------------------------------------ the tools of the trade
 
-        private float Next(float from, float to) => Mathf.Lerp(from, to, (float)_detail.NextDouble());
+        protected float Next(float from, float to) => Mathf.Lerp(from, to, (float)_detail.NextDouble());
 
-        private void At(Vector3 position, Quaternion rotation) => _place = Matrix4x4.TRS(position, rotation, Vector3.one);
+        protected void At(Vector3 position, Quaternion rotation) => _place = Matrix4x4.TRS(position, rotation, Vector3.one);
 
-        private void AtTown() => _place = Matrix4x4.identity;
+        protected void AtTown() => _place = Matrix4x4.identity;
 
         /// <summary>Builds something in its own space within the present one.</summary>
-        private void Within(Vector3 position, Quaternion rotation, Action build)
+        protected void Within(Vector3 position, Quaternion rotation, Action build)
         {
             Matrix4x4 before = _place;
             _place = before * Matrix4x4.TRS(position, rotation, Vector3.one);
@@ -42,23 +61,35 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A tint near <paramref name="level"/>; <paramref name="age"/> is how much dirt, streaks and moss show.</summary>
-        private Color32 Tone(float level, float spread = 0.1f, float age = 1f)
+        protected Color32 Tone(float level, float spread = 0.1f, float age = 1f)
         {
-            float l = level * Next(1f - spread, 1f + spread), warm = Next(-0.035f, 0.035f);
-            return TownMesh.Paint(new Color(l * (1f + warm), l, l * (1f - warm)), age);
+            float l = level * _shade * Next(1f - spread, 1f + spread), warm = Next(-0.035f, 0.035f);
+            return TownMesh.Paint(new Color(l * (1f + warm), l, l * (1f - warm)), age * _weather);
         }
 
-        private static Color32 Dye(Color color, float age = 1f) => TownMesh.Paint(color, age);
+        protected Color32 Dye(Color color, float age = 1f) => TownMesh.Paint(color * _shade, age * _weather);
+
+        /// <summary>
+        /// Builds what is under a roof: out of the rain, so nothing has aged it, and as dark as
+        /// <paramref name="shade"/> says, because light from the sky reaches everything alike.
+        /// </summary>
+        protected void Indoors(float shade, Action build)
+        {
+            (float shade, float weather) before = (_shade, _weather);
+            (_shade, _weather) = (shade, 0f);
+            build();
+            (_shade, _weather) = before;
+        }
 
         /// <summary>A surface that faces <paramref name="facing"/>, whichever way its U and V run.</summary>
-        private static void Sheet(TownMesh mesh, int nu, int nv, Func<float, float, Vector3> f, Color32 color, Vector3 facing)
+        protected static void Sheet(TownMesh mesh, int nu, int nv, Func<float, float, Vector3> f, Color32 color, Vector3 facing)
         {
             Vector3 du = f(0.6f, 0.5f) - f(0.4f, 0.5f), dv = f(0.5f, 0.6f) - f(0.5f, 0.4f);
             mesh.Surface(nu, nv, f, (_, __) => color, Vector3.Dot(Vector3.Cross(dv, du), facing) < 0f);
         }
 
         /// <summary>A flat triangle seen from both sides, its texture upright and in metres.</summary>
-        private static void Triangle(TownMesh mesh, Vector3 a, Vector3 b, Vector3 top, Color32 color)
+        protected static void Triangle(TownMesh mesh, Vector3 a, Vector3 b, Vector3 top, Color32 color)
         {
             Vector3 n = Vector3.Cross(b - a, top - a).normalized, along = (b - a).normalized, up = Vector3.Cross(n, along);
             foreach (float side in new[] { 1f, -1f })
@@ -77,12 +108,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void Beam(Vector3 a, Vector3 b, float width, float depth, Vector3 face, Color32 color, float taper = 1f) =>
+        protected void Beam(Vector3 a, Vector3 b, float width, float depth, Vector3 face, Color32 color, float taper = 1f) =>
             Fine(Part.Timber).Beam(a, b, width, depth, face, color, Next(0f, 9f), taper);
 
         // ------------------------------------------------------------------ houses
 
-        private void BuildHouse(HouseSpec h)
+        protected void BuildHouse(HouseSpec h)
         {
             Quaternion turn = Quaternion.Euler(0f, h.Yaw, 0f);
             var foot = new Vector3(h.X, 0f, h.Z);
@@ -157,7 +188,7 @@ namespace MedievalCombat.Arena
             col.Box(foot + Vector3.up * ((h.WallH + h.RoofH * 0.5f) * 0.5f), new Vector3(h.Width + 0.2f, h.WallH + h.RoofH * 0.5f, h.Depth + 0.2f), turn);
         }
 
-        private static Part RoofPart(RoofKind roof) => roof switch
+        protected static Part RoofPart(RoofKind roof) => roof switch
         {
             RoofKind.ClayTile => Part.RoofTile,
             RoofKind.ClayDark => Part.RoofTileDark,
@@ -166,7 +197,7 @@ namespace MedievalCombat.Arena
         };
 
         /// <summary>One floor of a timber-framed house: four plastered walls between posts, rails and braces.</summary>
-        private void Storey(Part plaster, float half, float deep, float y0, float y1, float timber, Color paint, bool ground)
+        protected void Storey(Part plaster, float half, float deep, float y0, float y1, float timber, Color paint, bool ground)
         {
             for (int k = 0; k < 4; k++)
             {
@@ -179,13 +210,13 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A framed wall facing +Z, <paramref name="outwards"/> from the middle.</summary>
-        private void FramedWall(Part plaster, float reach, float outwards, float y0, float y1, float timber, Color paint, bool ground, bool front, bool side)
+        protected void FramedWall(Part plaster, float reach, float outwards, float y0, float y1, float timber, Color paint, bool ground, bool front, bool side)
         {
             float seed = Next(0f, 900f);
             Sheet(Fine(plaster), Mathf.CeilToInt(reach * 2f / 0.55f), 5, (u, v) =>
             {
                 float x = Mathf.Lerp(-reach, reach, u), y = Mathf.Lerp(y1, y0, v);
-                return new Vector3(x, y, outwards + (MedievalTownLayout.Noise(x + seed, y * 1.3f, 0.8f) - 0.5f) * 0.045f);
+                return new Vector3(x, y, outwards + (Noise(x + seed, y * 1.3f, 0.8f) - 0.5f) * 0.045f);
             }, Tone(1f, 0.05f), Vector3.forward);
 
             int bays = side ? (reach > 3.9f ? 5 : 3) : 3;
@@ -240,7 +271,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void Gables(Part plaster, float half, float deep, float wall, float rise, float timber)
+        protected void Gables(Part plaster, float half, float deep, float wall, float rise, float timber)
         {
             foreach (float side in new[] { -1f, 1f })
             {
@@ -257,7 +288,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void StoneWalls(float half, float deep, float wall, float rise)
+        protected void StoneWalls(float half, float deep, float wall, float rise)
         {
             TownMesh stone = Fine(Part.StoneWall);
             Color32 tone = Tone(1f, 0.04f);
@@ -275,7 +306,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Dressed blocks up a corner, long and short by turns.</summary>
-        private void Quoins(Vector3 corner, float sideX, float sideZ, float height)
+        protected void Quoins(Vector3 corner, float sideX, float sideZ, float height)
         {
             bool turn = false;
             for (float y = 0f; y < height - 0.1f; y += 0.36f)
@@ -289,7 +320,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Upright boards all round, up into the gables.</summary>
-        private void Boards(float half, float deep, float wall, float rise, float timber)
+        protected void Boards(float half, float deep, float wall, float rise, float timber)
         {
             Fine(Part.WoodPlanks).Box(new Vector3(-half + 0.05f, 0f, -deep + 0.05f), new Vector3(half - 0.05f, wall, deep - 0.05f), Tone(0.35f));
             foreach (float side in new[] { -1f, 1f })
@@ -318,7 +349,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A leaded window in a wall across Z (or across X with <paramref name="gable"/>), with shutters thrown open.</summary>
-        private void Window(Vector3 at, float side, float wide, float tall, bool shutters, Color paint, bool glazed, bool gable = false)
+        protected void Window(Vector3 at, float side, float wide, float tall, bool shutters, Color paint, bool glazed, bool gable = false)
         {
             Within(at, Quaternion.Euler(0f, (side > 0f ? 0f : 180f) + (gable ? 90f : 0f), 0f), () =>
             {
@@ -377,7 +408,7 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private void Door(Vector3 foot, float timber, bool stone)
+        protected void Door(Vector3 foot, float timber, bool stone)
         {
             Within(foot, Quaternion.Euler(0f, 180f, 0f), () =>
             {
@@ -419,7 +450,7 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private void Chimney(Vector3 at, float top)
+        protected void Chimney(Vector3 at, float top)
         {
             TownMesh stone = Fine(Part.StoneWall);
             stone.Beam(at, new Vector3(at.x, top, at.z), 0.95f, 0.8f, Vector3.forward, Tone(0.95f), 0f, 0.86f);
@@ -432,7 +463,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>What a household leaves outside: firewood, a barrel, a bench.</summary>
-        private void AgainstTheWalls(float half, float deep, bool barn)
+        protected void AgainstTheWalls(float half, float deep, bool barn)
         {
             if (_detail.Next(3) > 0)
             {
@@ -455,7 +486,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void Firewood(Vector3 at, float wide, float tall)
+        protected void Firewood(Vector3 at, float wide, float tall)
         {
             const float r = 0.075f;
             for (int row = 0; row * r * 1.75f < tall; row++)
@@ -469,7 +500,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A barrel of staves, bellied, with iron hoops.</summary>
-        private void Cask(Vector3 at, float scale)
+        protected void Cask(Vector3 at, float scale)
         {
             float h = 0.92f * scale, end = 0.27f * scale, belly = 0.35f * scale;
             float Radius(float t) => Mathf.Lerp(end, belly, Mathf.Sin(t * Mathf.PI));
@@ -500,7 +531,7 @@ namespace MedievalCombat.Arena
         /// A gable roof that rests on walls whose top is at <paramref name="wallTop"/>: ridge along
         /// <paramref name="ridge"/>, meeting the gables' slopes and running out past the walls.
         /// </summary>
-        private void GableRoof(Part cover, Vector3 wallTop, Vector3 ridge, float length, float width, float rise, float eaves, float verge)
+        protected void GableRoof(Part cover, Vector3 wallTop, Vector3 ridge, float length, float width, float rise, float eaves, float verge)
         {
             float deep = width * 0.5f, slope = rise / deep, reach = deep + eaves, half = length * 0.5f + verge;
             float height = slope * reach + 0.05f, sag = Mathf.Min(0.2f, length * 0.017f) * Next(0.6f, 1.2f), seed = Next(0f, 500f);
@@ -517,7 +548,7 @@ namespace MedievalCombat.Arena
                     float down = Mathf.Sqrt(reach * reach + height * height);
                     float thick = thatch ? 0.3f : 0.06f;
                     int along = Mathf.CeilToInt(half * 2f / (thatch ? 0.3f : 0.5f));
-                    float N(float x, float v, float size) => MedievalTownLayout.Noise(x + seed + side * 50f, v * down, size);
+                    float N(float x, float v, float size) => Noise(x + seed + side * 50f, v * down, size);
 
                     // Rafters and boards, seen under the eaves.
                     for (float x = -half + 0.12f; x <= half - 0.05f; x += 0.62f)
@@ -577,7 +608,7 @@ namespace MedievalCombat.Arena
                     {
                         float x = Mathf.Lerp(-half - 0.03f, half + 0.03f, u), z = Mathf.Lerp(-0.62f, 0.62f, v), a = Mathf.Abs(z);
                         float edge = Mathf.Abs(v - 0.5f) > 0.49f ? 0.26f : 0.4f;
-                        return Ridge(x) + new Vector3(0f, edge / Mathf.Cos(over) * 0.86f - Mathf.Sqrt(a * a + 0.02f) * height / reach + 0.03f * MedievalTownLayout.Noise(x + seed, z, 0.3f), z);
+                        return Ridge(x) + new Vector3(0f, edge / Mathf.Cos(over) * 0.86f - Mathf.Sqrt(a * a + 0.02f) * height / reach + 0.03f * Noise(x + seed, z, 0.3f), z);
                     }, Tone(0.82f, 0.05f), Vector3.up);
                     foreach (float z in new[] { -0.45f, 0.45f })
                     {

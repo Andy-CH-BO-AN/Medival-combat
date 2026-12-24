@@ -28,6 +28,8 @@ namespace MedievalCombat.EditorTools
     ///   7 MedievalTown       the medieval town to walk about in
     ///   8 Duel_VikingTown    the same duel in a ring in the market square of a town in the snow
     ///   9 Explore_VikingTown the town in the snow to walk about in
+    ///  10 Duel_Fortress      the same duel in the yard of a fortress
+    ///  11 Explore_Fortress   the fortress to walk about in, its keep and barracks too
     /// Run from the menu (Medieval Combat > Build All Scenes) or in batch mode with
     /// -executeMethod MedievalCombat.EditorTools.GameScenesBuilder.BuildAll.
     /// </summary>
@@ -43,6 +45,8 @@ namespace MedievalCombat.EditorTools
         public const string TownExploreScenePath = ScenesFolder + "/" + GameScenes.TownExplore + ".unity";
         public const string VikingDuelScenePath = ScenesFolder + "/" + GameScenes.DuelVikingTown + ".unity";
         public const string VikingExploreScenePath = ScenesFolder + "/" + GameScenes.ExploreVikingTown + ".unity";
+        public const string FortressDuelScenePath = ScenesFolder + "/" + GameScenes.DuelFortress + ".unity";
+        public const string FortressExploreScenePath = ScenesFolder + "/" + GameScenes.ExploreFortress + ".unity";
         private const string EffectsPath = "Assets/_Project/Prefabs/Effects/ImpactEffects.asset";
         private const string MarksTexturesFolder = "Assets/_Project/Textures/Marks";
         private const string MaterialsFolder = "Assets/_Project/Materials";
@@ -57,6 +61,9 @@ namespace MedievalCombat.EditorTools
         public static readonly Vector3 VikingDuelOpponentSpawn = new Vector3(0f, 0f, 7f);
         public static readonly Vector3 VikingExploreSpawn = new Vector3(6f, 0f, -9f);
 
+        /// <summary>On the bridge before the main gate.</summary>
+        public static readonly Vector3 FortressExploreSpawn = FortressLayout.MainGate.Out(9.5f) + Vector3.up * 0.1f;
+
         [MenuItem("Medieval Combat/Build All Scenes")]
         public static void BuildAll()
         {
@@ -70,6 +77,7 @@ namespace MedievalCombat.EditorTools
             BuildStudioScene();
             BuildTownExploreScene();
             BuildVikingTownScenes();
+            BuildFortressScenes();
             ApplyBuildScenes();
             AssetDatabase.SaveAssets();
             Debug.Log("[GameScenesBuilder] Built every scene of the game");
@@ -117,6 +125,7 @@ namespace MedievalCombat.EditorTools
             {
                 MainMenuScenePath, DuelScenePath, FieldDuelScenePath, M0ArenaBuilder.ScenePath, StudioScenePath, FieldTrainingScenePath,
                 DuelTownScenePath, TownExploreScenePath, VikingDuelScenePath, VikingExploreScenePath,
+                FortressDuelScenePath, FortressExploreScenePath,
             })
             {
                 if (AssetDatabase.LoadAssetAtPath<SceneAsset>(path) != null)
@@ -249,7 +258,10 @@ namespace MedievalCombat.EditorTools
 
         // ---------------------------------------------------------------- medieval town duel
 
-        public static void BuildDuelTownScene()
+        public static void BuildDuelTownScene() => BuildTownDuelScene(DuelTownScenePath, () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform));
+
+        /// <summary>A duel under the sky of the medieval town, wherever <paramref name="buildPlace"/> puts it.</summary>
+        private static void BuildTownDuelScene(string path, System.Action buildPlace)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpTownSunAndCamera();
@@ -260,7 +272,7 @@ namespace MedievalCombat.EditorTools
             match.FindProperty("soldiers").objectReferenceValue = SoldiersBuilder.LoadRoster();
             match.ApplyModifiedPropertiesWithoutUndo();
 
-            MedievalTownBuilder.Build(new GameObject("MedievalTown").transform);
+            buildPlace();
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
             player.transform.SetPositionAndRotation(TownDuelPlayerSpawn, Quaternion.identity);
@@ -269,12 +281,16 @@ namespace MedievalCombat.EditorTools
             duelist.transform.SetPositionAndRotation(TownDuelOpponentSpawn, Quaternion.Euler(0f, 180f, 0f));
 
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
-            EditorSceneManager.SaveScene(scene, DuelTownScenePath);
+            EditorSceneManager.SaveScene(scene, path);
         }
 
         // ---------------------------------------------------------------- medieval town free-roam
 
-        public static void BuildTownExploreScene()
+        public static void BuildTownExploreScene() => BuildTownWalkScene(TownExploreScenePath, TownExplorePlayerSpawn, Vector3.zero,
+            () => MedievalTownBuilder.Build(new GameObject("MedievalTown").transform));
+
+        /// <summary>A place to walk about in under the sky of the medieval town, armed as picked before coming.</summary>
+        private static void BuildTownWalkScene(string path, Vector3 spawn, Vector3 lookAt, System.Action buildPlace)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpTownSunAndCamera();
@@ -284,15 +300,28 @@ namespace MedievalCombat.EditorTools
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
 
-            MedievalTownBuilder.Build(new GameObject("MedievalTown").transform);
+            buildPlace();
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
-            Vector3 lookMarket = (Vector3.zero - TownExplorePlayerSpawn);
-            lookMarket.y = 0f;
-            player.transform.SetPositionAndRotation(TownExplorePlayerSpawn, Quaternion.LookRotation(lookMarket.normalized, Vector3.up));
+            Vector3 way = lookAt - spawn;
+            way.y = 0f;
+            player.transform.SetPositionAndRotation(spawn, Quaternion.LookRotation(way.normalized, Vector3.up));
 
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
-            EditorSceneManager.SaveScene(scene, TownExploreScenePath);
+            EditorSceneManager.SaveScene(scene, path);
+        }
+
+        // ---------------------------------------------------------------- the fortress
+
+        [MenuItem("Medieval Combat/Build Fortress Scenes")]
+        public static void BuildFortressScenes()
+        {
+            void Place() => FortressBuilder.Build(new GameObject("Fortress").transform);
+            BuildTownDuelScene(FortressDuelScenePath, Place);
+            BuildTownWalkScene(FortressExploreScenePath, FortressExploreSpawn, FortressLayout.MainGate.Position, Place);
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameScenesBuilder] Built Duel_Fortress and Explore_Fortress");
         }
 
         private static Camera SetUpTownSunAndCamera()

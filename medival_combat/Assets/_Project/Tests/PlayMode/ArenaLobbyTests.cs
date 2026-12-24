@@ -578,6 +578,7 @@ namespace MedievalCombat.Tests
             yield return Load();
             DuelSettings.Field = DuelField.Colosseum;
             BattleSettings.Field = DuelField.VikingTown;
+            Assert.That(BattleSettings.Fields.Select(BattleSettings.SceneOf), Is.Unique, "each field to pick is a place of its own");
             _lobby.QuickList.Open();
             _lobby.QuickList.List.Rows.First(row => row.Value() == "會戰").Go();
             _lobby.QuickList.List.Rows[0].Go();
