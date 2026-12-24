@@ -14,7 +14,7 @@ namespace MedievalCombat.Combat
         /// <summary>Until the weapon is off his back and in his hands again (s).</summary>
         public const float UnslingSeconds = 0.4f;
 
-        /// <summary>The ladder he is on, or null. He cannot attack or block there.</summary>
+        /// <summary>The ladder he is on, or null. He cannot attack or block there, only hold his shield over his head.</summary>
         public Ladder OnLadder { get; private set; }
 
         internal void TakeToLadder(Ladder ladder)
@@ -31,6 +31,7 @@ namespace MedievalCombat.Combat
         internal void LeaveLadder()
         {
             OnLadder = null;
+            ShieldOverhead = false;
             if (!IsDead && CurrentPhase == Phase.Idle)
             {
                 EnterPhase(Phase.ChangingWeapon);
@@ -61,6 +62,15 @@ namespace MedievalCombat.Combat
             {
                 Quaternion face = Quaternion.LookRotation(behind, Vector3.up);
                 shieldRig.SetPositionAndRotation(Vector3.Lerp(shieldRig.position, place + behind * 0.12f, slung), Quaternion.Slerp(shieldRig.rotation, face, slung));
+            }
+        }
+
+        /// <summary>The shield carried this much of the way from where it is now to there (world).</summary>
+        internal void CarryShieldAt(Pose there, float much)
+        {
+            if (!WeaponPoseSuspended && shieldRig != null)
+            {
+                shieldRig.SetPositionAndRotation(Vector3.Lerp(shieldRig.position, there.position, much), Quaternion.Slerp(shieldRig.rotation, there.rotation, much));
             }
         }
 

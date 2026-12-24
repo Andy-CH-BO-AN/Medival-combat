@@ -6,7 +6,8 @@ namespace MedievalCombat.Combat
     /// <summary>
     /// The soldier on a ladder. Each hand and foot keeps its rung while he goes up or down past it, and
     /// moves on two rungs when it gets out of easy reach: one hand and the other foot about together,
-    /// as one climbs. Where he stops, all four end up on something. His weapon hangs on his back.
+    /// as one climbs. Where he stops, all four end up on something. His weapon hangs on his back; so does his
+    /// shield, unless he holds it over his head (SoldierBody.Overhead.cs) and climbs with the other hand.
     /// </summary>
     public sealed partial class SoldierBody
     {
@@ -147,6 +148,12 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
+                if (side == 0 && _heldOverhead)
+                {
+                    HoldOverhead(ladder.transform);
+                    continue;
+                }
+
                 Vector3 at = Follow1(side, ladder, out Vector3 handle, out float radius, out float open);
                 arm.Clip = default;
                 arm.AllowRegrip = false;
@@ -171,6 +178,7 @@ namespace MedievalCombat.Combat
         /// <summary>The hands on the rungs or on his weapon, and from one to the other; the weapon on his back meanwhile.</summary>
         private void ReachOut()
         {
+            FollowOverhead();
             if (_climbs)
             {
                 HandsOnRungs();
@@ -211,6 +219,11 @@ namespace MedievalCombat.Combat
                 Vector3 up = (shoulders - _hips.position).normalized;
                 Vector3 behind = Vector3.Cross(up, across).normalized;
                 _combatant.Sling(shoulders - up * 0.2f + behind * slingDepth, (-up - across * 0.42f).normalized, behind, SwingMath.SmoothStep01(_slung));
+                if (_overhead > 0f && _combatant.ShieldActive)
+                {
+                    Vector3 ahead = _climbs ? _combatant.OnLadder.Facing : transform.forward;
+                    _combatant.CarryShieldAt(OverheadPose(ahead), SwingMath.SmoothStep01(_overhead) * SwingMath.SmoothStep01(_slung));
+                }
             }
         }
     }

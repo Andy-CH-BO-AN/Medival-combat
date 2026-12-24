@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using NUnit.Framework;
@@ -11,7 +12,7 @@ using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>Watchtowers: up and down their ladders, the fight over them, and what soldiers do with them by themselves.</summary>
+    /// <summary>Watchtowers and gatehouses: up and down their ladders, the fight over them, and what soldiers do with them by themselves.</summary>
     public class LadderTests
     {
         private static readonly Ladder.Plan Plan = new Ladder.Plan { Deck = 4.4f, Rail = 1.75f, Foot = 2.6f };
@@ -97,7 +98,59 @@ namespace MedievalCombat.Tests
                 yield return null;
             }
 
-            Assert.That(ladder.User, Is.Null, "the ladder is not free again");
+            Assert.That(ladder.Climbers, Is.Empty, "the ladder is not free again");
+        }
+
+        /// <summary>The first with his shield over his head takes the kick on it; the second waits below him, and both get up there.</summary>
+        [UnityTest]
+        public IEnumerator TwoClimbOneBehindTheOther_AndAShieldOverheadTakesTheKick()
+        {
+            Ladder ladder = Tower(Vector3.zero);
+            MeleeCombatant first = _world.Fighter(ladder.Foot, 0f, shield: 1), second = _world.Fighter(ladder.Foot + Vector3.back * 1.2f, 0f);
+            MeleeCombatant keeper = _world.Fighter(ladder.Mouth, 180f);
+            yield return null;
+            yield return null;
+            Climber upper = Climber.Of(first), lower = Climber.Of(second);
+            Assert.That(upper.TryTake(ladder), Is.True, "he did not take hold of it");
+            float end = Time.time + 6f;
+            while (upper.Height < Ladder.Apart + 0.4f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he does not climb");
+                Assert.That(ladder.HasRoomBelow, Is.EqualTo(upper.Height >= Ladder.Apart + 0.2f), $"room below him at {upper.Height:0.00} m");
+                upper.Steer(1f);
+                yield return null;
+            }
+
+            second.GetComponent<FirstPersonMotor>().Teleport(ladder.Foot + Vector3.up * 0.03f, 0f);
+            yield return null;
+            Assert.That(lower.TryTake(ladder), Is.True, "there is no room below him");
+            Assert.That(first.HoldShieldOverhead(true), Is.True, "his shield does not go up");
+            yield return Climb(new[] { upper, lower }, 1f, m => m == lower || m.Height >= ladder.Highest - 0.02f, 9f, "at the top");
+            Assert.That(upper.Height - lower.Height, Is.GreaterThan(Ladder.Apart - 0.01f), "one climbed into the other");
+
+            float health = first.Health.Current;
+            bool stopped = false;
+            void Met(CombatContact c) => stopped |= c.Type == ContactType.Blocked && c.Defender == first;
+            MeleeCombatant.AnyContact += Met;
+            try
+            {
+                Assert.That(keeper.TryStartKick(), Is.True, "the kick did not start");
+                end = Time.time + 2f;
+                while (!stopped)
+                {
+                    Assert.That(Time.time, Is.LessThan(end), "the kick did not meet the shield");
+                    yield return null;
+                }
+            }
+            finally
+            {
+                MeleeCombatant.AnyContact -= Met;
+            }
+
+            Assert.That(first.OnLadder, Is.EqualTo(ladder), "the kick threw him off all the same");
+            Assert.That(first.Health.Current, Is.EqualTo(health), "the shield let the kick through");
+            keeper.gameObject.SetActive(false);
+            yield return Climb(new[] { upper, lower }, 1f, m => m.Current == null && ladder.Holds(m.transform.position), 9f, "on the deck");
         }
 
         /// <summary>
@@ -141,7 +194,7 @@ namespace MedievalCombat.Tests
             Assert.That(shotFrom, Is.EqualTo(post.Deck.y).Within(0.3f), "he shot from the ground");
         }
 
-        /// <summary>All three at the same time, up and down again. Longer than the usual five seconds: that is how high they are.</summary>
+        /// <summary>All of them at the same time, up and down again. Longer than the usual five seconds: that is how high they are.</summary>
         [UnityTest]
         public IEnumerator EveryTowerOfATown_CanBeClimbedAndLeftAgain([Values("MedievalTown", "Explore_VikingTown")] string town)
         {
@@ -150,7 +203,7 @@ namespace MedievalCombat.Tests
             _scene = SceneManager.GetSceneByPath(path);
             yield return null;
             Ladder[] ladders = Ladder.All.ToArray();
-            Assert.That(ladders.Length, Is.EqualTo(3));
+            Assert.That(ladders.Length, Is.EqualTo(town == "MedievalTown" ? 7 : 3), "three watchtowers, and in the medieval town four gatehouses");
             Climber[] men = ladders.Select(l => Climber.Of(_world.Fighter(l.Foot + Vector3.up * 0.4f, l.transform.eulerAngles.y))).ToArray();
             yield return new WaitForSeconds(0.4f);
             for (int i = 0; i < men.Length; i++)

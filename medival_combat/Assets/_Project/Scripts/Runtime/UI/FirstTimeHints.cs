@@ -316,7 +316,8 @@ namespace MedievalCombat.UI
             Hint.Scroll => "滾輪換武器",
             Hint.Mount => pad ? "長按 Y 上馬" : "長按 E 上馬",
             Hint.Ladder => pad ? "按 Y 爬梯子" : "按 E 爬梯子",
-            Hint.Rungs => pad ? "左搖桿上下爬，按 A 放手" : "W、S 上下爬，空白鍵放手",
+            Hint.Rungs => (pad ? "左搖桿上下爬，按 A 放手" : "W、S 上下爬，空白鍵放手")
+                + (!_fighter.ShieldActive ? "" : pad ? "，按住 LT 舉盾護頭" : "，按住右鍵舉盾護頭"),
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
             Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
             Hint.Tired when CueSettings.Style == CueStyle.Signs || _fighter.Ride != null => "準心下的線斷開：快擋不住了",
