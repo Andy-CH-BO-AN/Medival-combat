@@ -175,19 +175,22 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// The grassland training ground: flattened spawn, duel ring and 0–110 m shooting lane,
-        /// trees cleared from the yard. Later builders place the milestone, racks, mounts,
-        /// targets, instructors and lesson boards from <see cref="TrainingLayout"/>.
+        /// trees cleared from the yard, with the 0 m milestone, shooting rail and target rows.
+        /// Later builders place the racks, mounts, instructors and lesson boards from
+        /// <see cref="TrainingLayout"/>.
         /// </summary>
         public static void BuildFieldTrainingScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera(38f);
             GameObject app = BuildApp(openField: true);
+            app.AddComponent<TrainingLook>();
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
             loadout.Mounts = MountsBuilder.LoadRoster();
             BuildTrainingField();
+            TrainingRangeBuilder.Build(scene);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
             Vector3 spawn = TrainingLayout.OnGround(TrainingLayout.Spawn.x, TrainingLayout.Spawn.z) + Vector3.up * 0.05f;

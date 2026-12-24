@@ -9,8 +9,8 @@ namespace MedievalCombat.Arena
     /// 100 m stays in sight. Trees and bushes are cleared from that lane and from the middle of
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
-    /// Later work places the milestone, racks, mounts, targets, instructors and lesson boards
-    /// from the points below. This layout only shapes the ground and the plants.
+    /// The 0 m milestone, shooting rail, target rows and distance posts stand on the points
+    /// below. Later work places the racks, mounts, instructors and lesson boards.
     /// </summary>
     public static class TrainingLayout
     {
@@ -34,8 +34,24 @@ namespace MedievalCombat.Arena
 
         /// <summary>Where the player appears, looking down the shooting lane.</summary>
         public static readonly Vector3 Spawn = new Vector3(0f, 0f, -8f);
-        /// <summary>The 0 m milestone, in front of the spawn.</summary>
+        /// <summary>The 0 m line, in front of the spawn.</summary>
         public static readonly Vector3 Zero = new Vector3(0f, 0f, 0f);
+        /// <summary>The weathered milestone, just left of the lane and behind the shooting rail.</summary>
+        public static readonly Vector3 Milestone = new Vector3(-2.3f, 0f, -0.45f);
+        /// <summary>Shooting rail sits on the 0 m line; standing behind it is 0 m.</summary>
+        public const float RailZ = 0f;
+        public const float RailFromX = -10f;
+        public const float RailToX = 10f;
+        /// <summary>First target row, then every <see cref="TargetStep"/> metres to <see cref="TargetLast"/>.</summary>
+        public const float TargetFirst = 10f;
+        public const float TargetLast = 100f;
+        public const float TargetStep = 10f;
+        /// <summary>Left, centre and right of each row, metres across the lane.</summary>
+        public static readonly float[] TargetAcross = { -4f, 0f, 4f };
+        /// <summary>Distance posts stand on −X of each row, clear of the horse path.</summary>
+        public const float DistancePostX = -12.2f;
+        public const int TargetRows = 10;
+        public const int TargetCount = TargetRows * 3;
         /// <summary>Weapon racks, on −X of the milestone.</summary>
         public static readonly Vector3 WeaponRacks = new Vector3(-8f, 0f, -2f);
         /// <summary>Shield racks, beside the weapon racks.</summary>
@@ -109,6 +125,24 @@ namespace MedievalCombat.Arena
 
         /// <summary>A point on the shooting lane, <paramref name="metres"/> from the 0 m line.</summary>
         public static Vector3 OnLane(float metres, float x = 0f) => OnGround(x, LaneFrom + metres);
+
+        /// <summary>The three straw targets of the row at <paramref name="metres"/>, left then centre then right.</summary>
+        public static Vector3[] TargetsAt(int metres)
+        {
+            var spots = new Vector3[TargetAcross.Length];
+            for (int i = 0; i < TargetAcross.Length; i++)
+            {
+                spots[i] = OnLane(metres, TargetAcross[i]);
+            }
+
+            return spots;
+        }
+
+        /// <summary>The wooden distance post beside the row at <paramref name="metres"/>.</summary>
+        public static Vector3 DistancePostAt(int metres) => OnLane(metres, DistancePostX);
+
+        /// <summary>The middle of the riding path beside the shooting lane.</summary>
+        public static float HorseLaneCentre => (HorseLaneFrom + HorseLaneTo) * 0.5f;
 
         private static float Disk(float x, float z, float cx, float cz, float radius)
         {
