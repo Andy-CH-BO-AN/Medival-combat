@@ -19,9 +19,11 @@ namespace MedievalCombat.Combat
         public readonly AttackKind Kind;
         /// <summary>Struck with the shaft (behind a spear's head): weak and never lethal.</summary>
         public readonly bool ShaftHit;
+        /// <summary>What it had to go through.</summary>
+        public readonly ArmourMaterial Armour;
 
         public HitInfo(BodyZone zone, float damage, bool lethal, Vector3 point, Vector3 direction, float speed,
-            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing, bool shaftHit = false)
+            GameObject attacker, WeaponDefinition weapon, AttackKind kind = AttackKind.Swing, bool shaftHit = false, ArmourMaterial armour = ArmourMaterial.None)
         {
             Zone = zone;
             Damage = damage;
@@ -33,6 +35,11 @@ namespace MedievalCombat.Combat
             Weapon = weapon;
             Kind = kind;
             ShaftHit = shaftHit;
+            Armour = armour;
         }
+
+        /// <summary>What it struck, for sparks and sounds: metal armour, or whatever the zone itself is.</summary>
+        public SurfaceKind SurfaceOn(HitZone zone) =>
+            Armour.IsMetal() ? SurfaceKind.Metal : zone != null ? zone.Surface : SurfaceKind.Flesh;
     }
 }

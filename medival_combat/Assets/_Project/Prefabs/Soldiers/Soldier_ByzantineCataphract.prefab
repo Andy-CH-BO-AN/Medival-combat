@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 564502878305716573}
+  - component: {fileID: 8875059377718451333}
   m_Layer: 0
   m_Name: Soldier_ByzantineCataphract
   m_TagString: Untagged
@@ -32,6 +33,26 @@ Transform:
   - {fileID: 1937692358101544641}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8875059377718451333
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8705122067240429725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c9d1fbe52b4c415483b9475c61813a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.SoldierArmour
+  worn:
+    head: 3
+    openFace: 0
+    torso: 2
+    upperArm: 2
+    forearm: 3
+    thigh: 2
+    shin: 3
 --- !u!1001 &2120818925747620138
 PrefabInstance:
   m_ObjectHideFlags: 0

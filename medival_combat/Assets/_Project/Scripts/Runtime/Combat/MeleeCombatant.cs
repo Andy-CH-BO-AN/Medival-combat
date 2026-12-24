@@ -233,6 +233,8 @@ namespace MedievalCombat.Combat
         public bool HandsOpen { get; set; }
         /// <summary>Optional target filter: healths matching this predicate are ignored by attacks, shoves and clashes.</summary>
         public Func<Health, bool> IgnoreTarget { get; set; }
+        /// <summary>What he wears, for whoever fights him; his body puts it on him.</summary>
+        public ArmourSet Armour { get; set; }
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -1916,13 +1918,12 @@ namespace MedievalCombat.Combat
             speedFactor *= RideDamageFactor(ride);
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
-            // A head hit kills, unless it is the haft or a weapon that cannot kill outright (fists).
-            bool lethal = !shaft && weapon.HeadHitKills && candidate.Zone.IsLethal;
-            float damage = lethal
+            HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
+            float damage = verdict.Lethal
                 ? float.PositiveInfinity
-                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * candidate.Zone.Multiplier * speedFactor;
-            var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
-                contactSpeed, gameObject, weapon, CurrentAttack, shaft);
+                : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor;
+            var hit = new HitInfo(zone, damage, verdict.Lethal, candidate.Point, travelWorld,
+                contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour);
 
             _hitThisSwing.Add(owner);
             if (PartnerOf(owner) is { } partner)

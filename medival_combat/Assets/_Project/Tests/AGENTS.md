@@ -93,6 +93,7 @@ while (_contacts.Count == 0)
 | 格擋、招架、拚刀、破防、擊中停頓 | `MeleeDefenseTests` |
 | 盾牌、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
 | 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
+| 盔甲擋下多少、頭盔和露臉、重量、AI 看盔甲出手 | `ArmourTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
 | 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |

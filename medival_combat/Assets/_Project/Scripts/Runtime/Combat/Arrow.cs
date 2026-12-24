@@ -6,7 +6,8 @@ namespace MedievalCombat.Combat
     /// <summary>
     /// An arrow in flight, then stuck in what it struck. It falls and is slowed by the air; every
     /// frame the way its tip went is swept, so it cannot pass through anything. A shield stops it, a
-    /// body is wounded by the same rules as a blade (a head hit kills), and scenery holds it.
+    /// body is wounded by the same rules as a blade (a bare head hit kills), and scenery holds it. Off
+    /// plate it glances and falls to the ground.
     /// The tip is at the origin, pointing along +Z. Runs after the bodies were posed.
     /// </summary>
     [DefaultExecutionOrder(130)]
@@ -24,6 +25,8 @@ namespace MedievalCombat.Combat
         private const float MaxStep = 1f / 60f;
         private const float MaxFlight = 8f;
         private const int MaxStuck = 40;
+        /// <summary>Off plate: how much of its speed it keeps, and how fast it tumbles (degrees per second).</summary>
+        private const float GlanceSpeed = 0.07f, TumbleRate = 900f;
 
         private static readonly RaycastHit[] Hits = new RaycastHit[48];
         private static readonly List<Arrow> Stuck = new List<Arrow>();
@@ -35,6 +38,8 @@ namespace MedievalCombat.Combat
         private Vector3 _swept;
         private float _flight;
         private Health _heldBy;
+        private bool _tumbling;
+        private Vector3 _tumbleAxis;
 
         /// <summary>Arrows in the air, for fighters to see them coming.</summary>
         public static IReadOnlyList<Arrow> InFlight => Flying;
@@ -76,6 +81,11 @@ namespace MedievalCombat.Combat
 
         private void LateUpdate()
         {
+            if (_tumbling)
+            {
+                Tumble(Time.deltaTime);
+            }
+
             if (!IsFlying)
             {
                 return;
@@ -180,16 +190,24 @@ namespace MedievalCombat.Combat
             }
 
             float speed = Velocity.magnitude;
-            bool lethal = Weapon.HeadHitKills && zone.IsLethal;
-            float damage = lethal
+            HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along);
+            float damage = verdict.Lethal
                 ? float.PositiveInfinity
-                : Weapon.ArrowDamage * zone.Multiplier * Weapon.ArrowSpeedFactor(speed);
-            var hit = new HitInfo(zone.Zone, damage, lethal, point, along, speed,
-                Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot);
-            // Held by the bone before the blow: a body that falls takes the arrow with it.
-            Stick(other, point, along, zone.Surface);
-            _heldBy = owner;
-            owner.Revived += OnRevived;
+                : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed);
+            var hit = new HitInfo(zone.Zone, damage, verdict.Lethal, point, along, speed,
+                Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot, armour: verdict.Armour);
+            if (verdict.Armour == ArmourMaterial.Plate)
+            {
+                Glance(point, along, point - other.bounds.center);
+            }
+            else
+            {
+                // Held by the bone before the blow: a body that falls takes the arrow with it.
+                Stick(other, point, along, zone.Surface);
+                _heldBy = owner;
+                owner.Revived += OnRevived;
+            }
+
             owner.ApplyHit(hit);
             if (Shooter != null)
             {
@@ -238,8 +256,14 @@ namespace MedievalCombat.Combat
             };
             IsFlying = false;
             Flying.Remove(this);
+            Rest(other, point + along * deep, along);
+        }
+
+        /// <summary>From here on it goes where this goes. The oldest makes room.</summary>
+        private void Rest(Collider other, Vector3 tip, Vector3 along)
+        {
             StuckIn = other;
-            transform.SetPositionAndRotation(point + along * deep, Quaternion.LookRotation(along));
+            transform.SetPositionAndRotation(tip, Quaternion.LookRotation(along));
             Transform holder = other != null ? other.transform : null;
             while (holder != null && !IsUniform(holder.lossyScale))
             {
@@ -253,6 +277,60 @@ namespace MedievalCombat.Combat
                 Destroy(Stuck[0].gameObject);
                 Stuck.RemoveAt(0);
             }
+        }
+
+        /// <summary>Thrown back off plate, end over end.</summary>
+        private void Glance(Vector3 point, Vector3 along, Vector3 outward)
+        {
+            IsFlying = false;
+            Flying.Remove(this);
+            _tumbling = true;
+            _flight = 0f;
+            Vector3 normal = outward.sqrMagnitude > 1e-6f ? outward.normalized : -along;
+            Velocity = Vector3.Reflect(along, normal) * (Velocity.magnitude * GlanceSpeed) + Vector3.up * 1.5f;
+            _tumbleAxis = Vector3.Cross(Vector3.up, along).normalized;
+            transform.position = point - along * 0.02f;
+        }
+
+        private void Tumble(float dt)
+        {
+            Velocity += Vector3.up * (gravity * dt);
+            Vector3 step = Velocity * dt;
+            _flight += dt;
+            int count = Physics.RaycastNonAlloc(transform.position, step.normalized, Hits, step.magnitude + 0.02f, hitMask, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(Hits, 0, count, ByDistance);
+            for (int i = 0; i < count; i++)
+            {
+                if (!MeleeCombatant.IsEnvironment(Hits[i].collider))
+                {
+                    continue;
+                }
+
+                if (Hits[i].normal.y < 0.5f)
+                {
+                    Velocity = Vector3.up * Mathf.Min(0f, Velocity.y); // down along a wall
+                    return;
+                }
+
+                _tumbling = false;
+                Lie(Hits[i]);
+                return;
+            }
+
+            transform.position += step;
+            transform.Rotate(_tumbleAxis, TumbleRate * dt, Space.World);
+            if (_flight > MaxFlight)
+            {
+                Destroy(gameObject);
+            }
+        }
+
+        /// <summary>Comes to rest flat on the ground.</summary>
+        private void Lie(RaycastHit ground)
+        {
+            Vector3 flat = Vector3.ProjectOnPlane(transform.forward, ground.normal);
+            flat = flat.sqrMagnitude > 1e-4f ? flat.normalized : Vector3.ProjectOnPlane(Vector3.forward, ground.normal).normalized;
+            Rest(ground.collider, ground.point + ground.normal * 0.01f, flat);
         }
 
         private static bool IsUniform(Vector3 s) => Mathf.Abs(s.x - s.y) < 0.01f && Mathf.Abs(s.y - s.z) < 0.01f;

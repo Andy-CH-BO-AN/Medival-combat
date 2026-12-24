@@ -393,6 +393,47 @@ namespace MedievalCombat.Combat
             _animated = _animator.runtimeAnimatorController != null && _drives.All(d => d.Bone != null);
             _animWeight = _animated ? 1f : 0f;
             _bound = true;
+            if (Model.TryGetComponent(out SoldierArmour armour))
+            {
+                PutOn(armour.Worn);
+            }
+        }
+
+        /// <summary>The soldier's armour covers the hit zones under it, and weighs on whoever wears it.</summary>
+        private void PutOn(ArmourSet armour)
+        {
+            Rigidbody[] m = _mannequin.Bones; // in the order given in Bind
+            void Cover(ArmourMaterial material, params int[] bones)
+            {
+                foreach (int i in bones)
+                {
+                    if (m[i].TryGetComponent(out HitZone zone))
+                    {
+                        zone.Wear(material, armour.openFace);
+                    }
+                }
+            }
+
+            Cover(armour.torso, 0, 1);
+            Cover(armour.head, 2);
+            Cover(armour.upperArm, 3, 5);
+            Cover(armour.forearm, 4, 6);
+            Cover(armour.thigh, 7, 9);
+            Cover(armour.shin, 8, 10);
+            if (_combatant != null)
+            {
+                _combatant.Armour = armour;
+            }
+
+            if (TryGetComponent(out Characters.FirstPersonMotor motor))
+            {
+                motor.LoadScale = armour.MoveScale;
+            }
+
+            if (TryGetComponent(out Stamina stamina))
+            {
+                stamina.RegenScale = armour.StaminaRegenScale;
+            }
         }
 
         /// <summary>

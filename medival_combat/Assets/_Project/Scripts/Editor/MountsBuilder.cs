@@ -48,6 +48,9 @@ namespace MedievalCombat.EditorTools
             /// <summary>Clip shown in the air, and how fast.</summary>
             public (string clip, float speed) Jump = ("gallop", 0.55f);
             public Zone[] Zones;
+            /// <summary>What covers which of the zones.</summary>
+            public ArmourMaterial Barding = ArmourMaterial.None;
+            public string[] Barded = new string[0];
             /// <summary>The lowest bone of each leg that comes down: fore left, fore right, hind left, hind right ("a|b": b where there is no a).</summary>
             public string[] Feet;
             /// <summary>Parts with see-through hair, and the shine of parts without a map.</summary>
@@ -137,6 +140,7 @@ namespace MedievalCombat.EditorTools
             new Recipe
             {
                 Name = "ArmouredHorse", DisplayName = "重裝馬", Gaits = HorseGaits, Zones = HorseZones, Feet = HorseFeet,
+                Barding = ArmourMaterial.Mail, Barded = new[] { "Head", "Neck", "Trunk" }, // scales down to the knees
                 Data = d =>
                 {
                     d.FindProperty("cruiseSpeed").floatValue = 5.8f;
@@ -325,7 +329,7 @@ namespace MedievalCombat.EditorTools
                 BuildLevels(root, levels);
                 foreach (Zone zone in recipe.Zones)
                 {
-                    BuildZone(levels[0], bones, zone);
+                    BuildZone(levels[0], bones, zone, recipe.Barded.Contains(zone.Name) ? recipe.Barding : ArmourMaterial.None);
                 }
 
                 // Lying along it, clear of the ground: legs may step over what the belly would not.
@@ -604,7 +608,7 @@ namespace MedievalCombat.EditorTools
         /// the skin reaches furthest, thick enough for nine in ten of its points. A trigger: blades and
         /// arrows find it, nothing bumps into it.
         /// </summary>
-        private static void BuildZone(SkinnedMeshRenderer skin, Dictionary<string, Transform> bones, Zone zone)
+        private static void BuildZone(SkinnedMeshRenderer skin, Dictionary<string, Transform> bones, Zone zone, ArmourMaterial armour)
         {
             Mesh mesh = skin.sharedMesh;
             var wanted = new HashSet<string>(zone.Bones);
@@ -647,6 +651,7 @@ namespace MedievalCombat.EditorTools
             serialized.FindProperty("zone").enumValueIndex = (int)zone.Kind;
             serialized.FindProperty("surface").enumValueIndex = (int)SurfaceKind.Flesh;
             serialized.FindProperty("ownMultiplier").floatValue = zone.Multiplier;
+            serialized.FindProperty("armour").enumValueIndex = (int)armour;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

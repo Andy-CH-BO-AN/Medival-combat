@@ -37,7 +37,16 @@ namespace MedievalCombat.Lobby
         public override bool StrikePicks => true;
         public override bool NeedsSight => true;
         public override string Title => _look < 0 ? "隨機對手" : _picks.Soldiers.Name(_look);
-        public override string Trait => !IsThere ? "他是你的對手" : IsMe ? "你現在是他的樣子" : _look < 0 ? "每場來的人都不一樣" : null;
+        public override string Trait
+        {
+            get
+            {
+                string who = !IsThere ? "他是你的對手" : IsMe ? "你現在是他的樣子" : _look < 0 ? "每場來的人都不一樣" : null;
+                string wears = _look < 0 ? null : _picks.Soldiers.Armour(_look).Describe();
+                return who != null && wears != null ? who + "　" + wears : who ?? wears;
+            }
+        }
+
         public override string MineVerb => _look < 0 || IsMe ? null : "變成他";
         public override string TheirVerb => IsThere ? "選他當對手" : null;
 

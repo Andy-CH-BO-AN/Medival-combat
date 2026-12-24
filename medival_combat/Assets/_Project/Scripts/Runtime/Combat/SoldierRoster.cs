@@ -21,6 +21,11 @@ namespace MedievalCombat.Combat
 
         public int Count => entries.Length;
         public string Name(int index) => index >= 0 && index < entries.Length ? entries[index].displayName : string.Empty;
+        /// <summary>What this one wears; plain clothes for a number that is not in the list.</summary>
+        public ArmourSet Armour(int index) =>
+            index >= 0 && index < entries.Length && entries[index].prefab != null && entries[index].prefab.TryGetComponent(out SoldierArmour armour)
+                ? armour.Worn
+                : default;
         public GameObject[] Prefabs => Array.ConvertAll(entries, e => e.prefab);
         public void SetEntries(Entry[] list) => entries = list ?? new Entry[0];
 

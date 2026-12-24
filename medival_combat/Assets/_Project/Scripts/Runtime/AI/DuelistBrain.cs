@@ -426,6 +426,10 @@ namespace MedievalCombat.AI
             {
                 forward = -1f;
             }
+            else if (_goesForLegs && _self.IsAttacking)
+            {
+                forward = distance > LegDistance ? 1f : 0f; // a step in, or the blow falls short of them
+            }
             else if ((_kickPlanned && distance > _self.ApproximateKickReach - 0.3f)
                 || (_bashPlanned && distance > _self.ApproximateBashReach - 0.1f))
             {
@@ -458,6 +462,7 @@ namespace MedievalCombat.AI
 
         private void Attack()
         {
+            _goesForLegs &= _self.IsAttacking;
             if (_self.HasBow)
             {
                 Shoot();
@@ -569,11 +574,13 @@ namespace MedievalCombat.AI
             }
 
             float thrustOdds = Mathf.Max(profile.thrustChance, _self.Weapon.ThrustPreference) * (_lastBlockedThrust ? 0.4f : 1f);
+            thrustOdds = Mathf.Min(thrustOdds * ThrustAdvantage, Mathf.Max(thrustOdds, 0.9f));
             bool thrust = thrustReaches && (!swingReaches || Roll() < thrustOdds);
             SwingDirection direction = PickDirection();
             if (thrust ? _self.TryStartThrust() : _self.TryStartAttack(direction))
             {
                 AttacksStarted++;
+                PickHeight(thrust);
                 if (thrust)
                 {
                     ThrustsStarted++;

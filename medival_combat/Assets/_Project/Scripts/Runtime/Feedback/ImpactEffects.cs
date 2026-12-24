@@ -9,7 +9,7 @@ namespace MedievalCombat.Feedback
 {
     /// <summary>
     /// Plays impact particles for every hit and blade contact in the scene: blood on flesh,
-    /// chaff on straw, splinters on wood, sparks on metal and stone, dust on the ground.
+    /// chaff on straw, splinters on wood, sparks on metal (armour too) and stone, dust on the ground.
     /// Effects are pooled per prefab. Flesh plays nothing while the player has blood switched off.
     /// </summary>
     public sealed class ImpactEffects : MonoBehaviour
@@ -73,6 +73,17 @@ namespace MedievalCombat.Feedback
 
         private void OnHitLanded(MeleeCombatant attacker, HitInfo hit, HitZone zone)
         {
+            SurfaceKind struck = hit.SurfaceOn(zone);
+            if (struck != zone.Surface)
+            {
+                // Sparks off the metal, back at the attacker, and blood only from what came through.
+                PlaySurface(struck, hit.Point, -hit.Direction);
+                if (hit.Damage < ArmourRules.BleedsFrom)
+                {
+                    return;
+                }
+            }
+
             int repeats = hit.Lethal ? 2 : 1;
             for (int i = 0; i < repeats; i++)
             {

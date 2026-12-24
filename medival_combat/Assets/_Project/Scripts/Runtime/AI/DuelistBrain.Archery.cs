@@ -96,7 +96,7 @@ namespace MedievalCombat.AI
         {
             Vector3 chest = _aimAtMount && Theirs != null
                 ? Theirs.transform.position + Vector3.up * (Theirs.Definition.Height * 0.62f) + Theirs.transform.forward * (Theirs.Definition.Length * 0.15f)
-                : opponent.transform.position + Vector3.up * aimHeight;
+                : opponent.transform.position + Vector3.up * (_goesForLegs ? legHeight : aimHeight);
             if (!_self.IsDrawing || _self.ViewAnchor == null)
             {
                 return chest;
