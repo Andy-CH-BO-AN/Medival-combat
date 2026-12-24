@@ -72,6 +72,8 @@ namespace MedievalCombat.Feedback
         Gong,
         /// <summary>A side's war horn.</summary>
         Horn,
+        /// <summary>One stroke of a town's alarm bell.</summary>
+        AlarmBell,
     }
 
     /// <summary>

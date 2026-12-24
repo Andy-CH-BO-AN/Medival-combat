@@ -64,7 +64,7 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 
 ## Made for this game
 
-The bow's and the mounts' sounds are original: synthesised by `scripts/gen-bow-sounds.py` and `scripts/gen-mount-sounds.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
+The bow's and the mounts' sounds and the alarm bell are original: synthesised by `scripts/gen-bow-sounds.py`, `scripts/gen-mount-sounds.py` and `scripts/gen-alarm-bell.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
 
 | Sound | Files |
 | --- | --- |
@@ -77,6 +77,7 @@ The bow's and the mounts' sounds are original: synthesised by `scripts/gen-bow-s
 | Snort | `Clips/Snort/snort_1.wav` … `snort_3.wav` |
 | Hiss | `Clips/Hiss/hiss_1.wav` … `hiss_3.wav` |
 | MountFall | `Clips/MountFall/mount_fall_1.wav`, `mount_fall_2.wav` |
+| AlarmBell | `Clips/AlarmBell/alarm_bell_1.wav` … `alarm_bell_3.wav` |
 
 The weather ambience loops are also original: synthesised by `scripts/gen-weather-sounds.py` (circular band-pass filtered noise, periodic gusts and cricket chirps; no recordings), 44.1 kHz stereo WAV, peak -2 dBFS.
 

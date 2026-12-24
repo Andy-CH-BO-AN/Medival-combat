@@ -83,6 +83,10 @@ namespace MedievalCombat.AI
         /// <summary>What to do in peace instead of standing at home; home is then wherever the fight broke out.</summary>
         public System.Action<float> Errand { get; set; }
 
+        /// <summary>He keeps out of a fight that goes on: only he himself, struck, and those right beside him hit back.</summary>
+        public bool TakesShelter { get; set; }
+        private const float ShelterRadius = 5f;
+
         public bool IsProvoked { get; private set; }
         public bool IsArmed => _armed;
         public bool HoldsPost => _holdPost;
@@ -217,7 +221,7 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
-                float radius = Mathf.Max(aggroRadius, villager.aggroRadius);
+                float radius = villager.TakesShelter ? ShelterRadius : Mathf.Max(aggroRadius, villager.aggroRadius);
                 float maxDistSq = radius * radius;
                 Vector3 pos = villager.transform.position;
                 if ((pos - victimPos).sqrMagnitude <= maxDistSq || (pos - attackerPos).sqrMagnitude <= maxDistSq)

@@ -25,6 +25,7 @@
 | 坐騎、上下馬、騎槍、衝撞 | [mounts.md](architecture/mounts.md) |
 | 會戰編隊、敵我、倒下後旁觀 | [battles.md](architecture/battles.md) |
 | 梯子、箭塔 | [climbing.md](architecture/climbing.md) |
+| 逛街時強盜來襲、敲鐘、守軍就位 | [raids.md](architecture/raids.md) |
 | 場地怎麼在載入時產生、共用網格 | [places.md](architecture/places.md) |
 | 羅馬競技場 | [colosseum.md](architecture/colosseum.md) |
 | 草地 | [grassland.md](architecture/grassland.md) |

@@ -11,6 +11,13 @@ namespace MedievalCombat.AI
         /// <summary>A whole fighter on <paramref name="go"/>: controller, hit zones, body, weapon and the brain that keeps the peace until someone is struck.</summary>
         public static TownVillagerBrain Build(GameObject go, GameObject look, WeaponDefinition weapon, ShieldDefinition shield = null)
         {
+            Body(go, look, weapon, shield);
+            return go.AddComponent<TownVillagerBrain>();
+        }
+
+        /// <summary>The same without a brain.</summary>
+        public static MeleeCombatant Body(GameObject go, GameObject look, WeaponDefinition weapon, ShieldDefinition shield = null)
+        {
             var controller = go.AddComponent<CharacterController>();
             controller.height = 1.8f;
             controller.radius = 0.3f;
@@ -40,7 +47,7 @@ namespace MedievalCombat.AI
             }
 
             go.AddComponent<HitReactions>();
-            return go.AddComponent<TownVillagerBrain>();
+            return combatant;
         }
 
         /// <summary>Spawns a mount at <paramref name="position"/> and seats <paramref name="fighter"/> in the saddle at once.</summary>

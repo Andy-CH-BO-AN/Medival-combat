@@ -223,7 +223,7 @@ namespace MedievalCombat.UI
             Hint.Ladder => Climber.Find(_fighter) != null,
             Hint.Rungs => _fighter.OnLadder != null,
             Hint.Couch => _fighter.CanCouch,
-            Hint.Sides => _fighter.Side != Combat.Sides.None && !BattleSettings.Hardcore,
+            Hint.Sides => _fighter.Side is Combat.Sides.First or Combat.Sides.Second && !BattleSettings.Hardcore,
             Hint.Tired => !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
             Hint.Hurt => _fighter.Health != null && _fighter.Health.Current < _fighter.Health.Max * 0.67f,
             Hint.Lean => CueSettings.Style == CueStyle.Body && IsSeen(Hint.Swing) && _fighter.Ride == null && _fighter.Weapon != null && _fighter.Weapon.AllowsSwings,
