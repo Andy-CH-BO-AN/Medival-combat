@@ -29,7 +29,7 @@ namespace MedievalCombat.Feedback
         [SerializeField, Min(5f)] private float audibleDistance = 45f;
 
         /// <summary>As many as all kinds together may play (<see cref="MaxVoices"/>); Unity itself mutes the faintest beyond 32.</summary>
-        private const int PoolSize = 36;
+        private const int PoolSize = 40;
         private const float RefreshSeconds = 1f;
         private const float GroundRay = 1.5f;
         /// <summary>A mount goes down this long after the blow that killed it (s).</summary>
@@ -47,7 +47,7 @@ namespace MedievalCombat.Feedback
         private static readonly Dictionary<Kind, int> MaxVoices = new Dictionary<Kind, int>
         {
             { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 }, { Kind.Hoof, 8 },
-            { Kind.Breath, 2 }, { Kind.Signal, 2 },
+            { Kind.Breath, 2 }, { Kind.Signal, 4 },
         };
 
         private sealed class Voice

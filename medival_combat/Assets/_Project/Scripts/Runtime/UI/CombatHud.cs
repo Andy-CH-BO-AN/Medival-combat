@@ -1,4 +1,5 @@
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
@@ -209,7 +210,12 @@ namespace MedievalCombat.UI
             {
                 if (CueSettings.Words)
                 {
-                    DrawDeath(); // otherwise he sees himself lie there
+                    DrawDeath();
+                }
+                else if (BattleMatch.Active == null || !BattleMatch.Active.ShowingResult)
+                {
+                    // His eyes close over where he fell; nothing has to say it.
+                    Blink.DrawLids(Mathf.Clamp01((now - _hurtTime) / CueTuning.LidSeconds) * CueTuning.LidsShut);
                 }
 
                 return;

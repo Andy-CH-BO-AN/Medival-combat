@@ -32,6 +32,7 @@ namespace MedievalCombat.App
             ("騎馬時", "W 加速，S 減速，A D 轉彎，Shift 全速"),
             ("E", "開場時：用看著的東西"),
             ("Enter　Tab", "開場時：再打一場、快速清單"),
+            ("按住 Tab", "小隊對戰選沉浸時：看兩邊還剩幾人"),
             ("Esc", "暫停"),
         };
 

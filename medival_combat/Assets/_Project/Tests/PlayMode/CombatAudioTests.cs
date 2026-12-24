@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using NUnit.Framework;
@@ -108,6 +109,28 @@ namespace MedievalCombat.Tests
             Assert.That(_audio.Play(SoundId.Block, Vector3.zero), Is.False, "four at once at most");
             Assert.That(_audio.Play(SoundId.Block, Vector3.zero, 1f, 1f, true), Is.True, "his own");
             Assert.That(_audio.ActiveVoices, Is.EqualTo(4), "in place of another");
+        }
+
+        [UnityTest]
+        public IEnumerator ASidesHorn_SoundsAtHalf_AndAgainAtItsLast()
+        {
+            _audio.Library = Library(0.05f, SoundId.Horn);
+            yield return null;
+            var signals = new FightSignals();
+            signals.Standing(true, 6, 10, Vector3.zero);
+            Assert.That(_played, Is.Empty, "more than half stand");
+            signals.Standing(true, 5, 10, Vector3.zero);
+            signals.Standing(true, 4, 10, Vector3.zero);
+            Assert.That(_played.Count, Is.EqualTo(1), "once at half");
+            signals.Standing(true, 2, 10, Vector3.zero);
+            signals.Standing(false, 1, 10, Vector3.zero);
+            Assert.That(_played.Count, Is.EqualTo(3), "each side at its last");
+            Time.timeScale = 20f;
+            yield return new WaitForSeconds(CueTuning.HornAgain + 0.1f);
+            Time.timeScale = 1f;
+            signals.Tick();
+            signals.Tick();
+            Assert.That(_played.Count, Is.EqualTo(5), "and once more for each");
         }
 
         [UnityTest]

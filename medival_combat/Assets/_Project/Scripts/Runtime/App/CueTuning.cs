@@ -42,5 +42,18 @@ namespace MedievalCombat.App
 
         /// <summary>How far in from its side of the picture the red of a blow reaches (share of the width), and how strong.</summary>
         public const float HurtEdge = 0.42f, HurtAlpha = 0.6f;
+        /// <summary>How long a dying man's lids take to fall (s), and how nearly they shut (1: all the way).</summary>
+        public const float LidSeconds = 1.8f, LidsShut = 0.62f;
+
+        // ------------------------------------------------------------------ gong and horns
+
+        /// <summary>The gong's light strokes before a fight: how loud, and how much higher than the full one.</summary>
+        public const float GongLight = 0.4f, GongLightPitch = 1.25f;
+        /// <summary>Sides of fewer men than this blow no horn.</summary>
+        public const int HornFrom = 4;
+        /// <summary>A side with no more than this share left is nearly done for: its horn sounds twice.</summary>
+        public const float HornLast = 0.2f;
+        /// <summary>From one call of a horn to the second (s); the enemy's horn is this much lower than ours.</summary>
+        public const float HornAgain = 2.2f, HornOfTheirs = 0.78f;
     }
 }
