@@ -167,6 +167,7 @@ namespace MedievalCombat.Lobby
             AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
             AddTown(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddTown(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
+            AddGate(220f, "小隊對戰", () => "兩隊人馬對打，先挑場地和人數", () => _quick.OpenBattle(), "挑選");
         }
 
         /// <summary>Walk in to look round, or have it out there.</summary>

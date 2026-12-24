@@ -509,6 +509,22 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheBattleGate_OpensThePageOfTheBattle_AndNothingElse()
+        {
+            yield return Load();
+            Gate gate = Gate("小隊對戰");
+            WalkTo(gate.transform.position + gate.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_lobby.QuickList.IsOpen, Is.True);
+            Assert.That(_lobby.QuickList.List.Rows.Any(row => row.Label == "每邊人數"), Is.True, "the page of the battle");
+
+            _lobby.QuickList.List.Rows[^1].Go();
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_lobby.QuickList.IsOpen, Is.False, "back leads out, and the gate does not take him again");
+            Assert.That(_went, Is.Empty);
+        }
+
+        [UnityTest]
         public IEnumerator TheTrainingGate_GoesToTraining_FromAnywhere()
         {
             yield return Load();

@@ -26,6 +26,7 @@ namespace MedievalCombat.App
         private MenuList _list;
         private MenuList _battle;
         private bool _inBattle;
+        private bool _onlyBattle; // opened at the battle page: back leads out, not to the list
         private MenuList _grid;
         private string _gridName;
         private Func<int, SoldierCard?> _gridCard;
@@ -82,7 +83,7 @@ namespace MedievalCombat.App
                 Row(_battle, BattleSettings.Label(kind), () => Troops(of), apart: kind == TroopKind.Sword);
             }
 
-            _battle.Add(MenuRow.Do("回上一頁", () => ShowBattle(false), apart: true));
+            _battle.Add(MenuRow.Do("回上一頁", LeaveBattlePage, apart: true));
         }
 
         private void ShowBattle(bool show)
@@ -289,7 +290,12 @@ namespace MedievalCombat.App
 
         // ------------------------------------------------------------------ opening and shutting
 
-        public void Open()
+        public void Open() => Open(battle: false);
+
+        /// <summary>Straight to the page of the battle, for the gate that leads there.</summary>
+        public void OpenBattle() => Open(battle: true);
+
+        private void Open(bool battle)
         {
             if (IsOpen || _list == null)
             {
@@ -299,8 +305,9 @@ namespace MedievalCombat.App
             MenuInput.Take();
             _input.Reset();
             _grid = null;
-            _inBattle = false;
+            _onlyBattle = battle;
             _list.Select(0);
+            ShowBattle(battle);
             IsOpen = true;
             Shown?.Invoke(true);
         }
@@ -322,6 +329,18 @@ namespace MedievalCombat.App
         {
             Close();
             where();
+        }
+
+        private void LeaveBattlePage()
+        {
+            if (_onlyBattle)
+            {
+                Close();
+            }
+            else
+            {
+                ShowBattle(false);
+            }
         }
 
         private void Update()
@@ -346,7 +365,7 @@ namespace MedievalCombat.App
             }
             else if (_inBattle)
             {
-                ShowBattle(false);
+                LeaveBattlePage();
             }
             else
             {
