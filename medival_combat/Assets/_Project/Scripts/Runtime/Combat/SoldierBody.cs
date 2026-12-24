@@ -280,6 +280,11 @@ namespace MedievalCombat.Combat
                     new Pose(shieldRaisedPosition, Quaternion.LookRotation(shieldRaisedFacing, Vector3.up)),
                     new Pose(shieldBashWindupPosition, Quaternion.LookRotation(shieldRaisedFacing, Vector3.up)),
                     shieldBashTravel);
+                if (_animated)
+                {
+                    _combatant.HoldShield = HoldShieldClear;
+                }
+
                 StrikeWithOwnFoot();
 
                 if (_animated && swingTrack != null)
@@ -374,6 +379,7 @@ namespace MedievalCombat.Combat
             MeasureFeet();
             MeasureSpine();
             MeasureReach();
+            _surface = firstPerson ? null : BodySurface.Of(_animator, transform);
             Transform view = _combatant != null ? _combatant.ViewAnchor : null;
             if (view != null)
             {
