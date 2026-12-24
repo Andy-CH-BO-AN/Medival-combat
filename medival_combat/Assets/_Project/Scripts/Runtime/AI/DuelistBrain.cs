@@ -191,6 +191,12 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (able && Squad != null && Station != null && Mine == null
+                && (Station.Work != null ? Works(dt) : Station.Rooted && _self.HasBow && ShootsFromHisPlace(dt)))
+            {
+                return;
+            }
+
             if (able && (Squad != null ? !FindsAFight(dt) : opponent != null && !opponent.IsDead && GoesRound(dt)))
             {
                 _self.CancelDraw();

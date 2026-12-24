@@ -268,6 +268,11 @@ namespace MedievalCombat.App
             string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
             note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
             int riders = BattleSettings.MostRiders(BattleSettings.Field);
+            if (riders == 0)
+            {
+                return note + "攻城時所有人都步行。";
+            }
+
             return riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
         }
 

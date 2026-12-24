@@ -13,6 +13,11 @@ namespace MedievalCombat.AI
         public float Leash = 16f;
         /// <summary>For an archer: the tower whose deck it is; null: on the ground.</summary>
         public Ladder Tower;
+        /// <summary>For an archer: he shoots from this very spot, on a wall or behind the ranks, and does not walk about.</summary>
+        public bool Rooted;
+        /// <summary>What he works at there with others, if anything; the place then goes along with it, this fast (m/s).</summary>
+        public Handhold Work;
+        public Vector3 Velocity;
     }
 
     /// <summary>
@@ -31,6 +36,11 @@ namespace MedievalCombat.AI
         public void Hold(Station station)
         {
             Station = station;
+            if (station?.Work == null)
+            {
+                _self.LetGoOfWork();
+            }
+
             Engage(null);
             _nextSearch = 0f;
             _way.Clear();

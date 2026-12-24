@@ -64,7 +64,7 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 
 ## Made for this game
 
-The bow's and the mounts' sounds and the alarm bell are original: synthesised by `scripts/gen-bow-sounds.py`, `scripts/gen-mount-sounds.py` and `scripts/gen-alarm-bell.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
+The bow's and the mounts' sounds, the alarm bell and the sounds of a siege are original: synthesised by `scripts/gen-bow-sounds.py`, `scripts/gen-mount-sounds.py`, `scripts/gen-alarm-bell.py` and `scripts/gen-siege-sounds.py` in this repository (noise, resonators and envelopes; no recordings), 44.1 kHz mono WAV.
 
 | Sound | Files |
 | --- | --- |
@@ -78,6 +78,9 @@ The bow's and the mounts' sounds and the alarm bell are original: synthesised by
 | Hiss | `Clips/Hiss/hiss_1.wav` … `hiss_3.wav` |
 | MountFall | `Clips/MountFall/mount_fall_1.wav`, `mount_fall_2.wav` |
 | AlarmBell | `Clips/AlarmBell/alarm_bell_1.wav` … `alarm_bell_3.wav` |
+| RamBlow | `Clips/RamBlow/ram_blow_1.wav` … `ram_blow_4.wav` |
+| WoodCrash | `Clips/WoodCrash/wood_crash_1.wav` … `wood_crash_3.wav` |
+| CartCreak | `Clips/CartCreak/cart_creak_1.wav` … `cart_creak_4.wav` |
 
 The weather ambience loops are also original: synthesised by `scripts/gen-weather-sounds.py` (circular band-pass filtered noise, periodic gusts and cricket chirps; no recordings), 44.1 kHz stereo WAV, peak -2 dBFS.
 

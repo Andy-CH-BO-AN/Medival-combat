@@ -28,17 +28,17 @@ namespace MedievalCombat.Battles
 
         private readonly List<Man> _men = new List<Man>();
         private NavGround _ground;
-        private Vector3 _middle;
+        private Vector3[] _middles;
         private int _next;
 
         /// <summary>How many were put back.</summary>
         public int PutBack { get; private set; }
 
-        /// <param name="middle">A place on the field that everybody has to be able to walk to.</param>
-        public void Watch(NavGround ground, Host host, Vector3 middle)
+        /// <param name="middles">Places on the field: everybody has to be able to walk to one of them.</param>
+        public void Watch(NavGround ground, Host host, params Vector3[] middles)
         {
             _ground = ground;
-            _middle = BattleGround.Above(middle);
+            _middles = System.Array.ConvertAll(middles, BattleGround.Above);
             foreach (Squad squad in host.Squads)
             {
                 foreach (DuelistBrain brain in squad.Members)
@@ -58,7 +58,7 @@ namespace MedievalCombat.Battles
 
             Vector3 off = at - place;
             off.y = 0f;
-            return off.sqrMagnitude < Beside * Beside && _ground.IsReachable(place, _middle, false);
+            return off.sqrMagnitude < Beside * Beside && System.Array.Exists(_middles, m => _ground.IsReachable(place, m, false));
         }
 
         private void Update()

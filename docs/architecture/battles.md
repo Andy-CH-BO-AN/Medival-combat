@@ -14,7 +14,7 @@
 
 `AllegianceLight`：30 m 內自己人邊緣藍光、敵人橘光。鐵血模式關掉光，準心指到敵人仍會變紅。`BattleHud` 顯示剩餘人數（沉浸模式要按住 Tab）。號角提示見 [feedback.md](feedback.md)。
 
-`BattleGround` 處理各場地怎麼擺陣：草地拉開距離、競技場騎兵上限、城鎮和堡壘由城門攻入。`Strays`、`Fallen` 處理走散和倒下的人。`Crowd` 避免疊在一起。
+`BattleGround` 處理各場地怎麼擺陣：草地拉開距離、競技場騎兵上限、城鎮由城門攻入。堡壘是攻城，見 [siege.md](siege.md)。`Strays`、`Fallen` 處理走散和倒下的人。`Crowd` 避免疊在一起。
 
 弓手佔塔見 [climbing.md](climbing.md)。騎兵 AI 見 [ai.md](ai.md)、[mounts.md](mounts.md)。
 

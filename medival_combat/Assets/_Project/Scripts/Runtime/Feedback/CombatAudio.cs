@@ -362,6 +362,8 @@ namespace MedievalCombat.Feedback
                 case SoundId.Gong:
                 case SoundId.Horn:
                 case SoundId.AlarmBell:
+                case SoundId.RamBlow:
+                case SoundId.WoodCrash:
                     return Kind.Signal;
                 case SoundId.Whoosh:
                     return Kind.Whoosh;

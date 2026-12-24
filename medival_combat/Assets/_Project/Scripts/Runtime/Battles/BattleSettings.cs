@@ -68,7 +68,12 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>Riders a side on this field at most.</summary>
-        public static int MostRiders(DuelField field) => field == DuelField.Colosseum ? ColosseumRiders : int.MaxValue;
+        public static int MostRiders(DuelField field) => field switch
+        {
+            DuelField.Colosseum => ColosseumRiders,
+            DuelField.Fortress => 0, // nobody rides up a wall or through a gate that is shut
+            _ => int.MaxValue,
+        };
 
         /// <summary>The towns and the fortress are fought in as they are walked about in: without the ring of the duel.</summary>
         public static string SceneOf(DuelField field) => field switch

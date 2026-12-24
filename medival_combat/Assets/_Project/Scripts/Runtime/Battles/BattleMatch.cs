@@ -9,6 +9,7 @@ using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
+using MedievalCombat.Sieges;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -48,6 +49,7 @@ namespace MedievalCombat.Battles
         private Host _host;
         private Fallen _fallen;
         private Strays _strays;
+        private Siege _siege;
         private Spectator _spectator;
         private MeleeCombatant _player;
         private PlayerInputReader _reader;
@@ -65,6 +67,8 @@ namespace MedievalCombat.Battles
         public Host Host => _host;
         public Spectator Spectator => _spectator;
         public BattlePlan Plan => _plan;
+        /// <summary>The storming of the fortress; null on any other field.</summary>
+        public Siege Siege => _siege;
         public float SinceState => Time.time - _stateSince;
         public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, CountdownSeconds - SinceState) : 0f;
         public bool ShowingResult => Current == State.Over && SinceState >= ResultDelay;
@@ -177,10 +181,17 @@ namespace MedievalCombat.Battles
 
             yield return null; // the place has been built
             ClearTheField(); // again: a town builds itself anew at the start
+            Fortress fortress = _plan.Field == DuelField.Fortress ? FindAnyObjectByType<Fortress>() : null;
+            if (fortress != null)
+            {
+                _siege = gameObject.AddComponent<Siege>();
+                _siege.Prepare(fortress, _plan.Size);
+            }
+
             NavGround ground = NavGround.Build(BattleGround.Of(_plan.Field));
             yield return null;
             var rng = _plan.Seed != 0 ? new System.Random(_plan.Seed) : new System.Random();
-            bool riding = _plan.Player.Mount > 0;
+            bool riding = _plan.Player.Mount > 0 && _siege == null;
             for (int side = 0; side < 2; side++)
             {
                 yield return DrawUp(ground, side, riding, rng);
@@ -195,7 +206,16 @@ namespace MedievalCombat.Battles
             }
 
             Count();
-            _strays.Watch(ground, _host, Middle(true));
+            if (_siege != null)
+            {
+                _siege.Take(_host, Sides.Second);
+                _strays.Watch(ground, _host, SiegeLayout.Anchor(false), SiegeLayout.Anchor(true));
+            }
+            else
+            {
+                _strays.Watch(ground, _host, Middle(true));
+            }
+
             gameObject.AddComponent<AllegianceLight>().Watch(this, _plan.Soldiers.AllegianceLight);
             Enter(State.Countdown);
         }
@@ -207,7 +227,12 @@ namespace MedievalCombat.Battles
             int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
             List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.Shares, room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng);
             var taken = new List<Vector3>();
-            Vector3 towards = Middle(!mine);
+            Vector3 towards = Towards(mine);
+            if (_siege != null && !mine)
+            {
+                SiegeLayout.KeepClear(_plan.Size, taken);
+            }
+
             if (mine)
             {
                 PlacePlayer(ground, playerRides, taken);
@@ -217,7 +242,7 @@ namespace MedievalCombat.Battles
             for (int s = 0; s < squads.Count; s++)
             {
                 List<FighterPick> picks = squads[s];
-                (Vector3 front, Vector3 facing) = BattleGround.Front(_plan.Field, mine, s, squads.Count);
+                (Vector3 front, Vector3 facing) = Front(mine, s, squads.Count);
                 List<Vector3> places = BattleGround.Ranks(ground, front, facing, towards, picks.Count, picks[0].Mount > 0, taken);
                 Squad squad = _host.Raise(mine ? Sides.First : Sides.Second);
                 for (int i = 0; i < picks.Count; i++)
@@ -240,13 +265,19 @@ namespace MedievalCombat.Battles
             }
         }
 
-        private Vector3 Middle(bool mine) => BattleGround.Front(_plan.Field, mine, 0, 1).at;
+        private (Vector3 at, Vector3 facing) Front(bool mine, int squad, int squads) =>
+            _siege != null ? SiegeLayout.Front(!mine, squad, _plan.Size) : BattleGround.Front(_plan.Field, mine, squad, squads);
+
+        private Vector3 Middle(bool mine) => Front(mine, 0, 1).at;
+
+        /// <summary>A place this side can walk to from wherever it is drawn up.</summary>
+        private Vector3 Towards(bool mine) => _siege != null ? SiegeLayout.Anchor(!mine) : Middle(!mine);
 
         /// <summary>A few steps before the first squad.</summary>
         private void PlacePlayer(NavGround ground, bool rides, List<Vector3> taken)
         {
-            (Vector3 front, Vector3 facing) = BattleGround.Front(_plan.Field, true, 0, 1);
-            Vector3 place = BattleGround.Ranks(ground, front + facing * (rides ? 5f : 3f), facing, Middle(false), 3, rides, new List<Vector3>())[2];
+            (Vector3 front, Vector3 facing) = Front(true, 0, 1);
+            Vector3 place = BattleGround.Ranks(ground, front + facing * (rides ? 5f : 3f), facing, Towards(true), 3, rides, new List<Vector3>())[2];
             taken.Add(place);
             _player.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
             _player.Side = Sides.First;
@@ -268,6 +299,11 @@ namespace MedievalCombat.Battles
             if (state == State.Fighting)
             {
                 HoldPlayer(false);
+                if (_siege != null)
+                {
+                    _siege.Begin();
+                }
+
                 foreach (Squad squad in _host.Squads)
                 {
                     foreach (DuelistBrain man in squad.Members)

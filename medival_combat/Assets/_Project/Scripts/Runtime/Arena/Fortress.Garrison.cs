@@ -127,83 +127,13 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            // 2. Watchtower / corner tower archers (16): 2 on each of the 8 corner towers (7 Roofed + 1 Square).
-            for (int i = 0; i < L.Corners.Length; i++)
+            // 2. Archers (48): corner towers, keep roof, curtain wall and gatehouse battlements.
+            foreach ((Vector3 at, Vector3 facing) in ArcherPosts())
             {
-                L.Corner corner = L.Corners[i];
-                if (corner.Tower == L.Tower.None)
-                {
-                    continue;
-                }
-
-                Quaternion a = L.Sides[i].Rotation, b = L.Sides[(i + L.Sides.Length - 1) % L.Sides.Length].Rotation;
-                Quaternion turn = Quaternion.Slerp(a, b, 0.5f);
-                bool square = corner.Tower == L.Tower.Square;
-                Vector3 center = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? SquareOut : RoundOut);
-                float floorY = square ? 9.64f : 8.4f + i % 3 * 0.55f + 0.22f;
-                float r = 2.55f;
-                foreach (float deg in new[] { -36f, 36f })
-                {
-                    Vector3 dir = turn * Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
-                    Vector3 at = center + dir * r + Vector3.up * floorY;
-                    Soldier(at, at + dir * 20f, NextBow(), holdPost: true);
-                }
+                Soldier(at, at + facing * 20f, NextBow(), holdPost: true);
             }
 
-            // 3. Keep roof archers (8): 2 along each of the 4 parapets of the keep roof.
-            (float x, float z, float fx, float fz)[] roofArchers =
-            {
-                (-5.5f, -6.2f, -5.5f, -24f), (3.5f, -6.2f, 3.5f, -24f),
-                (-5.5f, 6.2f, -5.5f, 24f), (3.5f, 6.2f, 3.5f, 24f),
-                (-8.2f, -2.5f, -24f, -2.5f), (-8.2f, 3.0f, -24f, 3.0f),
-                (8.2f, -2.5f, 24f, -2.5f), (8.2f, 3.0f, 24f, 3.0f),
-            };
-            foreach (var r in roofArchers)
-            {
-                Soldier(L.Keep.ToWorld(r.x, KeepRoof, r.z), L.Keep.ToWorld(r.fx, KeepRoof, r.fz), NextBow(), holdPost: true);
-            }
-
-            // 4. Curtain wall archers (16): evenly distributed along the 9 non-gate wall walks.
-            int[] doubleSides = { 0, 1, 3, 5, 6, 7, 8 };
-            foreach (int s in doubleSides)
-            {
-                L.Side side = L.Sides[s];
-                int next = (s + 1) % L.Corners.Length;
-                float lo = side.Start(-L.WallThick) + ClearOfTower(next) + 1.5f;
-                float hi = side.End(-L.WallThick) - ClearOfTower(s) - 1.5f;
-                foreach (float t in new[] { 0.30f, 0.70f })
-                {
-                    float along = Mathf.Lerp(lo, hi, t);
-                    Soldier(side.At(along, -L.WallThick - 0.32f, L.WallTop), side.At(along, 30f, L.WallTop), NextBow(), holdPost: true);
-                }
-            }
-
-            foreach (int s in new[] { 4, 9 })
-            {
-                L.Side side = L.Sides[s];
-                int next = (s + 1) % L.Corners.Length;
-                float lo = side.Start(-L.WallThick) + ClearOfTower(next) + 1.5f;
-                float hi = side.End(-L.WallThick) - ClearOfTower(s) - 1.5f;
-                float along = (lo + hi) * 0.5f;
-                Soldier(side.At(along, -L.WallThick - 0.32f, L.WallTop), side.At(along, 30f, L.WallTop), NextBow(), holdPost: true);
-            }
-
-            // 5. Gatehouse battlement archers (8): 2 along the front parapet of each of the 4 gatehouse flanking towers.
-            const float gateMiddle = (-L.WallThick + 2.9f) * 0.5f;
-            foreach (L.Gate gate in L.Gates)
-            {
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    float cx = side * (gate.ClearHalf + gate.TowerHalf);
-                    foreach (float ox in new[] { -0.85f, 0.85f })
-                    {
-                        Vector3 at = gate.Position + gate.Rotation * new Vector3(cx + ox, gate.TowerTop + 0.04f, gateMiddle + 1.65f);
-                        Soldier(at, at + gate.Rotation * Vector3.forward * 20f, NextBow(), holdPost: true);
-                    }
-                }
-            }
-
-            // 6. Keep & forecourt castle guards (12): 4 forecourt + 2 keep door + 3 ground floor + 3 upper floor.
+            // 3. Keep & forecourt castle guards (12): 4 forecourt + 2 keep door + 3 ground floor + 3 upper floor.
             Soldier(L.Forecourt.ToWorld(-2.6f, 0f, -6.2f), L.Forecourt.ToWorld(-2.6f, 0f, -14f), NextMelee());
             Soldier(L.Forecourt.ToWorld(2.6f, 0f, -6.2f), L.Forecourt.ToWorld(2.6f, 0f, -14f), NextMelee());
             Soldier(L.Forecourt.ToWorld(-5.5f, 0f, 0.6f), L.Forecourt.ToWorld(0f, 0f, -2f), NextMelee());
@@ -220,14 +150,14 @@ namespace MedievalCombat.Arena
             Soldier(L.Keep.ToWorld(-5.2f, KeepUpper, -2.5f), L.Keep.ToWorld(0f, KeepUpper, -2.5f), NextMelee());
             Soldier(L.Keep.ToWorld(2.4f, KeepUpper, 1.4f), L.Keep.ToWorld(-1f, KeepUpper, 1.4f), NextMelee());
 
-            // 7. Curtain wall melee defenders (6): guarding wall-walk stairs and gate approaches.
+            // 4. Curtain wall melee defenders (6): guarding wall-walk stairs and gate approaches.
             foreach ((int s, float along) in new[] { (10, 7.5f), (10, 31.5f), (2, 4.5f), (2, 22f), (5, 11.2f), (3, 11.2f) })
             {
                 L.Side side = L.Sides[s];
                 Soldier(side.At(along, -L.WallThick - 0.35f, L.WallTop), side.At(along, 20f, L.WallTop), NextMelee(), holdPost: true);
             }
 
-            // 8. Barracks & training yard soldiers (8): 4 at barracks + 4 drilling in training yard.
+            // 5. Barracks & training yard soldiers (8): 4 at barracks + 4 drilling in training yard.
             Soldier(L.Barracks[0].ToWorld(-3.4f, BarracksFloor, -0.2f), L.Barracks[0].ToWorld(1f, BarracksFloor, -0.2f), NextMelee());
             Soldier(L.Barracks[0].ToWorld(1.6f, 0f, -5.2f), L.Barracks[0].ToWorld(0f, 0f, -10f), NextMelee());
             Soldier(L.Barracks[1].ToWorld(1.6f, 0f, -5.4f), L.Barracks[1].ToWorld(-1f, 0f, -9f), NextMelee());
@@ -237,13 +167,13 @@ namespace MedievalCombat.Arena
             Soldier(L.Training.ToWorld(-2.6f, 0f, 1.8f), L.Training.ToWorld(-2.2f, 0f, -1.6f), NextMelee());
             Soldier(L.Training.ToWorld(-2.2f, 0f, -1.6f), L.Training.ToWorld(-2.6f, 0f, 1.8f), NextMelee());
 
-            // 9. Facility guards (4): paddock/stable, smithy, storehouse, well/shed.
+            // 6. Facility guards (4): paddock/stable, smithy, storehouse, well/shed.
             Soldier(L.Paddock.ToWorld(-3.4f, 0f, -4.4f), L.Paddock.ToWorld(-3.4f, 0f, -12f), NextMelee());
             Soldier(L.Smithy.ToWorld(-3.2f, 0f, -2.5f), L.Smithy.ToWorld(-10f, 0f, -2.5f), NextMelee());
             Soldier(L.Store.ToWorld(0f, 0f, -4.6f), L.Store.ToWorld(0f, 0f, -12f), NextMelee());
             Soldier(L.Well + new Vector3(-2.6f, 0f, -1.8f), Vector3.zero, NextMelee());
 
-            // 10. Inner yard foot patrol (4): walking a closed patrol loop around the bailey.
+            // 7. Inner yard foot patrol (4): walking a closed patrol loop around the bailey.
             Vector3[] yardLoop =
             {
                 new Vector3(-16f, 0f, -8f), new Vector3(-16f, 0f, 12f), new Vector3(-2f, 0f, 10f),
@@ -261,7 +191,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            // 11. Mounted cavalry patrols (8): 4 outer perimeter + 2 gate road patrols + 2 inner yard patrol.
+            // 8. Mounted cavalry patrols (8): 4 outer perimeter + 2 gate road patrols + 2 inner yard patrol.
             GameObject mountPrefab = kit.armouredHorse != null ? kit.armouredHorse : kit.horse;
 
             var outerLoop = new Vector3[L.Corners.Length];
@@ -306,6 +236,89 @@ namespace MedievalCombat.Arena
             }
 
             SpawnServants(root, total);
+        }
+
+        /// <summary>
+        /// Where archers stand, and the way they look: 16 on the corner towers, 8 on the keep's roof, 16 along the
+        /// curtain wall and 8 on the gatehouses.
+        /// </summary>
+        public IEnumerable<(Vector3 at, Vector3 facing)> ArcherPosts()
+        {
+            // Watchtower / corner tower archers (16): 2 on each of the 8 corner towers (7 Roofed + 1 Square).
+            for (int i = 0; i < L.Corners.Length; i++)
+            {
+                L.Corner corner = L.Corners[i];
+                if (corner.Tower == L.Tower.None)
+                {
+                    continue;
+                }
+
+                Quaternion a = L.Sides[i].Rotation, b = L.Sides[(i + L.Sides.Length - 1) % L.Sides.Length].Rotation;
+                Quaternion turn = Quaternion.Slerp(a, b, 0.5f);
+                bool square = corner.Tower == L.Tower.Square;
+                Vector3 center = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? SquareOut : RoundOut);
+                float floorY = square ? 9.64f : 8.4f + i % 3 * 0.55f + 0.22f;
+                float r = 2.55f;
+                foreach (float deg in new[] { -36f, 36f })
+                {
+                    Vector3 dir = turn * Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
+                    Vector3 at = center + dir * r + Vector3.up * floorY;
+                    yield return (at, dir);
+                }
+            }
+
+            // Keep roof archers (8): 2 along each of the 4 parapets of the keep roof.
+            (float x, float z, float fx, float fz)[] roofArchers =
+            {
+                (-5.5f, -6.2f, -5.5f, -24f), (3.5f, -6.2f, 3.5f, -24f),
+                (-5.5f, 6.2f, -5.5f, 24f), (3.5f, 6.2f, 3.5f, 24f),
+                (-8.2f, -2.5f, -24f, -2.5f), (-8.2f, 3.0f, -24f, 3.0f),
+                (8.2f, -2.5f, 24f, -2.5f), (8.2f, 3.0f, 24f, 3.0f),
+            };
+            foreach (var r in roofArchers)
+            {
+                yield return (L.Keep.ToWorld(r.x, KeepRoof, r.z), (L.Keep.ToWorld(r.fx, 0f, r.fz) - L.Keep.ToWorld(r.x, 0f, r.z)).normalized);
+            }
+
+            // Curtain wall archers (16): evenly distributed along the 9 non-gate wall walks.
+            int[] doubleSides = { 0, 1, 3, 5, 6, 7, 8 };
+            foreach (int s in doubleSides)
+            {
+                L.Side side = L.Sides[s];
+                int next = (s + 1) % L.Corners.Length;
+                float lo = side.Start(-L.WallThick) + ClearOfTower(next) + 1.5f;
+                float hi = side.End(-L.WallThick) - ClearOfTower(s) - 1.5f;
+                foreach (float t in new[] { 0.30f, 0.70f })
+                {
+                    float along = Mathf.Lerp(lo, hi, t);
+                    yield return (side.At(along, -L.WallThick - 0.32f, L.WallTop), side.Rotation * Vector3.forward);
+                }
+            }
+
+            foreach (int s in new[] { 4, 9 })
+            {
+                L.Side side = L.Sides[s];
+                int next = (s + 1) % L.Corners.Length;
+                float lo = side.Start(-L.WallThick) + ClearOfTower(next) + 1.5f;
+                float hi = side.End(-L.WallThick) - ClearOfTower(s) - 1.5f;
+                float along = (lo + hi) * 0.5f;
+                yield return (side.At(along, -L.WallThick - 0.32f, L.WallTop), side.Rotation * Vector3.forward);
+            }
+
+            // Gatehouse battlement archers (8): 2 along the front parapet of each of the 4 gatehouse flanking towers.
+            const float gateMiddle = (-L.WallThick + 2.9f) * 0.5f;
+            foreach (L.Gate gate in L.Gates)
+            {
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float cx = side * (gate.ClearHalf + gate.TowerHalf);
+                    foreach (float ox in new[] { -0.85f, 0.85f })
+                    {
+                        Vector3 at = gate.Position + gate.Rotation * new Vector3(cx + ox, gate.TowerTop + 0.04f, gateMiddle + 1.65f);
+                        yield return (at, gate.Rotation * Vector3.forward);
+                    }
+                }
+            }
         }
 
         private void SpawnCavalry(Transform root, Vector3[] route, int start, bool loop, GameObject look, Arms arms, GameObject mountPrefab, int total)
