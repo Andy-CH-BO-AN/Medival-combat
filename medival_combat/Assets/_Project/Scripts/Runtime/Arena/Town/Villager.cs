@@ -1,4 +1,6 @@
 using System;
+using MedievalCombat.AI;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -6,7 +8,8 @@ namespace MedievalCombat.Arena
 {
     /// <summary>
     /// Someone of the town: stands about, or walks a road up and down, waiting when the player is in
-    /// the way. No fighter: only a body in the way of walkers and blades.
+    /// the way. Round the duelling ring only a body in the way of walkers and blades; elsewhere a
+    /// fighter (<see cref="TownFighter"/>), who leaves this alone while <see cref="TownVillagerBrain"/> has him in a brawl.
     /// </summary>
     public sealed class Villager : MonoBehaviour
     {
@@ -28,6 +31,7 @@ namespace MedievalCombat.Arena
 
         private VikingTown _town;
         private Animator _animator;
+        private FirstPersonMotor _motor;
         private Transform _player;
         private Transform[] _arms;
         private Vector2[] _way;
@@ -52,6 +56,10 @@ namespace MedievalCombat.Arena
             _way = way;
             _next = Mathf.Min(from + 1, way.Length - 1);
             _pace = pace;
+            if (_motor != null)
+            {
+                GetComponent<TownVillagerBrain>().Errand = GoOn;
+            }
         }
 
         private void SetUp(VikingTown town, float phase)
@@ -62,6 +70,11 @@ namespace MedievalCombat.Arena
             // A culled animator writes its pose late on the frame it comes into view, over the lowered arms.
             _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             _animator.Play(0, 0, phase);
+            if (TryGetComponent(out _motor))
+            {
+                return; // a fighter has a body of his own, and RestingArms
+            }
+
             var body = gameObject.AddComponent<CapsuleCollider>();
             body.height = 1.75f;
             body.radius = 0.28f;
@@ -75,6 +88,11 @@ namespace MedievalCombat.Arena
         /// </summary>
         private void LateUpdate()
         {
+            if (_motor != null)
+            {
+                return;
+            }
+
             for (int i = 0; i < _arms.Length; i += 3)
             {
                 float side = i == 0 ? -1f : 1f;
@@ -104,11 +122,14 @@ namespace MedievalCombat.Arena
 
         private void Update()
         {
-            if (_way == null)
+            if (_way != null && _motor == null)
             {
-                return;
+                GoOn(Time.deltaTime);
             }
+        }
 
+        private void GoOn(float dt)
+        {
             // Everyone keeps to the right of the road, so two who meet pass each other.
             Vector2 leg = (_way[_next] - _way[_next - _step]).normalized;
             Vector2 goal = _way[_next] + new Vector2(leg.y, -leg.x) * 0.75f;
@@ -133,10 +154,19 @@ namespace MedievalCombat.Arena
                 blocked = off.magnitude < WaitDistance && Vector3.Dot(off, new Vector3(to.x, 0f, to.y)) > 0f;
             }
 
-            _speed = Mathf.MoveTowards(_speed, blocked ? 0f : _pace, 3f * Time.deltaTime);
+            _speed = Mathf.MoveTowards(_speed, blocked ? 0f : _pace, 3f * dt);
             var ahead = Quaternion.LookRotation(new Vector3(to.x, 0f, to.y));
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, ahead, TurnSpeed * Time.deltaTime);
-            position += transform.forward * (_speed * Time.deltaTime);
+            if (_motor != null)
+            {
+                float yaw = Vector3.SignedAngle(transform.forward, ahead * Vector3.forward, Vector3.up);
+                _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -TurnSpeed * dt, TurnSpeed * dt), 0f));
+                _motor.SpeedScale = 1f;
+                _motor.SetMoveInput(new Vector2(0f, _speed / _motor.WalkSpeed), false);
+                return;
+            }
+
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, ahead, TurnSpeed * dt);
+            position += transform.forward * (_speed * dt);
             position.y = _town.GroundHeight(position);
             transform.position = position;
             _animator.SetFloat(MoveZ, ClipPace * Stride * Mathf.Clamp01(_speed / _pace));

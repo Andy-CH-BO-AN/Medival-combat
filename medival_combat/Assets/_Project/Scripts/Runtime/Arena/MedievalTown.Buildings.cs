@@ -1073,36 +1073,7 @@ namespace MedievalCombat.Arena
                     go.transform.SetPositionAndRotation(new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f));
                     go.transform.localScale = Vector3.one;
 
-                    var controller = go.AddComponent<CharacterController>();
-                    controller.height = 1.8f;
-                    controller.radius = 0.3f;
-                    controller.center = new Vector3(0f, 0.9f, 0f);
-                    controller.stepOffset = 0.35f;
-                    controller.slopeLimit = 45f;
-                    controller.skinWidth = 0.03f;
-                    controller.minMoveDistance = 0f;
-
-                    go.AddComponent<Health>();
-                    MannequinFactory.Build(go, null, null, null);
-                    var body = go.AddComponent<SoldierBody>();
-                    body.Configure(new[] { prefab }, 0);
-
-                    var eye = new GameObject("ViewAnchor").transform;
-                    eye.SetParent(go.transform, false);
-                    eye.localPosition = MannequinFactory.EyePosition;
-
-                    var motor = go.AddComponent<FirstPersonMotor>();
-                    motor.Configure(eye);
-
-                    var weaponRig = new GameObject("WeaponRig").transform;
-                    weaponRig.SetParent(eye, false);
-
-                    go.AddComponent<Stamina>();
-                    var combatant = go.AddComponent<MeleeCombatant>();
-                    combatant.Configure(fistsWeapon, eye, weaponRig);
-                    go.AddComponent<HitReactions>();
-
-                    var brain = go.AddComponent<TownVillagerBrain>();
+                    TownVillagerBrain brain = TownFighter.Build(go, prefab, fistsWeapon);
                     brain.Configure(transform, i, spots.Length, seed + (i + 1) * 97);
 
                     go.AddComponent<RestingArms>();

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace MedievalCombat.AI
 {
     /// <summary>
-    /// Bare-handed mob retaliation AI for Medieval Town villagers.
+    /// Mob retaliation AI for the people of the towns: bare-handed, or with what a guard carries.
     /// Villagers stand peacefully at their spawn spots until any villager in the same town is
     /// struck by a non-villager attacker, at which point all living villagers within aggro range
     /// raise their fists, close in with staggered angular spacing, and fight back unarmed (hooks,
@@ -76,6 +76,11 @@ namespace MedievalCombat.AI
         private Vector3 _homeAt;
         private Quaternion _homeFacing;
         private float _wonAt = float.PositiveInfinity;
+        private bool _returning;
+        private bool _armed;
+
+        /// <summary>What to do in peace instead of standing at home; home is then wherever the fight broke out.</summary>
+        public System.Action<float> Errand { get; set; }
 
         public bool IsProvoked { get; private set; }
         public Transform Target { get; private set; }
@@ -100,6 +105,18 @@ namespace MedievalCombat.AI
             {
                 SetWeaponRigVisible(false);
             }
+        }
+
+        /// <summary>A trained man with a weapon: he keeps its length away, parries more and strikes less wildly.</summary>
+        public void StandGuard()
+        {
+            _armed = true;
+            defendChance = 0.65f;
+            kickMixupChance = 0.08f;
+            maxBlockHold = 0.8f;
+            attackInterval = new Vector2(0.8f, 1.5f);
+            _ringRadius = Mathf.Max(_ringRadius, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.35f);
+            SetWeaponRigVisible(true);
         }
 
         /// <summary>Turns this villager hostile against <paramref name="attacker"/>.</summary>
@@ -246,6 +263,7 @@ namespace MedievalCombat.AI
             _targetHealth = null;
             _targetCombatant = null;
             _wonAt = float.PositiveInfinity;
+            _returning = true;
             SetWeaponRigVisible(false);
         }
 
@@ -258,9 +276,18 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (Errand != null && !_returning)
+            {
+                _homeAt = transform.position;
+                _homeFacing = transform.rotation;
+                Errand(dt);
+                return;
+            }
+
             Vector3 to = _homeAt - transform.position;
             to.y = 0f;
             bool away = to.magnitude > 0.5f;
+            _returning &= away;
             Vector3 way = away ? to : _homeFacing * Vector3.forward;
             float yaw = Vector3.SignedAngle(transform.forward, way, Vector3.up);
             if (Mathf.Abs(yaw) > 1f)
@@ -410,7 +437,7 @@ namespace MedievalCombat.AI
             }
 
             // Step into punch range when ready to strike; otherwise hold a spaced circling ring.
-            bool closingForStrike = !_defending && distance <= 2.6f && Time.time >= _nextAttackAt - 0.35f;
+            bool closingForStrike = !_defending && distance <= _ringRadius + 1.2f && Time.time >= _nextAttackAt - 0.35f;
             float strikeDistance = Mathf.Max(0.85f, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) - 0.04f);
             float desiredRadius = closingForStrike ? strikeDistance : _ringRadius;
 
@@ -547,6 +574,7 @@ namespace MedievalCombat.AI
 
         private void SetWeaponRigVisible(bool visible)
         {
+            visible |= _armed; // a guard has his in hand in peace too
             if (_self != null && _self.WeaponRig != null)
             {
                 _self.WeaponRig.gameObject.SetActive(visible);

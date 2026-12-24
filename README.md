@@ -67,6 +67,7 @@ scripts/build-macos.sh --smoke
   - 單挑在市集廣場上打，周圍是木樁和繩子圍成的圓場，村民站在外圈看。
   - 自由探索沒有對手，可以走遍鎮上的路、走進大會堂、走上四座碼頭，或到城門外的雪林邊。操作跟單挑一樣，Esc 暫停、回到場上。
   - 鎮上有大會堂、近四十棟房屋、市集、鐵匠鋪、木柵和三座瞭望塔、長船和漁船、雪杉林和遠山。村民會顧攤、聊天、沿路走動，走到你面前會停下來。
+  - 自由探索時，打了村民或守衛，附近的人都會圍上來，人數沒有上限：村民空手，守衛拿自己的斧、劍或矛和盾，也比較會擋。你倒下後他們會平靜下來，走回原位。單挑時圍觀的人不會加入。
   - 七種天氣都能用，晚上火盆和爐火會亮；下雪時會堂裡不會飄雪。
   - 建築和地形在場景載入時由 `VikingTown` 元件產生，平面配置都寫在 `TownLayout.cs`。貼圖是 Poly Haven 的 CC0 素材，來源見 `Assets/_Project/Textures/VikingTown/ATTRIBUTION.md`。
   - 兩位村民是 Leonardo Carvalho 的模型，授權 CC BY 4.0，來源和修改紀錄見 `Assets/_Project/Models/Characters/Villagers/ATTRIBUTION.md`；其他人和守衛用現有的 SagaBurst 角色。
