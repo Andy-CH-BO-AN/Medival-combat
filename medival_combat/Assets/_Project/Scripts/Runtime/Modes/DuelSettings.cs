@@ -100,7 +100,7 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>Someone rides: the duel then takes the whole of the field.</summary>
-        public static bool AnyMounted => PlayerMount > 0 || OpponentMount > 0;
+        public static bool AnyMounted => PlayerKit.Rides || OpponentMount > 0;
 
         private static void SaveInt(string key, int value)
         {

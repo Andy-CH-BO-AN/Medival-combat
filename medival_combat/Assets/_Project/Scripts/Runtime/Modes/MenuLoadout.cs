@@ -6,7 +6,7 @@ namespace MedievalCombat.Modes
 {
     /// <summary>
     /// Outside the duel (the training ground, a walk through a town), dresses and arms the player as picked
-    /// before he came, so it can all be tried on the dummies.
+    /// before he came, so it can all be tried on the dummies; on a job, with what he owns (<see cref="PlayerKit"/>).
     /// </summary>
     public sealed class MenuLoadout : MonoBehaviour
     {
@@ -41,7 +41,7 @@ namespace MedievalCombat.Modes
             var player = FindAnyObjectByType<PlayerCombatInput>();
             if (soldiers != null)
             {
-                soldiers.Dress(player, DuelSettings.PlayerLook);
+                soldiers.Dress(player, PlayerKit.Pick(soldiers, weapons, mounts).Look);
             }
         }
 
@@ -50,13 +50,13 @@ namespace MedievalCombat.Modes
             var player = FindAnyObjectByType<PlayerCombatInput>();
             if (weapons != null && player != null)
             {
-                weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
+                PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts));
             }
 
             if (mounts != null && player != null)
             {
                 _player = player.GetComponent<MeleeCombatant>();
-                _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
+                _mount = mounts.GiveMount(_player, PlayerKit.Pick(soldiers, weapons, mounts).Mount);
                 if (player.TryGetComponent(out PlayerVitals vitals))
                 {
                     vitals.Respawned += OnRespawned;
@@ -76,7 +76,7 @@ namespace MedievalCombat.Modes
                 Destroy(_mount.gameObject);
             }
 
-            _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
+            _mount = mounts.GiveMount(_player, PlayerKit.Pick(soldiers, weapons, mounts).Mount);
         }
     }
 }

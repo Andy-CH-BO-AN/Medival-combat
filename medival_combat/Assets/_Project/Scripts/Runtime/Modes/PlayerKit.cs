@@ -1,0 +1,42 @@
+using MedievalCombat.App;
+using MedievalCombat.Career;
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
+
+namespace MedievalCombat.Modes
+{
+    /// <summary>
+    /// What the player comes with, whoever asks: what he picked in the arena, or on a job
+    /// (<see cref="PlayerCareer.OnDuty"/>) what he owns and took along. The one never changes the other.
+    /// </summary>
+    public static class PlayerKit
+    {
+        public static bool Rides => PlayerCareer.OnDuty ? PlayerCareer.Current.Rides : DuelSettings.PlayerMount > 0;
+
+        /// <summary>By number in these lists; one that is not at hand may be null.</summary>
+        public static FighterPick Pick(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts) => PlayerCareer.OnDuty
+            ? PlayerCareer.Current.Pick(soldiers, weapons, mounts)
+            : new FighterPick
+            {
+                Look = DuelSettings.PlayerLook,
+                Weapon = DuelSettings.PlayerWeapon,
+                Shield = DuelSettings.PlayerShield,
+                Mount = DuelSettings.PlayerMount,
+            };
+
+        /// <summary>Arms him with it. On a job he can change only between the weapons he carries.</summary>
+        public static void Arm(MeleeCombatant player, WeaponCatalog weapons, FighterPick pick)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            weapons.Arm(player, pick.Weapon, pick.Shield);
+            if (PlayerCareer.OnDuty && player.TryGetComponent(out PlayerCombatInput input))
+            {
+                input.Loadout = PlayerCareer.Current.Carried(weapons);
+            }
+        }
+    }
+}

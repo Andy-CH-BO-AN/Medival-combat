@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
+using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -107,6 +108,7 @@ namespace MedievalCombat.Lobby
         private void Awake()
         {
             GamePause.Reset();
+            PlayerCareer.OnDuty = false; // here everything is free, and so in every fight one goes to from here
             Picks = new Picks(soldiers, weapons, mounts);
             Picks.TheirsChanged += MakeRoomForHim;
             Spawn(StartPlace, 0f, 0f);

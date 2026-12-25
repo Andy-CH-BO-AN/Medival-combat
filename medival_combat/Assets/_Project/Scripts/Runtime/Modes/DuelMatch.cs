@@ -99,7 +99,7 @@ namespace MedievalCombat.Modes
 
             if (soldiers != null) // before the bodies pair their bones, in Start
             {
-                soldiers.Dress(player, DuelSettings.PlayerLook);
+                soldiers.Dress(player, PlayerKit.Pick(soldiers, weapons, mounts).Look);
                 soldiers.Dress(opponent, DuelSettings.OpponentLook);
             }
         }
@@ -130,9 +130,10 @@ namespace MedievalCombat.Modes
                 opponent.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
             }
 
+            FighterPick mine = PlayerKit.Pick(soldiers, weapons, mounts);
             if (weapons != null && weapons.Count > 0)
             {
-                weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
+                PlayerKit.Arm(_playerFighter, weapons, mine);
                 int theirs = DuelSettings.OpponentWeapon;
                 int theirShield = DuelSettings.OpponentShield;
                 if (DuelSettings.OpponentRandom)
@@ -150,7 +151,7 @@ namespace MedievalCombat.Modes
                     StartApart();
                 }
 
-                mounts.GiveMount(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerMount);
+                mounts.GiveMount(_playerFighter, mine.Mount);
                 mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentMount);
             }
 

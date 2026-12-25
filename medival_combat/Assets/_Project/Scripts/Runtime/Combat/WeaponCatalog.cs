@@ -30,6 +30,35 @@ namespace MedievalCombat.Combat
         /// <summary>The weapon with this name, or the first when there is none.</summary>
         public int IndexOf(string displayName) => Mathf.Max(0, System.Array.FindIndex(weapons, weapon => weapon.DisplayName == displayName));
 
+        /// <summary>What saved games call this weapon, held this way: its asset's name, wherever it stands in the list. Empty for one not in it.</summary>
+        public string Id(int index) => index >= 0 && index < weapons.Length && weapons[index] != null ? weapons[index].name : string.Empty;
+
+        /// <summary>What saved games call the thing itself: the same for both grips of a spear, the one listed first.</summary>
+        public string ItemId(int index)
+        {
+            if (Id(index).Length == 0)
+            {
+                return string.Empty;
+            }
+
+            WeaponDefinition other = weapons[index].AlternateGrip;
+            int first = other != null ? IndexOf(other) : -1;
+            return Id(first >= 0 && first < index ? first : index);
+        }
+
+        /// <summary>The weapon with this <see cref="Id"/>, or -1.</summary>
+        public int Find(string id) => string.IsNullOrEmpty(id) ? -1 : System.Array.FindIndex(weapons, weapon => weapon != null && weapon.name == id);
+
+        /// <summary>What saved games call the shield with this number; empty for 0 (none).</summary>
+        public string ShieldId(int number)
+        {
+            ShieldDefinition shield = Shield(number);
+            return shield != null ? shield.name : string.Empty;
+        }
+
+        /// <summary>The number of the shield with this <see cref="ShieldId"/>, or 0.</summary>
+        public int FindShield(string id) => string.IsNullOrEmpty(id) ? 0 : System.Array.FindIndex(shields, shield => shield != null && shield.name == id) + 1;
+
         /// <summary>
         /// A random pick: any weapon, and for a one-handed one some shield (its number, or 0) half the time.
         /// </summary>

@@ -26,6 +26,10 @@ namespace MedievalCombat.Combat
         public string Name(int index) => index >= 0 && index < entries.Length ? entries[index].displayName : string.Empty;
         /// <summary>The body with this name, or the first when there is none.</summary>
         public int IndexOf(string displayName) => Mathf.Max(0, Array.FindIndex(entries, entry => entry.displayName == displayName));
+        /// <summary>What saved games call this one: its prefab's name, wherever it stands in the list. Empty for a number that is not in it.</summary>
+        public string Id(int index) => index >= 0 && index < entries.Length && entries[index].prefab != null ? entries[index].prefab.name : string.Empty;
+        /// <summary>The body with this <see cref="Id"/>, or -1.</summary>
+        public int Find(string id) => string.IsNullOrEmpty(id) ? -1 : Array.FindIndex(entries, entry => entry.prefab != null && entry.prefab.name == id);
         /// <summary>What this one wears; plain clothes for a number that is not in the list.</summary>
         public ArmourSet Armour(int index) =>
             index >= 0 && index < entries.Length && entries[index].prefab != null && entries[index].prefab.TryGetComponent(out SoldierArmour armour)

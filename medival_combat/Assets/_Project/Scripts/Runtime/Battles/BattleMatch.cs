@@ -346,7 +346,7 @@ namespace MedievalCombat.Battles
             taken.Add(place);
             _player.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
             _player.Side = Sides.First;
-            _plan.Weapons.Arm(_player, _plan.Player.Weapon, _plan.Player.Shield);
+            PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
             if (rides)
             {
                 _plan.Mounts.GiveMount(_player, _plan.Player.Mount);
