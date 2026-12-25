@@ -252,7 +252,7 @@ namespace MedievalCombat.Arena
             _statues.Clear();
             _lights.Clear();
             _probe = null;
-            _spectatorPool = null;
+            (_spectatorPool, _nearPublic) = (null, null);
             for (int i = 0; i < _ownedMeshes.Count; i++)
             {
                 if (_ownedMeshes[i] != null)

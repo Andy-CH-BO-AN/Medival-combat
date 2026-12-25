@@ -14,7 +14,8 @@ namespace MedievalCombat.Arena
     /// does so in the tunnels and under the roof of the gallery, with some way between changing and changing back.
     ///
     /// Of the city, each lot is drawn finely near by and plainly from afar, and a room's furniture only for
-    /// somebody at its door. <see cref="Sparing"/> turns all of it off, to compare.
+    /// somebody at its door. What is not drawn still throws its shadow where that can be seen: the arena's falls on
+    /// the square before it. <see cref="Sparing"/> turns all of it off, to compare.
     /// </summary>
     public sealed class RomanCityView : MonoBehaviour
     {
@@ -81,7 +82,7 @@ namespace MedievalCombat.Arena
         }
 
         private readonly List<Lot> _lots = new List<Lot>();
-        private readonly List<Renderer> _public = new List<Renderer>();
+        private readonly List<Renderer> _public = new List<Renderer>(), _benches = new List<Renderer>();
         private readonly List<GameObject> _arenaFires = new List<GameObject>();
         private Colosseum _colosseum;
         private Camera _camera;
@@ -295,7 +296,7 @@ namespace MedievalCombat.Arena
             }
 
             _publicSeen = seen;
-            if (_public.Count == 0)
+            if (_benches.Count == 0)
             {
                 Transform seated = _colosseum.Generated.Find("Public");
                 if (seated != null)
@@ -311,7 +312,7 @@ namespace MedievalCombat.Arena
                     }
                     else if (child.name == "Tread" || child.name == "Riser") // not the sand: that shows at the end of a tunnel
                     {
-                        _public.Add(child.GetComponent<Renderer>());
+                        _benches.Add(child.GetComponent<Renderer>());
                     }
                 }
             }
@@ -319,6 +320,11 @@ namespace MedievalCombat.Arena
             foreach (Renderer r in _public)
             {
                 r.enabled = seen;
+            }
+
+            foreach (Renderer r in _benches)
+            {
+                r.shadowCastingMode = seen ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
             }
 
             foreach (GameObject fire in _arenaFires)

@@ -180,6 +180,30 @@ namespace MedievalCombat.Tests
             Assert.That(city.Count().hidden, Is.EqualTo(0));
         }
 
+        [UnityTest]
+        public IEnumerator Public_AroundThePlayerArePeopleAndGoBackIntoTheCrowd()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            ColosseumNearPublic near = Object.FindAnyObjectByType<Colosseum>().NearPublic;
+            Vector3 among = ColosseumLayout.Point(3.6f, 12f, ColosseumLayout.PodiumHeight + 6.5f);
+            near.Look(among, true);
+            Assert.That(near.Count, Is.GreaterThan(0), "someone sits there");
+            for (int frame = 0; frame < 2; frame++) // or they take turns from frame to frame
+            {
+                near.Folk.Advance(1f / 60f, among, ColosseumLayout.Normal(3.6f));
+                Assert.That(near.Folk.Whole, Is.GreaterThan(0), "the nearest is a whole model");
+            }
+
+            near.Look(among, false);
+            Assert.That(near.Count, Is.EqualTo(0));
+        }
+
         [UnityTearDown]
         public IEnumerator UnloadScene()
         {

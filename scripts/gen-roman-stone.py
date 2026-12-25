@@ -58,17 +58,20 @@ def warp(image, dx, dy):
 
 
 def travertine(rng, n, metres):
-    """Height (m) and tone of the bare stone: beds lying flat, with the long holes it is known for."""
-    beds = noise(rng, n, 2, 14 * metres, 4, 0.6)
-    beds = warp(beds, np.zeros((n, n)), (noise(rng, n, 3, 3, 3) - 0.5) * n * 0.05)
-    grain = noise(rng, n, 60 * metres, 90 * metres, 2)
-    pits = noise(rng, n, 9 * metres, 55 * metres, 3, 0.6)
-    where = noise(rng, n, 2 * metres, 9 * metres, 3)
-    holes = step(0.6, 0.72, pits) * step(0.42, 0.62, where)
-    small = step(0.7, 0.8, noise(rng, n, 45 * metres, 70 * metres, 2)) * 0.55
+    """
+    Height (m) and tone of the bare stone: beds lying flat, hardly to be seen, with the small holes it is known for.
+    Long dark holes in strong bands look like the grain of a plank as soon as someone stands before them.
+    """
+    beds = noise(rng, n, 5 * metres, 16 * metres, 4, 0.6)
+    beds = warp(beds, np.zeros((n, n)), (noise(rng, n, 4, 4, 3) - 0.5) * n * 0.06)
+    grain = noise(rng, n, 80 * metres, 90 * metres, 2)
+    where = noise(rng, n, 3 * metres, 7 * metres, 3)
+    holes = step(0.68, 0.78, noise(rng, n, 30 * metres, 62 * metres, 2)) * step(0.46, 0.64, where)
+    small = step(0.72, 0.82, noise(rng, n, 80 * metres, 110 * metres, 2)) * 0.6
     holes = np.maximum(holes, small * step(0.35, 0.6, where))
-    height = (beds - 0.5) * 0.0016 + (grain - 0.5) * 0.0007 - holes * 0.004
-    tone = 1 + (beds - 0.5) * 0.30 + (grain - 0.5) * 0.10 - holes * 0.40
+    cloud = noise(rng, n, 3 * metres, 3 * metres, 4, 0.55)
+    height = (beds - 0.5) * 0.0007 + (grain - 0.5) * 0.0006 - holes * 0.0022
+    tone = 1 + (beds - 0.5) * 0.11 + (cloud - 0.5) * 0.16 + (grain - 0.5) * 0.09 - holes * 0.24
     return height, tone, holes
 
 
@@ -138,7 +141,7 @@ def ashlar(n=2048, metres=2.4):
     rough = noise(rng, n, 14 * metres, 14 * metres, 3)
     tone = tone * level[number] * (1 - 0.52 * joint) * (1 - 0.18 * chips) * (0.92 + 0.08 * step(0.0, 0.05, near))
     height = height + depth[number] - joint * 0.008 - chips * 0.006 + (rough - 0.5) * 0.0022
-    base = colour(tone, (0.80, 0.735, 0.62), grey, warm)
+    base = colour(tone, (0.79, 0.745, 0.67), grey, warm, stain=0.11)
     write("Ashlar", metres, base, height, 0.30 - 0.16 * holes - 0.18 * joint + (grey - 0.5) * 0.1)
 
 
@@ -158,7 +161,7 @@ def slabs(n=2048, metres=3.2):
     worn = noise(rng, n, 5, 5, 4)
     tone = tone * np.array([1.0, 0.93, 1.05])[i] * (1 - 0.5 * joint) * (1 - 0.15 * chips) * (0.94 + 0.12 * worn)
     height = height * 0.8 - joint * 0.007 - chips * 0.005 + (worn - 0.5) * 0.004
-    base = colour(tone, (0.82, 0.76, 0.655), grey, warm, bloom=0.26)
+    base = colour(tone, (0.81, 0.77, 0.70), grey, warm, bloom=0.26, stain=0.11)
     write("Travertine", metres, base, height, 0.34 - 0.18 * holes - 0.2 * joint + (worn - 0.5) * 0.15)
 
 

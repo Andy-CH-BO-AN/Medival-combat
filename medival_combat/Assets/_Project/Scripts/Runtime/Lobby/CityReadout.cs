@@ -118,27 +118,32 @@ namespace MedievalCombat.Lobby
         {
             _sorted.Clear();
             float all = 0f, main = 0f, render = 0f, gpu = 0f;
+            int timed = 0; // the graphics card does not answer for every frame
             foreach (Frame frame in _frames)
             {
                 _sorted.Add(frame.All);
                 (all, main, render, gpu) = (all + frame.All, main + frame.Main, render + frame.Render, gpu + frame.Gpu);
+                timed += frame.Gpu > 0f ? 1 : 0;
             }
 
             _sorted.Sort();
             int count = Mathf.Max(1, _frames.Count);
             float average = all / count, slow = _sorted.Count > 0 ? _sorted[(_sorted.Count - 1) * 95 / 100] : 0f;
+            // From the first command to the last, and on a Mac the picture before may still be in its way: then it is longer than the frame.
+            string card = timed > 0 ? $"{gpu / timed:0.0}{(gpu / timed > average ? "（含排隊，看每格）" : string.Empty)}" : "沒有數字";
             string place = "城還沒蓋好";
             RomanCityView view = _colosseum != null ? _colosseum.City : null;
             if (view != null && _colosseum.CityStands)
             {
                 (int fine, int plain, int hidden) = view.Count();
                 RomanStreetFolk folk = _colosseum.Folk;
+                int whole = (view.CityMoves && folk != null ? folk.Whole : 0) + (_colosseum.NearPublic != null ? _colosseum.NearPublic.Folk.Whole : 0);
                 place = $"{(view.Outside ? "人在城裡" : "人在場內")}　場內{(view.ArenaMoves ? "更新" : "停")}　場外{(view.CityMoves ? "更新" : "停")}　"
-                    + $"街區 細 {fine}／粗 {plain}／不畫 {hidden}　行人 {(view.CityMoves && folk != null ? folk.Drawn : 0)}／{(folk != null ? folk.Count : 0)}";
+                    + $"街區 細 {fine}／粗 {plain}／不畫 {hidden}　行人 {(view.CityMoves && folk != null ? folk.Drawn : 0)}／{(folk != null ? folk.Count : 0)}　近看 {whole}";
             }
 
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {slow:0.0}\n"
-                + $"主執行緒 {main / count:0.0}　繪圖執行緒 {render / count:0.0}　GPU {gpu / count:0.0}\n"
+                + $"主執行緒 {main / count:0.0}　繪圖執行緒 {render / count:0.0}　GPU {card}\n"
                 + place + "\n"
                 + $"省效能 {(RomanCityView.Sparing ? "開" : "關")}（Fn+F4 切換）";
         }
@@ -153,8 +158,8 @@ namespace MedievalCombat.Lobby
             MenuStyle.Fit();
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.UpperLeft };
             _style.normal.textColor = Color.white;
-            MenuStyle.Fill(new Rect(20f, 90f, 860f, 128f), new Color(0f, 0f, 0f, 0.6f));
-            GUI.Label(new Rect(32f, 96f, 840f, 120f), _text, _style);
+            MenuStyle.Fill(new Rect(20f, 90f, 940f, 176f), new Color(0f, 0f, 0f, 0.6f));
+            GUI.Label(new Rect(32f, 98f, 920f, 164f), _text, _style);
         }
     }
 }

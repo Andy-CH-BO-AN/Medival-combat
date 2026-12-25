@@ -12,6 +12,10 @@ namespace MedievalCombat.Arena
     /// </summary>
     public sealed partial class Colosseum
     {
+        private ColosseumNearPublic _nearPublic;
+        /// <summary>Those of the seated public whom the player is near to; null in edit mode.</summary>
+        public ColosseumNearPublic NearPublic => _nearPublic;
+
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 
         private void PlanRealSpectators()
@@ -191,6 +195,15 @@ namespace MedievalCombat.Arena
                 renderer.sharedMaterial = material;
                 // Thousands of small shadows on the benches would cost more than all the rest of the arena.
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            // Whoever the player comes near to steps out of these meshes as somebody with a face.
+            if (Application.isPlaying && streetFolk != null && MaterialFor(Part.Folk) != null)
+            {
+                var near = new GameObject("NearPublic") { hideFlags = HideFlags.DontSave };
+                near.transform.SetParent(_generated, false);
+                _nearPublic = near.AddComponent<ColosseumNearPublic>();
+                _nearPublic.Begin(this, streetFolk, MaterialFor(Part.Folk));
             }
         }
 

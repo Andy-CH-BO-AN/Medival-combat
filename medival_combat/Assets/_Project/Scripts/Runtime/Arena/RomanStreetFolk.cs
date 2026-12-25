@@ -6,19 +6,20 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The people in the streets of the Roman city. There is no <see cref="Animator"/> and no skinning: each
-    /// movement was recorded beforehand as a row of poses (<c>scripts/gen-street-folk.py</c>), all who do the same
-    /// share the same meshes, and moving somebody means giving him the next one. The farther off he is, the coarser
-    /// his meshes and the fewer poses a second he gets. The few nearest are blended from pose to pose, so that
-    /// they move smoothly, and only they are solid.
+    /// The people in the streets of the Roman city, and those of the public in the stands whom the player has come
+    /// near to (<see cref="ColosseumNearPublic"/>). There is no <see cref="Animator"/>: each movement was recorded
+    /// beforehand as a row of poses (<c>scripts/gen-street-folk.py</c>), all who do the same share the same meshes,
+    /// and moving somebody means giving him the next one. The farther off he is, the coarser his meshes and the
+    /// fewer poses a second he gets. The nearest are whole models, moved smoothly by their bones
+    /// (<see cref="RomanCloseUp"/>), and only they are solid.
     ///
-    /// Everything stops when <see cref="RomanCityView.CityMoves"/> says that nobody is out there to see it.
+    /// Everything stops when nobody is there to see it (<see cref="RomanCityView"/>).
     /// </summary>
     public sealed class RomanStreetFolk : MonoBehaviour
     {
         // In the order of LOOKS and ACTS in the script.
         public enum Look { Man, Statesman, Woman, Guard, Fighter, Horse }
-        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard }
+        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard, Rest, Clap, Fist, Cheer }
 
         /// <summary>A place where somebody does something, standing or sitting.</summary>
         public struct Post
@@ -87,16 +88,18 @@ namespace MedievalCombat.Arena
             public float NextIn;
         }
 
-        private sealed class Person
+        internal sealed class Person
         {
             public Look Look;
             public Act Act;
             public Vector3 At;
-            public float Yaw, Phase, Tall, Along, Speed, Offset, Range;
+            public float Yaw, Phase, Tall = 1f, Along, Speed = 1f, Offset, Range;
             public Route Route;
             public Transform Body;
             public MeshFilter Filter;
             public MeshRenderer Renderer;
+            /// <summary>His skin, and what he wears.</summary>
+            public Material[] Clothes;
             public int Level = -1, Frame = -1, Slot = -1;
             public bool Shown = true, Halted, Blocked;
             /// <summary>Whom he walks beside, and how far ahead of him (m).</summary>
@@ -107,45 +110,29 @@ namespace MedievalCombat.Arena
             public Transform[] Wheels;
         }
 
-        private sealed class Clip
-        {
-            /// <summary>Points as they are drawn; several can share a place, and only places were recorded.</summary>
-            public int Frames, Points, Places, At;
-            public float Seconds;
-            public Vector2[] Uv;
-            public int[] Place;
-            public int[] SkinCorners, ClothCorners;
-            public Mesh[] Poses;
-        }
-
-        /// <summary>A mesh of its own for somebody close by, blended between two poses.</summary>
-        private sealed class Slot
-        {
-            public Mesh Mesh;
-            public Clip Clip;
-            public Person Who;
-            public Vector3[] Points, Normals, Places, Ways;
-            public CapsuleCollider Body;
-        }
-
-        /// <summary>The three levels of a figure end at these distances (m).</summary>
-        public static readonly float[] Reach = { 15f, 45f, 150f };
-        private const float SmoothWithin = 10f, SolidWithin = 14f, IndoorsWithin = 17f, ShadowWithin = 32f;
-        private const int Slots = 6;
+        /// <summary>The three thinned-out levels of a figure end at these distances (m); in the stands, where many sit close together, sooner.</summary>
+        public static readonly float[] Reach = { 16f, 45f, 150f }, ReachInTheStands = { 9f, 45f, 150f };
+        /// <summary>So many of the nearest are whole models, if they are this near (m); from a little farther they are recorded again.</summary>
+        public const int CloseUps = 12;
+        public const float CloseWithin = 10f, CloseBeyond = 11.5f;
+        /// <summary>How high whoever sits does so in the recording (m).</summary>
+        public const float SeatHeight = 0.47f, StepHeight = 0.387f;
+        private const float SolidWithin = 14f, IndoorsWithin = 17f, ShadowWithin = 70f;
+        /// <summary>Whoever is whole already gives way only to somebody nearer by this much (m).</summary>
+        private const float Stays = 0.7f;
         private const float QueueGap = 0.95f;
-
-        private static readonly Dictionary<int, Clip> Clips = new Dictionary<int, Clip>();
-        private static byte[] _data;
-        private const int Magic = 0x4B4C4F46; // "FOLK"
-        private static TextAsset _read;
 
         private readonly List<Person> _people = new List<Person>();
         private readonly List<Queue> _queues = new List<Queue>();
         private readonly List<Person> _near = new List<Person>();
-        private Slot[] _slots;
-        private Material _plain;
+        private readonly Stack<Person> _away = new Stack<Person>();
+        private RomanCloseUp[] _whole;
+        private float[] _reach = Reach;
+        private float _shadows = ShadowWithin;
+        private Func<bool> _moves;
+        private Material[] _skins = Array.Empty<Material>();
         private Material[] _dyes = Array.Empty<Material>();
-        private RomanCityView _view;
+        private Func<(Vector3 at, Vector3 way)> _eyes;
         private float _clock;
         private int _turn;
 
@@ -156,64 +143,58 @@ namespace MedievalCombat.Arena
         /// <summary>Moves on whenever the streets do.</summary>
         public float Clock => _clock;
 
-        // Undyed wool, and what a town could pay for: madder, weld, woad, walnut.
-        private static readonly Color[] Dyes =
+        /// <summary>Those near by who are whole models at the moment.</summary>
+        public int Whole { get; private set; }
+
+        /// <summary>The same few faces look like more people when not all have been out in the same sun.</summary>
+        internal static readonly Color[] Skins = { Color.white, new Color(0.86f, 0.80f, 0.76f), new Color(1.06f, 1.02f, 0.97f), new Color(0.74f, 0.66f, 0.60f) };
+
+        /// <summary>Undyed wool, and what a town could pay for: madder, weld, woad, walnut. Of light, not of the screen.</summary>
+        internal static readonly Color[] Dyes =
         {
-            new Color(1.15f, 1.10f, 0.98f), new Color(1.02f, 0.92f, 0.74f), new Color(0.80f, 0.30f, 0.22f), new Color(0.98f, 0.70f, 0.32f), new Color(0.42f, 0.52f, 0.66f),
+            new Color(1.15f, 1.10f, 0.98f), new Color(1.02f, 0.92f, 0.74f), new Color(0.80f, 0.30f, 0.22f), new Color(0.92f, 0.70f, 0.38f), new Color(0.42f, 0.52f, 0.66f),
             new Color(0.62f, 0.46f, 0.34f), new Color(0.56f, 0.62f, 0.42f), new Color(1.10f, 0.98f, 0.88f), new Color(0.72f, 0.40f, 0.44f),
         };
 
-        internal bool Begin(RomanCityView view, TextAsset recorded, Material material)
+        /// <param name="moves">Whether anybody can see them at the moment.</param>
+        /// <param name="eyes">Where the player's eyes are and which way they look, in the colosseum's space.</param>
+        internal bool Begin(TextAsset recorded, Material material, Func<bool> moves, Func<(Vector3 at, Vector3 way)> eyes, float[] reach)
         {
-            if (!Read(recorded))
+            if (!RomanFigures.Read(recorded))
             {
                 return false;
             }
 
-            _view = view;
-            _plain = Tinted(material, Color.white);
+            (_moves, _eyes, _reach) = (moves, eyes, reach);
+            _shadows = reach == Reach ? ShadowWithin : reach[0]; // the rest of the public throws none either
+            _skins = Array.ConvertAll(Skins, skin => Tinted(material, skin));
             _dyes = Array.ConvertAll(Dyes, dye => Tinted(material, dye));
-            _slots = new Slot[Slots];
-            for (int i = 0; i < Slots; i++)
+            _whole = new RomanCloseUp[CloseUps];
+            for (int i = 0; i < CloseUps; i++)
             {
-                var go = new GameObject("Near " + i) { hideFlags = HideFlags.DontSave, layer = gameObject.layer };
-                go.transform.SetParent(transform, false);
-                var body = go.AddComponent<CapsuleCollider>();
-                (body.radius, body.height, body.center, body.enabled) = (0.27f, 1.7f, new Vector3(0f, 0.85f, 0f), false);
-                go.AddComponent<Combat.Surface>().Kind = Combat.SurfaceKind.Straw;
-                var mesh = new Mesh { name = "Rome_Near", hideFlags = HideFlags.DontSave };
-                mesh.MarkDynamic();
-                _slots[i] = new Slot { Mesh = mesh, Body = body };
+                _whole[i] = new RomanCloseUp(transform, i);
             }
 
             return true;
 
             // Without colours of its own a mesh is drawn as white, which the shader takes for twice as bright.
-            static Material Tinted(Material of, Color dye) => new Material(of) { hideFlags = HideFlags.DontSave, color = new Color(dye.r * 0.5f, dye.g * 0.5f, dye.b * 0.5f, 1f) };
+            static Material Tinted(Material of, Color dye) => new Material(of) { hideFlags = HideFlags.DontSave, color = new Color(dye.r * 0.5f, dye.g * 0.5f, dye.b * 0.5f, 1f).gamma };
         }
 
         private void OnDestroy()
         {
-            Scrap(_plain);
-            foreach (Material dye in _dyes ?? Array.Empty<Material>())
+            foreach (Material[] materials in new[] { _skins, _dyes })
             {
-                Scrap(dye);
-            }
-
-            foreach (Slot slot in _slots ?? Array.Empty<Slot>())
-            {
-                Scrap(slot.Mesh);
-            }
-
-            static void Scrap(UnityEngine.Object of)
-            {
-                if (Application.isPlaying)
+                foreach (Material material in materials)
                 {
-                    Destroy(of);
-                }
-                else
-                {
-                    DestroyImmediate(of);
+                    if (Application.isPlaying)
+                    {
+                        Destroy(material);
+                    }
+                    else
+                    {
+                        DestroyImmediate(material);
+                    }
                 }
             }
         }
@@ -224,10 +205,42 @@ namespace MedievalCombat.Arena
         public void Stand(Post post, System.Random random)
         {
             Person person = Make(post.Look, post.Act, random);
-            person.At = post.At + Vector3.up * (post.Act == Act.Sit ? post.Seat - 0.47f : 0f);
+            person.At = post.At + Vector3.up * (post.Act == Act.Sit ? post.Seat - SeatHeight * person.Tall : post.Act == Act.Rest ? post.Seat - StepHeight * person.Tall : 0f);
             person.Yaw = post.Yaw;
-            person.Range = post.Indoors ? IndoorsWithin : Reach[2];
+            person.Range = post.Indoors ? IndoorsWithin : _reach[2];
             Place(person);
+        }
+
+        /// <summary>
+        /// Somebody of the public in the stands, as the player comes near: who, at which moment of what he does,
+        /// where his feet are. <see cref="Leave"/> takes him away again.
+        /// </summary>
+        internal Person Arrive(Look look, Act act, float moment, Vector3 at, float yaw, float tall, int dye, int skin)
+        {
+            Person person = _away.Count > 0 ? _away.Pop() : New();
+            (person.Look, person.Act, person.At, person.Yaw, person.Tall, person.Range) = (look, act, at, yaw, tall, float.PositiveInfinity);
+            person.Phase = moment - _clock / RomanFigures.Of(look, act, 0).Seconds;
+            person.Level = person.Frame = -1;
+            person.Moved = 0f;
+            person.Distance = (at + Vector3.up - _eyes().at).magnitude;
+            person.Renderer.sharedMaterials = person.Clothes = new[] { _skins[skin], _dyes[dye] };
+            person.Shown = true;
+            person.Body.gameObject.SetActive(true);
+            Place(person);
+            _people.Add(person);
+            return person;
+        }
+
+        internal void Leave(Person person)
+        {
+            if (person.Slot >= 0)
+            {
+                Release(_whole[person.Slot]);
+            }
+
+            person.Body.gameObject.SetActive(false);
+            _people.Remove(person);
+            _away.Push(person);
         }
 
         /// <summary>Somebody who walks round and round, <paramref name="offset"/> metres to the right of the line.</summary>
@@ -301,22 +314,26 @@ namespace MedievalCombat.Arena
 
         private Person Make(Look look, Act act, System.Random random)
         {
-            if (Of(look, act, 0) == null)
+            if (RomanFigures.Of(look, act, 0) == null)
             {
-                act = Of(look, Act.Idle, 0) != null ? Act.Idle : look == Look.Guard ? Act.Guard : Act.Walk; // he was never taught that
+                act = RomanFigures.Of(look, Act.Idle, 0) != null ? Act.Idle : look == Look.Guard ? Act.Guard : Act.Walk; // he was never taught that
             }
 
-            var go = new GameObject(look.ToString()) { hideFlags = HideFlags.DontSave, layer = gameObject.layer };
+            Person person = New();
+            (person.Look, person.Act, person.Range) = (look, act, _reach[2]);
+            (person.Phase, person.Tall, person.Speed) = ((float)random.NextDouble(), 0.95f + (float)random.NextDouble() * 0.09f, 1.12f + (float)random.NextDouble() * 0.28f);
+            person.Renderer.sharedMaterials = person.Clothes = new[] { _skins[look == Look.Horse ? 0 : random.Next(_skins.Length)], _dyes[random.Next(_dyes.Length)] };
+            _people.Add(person);
+            return person;
+        }
+
+        private Person New()
+        {
+            var go = new GameObject("Somebody") { hideFlags = HideFlags.DontSave, layer = gameObject.layer };
             go.transform.SetParent(transform, false);
-            var person = new Person
-            {
-                Look = look, Act = act, Phase = (float)random.NextDouble(), Tall = 0.95f + (float)random.NextDouble() * 0.09f, Speed = 1.12f + (float)random.NextDouble() * 0.28f, Range = Reach[2],
-                Body = go.transform, Filter = go.AddComponent<MeshFilter>(), Renderer = go.AddComponent<MeshRenderer>(),
-            };
-            person.Renderer.sharedMaterials = new[] { _plain, _dyes[random.Next(_dyes.Length)] };
+            var person = new Person { Body = go.transform, Filter = go.AddComponent<MeshFilter>(), Renderer = go.AddComponent<MeshRenderer>() };
             person.Renderer.lightProbeUsage = LightProbeUsage.Off;
             person.Renderer.motionVectorGenerationMode = MotionVectorGenerationMode.Camera;
-            _people.Add(person);
             return person;
         }
 
@@ -331,20 +348,21 @@ namespace MedievalCombat.Arena
             person.Body.localPosition = person.At;
             person.Body.localRotation = Quaternion.Euler(0f, person.Yaw, 0f);
             person.Body.localScale = Vector3.one * person.Tall;
-            Pose(person, Of(person.Look, person.Act, 1), 1, 0);
+            Record(person, 1);
         }
 
         // ------------------------------------------------------------------ moving
 
         private void Update()
         {
-            if (_view == null || !_view.CityMoves || !Application.isPlaying)
+            if (_moves == null || !Application.isPlaying || !_moves())
             {
-                Posed = 0;
+                Posed = Whole = 0;
                 return;
             }
 
-            Advance(Mathf.Min(Time.deltaTime, 0.1f), _view.Eye, _view.Looking);
+            (Vector3 eye, Vector3 way) = _eyes();
+            Advance(Mathf.Min(Time.deltaTime, 0.1f), eye, way);
         }
 
         /// <summary>Lets <paramref name="seconds"/> pass in the streets, for eyes at this place (in the colosseum's space).</summary>
@@ -364,7 +382,7 @@ namespace MedievalCombat.Arena
             {
                 Person person = _people[i];
                 // Those far off take a step every few frames, and then a longer one.
-                int every = !sparing || person.Distance < Reach[0] ? 1 : person.Distance < Reach[1] ? 2 : 4;
+                int every = !sparing || person.Distance < Mathf.Max(_reach[0], SolidWithin) ? 1 : person.Distance < _reach[1] ? 2 : 4;
                 person.Moved += seconds;
                 if ((_turn + i) % every != 0)
                 {
@@ -398,6 +416,12 @@ namespace MedievalCombat.Arena
                     _near.Add(person);
                 }
 
+                ShadowCastingMode shadows = (!sparing && _shadows >= ShadowWithin) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                if (person.Renderer.shadowCastingMode != shadows)
+                {
+                    person.Renderer.shadowCastingMode = shadows;
+                }
+
                 if (sparing && distance > 5f && Vector3.Dot(off, looking) < distance * -0.1f)
                 {
                     continue; // behind him: his shadow may stand still
@@ -406,21 +430,14 @@ namespace MedievalCombat.Arena
                 int level = !sparing ? 0 : person.Level;
                 if (sparing)
                 {
-                    int wanted = distance < Reach[0] ? 0 : distance < Reach[1] ? 1 : 2;
+                    int wanted = distance < _reach[0] ? 0 : distance < _reach[1] ? 1 : 2;
                     // Finer at once, coarser only when he is clearly past the line.
-                    level = level < 0 || wanted < level || (wanted > level && distance > Reach[level] * 1.12f) ? wanted : level;
+                    level = level < 0 || wanted < level || (wanted > level && distance > _reach[level] * 1.12f) ? wanted : level;
                 }
 
                 if (person.Slot < 0)
                 {
-                    (Clip clip, float at) = Now(person, level);
-                    Pose(person, clip, level, (int)at);
-                }
-
-                ShadowCastingMode shadows = !sparing || distance < ShadowWithin ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                if (person.Renderer.shadowCastingMode != shadows)
-                {
-                    person.Renderer.shadowCastingMode = shadows;
+                    Record(person, level);
                 }
 
                 person.Body.localPosition = person.At;
@@ -466,7 +483,7 @@ namespace MedievalCombat.Arena
                 float place = i == 0 ? queue.Head : Mathf.Min(queue.Head, queue.Line[i - 1].Along) - QueueGap * (i == 0 ? 0f : 1f);
                 bool behind = person.Along < place - 0.25f || (person.Act == Act.Walk && person.Along < place - 0.03f);
                 Act act = behind ? Act.Walk : i % 3 == 1 ? Act.Talk : Act.Idle;
-                if (act != person.Act && Of(person.Look, act, 0) != null)
+                if (act != person.Act && RomanFigures.Of(person.Look, act, 0) != null)
                 {
                     person.Act = act;
                     person.Halted = !behind;
@@ -492,228 +509,100 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ poses
 
-        private void Pose(Person person, Clip clip, int level, int frame)
+        /// <summary>Gives him the recorded pose of this moment.</summary>
+        private void Record(Person person, int level)
         {
-            if (person.Level == level && person.Frame == frame && person.Filter.sharedMesh != null && ReferenceEquals(person.Filter.sharedMesh, clip.Poses[frame]))
+            (Act act, float moment) = Now(person);
+            RomanFigures.Clip clip = RomanFigures.Of(person.Look, act, level);
+            int frame = Mathf.Min((int)(moment * clip.Frames), clip.Frames - 1);
+            if (person.Level == level && person.Frame == frame && ReferenceEquals(person.Filter.sharedMesh, clip.Poses[frame]) && person.Filter.sharedMesh != null)
             {
                 return;
             }
 
             (person.Level, person.Frame) = (level, frame);
-            person.Filter.sharedMesh = PoseOf(clip, frame);
+            person.Filter.sharedMesh = RomanFigures.PoseOf(clip, frame);
             Posed++;
         }
 
-        /// <summary>What he does this moment, and how many frames into it he is.</summary>
-        private (Clip clip, float at) Now(Person person, int level)
+        /// <summary>What he does this moment, and how far into it he is (0 to 1).</summary>
+        private (Act act, float moment) Now(Person person)
         {
-            bool walks = person.Route != null && !person.Halted && !person.Blocked;
-            Clip clip = person.Blocked ? Of(person.Look, Act.Idle, level) : null;
-            if (person.Blocked && clip == null)
+            Act act = person.Act;
+            if (person.Blocked)
             {
-                clip = Of(person.Look, person.Act, level);
-                return (clip, person.Phase * clip.Frames % clip.Frames); // a horse just stands
+                act = RomanFigures.Of(person.Look, Act.Idle, 0) != null ? Act.Idle : Act.Guard;
+                if (RomanFigures.Of(person.Look, act, 0) == null)
+                {
+                    return (person.Act, Mathf.Repeat(person.Phase, 1f)); // a horse just stands
+                }
             }
 
-            clip ??= Of(person.Look, person.Act, level);
-            return (clip, Mathf.Repeat(_clock / clip.Seconds * (walks ? person.Speed / 1.25f : 1f) + person.Phase, 1f) * clip.Frames % clip.Frames);
+            bool walks = person.Route != null && !person.Halted && !person.Blocked;
+            return (act, Mathf.Repeat(_clock / RomanFigures.Of(person.Look, act, 0).Seconds * (walks ? person.Speed / 1.25f : 1f) + person.Phase, 1f));
         }
 
-        /// <summary>The few who are closest move smoothly, in meshes of their own, and can be bumped into.</summary>
+        /// <summary>The few who are closest are whole, move smoothly and can be bumped into.</summary>
         private void Nearest(Vector3 eye, Vector3 looking)
         {
-            _near.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-            for (int i = 0; i < Slots; i++)
+            // Whoever has a model keeps it a little longer, or two at the same distance would take turns.
+            _near.Sort((a, b) => (a.Distance - (a.Slot >= 0 ? Stays : 0f)).CompareTo(b.Distance - (b.Slot >= 0 ? Stays : 0f)));
+            foreach (RomanCloseUp whole in _whole)
             {
-                Slot slot = _slots[i];
-                if (slot.Who != null && (_near.IndexOf(slot.Who) is int place && (place < 0 || place >= Slots)))
+                if (whole.Who != null && (_near.IndexOf(whole.Who) is int place && (place < 0 || place >= CloseUps)))
                 {
-                    // Before the mesh becomes somebody else.
-                    (Clip clip, float at) = Now(slot.Who, 0);
-                    Pose(slot.Who, clip, 0, (int)at);
-                    slot.Who.Slot = -1;
-                    slot.Who = null;
+                    Release(whole);
                 }
             }
 
-            for (int k = 0; k < Mathf.Min(Slots, _near.Count); k++)
+            for (int k = 0; k < Mathf.Min(CloseUps, _near.Count); k++)
             {
-                Person person = _near[k];
-                if (person.Slot >= 0)
+                for (int i = 0; _near[k].Slot < 0 && i < CloseUps; i++)
                 {
-                    continue;
-                }
-
-                for (int i = 0; i < Slots; i++)
-                {
-                    if (_slots[i].Who == null)
+                    if (_whole[i].Who == null)
                     {
-                        (_slots[i].Who, person.Slot) = (person, i);
-                        break;
+                        (_whole[i].Who, _near[k].Slot) = (_near[k], i);
                     }
                 }
             }
 
-            foreach (Slot slot in _slots)
+            Whole = 0;
+            foreach (RomanCloseUp whole in _whole)
             {
-                Person person = slot.Who;
-                if (slot.Body.enabled != (person != null))
-                {
-                    slot.Body.enabled = person != null;
-                }
-
+                Person person = whole.Who;
+                whole.Stand(person);
                 if (person == null)
                 {
                     continue;
                 }
 
-                slot.Body.transform.localPosition = person.At;
-                (Clip clip, float t) = Now(person, 0);
-                int frame = (int)t;
                 Vector3 off = person.At + Vector3.up - eye;
-                if (person.Distance > SmoothWithin || (person.Distance > 3f && Vector3.Dot(off, looking) < 0f))
+                bool shown = person.Distance < (whole.Shown ? CloseBeyond : CloseWithin) && (person.Distance < 4f || Vector3.Dot(off, looking) > person.Distance * -0.1f);
+                (Act act, float moment) = Now(person);
+                RomanFigures.Move move = shown ? RomanFigures.MoveOf(person.Look, act) : null;
+                if (move == null)
                 {
-                    Pose(person, clip, 0, frame);
+                    whole.Show(null, 0f, person);
+                    Record(person, 0);
                     continue;
                 }
 
-                Blend(slot, clip, frame, (frame + 1) % clip.Frames, t - Mathf.Floor(t));
-                person.Filter.sharedMesh = slot.Mesh;
-                (person.Level, person.Frame) = (0, -1);
+                whole.Show(move, moment, person);
+                person.Frame = -1;
                 Posed++;
+                Whole++;
             }
         }
 
-        private static void Blend(Slot slot, Clip clip, int from, int to, float t)
+        /// <summary>He is one of the many again.</summary>
+        private void Release(RomanCloseUp whole)
         {
-            if (slot.Clip != clip)
-            {
-                slot.Clip = clip;
-                slot.Points = new Vector3[clip.Points];
-                slot.Normals = new Vector3[clip.Points];
-                slot.Places = new Vector3[clip.Places];
-                slot.Ways = new Vector3[clip.Places];
-                slot.Mesh.Clear();
-                Decode(clip, from, slot.Points, slot.Normals);
-                slot.Mesh.SetVertices(slot.Points);
-                Finish(slot.Mesh, clip);
-            }
-
-            byte[] data = _data;
-            int a = clip.At + from * clip.Places * 9, b = clip.At + to * clip.Places * 9;
-            float s = 1f / 12000f, u = (1f - t) * s, v = t * s;
-            for (int i = 0; i < clip.Places; i++, a += 9, b += 9)
-            {
-                slot.Places[i] = new Vector3(
-                    (short)(data[a] | data[a + 1] << 8) * u + (short)(data[b] | data[b + 1] << 8) * v,
-                    (short)(data[a + 2] | data[a + 3] << 8) * u + (short)(data[b + 2] | data[b + 3] << 8) * v,
-                    (short)(data[a + 4] | data[a + 5] << 8) * u + (short)(data[b + 4] | data[b + 5] << 8) * v);
-                slot.Ways[i] = new Vector3((sbyte)data[a + 6], (sbyte)data[a + 7], (sbyte)data[a + 8]) * (1f / 127f);
-            }
-
-            int[] place = clip.Place;
-            for (int i = 0; i < place.Length; i++)
-            {
-                slot.Points[i] = slot.Places[place[i]];
-                slot.Normals[i] = slot.Ways[place[i]];
-            }
-
-            slot.Mesh.SetVertices(slot.Points);
-            slot.Mesh.SetNormals(slot.Normals);
-        }
-
-        // ------------------------------------------------------------------ the recording
-
-        private static Clip Of(Look look, Act act, int level) => Clips.TryGetValue((int)look * 1000 + (int)act * 10 + level, out Clip clip) ? clip : null;
-
-        private static bool Read(TextAsset recorded)
-        {
-            if (ReferenceEquals(_read, recorded) && _data != null && Clips.Count > 0)
-            {
-                return true;
-            }
-
-            _read = recorded;
-            _data = recorded.bytes;
-            Clips.Clear();
-            using var reader = new System.IO.BinaryReader(new System.IO.MemoryStream(_data));
-            if (_data.Length < 12 || reader.ReadInt32() != Magic || reader.ReadInt32() != 1)
-            {
-                Debug.LogError("StreetFolk.bytes is not what gen-street-folk.py writes; was it fetched with git lfs pull?");
-                return false;
-            }
-
-            for (int count = reader.ReadInt32(); count > 0; count--)
-            {
-                int look = reader.ReadByte(), act = reader.ReadByte(), level = reader.ReadByte();
-                var clip = new Clip { Frames = reader.ReadByte(), Seconds = reader.ReadSingle(), Points = reader.ReadUInt16(), Places = reader.ReadUInt16() };
-                int skin = reader.ReadUInt16(), cloth = reader.ReadUInt16();
-                (clip.Uv, clip.Place) = (new Vector2[clip.Points], new int[clip.Points]);
-                for (int i = 0; i < clip.Points; i++)
-                {
-                    clip.Place[i] = reader.ReadUInt16();
-                    clip.Uv[i] = new Vector2(reader.ReadUInt16() / 65535f, reader.ReadUInt16() / 65535f);
-                }
-
-                clip.SkinCorners = Corners(skin);
-                clip.ClothCorners = Corners(cloth);
-                clip.At = (int)reader.BaseStream.Position;
-                clip.Poses = new Mesh[clip.Frames];
-                reader.BaseStream.Position += clip.Frames * clip.Places * 9;
-                Clips[look * 1000 + act * 10 + level] = clip;
-            }
-
-            return true;
-
-            int[] Corners(int n)
-            {
-                var corners = new int[n];
-                for (int i = 0; i < n; i++)
-                {
-                    corners[i] = reader.ReadUInt16();
-                }
-
-                return corners;
-            }
-        }
-
-        /// <summary>One pose as a mesh, made when somebody first strikes it and kept from then on.</summary>
-        private static Mesh PoseOf(Clip clip, int frame)
-        {
-            Mesh mesh = clip.Poses[frame];
-            if (mesh != null)
-            {
-                return mesh;
-            }
-
-            var points = new Vector3[clip.Points];
-            var normals = new Vector3[clip.Points];
-            Decode(clip, frame, points, normals);
-            clip.Poses[frame] = mesh = new Mesh { name = "Rome_Pose", hideFlags = HideFlags.DontSave };
-            mesh.SetVertices(points);
-            mesh.SetNormals(normals);
-            Finish(mesh, clip);
-            mesh.UploadMeshData(true);
-            return mesh;
-        }
-
-        private static void Decode(Clip clip, int frame, Vector3[] points, Vector3[] normals)
-        {
-            for (int i = 0; i < clip.Points; i++)
-            {
-                int at = clip.At + (frame * clip.Places + clip.Place[i]) * 9;
-                points[i] = new Vector3((short)(_data[at] | _data[at + 1] << 8), (short)(_data[at + 2] | _data[at + 3] << 8), (short)(_data[at + 4] | _data[at + 5] << 8)) * (1f / 12000f);
-                normals[i] = new Vector3((sbyte)_data[at + 6], (sbyte)_data[at + 7], (sbyte)_data[at + 8]) * (1f / 127f);
-            }
-        }
-
-        private static void Finish(Mesh mesh, Clip clip)
-        {
-            mesh.SetUVs(0, clip.Uv);
-            mesh.subMeshCount = 2;
-            mesh.SetTriangles(clip.SkinCorners, 0, false);
-            mesh.SetTriangles(clip.ClothCorners, 1, false);
-            mesh.bounds = new Bounds(new Vector3(0f, 0.95f, 0f), new Vector3(2.6f, 2.8f, 2.8f)); // one for all poses
+            Person person = whole.Who;
+            whole.Show(null, 0f, person);
+            Record(person, 0);
+            person.Slot = -1;
+            whole.Who = null;
+            whole.Stand(null);
         }
     }
 }

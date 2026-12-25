@@ -124,7 +124,8 @@ namespace MedievalCombat.Arena
         {
             (Sapling wood, Sapling leaves) = SaplingOf(kind, variant, level);
             wood?.Plant(Grown(Part.Bark), at, turn, size, 0f, 1f);
-            leaves.Plant(Grown(kind == Growth.Cypress ? Part.Needles : Part.Leaves), at, turn, size, tint, kind == Growth.Pine ? 0.78f : 1f);
+            // The rough crown has fewer and larger twigs farther in: a little larger, it looks as big as the fine one.
+            leaves.Plant(Grown(kind == Growth.Cypress ? Part.Needles : Part.Leaves), at, turn, level == 2 ? size * 1.07f : size, tint, kind == Growth.Pine ? 0.78f : 1f);
         }
 
         /// <summary>A sheet of twigs: a card with its middle bent forward, so that it does not vanish from the side.</summary>
