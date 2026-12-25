@@ -8,22 +8,25 @@
 
 ## 新的 git worktree
 
-`Library/` 是 Unity 匯入資產後的快取，不進 git，所以新的 worktree 沒有它，第一次開啟、建置或測試會從頭匯入全部資產。先從主要的 worktree 複製一份，在新的 worktree 裡執行：
+`Library/` 是 Unity 匯入資產後的快取，不進 git，所以新的 worktree 沒有它：開編輯器或建置會從頭匯入全部資產，`muted_unity.py` 第一次建立測試副本時會直接失敗。先從主要的 worktree 複製一份，在新的 worktree 裡執行：
 
 ```bash
-MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')/medival_combat"  # 第一個一定是主要的 worktree
+MAIN="$(git worktree list --porcelain | sed -n '1s/^worktree //p')/medival_combat"
 HERE="$(git rev-parse --show-toplevel)/medival_combat"
+PART="$HERE/Library.$$.tmp"
 if [ -d "$HERE/Library" ]; then echo "已經有 Library，不用複製"
 elif lsof "$MAIN/Temp/UnityLockfile" >/dev/null 2>&1; then echo "主要 worktree 的 Unity 還開著，請使用者先關掉"
-else cp -Rc "$MAIN/Library" "$HERE/Library"
+else cp -Rc "$MAIN/Library" "$PART" && mv "$PART" "$HERE/Library"
 fi
 ```
 
-- `cp -Rc` 在 APFS 上只做 clone，很快，也幾乎不佔空間。複製到一半中斷的話，刪掉新 worktree 的 `Library/` 再跑一次。
+- `git worktree list` 的第一個一定是主要的 worktree。
+- `cp -Rc` 在 APFS 上只做 clone，很快，也幾乎不佔空間。複製完整才改名，所以中斷不會留下半份 `Library/`，再跑一次就好；留下的 `Library.*.tmp` 可以刪。
+- 編輯器開著時，`Library/` 可能正在寫入，所以先不複製。如果只是要跑測試，而且預設的工作資料夾已經有副本，就不用等：`muted_unity.py` 會沿用那些副本。
 - 只複製 `Library/`。`Temp/`（有編輯器的鎖定檔）、`Logs/`、`Builds/`、`UserSettings/` 都不用。
 - 用複製，不要用 symlink：兩個 Unity 不能共用同一份 `Library/`。
 - 兩邊有差的檔案，Unity 會自己重新匯入，所以分支不同也能用。Unity 版本不同時，可能還是要重新匯入很多。
-- 兩個 worktree 要同時跑 `muted_unity.py` 時，各自加 `--work <資料夾>`。預設的工作資料夾是大家共用的，同時跑會互相蓋掉。
+- 兩個 worktree 要同時跑 `muted_unity.py` 時，各自加 `--copies 1 --work <repo 外的絕對路徑>`。預設的工作資料夾是大家共用的，同時跑會互相蓋掉；16 GB 的電腦總共最多開兩個 Unity。
 
 ## 選單（Medieval Combat）
 

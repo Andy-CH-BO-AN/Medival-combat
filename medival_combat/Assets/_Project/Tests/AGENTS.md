@@ -98,11 +98,11 @@ while (_contacts.Count == 0)
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |
 | 陣營（打不到自己人）、小隊找路、不站在別人頭上、擠成一團不會被壓到地下 | `SquadTests` |
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
-| 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
+| 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
-| 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
+| 騎乘的移動、戰鬥、長槍、AI、腳步聲；草地練武場（`MountTests`） | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
 | 玩家移動、輸入（含爬梯子的按鍵）、第一人稱身體 | `FirstPersonMotorTests`、`PlayerCombatInputTests`、`FirstPersonBodyTests` |
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
