@@ -1,6 +1,7 @@
 using System;
 using MedievalCombat.App;
 using MedievalCombat.Career;
+using MedievalCombat.Combat;
 using MedievalCombat.Lobby;
 using UnityEngine;
 
@@ -22,7 +23,11 @@ namespace MedievalCombat.Jobs
         private GameObject _place;
         private float _next;
 
-        public void Begin(Func<bool> isInTheCity, Giver.Page show, Action close) => (_isInTheCity, _show, _close) = (isInTheCity, show, close);
+        public void Begin(Func<bool> isInTheCity, Func<MeleeCombatant> player, Giver.Page show, Action close)
+        {
+            (_isInTheCity, _show, _close) = (isInTheCity, show, close);
+            gameObject.AddComponent<SparePractice>().Keep(player);
+        }
 
         private void Update()
         {

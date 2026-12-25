@@ -6,7 +6,6 @@ using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
-using MedievalCombat.Jobs;
 using UnityEngine;
 
 namespace MedievalCombat.Raids
@@ -43,11 +42,7 @@ namespace MedievalCombat.Raids
         /// <summary>Those who are there now, the fallen too.</summary>
         public int Count => _men.Count;
 
-        public void Settle(TownRaids raids, CampSite site, MeleeCombatant player)
-        {
-            (_raids, _site, _player) = (raids, site, player);
-            gameObject.AddComponent<SparePractice>().Keep(player, man => _root != null && man.transform.IsChildOf(_root));
-        }
+        public void Settle(TownRaids raids, CampSite site, MeleeCombatant player) => (_raids, _site, _player) = (raids, site, player);
 
         private void Update()
         {

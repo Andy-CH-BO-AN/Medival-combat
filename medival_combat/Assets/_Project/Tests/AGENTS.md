@@ -61,7 +61,7 @@ while (_contacts.Count == 0)
 
 - 測試可以用任何順序跑，也可以單獨跑。
 - `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`CueSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
-- 用到 `PlayerCareer` 的測試把 `PlayerCareer.Current` 換成暫存資料夾裡的檔案，`TearDown` 設回 `null`，並把 `OnDuty` 設回 `false`。不可以動到玩家自己的存檔。
+- 用到 `PlayerCareer` 的測試把 `PlayerCareer.Current` 換成暫存資料夾裡的檔案，`TearDown` 設回 `null`，並把 `OnDuty` 設回 `false`。不可以動到玩家自己的存檔。在城裡打人也會存技能，所以 `OwnCareerIsSafe` 讓整輪測試的「玩家自己的存檔」都改到暫存資料夾。
 - 坐騎的設定由 `EverybodyOnFoot` 在開始前統一設成步行。要有坐騎的測試自己選，並在 `TearDown` 還原。
 - 隨機要固定：`DuelistBrain.Seed` 給固定值，弓的晃動用 `SwayScale = 0f` 關掉。
 - 用 `transform` 搬動碰撞體後，馬上要打射線的話先呼叫 `Physics.SyncTransforms()`。

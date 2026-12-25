@@ -64,6 +64,12 @@ namespace MedievalCombat.Modes
                 }
             }
 
+            if (Duty.Job == null && player != null)
+            {
+                var fighter = player.GetComponent<MeleeCombatant>();
+                gameObject.AddComponent<SparePractice>().Keep(() => fighter);
+            }
+
             if (weapons != null && player != null)
             {
                 PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts));

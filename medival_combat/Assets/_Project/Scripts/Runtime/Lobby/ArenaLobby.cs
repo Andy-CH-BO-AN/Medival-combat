@@ -137,7 +137,7 @@ namespace MedievalCombat.Lobby
             _colosseum = FindAnyObjectByType<Colosseum>();
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
-            gameObject.AddComponent<RomanWork>().Begin(() => _outOfSight == true, (title, says, answers) => Ask(title, answers, says), StayHere);
+            gameObject.AddComponent<RomanWork>().Begin(() => _outOfSight == true, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
             gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 

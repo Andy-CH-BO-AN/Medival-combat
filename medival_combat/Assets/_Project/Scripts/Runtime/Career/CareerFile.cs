@@ -17,7 +17,10 @@ namespace MedievalCombat.Career
         public CareerFile(string path) => _path = path;
 
         /// <summary>The player's own.</summary>
-        public static CareerFile Own => new CareerFile(Path.Combine(Application.persistentDataPath, "career.json"));
+        public static CareerFile Own => new CareerFile(Path.Combine(Folder ?? Application.persistentDataPath, "career.json"));
+
+        /// <summary>Where the player's own is kept, if not where the game keeps its files. For tests, which must not touch it.</summary>
+        public static string Folder { get; set; }
 
         private string Backup => _path + ".bak";
 

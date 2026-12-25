@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
@@ -7,22 +8,39 @@ using UnityEngine;
 
 namespace MedievalCombat.Jobs
 {
-    /// <summary>What he learns from a fight nobody pays him for: half of what he would on a job. It is kept as soon as it is quiet.</summary>
+    /// <summary>What he learns from a fight in a town that nobody pays him for: half of what he would on a job. It is kept as soon as it is quiet.</summary>
     public sealed class SparePractice : MonoBehaviour
     {
         private const float Share = 0.5f, QuietFor = 4f, TellSeconds = 5f;
 
         private readonly Score _score = new Score();
+        private Func<MeleeCombatant> _who;
+        private Tally _tally;
         private MeleeCombatant _player;
         private float _seen, _changedAt, _toldAt = float.NegativeInfinity;
         private string _learnt;
         private GUIStyle _line;
 
-        public void Keep(MeleeCombatant player, Func<MeleeCombatant, bool> isEnemy)
+        /// <param name="player">He may be another man after he has changed his body.</param>
+        public void Keep(Func<MeleeCombatant> player)
         {
-            _player = player;
-            gameObject.AddComponent<Tally>().Keep(_score, player, isEnemy);
+            _who = player;
+            _tally = gameObject.AddComponent<Tally>();
+            Follow();
         }
+
+        private void Follow()
+        {
+            MeleeCombatant now = _who();
+            if (now != _player)
+            {
+                _player = now;
+                _tally.Keep(_score, now, Counts);
+            }
+        }
+
+        /// <summary>Bandits, in their camp or on a raid, and the people of a town, who all come at him.</summary>
+        private static bool Counts(MeleeCombatant man) => man.Side == Sides.Raiders || man.TryGetComponent(out TownVillagerBrain _);
 
         private float Gathered()
         {
@@ -37,6 +55,7 @@ namespace MedievalCombat.Jobs
 
         private void Update()
         {
+            Follow();
             float now = Gathered();
             if (now > _seen)
             {
