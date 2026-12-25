@@ -381,16 +381,14 @@ namespace MedievalCombat.Arena
             float top = Entablature(new Bay(bay.At(0f, 0f, 0f), bay.Along, bay.Out), half - radius * 0.9f, head, first - radius * 1.1f, back + radius * 0.4f, scale, new Color(0.88f, 0.80f, 0.72f));
             float gable = (half + 0.1f) * 0.40f, face = first - radius * 1.1f - scale * 0.2f, inset = scale * 0.34f;
             Pediment(bay, half + 0.1f, top, gable, face, back + radius * 0.4f + scale * 0.25f, scale * 0.42f, inset);
-            Level(marble, bay.At(-half, top + 0.005f, face), bay.At(half, top + 0.005f, face), bay.At(half, top + 0.005f, face + inset), bay.At(-half, top + 0.005f, face + inset), Vector3.up);
-            For(Detail.Near, () => PedimentFigures(bay, half, top, gable, face + inset, inset, 1));
-            For(Detail.Far, () => PedimentFigures(bay, half, top, gable, face + inset, inset, 2));
+            PedimentFigures(bay, half, top, gable, face + inset, inset);
         }
 
         /// <summary>
         /// Gods in the gable, on their feet towards the middle, sitting and lying towards its corners: the people of
         /// the city (<see cref="RomanFigures"/>) in marble, pressed flat enough to stand on the cornice.
         /// </summary>
-        private void PedimentFigures(Bay bay, float half, float y, float rise, float wall, float inset, int level)
+        private void PedimentFigures(Bay bay, float half, float y, float rise, float wall, float inset)
         {
             foreach (float s in new[] { -1f, 1f })
             {
@@ -404,7 +402,7 @@ namespace MedievalCombat.Arena
                 // tall: how high he would stand, as a part of the gable; turn: away from the front, towards its middle
                 void God(float at, Look look, Act act, float moment, float tall, float turn, bool lying)
                 {
-                    if (!(RomanFigures.Cut(look, act, level, moment) is { } cut))
+                    if (!(RomanFigures.Cut(look, act, 1, moment) is { } cut))
                     {
                         return; // not recorded, or no people in this scene: the gable has its wreath
                     }
@@ -433,7 +431,7 @@ namespace MedievalCombat.Arena
                         cut.normals[i] = (bay.Along * -n.x + Vector3.up * n.y - bay.Out * n.z).normalized;
                     }
 
-                    Mesh(Part.Marble).Shape(cut.points, cut.normals, cut.corners, bay.Along);
+                    Mesh(Part.Marble).Shape(cut.points, cut.normals, cut.corners, bay.Along + bay.Out * 0.7f); // aslant, or the veins would run to streaks on their sides
                     if (seat > 0f)
                     {
                         Mesh(Part.Marble).Box(bay.At(s * half * at, y + seat * 0.5f, wall - inset * 0.3f), new Vector3(0.5f * size, seat, inset * 0.6f), bay.FacingOut);
