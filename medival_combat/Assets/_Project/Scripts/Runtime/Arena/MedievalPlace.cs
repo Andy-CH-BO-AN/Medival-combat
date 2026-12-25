@@ -79,6 +79,7 @@ namespace MedievalCombat.Arena
         protected ReflectionProbe _probe;
         protected readonly List<Vector3> _chimneyTops = new List<Vector3>();
         protected readonly List<Mesh> _ownedMeshes = new List<Mesh>();
+        private readonly Dictionary<(Material, Color), Material> _tinted = new Dictionary<(Material, Color), Material>();
 
         private Dictionary<Part, TownMesh> _fine;
         private Texture2D _fieldMap;
@@ -269,6 +270,34 @@ namespace MedievalCombat.Arena
             go.AddComponent<Surface>().Kind = kind;
         }
 
+        /// <summary>
+        /// Gives a renderer a colour of its own with a copy of each of its materials, shared by all that
+        /// wear that colour. Not with a MaterialPropertyBlock: on a skinned mesh whose material has GPU
+        /// instancing, that draws it see-through and smeared (Unity 6000.7.1).
+        /// </summary>
+        protected void Tint(Renderer renderer, Color colour)
+        {
+            Material[] worn = renderer.sharedMaterials;
+            for (int i = 0; i < worn.Length; i++)
+            {
+                if (worn[i] == null)
+                {
+                    continue;
+                }
+
+                if (!_tinted.TryGetValue((worn[i], colour), out Material tinted))
+                {
+                    tinted = new Material(worn[i]) { name = worn[i].name, hideFlags = HideFlags.DontSave };
+                    tinted.SetColor("_BaseColor", colour);
+                    _tinted.Add((worn[i], colour), tinted);
+                }
+
+                worn[i] = tinted;
+            }
+
+            renderer.sharedMaterials = worn;
+        }
+
         private void Clear()
         {
             _probe = null;
@@ -283,6 +312,15 @@ namespace MedievalCombat.Arena
             }
 
             _ownedMeshes.Clear();
+            foreach (Material tinted in _tinted.Values)
+            {
+                if (tinted != null)
+                {
+                    DestroyAsset(tinted);
+                }
+            }
+
+            _tinted.Clear();
             if (_fieldMap != null)
             {
                 DestroyAsset(_fieldMap);

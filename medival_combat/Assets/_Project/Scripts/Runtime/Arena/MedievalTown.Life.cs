@@ -102,7 +102,6 @@ namespace MedievalCombat.Arena
             };
 
             Transform root = Group("Livestock");
-            var block = new MaterialPropertyBlock();
             int cowIndex = 0, sheepIndex = 0;
 
             foreach ((bool cow, Vector3 at, float yaw) in _pastureSpots)
@@ -150,9 +149,7 @@ namespace MedievalCombat.Arena
                 Color tint = cow ? cowTints[cowIndex % cowTints.Length] : sheepTints[sheepIndex % sheepTints.Length];
                 foreach (SkinnedMeshRenderer r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    r.GetPropertyBlock(block, 0);
-                    block.SetColor("_BaseColor", tint);
-                    r.SetPropertyBlock(block, 0);
+                    Tint(r, tint);
                 }
 
                 _livestock.Add(go.transform);
