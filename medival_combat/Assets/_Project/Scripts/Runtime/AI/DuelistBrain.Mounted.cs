@@ -425,7 +425,7 @@ namespace MedievalCombat.AI
             if (!_lanceDecided && distance < 24f && distance > 8f)
             {
                 _lanceDecided = true;
-                _lancePlanned = Roll() < 0.75f;
+                _lancePlanned = Roll() < 0.75f || (Squad != null && Squad.GuardsGate); // that charge is what they waited for
                 Judge();
             }
 

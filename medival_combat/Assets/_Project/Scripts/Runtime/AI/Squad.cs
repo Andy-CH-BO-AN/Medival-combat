@@ -60,6 +60,10 @@ namespace MedievalCombat.AI
         public Func<Squad, Vector3?> WayTo { get; set; }
         /// <summary>Where it waits while there is nobody it could get at; null: where it is.</summary>
         public Vector3? Waits { get; set; }
+        /// <summary>It has been set to guard a gate, and does not run off to where others fight as long as that may still hold.</summary>
+        public bool GuardsGate { get; set; }
+        /// <summary>Says of a place that whoever is there is no business of this squad, unless he comes at them; null: everybody is. Orders go before it.</summary>
+        public Func<Vector3, bool> Ignores { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
 
@@ -103,11 +107,16 @@ namespace MedievalCombat.AI
             _way.Clear(); // until its next plan
         }
 
-        /// <summary>Under orders: this place is no business of its men, unless somebody comes at them from there.</summary>
+        /// <summary>Under orders, or on guard: this place is no business of its men, unless somebody comes at them from there.</summary>
         internal bool IsOutOfBounds(Vector3 at)
         {
+            if (Order == SquadOrder.None)
+            {
+                return Ignores != null && Ignores(at);
+            }
+
             float leash = Riding ? RidingLeash : FootLeash;
-            return Order != SquadOrder.None && Flat(at - _post).sqrMagnitude > leash * leash && Flat(at - _point).sqrMagnitude > leash * leash;
+            return Flat(at - _post).sqrMagnitude > leash * leash && Flat(at - _point).sqrMagnitude > leash * leash;
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

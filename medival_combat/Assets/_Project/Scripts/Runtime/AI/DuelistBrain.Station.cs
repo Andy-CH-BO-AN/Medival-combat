@@ -96,7 +96,7 @@ namespace MedievalCombat.AI
             Vector3 at = one.transform.position;
             if (Station == null)
             {
-                // Under orders. An archer shoots as far as he can see: he does not go after them.
+                // Under orders, or on guard behind a gate. An archer shoots as far as he can see: he does not go after them.
                 return Squad != null && !_self.HasBow && Squad.IsOutOfBounds(at) && (at - transform.position).sqrMagnitude > OwnSkin * OwnSkin;
             }
 

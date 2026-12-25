@@ -48,11 +48,11 @@ namespace MedievalCombat.Tests
         private static T Load<T>(string path) where T : Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
         /// <summary>Swordsmen only, and the same ones every time.</summary>
-        private IEnumerator LoadBattle(DuelField field, int size, int civilians = 0, bool attacks = false)
+        private IEnumerator LoadBattle(DuelField field, int size, int civilians = 0, bool attacks = false, int[] shares = null)
         {
             var plan = new BattlePlan
             {
-                Field = field, MySize = size, TheirSize = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, MyShares = new[] { 1, 0, 0, 0 }, TheirShares = new[] { 1, 0, 0, 0 }, Seed = 1,
+                Field = field, MySize = size, TheirSize = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, MyShares = shares ?? new[] { 1, 0, 0, 0 }, TheirShares = new[] { 1, 0, 0, 0 }, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             };
@@ -205,6 +205,37 @@ namespace MedievalCombat.Tests
             yield return Until(() => ladders.Count(l => l.Stands.Climbers.Count > 0) > 1, 40f); // they do not all queue at one
             yield return Until(() => match.Men(false).Any(OnTheWall), 40f);
             Assert.That(Object.FindAnyObjectByType<Fortress>().Gates[0].IsOpen, Is.False, "they came in by the gate");
+        }
+
+        /// <summary>About a minute and a half of play: the ladders have to stand first, and then nobody may go away from the ram for a while.</summary>
+        [UnityTest]
+        public IEnumerator WithLaddersUpElsewhere_TheRamGoesOn_AndTheRidersWaitForTheGateToCharge()
+        {
+            yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 });
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            match.Player.Health.SetMax(100000f);
+            DuelistBrain[] riders = match.Men(true).Where(m => m != match.Player && m.Ride != null).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
+            Assert.That(riders, Is.Not.Empty, "those who hold it have riders");
+            Assert.That(riders.Select(r => r.GetComponent<MeleeCombatant>().Weapon.Couchable), Is.All.True, "with something to couch");
+            Assert.That(match.Men(false).All(m => m.Ride == null), Is.True, "nobody rides up to the wall");
+            Squad guards = match.Host.Squads.First(s => s.GuardsGate && !s.Riding);
+
+            yield return Until(() => match.Siege.IsBreached, 120f);
+            CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
+            yield return new WaitForSeconds(22f);
+            Assert.That(gate.IsOpen, Is.False, "too soon to tell");
+            Assert.That(match.Siege.Rams.First().Crew, Is.GreaterThan(0), "they left the ram for the ladders");
+            Assert.That(guards.Members.Where(m => m.Station == null && !m.GetComponent<MeleeCombatant>().IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
+            Assert.That(riders.Sum(r => r.LancesLevelled), Is.Zero, "they did not wait");
+
+            while (!gate.IsOpen)
+            {
+                gate.Strike(100f);
+            }
+
+            yield return Until(() => riders.Count(r => r.LancesLevelled > 0) > 1, 45f);
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>
