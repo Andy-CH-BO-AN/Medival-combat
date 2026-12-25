@@ -1,0 +1,44 @@
+# 攻城
+
+`Scripts/Runtime/Sieges/`。在堡壘打會戰就是攻城。`BattleMatch` 建好場地後加上 `Siege`，由它管城門、器械和兩邊的人去哪裡。
+
+## 流程
+
+1. `Fortress.MakeReadyForSiege`：吊橋升起、閘門放下、門關上，壕溝不能走（`RidingLimits.DitchBarsAll`）。
+2. 攻方在 53 m 外列隊（`SiegeLayout`）。`Squad.WayTo` 說能不能去打某一隊敵人：沒有路進去以前，小隊留在 `Squad.Waits`。
+3. `BridgeCart` 推到壕溝邊，把橋板伸過去放下。放好以後它就是地面，`NavGround.Refresh` 在背景重算路線。
+4. 城門：`Ram` 過橋，依序撞壞吊橋、閘門、門（`CastleGate.Strike`），再推進中庭讓出門口。
+5. 城牆：每把 `AssaultLadder` 有自己的橋板車，三台並排成一座寬橋。四個人把梯子抬到牆腳，立起來靠在城垛的缺口（`Fortress.CrenelsAt`）。
+6. 門開了，或有梯子架好了，小隊去找最近的敵人。20 秒後，別處還沒打通的小隊也從這裡進去。
+
+攻方人數決定打哪裡（`SiegeLayout.Of`）：先是正門，然後依序加上正門一側的城牆、東門、正門另一側的城牆。
+
+## 勝負和平民
+
+- 平民死光，攻方贏，不管還剩幾個守軍。攻方倒光，守方贏（`BattleMatch.IsDecided`）。守軍倒光不算結束。
+- `Civilians`：平民從城堡門口跑進七個房間（`Fortress.Rooms`），站在離門最遠的角落。敵人進了房間，或有人被打，那一間的人就拿單手劍打回去；5 秒沒事再退回角落。做法是 `Station.Only`：打的時候只認這個房間裡的人，躲著的時候 `Leash` 是 0。
+- 每個房間是一隊，攻方小隊會像找守軍一樣去找他們，所以最後一個也找得到。
+- 敵人踏進城堡主樓時敲鐘。
+- 人數在 `BattlePlan.Attackers`／`Defenders`／`Civilians`，預設 230／100／30。玩家永遠是 `Sides.First`，`BattlePlan.PlayerAttacks` 決定哪邊攻。
+- 攻方只剩玩家一人時，沒有人能推器械，守軍會自己開門出來找他（`Siege.ComeOut`）。
+
+## 器械
+
+`SiegeEngine`：有人把手放上去才會動，人越多越快。推的人用 `Station.Work`（`Handhold`）跟著走，武器背在背上；敵人到面前就放手打。推的人倒下，`Siege` 找最近有空的人補上。器械打不壞，擋它只能射推它的人。
+
+模型在 `Fortress.Engines.cs`，用和堡壘一樣的工具畫。器械有 `Rigidbody` 的時候不算地面。
+
+調整：速度在 `SiegeEngine`，撞幾下破門在 `CastleGate.Strength`，撞的節奏在 `Ram`。
+
+## 城牆上的梯子
+
+- 立好的雲梯就是一座 `Ladder`，`Plan.Walk` 表示它靠在胸牆上，爬到頂要翻過去，見 [climbing.md](climbing.md)。
+- 路線靠 `NavGround.AddClimb` 接到牆上，單向，重算地面後會自己接回去。
+- 人走到附近才決定爬哪一把（`DuelistBrain.Walls.cs`）：近的、排隊人少的優先，一把最多五個人等，其他人在橋外等。爬到頂上不去，等一陣子就退下來。
+- 守方每個缺口有一隊步兵站在牆上，離開位置不超過 7 m。敵人從牆邊露頭就打。沒有人再來、院子裡已經有敵人的時候才下去。
+
+## 弓手
+
+守方弓手先站離攻擊點最近的塔和城牆（`Fortress.ArcherPosts`），攻方弓手站在木樁外。兩邊都用 `Station.Rooted`：站在原地，看得到誰就射誰。
+
+聲音：`scripts/gen-siege-sounds.py`。測試：`BattleTests`。

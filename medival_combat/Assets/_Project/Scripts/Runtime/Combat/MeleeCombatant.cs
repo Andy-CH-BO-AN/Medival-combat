@@ -398,7 +398,7 @@ namespace MedievalCombat.Combat
             ? ShieldBashExtendedPose.position.z + shield.BashRadius + 0.2f
             : 0f;
 
-        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null;
+        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null && AtWork == null;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;
@@ -1062,7 +1062,25 @@ namespace MedievalCombat.Combat
 
         // ------------------------------------------------------------------ phases and poses
 
-        private void LateUpdate() => Tick(Time.deltaTime);
+        /// <summary>His weapon stays as he holds it for now, as long as he does nothing with it.</summary>
+        public bool Rests { get; set; }
+
+        private float _rested;
+
+        private void LateUpdate()
+        {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Weapons);
+            if (Rests && CurrentPhase == Phase.Idle)
+            {
+                _rested += Time.deltaTime;
+                return;
+            }
+
+            // The time he rested counts for settling into his guard, not for a blow he has just begun.
+            float dt = Time.deltaTime + (CurrentPhase == Phase.Idle ? _rested : 0f);
+            _rested = 0f;
+            Tick(dt);
+        }
 
         private void Tick(float dt)
         {

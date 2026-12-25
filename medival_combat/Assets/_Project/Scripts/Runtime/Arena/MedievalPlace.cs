@@ -144,12 +144,30 @@ namespace MedievalCombat.Arena
 
             _fine = new Dictionary<Part, TownMesh>();
             _detail = new System.Random(seed);
+            _piecesApart = 0;
             AtTown();
             SurveyGround();
             BuildPlace();
             BuildWorldBoundary();
             BuildAtmosphereParticles();
 
+            PutUp(_generated);
+            int arenaLayer = ToArenaLayer(_generated);
+
+            // The people stay off the Arena layer, so that reflection probes see only what stands still.
+            Populate();
+            BuildReflectionProbes(arenaLayer);
+
+            _parts = null;
+            _fine = null;
+            _colDirt = null;
+            _colWood = null;
+            _colStone = null;
+        }
+
+        /// <summary>Makes objects of what has been drawn, one for each material and each kind of thing to bump into.</summary>
+        private void PutUp(Transform parent)
+        {
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)
             {
                 if (pair.Key != Part.Water && pair.Value.VertexCount > 0)
@@ -162,37 +180,59 @@ namespace MedievalCombat.Arena
             {
                 if (pair.Value.VertexCount > 0)
                 {
-                    AddPart(pair.Key, pair.Value.ToMesh($"Town_{pair.Key}"));
+                    AddPart(pair.Key, pair.Value.ToMesh($"Town_{pair.Key}"), parent);
                 }
             }
 
             if (_parts.TryGetValue(Part.Water, out MeshBuilder water))
             {
-                AddPart(Part.Water, water.ToMesh("Town_Water")).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                AddPart(Part.Water, water.ToMesh("Town_Water"), parent).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            AddCollisionMesh("Collision_Dirt", _colDirt, SurfaceKind.Dirt);
-            AddCollisionMesh("Collision_Wood", _colWood, SurfaceKind.Wood);
-            AddCollisionMesh("Collision_Stone", _colStone, SurfaceKind.Stone);
+            AddCollisionMesh("Collision_Dirt", _colDirt, SurfaceKind.Dirt, parent);
+            AddCollisionMesh("Collision_Wood", _colWood, SurfaceKind.Wood, parent);
+            AddCollisionMesh("Collision_Stone", _colStone, SurfaceKind.Stone, parent);
+        }
 
+        private static int ToArenaLayer(Transform root)
+        {
             int arenaLayer = LayerMask.NameToLayer(ArenaLayerName);
             if (arenaLayer >= 0)
             {
-                foreach (Transform child in _generated.GetComponentsInChildren<Transform>(true))
+                foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
                 {
                     child.gameObject.layer = arenaLayer;
                 }
             }
 
-            // The people stay off the Arena layer, so that reflection probes see only what stands still.
-            Populate();
-            BuildReflectionProbes(arenaLayer);
+            return arenaLayer;
+        }
 
-            _parts = null;
-            _fine = null;
-            _colDirt = null;
-            _colWood = null;
-            _colStone = null;
+        private int _piecesApart;
+
+        /// <summary>
+        /// Builds something that is an object of its own, to be moved or taken away later: a gate, a cart. It is
+        /// drawn with the same tools in its own space, now or long after the place itself was built.
+        /// </summary>
+        /// <param name="parent">Null: the place itself.</param>
+        protected Transform Apart(string name, Transform parent, Vector3 at, Quaternion turned, Action build)
+        {
+            (Dictionary<Part, MeshBuilder> parts, Dictionary<Part, TownMesh> fine, MeshBuilder dirt, MeshBuilder wood, MeshBuilder stone, Matrix4x4 place, System.Random detail) =
+                (_parts, _fine, _colDirt, _colWood, _colStone, _place, _detail);
+            (_parts, _fine) = (new Dictionary<Part, MeshBuilder>(), new Dictionary<Part, TownMesh>());
+            (_colDirt, _colWood, _colStone) = (new MeshBuilder(), new MeshBuilder(), new MeshBuilder());
+            _detail = new System.Random(seed + 7919 * ++_piecesApart); // what is built after it does not change with it
+            AtTown();
+            build();
+            AtTown();
+
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent != null ? parent : _generated, false);
+            go.transform.SetLocalPositionAndRotation(at, turned);
+            PutUp(go.transform);
+            ToArenaLayer(go.transform);
+            (_parts, _fine, _colDirt, _colWood, _colStone, _place, _detail) = (parts, fine, dirt, wood, stone, place, detail);
+            return go.transform;
         }
 
         /// <summary>Everything that stands, lies and grows here, with <see cref="BuildGround"/> after what stands on it.</summary>
@@ -206,17 +246,17 @@ namespace MedievalCombat.Arena
         /// <summary>Lets go of what <see cref="BuildPlace"/> and <see cref="Populate"/> kept hold of.</summary>
         protected abstract void Forget();
 
-        private MeshRenderer AddPart(Part part, Mesh mesh)
+        private MeshRenderer AddPart(Part part, Mesh mesh, Transform parent)
         {
             var go = new GameObject(part.ToString()) { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(_generated, false);
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = MaterialFor(part);
             return renderer;
         }
 
-        protected void AddCollisionMesh(string name, MeshBuilder builder, SurfaceKind kind)
+        protected void AddCollisionMesh(string name, MeshBuilder builder, SurfaceKind kind, Transform parent = null)
         {
             if (builder.VertexCount == 0)
             {
@@ -224,7 +264,7 @@ namespace MedievalCombat.Arena
             }
 
             var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
-            go.transform.SetParent(_generated, false);
+            go.transform.SetParent(parent != null ? parent : _generated, false);
             go.AddComponent<MeshCollider>().sharedMesh = builder.ToMesh($"Town_{name}", tangents: false);
             go.AddComponent<Surface>().Kind = kind;
         }

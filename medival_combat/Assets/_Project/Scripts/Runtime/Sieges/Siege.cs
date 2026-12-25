@@ -1,0 +1,536 @@
+using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Arena;
+using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
+using UnityEngine;
+
+namespace MedievalCombat.Sieges
+{
+    /// <summary>
+    /// The storming of the fortress by an army. The gates are shut and the drawbridges up; until there is a way
+    /// in, the attackers' squads wait out of the thick of the arrows while crews of theirs take the engines to
+    /// the wall and their archers shoot at the walls. The defenders' archers stand on walls and towers, the
+    /// others behind the gates, and go for whoever has got in.
+    /// </summary>
+    [DefaultExecutionOrder(-25)] // before the squads make their plans
+    public sealed class Siege : MonoBehaviour
+    {
+        /// <summary>Who is needed at an engine is looked for this often (s).</summary>
+        private const float RecruitEvery = 0.4f;
+        /// <summary>Whoever waits at a place that does not get on goes in where others have, after this long (s).</summary>
+        private const float OthersFirst = 20f;
+        /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
+        private const float ArcherWaits = 7f;
+        /// <summary>A bridge cart that has come no nearer than this does not hinder those who come out of the gate (m).</summary>
+        private const float OutOfTheWay = 14f;
+        /// <summary>At most so many guard a breach.</summary>
+        private const int GuardsEach = 10;
+        /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
+        private const float WallLeash = 7f, GuardWaits = 12f;
+
+        /// <summary>One place that is stormed, and how far they have got there.</summary>
+        private sealed class Storm
+        {
+            public Assault Place;
+            public CastleGate Gate;
+            /// <summary>One crossing before a gate; before a breach one for each ladder.</summary>
+            public readonly List<BridgeCart> Carts = new List<BridgeCart>();
+            public Ram Ram;
+            public readonly List<AssaultLadder> Ladders = new List<AssaultLadder>();
+            public bool IsOpen;
+
+            public void Dismiss()
+            {
+                Carts.ForEach(c => c.DismissCrew());
+                Ladders.ForEach(l => l.DismissCrew());
+                if (Ram != null)
+                {
+                    Ram.DismissCrew();
+                }
+            }
+        }
+
+        private readonly List<Storm> _storms = new List<Storm>();
+        private readonly List<DuelistBrain> _attackers = new List<DuelistBrain>(), _defenders = new List<DuelistBrain>();
+        private readonly Dictionary<Squad, Storm> _goes = new Dictionary<Squad, Storm>();
+        private Fortress _fortress;
+        private int _number;
+        private bool _begun;
+        private float _nextRecruit;
+        private float _firstIn = float.PositiveInfinity;
+        private MeleeCombatant _player;   // where he is one of the attackers
+        private Squad _withPlayer;        // whom the others take him to go with
+        private bool _comeOut;
+
+        public IEnumerable<BridgeCart> Carts => _storms.SelectMany(s => s.Carts);
+        public IEnumerable<Ram> Rams => _storms.Where(s => s.Ram != null).Select(s => s.Ram);
+
+        public IEnumerable<AssaultLadder> Ladders => _storms.SelectMany(s => s.Ladders);
+
+        /// <summary>There is a way in somewhere.</summary>
+        public bool IsBreached => !float.IsPositiveInfinity(_firstIn);
+
+        /// <summary>Shuts the gates and stands the engines ready. Before the ground is worked out.</summary>
+        public void Prepare(Fortress fortress, int attackers)
+        {
+            _fortress = fortress;
+            _number = attackers;
+            fortress.MakeReadyForSiege();
+            foreach (Assault place in SiegeLayout.Of(attackers))
+            {
+                var storm = new Storm { Place = place };
+                FortressLayout.Side side = FortressLayout.Sides[place.Side];
+                if (place.IsGate)
+                {
+                    storm.Gate = fortress.Gates[place.Gate];
+                    storm.Gate.Gave += OnGave;
+                    storm.Gate.Opened += OnOpened;
+                    storm.Carts.Add(BridgeCart.Build(fortress, side, place.Along, SiegeLayout.FirstEngine, FortressLayout.DrawTo, 3.2f, 1.6f));
+                    storm.Ram = Ram.Build(fortress, side, place.Along, SiegeLayout.SecondEngine, storm.Gate);
+                }
+                else
+                {
+                    // Every ladder has a crossing of its own; laid side by side they make one broad bridge.
+                    List<float> gaps = fortress.CrenelsAt(new FortressLayout.Breach(place.Side, place.Along), FortressLayout.LaddersEach);
+                    float half = (gaps.Count > 1 ? (gaps[gaps.Count - 1] - gaps[0]) / (gaps.Count - 1) : FortressLayout.LadderApart) * 0.5f - 0.03f;
+                    foreach (float along in gaps)
+                    {
+                        storm.Carts.Add(BridgeCart.Build(fortress, side, along, SiegeLayout.FirstEngine, FortressLayout.DitchTo, 2.6f, half));
+                        storm.Ladders.Add(AssaultLadder.Build(fortress, side, along, SiegeLayout.Ladders));
+                    }
+                }
+
+                _storms.Add(storm);
+            }
+        }
+
+        /// <summary>Takes charge of the squads once they stand there, in the order in which they were drawn up.</summary>
+        /// <param name="player">He goes where he likes; the others only have to know of him.</param>
+        public void Take(Host host, int attackingSide, MeleeCombatant player)
+        {
+            _player = player != null && player.Side == attackingSide ? player : null;
+            _withPlayer = _player != null ? host.Squads.FirstOrDefault(s => s.Side == attackingSide) : null;
+            int drawnUp = 0, drawnUpWithin = 0;
+            foreach (Squad squad in host.Squads)
+            {
+                bool storms = squad.Side == attackingSide;
+                int number = storms ? drawnUp++ : drawnUpWithin++;
+                squad.Waits = SiegeLayout.Front(storms, number, _number).at;
+                if (storms)
+                {
+                    Storm storm = _storms[number % _storms.Count];
+                    _goes[squad] = storm;
+                    squad.WayTo = other => MayGoIn(storm) ? NearestOf(other, squad.Centre) : null;
+                }
+                else
+                {
+                    squad.WayTo = other => FirstWithin(other, squad.Centre);
+                }
+
+                foreach (DuelistBrain man in squad.Members)
+                {
+                    (storms ? _attackers : _defenders).Add(man);
+                }
+            }
+
+            PostTheAttackersArchers();
+            PostTheDefendersArchers();
+            PostGuardsOnTheWall(host.Squads.Where(s => s.Side != attackingSide).ToList());
+        }
+
+        /// <summary>The fight is on.</summary>
+        public void Begin()
+        {
+            _begun = true;
+            SiegeSounds.Play(SoundId.Horn, _storms[0].Place.At(SiegeLayout.FirstSquad) + Vector3.up * 2f, 1f, 0.94f, matters: true);
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Storm storm in _storms)
+            {
+                if (storm.Gate != null)
+                {
+                    storm.Gate.Gave -= OnGave;
+                    storm.Gate.Opened -= OnOpened;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ archers
+
+        /// <summary>To either side of what is pushed up to the wall, in a loose line.</summary>
+        private void PostTheAttackersArchers()
+        {
+            var next = new Dictionary<Storm, int>();
+            var taken = new List<Vector3>();
+            foreach (DuelistBrain man in _attackers)
+            {
+                if (!man.Self.HasBow)
+                {
+                    continue;
+                }
+
+                Storm storm = _goes[man.Squad];
+                next.TryGetValue(storm, out int i);
+                for (int tries = 0; tries < 60; tries++, i++)
+                {
+                    float aside = (4.2f + i / 4 * 1.7f + i % 4 / 2 * 0.85f) * (i % 2 == 0 ? -1f : 1f); // the second row looks between the first
+                    float back = Mathf.Lerp(SiegeLayout.ArchersFrom, SiegeLayout.ArchersTo, i % 4 / 2 * 0.6f + i % 3 * 0.15f);
+                    Vector3 at = storm.Place.At(back, aside);
+                    if (FortressLayout.LaneGap(at.x, at.z) > 0.6f && !taken.Exists(t => Flat(t - at).sqrMagnitude < 0.8f * 0.8f)
+                        && NavGround.Current.TryPlace(new Vector3(at.x, FortressLayout.TerrainHeight(at.x, at.z), at.z), false, out Vector3 place, 0.8f))
+                    {
+                        taken.Add(place);
+                        man.Hold(new Station { Place = place, Facing = -storm.Place.Outwards, Rooted = true });
+                        i++;
+                        break;
+                    }
+                }
+
+                next[storm] = i;
+            }
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>The nearest to where the wall is stormed first. Who finds no place up there stays with his squad.</summary>
+        private void PostTheDefendersArchers()
+        {
+            var posts = new List<(Vector3 at, Vector3 facing, float far)>();
+            foreach ((Vector3 at, Vector3 facing) in _fortress.ArcherPosts())
+            {
+                float far = float.PositiveInfinity;
+                foreach (Storm storm in _storms)
+                {
+                    // Seen from where they come: whoever stands on the other side of the fortress is of no use.
+                    far = Mathf.Min(far, Vector3.Distance(at, storm.Place.At(14f)));
+                }
+
+                posts.Add((at, facing, far));
+            }
+
+            posts.Sort((a, b) => a.far.CompareTo(b.far));
+            int next = 0;
+            foreach (DuelistBrain man in _defenders)
+            {
+                while (man.Self.HasBow && next < posts.Count)
+                {
+                    (Vector3 at, Vector3 facing, _) = posts[next++];
+                    if (!NavGround.Current.TryPlace(at, false, out Vector3 place, 0.8f)
+                        || !NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
+                    {
+                        continue; // nobody could ever get at him there
+                    }
+
+                    man.Hold(new Station { Place = place, Facing = facing, Rooted = true });
+                    // He is up there already.
+                    man.GetComponent<Characters.FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
+        private void PostGuardsOnTheWall(List<Squad> squads)
+        {
+            var free = _defenders.Where(m => !m.Self.HasBow && m.Station == null).ToList();
+            int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
+            for (int i = 0; i < _storms.Count; i++)
+            {
+                if (_storms[i].Gate != null)
+                {
+                    continue;
+                }
+
+                Squad own = squads.ElementAtOrDefault(i);
+                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : 1).Take(each).ToList();
+                PostOnTheWall(guards, _storms[i].Place);
+                free.RemoveAll(guards.Contains);
+            }
+        }
+
+        /// <summary>In two ranks along the wall-walk where the ladders will come.</summary>
+        private static void PostOnTheWall(List<DuelistBrain> guards, Assault place)
+        {
+            const float apart = 0.95f, front = 1.05f, back = 1.95f;
+            int posted = 0;
+            foreach (DuelistBrain man in guards)
+            {
+                float aside = (posted % 2 == 0 ? 1f : -1f) * ((posted + 1) / 2) * apart;
+                Vector3 at = place.At(posted / 2 % 2 == 0 ? -front : -back, aside);
+                posted++;
+                if (NavGround.Current.TryPlace(at + Vector3.up * FortressLayout.WallTop, false, out Vector3 stand, 0.9f)
+                    && stand.y > FortressLayout.WallTop - 0.5f && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), stand, false))
+                {
+                    man.Hold(new Station { Place = stand, Facing = place.Outwards, Leash = WallLeash });
+                    man.GetComponent<Characters.FirstPersonMotor>().Teleport(stand + Vector3.up * 0.05f, Quaternion.LookRotation(place.Outwards).eulerAngles.y);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ who goes where
+
+        private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + OthersFirst;
+
+        /// <summary>Within the walls, up on them too.</summary>
+        private static bool IsWithin(Vector3 at) => FortressLayout.WallGap(at.x, at.z) < 0f;
+
+        private Vector3? NearestOf(Squad squad, Vector3 from) => Nearest(squad, from, within: false);
+
+        /// <summary>The nearest of these who has got in; null: they are all outside.</summary>
+        private Vector3? FirstWithin(Squad squad, Vector3 from) => Nearest(squad, from, within: true);
+
+        private Vector3? Nearest(Squad squad, Vector3 from, bool within)
+        {
+            Vector3? best = null;
+            float least = float.PositiveInfinity;
+            if (squad == _withPlayer && _player != null && !_player.IsDead && (!within || IsWithin(_player.transform.position)))
+            {
+                best = _player.transform.position;
+                least = (best.Value - from).sqrMagnitude;
+            }
+
+            foreach (DuelistBrain man in squad.Members)
+            {
+                if (man == null || man.Self.IsDead)
+                {
+                    continue;
+                }
+
+                Vector3 at = man.transform.position;
+                float far = (at - from).sqrMagnitude;
+                if (far < least && (!within || IsWithin(at)))
+                {
+                    least = far;
+                    best = at;
+                }
+            }
+
+            return best;
+        }
+
+        private void Update()
+        {
+            if (!_begun || Time.time < _nextRecruit)
+            {
+                return;
+            }
+
+            _nextRecruit = Time.time + RecruitEvery;
+            if (_withPlayer != null && _withPlayer.Standing == 0)
+            {
+                _withPlayer = _goes.Keys.Where(s => s.Standing > 0).OrderBy(s => (s.Centre - _player.transform.position).sqrMagnitude).FirstOrDefault() ?? _withPlayer;
+            }
+
+            if (_player != null && !_player.IsDead && !_attackers.Exists(a => a != null && !a.Self.IsDead))
+            {
+                ComeOut();
+                return;
+            }
+
+            foreach (Storm storm in _storms)
+            {
+                if (!storm.IsOpen && MayGoIn(storm) && (storm.Gate == null || !storm.Gate.IsOpen))
+                {
+                    storm.Dismiss(); // they go in elsewhere: nobody is to be called back out for this
+                    continue;
+                }
+
+                foreach (BridgeCart cart in storm.Carts)
+                {
+                    Man(cart, storm);
+                }
+
+                if (storm.Ram != null)
+                {
+                    storm.Ram.Goes = storm.Carts[0].IsLaid;
+                    Man(storm.Ram, storm);
+                }
+
+                for (int i = 0; i < storm.Ladders.Count; i++)
+                {
+                    storm.Ladders[i].Goes = storm.Carts[i].IsLaid;
+                    Man(storm.Ladders[i], storm);
+                }
+
+                bool wayIn = storm.Ram != null ? storm.Ram.IsThrough : storm.Ladders.Exists(l => l.Stands != null);
+                if (!storm.IsOpen && wayIn && !NavGround.Current.IsWorking)
+                {
+                    Opened(storm);
+                }
+            }
+
+            if (IsBreached)
+            {
+                SendTheArchersIn();
+                CallTheGuardsDown();
+                foreach (KeyValuePair<Squad, Storm> pair in _goes)
+                {
+                    if (MayGoIn(pair.Value))
+                    {
+                        pair.Key.Waits = null; // from now on it looks for the last man, and does not go back
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The player is the last of the attackers. Alone he could push no engine to the wall, and nobody would
+        /// ever get at him outside: those within open a gate, if none is, and go for him.
+        /// </summary>
+        private void ComeOut()
+        {
+            if (_comeOut)
+            {
+                return;
+            }
+
+            _comeOut = true;
+            foreach (DuelistBrain man in _defenders)
+            {
+                if (man == null || man.Self.IsDead)
+                {
+                    continue;
+                }
+
+                man.Squad.Waits = null; // from now on it looks for him
+                if (man.Station != null && !man.Self.HasBow)
+                {
+                    man.Hold(null);
+                }
+            }
+
+            if (_storms.Exists(s => s.Gate != null && s.Gate.IsOpen))
+            {
+                return; // over the wall nobody gets out again
+            }
+
+            // One that nothing stands before, if there is one: its bridge has room to come down.
+            Storm free = _storms.Find(s => s.Gate != null && s.Ram.Out > SiegeLayout.FirstEngine && (s.Carts[0].IsLaid || s.Carts[0].Out > OutOfTheWay));
+            if (free != null)
+            {
+                free.Ram.Goes = false;
+                SiegeSounds.Play(SoundId.CartCreak, free.Gate.transform.position + Vector3.up * 2f, 1f, 0.7f, matters: true);
+                free.Gate.OpenFromWithin();
+                return;
+            }
+
+            // Otherwise what stands there goes on by itself: the crossing falls over the ditch, and the ram through the gate.
+            Storm first = _storms.Find(s => s.Gate != null);
+            first.Carts[0].GoesByItself = true;
+            while (!first.Gate.IsOpen)
+            {
+                first.Gate.Strike(100f);
+            }
+        }
+
+        private void Opened(Storm storm)
+        {
+            storm.IsOpen = true;
+            if (!IsBreached)
+            {
+                _firstIn = Time.time;
+            }
+        }
+
+        private void SendTheArchersIn()
+        {
+            foreach (DuelistBrain man in _attackers)
+            {
+                if (man != null && man.Station is { Rooted: true } && !man.Self.IsDead && man.SeesNobodyFor > ArcherWaits && MayGoIn(_goes[man.Squad]))
+                {
+                    man.Hold(null);
+                }
+            }
+        }
+
+        private readonly Dictionary<DuelistBrain, float> _quietSince = new Dictionary<DuelistBrain, float>();
+
+        /// <summary>A guard on the wall whom nobody troubles any more goes down to where the enemies are.</summary>
+        private void CallTheGuardsDown()
+        {
+            bool intruders = _attackers.Exists(a => a != null && !a.Self.IsDead && IsWithin(a.transform.position))
+                || (_player != null && !_player.IsDead && IsWithin(_player.transform.position));
+            foreach (DuelistBrain man in _defenders)
+            {
+                if (man == null || man.Self.IsDead || man.Station == null || man.HasOwnTask)
+                {
+                    continue;
+                }
+
+                if (!intruders || man.Opponent != null || !_quietSince.TryGetValue(man, out float since))
+                {
+                    _quietSince[man] = Time.time;
+                }
+                else if (Time.time > since + GuardWaits)
+                {
+                    man.Hold(null);
+                }
+            }
+        }
+
+        /// <summary>Whoever is nearest and has nothing better to do lends a hand, those of this place first; archers only when nobody else is left.</summary>
+        private void Man(SiegeEngine engine, Storm storm)
+        {
+            while (engine.NeedsCrew && engine.Crew < engine.Places)
+            {
+                DuelistBrain best = null;
+                float least = float.PositiveInfinity;
+                foreach (DuelistBrain man in _attackers)
+                {
+                    if (man == null || man.Self.IsDead || man.Station?.Work != null || man.Self.OnLadder != null
+                        || IsWithin(man.transform.position) || (IsBreached && IsFighting(man)))
+                    {
+                        continue;
+                    }
+
+                    float cost = Vector3.Distance(man.transform.position, engine.transform.position) + (_goes[man.Squad] == storm ? 0f : 40f)
+                        + (man.Self.HasBow ? 1000f : 0f);
+                    if (cost < least)
+                    {
+                        least = cost;
+                        best = man;
+                    }
+                }
+
+                if (best == null)
+                {
+                    return;
+                }
+
+                engine.TakeOn(best);
+            }
+        }
+
+        /// <summary>An enemy is near him, on the same ground.</summary>
+        private static bool IsFighting(DuelistBrain man)
+        {
+            if (man.Opponent == null)
+            {
+                return false;
+            }
+
+            Vector3 to = man.Opponent.transform.position - man.transform.position;
+            return Mathf.Abs(to.y) < 1.5f && to.sqrMagnitude < 8f * 8f;
+        }
+
+        private static void OnOpened(CastleGate gate)
+        {
+            SiegeSounds.Play(SoundId.WoodCrash, gate.transform.position + gate.transform.forward * FortressLayout.DrawTo, 0.6f, 0.8f, matters: true); // the bridge comes down on the bank
+            NavGround.Current?.Refresh();
+        }
+
+        private void OnGave(CastleGate gate, CastleGate.Barrier barrier)
+        {
+            bool iron = barrier == CastleGate.Barrier.Portcullis;
+            SiegeSounds.Play(iron ? SoundId.HitMetal : SoundId.WoodCrash, gate.transform.position + Vector3.up * 2f, 1f, iron ? 0.6f : 1f, matters: true);
+            if (gate.IsOpen)
+            {
+                NavGround.Current?.Refresh(); // whoever takes a fallen man's place at the ram has to get through
+            }
+        }
+    }
+}

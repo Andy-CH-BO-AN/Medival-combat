@@ -16,6 +16,8 @@ namespace MedievalCombat.AI
     {
         /// <summary>The longest rise a man or a mount steps up (m), and the steepest slope (degrees): as their controllers have it.</summary>
         private const float Step = 0.35f, Slope = 45f;
+        /// <summary>With so much between them two may be on different floors (m).</summary>
+        private const float OneFloor = 1.8f;
 
         private readonly struct Kind
         {
@@ -53,6 +55,9 @@ namespace MedievalCombat.AI
         }
 
         private readonly Kind _foot, _riding;
+        private readonly Bounds _bounds;
+        private int _working;
+        private bool _again;
         private readonly NavMeshPath _path = new NavMeshPath();
         private static readonly Vector3[] Corners = new Vector3[256];
 
@@ -61,17 +66,97 @@ namespace MedievalCombat.AI
 
         private NavGround(List<NavMeshBuildSource> sources, Bounds bounds)
         {
-            _foot = new Kind(0.38f, 1.8f, sources, bounds);
-            _riding = new Kind(0.8f, 2.7f, sources != null ? Dry(sources, bounds) : null, bounds);
+            _bounds = bounds;
+            _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds);
+            _riding = new Kind(0.8f, 2.7f, sources != null ? Without(sources, bounds, true) : null, bounds);
         }
 
-        /// <summary>What there is for a mount: without the places closed to it.</summary>
-        private static List<NavMeshBuildSource> Dry(List<NavMeshBuildSource> sources, Bounds bounds)
+        /// <summary>What there is for a mount, or for a man on foot: without the places closed to it.</summary>
+        private static List<NavMeshBuildSource> Without(List<NavMeshBuildSource> sources, Bounds bounds, bool riding)
         {
-            var dry = new List<NavMeshBuildSource>(sources);
-            RidingLimits.Mark(dry, bounds);
-            return dry;
+            var open = new List<NavMeshBuildSource>(sources);
+            RidingLimits.Mark(open, bounds, riding);
+            return open;
         }
+
+        /// <summary>
+        /// Something has changed: a crossing was laid, a gate broken in. Works it out again in the background;
+        /// until then everybody goes by what was there.
+        /// </summary>
+        public void Refresh()
+        {
+            if (_working > 0)
+            {
+                _again = true;
+                return;
+            }
+
+            _again = false;
+            List<NavMeshBuildSource> sources = Sources(_bounds);
+            _working = 2;
+            foreach (bool riding in new[] { false, true })
+            {
+                (riding ? _riding : _foot).WorkOut(Without(sources, _bounds, riding), _bounds).completed += _ =>
+                {
+                    if (--_working > 0 || Current != this)
+                    {
+                        return;
+                    }
+
+                    LinkAgain();
+                    if (_again)
+                    {
+                        Refresh();
+                    }
+                };
+            }
+        }
+
+        private readonly List<(Vector3 from, Vector3 to, float cost)> _climbs = new List<(Vector3, Vector3, float)>();
+        private readonly List<NavMeshLinkInstance> _links = new List<NavMeshLinkInstance>();
+
+        /// <summary>From here men on foot can climb up to there, and not back. Ways lead over it; the climbing is their own affair.</summary>
+        /// <param name="cost">They would rather walk this much further than climb (m).</param>
+        public void AddClimb(Vector3 from, Vector3 to, float cost)
+        {
+            _climbs.Add((from, to, cost));
+            Link(from, to, cost);
+        }
+
+        private void Link(Vector3 from, Vector3 to, float cost)
+        {
+            if (TryPlace(from, false, out Vector3 start, 1.5f) && TryPlace(to, false, out Vector3 end, 1.5f))
+            {
+                _links.Add(NavMesh.AddLink(new NavMeshLinkData
+                {
+                    startPosition = start, endPosition = end, width = 0f, bidirectional = false, area = 0, agentTypeID = _foot.Settings.agentTypeID,
+                    costModifier = 1f + cost / Mathf.Max(Vector3.Distance(start, end), 0.1f), // a factor, not metres
+                }));
+            }
+        }
+
+        /// <summary>The ground has changed under them.</summary>
+        private void LinkAgain()
+        {
+            Unlink();
+            foreach ((Vector3 from, Vector3 to, float cost) in _climbs)
+            {
+                Link(from, to, cost);
+            }
+        }
+
+        private void Unlink()
+        {
+            foreach (NavMeshLinkInstance link in _links)
+            {
+                NavMesh.RemoveLink(link);
+            }
+
+            _links.Clear();
+        }
+
+        /// <summary>It is being worked out again.</summary>
+        public bool IsWorking => _working > 0;
 
         /// <summary>
         /// Works out the ground inside <paramref name="bounds"/>. It takes a moment (about a second for a
@@ -90,7 +175,7 @@ namespace MedievalCombat.AI
             Clear();
             List<NavMeshBuildSource> sources = Sources(bounds);
             NavGround ground = _coming = new NavGround(null, bounds);
-            AsyncOperation foot = ground._foot.WorkOut(sources, bounds), riding = ground._riding.WorkOut(Dry(sources, bounds), bounds);
+            AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds), riding = ground._riding.WorkOut(Without(sources, bounds, true), bounds);
             while (!foot.isDone || !riding.isDone)
             {
                 yield return null;
@@ -116,6 +201,7 @@ namespace MedievalCombat.AI
 
         public static void Clear()
         {
+            Current?.Unlink();
             Current?._foot.Remove();
             Current?._riding.Remove();
             Current = null;
@@ -146,7 +232,27 @@ namespace MedievalCombat.AI
                 return true; // off the known ground: nothing to say
             }
 
+            if (Mathf.Abs(to.y - start.y) > OneFloor)
+            {
+                // Seen from above the line runs on under a wall-walk or an upper floor; the way there does not.
+                if (!TryPlace(to, riding, out Vector3 end, 2f) || !NavMesh.CalculatePath(start, end, For(riding), _path))
+                {
+                    until = start;
+                    return false;
+                }
+
+                int count = _path.GetCornersNonAlloc(Corners);
+                bool whole = _path.status == NavMeshPathStatus.PathComplete && count <= 2;
+                until = whole ? to : count > 1 ? Corners[1] : start;
+                return whole;
+            }
+
             bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
+            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
+            {
+                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
+            }
+
             until = blocked ? hit.position : to;
             return !blocked;
         }

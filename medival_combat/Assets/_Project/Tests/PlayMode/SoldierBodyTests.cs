@@ -46,6 +46,45 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Two men do the same, one of them posed only four times a second for as long as he just stands there.</summary>
+        [UnityTest]
+        public IEnumerator SparedWhileHeStands_HeStrikesAsFastAsAnyone()
+        {
+            var world = new MountTestWorld();
+            try
+            {
+                MeleeCombatant[] strikers = { world.Fighter(Vector3.zero, 0f), world.Fighter(new Vector3(8f, 0f, 0f), 0f) };
+                MeleeCombatant[] struck = strikers.Select(s => world.Fighter(s.transform.position + Vector3.forward * 1.5f, 0f)).ToArray();
+                SoldierBody spared = strikers[1].GetComponent<SoldierBody>();
+                spared.PoseEvery = 0.25f;
+                float end = Time.time + 2f;
+                while (!spared.IsSpared || !strikers[1].Rests)
+                {
+                    Assert.That(Time.time, Is.LessThan(end), "he is posed every frame all the same");
+                    yield return null;
+                }
+
+                Assert.That(strikers.All(s => s.TryStartAttack(SwingDirection.Right)), Is.True, "the blow did not start");
+                var hurtAt = new float[2];
+                end = Time.time + 2f;
+                while (hurtAt.Any(t => t == 0f))
+                {
+                    Assert.That(Time.time, Is.LessThan(end), "not both of them were hit");
+                    yield return null;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        hurtAt[i] = hurtAt[i] == 0f && struck[i].Health.Current < struck[i].Health.Max ? Time.time : hurtAt[i];
+                    }
+                }
+
+                Assert.That(hurtAt[1], Is.EqualTo(hurtAt[0]).Within(0.05f), "his blow comes sooner or later than the other's");
+            }
+            finally
+            {
+                world.Clear();
+            }
+        }
+
         [Test]
         public void SoldierPrefabs_AreValidHumanoidsAboutManHigh()
         {

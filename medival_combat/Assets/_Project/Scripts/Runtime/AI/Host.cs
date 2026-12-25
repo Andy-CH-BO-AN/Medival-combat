@@ -65,6 +65,7 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Thoughts);
             float dt = Time.deltaTime;
             foreach (Squad squad in _squads)
             {

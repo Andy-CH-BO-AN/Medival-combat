@@ -135,6 +135,9 @@ namespace MedievalCombat.Arena
             _towerStairs.Clear();
             _towerRooms.Clear();
             _weaponProps = null;
+            _gates.Clear();
+            _crenels.Clear();
+            _stakesInTheWay = null;
         }
 
         protected override void BuildReflectionProbes(int arenaLayer)

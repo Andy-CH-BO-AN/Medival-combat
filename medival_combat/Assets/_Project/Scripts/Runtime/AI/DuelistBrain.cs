@@ -170,6 +170,7 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Thoughts);
             _sinceThought += Time.deltaTime;
             if (_sinceThought < ThinkEvery)
             {
@@ -187,6 +188,12 @@ namespace MedievalCombat.AI
             bool down = _reactions != null && _reactions.IsDown;
             bool able = !down && !_self.IsDead;
             if (able && MindsTowers(dt))
+            {
+                return;
+            }
+
+            if (able && Squad != null && Station != null && Mine == null
+                && (Station.Work != null ? Works(dt) : Station.Rooted && _self.HasBow && ShootsFromHisPlace(dt)))
             {
                 return;
             }

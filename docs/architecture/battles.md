@@ -1,6 +1,6 @@
 # 會戰
 
-`Scripts/Runtime/Battles/`。玩家是其中一邊的一員，一邊全滅就結束。
+`Scripts/Runtime/Battles/`。玩家是其中一邊的一員，一邊全滅就結束。堡壘是攻城，勝負看平民，見 [siege.md](siege.md)。
 
 ## 流程
 
@@ -14,8 +14,22 @@
 
 `AllegianceLight`：30 m 內自己人邊緣藍光、敵人橘光。鐵血模式關掉光，準心指到敵人仍會變紅。`BattleHud` 顯示剩餘人數（沉浸模式要按住 Tab）。號角提示見 [feedback.md](feedback.md)。
 
-`BattleGround` 處理各場地怎麼擺陣：草地拉開距離、競技場騎兵上限、城鎮和堡壘由城門攻入。`Strays`、`Fallen` 處理走散和倒下的人。`Crowd` 避免疊在一起。
+`BattleGround` 處理各場地怎麼擺陣：草地拉開距離、競技場騎兵上限、城鎮由城門攻入。堡壘是攻城，見 [siege.md](siege.md)。`Strays`、`Fallen` 處理走散和倒下的人。`Crowd` 避免疊在一起。
 
 弓手佔塔見 [climbing.md](climbing.md)。騎兵 AI 見 [ai.md](ai.md)、[mounts.md](mounts.md)。
+
+## 人多時省著算
+
+`Thrift` 決定誰可以少算，6 m 內有敵人的人永遠全速：
+
+- 28 m 外每秒擺 15 次姿勢，55 m 外 8 次，鏡頭外（8 m 以上）4 次。`SoldierBody.PoseEvery`，中間保留上一次的姿勢；揮刀、格擋、受擊、爬梯、推器械時一律每幀算。
+- 45 m 外不投影，30 m 外皮膚只跟兩根骨頭。
+- 站著等、20 m 內沒有敵人、又遠或看不到的人，思考次數減半。站著的人腳下探地放慢。
+
+新增每個人每幀都要跑的東西時，想一下能不能跟著 `SoldierBody.IsSpared` 一起停。
+
+## 量每格時間
+
+會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間，以及思考、走動、姿勢、武器各佔多少；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，Mac 上是 `~/Library/Application Support/DefaultCompany/medival_combat/`。數字來自 `FrameCosts`，正式版也有。
 
 測試：`BattleTests`、`SquadTests`；會戰選單在 `ArenaLobbyTests`。

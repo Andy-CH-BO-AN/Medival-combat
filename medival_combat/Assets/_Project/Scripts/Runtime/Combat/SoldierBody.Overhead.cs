@@ -24,7 +24,7 @@ namespace MedievalCombat.Combat
         private void FollowOverhead()
         {
             bool held = _climbs && _combatant.ShieldOverhead && _left != null;
-            _overhead = Mathf.MoveTowards(_overhead, held ? 1f : 0f, Time.deltaTime / OverheadSeconds);
+            _overhead = Mathf.MoveTowards(_overhead, held ? 1f : 0f, _elapsed / OverheadSeconds);
             if (held == _heldOverhead)
             {
                 return;

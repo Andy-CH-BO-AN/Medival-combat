@@ -74,6 +74,12 @@ namespace MedievalCombat.Feedback
         Horn,
         /// <summary>One stroke of a town's alarm bell.</summary>
         AlarmBell,
+        /// <summary>A ram's iron head on a gate.</summary>
+        RamBlow,
+        /// <summary>Heavy timber that breaks, or drops into its place.</summary>
+        WoodCrash,
+        /// <summary>A loaded cart or engine of war rolling on.</summary>
+        CartCreak,
     }
 
     /// <summary>

@@ -183,17 +183,22 @@ namespace MedievalCombat.Combat
             {
                 HandsOnRungs();
             }
+            else if (_works)
+            {
+                HandsAtWork();
+            }
             else
             {
                 PlaceHands();
             }
 
-            if (Ladder.All.Count == 0 && _slung <= 0f)
+            float t = (Time.time - _handsChanged) / HandsChange;
+            if (Ladder.All.Count == 0 && !_works && t >= 1f && _slung <= 0f)
             {
                 return;
             }
 
-            float t = (Time.time - _handsChanged) / HandsChange;
+            _armsKeptAt = Time.frameCount;
             for (int i = 0; i < ArmBones.Length; i++)
             {
                 Transform bone = Bone(ArmBones[i]);
@@ -210,7 +215,7 @@ namespace MedievalCombat.Combat
                 _armsShown[i] = bone.localRotation;
             }
 
-            _slung = _mannequin.IsLimp || _mannequin.IsGettingUp ? 0f : Mathf.MoveTowards(_slung, _climbs ? 1f : 0f, Time.deltaTime / HandsChange);
+            _slung = _mannequin.IsLimp || _mannequin.IsGettingUp ? 0f : Mathf.MoveTowards(_slung, _climbs || _works ? 1f : 0f, _elapsed / HandsChange);
             if (_slung > 0f && _right != null && _left != null)
             {
                 // From behind the right shoulder down to the left hip, flat on his back.

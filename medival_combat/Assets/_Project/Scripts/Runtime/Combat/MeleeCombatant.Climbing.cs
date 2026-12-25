@@ -32,6 +32,11 @@ namespace MedievalCombat.Combat
         {
             OnLadder = null;
             ShieldOverhead = false;
+            TakeWeaponInHandAgain();
+        }
+
+        private void TakeWeaponInHandAgain()
+        {
             if (!IsDead && CurrentPhase == Phase.Idle)
             {
                 EnterPhase(Phase.ChangingWeapon);

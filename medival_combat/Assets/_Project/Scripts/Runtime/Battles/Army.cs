@@ -132,6 +132,21 @@ namespace MedievalCombat.Battles
         private static int Ride(MountRoster mounts, Random rng) =>
             mounts != null && mounts.Count > 0 ? 1 + rng.Next(mounts.Count) : 1;
 
+        /// <summary>The plainest sword for one hand; where there is none, whatever comes first.</summary>
+        public static int OneHandedSword(WeaponCatalog weapons)
+        {
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                WeaponDefinition weapon = weapons.Get(i);
+                if (!weapon.IsBareHanded && !weapon.HasAxeHead && Suits(TroopKind.Sword, weapon))
+                {
+                    return i;
+                }
+            }
+
+            return 0;
+        }
+
         /// <summary>What a man of this kind carries, by what the weapon is, so that a new one finds its place by itself.</summary>
         private static bool Suits(TroopKind kind, WeaponDefinition weapon)
         {

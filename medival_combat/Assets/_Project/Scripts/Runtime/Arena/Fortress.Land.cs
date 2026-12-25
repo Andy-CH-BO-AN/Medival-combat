@@ -65,7 +65,7 @@ namespace MedievalCombat.Arena
             {
                 foreach ((float x, float z, float scale, TownTreeMesh.Kind kind) in new[]
                 {
-                    (-24.5f, 5.4f, 0.72f, TownTreeMesh.Kind.Oak), (-8f, -31f, 0.6f, TownTreeMesh.Kind.Oak),
+                    (-24.5f, 5.4f, 0.72f, TownTreeMesh.Kind.Oak), (-4f, -31.4f, 0.6f, TownTreeMesh.Kind.Oak),
                     (-58f, -46f, 1.05f, TownTreeMesh.Kind.Oak), (-14f, -66f, 0.95f, TownTreeMesh.Kind.TallOak), (30f, -62f, 1.1f, TownTreeMesh.Kind.Oak), (78f, -30f, 1f, TownTreeMesh.Kind.Oak),
                 })
                 {
@@ -75,7 +75,7 @@ namespace MedievalCombat.Arena
                 for (int i = 0; i < 120; i++)
                 {
                     float x = Next(-120f, 130f), z = Next(-120f, 130f), out0 = L.WallGap(x, z);
-                    if (out0 > 17f && L.WayGap(x, z) > 2f)
+                    if (out0 > 17f && L.WayGap(x, z) > 2f && L.LaneGap(x, z) > 1.5f)
                     {
                         PlacePlant(new Vector3(x, Ground(x, z) - 0.05f, z), Next(0.7f, 1.4f), TownTreeMesh.Kind.Bush, false);
                     }
@@ -86,7 +86,7 @@ namespace MedievalCombat.Arena
             {
                 float x = Next(-170f, 180f), z = Next(-150f, 180f), out0 = L.WallGap(x, z);
                 bool ditch = out0 > L.DitchFrom && out0 < L.DitchTo;
-                if ((out0 < 18f && !ditch) || L.WayGap(x, z) < 2.6f || Next(0f, 1f) > (ditch ? 1f : 0.35f + 0.8f * Noise(x, z, 30f)))
+                if ((out0 < 18f && !ditch) || L.WayGap(x, z) < 2.6f || L.LaneGap(x, z) < 1.5f || Next(0f, 1f) > (ditch ? 1f : 0.35f + 0.8f * Noise(x, z, 30f)))
                 {
                     continue;
                 }
@@ -118,7 +118,7 @@ namespace MedievalCombat.Arena
                     // Cleared for a bowshot round the walls, open to the south, thick in the north.
                     float clear = 27f + 14f * Mathf.Clamp01((-z - 20f) / 60f);
                     float chance = Step(clear, clear + 34f, out0) * Mathf.InverseLerp(0.16f, 0.5f, glade + 0.16f * Mathf.Clamp01(z / 60f)) + (out0 > 20f ? 0.03f : 0f);
-                    if (dice > chance || L.WayGap(x, z) < 4f || Sq(x - Shrine.x) + Sq(z - Shrine.z) < 60f)
+                    if (dice > chance || L.WayGap(x, z) < 4f || L.LaneGap(x, z) < 1.5f || Sq(x - Shrine.x) + Sq(z - Shrine.z) < 60f)
                     {
                         continue;
                     }

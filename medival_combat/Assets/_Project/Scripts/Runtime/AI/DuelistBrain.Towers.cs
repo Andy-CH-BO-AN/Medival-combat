@@ -66,14 +66,14 @@ namespace MedievalCombat.AI
                     return null;
                 }
 
-                return Ladder.Of(opponent);
+                return TowerOf(opponent);
             }
         }
 
         /// <summary>Where one has to walk to get at him: before his ladder, or with a bow, back to where he shows over the rail.</summary>
         private Vector3 WayTo(MeleeCombatant one)
         {
-            Ladder ladder = Ladder.Of(one);
+            Ladder ladder = TowerOf(one);
             if (ladder == null || one.transform.position.y - transform.position.y < SameLevel)
             {
                 return one.transform.position;
@@ -185,6 +185,12 @@ namespace MedievalCombat.AI
         private void Climb(float dt)
         {
             Ladder ladder = _self.OnLadder;
+            if (ladder.Shape.OnWall)
+            {
+                ClimbTheWall(ladder, dt);
+                return;
+            }
+
             if (_goesUp && _post == null && (opponent == null || opponent.IsDead || Ladder.Of(opponent) != ladder))
             {
                 MeleeCombatant another = EnemyOn(ladder);
@@ -369,6 +375,7 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has.</summary>
+        /// <param name="deck">Null: from where he stands.</param>
         private MeleeCombatant BestBelow(Ladder deck)
         {
             Crowd.Near(transform.position, BowSight * 1.4f, Around);
@@ -407,7 +414,7 @@ namespace MedievalCombat.AI
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
-            Vector3 eye = deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight;
+            Vector3 eye = deck != null ? deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight : Eye;
             return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
         }
 
