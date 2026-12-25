@@ -181,6 +181,23 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>He was pushed up on a table in a room: his way leads over the floor of it, not down from the roof over his head.</summary>
+        [Test]
+        public void FromATableTop_TheWayLeadsAcrossTheRoom_NotFromTheRoof()
+        {
+            const float table = 0.8f, roof = 4.6f;
+            var goal = new Vector3(0f, 0f, 8f);
+            _world.Box("Table", new Vector3(0f, table * 0.5f, 0f), new Vector3(1.6f, table, 1f));
+            _world.Box("Roof", new Vector3(0f, roof - 0.1f, 0f), new Vector3(20f, 0.2f, 20f));
+            NavGround ground = NavGround.Build(new Bounds(Vector3.zero, new Vector3(30f, 20f, 30f)));
+
+            var from = new Vector3(0f, table, 0f);
+            var way = new List<Vector3>();
+            Assert.That(ground.TryFindWay(from, goal, false, way), Is.True, "no way at all");
+            Assert.That(way.Select(corner => corner.y), Is.All.LessThan(table), "it leads over the roof");
+            Assert.That(Vector3.Distance(way[^1], goal), Is.LessThan(0.5f), "it does not get there");
+        }
+
         /// <summary>All of them press to the same place, striking as they go: the arm of one is always in another.</summary>
         [UnityTest]
         public IEnumerator ACrowdPressedTogether_StaysOnTheGround()

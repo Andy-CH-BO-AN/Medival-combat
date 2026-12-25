@@ -59,7 +59,8 @@ namespace MedievalCombat.Tests
             Assert.That(raids.Strokes, Is.GreaterThan(0), "no bell");
             Assert.That(raids.Guards, Is.EqualTo(30));
             Assert.That(player.Side, Is.EqualTo(Sides.Townsfolk), "the town would strike the player who helps it");
-            DuelistBrain[] called = Object.FindObjectsByType<DuelistBrain>().Where(b => b.Station != null).ToArray();
+            // Not FindObjectsByType: the town marks its people DontSave, and it leaves those out.
+            DuelistBrain[] called = MeleeCombatant.All.Select(m => m.GetComponent<DuelistBrain>()).Where(b => b != null && b.Station != null).ToArray();
             Assert.That(called.Length, Is.EqualTo(30), "every guard has a post");
             Assert.That(called.Count(b => b.Station.Tower != null), Is.EqualTo(11), "seven archers on the towers and four who go up");
             MeleeCombatant[] raiders = MeleeCombatant.All.Where(m => m.Side == Sides.Raiders).ToArray();
