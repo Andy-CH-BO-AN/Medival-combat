@@ -153,7 +153,9 @@ Things that go wrong:
 
 ## 4. Check
 
-1. Tests: `python3 .ai/skills/fix-hand-animation/scripts/muted_unity.py test`. Tests go over the
+1. Tests: `python3 .ai/skills/fix-hand-animation/scripts/muted_unity.py test <suites>`, with only the
+   suites for what you imported (section 7 of `medival_combat/Assets/_Project/Tests/AGENTS.md`). For
+   a character: `SoldierBodyTests SoldierMotionTests BowTests FirstPersonBodyTests`. They go over the
    whole roster, so a new character is covered once it is in the list.
 2. Measure: `… muted_unity.py capture …/photos/wrists.cs`.
 3. Look: `photos/hands.cs`, `photos/bodies.cs` and `photos/first_person.cs`. Zoom in on both hands.

@@ -15,7 +15,7 @@ rarely a bad clip. It is a wrong model, a wrong rest pose, or a target no arm ca
 2. **Measure it** per frame.
 3. **Compare** a character that fails with one that passes, same weapon, same swing.
 4. **Fix the cause**, in the model if the model is wrong.
-5. **Look again** at every character and weapon, then run all tests.
+5. **Look again** at every character and weapon, then run the related test suites.
 6. **Remove every attempt that did not help.** Say plainly when a guess was wrong.
 
 ## Tools
@@ -25,8 +25,8 @@ open. At most two at once on a 16 GB machine.
 
 ```bash
 M=.ai/skills/fix-hand-animation/scripts
-python3 $M/muted_unity.py test                                 # all PlayMode tests
-python3 $M/muted_unity.py test BowTests SoldierBodyTests       # some
+python3 $M/muted_unity.py test BowTests SoldierBodyTests       # the related suites
+python3 $M/muted_unity.py test                                 # all; when: Tests/AGENTS.md, section 8
 python3 $M/muted_unity.py capture $M/photos/hands.cs           # pictures and numbers
 LOOKS=0,11 WEAPONS=W_Fists python3 $M/muted_unity.py capture $M/photos/hands.cs
 ```

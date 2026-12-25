@@ -23,6 +23,9 @@ mode, producing `medival_combat/Builds/macOS/MedievalCombat.app` (git-ignored).
 2. **Check out what you mean to test, with a clean tree.** The build uses
    whatever is checked out, uncommitted changes included. Note the branch and
    commit (the script prints them).
+3. **In a new git worktree, clone `Library/` first.** Without it Unity imports
+   every asset again before it builds. The commands are under 「新的 git worktree」
+   in `docs/architecture/editor.md`.
 
 ## Build
 
@@ -39,7 +42,7 @@ scripts/build-macos.sh --smoke
   and finds it under Unity Hub. Set `UNITY=/path/to/Unity` to use another editor.
 - Logs: `medival_combat/Logs/build-macos.log` (build) and
   `medival_combat/Logs/smoke-macos.log` (headless run). Read them when it fails.
-- A build takes a minute or two; run it in the foreground with a long timeout.
+- With `Library/` in place a build takes a minute or two; run it in the foreground with a long timeout.
 
 ## After building
 
