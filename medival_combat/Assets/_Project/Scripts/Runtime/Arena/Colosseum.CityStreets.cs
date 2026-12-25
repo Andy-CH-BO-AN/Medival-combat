@@ -27,9 +27,11 @@ namespace MedievalCombat.Arena
             Ring(flags, 44f, 51f, 0.015f, 0.95f);
             kerb.Tint = new Color(0.80f, 0.77f, 0.72f);
             Ring(kerb, 50.95f, 51.5f, 0.03f, 1f);
+            Sweep(kerb, 50.95f, 0f, 50.95f, 0.03f, Vector2.left); // or the light shows under it
+            Sweep(kerb, 51.5f, -0.02f, 51.5f, 0.03f, Vector2.right);
             kerb.Tint = Color.white;
             basalt.Tint = new Color(1.16f, 1.12f, 1.06f);
-            float[] rings = { 51.45f, 57f, C.PlazaD, 72f, 80f, 88f, 96f, C.InnerD, C.RingStreetD, 120f, 130f, 138f, C.OuterD, C.WallD, C.WallD + 5f };
+            float[] rings = { 50.9f, 57f, C.PlazaD, 72f, 80f, 88f, 96f, C.InnerD, C.RingStreetD, 120f, 130f, 138f, C.OuterD, C.WallD, C.WallD + 5f };
             for (int i = 0; i < rings.Length - 1; i++)
             {
                 basalt.Tint = Color.white * (i < 2 ? 1.16f : i % 2 == 0 ? 1.02f : 0.96f);

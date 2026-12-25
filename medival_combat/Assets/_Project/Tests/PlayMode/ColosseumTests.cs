@@ -178,6 +178,16 @@ namespace MedievalCombat.Tests
             city.Look(ColosseumLayout.Point(1f, ColosseumLayout.GalleryEndD - 1f, ColosseumLayout.GalleryY + 1.7f), ColosseumLayout.Normal(1f));
             Assert.That(city.CityMoves && city.ArenaMoves && bench.enabled, Is.True, "both, from the windows of the gallery");
             Assert.That(city.Count().hidden, Is.EqualTo(0));
+
+            // Up on the benches those around the player are people with faces, and go back into the crowd behind him.
+            Vector3 among = ColosseumLayout.Point(3.6f, 12f, ColosseumLayout.PodiumHeight + 6.5f);
+            ColosseumNearPublic near = colosseum.NearPublic;
+            near.Look(among, true);
+            near.Folk.Advance(1f / 60f, among, ColosseumLayout.Normal(3.6f));
+            Assert.That(near.Count, Is.GreaterThan(0), "someone sits there");
+            Assert.That(near.Folk.Whole, Is.GreaterThan(0), "and the nearest is a whole model");
+            near.Look(among, false);
+            Assert.That(near.Count, Is.EqualTo(0));
         }
 
         [UnityTearDown]

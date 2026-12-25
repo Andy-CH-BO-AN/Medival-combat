@@ -153,6 +153,11 @@ namespace MedievalCombat.Arena
         {
             Destroy(_built);
             (_key, _built) = (null, new List<Mesh>());
+            foreach (Placed person in People)
+            {
+                person.Hidden = false; // there is nothing left to put him back into
+            }
+
             People.Clear();
         }
 

@@ -9,14 +9,14 @@ namespace MedievalCombat.Arena
     /// in the streets, who wear the same and start from the same pose, but move, and of whom the nearest are whole
     /// models (<see cref="RomanStreetFolk"/>).
     /// </summary>
-    internal sealed class ColosseumNearPublic : MonoBehaviour
+    public sealed class ColosseumNearPublic : MonoBehaviour
     {
         /// <summary>From this near they come out (m), and go back in from a little farther; never more of them than this.</summary>
         public const float Within = 15f, Beyond = 17f;
         public const int Most = 150;
         /// <summary>So often it is looked who is near (s), and so many change at a time.</summary>
         private const float Every = 0.1f;
-        private const int AtOnce = 24;
+        private const int AtOnce = 12;
 
         private readonly Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person> _out = new Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person>();
         private readonly List<(float distance, ColosseumCrowd.Placed who)> _near = new List<(float, ColosseumCrowd.Placed)>();

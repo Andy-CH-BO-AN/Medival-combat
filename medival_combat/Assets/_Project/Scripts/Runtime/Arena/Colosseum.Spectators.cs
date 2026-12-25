@@ -13,8 +13,8 @@ namespace MedievalCombat.Arena
     public sealed partial class Colosseum
     {
         private ColosseumNearPublic _nearPublic;
-        /// <summary>Those of the seated public who stand in for themselves while the player is near; null in the editor.</summary>
-        internal ColosseumNearPublic NearPublic => _nearPublic;
+        /// <summary>Those of the seated public whom the player is near to; null in edit mode.</summary>
+        public ColosseumNearPublic NearPublic => _nearPublic;
 
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 

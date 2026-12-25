@@ -102,10 +102,12 @@ def blurred(a, mask, radius):
 def undyed(picture, cloth, plain):
     """Cloth without its colour, folds and wear kept: a dye multiplies it."""
     grey, striped = picture.mean(2), picture[:, :, 0] > 1.7 * picture[:, :, 1]
-    red = (striped & cloth).sum() < 0.5 * cloth.sum()  # stripes on something white, and not red all over
-    fold = np.zeros_like(grey)
-    for part, light in ((cloth & ~striped, 1.0), (cloth & striped, 0.55)) if red else ((cloth, 1.0),):
-        fold = np.where(part, light * np.clip(grey / max(0.02, np.median(grey[part]) if part.any() else 1.0), 0.45, 1.4), fold)
+    if 0.02 < (striped & cloth).sum() / max(1, cloth.sum()) < 0.5:  # red stripes on something white: darker ones stay
+        fold = np.zeros_like(grey)
+        for part, light in ((cloth & ~striped, 1.0), (cloth & striped, 0.55)):
+            fold = np.where(part, light * np.clip(grey / max(0.02, np.median(grey[part])), 0.45, 1.4), fold)
+    else:
+        fold = np.clip(grey / np.maximum(blurred(grey, cloth, max(8, len(grey) // 24)), 0.02), 0.45, 1.4)
     fold = np.where(plain, 1.0, fold)
     plain = np.clip(0.70 * fold ** 0.9, 0, 1)[..., None] * np.array([1.0, 0.985, 0.955])
     return np.where(cloth[..., None], plain, picture)

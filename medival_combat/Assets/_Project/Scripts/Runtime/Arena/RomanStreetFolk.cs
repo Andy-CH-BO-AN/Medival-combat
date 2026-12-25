@@ -117,7 +117,7 @@ namespace MedievalCombat.Arena
         public const float CloseWithin = 10f, CloseBeyond = 11.5f;
         /// <summary>How high whoever sits does so in the recording (m).</summary>
         public const float SeatHeight = 0.47f, StepHeight = 0.387f;
-        private const float SolidWithin = 14f, IndoorsWithin = 17f, ShadowWithin = 32f;
+        private const float SolidWithin = 14f, IndoorsWithin = 17f, ShadowWithin = 70f;
         /// <summary>Whoever is whole already gives way only to somebody nearer by this much (m).</summary>
         private const float Stays = 0.7f;
         private const float QueueGap = 0.95f;
@@ -128,6 +128,7 @@ namespace MedievalCombat.Arena
         private readonly Stack<Person> _away = new Stack<Person>();
         private RomanCloseUp[] _whole;
         private float[] _reach = Reach;
+        private float _shadows = ShadowWithin;
         private Func<bool> _moves;
         private Material[] _skins = Array.Empty<Material>();
         private Material[] _dyes = Array.Empty<Material>();
@@ -165,6 +166,7 @@ namespace MedievalCombat.Arena
             }
 
             (_moves, _eyes, _reach) = (moves, eyes, reach);
+            _shadows = reach == Reach ? ShadowWithin : reach[0]; // the rest of the public throws none either
             _skins = Array.ConvertAll(Skins, skin => Tinted(material, skin));
             _dyes = Array.ConvertAll(Dyes, dye => Tinted(material, dye));
             _whole = new RomanCloseUp[CloseUps];
@@ -355,7 +357,7 @@ namespace MedievalCombat.Arena
         {
             if (_moves == null || !Application.isPlaying || !_moves())
             {
-                Posed = 0;
+                Posed = Whole = 0;
                 return;
             }
 
@@ -432,7 +434,7 @@ namespace MedievalCombat.Arena
                     Record(person, level);
                 }
 
-                ShadowCastingMode shadows = !sparing || distance < ShadowWithin ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                ShadowCastingMode shadows = (!sparing && _shadows >= ShadowWithin) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 if (person.Renderer.shadowCastingMode != shadows)
                 {
                     person.Renderer.shadowCastingMode = shadows;

@@ -9,6 +9,7 @@
 | `.Cavea` `.Stairs` | 三層看台、走道、最上面的迴廊。迴廊的窗開在外牆上，看得到城 |
 | `.Facade` `.Pulvinar` `.Cloth` | 拱廊外牆和主門柱廊、皇帝包廂、遮陽篷和旗 |
 | `.Spectators` `ColosseumCrowd` `ColosseumSpectatorPool` | 約 4000 個坐著不動的觀眾（合成網格），前排和包廂約 50 個會動的 |
+| `ColosseumNearPublic` | 玩家走近時，把 15 公尺內的觀眾從合成網格拿出來，換成有臉、會動的人（`RomanStreetFolk`） |
 | `.City*` `RomanCity*` `RomanStreetFolk` | 外面的城，見 [roman-city.md](roman-city.md) |
 
 `SandMarks` 在沙地上留血跡和腳印，舊痕跡會重用。
