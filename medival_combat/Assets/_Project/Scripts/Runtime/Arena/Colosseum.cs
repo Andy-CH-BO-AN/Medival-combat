@@ -603,6 +603,7 @@ namespace MedievalCombat.Arena
             // Scenes built before Part.Statue existed fall back to the stonework's marble.
             statue.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Statue) ?? MaterialFor(Part.Marble);
             _statues.Add(statue.transform);
+            _collision.Box(ground + Vector3.up * (height + 0.9f * scale), new Vector3(0.6f, 1.8f, 0.6f) * scale, facing);
         }
 
         // ------------------------------------------------------------------ fire
@@ -618,6 +619,7 @@ namespace MedievalCombat.Arena
                 bronze.Cylinder(p, Vector3.up, 0.32f, 0.28f, 0.12f, 12);
                 bronze.Cylinder(p + Vector3.up * 0.12f, Vector3.up, 0.09f, 0.07f, 0.95f, 8);
                 bronze.Cylinder(p + Vector3.up * 1.05f, Vector3.up, 0.18f, 0.48f, 0.3f, 14);
+                _collision.Cylinder(p, Vector3.up, 0.3f, 0.35f, 1.35f, 6);
                 Fire(p + Vector3.up * 1.32f, 0.36f, index % 2 == 0);
                 index++;
             }
@@ -628,6 +630,7 @@ namespace MedievalCombat.Arena
             {
                 var p = new Vector3(side * 8.2f, 0f, z);
                 marble.BoxBetween(p + new Vector3(-0.55f, 0f, -0.55f), p + new Vector3(0.55f, 1.7f, 0.55f));
+                _collision.BoxBetween(p + new Vector3(-0.55f, 0f, -0.55f), p + new Vector3(0.55f, 2.2f, 0.55f));
                 bronze.Cylinder(p + Vector3.up * 1.7f, Vector3.up, 0.25f, 0.85f, 0.55f, 18);
                 Fire(p + Vector3.up * 2.2f, 0.65f, true);
             }

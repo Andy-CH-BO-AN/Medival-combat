@@ -448,10 +448,15 @@ namespace MedievalCombat.Arena
                 foreach (float s in new[] { -1f, 1f })
                 {
                     // At the bend of the row above the wall draws in a little.
-                    var low = new Bay(at + side * (s * (half + 0.25f)), way, side * -s);
+                    var low = new Bay(at + side * (s * (overWall ? half : half + 0.25f)), way, side * -s);
                     var up = new Bay(at + side * (s * half), way, side * -s);
                     Panel(stone, low, 0f, span, land, middle, overWall ? upper : lower);
                     Panel(stone, up, 0f, span, middle, C.AqueductTop, upper);
+                    foreach (float x in overWall ? new[] { 0f, span } : new float[0]) // its neighbours are broader below
+                    {
+                        stone.Quad(up.At(x, land, 0f), up.At(x, land, -0.25f), up.At(x, middle, -0.25f), up.At(x, middle, 0f), way * (x > 0f ? -1f : 1f));
+                    }
+
                     if (!overWall)
                     {
                         stone.Box(low.At(span * 0.5f, middle, 0f), new Vector3(span, 0.35f, 0.5f), low.FacingOut);
@@ -464,7 +469,8 @@ namespace MedievalCombat.Arena
                 if (off < C.WalkD + span) // as far as anybody can come
                 {
                     var solid = new Bay(at - side * (half + 0.25f), way, side);
-                    Stop(solid, 0f, span, land, middle, half * 2f + 0.5f, overWall ? upper : lower);
+                    float slim = overWall ? 0.25f : 0f;
+                    Stop(solid, 0f, span, land, middle, (half + 0.25f - slim) * 2f, overWall ? upper : lower, slim);
                     Stop(solid, 0f, span, middle, C.AqueductTop, half * 2f + 0.5f, upper);
                 }
 

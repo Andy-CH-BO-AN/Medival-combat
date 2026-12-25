@@ -150,6 +150,11 @@ namespace MedievalCombat.Arena
             }
 
             wall.Quad(bay.At(x0, y1, 0f), bay.At(x1, y1, 0f), bay.At(x1, y1, thick), bay.At(x0, y1, thick), Vector3.up);
+            if (y0 > 0.1f)
+            {
+                wall.Quad(bay.At(x0, y0, 0f), bay.At(x1, y0, 0f), bay.At(x1, y0, thick), bay.At(x0, y0, thick), Vector3.down); // it stands on columns
+            }
+
             wall.Quad(bay.At(x0, y0, 0f), bay.At(x0, y0, thick), bay.At(x0, y1, thick), bay.At(x0, y1, 0f), -bay.Along);
             wall.Quad(bay.At(x1, y0, 0f), bay.At(x1, y0, thick), bay.At(x1, y1, thick), bay.At(x1, y1, 0f), bay.Along);
             wall.Tint = before;
@@ -255,6 +260,22 @@ namespace MedievalCombat.Arena
             tiles.Slab(eaves0, eaves1, ridge1, ridge0, n, Uv(eaves0), Uv(eaves1), Uv(ridge1), Uv(ridge0));
         }
 
+        /// <summary>A slope of tiles on boards, for a roof one gets to see from below: closed at the eaves and at both ends.</summary>
+        private void Roof(Vector3 eaves0, Vector3 eaves1, Vector3 ridge1, Vector3 ridge0, float thick = 0.1f)
+        {
+            MeshBuilder tiles = Mesh(Part.RoofTile), wood = Mesh(Part.Wood);
+            Slope(tiles, eaves0, eaves1, ridge1, ridge0);
+            Vector3 under = Vector3.down * thick, along = (eaves1 - eaves0).normalized, n = Vector3.Cross(eaves1 - eaves0, ridge0 - eaves0).normalized;
+            Vector3 front = eaves0 - ridge0;
+            front.y = 0f;
+            tiles.Quad(eaves0, eaves1, eaves1 + under, eaves0 + under, front.normalized);
+            tiles.Quad(eaves0, ridge0, ridge0 + under, eaves0 + under, -along);
+            tiles.Quad(eaves1, ridge1, ridge1 + under, eaves1 + under, along);
+            wood.Tint = OldOak * 0.55f;
+            wood.Quad(eaves0 + under, eaves1 + under, ridge1 + under, ridge0 + under, n.y > 0f ? -n : n);
+            wood.Tint = Color.white;
+        }
+
         /// <summary>
         /// A gabled roof over a rectangle, its ridge along <paramref name="turn"/>'s Z: tiles, their edge at the
         /// eaves and the gables of <paramref name="wall"/>.
@@ -278,14 +299,10 @@ namespace MedievalCombat.Arena
                 n = n.y > 0f ? -n : n;
                 MeshBuilder wood = Mesh(Part.Wood);
                 wood.Tint = OldOak * 0.6f;
+                wood.Quad(eaves - reach + under, eaves + reach + under, ridge + reach + under, ridge - reach + under, n); // past the gables one sees them right up to the ridge
                 if (ceiling)
                 {
-                    wood.Quad(eaves - reach + under, eaves + reach + under, ridge + reach + under, ridge - reach + under, n);
-                }
-                else
-                {
-                    Vector3 wallHead = middle + x * (s * half);
-                    wood.Quad(eaves - reach + under, eaves + reach + under, wallHead + reach, wallHead - reach, n);
+                    stone.Triangle(middle - x * half + z * (s * end), middle + x * half + z * (s * end), top + z * (s * end), z * -s);
                 }
 
                 wood.Tint = Color.white;
