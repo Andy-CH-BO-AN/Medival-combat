@@ -80,6 +80,7 @@ namespace MedievalCombat.Tests
                 Assert.That(lod, Is.Not.Null, $"{animal.name} has LODGroup");
                 Assert.That(lod.lodCount, Is.EqualTo(3), $"{animal.name} has LOD0/LOD1/LOD2");
                 Assert.That(animal.GetComponentInChildren<Animator>(), Is.Not.Null, $"{animal.name} animated");
+                AssertDrawnSolid(animal);
             }
 
             // Real SagaBurst character villagers (skinned meshes + animators + slashable hit zones & ragdoll!).
@@ -91,6 +92,7 @@ namespace MedievalCombat.Tests
                 Assert.That(smr, Is.Not.Null, $"{villager.name} uses a real skinned character model");
                 Assert.That(smr.sharedMesh.vertexCount, Is.GreaterThan(1000), $"{villager.name} detailed mesh");
                 Assert.That(villager.GetComponentInChildren<Animator>(), Is.Not.Null, $"{villager.name} animated");
+                AssertDrawnSolid(villager);
                 Assert.That(villager.GetComponent<Health>(), Is.Not.Null, $"{villager.name} has Health");
                 Assert.That(villager.GetComponent<HitReactions>(), Is.Not.Null, $"{villager.name} has HitReactions");
                 Assert.That(villager.GetComponentsInChildren<HitZone>().Length, Is.GreaterThanOrEqualTo(10), $"{villager.name} body hit zones");
@@ -497,6 +499,15 @@ namespace MedievalCombat.Tests
 
             Assert.That(patrols, Is.EqualTo(6), "two patrols on foot and four riders");
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+        }
+
+        /// <summary>A property block on a skinned mesh with an instanced material draws it see-through.</summary>
+        private static void AssertDrawnSolid(Transform who)
+        {
+            foreach (SkinnedMeshRenderer r in who.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Assert.That(r.HasPropertyBlock() && r.sharedMaterial.enableInstancing, Is.False, $"{who.name} {r.name} see-through");
+            }
         }
 
         [UnityTearDown]

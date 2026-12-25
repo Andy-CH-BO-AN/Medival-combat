@@ -158,6 +158,7 @@ print("_Smoothness", round(min(1, k), 3), "" if k <= 1 else f"目標太高，實
 | 看到什麼 | 可能原因 | 怎麼修 |
 | --- | --- | --- |
 | 材質粉紅色 | 內建管線的材質（Standard）沒轉成 URP，或 shader 遺失 | 用 Render Pipeline Converter 轉，或用 `Shader.Find` 重新指定，找不到就停下報錯 |
+| 角色或動物半透明、貼圖糊成斜紋 | skinned mesh 掛了 `MaterialPropertyBlock`，材質又開了 GPU instancing（6000.7.1） | 換色改用材質複本，每種顏色一份，像 `MedievalPlace.Tint` |
 | 後處理沒效果 | 相機沒開 post-processing | `renderPostProcessing = true` |
 | 影子和太陽對不上 | 天空沒轉對 | 調 `_Rotation`，反了就試 360 減掉現在的值 |
 | 暗面太黑或偏冷 | 環境光太低，或少了地面反光 | 調 `ambientIntensity`，再考慮 APV |
