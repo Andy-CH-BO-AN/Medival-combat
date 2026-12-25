@@ -5,47 +5,45 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.Combat
 {
     /// <summary>
-    /// Dresses a soldier for its own wearer's eyes: they sit inside its head, so the head and neck
-    /// are left out of what is drawn, while a second copy of the whole body only casts its shadow.
+    /// Keeps a soldier's head out of his own eyes, which sit inside it, and out of nobody else's. What is
+    /// drawn is split in two: the body without its head, and the head alone. The head is always there,
+    /// except while a camera draws that looks out of his eyes; so whatever other camera looks at him, now
+    /// or in a scene still to be made, sees a whole man without having to ask for it. That goes for another player's eyes too: every body only
+    /// knows its own.
+    /// A second copy of the whole body only casts its shadow, the same for every camera.
     /// Soldiers are drawn from the front only, and from up there one looks into the open neck and
-    /// sleeves: what is left gets an inside of its own.
+    /// sleeves: the body gets an inside of its own.
     /// </summary>
-    public static class HeadlessView
+    public sealed class HeadlessView : MonoBehaviour
     {
+        /// <summary>
+        /// A camera this near to his eyes (m) looks out of them. A blow shakes it a little way off (no further
+        /// than <see cref="Feedback.EyeShake.Most"/>), and a picture taken before it has moved up is a frame behind him.
+        /// </summary>
+        public const float AtHisEyes = 0.3f;
+
         /// <summary>A corner that hangs on the head by at least this much is part of it.</summary>
         private const float HeadShare = 0.35f;
 
         private static readonly int s_cull = Shader.PropertyToID("_Cull");
-        private static readonly Dictionary<Mesh, Mesh> s_headless = new Dictionary<Mesh, Mesh>();
+        private static readonly Dictionary<Mesh, (Mesh body, Mesh head)> s_split = new Dictionary<Mesh, (Mesh, Mesh)>();
         private static readonly Dictionary<Material, Material> s_shadow = new Dictionary<Material, Material>();
 
-        /// <summary>One skinned part of the soldier: what its wearer sees of it, and the whole of it.</summary>
-        public readonly struct Part
+        private readonly List<Renderer> _heads = new List<Renderer>();
+        private Transform _eyes;
+
+        /// <summary>Splits the soldier <paramref name="animator"/> moves, whose wearer looks out of <paramref name="eyes"/>.</summary>
+        public static HeadlessView Apply(Animator animator, Transform eyes)
         {
-            private readonly SkinnedMeshRenderer _seen;
-            private readonly SkinnedMeshRenderer _whole; // casts the shadow
-
-            public Part(SkinnedMeshRenderer seen, SkinnedMeshRenderer whole) => (_seen, _whole) = (seen, whole);
-
-            /// <summary>Draws the whole body, head and all, or again only what the wearer may see.</summary>
-            public void ShowWhole(bool whole)
-            {
-                _seen.forceRenderingOff = whole;
-                _whole.shadowCastingMode = whole ? ShadowCastingMode.TwoSided : ShadowCastingMode.ShadowsOnly;
-                _whole.sharedMaterial = whole ? _seen.sharedMaterial : TwoSided(_seen.sharedMaterial);
-            }
-        }
-
-        public static void Apply(Animator animator, List<Part> parts)
-        {
-            parts.Clear();
             Transform neck = animator.GetBoneTransform(HumanBodyBones.Neck);
-            Transform head = neck != null ? neck : animator.GetBoneTransform(HumanBodyBones.Head);
-            if (head == null)
+            Transform top = neck != null ? neck : animator.GetBoneTransform(HumanBodyBones.Head);
+            if (top == null)
             {
-                return;
+                return null;
             }
 
+            var view = animator.gameObject.AddComponent<HeadlessView>();
+            view._eyes = eyes;
             foreach (SkinnedMeshRenderer body in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (!body.sharedMesh.isReadable)
@@ -54,16 +52,51 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                SkinnedMeshRenderer shadow = Object.Instantiate(body, body.transform.parent, false);
+                body.updateWhenOffscreen = true; // the eyes are inside its bounds, wherever they look
+                SkinnedMeshRenderer shadow = Instantiate(body, body.transform.parent, false);
                 shadow.name = body.name + "_Shadow";
                 shadow.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                 shadow.sharedMaterial = TwoSided(body.sharedMaterial); // "shadows only" has no two-sided mode of its own
-                shadow.updateWhenOffscreen = true;
 
-                body.sharedMesh = Headless(body.sharedMesh, body.bones, head);
                 body.shadowCastingMode = ShadowCastingMode.Off;
-                body.updateWhenOffscreen = true; // the eyes are inside its bounds, wherever they look
-                parts.Add(new Part(body, shadow));
+                SkinnedMeshRenderer head = Instantiate(body, body.transform.parent, false);
+                head.name = body.name + "_Head";
+                (body.sharedMesh, head.sharedMesh) = Split(body.sharedMesh, body.bones, top);
+                view._heads.Add(head);
+            }
+
+            return view;
+        }
+
+        /// <summary>Whether this camera looks out of his own eyes, and so is not shown his head.</summary>
+        public bool IsHisOwn(Camera camera) =>
+            _eyes != null && (camera.transform.position - _eyes.position).sqrMagnitude < AtHisEyes * AtHisEyes;
+
+        private void OnEnable()
+        {
+            RenderPipelineManager.beginCameraRendering += OnCameraBegins;
+            RenderPipelineManager.endCameraRendering += OnCameraEnds;
+        }
+
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= OnCameraBegins;
+            RenderPipelineManager.endCameraRendering -= OnCameraEnds;
+            Hide(false);
+        }
+
+        private void OnCameraBegins(ScriptableRenderContext context, Camera camera) => Hide(IsHisOwn(camera));
+
+        private void OnCameraEnds(ScriptableRenderContext context, Camera camera) => Hide(false);
+
+        private void Hide(bool hidden)
+        {
+            foreach (Renderer head in _heads)
+            {
+                if (head != null)
+                {
+                    head.forceRenderingOff = hidden;
+                }
             }
         }
 
@@ -79,10 +112,13 @@ namespace MedievalCombat.Combat
             return made;
         }
 
-        /// <summary>The mesh without the triangles that hang on <paramref name="head"/> or anything below it.</summary>
-        private static Mesh Headless(Mesh mesh, Transform[] bones, Transform head)
+        /// <summary>
+        /// The mesh without the triangles that hang on <paramref name="head"/> or anything below it, and
+        /// those triangles alone.
+        /// </summary>
+        private static (Mesh body, Mesh head) Split(Mesh mesh, Transform[] bones, Transform head)
         {
-            if (s_headless.TryGetValue(mesh, out Mesh made) && made != null)
+            if (s_split.TryGetValue(mesh, out (Mesh body, Mesh head) made) && made.body != null && made.head != null)
             {
                 return made;
             }
@@ -103,22 +139,23 @@ namespace MedievalCombat.Combat
                 hidden[i] = share >= HeadShare;
             }
 
-            made = Object.Instantiate(mesh);
-            made.name = mesh.name + "_Headless";
-            int corners = AddInsideCorners(made);
+            made = (Instantiate(mesh), Instantiate(mesh));
+            made.body.name = mesh.name + "_Headless";
+            made.head.name = mesh.name + "_Head";
+            int corners = AddInsideCorners(made.body);
             var kept = new List<int>();
+            var cut = new List<int>();
             for (int sub = 0; sub < mesh.subMeshCount; sub++)
             {
                 int[] triangles = mesh.GetTriangles(sub);
                 kept.Clear();
+                cut.Clear();
                 for (int t = 0; t < triangles.Length; t += 3)
                 {
-                    if (!hidden[triangles[t]] && !hidden[triangles[t + 1]] && !hidden[triangles[t + 2]])
-                    {
-                        kept.Add(triangles[t]);
-                        kept.Add(triangles[t + 1]);
-                        kept.Add(triangles[t + 2]);
-                    }
+                    List<int> part = hidden[triangles[t]] || hidden[triangles[t + 1]] || hidden[triangles[t + 2]] ? cut : kept;
+                    part.Add(triangles[t]);
+                    part.Add(triangles[t + 1]);
+                    part.Add(triangles[t + 2]);
                 }
 
                 for (int t = 0, outside = kept.Count; t < outside; t += 3)
@@ -128,10 +165,11 @@ namespace MedievalCombat.Combat
                     kept.Add(corners + kept[t + 1]);
                 }
 
-                made.SetTriangles(kept, sub, false);
+                made.body.SetTriangles(kept, sub, false);
+                made.head.SetTriangles(cut, sub, false);
             }
 
-            s_headless[mesh] = made;
+            s_split[mesh] = made;
             return made;
         }
 

@@ -48,6 +48,8 @@ namespace MedievalCombat.Feedback
             _impulse = GetComponent<CinemachineImpulseSource>();
         }
 
+        private void Start() => EyeShake.HoldIn(_self.ViewAnchor);
+
         private void OnEnable()
         {
             MeleeCombatant.AnyHitLanded += OnAnyHit;

@@ -48,13 +48,16 @@ namespace MedievalCombat.Tests
             Assert.That(body.GetComponent<Mannequin>().Bones.SelectMany(b => b.GetComponentsInChildren<MeshRenderer>())
                 .Where(r => r.name == "Look").All(r => !r.enabled), Is.True, "no mannequin in sight");
             SkinnedMeshRenderer[] skins = body.Model.GetComponentsInChildren<SkinnedMeshRenderer>();
-            SkinnedMeshRenderer seen = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.Off);
             SkinnedMeshRenderer shadow = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
+            SkinnedMeshRenderer[] drawnParts = skins.Where(s => s.shadowCastingMode == ShadowCastingMode.Off).OrderBy(s => s.sharedMesh.triangles.Length).ToArray();
+            Assert.That(drawnParts.Length, Is.EqualTo(2), "his head, and the rest of him");
+            SkinnedMeshRenderer head = drawnParts[0], seen = drawnParts[1];
             Assert.That(shadow.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Off), "fronts alone let light through the shadow");
             Assert.That(seen.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Back));
             int[] drawn = seen.sharedMesh.triangles;
             int outside = drawn.Length / 2; // each face, then its inside: the wearer looks into the open neck
-            Assert.That(outside, Is.LessThan(shadow.sharedMesh.triangles.Length), "the head is left out");
+            Assert.That(head.sharedMesh.triangles, Is.Not.Empty);
+            Assert.That(outside + head.sharedMesh.triangles.Length, Is.EqualTo(shadow.sharedMesh.triangles.Length), "together they are all of him");
             Assert.That(outside, Is.GreaterThan(shadow.sharedMesh.triangles.Length / 2), "only the head");
             Vector3[] at = seen.sharedMesh.vertices, normals = seen.sharedMesh.normals;
             for (int i = 0; i < outside; i += 3)
@@ -65,24 +68,73 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>
+        /// Nobody asks for the head: any camera that comes along sees it, whatever happens to him, in the
+        /// same frame in which his own eyes do not. Looked at in the pictures the cameras make.
+        /// </summary>
         [UnityTest]
-        public IEnumerator Player_ShowsItsHeadToAnOutsideCamera_OnlyWhileAsked()
+        public IEnumerator Player_KeepsHisHead_ToEveryCamera_ButNotToHisOwnEyes()
         {
+            _floor.GetComponent<Renderer>().enabled = false; // nothing but him in the pictures
             SoldierBody body = Player();
-            yield return Frames(3);
-            SkinnedMeshRenderer[] skins = body.Model.GetComponentsInChildren<SkinnedMeshRenderer>();
-            SkinnedMeshRenderer seen = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.Off);
-            SkinnedMeshRenderer whole = skins.Single(s => s.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
+            var fighter = body.GetComponent<MeleeCombatant>();
+            body.GetComponent<PlayerVitals>().AutoRespawn = false;
+            Camera camera = Seer();
+            Mount mount = null;
+            try
+            {
+                yield return Frames(5);
+                LookAtHim("on foot");
+                mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1);
+                yield return Frames(30);
+                LookAtHim("mounted");
+                var blow = new HitInfo(BodyZone.Torso, 10000f, true, body.transform.position + Vector3.up, -body.transform.forward, 5f, null, null);
+                fighter.Health.ApplyHit(blow);
+                yield return Frames(15);
+                LookAtHim("falling dead out of the saddle");
+                yield return Frames(90);
+                LookAtHim("dead on the ground");
+            }
+            finally
+            {
+                Forget(camera);
+                if (mount != null)
+                {
+                    Object.Destroy(mount.gameObject);
+                }
+            }
 
-            body.ShowsOwnHead = true;
-            Assert.That(seen.forceRenderingOff, Is.True, "not drawn twice");
-            Assert.That(whole.shadowCastingMode, Is.EqualTo(ShadowCastingMode.TwoSided), "drawn, and still casting");
-            Assert.That(whole.sharedMaterial, Is.SameAs(seen.sharedMaterial), "drawn like any soldier");
+            void LookAtHim(string when)
+            {
+                Vector3 way = Vector3.ProjectOnPlane(body.transform.forward, Vector3.up).normalized;
+                Assert.That(SeesHead(camera, HeadOf(body) + way * 1.5f, body), Is.True, $"{when}: another camera sees his head");
+                Assert.That(SeesHead(camera, TurnedRound(body), body), Is.False, $"{when}: his own eyes do not");
+                Assert.That(SeesHead(camera, HeadOf(body) - way * 1.5f, body), Is.True, $"{when}: nor is it gone for the next camera of the same frame");
+            }
+        }
 
-            body.ShowsOwnHead = false;
-            Assert.That(seen.forceRenderingOff, Is.False);
-            Assert.That(whole.shadowCastingMode, Is.EqualTo(ShadowCastingMode.ShadowsOnly), "never to its own eyes");
-            Assert.That(whole.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)CullMode.Off));
+        /// <summary>It is a matter between a body and its own eyes, not of who is "the player": there may be two.</summary>
+        [UnityTest]
+        public IEnumerator TwoPlayers_SeeEachOthersHeads_ButNotTheirOwn()
+        {
+            _floor.GetComponent<Renderer>().enabled = false;
+            SoldierBody one = Player(), other = Player();
+            other.GetComponent<FirstPersonMotor>().Teleport(new Vector3(0f, 0.05f, 2f), 180f);
+            Camera his = Seer(), theirs = Seer();
+            try
+            {
+                yield return Frames(5);
+                foreach ((SoldierBody self, Camera eyes, SoldierBody opposite) in new[] { (one, his, other), (other, theirs, one) })
+                {
+                    Assert.That(SeesHead(eyes, self.GetComponent<MeleeCombatant>().ViewAnchor.position, opposite), Is.True, "the other's head");
+                    Assert.That(SeesHead(eyes, TurnedRound(self), self), Is.False, "not his own");
+                }
+            }
+            finally
+            {
+                Forget(his);
+                Forget(theirs);
+            }
         }
 
         [UnityTest]
@@ -301,6 +353,46 @@ namespace MedievalCombat.Tests
             {
                 Object.Destroy(mount.gameObject);
             }
+        }
+
+        /// <summary>A camera that draws when it is told to, on nothing but magenta.</summary>
+        private static Camera Seer()
+        {
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.enabled = false;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.magenta;
+            camera.nearClipPlane = 0.01f;
+            camera.targetTexture = new RenderTexture(32, 32, 24);
+            return camera;
+        }
+
+        private static void Forget(Camera camera)
+        {
+            Object.Destroy(camera.targetTexture);
+            Object.Destroy(camera.gameObject);
+        }
+
+        private static Vector3 HeadOf(SoldierBody body) => body.Bone(HumanBodyBones.Head).position + body.Bone(HumanBodyBones.Head).up * 0.08f;
+
+        /// <summary>At his own eyes still, but just far enough before them to look back at where his face is.</summary>
+        private static Vector3 TurnedRound(SoldierBody body) => body.GetComponent<MeleeCombatant>().ViewAnchor.position
+            + Vector3.ProjectOnPlane(body.transform.forward, Vector3.up).normalized * (HeadlessView.AtHisEyes * 0.8f);
+
+        /// <summary>Whether something is drawn where his head is, looked at from here.</summary>
+        private static bool SeesHead(Camera camera, Vector3 from, SoldierBody body)
+        {
+            Vector3 at = HeadOf(body);
+            camera.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+            camera.fieldOfView = 2f * Mathf.Atan(0.03f / Vector3.Distance(from, at)) * Mathf.Rad2Deg; // a few centimetres of it
+            camera.Render();
+            var picture = new Texture2D(32, 32, TextureFormat.RGB24, false);
+            RenderTexture.active = camera.targetTexture;
+            picture.ReadPixels(new Rect(0, 0, 32, 32), 0, 0);
+            RenderTexture.active = null;
+            int drawn = picture.GetPixels32().Count(p => p.g > 20 || p.r < 200 || p.b < 200);
+            Object.Destroy(picture);
+            return drawn > 32 * 32 / 2;
         }
 
         private static SoldierBody Player()

@@ -126,12 +126,28 @@ namespace MedievalCombat.Tests
             Assert.That(match.Orders.Give(PlayerOrders.Command.Follow), Is.True, match.Orders.Said);
             IEnumerable<SquadOrder> orders = match.Host.Squads.Where(s => s.Side == Sides.First).Select(s => s.Order);
             Assert.That(orders, Is.All.EqualTo(SquadOrder.Follow));
+            var yours = match.Player.GetComponent<SoldierBody>();
+            for (int i = 0; i < 3; i++)
+            {
+                match.Player.Health.ApplyHit(new HitInfo(BodyZone.Torso, 1f, false, match.Player.transform.position + Vector3.up, -match.Player.transform.forward, 5f, null, null));
+            }
+
+            float shaken = 0f;
+            for (float end = Time.time + 0.3f; Time.time < end;)
+            {
+                yield return null;
+                shaken = Mathf.Max(shaken, Vector3.Distance(Camera.main.transform.position, match.Player.ViewAnchor.position));
+                Assert.That(yours.ShowsHeadTo(Camera.main), Is.False, "the camera looks out of your eyes, however hard it is shaken");
+            }
+
+            Assert.That(shaken, Is.GreaterThan(0.1f), "nothing shook it");
             Fell(match.Player);
             Assert.That(orders, Is.All.EqualTo(SquadOrder.None), "they wait for a dead man to tell them something");
             yield return Until(() => match.Spectator.enabled, 5f);
             Assert.That(match.Current, Is.EqualTo(BattleMatch.State.Fighting), "the others fight on");
             Assert.That(match.Men(true).Where(m => !m.IsDead), Has.Member(match.Spectator.Watched));
-            Assert.That(match.Player.GetComponent<SoldierBody>().ShowsOwnHead, Is.True, "he is seen from outside now");
+            yield return null; // the camera has gone over to him
+            Assert.That(yours.ShowsHeadTo(Camera.main), Is.True, "you are seen from outside now, lying there");
 
             foreach (MeleeCombatant enemy in match.Men(false))
             {
