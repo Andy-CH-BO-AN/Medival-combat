@@ -40,7 +40,19 @@ namespace MedievalCombat.Jobs
             Body = new Foe("Soldier_ByzantineCataphract", "W_Longsword"), At = FortressLayout.Forecourt.ToWorld(3.5f, 0f, -8f), Yaw = 205f, // beside the way to the keep
         };
 
-        public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan };
+        /// <summary>In Rome, that is in the arena's own scene: outside the western tunnel, on the right.</summary>
+        public static readonly Giver.Person Senator = new Giver.Person
+        {
+            Id = JobBook.Senator, Name = "元老", Scene = GameScenes.MainMenu,
+            Greeting = new[] { "競技場裡什麼都借得到，真正的角鬥士只帶自己的東西。", "人民要看比賽，我出獎金。" },
+            Body = new Foe("Soldier_RomanStatesman", "W_Fists"), At = InRome(153.5f, 43f), Yaw = ToTheArena(153.5f),
+        };
+
+        public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan, Senator };
+
+        private static Vector3 InRome(float degrees, float out0) => ColosseumLayout.Point(degrees * Mathf.Deg2Rad, out0);
+
+        private static float ToTheArena(float degrees) => Quaternion.LookRotation(-ColosseumLayout.Normal(degrees * Mathf.Deg2Rad)).eulerAngles.y;
 
         private static Vector3 InViking(float x, float z) => new Vector3(x, TownLayout.Height(x, z), z);
 
@@ -97,6 +109,17 @@ namespace MedievalCombat.Jobs
                 // By the paddock.
                 Name = "馬廄長", Scene = GameScenes.ExploreFortress, At = FortressLayout.Paddock.ToWorld(-8.5f, 0f, -1f), Yaw = 270f, Kind = Goods.Mount,
                 Ids = new[] { "Horse", "ArmouredHorse", "Serval", "BlackCat" },
+            },
+            new Shop
+            {
+                Name = "市集的武器商", Scene = GameScenes.MainMenu, At = InRome(148f, 48f), Yaw = ToTheArena(148f), Keeper = "Soldier_RomanSoldierB", Kind = Goods.Weapon,
+                Ids = new[] { "W_Gladius", "W_ArmingSword", "W_Spear_OneHand", "S_LaurelShield", "S_Shield", "S_EagleShield" },
+            },
+            new Shop
+            {
+                // The gladiators' school is across the plaza from here.
+                Name = "角鬥士學校", Scene = GameScenes.MainMenu, At = InRome(166f, 48f), Yaw = ToTheArena(166f), Keeper = "Soldier_RomanCenturion", Kind = Goods.Soldier,
+                Ids = new[] { "Soldier_RomanSoldierA", "Soldier_RomanInfantry", "Soldier_RomanCenturion", "Soldier_RomanStatesman", "Soldier_MaskedRoman" },
             },
         };
     }

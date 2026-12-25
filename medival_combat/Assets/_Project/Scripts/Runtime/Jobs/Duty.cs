@@ -1,5 +1,6 @@
 using System;
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Modes;
 using UnityEngine;
@@ -20,6 +21,11 @@ namespace MedievalCombat.Jobs
         public static Job Job { get; private set; }
         /// <summary>The scene where he took it, and comes back to.</summary>
         public static string Town { get; private set; } = GameScenes.TownExplore;
+        /// <summary>Which round of a tournament this is, from 0.</summary>
+        public static int Round { get; private set; }
+        /// <summary>Whom he meets in this round; null where he meets more than one.</summary>
+        public static Foe Foe => Job == null ? null : Job.Rounds != null ? Job.Rounds[Round] : Job.Foe;
+        public static bool IsLastRound => Job?.Rounds == null || Round >= Job.Rounds.Length - 1;
         /// <summary>What he has done on it so far.</summary>
         public static Score Score { get; private set; } = new Score();
 
@@ -54,11 +60,38 @@ namespace MedievalCombat.Jobs
         /// <summary>Takes this job and goes where it is done.</summary>
         public static void Accept(Job job)
         {
+            Town = SceneManager.GetActiveScene().name;
             PlayerCareer.OnDuty = true;
             Job = job;
+            Round = 0;
             Score = new Score();
             _place = null;
+            if (job.Kind == JobKind.Battle)
+            {
+                BattleMatch.Prepare(Plan(job));
+            }
+
             GoTo(job.Scene);
+        }
+
+        /// <summary>The next man of the tournament. What he has done so far counts on.</summary>
+        public static void NextRound()
+        {
+            Round++;
+            GoTo(Job.Scene);
+        }
+
+        private static BattlePlan Plan(Job job)
+        {
+            Stock stock = Stock.Found;
+            return new BattlePlan
+            {
+                Field = job.Field, Player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts),
+                MySize = job.Mine, TheirSize = job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
+                Attackers = job.Attacks ? job.Mine : job.Theirs, Defenders = job.Attacks ? job.Theirs : job.Mine,
+                Civilians = job.Civilians, PlayerAttacks = job.Attacks,
+                FighterPrefab = stock.FighterPrefab, Soldiers = stock.Soldiers, Weapons = stock.Weapons, Mounts = stock.Mounts,
+            };
         }
 
         /// <summary>Done, given up or failed: back to the town.</summary>

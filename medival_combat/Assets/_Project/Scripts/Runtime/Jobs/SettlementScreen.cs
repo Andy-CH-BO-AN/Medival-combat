@@ -53,7 +53,7 @@ namespace MedievalCombat.Jobs
             _input.Read();
             if (_input.Back || MenuInput.StartPressed)
             {
-                Duty.GoHome();
+                _settlement.Go();
             }
             else
             {

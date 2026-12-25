@@ -62,6 +62,7 @@ namespace MedievalCombat.Lobby
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
         private readonly MenuInput _askInput = new MenuInput();
         private string _question;
+        private string[] _says;
         private QuickList _quick;
         private PauseMenu _pause;
         private CombatAudio _audio;
@@ -136,6 +137,7 @@ namespace MedievalCombat.Lobby
             _colosseum = FindAnyObjectByType<Colosseum>();
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
+            gameObject.AddComponent<RomanWork>().Begin(() => _outOfSight == true, (title, says, answers) => Ask(title, answers, says), StayHere);
             gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 
@@ -683,11 +685,13 @@ namespace MedievalCombat.Lobby
             where();
         }
 
-        private void Ask(string question, MenuList answers)
+        /// <param name="says">What is said about it, a line each; null: nothing.</param>
+        private void Ask(string question, MenuList answers, string[] says = null)
         {
             MenuInput.Take();
             _askInput.Reset();
             _question = question;
+            _says = says;
             Answers = answers;
             _pause.Allowed = false;
             Focus = _aimed = null;
@@ -747,10 +751,16 @@ namespace MedievalCombat.Lobby
             MenuStyle.Fit();
             if (IsAsking)
             {
-                MenuStyle.ShadeLeft(1000f);
-                float y = MenuStyle.Height * 0.4f;
-                MenuStyle.Word(new Rect(112f, y - 104f, 600f, 80f), _question, MenuStyle.Name);
-                Answers.Draw(90f, y, 500f);
+                MenuStyle.ShadeLeft(_says != null ? 1300f : 1000f);
+                float y = MenuStyle.Height * (_says != null ? 0.32f : 0.4f);
+                MenuStyle.Word(new Rect(112f, y - 104f, 900f, 80f), _question, MenuStyle.Name);
+                foreach (string line in _says ?? Array.Empty<string>())
+                {
+                    MenuStyle.Word(new Rect(114f, y, 1250f, 38f), line, MenuStyle.RowLabel, 0.9f);
+                    y += 38f;
+                }
+
+                Answers.Draw(90f, _says != null ? y + 28f : y, _says != null ? 760f : 500f);
                 return;
             }
 

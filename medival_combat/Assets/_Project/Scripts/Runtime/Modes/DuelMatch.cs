@@ -333,7 +333,7 @@ namespace MedievalCombat.Modes
         {
             if (Settlement != null)
             {
-                Duty.GoHome();
+                Settlement.Go();
             }
             else
             {

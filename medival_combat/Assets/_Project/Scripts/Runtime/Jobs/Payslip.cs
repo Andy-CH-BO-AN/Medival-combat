@@ -42,6 +42,7 @@ namespace MedievalCombat.Jobs
         private readonly Payslip _pay;
         private readonly int _money;
         private string _learnt;
+        private bool _soFar;
 
         private Settlement(string title, string says, bool good, Score score, Payslip pay)
         {
@@ -52,9 +53,12 @@ namespace MedievalCombat.Jobs
             _pay = pay;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));
+            Go = Duty.GoHome;
         }
 
-        public MenuList Answers { get; }
+        public MenuList Answers { get; private set; }
+        /// <summary>What happens when he only wants to get on.</summary>
+        public System.Action Go { get; private set; }
         public Payslip Pay => _pay;
 
         /// <summary>Pays him for the job he is on, once.</summary>
@@ -75,6 +79,15 @@ namespace MedievalCombat.Jobs
 
             return new Settlement(title, says, done, Duty.Score, pay) { _learnt = learnt.Count > 0 ? "技能提升：" + string.Join("、", learnt) : null };
         }
+
+        /// <summary>Between two rounds: nothing is paid yet, he only sees what it has come to.</summary>
+        public static Settlement Between(string title, string says) =>
+            new Settlement(title, says, true, Duty.Score, Payslip.For(Duty.Job, Duty.Score, false, true))
+            {
+                _soFar = true,
+                Go = Duty.NextRound,
+                Answers = new MenuList().Add(MenuRow.Do("下一場", Duty.NextRound)).Add(MenuRow.Do("放棄任務（沒有報酬）", Duty.GoHome, apart: true)),
+            };
 
         private static int[] Levels()
         {
@@ -101,7 +114,7 @@ namespace MedievalCombat.Jobs
             Line("完成任務", _pay.Completion);
             Line("活著回來", _pay.Survival);
             y += 12f;
-            Line("報酬", _pay.Total, true);
+            Line(_soFar ? "目前累積" : "報酬", _pay.Total, true);
             Line("現在有", _money, true);
             if (_learnt != null)
             {

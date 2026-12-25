@@ -15,6 +15,9 @@
 - `Payslip`：每 10 點傷害 1 枚、每殺一人 15 枚、完成獎勵、活著回來的獎勵（要打中過人）。失敗時只有前兩項。
 - 傷害算**實際扣掉的血**（`Health.LastLoss`），致命一擊的 `HitInfo.Damage` 是無限大，不能直接用。敵人騎著的坐騎受傷也算傷害，殺掉坐騎不算殺敵。
 - 新兵訓練是 `JobKind.Lesson`：`TrainingLessons.Assigned` 指定一門課，`Learned` 說學會了。接活時訓練場的武器只是借用，`Picks` 不寫回任何存檔。
+- 會戰、守城、攻城是 `JobKind.Battle`：`Duty.Accept` 照任務做一份 `BattlePlan`，不讀也不改會戰選單的設定。殺堡壘裡的平民沒有錢。
+- 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
+- 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
 - 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。放不下就不放，並在 log 留一行警告。
 - 換武器馬上生效；換角色或坐騎會重新載入場景，人站回原地。被攻擊時不能換。
 - 接活時城鎮不會自己發生襲擊（`TownRaids`）。

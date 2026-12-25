@@ -8,7 +8,7 @@ namespace MedievalCombat.Jobs
     /// <summary>Every job there is, in the order they are offered.</summary>
     public static class JobBook
     {
-        public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan";
+        public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan", Senator = "senator";
 
         public static readonly Job[] All =
         {
@@ -82,6 +82,53 @@ namespace MedievalCombat.Jobs
                 Id = "fortress_rider", Title = "懸賞：拜占庭鐵騎", Giver = Castellan, Kind = JobKind.Duel, Field = DuelField.Grassland,
                 Brief = new[] { "有個騎士在草地上攔路，騎著重裝馬，拿軍旗槍。", "沒有馬也能打：等他衝過來閃開，砍馬腿。" },
                 Foe = new Foe("Soldier_ByzantineCataphract", "W_BannerLance", "", "ArmouredHorse"), Completion = 300, Survival = 80, After = "fortress_bounty",
+            },
+            new Job
+            {
+                Id = "siege_defend", Title = "守城", Giver = Castellan, Kind = JobKind.Battle, Field = DuelField.Fortress,
+                Mine = 25, Theirs = 50, Civilians = 20,
+                Brief = new[] { "五十個人已經過了河，帶著衝車和雲梯。", "牆上連你二十五個。別讓他們殺光裡面的平民。", "你倒下後戰鬥會繼續，守住了照樣有錢。" },
+                Completion = 300, Survival = 100, After = "fortress_bounty",
+            },
+            new Job
+            {
+                Id = "field_battle", Title = "草地會戰", Giver = Captain, Kind = JobKind.Battle, Field = DuelField.Grassland,
+                Mine = 15, Theirs = 15,
+                Brief = new[] { "強盜的老巢找到了，他們也出來了，人數跟我們一樣。", "在草地上一次解決。" },
+                Completion = 180, Survival = 60, After = "defend_town",
+            },
+            new Job
+            {
+                Id = "siege_attack", Title = "攻城", Giver = Jarl, Kind = JobKind.Battle, Field = DuelField.Fortress,
+                Mine = 50, Theirs = 25, Civilians = 10, Attacks = true,
+                Brief = new[] { "南方的堡壘占了我們的牧場。船一回來就出發，五十個人。", "過護城河、破城門，把堡壘拿下來。殺平民沒有錢。" },
+                Completion = 350, Survival = 120, After = "defend_viking",
+            },
+
+            new Job
+            {
+                Id = "tournament", Title = "角鬥士錦標賽", Giver = Senator, Kind = JobKind.Duel, Field = DuelField.Colosseum,
+                Brief = new[] { "三場，一場接一場，中間治傷。輸一場就結束。", "先是劍盾，再來是長槍，最後是我的人。全贏才有獎金。" },
+                Rounds = new[]
+                {
+                    new Foe("Soldier_RomanInfantry", "W_Gladius", "S_EagleShield"),
+                    new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand"),
+                    new Foe("Soldier_RomanCenturion", "W_Gladius", "S_LaurelShield"),
+                },
+                Completion = 300, Survival = 60,
+            },
+            new Job
+            {
+                Id = "tournament_heroes", Title = "英雄錦標賽", Giver = Senator, Kind = JobKind.Duel, Field = DuelField.Colosseum,
+                Brief = new[] { "上次的觀眾還在喊你的名字。這次對手都是成名的人。", "四場，輸一場就結束。全贏的獎金很高。" },
+                Rounds = new[]
+                {
+                    new Foe("Soldier_VikingChampion", "W_GreatAxe"),
+                    new Foe("Soldier_ShadowWarden", "W_Longsword"),
+                    new Foe("Soldier_DragonOathguard", "W_Longsword"),
+                    new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", "S_DragonShield"),
+                },
+                Completion = 800, Survival = 200, After = "tournament",
             },
         };
 

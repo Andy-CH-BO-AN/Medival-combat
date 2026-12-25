@@ -1,4 +1,5 @@
 using MedievalCombat.App;
+using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
@@ -8,12 +9,14 @@ namespace MedievalCombat.Jobs
 {
     public enum JobKind
     {
-        /// <summary>One man against one, to the death.</summary>
+        /// <summary>One man against one, to the death; or against several, one after the other.</summary>
         Duel,
         /// <summary>A raid on the town, to be held off with its guards.</summary>
         Defence,
         /// <summary>One of the drills of the training ground.</summary>
         Lesson,
+        /// <summary>A battle, in the open or for the fortress (see <see cref="Battles.BattleMatch"/>).</summary>
+        Battle,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -52,9 +55,16 @@ namespace MedievalCombat.Jobs
         /// <summary>Where it is fought.</summary>
         public DuelField Field;
         public Foe Foe;
+        /// <summary>Of a tournament: whom he meets in each round, in place of <see cref="Foe"/>.</summary>
+        public Foe[] Rounds;
         /// <summary>Of a defence: how many come, how many guards there are, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
         public int Raiders, Guards;
         public int[] Gates;
+        /// <summary>Of a battle: men on his side, he among them, and on the other; who lives in the fortress; he is one of those who storm it.</summary>
+        public int Mine, Theirs, Civilians;
+        public bool Attacks;
+        /// <summary>Of a battle: how much of each <see cref="Battles.TroopKind"/> there is on both sides.</summary>
+        public int[] Shares = { 4, 3, 2, 1 };
         /// <summary>Which drill (see <see cref="Arena.TrainingLessons"/>).</summary>
         public int Lesson;
         /// <summary>Done once, it is not offered again.</summary>
@@ -69,6 +79,7 @@ namespace MedievalCombat.Jobs
         {
             JobKind.Defence => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
+            JobKind.Battle => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }

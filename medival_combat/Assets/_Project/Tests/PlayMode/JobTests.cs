@@ -65,9 +65,9 @@ namespace MedievalCombat.Tests
 
             foreach (Job job in JobBook.All)
             {
-                if (job.Foe != null)
+                foreach (Foe foe in job.Rounds ?? (job.Foe != null ? new[] { job.Foe } : new Foe[0]))
                 {
-                    CheckMan(job.Foe);
+                    CheckMan(foe);
                 }
 
                 if (TownBook.People.All(person => person.Id != job.Giver) || (job.After != null && JobBook.Find(job.After) == null))

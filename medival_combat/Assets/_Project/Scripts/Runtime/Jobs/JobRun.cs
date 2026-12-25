@@ -1,5 +1,7 @@
+using System.Linq;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
@@ -15,6 +17,7 @@ namespace MedievalCombat.Jobs
     {
         private MeleeCombatant _player;
         private DuelMatch _duel;
+        private BattleMatch _battle;
 
         private void Start()
         {
@@ -35,6 +38,14 @@ namespace MedievalCombat.Jobs
             if (Duty.Job.Kind == JobKind.Lesson)
             {
                 TakeLesson();
+                return;
+            }
+
+            _battle = BattleMatch.Active;
+            if (_battle != null)
+            {
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _battle.Player, IsSoldierOfTheirs);
+                _battle.Decided += OnBattleDecided;
                 return;
             }
 
@@ -78,9 +89,33 @@ namespace MedievalCombat.Jobs
             {
                 _duel.Decided -= OnDuelDecided;
             }
+
+            if (_battle != null)
+            {
+                _battle.Decided -= OnBattleDecided;
+            }
         }
 
-        private void OnDuelDecided(bool won) => _duel.Settlement = Settlement.Of(won, !_player.IsDead,
+        /// <summary>Nobody is paid for those who only live in the fortress.</summary>
+        private bool IsSoldierOfTheirs(MeleeCombatant man) => man.Side == Sides.Second && !_battle.Civilians.Contains(man);
+
+        private void OnBattleDecided(bool won)
+        {
+            bool alive = !_battle.Player.IsDead;
+            _battle.Settlement = Settlement.Of(won, alive, won ? "任務完成" : "任務失敗",
+                !won ? "我方打輸了" : alive ? $"我方贏了，還有 {_battle.Standing(true)} 人站著" : "你倒下了，但我方贏了");
+        }
+
+        private void OnDuelDecided(bool won)
+        {
+            if (won && !Duty.IsLastRound)
+            {
+                _duel.Settlement = Settlement.Between($"第 {Duty.Round + 1} 場贏了", $"還有 {Duty.Job.Rounds.Length - Duty.Round - 1} 場。輸掉任何一場就結束");
+                return;
+            }
+
+            _duel.Settlement = Settlement.Of(won, !_player.IsDead,
             won ? "任務完成" : "任務失敗", won ? Duty.Job.Title + "，解決了" : "你倒下了，有人把你抬回城裡");
+        }
     }
 }
