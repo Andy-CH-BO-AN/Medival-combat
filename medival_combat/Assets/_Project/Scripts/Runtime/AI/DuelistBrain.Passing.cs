@@ -66,7 +66,7 @@ namespace MedievalCombat.AI
 
             if (other != null && Body.enabled && other.Body.enabled)
             {
-                Physics.IgnoreCollision(Body, other.Body, through);
+                Physics.IgnoreCollision(Body, other.Body, through || (InTestudo && IsMate(other._self)));
             }
         }
 

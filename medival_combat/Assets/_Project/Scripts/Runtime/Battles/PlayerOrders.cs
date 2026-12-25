@@ -10,7 +10,7 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// What you tell the squads of your side: Tab goes from one group to the next, 1 has it follow you, 2 hold
-    /// the place in your crosshair, 3 go for the enemy as it sees fit, and 5 has its archers cease or resume
+    /// the place in your crosshair, 3 go for the enemy as it sees fit, 4 close up into a formation or open it, and 5 has its archers cease or resume
     /// shooting. Men with a task of their own (engines, posts on a wall, ladders) do not mind it. Until you say
     /// anything, and again once you have fallen, every squad does as it sees fit.
     /// </summary>
@@ -32,6 +32,8 @@ namespace MedievalCombat.Battles
             Follow,
             Hold,
             Attack,
+            /// <summary>Close up under the shields; again: open up.</summary>
+            Form,
             CeaseFire,
         }
 
@@ -52,6 +54,8 @@ namespace MedievalCombat.Battles
 
         private readonly List<Squad> _squads = new List<Squad>();
         private MeleeCombatant _player;
+        private PlayerCombatInput _hands;
+        private Tactics _tactics;
         private float _touched = float.NegativeInfinity;
         private float _nextFollow;
         private Vector3 _heading = Vector3.forward, _was;
@@ -75,12 +79,20 @@ namespace MedievalCombat.Battles
             }
         }
 
+        /// <summary>All of the group who can have been told to close up.</summary>
+        public bool AreClosed => AreAllClosed(Of(Selected).FindAll(CanForm));
+
+        private bool AreAllClosed(List<Squad> squads) => squads.Count > 0 && squads.TrueForAll(s => s.Formed == Forming.Close);
+        private bool CanForm(Squad squad) => !IsArchers(squad) && _tactics.Allows(squad);
+
         public static readonly Group[] Groups = { Group.All, Group.Foot, Group.Archers, Group.Riders, Group.Mine };
 
         /// <param name="host">Its squads of the player's side, in the order in which they were drawn up.</param>
-        public void Take(Host host, MeleeCombatant player)
+        public void Take(Host host, MeleeCombatant player, Tactics tactics)
         {
             _player = player;
+            _hands = player.GetComponent<PlayerCombatInput>();
+            _tactics = tactics;
             _squads.AddRange(host.Squads.Where(s => s.Side == player.Side));
             _was = player.transform.position;
             _heading = Flat(player.transform.forward).normalized;
@@ -199,9 +211,13 @@ namespace MedievalCombat.Battles
                     Said = cease ? "弓手停火" : "弓手放箭";
                     return true;
 
+                case Command.Form:
+                    return Form(squads);
+
                 default:
                     squads.ForEach(s =>
                     {
+                        s.Formed = Forming.AsItSees;
                         s.GuardsGate = false; // told to attack they do not wait for the gate
                         s.Release();
                     });
@@ -210,12 +226,49 @@ namespace MedievalCombat.Battles
             }
         }
 
+        private bool Form(List<Squad> squads)
+        {
+            squads = squads.FindAll(s => !IsArchers(s));
+            if (squads.Count == 0)
+            {
+                Said = "弓手不結陣";
+                return false;
+            }
+
+            squads = squads.FindAll(CanForm);
+            if (squads.Count == 0)
+            {
+                Said = "這裡太窄，結不了陣";
+                return false;
+            }
+
+            if (AreAllClosed(squads.FindAll(s => Tactics.Missing(s) <= 0 || s.Formed == Forming.Close)))
+            {
+                squads.ForEach(s => s.Formed = Forming.Loose);
+                Said = Name(Selected) + "散開";
+                return true;
+            }
+
+            List<Squad> enough = squads.FindAll(s => Tactics.Missing(s) <= 0);
+            if (enough.Count == 0)
+            {
+                Squad nearly = squads.OrderBy(Tactics.Missing).First();
+                Said = $"還差 {Tactics.Missing(nearly)} 面盾，結不了陣";
+                return false;
+            }
+
+            enough.ForEach(s => s.Formed = Forming.Close);
+            Said = enough.Count == squads.Count ? Name(Selected) + "結陣" : $"{enough.Count} 隊結陣，其他隊人不夠";
+            return true;
+        }
+
         /// <summary>Everybody does as he sees fit again.</summary>
         public void Dismiss()
         {
             foreach (Squad squad in _squads)
             {
                 squad.HoldsFire = false;
+                squad.Formed = Forming.AsItSees;
                 squad.Release();
             }
 
@@ -231,6 +284,11 @@ namespace MedievalCombat.Battles
             foreach ((Squad squad, float aside, float back) in Rows(squads))
             {
                 float gap = squad.Riding || _player.Ride != null ? RidingBehind : Behind;
+                if (squad.Shell != null && _player.Ride == null && Mathf.Approximately(back, 0f) && Mathf.Abs(aside) < 1f)
+                {
+                    gap = 0f; // they close up round him: he is in the middle of their front rank
+                }
+
                 if (Reach(at, Beside(at, _heading, aside, back + gap), squad.Riding, out Vector3 place))
                 {
                     squad.Obey(SquadOrder.Follow, place, _heading);
@@ -350,6 +408,7 @@ namespace MedievalCombat.Battles
         private void Update()
         {
             TurnWithHim();
+            StandAmongThem();
             if (Time.time >= _nextFollow)
             {
                 Follow();
@@ -377,9 +436,37 @@ namespace MedievalCombat.Battles
             {
                 Give(Command.Attack);
             }
+            else if (keyboard.digit4Key.wasPressedThisFrame)
+            {
+                Give(Command.Form);
+            }
             else if (keyboard.digit5Key.wasPressedThisFrame)
             {
                 Give(Command.CeaseFire);
+            }
+        }
+
+        /// <summary>Of a testudo he walks into he is one, and in the middle of it he holds his shield over his head like the others.</summary>
+        private void StandAmongThem()
+        {
+            bool under = false;
+            foreach (Squad squad in _squads)
+            {
+                if (squad.Shell != null)
+                {
+                    squad.Shell.Guest = _player;
+                    under |= squad.Shell.Shelters(_player);
+                }
+            }
+
+            _hands.ShieldGoesOverhead = under;
+        }
+
+        private void OnDisable()
+        {
+            if (_hands != null)
+            {
+                _hands.ShieldGoesOverhead = false;
             }
         }
 
