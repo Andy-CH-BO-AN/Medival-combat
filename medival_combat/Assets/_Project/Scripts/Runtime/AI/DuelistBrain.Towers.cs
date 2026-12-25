@@ -185,6 +185,12 @@ namespace MedievalCombat.AI
         private void Climb(float dt)
         {
             Ladder ladder = _self.OnLadder;
+            if (ladder.Shape.OnWall)
+            {
+                ClimbTheWall(ladder, dt);
+                return;
+            }
+
             if (_goesUp && _post == null && (opponent == null || opponent.IsDead || Ladder.Of(opponent) != ladder))
             {
                 MeleeCombatant another = EnemyOn(ladder);

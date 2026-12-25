@@ -98,12 +98,60 @@ namespace MedievalCombat.AI
             {
                 (riding ? _riding : _foot).WorkOut(Without(sources, _bounds, riding), _bounds).completed += _ =>
                 {
-                    if (--_working == 0 && _again && Current == this)
+                    if (--_working > 0 || Current != this)
+                    {
+                        return;
+                    }
+
+                    LinkAgain();
+                    if (_again)
                     {
                         Refresh();
                     }
                 };
             }
+        }
+
+        private readonly List<(Vector3 from, Vector3 to, float cost)> _climbs = new List<(Vector3, Vector3, float)>();
+        private readonly List<NavMeshLinkInstance> _links = new List<NavMeshLinkInstance>();
+
+        /// <summary>From here men on foot can climb up to there, and not back. Ways lead over it; the climbing is their own affair.</summary>
+        /// <param name="cost">How much they would rather walk round.</param>
+        public void AddClimb(Vector3 from, Vector3 to, float cost)
+        {
+            _climbs.Add((from, to, cost));
+            Link(from, to, cost);
+        }
+
+        private void Link(Vector3 from, Vector3 to, float cost)
+        {
+            if (TryPlace(from, false, out Vector3 start, 1.5f) && TryPlace(to, false, out Vector3 end, 1.5f))
+            {
+                _links.Add(NavMesh.AddLink(new NavMeshLinkData
+                {
+                    startPosition = start, endPosition = end, width = 0f, costModifier = cost, bidirectional = false, area = 0, agentTypeID = _foot.Settings.agentTypeID,
+                }));
+            }
+        }
+
+        /// <summary>The ground has changed under them.</summary>
+        private void LinkAgain()
+        {
+            Unlink();
+            foreach ((Vector3 from, Vector3 to, float cost) in _climbs)
+            {
+                Link(from, to, cost);
+            }
+        }
+
+        private void Unlink()
+        {
+            foreach (NavMeshLinkInstance link in _links)
+            {
+                NavMesh.RemoveLink(link);
+            }
+
+            _links.Clear();
         }
 
         /// <summary>It is being worked out again.</summary>
@@ -152,6 +200,7 @@ namespace MedievalCombat.AI
 
         public static void Clear()
         {
+            Current?.Unlink();
             Current?._foot.Remove();
             Current?._riding.Remove();
             Current = null;

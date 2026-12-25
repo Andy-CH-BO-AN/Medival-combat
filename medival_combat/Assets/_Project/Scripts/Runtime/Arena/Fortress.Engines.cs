@@ -1,3 +1,4 @@
+using MedievalCombat.Climbing;
 using UnityEngine;
 
 namespace MedievalCombat.Arena
@@ -199,6 +200,59 @@ namespace MedievalCombat.Arena
             }
 
             return new CartParts { Root = root, Poles = poles, Wheels = wheels };
+        }
+
+        /// <summary>The breastwork of the curtain wall stands this high above its walk, and is this thick (m).</summary>
+        private const float Breast = 0.95f, BreastThick = 0.5f;
+        /// <summary>The foot of a ladder stands this far out from the wall (m).</summary>
+        public const float LadderFoot = 1.5f;
+
+        /// <summary>A ladder against the curtain wall, in the space of <see cref="Ladder"/>: the wall's outer face at z = 0.</summary>
+        public static Ladder.Plan WallLadder => new Ladder.Plan
+        {
+            Deck = FortressLayout.WallTop + Breast, Walk = FortressLayout.WallTop, Breastwork = BreastThick, Foot = LadderFoot,
+        };
+
+        /// <summary>
+        /// A long ladder to be carried up and set against the wall. It is drawn along +Y from its foot at the
+        /// origin, as it stands once it leans there.
+        /// </summary>
+        public Transform BuildAssaultLadder(out Transform body)
+        {
+            Transform root = Engine("AssaultLadder");
+            Ladder.Plan plan = WallLadder;
+            Vector3 foot = plan.On(0f), up = (plan.On(1f) - foot).normalized;
+            float Along(Vector3 at) => Vector3.Dot(at - foot, up);
+            body = Apart("Ladder", root, Vector3.zero, Quaternion.identity, () =>
+            {
+                float top = Along(plan.On(plan.Top + 0.1f));
+                foreach (float x in new[] { -1f, 1f })
+                {
+                    Fine(Part.Bark).Log(new Vector3(x * Ladder.HalfWidth, -0.1f, 0f), new Vector3(x * Ladder.HalfWidth, top, 0f), 0.048f, 0.04f, 8, Tone(1.3f), Next(0f, 9f), 0.08f, Tone(1.8f, 0.1f, 0.4f));
+                    Fine(Part.Iron).Log(new Vector3(x * Ladder.HalfWidth, -0.16f, 0f), new Vector3(x * Ladder.HalfWidth, 0.02f, 0f), 0.02f, 0.054f, 8, Dye(Color.white * 0.85f));
+                }
+
+                for (int i = 0; i < plan.Rungs; i++)
+                {
+                    float y = Along(plan.Rung(i));
+                    Fine(Part.Bark).Log(new Vector3(-Ladder.HalfWidth - 0.03f, y, 0f), new Vector3(Ladder.HalfWidth + 0.03f, y, 0f), Ladder.RungRadius, Ladder.RungRadius, 6, Tone(1.4f), Next(0f, 9f));
+                }
+            });
+            return root;
+        }
+
+        /// <summary>Makes a ladder that stands against the wall one to climb, and to bump into.</summary>
+        public Ladder RaiseWallLadder(Vector3 at, Quaternion facing)
+        {
+            Ladder.Plan plan = WallLadder;
+            Apart("LadderSolid", null, at, facing, () =>
+            {
+                foreach (Ladder.Piece piece in Ladder.Solids(plan))
+                {
+                    _colWood.Box(piece.Middle, piece.Size, piece.Turned);
+                }
+            });
+            return Ladder.Raise(_generated, at, facing, plan);
         }
     }
 }

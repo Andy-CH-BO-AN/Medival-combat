@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
@@ -117,6 +118,26 @@ namespace MedievalCombat.Tests
             Assert.That(lower.TryTake(ladder), Is.True, "there is no room below him");
             Climber[] both = { upper, lower };
             yield return Climb(both, 1f, m => m.Current == null && ladder.Holds(m.transform.position), 14f, "on the deck");
+        }
+
+        /// <summary>A stretch of the fortress's wall with its breastwork, and a ladder set against it.</summary>
+        [UnityTest]
+        public IEnumerator UpAgainstAWall_HeClimbsOverTheBreastwork_AndStandsOnTheWalk()
+        {
+            Ladder.Plan plan = Fortress.WallLadder;
+            _world.Box("Wall", new Vector3(0f, plan.Walk * 0.5f, 1.4f), new Vector3(6f, plan.Walk, 2.8f));
+            _world.Box("Breastwork", new Vector3(0f, plan.Deck - (plan.Deck - plan.Walk) * 0.5f, plan.Breastwork * 0.5f), new Vector3(6f, plan.Deck - plan.Walk, plan.Breastwork));
+            Ladder ladder = Ladder.Raise(null, Vector3.zero, Quaternion.identity, plan);
+            _made.Add(ladder.gameObject);
+            MeleeCombatant man = _world.Fighter(ladder.Foot, 0f);
+            yield return null;
+            yield return null;
+            Climber hands = Climber.Of(man);
+            Assert.That(hands.TryTake(ladder), Is.True, "he did not take hold of it");
+            yield return Climb(new[] { hands }, 1f, m => m.Current == null && m.transform.position.z > plan.Breastwork, 14f, "over the wall");
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(man.transform.position.y, Is.EqualTo(plan.Walk).Within(0.15f), "he does not stand on the walk");
+            Assert.That(man.Health.Current, Is.EqualTo(man.Health.Max), "getting over it hurt him");
         }
 
         [UnityTest]

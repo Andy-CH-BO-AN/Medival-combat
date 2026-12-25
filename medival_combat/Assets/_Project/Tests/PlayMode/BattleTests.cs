@@ -172,6 +172,34 @@ namespace MedievalCombat.Tests
             yield return Until(() => match.Men(false).Except(crew).Any(m => !m.IsDead && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
+        /// <summary>
+        /// About a minute and a half of play: three crossings and three ladders have to be carried up from where
+        /// they stand. Yours stand still, so that nobody throws them down again.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AtABreach_LaddersGoUpSideBySide_AndMenGetOverTheWall()
+        {
+            yield return LoadBattle(DuelField.Fortress, 25);
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            Assert.That(match.Men(true).Any(OnTheWall), Is.True, "nobody guards the breach");
+            foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
+            {
+                man.GetComponent<DuelistBrain>().enabled = false;
+            }
+
+            AssaultLadder[] ladders = match.Siege.Ladders.ToArray();
+            Assert.That(ladders, Has.Length.EqualTo(FortressLayout.LaddersEach));
+            yield return Until(() => ladders.All(l => l.Stands != null), 120f);
+            yield return Until(() => ladders.Count(l => l.Stands.Climbers.Count > 0) > 1, 40f); // they do not all queue at one
+            yield return Until(() => match.Men(false).Any(OnTheWall), 40f);
+            Assert.That(Object.FindAnyObjectByType<Fortress>().Gates[0].IsOpen, Is.False, "they came in by the gate");
+        }
+
+        private static bool OnTheWall(MeleeCombatant man) =>
+            !man.IsDead && man.OnLadder == null && Outside(man) < 0f && man.transform.position.y > FortressLayout.WallTop - 0.3f;
+
         /// <summary>From the outer face of the wall (m); negative within.</summary>
         private static float Outside(Component man) => FortressLayout.WallGap(man.transform.position.x, man.transform.position.z);
 

@@ -13,6 +13,7 @@ Partial：
 - `DuelistBrain.Mounted.cs` 騎乘與對付騎兵
 - `DuelistBrain.Battle.cs` 會戰裡自己找對手
 - `DuelistBrain.Towers.cs` 箭塔
+- `DuelistBrain.Walls.cs` 靠在城牆上的雲梯
 - `DuelistBrain.Station.cs` 守在指定的位置，見 [raids.md](raids.md)
 - `DuelistBrain.Siege.cs` 攻城：推器械、站在牆上或陣前射箭，見 [siege.md](siege.md)
 

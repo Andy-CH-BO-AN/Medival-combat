@@ -21,6 +21,7 @@ namespace MedievalCombat.Arena
             {
                 L.Side side = L.Sides[i];
                 At(side.Origin, side.Rotation);
+                _building = i;
                 L.Gate? gate = null;
                 int next = (i + 1) % L.Corners.Length; // the side starts there, and ends at its own corner
                 foreach (L.Gate g in L.Gates)
@@ -102,8 +103,40 @@ namespace MedievalCombat.Arena
             }
 
             Battlement(s0 + clearAtStart, e0 - clearAtEnd, top);
+            NoteCrenels(s0 + clearAtStart, e0 - clearAtEnd);
             float from = Mathf.Min(s0, start(-thick)), to = Mathf.Max(e0, end(-thick));
             Solid(_colStone, new Vector3(from, foot, -thick), new Vector3(to, top, 0f));
+        }
+
+        private readonly List<(int side, float along)> _crenels = new List<(int, float)>();
+        private int _building;
+
+        /// <summary>The gaps between the merlons of a stretch of breastwork (see <see cref="MedievalPlace.Battlement"/>).</summary>
+        private void NoteCrenels(float from, float to)
+        {
+            int count = MerlonsOn(to - from);
+            for (int i = 1; i < count; i++)
+            {
+                _crenels.Add((_building, Mathf.Lerp(from, to, i / (float)count)));
+            }
+        }
+
+        /// <summary>The gaps between merlons nearest to a breach, in their order along the wall: a ladder fits into each.</summary>
+        public List<float> CrenelsAt(L.Breach breach, int number)
+        {
+            var here = new List<float>();
+            foreach ((int side, float along) in _crenels)
+            {
+                if (side == breach.Side)
+                {
+                    here.Add(along);
+                }
+            }
+
+            here.Sort((a, b) => Mathf.Abs(a - breach.Along).CompareTo(Mathf.Abs(b - breach.Along)));
+            here.RemoveRange(Mathf.Min(number, here.Count), Mathf.Max(0, here.Count - number));
+            here.Sort();
+            return here;
         }
 
         /// <summary>The boarded walk on posts inside the wall, with a rail, and the stairs up to it.</summary>

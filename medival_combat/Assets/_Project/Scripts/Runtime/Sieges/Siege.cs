@@ -23,15 +23,29 @@ namespace MedievalCombat.Sieges
         private const float OthersFirst = 20f;
         /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
+        /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
+        private const float WallLeash = 7f, GuardWaits = 12f;
 
         /// <summary>One place that is stormed, and how far they have got there.</summary>
         private sealed class Storm
         {
             public Assault Place;
             public CastleGate Gate;
-            public BridgeCart Cart;
+            /// <summary>One crossing before a gate; before a breach one for each ladder.</summary>
+            public readonly List<BridgeCart> Carts = new List<BridgeCart>();
             public Ram Ram;
+            public readonly List<AssaultLadder> Ladders = new List<AssaultLadder>();
             public bool IsOpen;
+
+            public void Dismiss()
+            {
+                Carts.ForEach(c => c.DismissCrew());
+                Ladders.ForEach(l => l.DismissCrew());
+                if (Ram != null)
+                {
+                    Ram.DismissCrew();
+                }
+            }
         }
 
         private readonly List<Storm> _storms = new List<Storm>();
@@ -43,8 +57,10 @@ namespace MedievalCombat.Sieges
         private float _nextRecruit;
         private float _firstIn = float.PositiveInfinity;
 
-        public IEnumerable<BridgeCart> Carts => _storms.Where(s => s.Cart != null).Select(s => s.Cart);
+        public IEnumerable<BridgeCart> Carts => _storms.SelectMany(s => s.Carts);
         public IEnumerable<Ram> Rams => _storms.Where(s => s.Ram != null).Select(s => s.Ram);
+
+        public IEnumerable<AssaultLadder> Ladders => _storms.SelectMany(s => s.Ladders);
 
         /// <summary>There is a way in somewhere.</summary>
         public bool IsBreached => !float.IsPositiveInfinity(_firstIn);
@@ -63,8 +79,19 @@ namespace MedievalCombat.Sieges
                 {
                     storm.Gate = fortress.Gates[place.Gate];
                     storm.Gate.Gave += OnGave;
-                    storm.Cart = BridgeCart.Build(fortress, side, place.Along, SiegeLayout.FirstEngine, FortressLayout.DrawTo, 3.2f, 1.6f);
+                    storm.Carts.Add(BridgeCart.Build(fortress, side, place.Along, SiegeLayout.FirstEngine, FortressLayout.DrawTo, 3.2f, 1.6f));
                     storm.Ram = Ram.Build(fortress, side, place.Along, SiegeLayout.SecondEngine, storm.Gate);
+                }
+                else
+                {
+                    // Every ladder has a crossing of its own; laid side by side they make one broad bridge.
+                    List<float> gaps = fortress.CrenelsAt(new FortressLayout.Breach(place.Side, place.Along), FortressLayout.LaddersEach);
+                    float half = (gaps.Count > 1 ? (gaps[gaps.Count - 1] - gaps[0]) / (gaps.Count - 1) : FortressLayout.LadderApart) * 0.5f - 0.03f;
+                    foreach (float along in gaps)
+                    {
+                        storm.Carts.Add(BridgeCart.Build(fortress, side, along, SiegeLayout.FirstEngine, FortressLayout.DitchTo, 2.6f, half));
+                        storm.Ladders.Add(AssaultLadder.Build(fortress, side, along, SiegeLayout.Ladders));
+                    }
                 }
 
                 _storms.Add(storm);
@@ -99,6 +126,14 @@ namespace MedievalCombat.Sieges
 
             PostTheAttackersArchers();
             PostTheDefendersArchers();
+            for (int i = 0; i < _storms.Count; i++)
+            {
+                Squad guards = host.Squads.Where(s => s.Side != attackingSide).ElementAtOrDefault(i);
+                if (_storms[i].Gate == null && guards != null)
+                {
+                    PostOnTheWall(guards, _storms[i].Place);
+                }
+            }
         }
 
         /// <summary>The fight is on.</summary>
@@ -182,6 +217,30 @@ namespace MedievalCombat.Sieges
             }
         }
 
+        /// <summary>One squad to every breach, along the wall-walk where the ladders will come.</summary>
+        private void PostOnTheWall(Squad guards, Assault place)
+        {
+            const float apart = 1.05f, front = 1.05f, back = 1.95f;
+            int posted = 0;
+            foreach (DuelistBrain man in guards.Members)
+            {
+                if (man.Self.HasBow || man.Station != null)
+                {
+                    continue;
+                }
+
+                float aside = (posted % 2 == 0 ? 1f : -1f) * ((posted + 1) / 2) * apart * 0.9f;
+                Vector3 at = place.At(posted % 2 == 0 ? -front : -back, aside);
+                posted++;
+                if (NavGround.Current.TryPlace(at + Vector3.up * FortressLayout.WallTop, false, out Vector3 stand, 0.9f)
+                    && stand.y > FortressLayout.WallTop - 0.5f && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), stand, false))
+                {
+                    man.Hold(new Station { Place = stand, Facing = place.Outwards, Leash = WallLeash });
+                    man.GetComponent<Characters.FirstPersonMotor>().Teleport(stand + Vector3.up * 0.05f, Quaternion.LookRotation(place.Outwards).eulerAngles.y);
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ who goes where
 
         private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + OthersFirst;
@@ -227,23 +286,31 @@ namespace MedievalCombat.Sieges
             _nextRecruit = Time.time + RecruitEvery;
             foreach (Storm storm in _storms)
             {
-                if (storm.Gate == null)
+                if (!storm.IsOpen && MayGoIn(storm) && (storm.Gate == null || !storm.Gate.IsOpen))
                 {
+                    storm.Dismiss(); // they go in elsewhere: nobody is to be called back out for this
                     continue;
                 }
 
-                if (!storm.IsOpen && MayGoIn(storm) && !storm.Gate.IsOpen)
+                foreach (BridgeCart cart in storm.Carts)
                 {
-                    // They go in elsewhere: nobody is to be called back out for this.
-                    storm.Cart.DismissCrew();
-                    storm.Ram.DismissCrew();
-                    continue;
+                    Man(cart, storm);
                 }
 
-                Man(storm.Cart, storm);
-                storm.Ram.Goes = storm.Cart.IsLaid;
-                Man(storm.Ram, storm);
-                if (!storm.IsOpen && storm.Ram.IsThrough && !NavGround.Current.IsWorking)
+                if (storm.Ram != null)
+                {
+                    storm.Ram.Goes = storm.Carts[0].IsLaid;
+                    Man(storm.Ram, storm);
+                }
+
+                for (int i = 0; i < storm.Ladders.Count; i++)
+                {
+                    storm.Ladders[i].Goes = storm.Carts[i].IsLaid;
+                    Man(storm.Ladders[i], storm);
+                }
+
+                bool wayIn = storm.Ram != null ? storm.Ram.IsThrough : storm.Ladders.Exists(l => l.Stands != null);
+                if (!storm.IsOpen && wayIn && !NavGround.Current.IsWorking)
                 {
                     Opened(storm);
                 }
@@ -252,6 +319,7 @@ namespace MedievalCombat.Sieges
             if (IsBreached)
             {
                 SendTheArchersIn();
+                CallTheGuardsDown();
                 foreach (KeyValuePair<Squad, Storm> pair in _goes)
                 {
                     if (MayGoIn(pair.Value))
@@ -276,6 +344,30 @@ namespace MedievalCombat.Sieges
             foreach (DuelistBrain man in _attackers)
             {
                 if (man != null && man.Station is { Rooted: true } && !man.Self.IsDead && man.SeesNobodyFor > ArcherWaits && MayGoIn(_goes[man.Squad]))
+                {
+                    man.Hold(null);
+                }
+            }
+        }
+
+        private readonly Dictionary<DuelistBrain, float> _quietSince = new Dictionary<DuelistBrain, float>();
+
+        /// <summary>A guard on the wall whom nobody troubles any more goes down to where the enemies are.</summary>
+        private void CallTheGuardsDown()
+        {
+            bool intruders = _attackers.Exists(a => a != null && !a.Self.IsDead && IsWithin(a.transform.position));
+            foreach (DuelistBrain man in _defenders)
+            {
+                if (man == null || man.Self.IsDead || man.Station == null || man.HasOwnTask)
+                {
+                    continue;
+                }
+
+                if (!intruders || man.Opponent != null || !_quietSince.TryGetValue(man, out float since))
+                {
+                    _quietSince[man] = Time.time;
+                }
+                else if (Time.time > since + GuardWaits)
                 {
                     man.Hold(null);
                 }

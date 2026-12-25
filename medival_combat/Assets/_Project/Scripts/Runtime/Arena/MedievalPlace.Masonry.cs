@@ -207,6 +207,9 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>How many merlons stand on a breastwork of this length; they are spread evenly over it.</summary>
+        protected static int MerlonsOn(float length) => Mathf.Max(1, Mathf.RoundToInt((length + 0.75f) / 2.05f));
+
         /// <summary>A breastwork with merlons along X, its outer face at z = 0 and its foot at <paramref name="y"/>.</summary>
         protected void Battlement(float x0, float x1, float y, float thick = 0.5f, float breast = 0.95f, float merlon = 0.75f)
         {
@@ -214,7 +217,7 @@ namespace MedievalCombat.Arena
             stone.Box(new Vector3(x0, y, -thick), new Vector3(x1, y + breast, 0f), Tone(1f, 0.04f));
             Solid(_colStone, new Vector3(x0, y, -thick), new Vector3(x1, y + breast, 0f));
             float length = x1 - x0;
-            int count = Mathf.Max(1, Mathf.RoundToInt((length + 0.75f) / 2.05f));
+            int count = MerlonsOn(length);
             float each = length / count, wide = each * 0.62f;
             for (int i = 0; i < count; i++)
             {
