@@ -82,8 +82,12 @@ namespace MedievalCombat.Tests
             Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Count(p => p.name == "Fire"), Is.EqualTo(10), "eight braziers and two gate bowls");
             Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
 
-            // No 2D paper cutouts: spectators are real 3D figures only, plus dust over the sand.
+            // No 2D paper cutouts: the public on the benches is 3D figures, wired by the scene. Dust over the sand.
             Assert.That(colosseum.Generated.Find("Crowd"), Is.Null, "no 2D cutout crowd");
+            Transform seated = colosseum.Generated.Find("Public");
+            Assert.That(seated, Is.Not.Null, "a public on the benches");
+            Assert.That(seated.GetComponentsInChildren<MeshRenderer>().All(r => r.sharedMaterial != null && r.GetComponent<MeshFilter>().sharedMesh != null), Is.True);
+            Assert.That(seated.GetComponentsInChildren<MeshRenderer>(), Is.Not.Empty, "the scene knows the figures to seat");
             ParticleSystem dust = colosseum.GetComponentsInChildren<ParticleSystem>().FirstOrDefault(p => p.name == "Dust");
             Assert.That(dust, Is.Not.Null, "dust over the sand");
             Assert.That(dust.isPlaying, Is.True);
@@ -112,7 +116,7 @@ namespace MedievalCombat.Tests
 
             // Real 3D spectators baked into the instanced pool (zero runtime Animators / SkinnedMeshRenderers).
             Assert.That(colosseum.SpectatorPool, Is.Not.Null, "real 3D spectator pool");
-            Assert.That(colosseum.SpectatorPool.Count, Is.InRange(150, 250), "about 200 real 3D spectators");
+            Assert.That(colosseum.SpectatorPool.Count, Is.InRange(40, 110), "the ones close enough to be seen moving");
             Assert.That(colosseum.SpectatorPool.GetComponentsInChildren<Animator>(true).Length, Is.EqualTo(0), "no runtime Animators");
             Assert.That(colosseum.SpectatorPool.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, Is.EqualTo(0), "no runtime SkinnedMeshRenderers");
             MeshRenderer firstSpec = colosseum.SpectatorPool.GetComponentInChildren<MeshRenderer>();

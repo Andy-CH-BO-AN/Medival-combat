@@ -44,120 +44,104 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ exit tunnels
 
+        /// <summary>
+        /// The open tunnels: a brick vault on stone ribs all the way under the stands, low under the terrace
+        /// and higher under the seats. (Their mouths, and the doors that shut them for a duel, are with the
+        /// gates and the outer wall.)
+        /// </summary>
         private void BuildExitTunnels()
         {
-            MeshBuilder trim = Mesh(Part.Trim), riser = Mesh(Part.Riser), paving = Mesh(Part.Paving);
-            MeshBuilder iron = Mesh(Part.Iron), bronze = Mesh(Part.Bronze), cloth = Mesh(Part.Cloth), gold = Mesh(Part.Gold);
+            if (!gatesOpen)
+            {
+                return;
+            }
 
+            MeshBuilder trim = Mesh(Part.Trim), paving = Mesh(Part.Paving), brick = Mesh(Part.Brick), bronze = Mesh(Part.Bronze);
+            const float splitD = 4.4f; // low under the terrace (2.45 m), taller under the seating (3.25 m)
+            const float hw = L.TunnelHalfWidth;
             foreach (float deg in L.ExitTunnelDegrees)
             {
-                float theta = deg * Mathf.Deg2Rad;
-                Vector3 n = L.Normal(theta);
-                Vector3 t = L.Tangent(theta);
-                Quaternion faceIn = Quaternion.LookRotation(-n);
-                Quaternion faceOut = Quaternion.LookRotation(n);
-                float width = L.TunnelHalfWidth * 2f;
+                var bay = new Bay(deg * Mathf.Deg2Rad, 0f);
+                float outer = L.OuterD;
+                ArchLine low = new Opening(deg, true).Arch, high = new ArchLine(hw * 2f, 0f, 1.95f, 1.3f);
+                Portcullis(bay, low, 0.5f, low.Crown - 0.3f);
 
-                // Arena-side portal frame & iron portcullis (raised when gatesOpen, shut during duels).
-                Vector3 mouth = L.Point(theta, 0f);
-                trim.Box(mouth - n * 0.14f + Vector3.up * (L.TunnelPodiumHeight + 0.12f), new Vector3(width + 0.9f, 0.32f, 0.32f), faceIn);
-                foreach (float side in new[] { -1f, 1f })
+                // Floor (visual + collider): the stone runs out a little onto the sand and the apron.
+                paving.Tint = Color.white * 0.6f;
+                paving.NewPiece();
+                Vector3 a = bay.At(-hw, 0.015f, -0.4f), b = bay.At(hw, 0.015f, -0.4f), c = bay.At(hw, 0.015f, outer + 0.4f), d = bay.At(-hw, 0.015f, outer + 0.4f);
+                paving.Quad(a, b, c, d, Vector3.up);
+                paving.Tint = Color.white;
+                _collision.Quad(a, b, c, d, Vector3.up);
+
+                // The vault, darkest in the middle, where no daylight reaches from either end.
+                float Shade(float at) => 0.38f + 0.42f * Mathf.Exp(-Mathf.Min(at, outer - at) / 3.5f);
+                void Vault(ArchLine arch, float from, float to)
                 {
-                    trim.Box(mouth - n * 0.12f + t * (side * (L.TunnelHalfWidth + 0.2f)) + Vector3.up * (L.TunnelPodiumHeight * 0.5f),
-                        new Vector3(0.4f, L.TunnelPodiumHeight, 0.32f), faceIn);
-                }
-
-                for (int i = -3; i <= 3; i++)
-                {
-                    float x = i * width / 7.5f;
-                    float h = L.TunnelPodiumHeight;
-                    float foot = gatesOpen ? Mathf.Min(h - 0.05f, RaisedBars + 0.15f) : 0f;
-                    iron.Box(mouth - n * 0.08f + t * x + Vector3.up * ((h + foot) * 0.5f),
-                        new Vector3(0.06f, h - foot, 0.06f), faceIn);
-                }
-
-                if (!gatesOpen)
-                {
-                    Mesh(Part.Opening).Arch(mouth - n * 0.03f, t, -n, width, L.TunnelPodiumHeight);
-                    iron.Box(mouth - n * 0.08f + Vector3.up * 1.25f, new Vector3(width * 0.96f, 0.08f, 0.07f), faceIn);
-                    continue;
-                }
-
-                // Walkable stone-lined vaulted corridor running all the way under the stands (d = 0 → OuterD).
-                float length = L.OuterD + 0.8f;
-                float hw = L.TunnelHalfWidth;
-                const float splitD = 4.4f; // low under terrace (2.45 m), vaulted taller under seating (3.25 m)
-
-                // Floor (visual + collider).
-                Vector3 fl0 = mouth - n * 0.4f - t * hw + Vector3.up * 0.015f;
-                Vector3 fr0 = mouth - n * 0.4f + t * hw + Vector3.up * 0.015f;
-                Vector3 fl1 = mouth + n * length - t * hw + Vector3.up * 0.015f;
-                Vector3 fr1 = mouth + n * length + t * hw + Vector3.up * 0.015f;
-                paving.Quad(fl0, fr0, fr1, fl1, Vector3.up);
-                _collision.Quad(fl0, fr0, fr1, fl1, Vector3.up);
-
-                // Side walls and ceiling in two height segments.
-                TunnelSegment(riser, trim, mouth, n, t, 0f, splitD, hw, L.TunnelPodiumHeight);
-                TunnelSegment(riser, trim, mouth, n, t, splitD, L.OuterD + 0.4f, hw, L.TunnelVaultHeight);
-                // Step fascia where ceiling rises.
-                trim.Quad(
-                    mouth + n * splitD - t * hw + Vector3.up * L.TunnelPodiumHeight,
-                    mouth + n * splitD + t * hw + Vector3.up * L.TunnelPodiumHeight,
-                    mouth + n * splitD + t * hw + Vector3.up * L.TunnelVaultHeight,
-                    mouth + n * splitD - t * hw + Vector3.up * L.TunnelVaultHeight,
-                    n);
-
-                // Transverse stone ribs & wall torches along the tunnel.
-                for (float d = 5.5f; d < L.OuterD - 1.5f; d += 5.5f)
-                {
-                    Vector3 c = mouth + n * d;
-                    foreach (float side in new[] { -1f, 1f })
+                    int pieces = Mathf.CeilToInt((to - from) / 2.2f);
+                    for (int i = 0; i < pieces; i++)
                     {
-                        trim.Box(c + t * (side * (hw - 0.14f)) + Vector3.up * (L.TunnelVaultHeight * 0.5f),
-                            new Vector3(0.28f, L.TunnelVaultHeight, 0.45f), faceOut);
-                    }
-
-                    trim.Box(c + Vector3.up * (L.TunnelVaultHeight - 0.18f), new Vector3(width, 0.36f, 0.45f), faceOut);
-
-                    // Wall torch sconces every second rib.
-                    if (Mathf.RoundToInt(d / 5.5f) % 2 == 1)
-                    {
-                        Vector3 sconce = c + t * (hw - 0.32f) + Vector3.up * 2.05f;
-                        bronze.Cylinder(sconce, Vector3.up, 0.06f, 0.14f, 0.25f, 8);
-                        Fire(sconce + Vector3.up * 0.28f, 0.22f, false);
+                        float p = Mathf.Lerp(from, to, i / (float)pieces), q = Mathf.Lerp(from, to, (i + 1) / (float)pieces);
+                        brick.Tint = Color.white * Shade((p + q) * 0.5f);
+                        Passage(brick, bay, arch, p, q);
                     }
                 }
 
-                // Exterior portal frame & flanking banners so the exit reads clearly from outside too.
-                Vector3 exit = mouth + n * (L.OuterD + 0.15f);
-                trim.Box(exit + Vector3.up * (L.TunnelVaultHeight + 0.2f), new Vector3(width + 1.2f, 0.45f, 0.45f), faceOut);
-                foreach (float side in new[] { -1f, 1f })
+                Vault(low, 0.12f, splitD);
+                Vault(high, splitD, outer - 0.1f);
+                TunnelCollision(bay, 0f, splitD, hw, L.TunnelPodiumHeight);
+                TunnelCollision(bay, splitD, outer, hw, L.TunnelVaultHeight);
+
+                // The step up between the two vaults.
+                brick.Tint = Color.white * Shade(splitD);
+                brick.NewPiece();
+                for (int i = 0; i < 10; i++)
                 {
-                    Vector3 pier = exit + t * (side * (hw + 0.35f));
-                    trim.Box(pier + Vector3.up * (L.TunnelVaultHeight * 0.5f), new Vector3(0.7f, L.TunnelVaultHeight, 0.55f), faceOut);
-                    cloth.Box(pier + n * 0.32f + Vector3.up * 2.1f, new Vector3(0.65f, 1.8f, 0.04f), faceOut);
-                    gold.Box(pier + n * 0.32f + Vector3.up * 3.02f, new Vector3(0.8f, 0.08f, 0.08f), faceOut);
+                    Vector2 l0 = low.Head(i / 10f), l1 = low.Head((i + 1) / 10f), h0 = high.Head(i / 10f), h1 = high.Head((i + 1) / 10f);
+                    brick.Quad(bay.At(l0.x, l0.y, splitD), bay.At(l1.x, l1.y, splitD), bay.At(h1.x, h1.y, splitD), bay.At(h0.x, h0.y, splitD), bay.Out);
                 }
+
+                brick.Tint = Color.white;
+
+                // Stone ribs, with a torch on every other one.
+                int rib = 0;
+                for (float at = splitD + 1.4f; at < outer - 1.5f; at += 4.6f, rib++)
+                {
+                    trim.Tint = Color.white * (Shade(at) + 0.12f);
+                    var line = new ArchLine(hw * 2f - 0.24f, 0f, high.Spring, high.Rise - 0.1f);
+                    for (int i = 0; i < 9; i++)
+                    {
+                        Vector2 p = line.Head(i / 9f), q = line.Head((i + 1) / 9f), r = line.Head((i + 1) / 9f, 0.2f), t = line.Head(i / 9f, 0.2f);
+                        trim.Block(bay.At(p.x, p.y, at - 0.22f), bay.At(q.x, q.y, at - 0.22f), bay.At(r.x, r.y, at - 0.22f), bay.At(t.x, t.y, at - 0.22f),
+                            bay.At(p.x, p.y, at + 0.22f), bay.At(q.x, q.y, at + 0.22f), bay.At(r.x, r.y, at + 0.22f), bay.At(t.x, t.y, at + 0.22f));
+                    }
+
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        trim.Box(bay.At(s * (hw - 0.05f), high.Spring * 0.5f, at), new Vector3(0.24f, high.Spring, 0.5f), bay.FacingOut);
+                    }
+
+                    if (rib % 2 == 0)
+                    {
+                        Vector3 sconce = bay.At(hw - 0.3f, 1.75f, at);
+                        bronze.Cylinder(sconce, Vector3.up, 0.04f, 0.12f, 0.24f, 10);
+                        bronze.Box(sconce + bay.Along * 0.1f + Vector3.up * 0.06f, new Vector3(0.22f, 0.04f, 0.04f), bay.FacingOut);
+                        Fire(sconce + Vector3.up * 0.28f, 0.2f, true);
+                    }
+                }
+
+                trim.Tint = Color.white;
             }
         }
 
-        private void TunnelSegment(MeshBuilder wall, MeshBuilder ceiling, Vector3 mouth, Vector3 n, Vector3 t,
-            float d0, float d1, float hw, float h)
+        private void TunnelCollision(Bay bay, float d0, float d1, float hw, float h)
         {
-            Vector3 p0 = mouth + n * d0, p1 = mouth + n * d1;
-            foreach (float side in new[] { -1f, 1f })
+            foreach (float s in new[] { -1f, 1f })
             {
-                Vector3 a = p0 + t * (side * hw);
-                Vector3 b = p1 + t * (side * hw);
-                Vector3 inward = -t * side;
-                wall.Quad(a, b, b + Vector3.up * h, a + Vector3.up * h, inward);
-                _collision.Quad(a, b, b + Vector3.up * h, a + Vector3.up * h, inward);
+                _collision.Quad(bay.At(s * hw, 0f, d0), bay.At(s * hw, 0f, d1), bay.At(s * hw, h, d1), bay.At(s * hw, h, d0), bay.Along * -s);
             }
 
-            ceiling.Quad(p0 - t * hw + Vector3.up * h, p0 + t * hw + Vector3.up * h,
-                p1 + t * hw + Vector3.up * h, p1 - t * hw + Vector3.up * h, Vector3.down);
-            _collision.Quad(p0 - t * hw + Vector3.up * h, p0 + t * hw + Vector3.up * h,
-                p1 + t * hw + Vector3.up * h, p1 - t * hw + Vector3.up * h, Vector3.down);
+            _collision.Quad(bay.At(-hw, h, d0), bay.At(hw, h, d0), bay.At(hw, h, d1), bay.At(-hw, h, d1), Vector3.down);
         }
 
         // ------------------------------------------------------------------ exterior map
@@ -296,7 +280,7 @@ namespace MedievalCombat.Arena
             float zEnd = -132f;
             const float halfW = 5.4f;
             MeshBuilder paving = Mesh(Part.Paving), trim = Mesh(Part.Trim), marble = Mesh(Part.Marble);
-            MeshBuilder bronze = Mesh(Part.Bronze), cloth = Mesh(Part.Cloth), gold = Mesh(Part.Gold);
+            MeshBuilder bronze = Mesh(Part.Bronze);
 
             paving.Quad(new Vector3(-halfW, 0.04f, zStart), new Vector3(halfW, 0.04f, zStart),
                 new Vector3(halfW, 0.04f, zEnd), new Vector3(-halfW, 0.04f, zEnd), Vector3.up);
@@ -309,16 +293,11 @@ namespace MedievalCombat.Arena
                 foreach (float side in new[] { -1f, 1f })
                 {
                     float x = side * (halfW + 1.1f);
-                    // Column pedestal + shaft + capital.
+                    // Column on a pedestal, a banner hanging from it towards the road.
                     trim.Box(new Vector3(x, 0.35f, z), new Vector3(1.1f, 0.7f, 1.1f));
-                    marble.Cylinder(new Vector3(x, 0.7f, z), Vector3.up, 0.36f, 0.31f, 4.6f, 12);
-                    trim.Box(new Vector3(x, 5.42f, z), new Vector3(1.05f, 0.25f, 1.05f));
+                    Column(new Vector3(x, 0.7f, z), 0.34f, 4.85f, 1, WhiteMarble, Quaternion.identity);
                     _collision.Box(new Vector3(x, 2.5f, z), new Vector3(1.1f, 5f, 1.1f));
-
-                    // Red banner hanging toward the road.
-                    Quaternion faceRoad = Quaternion.LookRotation(new Vector3(-side, 0f, 0f));
-                    cloth.Box(new Vector3(x - side * 0.44f, 3.3f, z), new Vector3(0.7f, 1.9f, 0.04f), faceRoad);
-                    gold.Box(new Vector3(x - side * 0.44f, 4.28f, z), new Vector3(0.86f, 0.08f, 0.08f), faceRoad);
+                    HangCloth(new Bay(new Vector3(x, 0f, z), Vector3.forward, new Vector3(side, 0f, 0f)), 0f, 4.45f, -0.52f, 0.8f, 2.1f, 3, Madder);
 
                     // Stone bench midway between columns.
                     if (z - 5f > zEnd + 4f)

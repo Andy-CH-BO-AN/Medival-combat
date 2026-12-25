@@ -212,7 +212,7 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Static, GI-contributing copies of the generated colosseum (crowd and dust left out), lit
+        /// Static, GI-contributing copies of the generated colosseum (the public and dust left out), lit
         /// by probes so they need no lightmap UVs. Deleted when the bake ends; never saved.
         /// </summary>
         private static void BuildProxies()
@@ -227,7 +227,8 @@ namespace MedievalCombat.EditorTools
             foreach (MeshRenderer source in s_colosseum.Generated.GetComponentsInChildren<MeshRenderer>())
             {
                 var filter = source.GetComponent<MeshFilter>();
-                if (filter == null || filter.sharedMesh == null || source.name == nameof(Colosseum.Part.Crowd))
+                // The seated public's meshes live on the graphics card only: there is nothing to copy.
+                if (filter == null || filter.sharedMesh == null || source.name.StartsWith("Public_", System.StringComparison.Ordinal))
                 {
                     continue;
                 }

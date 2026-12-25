@@ -570,6 +570,8 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: b75bd3be151584912a052b81a9eed513, type: 2}
   - part: 5
     material: {fileID: 2100000, guid: 63df4d9f05b52478c91b5dad26e89824, type: 2}
+  - part: 22
+    material: {fileID: 2100000, guid: 729c0ae51ed53137afffe788cdc09818, type: 2}
   - part: 6
     material: {fileID: 2100000, guid: 74ba79bd7877a41528975be1fa4c7bff, type: 2}
   - part: 7
@@ -630,7 +632,8 @@ MonoBehaviour:
   - {fileID: 8017948064400896626, guid: 03412a39865184826afb50911a407e22, type: 3}
   - {fileID: 7306860367873031197, guid: 638a077df65124882b85618e62cf453d, type: 3}
   - {fileID: 5413341718392354729, guid: 447cbc61329e0461b978c93d004ff113, type: 3}
-  realSpectatorCount: 200
+  realSpectatorCount: 100
+  crowdFigures: {fileID: 4900000, guid: abbcc497fa2514c9a60bed9851df5fa2, type: 3}
 --- !u!4 &1299061801
 Transform:
   m_ObjectHideFlags: 0
