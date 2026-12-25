@@ -6,6 +6,8 @@
 
 `TownFolk` / `Villager`：村民顧攤或站在街上。逛街時打了其中一個，全鎮會空手圍上來；玩家倒下後他們走回原位。單挑時圍觀的人不加入。強盜來襲見 [raids.md](raids.md)。
 
+守衛在 `BuildGuards`。巡邏路線在 `MedievalTownLayout`（`FootRound`、`RidingRound`、`SouthernRound`）：巡邏的人在點和點之間走直線，不會自己繞路，所以搬房子或加障礙後要跑 `MedievalTownTests`，它會用 `NavGround` 檢查每一段和每個守衛走不走得到門。
+
 塔和門樓的梯子見 [climbing.md](climbing.md)；門樓的梯子在牆內，靠哪一邊由 `GateSpec.LadderSide` 決定。坐騎限制見 [mounts.md](mounts.md)。天氣見 [weather.md](weather.md)。
 
 貼圖：`Assets/_Project/Textures/MedievalTown/ATTRIBUTION.md`。村民模型：`Models/Characters/Villagers/ATTRIBUTION.md`。牲畜模型：`Models/Livestock/ATTRIBUTION.md`。

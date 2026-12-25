@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
@@ -6,6 +7,8 @@ using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
+using MedievalCombat.Raids;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -407,9 +410,70 @@ namespace MedievalCombat.Tests
             Assert.That(guards.Count(b => b.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(4), "4 mounted cavalry patrols");
         }
 
+        /// <summary>Patrols go straight from point to point, and guards are called to the gates: a house in the way holds them for good.</summary>
+        [UnityTest]
+        public IEnumerator ExploreTown_NoGuardIsShutIn_PatrolsHaveAClearWay_AndEveryGateCanBeHeld()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            RaidPlan plan = RaidPlan.Of(town.gameObject);
+            NavGround ground = NavGround.Build(plan.Ground);
+            var wrong = new List<string>();
+            foreach (Entrance gate in plan.Entrances)
+            {
+                if (!ground.TryPlace(gate.Inside, false, out Vector3 place, 0.5f) || !ground.IsReachable(place, plan.Middle, false))
+                {
+                    wrong.Add($"nobody gets to {gate.Inside} to hold the gate at {gate.Gate}");
+                }
+            }
+
+            int patrols = 0;
+            foreach (Transform guard in town.Guards)
+            {
+                if (guard.GetComponent<TownVillagerBrain>().HoldsPost)
+                {
+                    continue; // up on a tower
+                }
+
+                Mount mount = guard.GetComponent<MeleeCombatant>().Ride;
+                bool riding = mount != null;
+                Vector3 at = riding ? mount.transform.position : guard.position;
+                if (!ground.TryPlace(at, riding, out _, 0.5f)) // one who leans on a wall is nearly that far from where the ground begins
+                {
+                    wrong.Add($"{guard.name} stands in something at {at}");
+                }
+
+                wrong.AddRange(plan.Entrances.Where(gate => !ground.IsReachable(at, gate.Gate + gate.Outward * 10f, riding))
+                    .Select(gate => $"{guard.name} at {at} does not get to the gate at {gate.Gate}"));
+
+                if (guard.TryGetComponent(out TownPatrol patrol))
+                {
+                    patrols++;
+                    for (int i = 0; i < patrol.Waypoints.Count - (patrol.IsLoop ? 0 : 1); i++)
+                    {
+                        Vector3 from = patrol.Waypoints[i], to = patrol.Waypoints[(i + 1) % patrol.Waypoints.Count];
+                        if (!ground.TryPlace(from, riding, out _, 0.5f) || !ground.IsStraight(from, to, riding, out _))
+                        {
+                            wrong.Add($"{guard.name} does not get from {from} straight to {to}");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(patrols, Is.EqualTo(6), "two patrols on foot and four riders");
+            Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+        }
+
         [UnityTearDown]
         public IEnumerator UnloadScenes()
         {
+            NavGround.Clear();
             foreach (string path in new[] { DuelTownPath, ExploreTownPath })
             {
                 Scene scene = SceneManager.GetSceneByPath(path);

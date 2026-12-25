@@ -43,23 +43,26 @@ namespace MedievalCombat.Arena
             public readonly bool HasGatehouse;
             /// <summary>Its ladder stands inside the wall, on this side of the way (1: the right of one who goes out).</summary>
             public readonly float LadderSide;
+            /// <summary>Inside there is no room beside the way on the other side: a house stands there, or it is where the lane runs.</summary>
+            public readonly bool Cramped;
 
-            public GateSpec(string name, float angleDeg, float halfGapDeg, bool hasGatehouse = true, float ladderSide = 1f)
+            public GateSpec(string name, float angleDeg, float halfGapDeg, bool hasGatehouse = true, float ladderSide = 1f, bool cramped = false)
             {
                 Name = name;
                 AngleDeg = angleDeg;
                 HalfGapDeg = halfGapDeg;
                 HasGatehouse = hasGatehouse;
                 LadderSide = ladderSide;
+                Cramped = cramped;
             }
         }
 
         public static readonly GateSpec[] Gates =
         {
             new GateSpec("Gate_SW", -118f, 4.8f, ladderSide: -1f),
-            new GateSpec("Gate_SE", -52f, 4.8f),
+            new GateSpec("Gate_SE", -52f, 4.8f, cramped: true),
             new GateSpec("Gate_EastBridge", 7f, 5.2f),
-            new GateSpec("Gate_NW", 136f, 4.2f),
+            new GateSpec("Gate_NW", 136f, 4.2f, cramped: true),
         };
 
         /// <summary>Watchtower positions along the palisade (degrees).</summary>
@@ -302,6 +305,44 @@ namespace MedievalCombat.Arena
 
         /// <summary>True when (x, z) is on a packed-dirt road, lane or the market square.</summary>
         public static bool IsDirtRoad(float x, float z) => RoadGap(x, z) < 0.4f;
+
+        // ---- Patrols ----
+        // Closed rounds, walked and ridden straight from point to point: nothing solid may stand in between.
+        // Houses stand on the ring lane in many places, so they wind round them.
+
+        /// <summary>On foot along the inside of the palisade, from the east gate by the north.</summary>
+        public static readonly Vector2[] FootRound =
+        {
+            new Vector2(40f, 0f), new Vector2(28.5f, 11.5f), new Vector2(28f, 23f), new Vector2(27f, 25f), new Vector2(25.5f, 27f),
+            new Vector2(17.5f, 32f), new Vector2(14.5f, 31.8f), new Vector2(6.5f, 37f), new Vector2(-12.5f, 37f), // behind the churchyard and the northern houses
+            new Vector2(-17f, 32.5f), new Vector2(-20f, 31f), new Vector2(-20f, 20f), new Vector2(-24.5f, 15.5f), // round the house inside the north-west gate
+            new Vector2(-32f, 15.5f), new Vector2(-40.5f, 6f), new Vector2(-40.5f, 2f), new Vector2(-39f, -10f), new Vector2(-40f, -14f),
+            new Vector2(-38.5f, -16.5f), new Vector2(-26f, -26.5f), new Vector2(-14f, -34f), new Vector2(0f, -35.5f),
+            new Vector2(11f, -29f), new Vector2(11.5f, -24.3f), new Vector2(24.5f, -25f), // round the sheep
+            new Vector2(27f, -27.2f), new Vector2(28.6f, -27.1f), new Vector2(32.6f, -23f), new Vector2(31.5f, -18f), new Vector2(35.5f, -15f),
+            new Vector2(38f, -14f), new Vector2(39.8f, -12f), new Vector2(40f, -7f),
+        };
+
+        /// <summary>
+        /// On horseback along the western and the southern lane to the south-east gate, and back by the south side
+        /// of the market: in the north and the south-east the houses leave no room for a mount. It keeps away from
+        /// where the player starts (-16, -26): they wait for one who stands in their way.
+        /// </summary>
+        public static readonly Vector2[] RidingRound =
+        {
+            new Vector2(-14f, -33f), new Vector2(2f, -32f), new Vector2(10.5f, -23.4f), new Vector2(21.5f, -23.6f), new Vector2(10.5f, -20.5f),
+            new Vector2(9f, -18f), new Vector2(5.5f, -10.5f), new Vector2(2.5f, -9.8f), new Vector2(-8f, -15.5f), new Vector2(-16.5f, -21f),
+            new Vector2(-22f, -21.5f), new Vector2(-26.5f, -20f), new Vector2(-28f, -18f), new Vector2(-27.5f, -12f), new Vector2(-31.5f, -7.5f),
+            new Vector2(-36f, -7.7f), new Vector2(-38f, -11.3f), new Vector2(-39.6f, -12.6f), new Vector2(-40.6f, -14f), new Vector2(-39.6f, -16.3f), new Vector2(-36.5f, -19.5f),
+            new Vector2(-24.5f, -27f),
+        };
+
+        /// <summary>On horseback over the roads south of the town, round the fenced fields.</summary>
+        public static readonly Vector2[] SouthernRound =
+        {
+            new Vector2(-37f, -58f), new Vector2(-24f, -52f), new Vector2(0f, -50f), new Vector2(26f, -49f),
+            new Vector2(44f, -56f), new Vector2(43f, -72f), new Vector2(24f, -80f), new Vector2(-36f, -80f),
+        };
 
         // ---- Fields ----
 
