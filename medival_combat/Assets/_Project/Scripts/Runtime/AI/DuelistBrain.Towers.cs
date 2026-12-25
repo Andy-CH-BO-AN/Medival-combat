@@ -460,6 +460,16 @@ namespace MedievalCombat.AI
                 return false; // in a duel he keeps his distance on the ground
             }
 
+            if (UnderOrders)
+            {
+                if (_post != null)
+                {
+                    LeavePost(0f); // he was on his way there
+                }
+
+                return false;
+            }
+
             bool pressed = opponent != null && !opponent.IsDead && Apart < TowerQuiet;
             if (_post == null)
             {

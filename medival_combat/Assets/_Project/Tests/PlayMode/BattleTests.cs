@@ -122,7 +122,11 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(lights.IsLit(mate), Is.False, "nothing tells them apart in the hardcore mode");
 
+            Assert.That(match.Orders.Give(PlayerOrders.Command.Follow), Is.True, match.Orders.Said);
+            IEnumerable<SquadOrder> orders = match.Host.Squads.Where(s => s.Side == Sides.First).Select(s => s.Order);
+            Assert.That(orders, Is.All.EqualTo(SquadOrder.Follow));
             Fell(match.Player);
+            Assert.That(orders, Is.All.EqualTo(SquadOrder.None), "they wait for a dead man to tell them something");
             yield return Until(() => match.Spectator.enabled, 5f);
             Assert.That(match.Current, Is.EqualTo(BattleMatch.State.Fighting), "the others fight on");
             Assert.That(match.Men(true).Where(m => !m.IsDead), Has.Member(match.Spectator.Watched));

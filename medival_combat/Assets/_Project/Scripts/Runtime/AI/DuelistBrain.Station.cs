@@ -93,12 +93,13 @@ namespace MedievalCombat.AI
 
         private bool BeyondHisPost(MeleeCombatant one)
         {
+            Vector3 at = one.transform.position;
             if (Station == null)
             {
-                return false;
+                // Under orders. An archer shoots as far as he can see: he does not go after them.
+                return Squad != null && !_self.HasBow && Squad.IsOutOfBounds(at) && (at - transform.position).sqrMagnitude > OwnSkin * OwnSkin;
             }
 
-            Vector3 at = one.transform.position;
             bool beyond = Station.Only != null ? !Station.Only(at) : Flat(at - Station.Place).sqrMagnitude > Station.Leash * Station.Leash;
             return beyond && (at - transform.position).sqrMagnitude > OwnSkin * OwnSkin;
         }

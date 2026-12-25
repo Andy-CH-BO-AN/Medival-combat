@@ -16,6 +16,15 @@
 
 `BattleGround` 處理各場地怎麼擺陣：草地拉開距離、競技場騎兵上限、城鎮由城門攻入。堡壘是攻城，見 [siege.md](siege.md)。`Strays`、`Fallen` 處理走散和倒下的人。`Crowd` 避免疊在一起。
 
+## 玩家下令
+
+`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1、2、3、5 的命令，畫面在 `BattleHud.DrawOrders`。它只告訴 `Squad` 該站哪裡：
+
+- `Squad.Obey(order, place, facing)`：跟隨每 0.3 秒給一次新位置，守住只給一次。`Release()` 回到自己判斷。`HoldsFire` 只管弓手。
+- 有命令的小隊，隊伍的點不因為有人在打就停下。`IsOutOfBounds` 之外的敵人不理（步兵 12 m、騎兵 25 m，3 m 內一律自衛）。跟隨時隊伍的點走得比較前面，人才會用跑的。
+- `DuelistBrain.Orders.cs`：離自己位置太遠就放下對手歸隊；弓手站在自己的位置上射，也不去佔塔。
+- 有 `Station` 或在梯子上的人不受影響。平民的小隊不在名單裡。玩家倒下時 `Dismiss()`，全部回到自己判斷。
+
 弓手佔塔見 [climbing.md](climbing.md)。騎兵 AI 見 [ai.md](ai.md)、[mounts.md](mounts.md)。
 
 ## 人多時省著算

@@ -41,6 +41,8 @@ namespace MedievalCombat.UI
             Lean,
             Ladder,
             Rungs,
+            // This one in any style: nothing else tells of it.
+            Orders,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -215,8 +217,11 @@ namespace MedievalCombat.UI
             Hint.Kick => _near && _fighter.Ride == null,
             Hint.Grip => _fighter.CanSwitchGrip && !_combat.GripBusy,
             Hint.Scroll => _combat.Loadout.Length > 1 && !MenuInput.UsingPad, // a gamepad has no key for it
+            Hint.Orders => !MenuInput.UsingPad && Orders != null && Orders.IsHeard, // a gamepad has no keys for it
             _ => !CueSettings.Words && FitsWithoutWords(hint),
         };
+
+        private static PlayerOrders Orders => BattleMatch.Active != null ? BattleMatch.Active.Orders : null;
 
         private bool FitsWithoutWords(Hint hint) => hint switch
         {
@@ -288,6 +293,11 @@ namespace MedievalCombat.UI
                 Did(Hint.Counts);
             }
 
+            if (Orders != null && Orders.IsShown && Orders.Said.Length > 0 && !IsSeen(Hint.Orders))
+            {
+                Did(Hint.Orders);
+            }
+
             if (Time.time < _lookAgainAt)
             {
                 return;
@@ -326,6 +336,7 @@ namespace MedievalCombat.UI
             Hint.Lean => "刀往哪邊歪，下一刀就砍哪邊",
             Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",
             Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
+            Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
             _ => null,
         };

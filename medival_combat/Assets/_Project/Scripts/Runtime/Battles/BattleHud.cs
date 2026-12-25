@@ -105,6 +105,11 @@ namespace MedievalCombat.Battles
                 Say("開打！", new Color(1f, 0.85f, 0.4f, 1f - _match.SinceState), _big, MenuStyle.Height * 0.28f, 80f);
             }
 
+            if (_match.Orders != null && _match.Orders.IsShown)
+            {
+                DrawOrders(_match.Orders);
+            }
+
             MeleeCombatant watched = _match.Spectator.enabled ? _match.Spectator.Watched : null;
             if (watched != null)
             {
@@ -160,6 +165,41 @@ namespace MedievalCombat.Battles
 
             _count.normal.textColor = color;
             GUI.Label(new Rect(left + 86f, 20f, 84f, 48f), count.ToString(), _count);
+        }
+
+        /// <summary>Whom he talks to, what he can tell them, and what they were told last; and where they were sent.</summary>
+        private void DrawOrders(PlayerOrders orders)
+        {
+            const float left = 60f, width = 330f, line = 38f;
+            float top = MenuStyle.Height * 0.36f;
+            MenuStyle.Fill(new Rect(left - 20f, top - 14f, width, 290f), new Color(0f, 0f, 0f, 0.5f));
+            (int free, int busy) = orders.Count(orders.Selected);
+            MenuStyle.Word(new Rect(left, top, width, 44f), $"{PlayerOrders.Name(orders.Selected)}　{free} 人", MenuStyle.Row, MenuStyle.Gold);
+            float y = top + 48f;
+            foreach (string what in new[] { "1　跟我走", "2　守準心指的地方", "3　進攻", orders.HoldsFire ? "5　放箭" : "5　停火", "Tab　換一群人" })
+            {
+                MenuStyle.Word(new Rect(left, y, width, line), what, MenuStyle.RowLabel, 0.9f);
+                y += line;
+            }
+
+            string say = orders.Said.Length > 0 ? orders.Said : busy > 0 ? $"另有 {busy} 人有任務" : string.Empty;
+            MenuStyle.Word(new Rect(left, y, width, line), say, MenuStyle.RowLabel, AllegianceLight.Friend);
+
+            Camera view = Camera.main;
+            if (orders.Marked == null || view == null)
+            {
+                return;
+            }
+
+            Vector3 at = view.WorldToScreenPoint(orders.Marked.Value + Vector3.up * 0.4f);
+            if (at.z > 0f)
+            {
+                Vector2 middle = MenuStyle.FromScreen(at);
+                Color previous = GUI.color;
+                GUI.color = AllegianceLight.Friend;
+                GUI.DrawTexture(new Rect(middle.x - 16f, middle.y - 32f, 32f, 32f), _wedge);
+                GUI.color = previous;
+            }
         }
 
         private string WhatToDo()
