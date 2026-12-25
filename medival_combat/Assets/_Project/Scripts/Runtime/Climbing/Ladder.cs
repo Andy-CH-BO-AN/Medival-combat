@@ -412,12 +412,13 @@ namespace MedievalCombat.Climbing
 
         /// <summary>He comes down so far behind the breastwork (m).</summary>
         private const float LandsBehind = 0.42f;
+        private static readonly float[] LandsAt = { 0f, 0.65f, -0.65f };
 
         /// <summary>A free place inside the gap to step onto from the ladder; false while others stand in the way.</summary>
         public bool TryFindLanding(MeleeCombatant climber, out Vector3 place)
         {
             float inside = -plan.Rail + 0.75f;
-            foreach (float x in new[] { 0f, 0.65f, -0.65f })
+            foreach (float x in LandsAt)
             {
                 if (!plan.OnWall && (x > plan.ToRight - 0.3f || x < 0.3f - plan.ToLeft))
                 {
@@ -469,27 +470,46 @@ namespace MedievalCombat.Climbing
         /// <summary>How many mean to go up this one now, without him.</summary>
         public int WaitingBut(MeleeCombatant man)
         {
-            _waiting.RemoveAll(w => w.man == null || w.man.IsDead || Time.time > w.until);
             int n = 0;
-            foreach ((MeleeCombatant one, _) in _waiting)
+            for (int i = _waiting.Count - 1; i >= 0; i--)
             {
-                n += one != man ? 1 : 0;
+                (MeleeCombatant one, float until) = _waiting[i];
+                if (one == null || one.IsDead || Time.time > until)
+                {
+                    _waiting.RemoveAt(i);
+                }
+                else
+                {
+                    n += one != man ? 1 : 0;
+                }
             }
 
             return n;
         }
 
+        /// <summary>He may join those who mean to go up this one.</summary>
+        public bool HasTurnFor(MeleeCombatant man) => WaitingBut(man) < MostWaiting;
+
         /// <summary>He means to go up this one, and says so again and again until he is up.</summary>
         /// <returns>False: too many do already.</returns>
         public bool WaitsFor(MeleeCombatant man)
         {
-            if (WaitingBut(man) >= MostWaiting)
+            if (!HasTurnFor(man))
             {
                 return false;
             }
 
-            _waiting.RemoveAll(w => w.man == man);
-            _waiting.Add((man, Time.time + KeepsHisTurn));
+            float until = Time.time + KeepsHisTurn;
+            for (int i = 0; i < _waiting.Count; i++)
+            {
+                if (_waiting[i].man == man)
+                {
+                    _waiting[i] = (man, until);
+                    return true;
+                }
+            }
+
+            _waiting.Add((man, until));
             return true;
         }
 

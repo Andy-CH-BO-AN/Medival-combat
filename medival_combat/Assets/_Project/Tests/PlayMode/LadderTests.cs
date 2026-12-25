@@ -135,8 +135,13 @@ namespace MedievalCombat.Tests
             Climber hands = Climber.Of(man);
             Assert.That(hands.TryTake(ladder), Is.True, "he did not take hold of it");
             yield return Climb(new[] { hands }, 1f, m => m.Current == null && m.transform.position.z > plan.Breastwork, 14f, "over the wall");
-            yield return new WaitForSeconds(0.5f);
-            Assert.That(man.transform.position.y, Is.EqualTo(plan.Walk).Within(0.15f), "he does not stand on the walk");
+            float end = Time.time + 2f;
+            while (!man.GetComponent<CharacterController>().isGrounded || Mathf.Abs(man.transform.position.y - plan.Walk) > 0.15f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"at {man.transform.position}: he does not stand on the walk");
+                yield return null;
+            }
+
             Assert.That(man.Health.Current, Is.EqualTo(man.Health.Max), "getting over it hurt him");
         }
 

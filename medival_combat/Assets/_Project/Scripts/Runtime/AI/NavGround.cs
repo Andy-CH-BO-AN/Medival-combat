@@ -116,7 +116,7 @@ namespace MedievalCombat.AI
         private readonly List<NavMeshLinkInstance> _links = new List<NavMeshLinkInstance>();
 
         /// <summary>From here men on foot can climb up to there, and not back. Ways lead over it; the climbing is their own affair.</summary>
-        /// <param name="cost">How much they would rather walk round.</param>
+        /// <param name="cost">They would rather walk this much further than climb (m).</param>
         public void AddClimb(Vector3 from, Vector3 to, float cost)
         {
             _climbs.Add((from, to, cost));
@@ -129,7 +129,8 @@ namespace MedievalCombat.AI
             {
                 _links.Add(NavMesh.AddLink(new NavMeshLinkData
                 {
-                    startPosition = start, endPosition = end, width = 0f, costModifier = cost, bidirectional = false, area = 0, agentTypeID = _foot.Settings.agentTypeID,
+                    startPosition = start, endPosition = end, width = 0f, bidirectional = false, area = 0, agentTypeID = _foot.Settings.agentTypeID,
+                    costModifier = 1f + cost / Mathf.Max(Vector3.Distance(start, end), 0.1f), // a factor, not metres
                 }));
             }
         }

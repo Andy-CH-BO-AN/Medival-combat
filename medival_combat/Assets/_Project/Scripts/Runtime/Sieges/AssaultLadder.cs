@@ -14,8 +14,10 @@ namespace MedievalCombat.Sieges
     /// </summary>
     public sealed class AssaultLadder : SiegeEngine
     {
-        /// <summary>Carried, its foot is this high (m); swinging it up takes this long (s).</summary>
-        private const float CarriedAt = 1f, RaiseSeconds = 3.4f;
+        /// <summary>Carried it is this high, and lying on the ground (m); it is lifted and put down so fast (m/s).</summary>
+        private const float CarriedAt = 1f, LiesAt = 0.08f, LiftSpeed = 0.9f;
+        /// <summary>Swinging it up takes this long (s).</summary>
+        private const float RaiseSeconds = 3.4f;
         /// <summary>The men beside it (m): how far to the side, and how far from its foot.</summary>
         private const float Beside = 0.56f;
         private static readonly float[] AlongIt = { 1.05f, 4.7f };
@@ -25,6 +27,7 @@ namespace MedievalCombat.Sieges
         private Fortress _fortress;
         private Transform _body;
         private float _raised;
+        private float _carried = LiesAt;
         private float _lean;
 
         /// <summary>Its crossing has been laid.</summary>
@@ -69,13 +72,24 @@ namespace MedievalCombat.Sieges
 
         private void Swing(float raised)
         {
-            _body.localPosition = Vector3.up * Mathf.Lerp(CarriedAt, 0f, SwingMath.SmoothStep01(Mathf.Clamp01(raised * 4f)));
+            _body.localPosition = Vector3.up * Mathf.Lerp(_carried, 0f, SwingMath.SmoothStep01(Mathf.Clamp01(raised * 4f)));
             _body.localRotation = Quaternion.Euler(Angle(raised) - 90f, 0f, 0f);
         }
 
         protected override void Work(float dt)
         {
-            if (!Goes || Stands != null)
+            if (Stands != null)
+            {
+                return;
+            }
+
+            if (_raised <= 0f)
+            {
+                _carried = Mathf.MoveTowards(_carried, Hands > 0 ? CarriedAt : LiesAt, LiftSpeed * dt);
+                Swing(0f);
+            }
+
+            if (!Goes)
             {
                 return;
             }

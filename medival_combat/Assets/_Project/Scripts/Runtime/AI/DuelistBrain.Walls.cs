@@ -19,10 +19,14 @@ namespace MedievalCombat.AI
         private const float PerMan = 1.8f;
         /// <summary>From up on the wall he strikes at one on a ladder whose feet are no lower than this below its top (m), from so near (m).</summary>
         private const float ShowsOverTheEdge = 1.25f, GuardsTheEdge = 5f;
-        /// <summary>He hangs on this long where he does not get on, and then lets go (s).</summary>
+        /// <summary>He hangs on this long where he does not get on, and then goes down again (s).</summary>
         private const float HangsOn = 14f;
 
+        /// <summary>He thinks again about which one to take this often (s).</summary>
+        private const float ChoosesEvery = 0.4f;
+
         private Ladder _wallLadder;
+        private float _nextChoice;
 
         /// <summary>The ladder his way leads up next; null: none.</summary>
         private Ladder LadderOnHisWay()
@@ -32,8 +36,9 @@ namespace MedievalCombat.AI
                 return null;
             }
 
-            foreach (Ladder ladder in Ladder.All)
+            for (int l = 0; l < Ladder.All.Count; l++)
             {
+                Ladder ladder = Ladder.All[l];
                 if (!ladder.Shape.OnWall)
                 {
                     continue;
@@ -71,44 +76,74 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            if (Time.time >= _nextChoice || _wallLadder == null)
+            {
+                _nextChoice = Time.time + ChoosesEvery;
+                _wallLadder = Shortest(there, at);
+            }
+
+            if (_wallLadder == null || !_wallLadder.WaitsFor(_self))
+            {
+                _wallLadder = null; // too many at every one of them
+                next = there.Foot;
+                return Flat(there.Foot - at).sqrMagnitude < StaysBack * StaysBack;
+            }
+
+            next = _wallLadder.Foot;
+            if (!_wallLadder.InReachBelow(at))
+            {
+                return false;
+            }
+
+            if (_wallLadder.HasRoomBelow && Take(_wallLadder, true))
+            {
+                _way.Clear(); // up there he looks round anew
+            }
+
+            return true;
+        }
+
+        /// <summary>The one with room where he gets on soonest; null: there is no room at any. Others than that on his way only if he can walk straight to them.</summary>
+        private Ladder Shortest(Ladder there, Vector3 at)
+        {
             Ladder best = null;
             float least = float.PositiveInfinity;
-            foreach (Ladder ladder in Ladder.All)
+            for (int i = 0; i < Ladder.All.Count; i++)
             {
-                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > SamePlace * SamePlace)
+                Ladder ladder = Ladder.All[i];
+                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > SamePlace * SamePlace || !ladder.HasTurnFor(_self))
                 {
                     continue;
                 }
 
                 float cost = Flat(ladder.Foot - at).magnitude + PerMan * ladder.WaitingBut(_self) - (ladder == _wallLadder ? 2f : 0f);
-                if (cost < least)
+                if (cost < least && (ladder == there || NavGround.Current.IsStraight(at, ladder.Foot, false, out _)))
                 {
                     least = cost;
                     best = ladder;
                 }
             }
 
-            if (!best.WaitsFor(_self))
-            {
-                _wallLadder = null;
-                next = best.Foot;
-                return Flat(best.Foot - at).sqrMagnitude < StaysBack * StaysBack;
-            }
-
-            _wallLadder = best;
-            next = best.Foot;
-            return best.InReachBelow(at) && (!best.HasRoomBelow || Take(best, true));
+            return best;
         }
 
-        /// <summary>Up, over whatever holds him up for a while; with an enemy above him, under his shield.</summary>
+        /// <summary>Up, and down again where he does not get on for a while; with an enemy above him, under his shield.</summary>
         private void ClimbTheWall(Ladder ladder, float dt)
         {
-            ladder.WaitsFor(_self);
+            if (_goesUp)
+            {
+                ladder.WaitsFor(_self);
+            }
+
             if (Mathf.Abs(_climber.Height - _climbedTo) > 0.05f || !_climber.HasHold)
             {
                 (_stuckSince, _climbedTo) = (Time.time, _climber.Height);
             }
-            else if (Time.time - _stuckSince > HangsOn)
+            else if (_goesUp && Time.time - _stuckSince > HangsOn)
+            {
+                TurnBack();
+            }
+            else if (!_goesUp && Time.time - _stuckSince > (_climber.Height < MeleeCombatant.SafeFall ? DropsAfter : DropsFarAfter))
             {
                 _climber.LetGo();
                 return;
@@ -121,8 +156,8 @@ namespace MedievalCombat.AI
             }
 
             _self.HoldShieldOverhead(_enemyAbove);
-            _climber.Steer(1f);
-            float yaw = Vector3.SignedAngle(transform.forward, ladder.Facing, Vector3.up), pitch = _motor.Pitch + 25f;
+            _climber.Steer(_goesUp ? 1f : -1f);
+            float yaw = Vector3.SignedAngle(transform.forward, ladder.Facing, Vector3.up), pitch = _motor.Pitch - (_goesUp ? -25f : 30f);
             _motor.AddLook(new Vector2(Mathf.Clamp(yaw, -120f * dt, 120f * dt), Mathf.Clamp(pitch, -90f * dt, 90f * dt)));
         }
 
@@ -141,6 +176,29 @@ namespace MedievalCombat.AI
             }
 
             return false;
+        }
+
+        /// <summary>The tower he is up on, or the ladder to it. One that leans on a wall is no tower: nobody goes after him there from below.</summary>
+        private static Ladder TowerOf(MeleeCombatant one)
+        {
+            Ladder ladder = Ladder.Of(one);
+            return ladder != null && ladder.Shape.OnWall ? null : ladder;
+        }
+
+        /// <summary>
+        /// He cannot get at him, however near he looks from above: this one is still on his way up the outside of
+        /// the wall, or stands at the foot of the one whose post is up here.
+        /// </summary>
+        private bool AcrossTheWall(MeleeCombatant one)
+        {
+            if (_self.HasBow)
+            {
+                return false;
+            }
+
+            float higher = one.transform.position.y - transform.position.y;
+            bool climbs = one.OnLadder != null && one.OnLadder.Shape.OnWall && higher > SameLevel;
+            return (climbs || (Station != null && higher < -SameLevel)) && !ComesOverTheEdge(one);
         }
 
         /// <summary>He stands on the wall by a ladder, and this one is about to come over the edge: there is no wall between them any more.</summary>

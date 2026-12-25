@@ -23,6 +23,8 @@ namespace MedievalCombat.Sieges
         private const float OthersFirst = 20f;
         /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
+        /// <summary>At most so many guard a breach.</summary>
+        private const int GuardsEach = 10;
         /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
         private const float WallLeash = 7f, GuardWaits = 12f;
 
@@ -126,14 +128,7 @@ namespace MedievalCombat.Sieges
 
             PostTheAttackersArchers();
             PostTheDefendersArchers();
-            for (int i = 0; i < _storms.Count; i++)
-            {
-                Squad guards = host.Squads.Where(s => s.Side != attackingSide).ElementAtOrDefault(i);
-                if (_storms[i].Gate == null && guards != null)
-                {
-                    PostOnTheWall(guards, _storms[i].Place);
-                }
-            }
+            PostGuardsOnTheWall(host.Squads.Where(s => s.Side != attackingSide).ToList());
         }
 
         /// <summary>The fight is on.</summary>
@@ -160,6 +155,7 @@ namespace MedievalCombat.Sieges
         private void PostTheAttackersArchers()
         {
             var next = new Dictionary<Storm, int>();
+            var taken = new List<Vector3>();
             foreach (DuelistBrain man in _attackers)
             {
                 if (!man.Self.HasBow)
@@ -169,16 +165,26 @@ namespace MedievalCombat.Sieges
 
                 Storm storm = _goes[man.Squad];
                 next.TryGetValue(storm, out int i);
-                next[storm] = i + 1;
-                float aside = (4.2f + i / 4 * 1.7f + i % 4 / 2 * 0.85f) * (i % 2 == 0 ? -1f : 1f); // the second row looks between the first
-                float back = Mathf.Lerp(SiegeLayout.ArchersFrom, SiegeLayout.ArchersTo, i % 4 / 2 * 0.6f + (i % 3) * 0.15f);
-                Vector3 at = storm.Place.At(back, aside);
-                if (NavGround.Current.TryPlace(new Vector3(at.x, FortressLayout.TerrainHeight(at.x, at.z), at.z), false, out Vector3 place, 4f))
+                for (int tries = 0; tries < 60; tries++, i++)
                 {
-                    man.Hold(new Station { Place = place, Facing = -storm.Place.Outwards, Rooted = true });
+                    float aside = (4.2f + i / 4 * 1.7f + i % 4 / 2 * 0.85f) * (i % 2 == 0 ? -1f : 1f); // the second row looks between the first
+                    float back = Mathf.Lerp(SiegeLayout.ArchersFrom, SiegeLayout.ArchersTo, i % 4 / 2 * 0.6f + i % 3 * 0.15f);
+                    Vector3 at = storm.Place.At(back, aside);
+                    if (FortressLayout.LaneGap(at.x, at.z) > 0.6f && !taken.Exists(t => Flat(t - at).sqrMagnitude < 0.8f * 0.8f)
+                        && NavGround.Current.TryPlace(new Vector3(at.x, FortressLayout.TerrainHeight(at.x, at.z), at.z), false, out Vector3 place, 0.8f))
+                    {
+                        taken.Add(place);
+                        man.Hold(new Station { Place = place, Facing = -storm.Place.Outwards, Rooted = true });
+                        i++;
+                        break;
+                    }
                 }
+
+                next[storm] = i;
             }
         }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>The nearest to where the wall is stormed first. Who finds no place up there stays with his squad.</summary>
         private void PostTheDefendersArchers()
@@ -217,20 +223,34 @@ namespace MedievalCombat.Sieges
             }
         }
 
-        /// <summary>One squad to every breach, along the wall-walk where the ladders will come.</summary>
-        private void PostOnTheWall(Squad guards, Assault place)
+        /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
+        private void PostGuardsOnTheWall(List<Squad> squads)
         {
-            const float apart = 1.05f, front = 1.05f, back = 1.95f;
-            int posted = 0;
-            foreach (DuelistBrain man in guards.Members)
+            var free = _defenders.Where(m => !m.Self.HasBow && m.Station == null).ToList();
+            int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
+            for (int i = 0; i < _storms.Count; i++)
             {
-                if (man.Self.HasBow || man.Station != null)
+                if (_storms[i].Gate != null)
                 {
                     continue;
                 }
 
-                float aside = (posted % 2 == 0 ? 1f : -1f) * ((posted + 1) / 2) * apart * 0.9f;
-                Vector3 at = place.At(posted % 2 == 0 ? -front : -back, aside);
+                Squad own = squads.ElementAtOrDefault(i);
+                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : 1).Take(each).ToList();
+                PostOnTheWall(guards, _storms[i].Place);
+                free.RemoveAll(guards.Contains);
+            }
+        }
+
+        /// <summary>In two ranks along the wall-walk where the ladders will come.</summary>
+        private static void PostOnTheWall(List<DuelistBrain> guards, Assault place)
+        {
+            const float apart = 0.95f, front = 1.05f, back = 1.95f;
+            int posted = 0;
+            foreach (DuelistBrain man in guards)
+            {
+                float aside = (posted % 2 == 0 ? 1f : -1f) * ((posted + 1) / 2) * apart;
+                Vector3 at = place.At(posted / 2 % 2 == 0 ? -front : -back, aside);
                 posted++;
                 if (NavGround.Current.TryPlace(at + Vector3.up * FortressLayout.WallTop, false, out Vector3 stand, 0.9f)
                     && stand.y > FortressLayout.WallTop - 0.5f && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), stand, false))
@@ -384,7 +404,7 @@ namespace MedievalCombat.Sieges
                 foreach (DuelistBrain man in _attackers)
                 {
                     if (man == null || man.Self.IsDead || man.Station?.Work != null || man.Self.OnLadder != null
-                        || IsWithin(man.transform.position) || (IsBreached && man.Opponent != null))
+                        || IsWithin(man.transform.position) || (IsBreached && IsFighting(man)))
                     {
                         continue;
                     }
@@ -405,6 +425,18 @@ namespace MedievalCombat.Sieges
 
                 engine.TakeOn(best);
             }
+        }
+
+        /// <summary>An enemy is near him, on the same ground.</summary>
+        private static bool IsFighting(DuelistBrain man)
+        {
+            if (man.Opponent == null)
+            {
+                return false;
+            }
+
+            Vector3 to = man.Opponent.transform.position - man.transform.position;
+            return Mathf.Abs(to.y) < 1.5f && to.sqrMagnitude < 8f * 8f;
         }
 
         private void OnGave(CastleGate gate, CastleGate.Barrier barrier)

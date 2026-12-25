@@ -173,7 +173,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one))
+                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
                     {
                         continue;
                     }
@@ -192,7 +192,7 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                bool up = pick.transform.position.y - at.y > SameLevel && Ladder.Of(pick) != null;
+                bool up = pick.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(pick) : TowerOf(pick)) != null;
                 if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
                 {
                     best = pick;
@@ -238,7 +238,7 @@ namespace MedievalCombat.AI
                 cost -= 1.5f;
             }
 
-            Ladder tower = one.transform.position.y - at.y > SameLevel ? Ladder.Of(one) : null;
+            Ladder tower = one.transform.position.y - at.y > SameLevel ? TowerOf(one) : null;
             if (tower != null && !_self.HasBow)
             {
                 // Up a tower, where they get one after the other: sooner somebody down here.

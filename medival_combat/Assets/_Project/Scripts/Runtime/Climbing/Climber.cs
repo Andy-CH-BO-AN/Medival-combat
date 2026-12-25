@@ -20,6 +20,7 @@ namespace MedievalCombat.Climbing
         private const float UpSpeed = 1.05f, DownSpeed = 1.35f;
         /// <summary>With one hand, the shield held over his head in the other, he goes this much of it.</summary>
         private const float OneHanded = 0.65f;
+        private float _looksAgain;
         private const float TakeSeconds = 0.45f, TurnSeconds = 0.95f, OverSeconds = 0.75f, OverWallSeconds = 1.1f, DownSeconds = 0.25f;
         /// <summary>His feet hang no lower than this: from here he steps down (m above the ground).</summary>
         internal const float Lowest = 0.12f;
@@ -305,11 +306,16 @@ namespace MedievalCombat.Climbing
             float ground = Current.Ground, highest = Current.Highest;
             float speed = (_way > 0f ? UpSpeed : DownSpeed) * (_fighter.ShieldOverhead ? OneHanded : 1f);
             _height = Current.Between(this, _height, _height + _way * speed * Time.deltaTime);
-            if (_way > 0f && _height >= highest && Current.TryFindLanding(_fighter, out Vector3 landing))
+            if (_way > 0f && _height >= highest && Time.time >= _looksAgain)
             {
-                _height = highest;
-                Begin(Step.SteppingOver, Current.Shape.OnWall ? OverWallSeconds : OverSeconds, landing);
-                return;
+                if (Current.TryFindLanding(_fighter, out Vector3 landing))
+                {
+                    _height = highest;
+                    Begin(Step.SteppingOver, Current.Shape.OnWall ? OverWallSeconds : OverSeconds, landing);
+                    return;
+                }
+
+                _looksAgain = Time.time + 0.1f; // others stand in the way
             }
 
             if (_way < 0f && _height <= ground + Lowest)
