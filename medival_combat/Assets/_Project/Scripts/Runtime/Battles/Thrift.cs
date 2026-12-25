@@ -11,6 +11,7 @@ namespace MedievalCombat.Battles
     /// Spares work on those of a battle whom nobody looks at closely: far away or out of sight they are posed only
     /// now and then, without a shadow and with coarser skin; who stands and waits thinks and feels for the ground
     /// less often. Whoever has an enemy near is never spared, so it changes what a battle costs and not how it goes.
+    /// The dead throw no shadow from afar either.
     /// </summary>
     public sealed class Thrift : MonoBehaviour
     {
@@ -24,8 +25,8 @@ namespace MedievalCombat.Battles
         private const float ShadowsTo = 45f, FineSkinTo = 30f, ComesBack = 4f;
         /// <summary>An enemy this near keeps him wide awake (m).</summary>
         private const float EnemyNear = 6f;
-        /// <summary>Who stands and waits thinks this often, and feels for the ground (s).</summary>
-        private const float WaitingThinks = 0.25f, WaitingFeels = 0.2f;
+        /// <summary>Who stands and waits, with no enemy this near (m), thinks so much less often; and he feels for the ground after so long (s).</summary>
+        private const float EnemyAbout = 20f, WaitingThinks = 2f, WaitingFeels = 0.2f;
         /// <summary>Everybody is looked at once in so many frames.</summary>
         private const int Turns = 6;
 
@@ -42,6 +43,8 @@ namespace MedievalCombat.Battles
             public float Thinks;
             public bool Shadowless, Coarse;
         }
+
+        private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
         private readonly List<Man> _men = new List<Man>();
         private int _turn;
@@ -117,13 +120,8 @@ namespace MedievalCombat.Battles
             for (int i = _men.Count - 1 - _turn; i >= 0; i -= Turns)
             {
                 Man man = _men[i];
-                if (man.Self == null || man.Self.IsDead)
+                if (man.Self == null)
                 {
-                    if (man.Self != null)
-                    {
-                        LeaveAlone(man); // what he drops is seen from near by whoever walks there
-                    }
-
                     _men[i] = _men[_men.Count - 1]; // looked at this turn or in one of the next
                     _men.RemoveAt(_men.Count - 1);
                     continue;
@@ -135,13 +133,16 @@ namespace MedievalCombat.Battles
 
         private static void LookAt(Man man, float far)
         {
-            MeleeCombatant enemy = man.Brain.Opponent;
-            bool awake = enemy != null && !enemy.IsDead && (enemy.transform.position - man.Self.transform.position).sqrMagnitude < EnemyNear * EnemyNear;
-            bool seen = System.Array.Exists(man.Skins, s => s != null && s.isVisible);
-            man.Body.PoseEvery = awake ? 0f : !seen && far > Close ? PoseUnseen : far > FarOff ? PoseFarOff : far > Afar ? PoseAfar : 0f;
-            bool waits = enemy == null && man.Self.AtWork == null && man.Self.OnLadder == null && Flat(man.Motor.Velocity) < 0.01f;
-            man.Brain.ThinkEvery = waits ? Mathf.Max(man.Thinks, WaitingThinks) : man.Thinks;
-            man.Motor.RestEvery = WaitingFeels;
+            if (!man.Self.IsDead)
+            {
+                float enemy = NearestEnemy(man.Self);
+                bool seen = IsSeen(man);
+                man.Body.PoseEvery = enemy < EnemyNear ? 0f : !seen && far > Close ? PoseUnseen : far > FarOff ? PoseFarOff : far > Afar ? PoseAfar : 0f;
+                bool waits = enemy > EnemyAbout && (!seen || far > Afar) && man.Brain.Opponent == null && !man.Brain.Squad.Engaged
+                    && man.Self.Ride == null && man.Self.AtWork == null && man.Self.OnLadder == null && Flat(man.Motor.Velocity) < 0.01f;
+                man.Brain.ThinkEvery = waits ? man.Thinks * WaitingThinks : man.Thinks;
+                man.Motor.RestEvery = WaitingFeels;
+            }
 
             bool shadowless = far > ShadowsTo - (man.Shadowless ? ComesBack : 0f), coarse = far > FineSkinTo - (man.Coarse ? ComesBack : 0f);
             if (shadowless != man.Shadowless)
@@ -153,6 +154,36 @@ namespace MedievalCombat.Battles
             {
                 Smooth(man, !coarse);
             }
+        }
+
+        /// <summary>How near the nearest enemy is, looked for no further than matters here (m).</summary>
+        private static float NearestEnemy(MeleeCombatant man)
+        {
+            Vector3 at = man.transform.position;
+            Crowd.Near(at, EnemyAbout, Around);
+            float least = float.PositiveInfinity;
+            foreach (MeleeCombatant one in Around)
+            {
+                if (!one.IsDead && Sides.AreEnemies(man, one))
+                {
+                    least = Mathf.Min(least, (one.transform.position - at).sqrMagnitude);
+                }
+            }
+
+            return Mathf.Sqrt(least);
+        }
+
+        private static bool IsSeen(Man man)
+        {
+            foreach (SkinnedMeshRenderer skin in man.Skins)
+            {
+                if (skin != null && skin.isVisible)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static float Flat(Vector3 v) => v.x * v.x + v.z * v.z;

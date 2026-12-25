@@ -33,7 +33,7 @@ namespace MedievalCombat.Combat
             {
                 // Where no ladder stands nobody has kept them.
                 Transform bone = Bone(ArmBones[i]);
-                _armsWere[i] = _armsKeptAt >= Time.frameCount - 1 || bone == null ? _armsShown[i] : bone.localRotation;
+                _armsWere[i] = _armsKeptAt >= _posedBefore || bone == null ? _armsShown[i] : bone.localRotation;
             }
 
             _right?.ResetGrip();

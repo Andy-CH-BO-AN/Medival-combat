@@ -48,7 +48,7 @@ namespace MedievalCombat.Tests
 
         /// <summary>Two men do the same, one of them posed only four times a second for as long as he just stands there.</summary>
         [UnityTest]
-        public IEnumerator SparedWhileHeStands_HeStrikesAsFastAndAsHardAsAnyone()
+        public IEnumerator SparedWhileHeStands_HeStrikesAsFastAsAnyone()
         {
             var world = new MountTestWorld();
             try

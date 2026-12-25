@@ -11,7 +11,7 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// For whoever looks into how smoothly a battle runs, not for players: F3 shows how long the frames take and
-    /// what the time goes to, F4 turns <see cref="Thrift"/> off and on to compare. Every stretch between two of
+    /// what the time goes to, F4 turns <see cref="Thrift"/> off and on to compare; it is on again once this is shut. Every stretch between two of
     /// these keys, or until the battle is decided, becomes a line in a file.
     /// </summary>
     public sealed class FrameReadout : MonoBehaviour
@@ -26,7 +26,10 @@ namespace MedievalCombat.Battles
 
         private static readonly string[] PartNames = { "思考", "走動", "姿勢", "武器" };
 
-        private readonly List<float> _frames = new List<float>(20000);
+        /// <summary>What is on show speaks of so many frames, the line in the file of all.</summary>
+        private const int Shown = 600;
+
+        private readonly List<float> _frames = new List<float>(20000), _sorted = new List<float>(20000);
         private readonly float[] _parts = new float[FrameCosts.Parts], _sums = new float[FrameCosts.Parts];
         private readonly FrameTiming[] _timing = new FrameTiming[1];
         private BattleMatch _match;
@@ -102,12 +105,13 @@ namespace MedievalCombat.Battles
 
         private void Show(bool on)
         {
+            IsOn = FrameCosts.On = on;
             if (!on)
             {
                 WriteDown();
+                Thrift.On = true;
             }
 
-            IsOn = FrameCosts.On = on;
             StartOver();
         }
 
@@ -125,34 +129,40 @@ namespace MedievalCombat.Battles
         {
             if (IsOn)
             {
-                WriteDown();
                 FrameCosts.On = false;
+                WriteDown();
+                Thrift.On = true;
             }
         }
 
         // ------------------------------------------------------------------ what it comes to
 
         /// <summary>The average, and what 95 and 99 of a hundred frames do not go over (ms).</summary>
-        public static (float average, float p95, float p99) Of(List<float> frames)
+        private (float average, float p95, float p99) OfTheLast(int count)
         {
-            if (frames.Count == 0)
+            _sorted.Clear();
+            float sum = 0f;
+            for (int i = Mathf.Max(0, _frames.Count - count); i < _frames.Count; i++)
+            {
+                _sorted.Add(_frames[i]);
+                sum += _frames[i];
+            }
+
+            if (_sorted.Count == 0)
             {
                 return default;
             }
 
-            var sorted = new List<float>(frames);
-            sorted.Sort();
-            float sum = 0f;
-            sorted.ForEach(f => sum += f);
-            float At(float share) => sorted[Mathf.Clamp(Mathf.CeilToInt(share * sorted.Count) - 1, 0, sorted.Count - 1)];
-            return (sum / sorted.Count, At(0.95f), At(0.99f));
+            _sorted.Sort();
+            float At(float share) => _sorted[Mathf.Clamp(Mathf.CeilToInt(share * _sorted.Count) - 1, 0, _sorted.Count - 1)];
+            return (sum / _sorted.Count, At(0.95f), At(0.99f));
         }
 
         private float Each(double sum, int count) => count > 0 ? (float)(sum / count) : 0f;
 
         private string Text()
         {
-            (float average, float p95, float p99) = Of(_frames);
+            (float average, float p95, float p99) = OfTheLast(Shown);
             string parts = string.Empty;
             for (int i = 0; i < _sums.Length; i++)
             {
@@ -162,7 +172,7 @@ namespace MedievalCombat.Battles
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {p95:0.0}　99% {p99:0.0}\n"
                 + $"主執行緒 {Each(_main, _timed):0.0}　繪圖執行緒 {Each(_render, _timed):0.0}　GPU {Each(_gpu, _timed):0.0}\n"
                 + parts + "\n"
-                + $"站著 {_match.Standing(true)}／{_match.Standing(false)}／平民 {_match.CiviliansStanding}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，F4 切換）";
+                + $"站著 {_match.Standing(true)}／{_match.Standing(false)}／平民 {_match.CiviliansStanding}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
         }
 
         /// <summary>One line for this stretch, under a heading when the file is new.</summary>
@@ -173,7 +183,7 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            (float average, float p95, float p99) = Of(_frames);
+            (float average, float p95, float p99) = OfTheLast(int.MaxValue);
             BattlePlan plan = _match.Plan;
             string Number(float n) => n.ToString("0.00", CultureInfo.InvariantCulture);
             var cells = new List<string>
@@ -199,7 +209,7 @@ namespace MedievalCombat.Battles
                 File.AppendAllText(FilePath, line + "\n");
                 Debug.Log($"Frame times written to {FilePath}: {line}");
             }
-            catch (IOException problem)
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
             {
                 Debug.LogWarning($"Frame times not written: {problem.Message} ({line})");
             }
@@ -215,8 +225,8 @@ namespace MedievalCombat.Battles
             MenuStyle.Fit();
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.UpperLeft };
             _style.normal.textColor = Color.white;
-            MenuStyle.Fill(new Rect(20f, 20f, 700f, 128f), new Color(0f, 0f, 0f, 0.6f));
-            GUI.Label(new Rect(32f, 26f, 680f, 120f), _text, _style);
+            MenuStyle.Fill(new Rect(20f, 90f, 700f, 128f), new Color(0f, 0f, 0f, 0.6f));
+            GUI.Label(new Rect(32f, 96f, 680f, 120f), _text, _style);
         }
     }
 }

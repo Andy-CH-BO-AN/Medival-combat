@@ -584,6 +584,8 @@ namespace MedievalCombat.Combat
         private float _elapsed;  // since he was last posed (s)
         private float _unposed;
         private bool _keepsPose; // this frame
+        private bool _catchesUp;
+        private int _posedIn, _posedBefore; // the frame in which he was last posed, and the one before that
 
         /// <summary>Nothing about him has to be right to the frame.</summary>
         private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
@@ -597,9 +599,9 @@ namespace MedievalCombat.Combat
             _unposed += Time.deltaTime;
             IsSpared = PoseEvery > 0f && _bound && _animated && IsCalm;
             _keepsPose = IsSpared && _unposed < PoseEvery;
-            if (_animated && _animator.enabled == IsSpared)
+            if (_animated && _animator.enabled == _keepsPose)
             {
-                _animator.enabled = !IsSpared; // spared, he is moved on by hand
+                _animator.enabled = !_keepsPose; // off it leaves his bones as they are
             }
 
             if (_combatant != null)
@@ -619,6 +621,16 @@ namespace MedievalCombat.Combat
 
             _elapsed = _unposed;
             _unposed = 0f;
+            _posedBefore = _posedIn;
+            _posedIn = Time.frameCount;
+            bool behind = _animated && Time.deltaTime > 0f && _elapsed > Time.deltaTime;
+            if (behind || _catchesUp)
+            {
+                // In this one frame it makes up for those it was off, along with everybody else's.
+                _animator.speed = behind ? _elapsed / Time.deltaTime : 1f;
+                _catchesUp = behind;
+            }
+
             if (_right != null && _left != null)
             {
                 _right.Elapsed = _left.Elapsed = _elapsed;
@@ -692,7 +704,7 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            float step = dt / actionBlendSeconds;
+            float step = Mathf.Min(dt, Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
             _upperWeight = Mathf.MoveTowards(_upperWeight, upper, step);
             float upperWeight = _upperWeight;
             float wholeWeight = 0f;
@@ -721,10 +733,6 @@ namespace MedievalCombat.Combat
             _kickWeight = Mathf.MoveTowards(_kickWeight, kick, step);
             _animator.SetLayerWeight(SoldierAnimation.UpperLayer, upperWeight);
             _animator.SetLayerWeight(SoldierAnimation.KickLayer, _kickWeight);
-            if (IsSpared)
-            {
-                _animator.Update(dt);
-            }
         }
 
         private void Enter(int layer, int state, ref int current)
