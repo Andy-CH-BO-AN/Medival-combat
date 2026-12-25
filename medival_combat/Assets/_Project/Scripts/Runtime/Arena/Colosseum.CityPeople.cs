@@ -24,7 +24,7 @@ namespace MedievalCombat.Arena
             var go = new GameObject("People") { hideFlags = HideFlags.DontSave, layer = _city.gameObject.layer };
             go.transform.SetParent(_city, false);
             _folk = go.AddComponent<RomanStreetFolk>();
-            if (!_folk.Begin(_view, streetFolk, MaterialFor(Part.Folk)))
+            if (!_folk.Begin(streetFolk, MaterialFor(Part.Folk), () => _view.CityMoves, () => (_view.Eye, _view.Looking), RomanStreetFolk.Reach))
             {
                 return; // the streets stay empty
             }
@@ -141,12 +141,12 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            // Sitting on the temple steps and on the foot of the giant.
-            foreach ((float x, float step, Look look) in new[] { (-6.2f, 3f, Look.Man), (-5.1f, 3f, Look.Statesman), (4.6f, 5f, Look.Man), (6.4f, 2f, Look.Man) })
+            // Sitting on the temple steps, close to the edge, their feet two steps lower.
+            foreach ((float x, int step, Look look) in new[] { (-6.2f, 4, Look.Man), (-5.1f, 4, Look.Statesman), (4.6f, 6, Look.Man), (6.4f, 3, Look.Man) })
             {
                 float rise = TempleFloor / 15f, run = TempleFloor * 1.75f / 15f;
-                Vector3 at = TempleFoot + new Vector3(x, step * rise, (step + 0.2f) * run);
-                yield return At(Act.Sit, look, at, at + Vector3.back + Vector3.right * 0.2f, 0.36f);
+                Vector3 at = TempleFoot + new Vector3(x, (step - 1) * rise, (step + 0.42f) * run);
+                yield return At(Act.Rest, look, at, at + Vector3.back + Vector3.right * 0.12f, 2f * rise);
             }
         }
 

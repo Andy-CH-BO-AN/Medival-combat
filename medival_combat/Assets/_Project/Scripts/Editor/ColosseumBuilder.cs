@@ -21,7 +21,7 @@ namespace MedievalCombat.EditorTools
         private const string DustMaterialPath = "Assets/_Project/Materials/M_FX_Alpha.mat";
         private const string SpectatorsPath = "Assets/_Project/Models/Spectators/Spectators.txt";
         private const string StreetFolkPath = "Assets/_Project/Models/Spectators/StreetFolk.bytes";
-        private const string StreetFolkTexturePath = "Assets/_Project/Models/Spectators/T_StreetFolk_BaseColor.png";
+        private const string StreetFolkTexturePath = "Assets/_Project/Models/Spectators/T_StreetFolk_BaseColor.jpg", StreetFolkNormalPath = "Assets/_Project/Models/Spectators/T_StreetFolk_Normal.png";
         private const string WaterMaterialPath = "Assets/_Project/Materials/MedievalTown/M_Town_Water.mat";
         private const string TexturesFolder = "Assets/_Project/Textures/Colosseum";
         private const string TownTexturesFolder = "Assets/_Project/Textures/MedievalTown";
@@ -380,11 +380,12 @@ namespace MedievalCombat.EditorTools
             return material;
         }
 
-        /// <summary>All the people in the streets share one picture; the city gives some of them other colours to wear.</summary>
+        /// <summary>All the people in the streets, and those near the player in the stands, share one picture; the city gives some of them other colours to wear.</summary>
         private static Material StreetFolkMaterial()
         {
             Material material = Weathered("M_Col_StreetFolk", Color.white, 0.12f, null, default);
             material.SetTexture("_BaseMap", LoadTexture(StreetFolkTexturePath));
+            material.SetTexture("_BumpMap", LoadTexture(StreetFolkNormalPath));
             return material;
         }
 
