@@ -92,7 +92,8 @@ namespace MedievalCombat.Arena
 
                 float ring = Mathf.Sqrt(RingFrom * RingFrom + before++ * RingEach);
                 one.Owed += dt;
-                int every = one.Distance > 24f ? 3 : one.Distance > 12f ? 2 : 1; // far off nobody sees it, and then they take a longer step
+                float seems = Mathf.Min(one.Distance, one.Who.Distance);
+                int every = seems > 24f ? 3 : seems > 12f ? 2 : 1; // far off nobody sees it, and then they take a longer step
                 if ((Time.frameCount + i) % every == 0)
                 {
                     bool climbs = inStands && InStands(one.Who.At);

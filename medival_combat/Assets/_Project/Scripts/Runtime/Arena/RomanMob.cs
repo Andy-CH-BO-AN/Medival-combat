@@ -520,7 +520,7 @@ namespace MedievalCombat.Arena
                 }
 
                 int streets = _found.Count;
-                _colosseum.NearPublic?.Folk.Everybody(_found);
+                _colosseum.NearPublic?.Neighbours(_found);
                 for (int i = 0; i < _found.Count; i++)
                 {
                     float off = far(_found[i]);

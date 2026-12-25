@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
@@ -178,6 +179,10 @@ namespace MedievalCombat.Tests
             city.Look(ColosseumLayout.Point(1f, ColosseumLayout.GalleryEndD - 1f, ColosseumLayout.GalleryY + 1.7f), ColosseumLayout.Normal(1f));
             Assert.That(city.CityMoves && city.ArenaMoves && bench.enabled, Is.True, "both, from the windows of the gallery");
             Assert.That(city.Count().hidden, Is.EqualTo(0));
+            fine = city.Count().fine;
+            FarSight.Open(70f, 16f / 9f);
+            city.Look(ColosseumLayout.Point(1f, ColosseumLayout.GalleryEndD - 1f, ColosseumLayout.GalleryY + 1.7f), ColosseumLayout.Normal(1f));
+            Assert.That(city.Count().fine, Is.GreaterThan(fine), "houses farther off are fine too for whoever looks far over his bow");
         }
 
         [UnityTest]
@@ -202,11 +207,20 @@ namespace MedievalCombat.Tests
 
             near.Look(among, false);
             Assert.That(near.Count, Is.EqualTo(0));
+
+            var sand = new Vector3(0f, 1.7f, 0f);
+            Vector3 aim = (among - sand).normalized;
+            near.Look(sand, true, aim);
+            Assert.That(near.Count, Is.EqualTo(0), "from the middle of the sand nobody is near");
+            FarSight.Open(70f, 16f / 9f);
+            near.Look(sand, true, aim);
+            Assert.That(near.Count, Is.GreaterThan(0), "but whoever he looks at over his bow comes out");
         }
 
         [UnityTearDown]
         public IEnumerator UnloadScene()
         {
+            FarSight.Close();
             Scene scene = SceneManager.GetSceneByPath(DuelPath);
             if (scene.isLoaded)
             {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Arena
@@ -7,7 +8,9 @@ namespace MedievalCombat.Arena
     /// Gives the public a face when the player climbs the stands. From afar all of them are parts of a few big
     /// meshes (<see cref="ColosseumCrowd"/>); those near him are taken out of these and played by people like those
     /// in the streets, who wear the same and start from the same pose, but move, and of whom the nearest are whole
-    /// models (<see cref="RomanStreetFolk"/>).
+    /// models (<see cref="RomanStreetFolk"/>). When he looks far over his bow (<see cref="FarSight"/>) some of those
+    /// round what he aims at come out as well, to be looked at: they are not his neighbours, and nobody near loses his
+    /// place to them.
     /// </summary>
     public sealed class ColosseumNearPublic : MonoBehaviour
     {
@@ -19,6 +22,9 @@ namespace MedievalCombat.Arena
         private const int AtOnce = 12;
         /// <summary>With all of them out, the farthest makes room for somebody nearer than he is by this much (m).</summary>
         private const float Nearer = 1.5f;
+        /// <summary>So many more come out for whoever looks far, from this near to the middle of the picture (degrees), and go back in from a little farther.</summary>
+        private const int MostFar = 60;
+        private const float RoundWithin = 15f, RoundBeyond = 17f;
 
         private readonly Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person> _out = new Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person>();
         private readonly List<(float distance, ColosseumCrowd.Placed who)> _near = new List<(float, ColosseumCrowd.Placed)>();
@@ -63,17 +69,39 @@ namespace MedievalCombat.Arena
             {
                 _next = Time.time + Every;
                 RomanCityView city = _colosseum.City; // none in a duel, where nobody gets out
-                Look(_eye, city == null || (city.ArenaMoves && !city.Outside));
+                Look(_eye, city == null || (city.ArenaMoves && !city.Outside), _way);
             }
         }
 
+        /// <summary>Those who are out because the player is among them, not because he aims at them from afar.</summary>
+        internal void Neighbours(List<RomanStreetFolk.Person> into)
+        {
+            foreach (KeyValuePair<ColosseumCrowd.Placed, RomanStreetFolk.Person> pair in _out)
+            {
+                if (IsNear(pair.Key, _eye))
+                {
+                    into.Add(pair.Value);
+                }
+            }
+        }
+
+        private static bool IsNear(ColosseumCrowd.Placed who, Vector3 eye) => (who.Position - eye).sqrMagnitude <= Beyond * Beyond;
+
+        /// <summary>How far somebody is from the middle of the picture (degrees), to eyes that look far; infinite for whoever would be drawn no better than he is in the crowd.</summary>
+        private static float Aside(ColosseumCrowd.Placed who, Vector3 eye, Vector3 gaze)
+        {
+            Vector3 off = who.Position - eye;
+            return FarSight.IsOpen && FarSight.Seems(off, gaze) < RomanStreetFolk.ReachInTheStands[1] ? Vector3.Angle(off, gaze) : float.PositiveInfinity;
+        }
+
         /// <summary>Lets come out who is near to these eyes (in the colosseum's space), and go back in who is not any more.</summary>
-        public void Look(Vector3 eye, bool inside)
+        /// <param name="gaze">Which way they look (length 1); it matters only to eyes that look far.</param>
+        public void Look(Vector3 eye, bool inside, Vector3 gaze = default)
         {
             _leaving.Clear();
             foreach (ColosseumCrowd.Placed who in _out.Keys)
             {
-                if (!inside || (who.Position - eye).sqrMagnitude > Beyond * Beyond)
+                if (!inside || (!IsNear(who, eye) && Aside(who, eye, gaze) > RoundBeyond))
                 {
                     _leaving.Add(who);
                 }
@@ -102,16 +130,29 @@ namespace MedievalCombat.Arena
 
             _near.Sort((a, b) => a.distance.CompareTo(b.distance));
             _leaving.Clear();
-            if (_out.Count + AtOnce > Most)
+            int near = 0;
+            foreach (ColosseumCrowd.Placed who in _out.Keys)
             {
-                _leaving.AddRange(_out.Keys);
+                near += IsNear(who, eye) ? 1 : 0;
+            }
+
+            if (near + AtOnce > Most)
+            {
+                foreach (ColosseumCrowd.Placed who in _out.Keys)
+                {
+                    if (IsNear(who, eye))
+                    {
+                        _leaving.Add(who);
+                    }
+                }
+
                 _leaving.Sort((a, b) => (b.Position - eye).sqrMagnitude.CompareTo((a.Position - eye).sqrMagnitude));
             }
 
             for (int i = 0, farthest = 0; i < Mathf.Min(AtOnce, _near.Count); i++)
             {
                 ColosseumCrowd.Placed who = _near[i].who;
-                if (_out.Count >= Most)
+                if (near >= Most)
                 {
                     if (farthest >= _leaving.Count || (_leaving[farthest].Position - eye).magnitude < Mathf.Sqrt(_near[i].distance) + Nearer)
                     {
@@ -119,12 +160,72 @@ namespace MedievalCombat.Arena
                     }
 
                     Return(_leaving[farthest++]);
+                    near--;
                 }
 
-                float seat = who.Act == RomanStreetFolk.Act.Cheer ? 0f : RomanStreetFolk.SeatHeight * who.Scale;
-                _out[who] = _folk.Arrive(who.Look, who.Act, who.Moment, who.Position + Vector3.down * seat, who.Yaw, who.Scale, who.Dye, who.Skin);
-                ColosseumCrowd.Hide(who, true);
+                ComeOut(who);
+                near++;
             }
+
+            if (FarSight.IsOpen)
+            {
+                LookFar(eye, gaze, _out.Count - near);
+            }
+        }
+
+        /// <summary>The same for those round what he aims at.</summary>
+        /// <param name="far">So many of them are out already.</param>
+        private void LookFar(Vector3 eye, Vector3 gaze, int far)
+        {
+            _near.Clear();
+            IReadOnlyList<ColosseumCrowd.Placed> everybody = ColosseumCrowd.Everybody;
+            for (int i = 0; i < everybody.Count; i++)
+            {
+                ColosseumCrowd.Placed who = everybody[i];
+                if (!IsNear(who, eye) && !_out.ContainsKey(who) && !_empty.Contains(who) && Aside(who, eye, gaze) is float aside && aside < RoundWithin)
+                {
+                    _near.Add((aside, who));
+                }
+            }
+
+            _near.Sort((a, b) => a.distance.CompareTo(b.distance));
+            _leaving.Clear();
+            if (far + AtOnce > MostFar)
+            {
+                foreach (ColosseumCrowd.Placed who in _out.Keys)
+                {
+                    if (!IsNear(who, eye))
+                    {
+                        _leaving.Add(who);
+                    }
+                }
+
+                _leaving.Sort((a, b) => Vector3.Angle(b.Position - eye, gaze).CompareTo(Vector3.Angle(a.Position - eye, gaze)));
+            }
+
+            for (int i = 0, farthest = 0; i < Mathf.Min(AtOnce, _near.Count); i++)
+            {
+                if (far >= MostFar)
+                {
+                    if (farthest >= _leaving.Count || Vector3.Angle(_leaving[farthest].Position - eye, gaze) < _near[i].distance + Nearer)
+                    {
+                        break;
+                    }
+
+                    Return(_leaving[farthest++]);
+                    far--;
+                }
+
+                ComeOut(_near[i].who);
+                far++;
+            }
+        }
+
+        private void ComeOut(ColosseumCrowd.Placed who)
+        {
+            float seat = who.Act == RomanStreetFolk.Act.Cheer ? 0f : RomanStreetFolk.SeatHeight * who.Scale;
+            _out[who] = _folk.Arrive(who.Look, who.Act, who.Moment, who.Position + Vector3.down * seat, who.Yaw, who.Scale, who.Dye, who.Skin);
+            ColosseumCrowd.Hide(who, true);
         }
 
         /// <summary>Whoever is out within <paramref name="reach"/> metres of this place gets up and is <paramref name="to"/>'s from now on.</summary>

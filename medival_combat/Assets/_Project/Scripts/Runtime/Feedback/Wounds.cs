@@ -440,7 +440,7 @@ namespace MedievalCombat.Feedback
                 return;
             }
 
-            Vector3 eye = view.transform.position;
+            Vector3 eye = view.transform.position, gaze = view.transform.forward;
             _gone.Clear();
             foreach (KeyValuePair<GameObject, Canvas> pair in _canvases)
             {
@@ -457,7 +457,7 @@ namespace MedievalCombat.Feedback
                     continue;
                 }
 
-                bool near = (canvas.Self.transform.position - eye).sqrMagnitude < CueTuning.WoundsWithin * CueTuning.WoundsWithin;
+                bool near = FarSight.Seems(canvas.Self.transform.position - eye, gaze) < CueTuning.WoundsWithin;
                 if (near)
                 {
                     Draw(canvas);

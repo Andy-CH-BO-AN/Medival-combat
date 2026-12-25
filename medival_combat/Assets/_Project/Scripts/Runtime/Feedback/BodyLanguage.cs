@@ -43,13 +43,13 @@ namespace MedievalCombat.Feedback
                 return;
             }
 
-            Vector3 eye = view.transform.position;
+            Vector3 eye = view.transform.position, gaze = view.transform.forward;
             if (Time.time >= _nextLook && !CueSettings.Words)
             {
                 _nextLook = Time.time + LookEvery;
                 foreach (MeleeCombatant man in MeleeCombatant.All)
                 {
-                    if (!_seen.ContainsKey(man) && IsNear(man, eye) && !man.IsDead)
+                    if (!_seen.ContainsKey(man) && IsNear(man, eye, gaze) && !man.IsDead)
                     {
                         _seen.Add(man, new Carriage(man));
                     }
@@ -59,7 +59,7 @@ namespace MedievalCombat.Feedback
             _gone.Clear();
             foreach (KeyValuePair<MeleeCombatant, Carriage> pair in _seen)
             {
-                bool near = pair.Key != null && !pair.Key.IsDead && !CueSettings.Words && IsNear(pair.Key, eye);
+                bool near = pair.Key != null && !pair.Key.IsDead && !CueSettings.Words && IsNear(pair.Key, eye, gaze);
                 if (pair.Key == null || !pair.Value.Tick(Time.deltaTime, near))
                 {
                     pair.Value.LetGo();
@@ -73,8 +73,8 @@ namespace MedievalCombat.Feedback
             }
         }
 
-        private static bool IsNear(MeleeCombatant man, Vector3 eye) =>
-            (man.transform.position - eye).sqrMagnitude < CueTuning.CarriedWithin * CueTuning.CarriedWithin;
+        private static bool IsNear(MeleeCombatant man, Vector3 eye, Vector3 gaze) =>
+            FarSight.Seems(man.transform.position - eye, gaze) < CueTuning.CarriedWithin;
 
         private void OnContact(CombatContact contact)
         {

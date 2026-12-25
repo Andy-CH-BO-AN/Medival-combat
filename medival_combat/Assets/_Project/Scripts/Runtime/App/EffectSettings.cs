@@ -26,7 +26,13 @@ namespace MedievalCombat.App
         private const string MotionBlurKey = "settings.motionBlur";
         private const string DepthOfFieldKey = "settings.depthOfField";
 
+        /// <summary>From here on the picture does not blur what is far, or what he turns past, at all.</summary>
+        private const float AllClear = 0.97f;
+
         private static Volume _volume;
+        // As the profile has them.
+        private static float _smears, _blursFrom, _blursTo;
+        private static float _clear;
 
         /// <summary>Raised when the blood switch is set, with its new state.</summary>
         public static event Action<bool> BloodChanged;
@@ -68,7 +74,7 @@ namespace MedievalCombat.App
         public static string DepthOfFieldLabel => DepthOfField ? "景深：開" : "景深：關";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetOnDomainLoad() => BloodChanged = null; // statics survive when domain reload is off
+        private static void ResetOnDomainLoad() => (BloodChanged, _clear) = (null, 0f); // statics survive when domain reload is off
 
         /// <summary>Puts the camera effects in the state of their switches; also before the first scene loads.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -79,8 +85,40 @@ namespace MedievalCombat.App
                 _volume = CreateVolume();
             }
 
-            Switch<MotionBlurEffect>(MotionBlur);
-            Switch<DepthOfFieldEffect>(DepthOfField);
+            Show();
+        }
+
+        /// <summary>
+        /// The player aims at something far off and his eyes settle on it: what is far comes out of the blur, and
+        /// turning smears it less. The switches keep what they are set to.
+        /// </summary>
+        /// <param name="share">0: as switched. 1: all of it is clear.</param>
+        public static void LookFar(float share)
+        {
+            share = Mathf.Clamp01(share);
+            if (_volume != null && !Mathf.Approximately(share, _clear))
+            {
+                _clear = share;
+                Show();
+            }
+        }
+
+        private static void Show()
+        {
+            float left = 1f - _clear;
+            bool any = _clear < AllClear;
+            if (_volume.sharedProfile.TryGet(out MotionBlurEffect smear))
+            {
+                smear.active = any && MotionBlur;
+                smear.intensity.value = _smears * left;
+            }
+
+            if (_volume.sharedProfile.TryGet(out DepthOfFieldEffect blur))
+            {
+                blur.active = any && DepthOfField;
+                blur.gaussianStart.value = _blursFrom / Mathf.Max(left, 0.01f); // it draws back into the distance
+                blur.gaussianEnd.value = _blursTo / Mathf.Max(left, 0.01f);
+            }
         }
 
         private static Volume CreateVolume()
@@ -95,6 +133,16 @@ namespace MedievalCombat.App
             VolumeProfile source = pipeline != null ? pipeline.volumeProfile : null;
             Copy<MotionBlurEffect>(source, volume.sharedProfile);
             Copy<DepthOfFieldEffect>(source, volume.sharedProfile);
+            if (volume.sharedProfile.TryGet(out MotionBlurEffect smear))
+            {
+                _smears = smear.intensity.value;
+            }
+
+            if (volume.sharedProfile.TryGet(out DepthOfFieldEffect blur))
+            {
+                (_blursFrom, _blursTo) = (blur.gaussianStart.value, blur.gaussianEnd.value);
+            }
+
             return volume;
         }
 
@@ -107,14 +155,6 @@ namespace MedievalCombat.App
             else
             {
                 Debug.LogWarning($"[EffectSettings] the render pipeline asset's volume profile has no {typeof(T).Name}: its switch does nothing");
-            }
-        }
-
-        private static void Switch<T>(bool on) where T : VolumeComponent
-        {
-            if (_volume.sharedProfile.TryGet(out T effect))
-            {
-                effect.active = on;
             }
         }
 

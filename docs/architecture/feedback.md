@@ -20,6 +20,6 @@
 
 `CueSettings` 三種：沉浸（預設，靠刀的姿勢、傷口、聲音）、圖示（`CombatSigns`）、文字（`CombatHud` 的血條、部位、傷害）。`FirstTimeHints` 只在第一次用到某個操作時提示。選單是 IMGUI 大字（`MenuList`、`MenuStyle`），用系統宋體。
 
-`EffectSettings`：血跡、動態模糊、景深。動態模糊和景深的強度在 `Assets/Settings/SampleSceneProfile.asset`；那兩項在資產裡保持不勾選，開局會複製一份來開關。
+`EffectSettings`：血跡、動態模糊、景深。動態模糊和景深的強度在 `Assets/Settings/SampleSceneProfile.asset`；那兩項在資產裡保持不勾選，開局會複製一份來開關。拉弓時兩者會淡掉（`EffectSettings.LookFar`），見 [archery.md](archery.md)。
 
 測試：`CombatAudioTests`、`SandMarksTests`、`WoundsTests`。打擊停頓也在 `MeleeDefenseTests`。

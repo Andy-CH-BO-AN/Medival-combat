@@ -1,3 +1,4 @@
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Arena
@@ -41,15 +42,15 @@ namespace MedievalCombat.Arena
 
             if (_camera != null)
             {
-                Look(_camera.transform.position);
+                Look(_camera.transform.position, _camera.transform.forward);
             }
         }
 
-        /// <summary>Shows or hides it for who looks from here.</summary>
-        public void Look(Vector3 eye)
+        /// <summary>Shows or hides it for who looks from here, this way.</summary>
+        public void Look(Vector3 eye, Vector3 gaze)
         {
             float reach = _things.activeSelf ? _near + Beyond : _near;
-            bool seen = (transform.TransformPoint(_middle) - eye).sqrMagnitude < reach * reach;
+            bool seen = FarSight.Seems(transform.TransformPoint(_middle) - eye, gaze) < reach;
             if (_things.activeSelf != seen)
             {
                 _things.SetActive(seen);

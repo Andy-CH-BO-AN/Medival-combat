@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using UnityEngine;
@@ -11,7 +12,8 @@ namespace MedievalCombat.Battles
     /// Spares work on those of a battle whom nobody looks at closely: far away or out of sight they are posed only
     /// now and then, without a shadow and with coarser skin; who stands and waits thinks and feels for the ground
     /// less often. Whoever has an enemy near is never spared, so it changes what a battle costs and not how it goes.
-    /// The dead throw no shadow from afar either.
+    /// The dead throw no shadow from afar either. Whoever a drawn bow is aimed at through the closed-in view counts as
+    /// so much nearer (<see cref="FarSight"/>).
     /// </summary>
     public sealed class Thrift : MonoBehaviour
     {
@@ -116,7 +118,7 @@ namespace MedievalCombat.Battles
 
             _wasOn = true;
             _turn = (_turn + 1) % Turns;
-            Vector3 eye = view.transform.position;
+            Vector3 eye = view.transform.position, gaze = view.transform.forward;
             for (int i = _men.Count - 1 - _turn; i >= 0; i -= Turns)
             {
                 Man man = _men[i];
@@ -127,7 +129,7 @@ namespace MedievalCombat.Battles
                     continue;
                 }
 
-                LookAt(man, Vector3.Distance(man.Self.transform.position, eye));
+                LookAt(man, FarSight.Seems(man.Self.transform.position - eye, gaze));
             }
         }
 

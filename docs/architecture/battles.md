@@ -60,6 +60,8 @@
 
 新增每個人每幀都要跑的東西時，想一下能不能跟著 `SoldierBody.IsSpared` 一起停。
 
+拉弓拉近時，畫面裡的人算近 2.5 倍（`FarSight`，見 [archery.md](archery.md)），所以遠處被瞄準的人也是每格擺姿勢。
+
 ## 量每格時間
 
 會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間，以及思考、走動、姿勢、武器各佔多少；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，Mac 上是 `~/Library/Application Support/DefaultCompany/medival_combat/`。數字來自 `FrameCosts`，正式版也有。

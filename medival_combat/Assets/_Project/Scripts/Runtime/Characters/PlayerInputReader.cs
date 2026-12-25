@@ -10,6 +10,7 @@ namespace MedievalCombat.Characters
     /// Reads the Player action map and feeds a FirstPersonMotor, or the mount while riding one:
     /// W / S its speed, A / D its head, Shift flat out, Space jumps. Interact (E, held) gets on a
     /// mount in reach and off again.
+    /// With a drawn bow Shift looks far instead (PlayerCombatInput).
     /// Uses the project-wide actions (Assets/InputSystem_Actions.inputactions) unless
     /// Bind() hands it another asset, which tests use.
     /// Runs before the motor so the motor sees this frame's input.
@@ -40,6 +41,7 @@ namespace MedievalCombat.Characters
         private InputAction _sprint;
         private InputAction _interact;
         private MeleeCombatant _fighter;
+        private PlayerCombatInput _combat;
 
         /// <summary>Degrees per pixel of mouse movement; clamped and saved to PlayerPrefs.</summary>
         public float MouseSensitivity
@@ -69,6 +71,7 @@ namespace MedievalCombat.Characters
         {
             _motor = GetComponent<FirstPersonMotor>();
             _fighter = GetComponent<MeleeCombatant>();
+            _combat = GetComponent<PlayerCombatInput>();
             if (PlayerPrefs.HasKey(MouseSensitivityPrefsKey))
             {
                 mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(MouseSensitivityPrefsKey),
@@ -149,9 +152,10 @@ namespace MedievalCombat.Characters
 
             Mount mount = _fighter != null ? _fighter.Ride : null;
             Vector2 move = _move.ReadValue<Vector2>();
+            bool sprints = _sprint.IsPressed() && (_combat == null || !_combat.SprintBusy);
             if (mount == null)
             {
-                _motor.SetMoveInput(move, _sprint.IsPressed());
+                _motor.SetMoveInput(move, sprints);
             }
             else if (mount.Rider != null && !mount.Rider.IsRiding)
             {
@@ -159,7 +163,7 @@ namespace MedievalCombat.Characters
             }
             else
             {
-                mount.Motor.Steer(move.y, move.x, _sprint.IsPressed());
+                mount.Motor.Steer(move.y, move.x, sprints);
             }
 
             if (_jump.WasPressedThisFrame())

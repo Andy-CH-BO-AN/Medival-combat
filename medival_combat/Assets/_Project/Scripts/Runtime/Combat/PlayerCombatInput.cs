@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Characters;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -18,7 +19,8 @@ namespace MedievalCombat.Combat
     ///
     /// Riding fast with a spear, holding Thrust levels it like a lance (see <see cref="UpdateThrust"/>).
     ///
-    /// With a bow, hold Attack (or Thrust) to draw and let go to shoot; Block lets the string down.
+    /// With a bow, hold Attack (or Thrust) to draw and let go to shoot; Block lets the string down. Sprint, which a
+    /// drawn bow does not allow anyway, makes him look far along the arrow (see <see cref="UpdateFarLook"/>).
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
@@ -52,6 +54,10 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 1f)] private float scrollBlockGuard = 0.3f;
 
         private const int HistorySize = 64;
+        /// <summary>The key that looks far is not the one that sprints again until the bow has been down this long (s).</summary>
+        private const float FarKeyStays = 0.6f;
+        /// <summary>Whoever ran this short a while ago, also before a jump, still holds the key to run (s).</summary>
+        private const float RanLately = 1f;
 
         private readonly Vector2[] _deltas = new Vector2[HistorySize];
         private readonly float[] _times = new float[HistorySize];
@@ -74,6 +80,10 @@ namespace MedievalCombat.Combat
         private InputAction _look;
         private bool _wantsDraw;
         private bool _drawing;
+        private InputAction _sprint;
+        private FirstPersonMotor _motor;
+        private bool _farKey;
+        private float _shotAt = float.NegativeInfinity, _ranAt = float.NegativeInfinity;
         private bool _wantsLance;
         private bool _wentOverhead;
 
@@ -89,6 +99,12 @@ namespace MedievalCombat.Combat
 
         /// <summary>When true Block holds the shield over the head, as on a ladder: he stands in the middle of a testudo.</summary>
         public bool ShieldGoesOverhead { get; set; }
+
+        /// <summary>He looks far along his arrow, and the view closes in on what he aims at.</summary>
+        public bool LooksFar { get; private set; }
+
+        /// <summary>The sprint key is held to look far, not to sprint.</summary>
+        public bool SprintBusy => _farKey;
 
         public SwingDirection PredictedDirection { get; private set; }
 
@@ -107,6 +123,7 @@ namespace MedievalCombat.Combat
         private void Awake()
         {
             _combatant = GetComponent<MeleeCombatant>();
+            _motor = GetComponent<FirstPersonMotor>();
             PredictedDirection = defaultDirection;
             if (_attack == null && InputSystem.actions != null)
             {
@@ -125,8 +142,11 @@ namespace MedievalCombat.Combat
             _switchGrip = player.FindAction("SwitchGrip", throwIfNotFound: false);
             _cycleWeapon = player.FindAction("CycleWeapon", throwIfNotFound: false);
             _look = player.FindAction("Look", throwIfNotFound: true);
+            _sprint = player.FindAction("Sprint", throwIfNotFound: false);
             player.Enable();
         }
+
+        private void OnDisable() => LooksFar = _farKey = false;
 
         private void Update()
         {
@@ -140,7 +160,7 @@ namespace MedievalCombat.Combat
                 _cursorWasLocked = false; // the click on 繼續 must not also swing
                 _combatant.EndBlock();
                 _combatant.LowerLance();
-                LetDown();
+                PutDown();
                 return;
             }
 
@@ -155,12 +175,13 @@ namespace MedievalCombat.Combat
                 _combatant.EndBlock();
                 _combatant.HoldShieldOverhead(false);
                 _combatant.LowerLance();
-                LetDown();
+                PutDown();
                 return;
             }
 
             UpdateBlock();
             UpdateScroll();
+            bool drew = _drawing;
             if (_combatant.HasBow)
             {
                 UpdateBow();
@@ -189,6 +210,40 @@ namespace MedievalCombat.Combat
                     GripChanged?.Invoke();
                 }
             }
+
+            UpdateFarLook(_drawing && !drew);
+        }
+
+        /// <summary>
+        /// Sprint, pressed while the bow is drawn, looks far for as long as it is held: also while the arrow flies and
+        /// the next one is nocked, and on from there with the next draw. Held since before the draw it counts for
+        /// whoever stood or walked, but not for one who came running or gallops: he did not ask to look.
+        /// </summary>
+        private void UpdateFarLook(bool drawsNow)
+        {
+            bool shoots = _combatant.HasBow && _combatant.CurrentAttack == AttackKind.Shot
+                && _combatant.CurrentPhase is (MeleeCombatant.Phase.Windup or MeleeCombatant.Phase.Release or MeleeCombatant.Phase.Recovery);
+            if (shoots)
+            {
+                _shotAt = Time.time;
+            }
+
+            if (_motor != null && _motor.IsSprinting)
+            {
+                _ranAt = Time.time;
+            }
+
+            if (_sprint == null || !_sprint.IsPressed() || !_combatant.HasBow || Time.time > _shotAt + FarKeyStays)
+            {
+                _farKey = false;
+            }
+            else if (_combatant.IsDrawing
+                && (_sprint.WasPressedThisFrame() || (drawsNow && _combatant.Ride == null && Time.time > _ranAt + RanLately)))
+            {
+                _farKey = true;
+            }
+
+            LooksFar = _farKey && shoots;
         }
 
         /// <summary>
@@ -250,6 +305,13 @@ namespace MedievalCombat.Combat
             {
                 _drawing = _combatant.TryStartDraw();
             }
+        }
+
+        /// <summary>He may do nothing just now: no arrow, and no looking along it.</summary>
+        private void PutDown()
+        {
+            LooksFar = _farKey = false;
+            LetDown();
         }
 
         private void LetDown()
