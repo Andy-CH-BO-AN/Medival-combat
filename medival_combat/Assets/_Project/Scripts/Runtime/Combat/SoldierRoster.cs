@@ -24,6 +24,8 @@ namespace MedievalCombat.Combat
         public int Count => entries.Length;
         public Material AllegianceLight { get => allegianceLight; set => allegianceLight = value; }
         public string Name(int index) => index >= 0 && index < entries.Length ? entries[index].displayName : string.Empty;
+        /// <summary>The body with this name, or the first when there is none.</summary>
+        public int IndexOf(string displayName) => Mathf.Max(0, Array.FindIndex(entries, entry => entry.displayName == displayName));
         /// <summary>What this one wears; plain clothes for a number that is not in the list.</summary>
         public ArmourSet Armour(int index) =>
             index >= 0 && index < entries.Length && entries[index].prefab != null && entries[index].prefab.TryGetComponent(out SoldierArmour armour)

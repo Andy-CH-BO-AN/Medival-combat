@@ -8,7 +8,7 @@
 | --- | --- |
 | `MeshBuilder` | 組網格 |
 | `PlantMesh`、`TownGrassMesh`、`TownTreeMesh` | 植物 |
-| `MedievalPlace`（`.Ground` `.Houses` `.Masonry` `.Props` `.Trees` `.Life`） | 中世紀城鎮和堡壘共用的地面、房屋、石作、道具、樹 |
+| `MedievalPlace`（`.Ground` `.Houses` `.Masonry` `.Props` `.Trees` `.Life`） | 中世紀城鎮、堡壘和草地練武場共用的地面、房屋、石作、道具、樹 |
 | `InvisibleWall` | 擋人、不擋箭的邊界 |
 | `IWeatherScenery` | 場地怎麼回應天氣（濕地、積雪） |
 | `FireFlicker`、`Flames` | 火 |

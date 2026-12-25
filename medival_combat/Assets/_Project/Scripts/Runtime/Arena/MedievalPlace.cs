@@ -327,6 +327,30 @@ namespace MedievalCombat.Arena
             return mesh;
         }
 
+        /// <summary>
+        /// Builds something that moves about on its own (a straw man that can be knocked over): its meshes,
+        /// one for each part, are kept apart from the place's own.
+        /// </summary>
+        protected List<(Part part, Mesh mesh)> Apart(string name, Action build)
+        {
+            (Dictionary<Part, MeshBuilder> parts, Dictionary<Part, TownMesh> fine, Matrix4x4 place) before = (_parts, _fine, _place);
+            (_parts, _fine, _place) = (new Dictionary<Part, MeshBuilder>(), new Dictionary<Part, TownMesh>(), Matrix4x4.identity);
+            build();
+            var meshes = new List<(Part, Mesh)>();
+            foreach (KeyValuePair<Part, TownMesh> pair in _fine)
+            {
+                if (pair.Value.VertexCount > 0)
+                {
+                    Mesh mesh = pair.Value.ToMesh($"Town_{name}_{pair.Key}");
+                    _ownedMeshes.Add(mesh);
+                    meshes.Add((pair.Key, mesh));
+                }
+            }
+
+            (_parts, _fine, _place) = before;
+            return meshes;
+        }
+
         protected ReflectionProbe CreateProbe(string name, Vector3 pos, Vector3 size, Vector3 center, int arenaLayer)
         {
             var go = new GameObject(name) { hideFlags = HideFlags.DontSave };

@@ -7,7 +7,8 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The open field, generated at load from <see cref="GrasslandLayout"/> and not saved with the
+    /// The open field, generated at load from <see cref="GrasslandLayout"/> (or
+    /// <see cref="TrainingLayout"/> on the training ground) and not saved with the
     /// scene: a 400 × 400 m terrain with its collider, chunks of grass, trees and bushes, and an
     /// invisible wall that holds everybody in front of the wooded hills.
     ///
@@ -39,6 +40,10 @@ namespace MedievalCombat.Arena
         [Tooltip("Every spray of leaves up to the first distance, fewer and larger up to the second, a handful of cards beyond.")]
         [SerializeField] private Vector2 treeDistances = new Vector2(32f, 85f);
 
+        [Header("Training")]
+        [Tooltip("Flatten the spawn, the duel ring and the shooting lane, clear trees from the yard, and wear the grass off where people tread.")]
+        [SerializeField] private bool training;
+
         private const string GeneratedName = "Generated";
         private const int GroundSamples = 513;
         private const int SplatSamples = 512;
@@ -58,7 +63,7 @@ namespace MedievalCombat.Arena
         public Terrain Ground { get; private set; }
 
         public void Configure(Material groundMaterial, TerrainLayer[] groundLayers, Material bladeMaterial, Material tuftMaterial,
-            Material leafMaterial, Material barkMaterial)
+            Material leafMaterial, Material barkMaterial, bool trainingGround = false)
         {
             ground = groundMaterial;
             layers = groundLayers;
@@ -66,8 +71,18 @@ namespace MedievalCombat.Arena
             tufts = tuftMaterial;
             leaves = leafMaterial;
             bark = barkMaterial;
+            training = trainingGround;
             Rebuild();
         }
+
+        private float GroundHeight(float x, float z) => training ? TrainingLayout.Height(x, z) : GrasslandLayout.Height(x, z);
+
+        private Vector3 GroundPoint(float x, float z) => training ? TrainingLayout.OnGround(x, z) : GrasslandLayout.OnGround(x, z);
+
+        /// <summary>Trodden to bare earth here: 1; as it grows: 0.</summary>
+        private float Worn(float x, float z) => training ? TrainingLayout.Worn(x, z) : 0f;
+
+        private List<GrasslandLayout.Plant> GroundPlants() => training ? TrainingLayout.Plants() : GrasslandLayout.Plants();
 
         private void OnEnable() => Rebuild();
 
@@ -143,11 +158,11 @@ namespace MedievalCombat.Arena
                 for (int i = 0; i < N; i++)
                 {
                     float x = i * Step - GrasslandLayout.HalfSize, z = j * Step - GrasslandLayout.HalfSize;
-                    float height = GrasslandLayout.Height(x, z) / GrasslandLayout.MaxHeight;
+                    float height = GroundHeight(x, z) / GrasslandLayout.MaxHeight;
                     heights[j, i] = height;
                     int at = (j * N + i) * 4;
                     map[at] = (ushort)(height * ushort.MaxValue);
-                    map[at + 1] = (ushort)(GrasslandLayout.Grass(x, z) * ushort.MaxValue);
+                    map[at + 1] = (ushort)(GrasslandLayout.Grass(x, z) * (1f - Worn(x, z)) * ushort.MaxValue);
                     map[at + 2] = (ushort)(GrasslandLayout.Dryness(x, z) * ushort.MaxValue);
                     map[at + 3] = ushort.MaxValue;
                 }
@@ -190,7 +205,7 @@ namespace MedievalCombat.Arena
             go.AddComponent<TerrainCollider>().terrainData = data;
         }
 
-        private static float[,,] Splat()
+        private float[,,] Splat()
         {
             const int N = SplatSamples;
             var splat = new float[N, N, GroundLayers];
@@ -200,7 +215,7 @@ namespace MedievalCombat.Arena
                 {
                     float x = (i + 0.5f) / N * GrasslandLayout.Size - GrasslandLayout.HalfSize;
                     float z = (j + 0.5f) / N * GrasslandLayout.Size - GrasslandLayout.HalfSize;
-                    float grass = Mathf.Clamp01(GrasslandLayout.Grass(x, z) * 2f);
+                    float grass = Mathf.Clamp01(GrasslandLayout.Grass(x, z) * 2f) * (1f - Worn(x, z));
                     float dry = GrasslandLayout.Dryness(x, z);
                     float broad = Mathf.Lerp(0.45f * Mathf.PerlinNoise(500f + x / 19f, 500f + z / 19f), 0.85f,
                         Mathf.InverseLerp(150f, 185f, GrasslandLayout.Reach(x, z)));
@@ -237,7 +252,7 @@ namespace MedievalCombat.Arena
                     float x = (i + 0.5f) * ChunkSize - GrasslandLayout.HalfSize, z = (j + 0.5f) * ChunkSize - GrasslandLayout.HalfSize;
                     int variant = random.Next(GrassVariants), turn = random.Next(4);
                     GameObject chunk = Child(root, "Grass");
-                    chunk.transform.SetPositionAndRotation(GrasslandLayout.OnGround(x, z), Quaternion.Euler(0f, 90f * turn, 0f));
+                    chunk.transform.SetPositionAndRotation(GroundPoint(x, z), Quaternion.Euler(0f, 90f * turn, 0f));
                     var levels = new Renderer[PlantMesh.Levels][];
                     for (int level = 0; level < PlantMesh.Levels; level++)
                     {
@@ -271,7 +286,7 @@ namespace MedievalCombat.Arena
 
             Transform root = Child(_generated, "Plants").transform;
             int next = 0;
-            foreach (GrasslandLayout.Plant plant in GrasslandLayout.Plants())
+            foreach (GrasslandLayout.Plant plant in GroundPlants())
             {
                 int kind = (int)plant.Kind, variant = next++ % TreeVariants;
                 bool bush = plant.Kind == GrasslandLayout.PlantKind.Bush;

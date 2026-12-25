@@ -27,6 +27,9 @@ namespace MedievalCombat.Combat
         /// <summary>The index of this weapon, or -1.</summary>
         public int IndexOf(WeaponDefinition weapon) => System.Array.IndexOf(weapons, weapon);
 
+        /// <summary>The weapon with this name, or the first when there is none.</summary>
+        public int IndexOf(string displayName) => Mathf.Max(0, System.Array.FindIndex(weapons, weapon => weapon.DisplayName == displayName));
+
         /// <summary>
         /// A random pick: any weapon, and for a one-handed one some shield (its number, or 0) half the time.
         /// </summary>

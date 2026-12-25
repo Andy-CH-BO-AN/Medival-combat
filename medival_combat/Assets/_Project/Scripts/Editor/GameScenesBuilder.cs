@@ -21,9 +21,9 @@ namespace MedievalCombat.EditorTools
     ///   0 MainMenu        where the game starts: the player alone in the colosseum, picking by walking about
     ///   1 Duel_Colosseum  the player against one duellist, to the death
     ///   2 Duel_Grassland  the same duel on the open field, 400 × 400 m
-    ///   3 M0_Arena        the training ground (from M0ArenaBuilder)
+    ///   3 M0_Arena        the old walled yard, kept for tests and animation shots
     ///   4 AnimationStudio one fighter with any body, gear and mount, playing the move picked
-    ///   5 Training_Grassland dummies on the open field, to train on horseback
+    ///   5 Training_Grassland the grassland training ground, on foot or mounted
     ///   6 Duel_MedievalTown  the same duel in the medieval town's market square
     ///   7 MedievalTown       the medieval town to walk about in
     ///   8 Duel_VikingTown    the same duel in a ring in the market square of a town in the snow
@@ -103,6 +103,16 @@ namespace MedievalCombat.EditorTools
             Debug.Log("[GameScenesBuilder] Built Duel_Grassland");
         }
 
+        /// <summary>Only the grassland training ground, leaving the other scenes as they are.</summary>
+        [MenuItem("Medieval Combat/Build Field Training Scene")]
+        public static void BuildFieldTraining()
+        {
+            BuildFieldTrainingScene();
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameScenesBuilder] Built Training_Grassland");
+        }
+
         /// <summary>What the mounts are part of: the mounts themselves, both open fields, the menu and the studio.</summary>
         [MenuItem("Medieval Combat/Build Mounts And Their Scenes")]
         public static void BuildMountedScenes()
@@ -157,43 +167,45 @@ namespace MedievalCombat.EditorTools
             GrasslandBuilder.Build(new GameObject("Grassland").transform);
         }
 
+        private static void BuildTrainingField()
+        {
+            RenderSettings.ambientIntensity = 1.3f;
+            GrasslandBuilder.Build(new GameObject("Grassland").transform, training: true);
+        }
+
         /// <summary>
-        /// Training on horseback: a lane of dummies to either side, spaced for one blow each at a
-        /// canter, then a wide ring of them to circle.
+        /// The grassland training ground: flattened spawn, duel ring and 0–110 m shooting lane,
+        /// trees cleared from the yard, with the targets, the melee posts, the weapon and shield racks,
+        /// the stable of mounts, the instructors at the rope ring, and the timber, stone, straw and
+        /// cloth round them. The masters who teach the drills come in play.
         /// </summary>
         public static void BuildFieldTrainingScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Camera mainCamera = SetUpSunAndCamera(38f);
             GameObject app = BuildApp(openField: true);
+            app.AddComponent<TrainingLook>();
             var loadout = app.AddComponent<MenuLoadout>();
             loadout.Weapons = WeaponsBuilder.LoadCatalog();
             loadout.Soldiers = SoldiersBuilder.LoadRoster();
             loadout.Mounts = MountsBuilder.LoadRoster();
-            BuildField();
-
-            Transform dummies = new GameObject("Dummies").transform;
-            var prefab = Load<GameObject>(M0ArenaBuilder.DummyPrefabPath);
-            void Dummy(float x, float z, float facing)
-            {
-                var dummy = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                dummy.transform.SetParent(dummies, false);
-                dummy.transform.SetPositionAndRotation(GrasslandLayout.OnGround(x, z), Quaternion.Euler(0f, facing, 0f));
-            }
-
-            for (int i = 0; i < 8; i++)
-            {
-                Dummy(i % 2 == 0 ? 1.7f : -1.7f, i * 14f, 180f);
-            }
-
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = i * 45f * Mathf.Deg2Rad;
-                Dummy(-60f + Mathf.Sin(angle) * 22f, 30f + Mathf.Cos(angle) * 22f, i * 45f);
-            }
+            var yard = app.AddComponent<TrainingYard>();
+            yard.Weapons = loadout.Weapons;
+            yard.Soldiers = loadout.Soldiers;
+            yard.Mounts = loadout.Mounts;
+            var duel = app.AddComponent<TrainingDuel>();
+            duel.Soldiers = loadout.Soldiers;
+            duel.Weapons = loadout.Weapons;
+            app.AddComponent<TrainingLessons>().FighterPrefab = Load<GameObject>(M0ArenaBuilder.DuelistPrefabPath);
+            BuildTrainingField();
+            TrainingRangeBuilder.Build(scene);
+            TrainingYardBuilder.Build(scene);
+            TrainingDuelBuilder.Build(scene);
+            TrainingRangeBuilder.BuildGround();
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(M0ArenaBuilder.PlayerPrefabPath), scene);
-            player.transform.SetPositionAndRotation(OnField(0f, -30f), Quaternion.identity);
+            Vector3 spawn = TrainingLayout.OnGround(TrainingLayout.Spawn.x, TrainingLayout.Spawn.z) + Vector3.up * 0.05f;
+            player.transform.SetPositionAndRotation(spawn, Quaternion.identity);
             BuildFirstPersonCamera(player.GetComponent<FirstPersonMotor>().CameraAnchor, mainCamera);
             EditorSceneManager.SaveScene(scene, FieldTrainingScenePath);
         }

@@ -21,7 +21,7 @@ namespace MedievalCombat.EditorTools
         private static readonly Color Green = new Color(0.33f, 0.43f, 0.15f);
         private static readonly Color Dry = new Color(0.52f, 0.49f, 0.27f);
 
-        public static Grassland Build(Transform root)
+        public static Grassland Build(Transform root, bool training = false)
         {
             EnsureFolder(MaterialsFolder);
             ImportTextures();
@@ -38,7 +38,8 @@ namespace MedievalCombat.EditorTools
                 Plant("M_Field_Blades", null, Green, Dry, grass: true, sway: 0.07f),
                 Plant("M_Field_Tufts", $"{TexturesFolder}/T_Field_Tufts.png", Green, Dry, grass: true, sway: 0.05f),
                 Plant("M_Field_Leaves", $"{TexturesFolder}/T_Field_Leaves.png", new Color(0.84f, 0.95f, 0.80f), new Color(1.0f, 0.95f, 0.6f), grass: false, sway: 0.12f),
-                Bark());
+                Bark(),
+                training);
             AssetDatabase.SaveAssets();
             return field;
         }
