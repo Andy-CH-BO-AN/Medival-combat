@@ -137,6 +137,7 @@ namespace MedievalCombat.Mounts
 
             Current = _lastMount = mount;
             mount.Take(this);
+            mount.Motor.Practice = _fighter.Practice;
             _fighter.Ride = mount;
             _from = transform.position;
             _stepTime = 0f;
@@ -234,6 +235,7 @@ namespace MedievalCombat.Mounts
             Seated = 0f;
             _fighter.Ride = null;
             mount.Lose(this);
+            mount.Motor.Practice = Practice.None;
             if (_mannequin != null)
             {
                 _mannequin.TreadmillVelocity = null;

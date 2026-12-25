@@ -35,6 +35,8 @@ namespace MedievalCombat.Career
 
         /// <summary>The jobs he has done at least once.</summary>
         public List<string> done = new List<string>();
+        /// <summary>Points in each <see cref="Skill"/>, by its number.</summary>
+        public int[] practice = new int[Skills.Count];
         /// <summary>The messenger has been to see him.</summary>
         public bool called;
 

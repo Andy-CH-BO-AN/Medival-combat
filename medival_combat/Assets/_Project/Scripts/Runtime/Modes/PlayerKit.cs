@@ -48,6 +48,7 @@ namespace MedievalCombat.Modes
             }
 
             weapons.Arm(player, pick.Weapon, pick.Shield);
+            player.Practice = PlayerCareer.OnDuty || DuelSettings.UseSkills ? Skills.At(PlayerCareer.Current.Level) : Practice.None;
             if (PlayerCareer.OnDuty && player.TryGetComponent(out PlayerCombatInput input))
             {
                 input.Loadout = PlayerCareer.Current.Carried(weapons);

@@ -245,6 +245,8 @@ namespace MedievalCombat.Combat
         public ArmourSet Armour { get; set; }
         /// <summary>Times the damage of his blows by hand; his body sets it.</summary>
         public float Strength { get; set; } = 1f;
+        /// <summary>What he has learnt; never null.</summary>
+        public Practice Practice { get; set; } = Practice.None;
         public Health Health => _health;
         public Stamina Stamina => _stamina;
         public Phase CurrentPhase { get; private set; } = Phase.Idle;
@@ -272,7 +274,7 @@ namespace MedievalCombat.Combat
         /// <summary>The parry window with the weapon in hand (a longsword's is wider).</summary>
         public float CurrentParryWindow => weapon != null ? parryWindow * weapon.ParryWindowScale : parryWindow;
         public float BlockCooldown => blockCooldown;
-        public float BlockStaminaCost => ShieldActive ? shield.BlockStaminaCost : blockStaminaCost;
+        public float BlockStaminaCost => ShieldActive ? shield.BlockStaminaCost * Practice.ShieldCost : blockStaminaCost * Practice.ParryCost;
         public float ParryStun => parryStun;
         /// <summary>Seconds the current windup takes (shorter on a riposte).</summary>
         public float CurrentWindupTime => _windupTime;
@@ -588,7 +590,7 @@ namespace MedievalCombat.Combat
         /// </summary>
         public bool TryStartBash()
         {
-            if (!CanBash || (_stamina != null && !_stamina.TrySpendIfAffordable(shield.BashStaminaCost)))
+            if (!CanBash || (_stamina != null && !_stamina.TrySpendIfAffordable(shield.BashStaminaCost * Practice.BashCost)))
             {
                 return false;
             }
@@ -609,7 +611,7 @@ namespace MedievalCombat.Combat
         /// </summary>
         public bool TryStartKick()
         {
-            if (!CanKick || (_stamina != null && !_stamina.TrySpendIfAffordable(kickStaminaCost)))
+            if (!CanKick || (_stamina != null && !_stamina.TrySpendIfAffordable(kickStaminaCost * Practice.KickCost)))
             {
                 return false;
             }
@@ -870,7 +872,7 @@ namespace MedievalCombat.Combat
                 case Phase.Recovery:
                     break;
                 case Phase.Windup:
-                    if (_stamina != null && !_stamina.TrySpendIfAffordable(feintStaminaCost))
+                    if (_stamina != null && !_stamina.TrySpendIfAffordable(feintStaminaCost * Practice.FeintCost))
                     {
                         return false;
                     }
@@ -991,12 +993,12 @@ namespace MedievalCombat.Combat
                 return DefenseResult.Parried;
             }
 
-            float cost = blockStaminaCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f)
+            float cost = blockStaminaCost * Practice.ParryCost * (attacker.weapon != null ? attacker.weapon.BlockStaminaScale : 1f)
                 * (weapon != null ? weapon.DefendStaminaScale : 1f);
             if (HeldBlockOverwhelmedBy(attacker))
             {
                 _stamina?.TrySpend(cost);
-                Stun(guardBreakStun);
+                Stun(guardBreakStun * Practice.GuardBreak);
                 return DefenseResult.CrushedThrough;
             }
 
@@ -1005,7 +1007,7 @@ namespace MedievalCombat.Combat
                 return DefenseResult.Blocked;
             }
 
-            Stun(guardBreakStun);
+            Stun(guardBreakStun * Practice.GuardBreak);
             return DefenseResult.GuardBroken;
         }
 
@@ -1029,12 +1031,12 @@ namespace MedievalCombat.Combat
         private DefenseResult ShieldAbsorb(WeaponDefinition struckBy)
         {
             float scale = struckBy != null ? struckBy.ShieldStaminaScale : 1f;
-            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * scale))
+            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * Practice.ShieldCost * scale))
             {
                 return DefenseResult.Blocked;
             }
 
-            Stun(guardBreakStun);
+            Stun(guardBreakStun * Practice.GuardBreak);
             return DefenseResult.GuardBroken;
         }
 
@@ -1498,7 +1500,7 @@ namespace MedievalCombat.Combat
                 }
                 else if (defender != null)
                 {
-                    defender.Stun(guardBreakStun);
+                    defender.Stun(guardBreakStun * defender.Practice.GuardBreak);
                 }
 
                 return true;
@@ -2192,6 +2194,7 @@ namespace MedievalCombat.Combat
             float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
+            strength *= Practice.Damage(weapon, CurrentAttack, Ride != null);
             HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
             bool crushed = _crushedThisSwing.Contains(owner);
             bool lethal = !crushed && verdict.Lethal;

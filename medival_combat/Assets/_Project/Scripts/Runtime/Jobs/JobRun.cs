@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using UnityEngine;
@@ -45,6 +46,16 @@ namespace MedievalCombat.Jobs
             }
         }
 
+        /// <summary>What somebody who shows him how is worth, in points of the skill.</summary>
+        private const float LessonIsWorth = 150f;
+
+        private static Skill Teaches(int drill) => drill switch
+        {
+            1 => Skill.Bow,
+            2 or 3 => Skill.Riding,
+            _ => Skill.OneHanded,
+        };
+
         private void TakeLesson()
         {
             var lessons = FindAnyObjectByType<TrainingLessons>();
@@ -55,6 +66,7 @@ namespace MedievalCombat.Jobs
             {
                 if (done == drill && screen.Settlement == null)
                 {
+                    Duty.Score.Practice[(int)Teaches(drill)] += LessonIsWorth;
                     screen.Show(Settlement.Of(true, true, "訓練完成", Duty.Job.Title + "，學會了"));
                 }
             };

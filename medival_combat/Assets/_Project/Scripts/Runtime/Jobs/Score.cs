@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -12,6 +13,8 @@ namespace MedievalCombat.Jobs
         public float Damage;
         /// <summary>Enemies who fell by his hand. A mount is none.</summary>
         public int Kills;
+        /// <summary>What he has practised, by the number of the <see cref="Skill"/>.</summary>
+        public readonly float[] Practice = new float[Skills.Count];
     }
 
     /// <summary>Keeps the <see cref="Score"/> while it is switched on.</summary>
@@ -24,9 +27,42 @@ namespace MedievalCombat.Jobs
         public void Keep(Score score, MeleeCombatant player, Func<MeleeCombatant, bool> isEnemy) =>
             (_score, _player, _isEnemy) = (score, player, isEnemy);
 
-        private void OnEnable() => Health.AnyDamaged += OnDamaged;
+        private void OnEnable()
+        {
+            Health.AnyDamaged += OnDamaged;
+            MeleeCombatant.AnyContact += OnContact;
+        }
 
-        private void OnDisable() => Health.AnyDamaged -= OnDamaged;
+        private void OnDisable()
+        {
+            Health.AnyDamaged -= OnDamaged;
+            MeleeCombatant.AnyContact -= OnContact;
+        }
+
+        /// <summary>A blow of an enemy caught on his shield.</summary>
+        private void OnContact(CombatContact contact)
+        {
+            if (_player != null && contact.Defender == _player && contact.Type == ContactType.Blocked && _player.ShieldActive
+                && contact.Attacker != null && _isEnemy(contact.Attacker))
+            {
+                _score.Practice[(int)Skill.Shield] += Skills.PerBlock;
+            }
+        }
+
+        private void Count(Health health, HitInfo hit)
+        {
+            _score.Damage += health.LastLoss;
+            Skill? skill = Skills.Of(hit.Weapon, hit.Kind);
+            if (skill != null)
+            {
+                _score.Practice[(int)skill.Value] += health.LastLoss;
+            }
+
+            if (_player.Ride != null && skill != Skill.Riding)
+            {
+                _score.Practice[(int)Skill.Riding] += health.LastLoss;
+            }
+        }
 
         private void OnDamaged(Health health, HitInfo hit)
         {
@@ -39,13 +75,13 @@ namespace MedievalCombat.Jobs
             {
                 if (man != _player && _isEnemy(man))
                 {
-                    _score.Damage += health.LastLoss;
+                    Count(health, hit);
                     _score.Kills += health.IsDead ? 1 : 0;
                 }
             }
             else if (health.TryGetComponent(out Mount mount) && mount.Rider != null && _isEnemy(mount.Rider.GetComponent<MeleeCombatant>()))
             {
-                _score.Damage += health.LastLoss;
+                Count(health, hit);
             }
         }
     }

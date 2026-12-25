@@ -99,6 +99,7 @@ namespace MedievalCombat.Tests
             man.ApplyHit(Blow(player, float.PositiveInfinity, true));
             Assert.That(score.Damage, Is.EqualTo(before - horse.Current + left).Within(0.01f));
             Assert.That(score.Kills, Is.EqualTo(1));
+            Assert.That(score.Practice[(int)Skill.OneHanded], Is.EqualTo(score.Damage).Within(0.01f), "what he did with the sword he has learnt with it");
 
             Job job = JobBook.All[0];
             Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);

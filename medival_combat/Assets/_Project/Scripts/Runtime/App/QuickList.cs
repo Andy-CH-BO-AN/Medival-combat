@@ -58,12 +58,13 @@ namespace MedievalCombat.App
             _visit = visit;
             _work = work;
             BuildBattlePage();
-            _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)))
+            _list = new MenuList { RowHeight = 48f }.Add(MenuRow.Do("開打", () => Leave(_fight)))
                 .Add(MenuRow.Do("會戰", () => ShowBattle(true)));
             Row("武器", MyWeapon, apart: true);
             Row("盾牌", MyShield);
             Row("坐騎", MyMount);
             Row("角色", MyLook);
+            _list.Add(MenuRow.Switch("我的技能", () => DuelSettings.UseSkills, on => DuelSettings.UseSkills = on));
             Row("對手", TheirLook, apart: true);
             Row("對手武器", TheirWeapon);
             Row("對手盾牌", TheirShield);

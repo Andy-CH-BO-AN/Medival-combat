@@ -126,8 +126,10 @@ namespace MedievalCombat.Jobs
         private void OpenGear()
         {
             _gear = new GearList();
-            Show("裝備", new[] { $"你有 {PlayerCareer.Current.Money} 枚。角色共用這些武器和坐騎，只能帶買過的。" }, _gear.Build(Close));
+            Show("裝備", new[] { $"你有 {PlayerCareer.Current.Money} 枚。角色共用這些武器和坐騎，只能帶買過的。" }, _gear.Build(ShowSkills, Close));
         }
+
+        private void ShowSkills() => Show("技能", GearList.SkillLines(), new MenuList().Add(MenuRow.Do("回上一頁", OpenGear)));
 
         /// <summary>While a page is open he stands still, and the mouse is free for it.</summary>
         private void Hold(bool held)

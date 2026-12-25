@@ -24,7 +24,7 @@ namespace MedievalCombat.Modes
     /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked before a fight, remembered between runs.</summary>
     public static class DuelSettings
     {
-        private const string PrefsKey = "settings.duel.difficulty";
+        private const string PrefsKey = "settings.duel.difficulty", SkillsKey = "settings.duel.skills";
         private const string FieldKey = "settings.duel.field";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
@@ -133,6 +133,13 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>The scene of the duel on the field picked.</summary>
+        /// <summary>In the arena too the player fights with the skills he has learnt on his jobs. His opponent has none.</summary>
+        public static bool UseSkills
+        {
+            get => PlayerPrefs.GetInt(SkillsKey, 0) != 0;
+            set => SaveInt(SkillsKey, value ? 1 : 0);
+        }
+
         public static string Scene => SceneOf(Field);
 
         public static string SceneOf(DuelField field) => field switch

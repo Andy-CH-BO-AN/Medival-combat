@@ -42,6 +42,8 @@ namespace MedievalCombat.Mounts
         public MountDefinition Definition => definition;
         /// <summary>Along its nose, m/s; negative going backwards.</summary>
         public float Speed { get; private set; }
+        /// <summary>What whoever rides it has learnt.</summary>
+        public Practice Practice { get; set; } = Practice.None;
         /// <summary>Degrees per second, to the right positive.</summary>
         public float TurnRate { get; private set; }
         /// <summary>How far it turned in its last step (degrees).</summary>
@@ -170,8 +172,8 @@ namespace MedievalCombat.Mounts
             float target, rate;
             if (_drive > 0.05f)
             {
-                target = (_full ? definition.TopSpeed : definition.CruiseSpeed) * _drive;
-                rate = Speed < target ? definition.Acceleration : definition.Easing;
+                target = (_full ? definition.TopSpeed * Practice.TopSpeed : definition.CruiseSpeed) * _drive;
+                rate = Speed < target ? definition.Acceleration * Practice.Spur : definition.Easing;
             }
             else if (_drive < -0.05f)
             {

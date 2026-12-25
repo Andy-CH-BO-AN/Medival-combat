@@ -43,7 +43,7 @@ namespace MedievalCombat.App
     /// </summary>
     public sealed class MenuList
     {
-        private const float RowHeight = 54f, ApartHeight = 26f, LabelWidth = 190f, ValueWidth = 330f;
+        private const float ApartHeight = 26f, LabelWidth = 190f, ValueWidth = 330f;
 
         private readonly List<MenuRow> _rows = new List<MenuRow>();
         private Vector2 _mouse;
@@ -146,6 +146,9 @@ namespace MedievalCombat.App
         private static int Wrap(int i, int count) => (i % count + count) % count;
 
         // ------------------------------------------------------------------ drawing
+
+        /// <summary>How tall a row is; less for a long list, so that all of it is on the screen.</summary>
+        public float RowHeight { get; set; } = 54f;
 
         public float Height
         {

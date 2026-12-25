@@ -66,9 +66,24 @@ namespace MedievalCombat.Career
 
         public bool HasDone(string job) => _data.done.Contains(job);
 
+        public int Level(Skill skill) => Skills.LevelAt(Points(skill));
+
+        public int Points(Skill skill) => _data.practice != null && (int)skill < _data.practice.Length ? _data.practice[(int)skill] : 0;
+
         /// <summary>What a job brought him, and that it is done (null: it is not).</summary>
-        public void Settle(int money, string done)
+        /// <param name="practice">Points in each skill, by its number.</param>
+        public void Settle(int money, string done, IReadOnlyList<float> practice)
         {
+            if (_data.practice == null || _data.practice.Length != Skills.Count)
+            {
+                Array.Resize(ref _data.practice, Skills.Count);
+            }
+
+            for (int i = 0; i < Skills.Count; i++)
+            {
+                _data.practice[i] = (int)Math.Min(1000000f, _data.practice[i] + Math.Max(0f, practice[i]));
+            }
+
             if (done != null && !_data.done.Contains(done))
             {
                 _data.done.Add(done);

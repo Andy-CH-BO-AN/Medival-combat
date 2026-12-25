@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Career;
 using UnityEngine;
@@ -40,6 +41,7 @@ namespace MedievalCombat.Jobs
         private readonly Score _score;
         private readonly Payslip _pay;
         private readonly int _money;
+        private string _learnt;
 
         private Settlement(string title, string says, bool good, Score score, Payslip pay)
         {
@@ -59,8 +61,30 @@ namespace MedievalCombat.Jobs
         public static Settlement Of(bool done, bool alive, string title, string says)
         {
             Payslip pay = Payslip.For(Duty.Job, Duty.Score, done, alive);
-            PlayerCareer.Current.Settle(pay.Total, done ? Duty.Job.Id : null);
-            return new Settlement(title, says, done, Duty.Score, pay);
+            int[] before = Levels();
+            PlayerCareer.Current.Settle(pay.Total, done ? Duty.Job.Id : null, Duty.Score.Practice);
+            int[] now = Levels();
+            var learnt = new List<string>();
+            for (int i = 0; i < now.Length; i++)
+            {
+                if (now[i] > before[i])
+                {
+                    learnt.Add($"{Skills.Name((Skill)i)} {now[i]} 級");
+                }
+            }
+
+            return new Settlement(title, says, done, Duty.Score, pay) { _learnt = learnt.Count > 0 ? "技能提升：" + string.Join("、", learnt) : null };
+        }
+
+        private static int[] Levels()
+        {
+            var levels = new int[Skills.Count];
+            for (int i = 0; i < levels.Length; i++)
+            {
+                levels[i] = PlayerCareer.Current.Level((Skill)i);
+            }
+
+            return levels;
         }
 
         /// <summary>The whole page, in menu units.</summary>
@@ -79,6 +103,12 @@ namespace MedievalCombat.Jobs
             y += 12f;
             Line("報酬", _pay.Total, true);
             Line("現在有", _money, true);
+            if (_learnt != null)
+            {
+                MenuStyle.Word(new Rect(left + 24f, y + 6f, width, line), _learnt, MenuStyle.Row, MenuStyle.Gold);
+                y += line + 6f;
+            }
+
             Answers.Draw(left, y + 24f, 700f);
 
             void Line(string what, int coins, bool whole = false)

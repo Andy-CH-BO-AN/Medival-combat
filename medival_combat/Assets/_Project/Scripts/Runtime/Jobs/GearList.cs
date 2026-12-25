@@ -8,13 +8,29 @@ namespace MedievalCombat.Jobs
     /// <summary>The page of what the player takes along: left and right go through what he owns.</summary>
     public sealed class GearList
     {
-        public MenuList Build(Action close) => new MenuList()
+        /// <param name="skills">Shows the page of what he has learnt.</param>
+        public MenuList Build(Action skills, Action close) => new MenuList()
             .Add(Row("角色", Goods.Soldier, () => Outfit.Now.Look))
             .Add(Row("武器", Goods.Weapon, () => Outfit.Now.Weapon))
             .Add(MenuRow.Choose("第二把", () => Outfit.Second < 0 ? "沒有" : Outfit.Name(Goods.Weapon, Outfit.Second), StepSecond))
             .Add(MenuRow.Choose("盾牌", () => Outfit.HasHandForShield ? Outfit.Name(Goods.Shield, Outfit.Now.Shield) : "武器要用雙手", way => Step(Goods.Shield, Outfit.Now.Shield, way)))
             .Add(Row("坐騎", Goods.Mount, () => Outfit.Now.Mount))
-            .Add(MenuRow.Do("好了", close, apart: true));
+            .Add(MenuRow.Do("技能", skills, apart: true))
+            .Add(MenuRow.Do("好了", close));
+
+        public static string[] SkillLines()
+        {
+            var lines = new string[Skills.Count];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var skill = (Skill)i;
+                int level = PlayerCareer.Current.Level(skill), points = PlayerCareer.Current.Points(skill);
+                string next = level < Skills.Highest ? $"（再 {Skills.PointsFor(level + 1) - points} 點升級）" : "";
+                lines[i] = $"{Skills.Name(skill)}　{level} 級{next}　{Skills.Effect(skill, level)}";
+            }
+
+            return lines;
+        }
 
         private static MenuRow Row(string label, Goods kind, Func<int> now) =>
             MenuRow.Choose(label, () => Outfit.Name(kind, now()), way => Step(kind, now(), way));

@@ -46,7 +46,7 @@ namespace MedievalCombat.Combat
         /// <summary>Drawn far enough that letting go sends the arrow.</summary>
         public bool CanLoose => IsDrawing && Draw >= weapon.MinimumDraw;
         /// <summary>How fast the fighter may walk (1: as usual): slower with a drawn bow, and no sprint.</summary>
-        public float MoveScale => IsDrawing ? weapon.DrawMoveScale : 1f;
+        public float MoveScale => IsDrawing ? Mathf.Min(1f, weapon.DrawMoveScale * Practice.DrawnWalk) : 1f;
         /// <summary>Multiplies the shake of the bow arm (0: none, for tests).</summary>
         public float SwayScale { get; set; } = 1f;
 
@@ -191,7 +191,7 @@ namespace MedievalCombat.Combat
             if (CurrentPhase == Phase.Windup)
             {
                 _currentPose = SwingMath.Blend(_blendFrom, AimPose, SwingMath.SmoothStep01(_phaseTime / (_windupTime * RaiseShare * 1.5f)));
-                if (_phaseTime >= _windupTime && _stamina != null && !_stamina.TrySpend(weapon.HoldStamina * dt))
+                if (_phaseTime >= _windupTime && _stamina != null && !_stamina.TrySpend(weapon.HoldStamina * Practice.HoldCost * dt))
                 {
                     CancelDraw(); // the arm gives out
                 }
@@ -225,7 +225,7 @@ namespace MedievalCombat.Combat
                 + Mathf.Min(weapon.SwayRange.y, tired * weapon.SwayRange.y * 0.5f);
             float t = Time.time * (tired > 0f ? 2.2f : 1.1f);
             AimSway = new Vector2(Mathf.PerlinNoise(_swaySeed, t) * 2f - 1f, Mathf.PerlinNoise(t, _swaySeed + 31f) * 2f - 1f)
-                * (degrees * SwayScale);
+                * (degrees * SwayScale * Practice.Sway);
         }
 
         /// <summary>The string, the nocked arrow and the hand that draws them, after the bow itself was posed.</summary>
