@@ -320,6 +320,16 @@ namespace MedievalCombat.AI
             Attack();
         }
 
+        /// <summary>He forgets at once whom he was after.</summary>
+        public void Forgive()
+        {
+            if (IsProvoked)
+            {
+                Calm();
+                _returning = false;
+            }
+        }
+
         private void Calm()
         {
             IsProvoked = false;

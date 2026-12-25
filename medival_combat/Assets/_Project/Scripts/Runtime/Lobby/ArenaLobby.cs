@@ -88,6 +88,8 @@ namespace MedievalCombat.Lobby
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
+        /// <summary>Whom the city sends after a player who strikes one of its people.</summary>
+        public RomanMob Mob { get; private set; }
         public Gong Gong { get; private set; }
         /// <summary>The opponent as picked, where he will stand.</summary>
         public Challenger Challenger { get; private set; }
@@ -129,7 +131,9 @@ namespace MedievalCombat.Lobby
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
             _colosseum = FindAnyObjectByType<Colosseum>();
-            gameObject.AddComponent<CityReadout>().Watch(_colosseum);
+            Mob = gameObject.AddComponent<RomanMob>();
+            Mob.Begin(_colosseum, () => _player);
+            gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 
         /// <summary>Reads Interact and SwitchGrip from the Player map of the given asset; tests use their own.</summary>
@@ -209,6 +213,11 @@ namespace MedievalCombat.Lobby
             Destroy(holder);
 
             _player = go.GetComponent<MeleeCombatant>();
+            if (go.TryGetComponent(out PlayerVitals vitals))
+            {
+                vitals.WakeAt(StartPlace, 0f); // on the sand, wherever he changed his clothes
+            }
+
             _reader = go.GetComponent<PlayerInputReader>();
             _combat = go.GetComponent<PlayerCombatInput>();
             _motor = go.GetComponent<FirstPersonMotor>();
@@ -259,7 +268,7 @@ namespace MedievalCombat.Lobby
                 GotOff();
             }
 
-            if (NeedsDressing && !_quick.IsOpen && !Blink.IsBusy)
+            if (NeedsDressing && !_player.IsDead && !_quick.IsOpen && !Blink.IsBusy)
             {
                 Blink.Over(Redress);
             }
@@ -269,9 +278,9 @@ namespace MedievalCombat.Lobby
 
         private void Redress()
         {
-            if (!NeedsDressing || _goTo != null)
+            if (!NeedsDressing || _goTo != null || _player.IsDead)
             {
-                return; // picked back again meanwhile, or he is off to the fight
+                return; // picked back again meanwhile, or he is off to the fight, or struck down: then once he is up again
             }
 
             Vector3 at = _mount != null ? _mount.transform.position : _player.transform.position;

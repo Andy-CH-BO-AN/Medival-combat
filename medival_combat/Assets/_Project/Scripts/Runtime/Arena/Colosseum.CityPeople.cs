@@ -41,6 +41,13 @@ namespace MedievalCombat.Arena
             _view.Welcome();
         }
 
+        /// <summary>
+        /// Another group of the same people, whom somebody else moves about: those who have left the streets or their
+        /// seats and are after the player (<see cref="RomanMob"/>).
+        /// </summary>
+        internal bool Join(RomanStreetFolk others, System.Func<(Vector3 at, Vector3 way)> eyes) =>
+            others.Begin(streetFolk, MaterialFor(Part.Folk), null, eyes, RomanStreetFolk.ReachInAMob, passable: true);
+
         /// <summary>Everyone who stands or sits somewhere: those the lots were built with, and those of the streets.</summary>
         private IEnumerable<RomanStreetFolk.Post> Posts()
         {

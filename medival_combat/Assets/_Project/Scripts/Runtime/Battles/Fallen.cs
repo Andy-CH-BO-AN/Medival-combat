@@ -21,14 +21,33 @@ namespace MedievalCombat.Battles
         private readonly HashSet<Mount> _mounts = new HashSet<Mount>();
         private float _nextLook;
 
+        /// <summary>Horses are somebody else's affair, who will want them back on their feet.</summary>
+        public bool MenOnly { get; set; }
         /// <summary>Bodies lying about, still or not yet.</summary>
         public int Count => _falling.Count + _resting.Count;
 
         public void Add(MeleeCombatant man) => _falling.Enqueue((man.gameObject, Time.time));
 
+        /// <summary>All of them are taken away.</summary>
+        public void Clear()
+        {
+            foreach ((GameObject body, float _) in _falling)
+            {
+                Destroy(body);
+            }
+
+            foreach (GameObject body in _resting)
+            {
+                Destroy(body);
+            }
+
+            _falling.Clear();
+            _resting.Clear();
+        }
+
         private void Update()
         {
-            if (Time.time >= _nextLook)
+            if (!MenOnly && Time.time >= _nextLook)
             {
                 _nextLook = Time.time + 1f;
                 foreach (Mount mount in Mount.All)

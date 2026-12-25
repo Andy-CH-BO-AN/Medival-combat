@@ -40,6 +40,7 @@ namespace MedievalCombat.Combat
         private HitReactions _reactions;
         private Mannequin _body;
         private Vector3 _spawnPosition;
+        private bool _wakesElsewhere;
         private float _spawnYaw;
         private Vector3 _aliveEyePosition;
         private float _diedAt;
@@ -87,8 +88,12 @@ namespace MedievalCombat.Combat
 
         private void Start()
         {
-            _spawnPosition = transform.position;
-            _spawnYaw = transform.eulerAngles.y;
+            if (!_wakesElsewhere)
+            {
+                _spawnPosition = transform.position;
+                _spawnYaw = transform.eulerAngles.y;
+            }
+
             if (_motor != null && _motor.CameraAnchor != null)
             {
                 _aliveEyePosition = _motor.CameraAnchor.localPosition;
@@ -231,6 +236,9 @@ namespace MedievalCombat.Combat
 
             return eyes;
         }
+
+        /// <summary>He comes back to life here, not where this body of his began.</summary>
+        public void WakeAt(Vector3 place, float yaw) => (_spawnPosition, _spawnYaw, _wakesElsewhere) = (place, yaw, true);
 
         public void Respawn()
         {

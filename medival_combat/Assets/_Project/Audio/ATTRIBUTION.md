@@ -59,8 +59,21 @@ Each clip was converted to Ogg Vorbis at 44.1 kHz and peak-normalised to -1 dBFS
 | GuardBreak | `Clips/GuardBreak/guard_break_3.ogg` | https://opengameart.org/content/100-cc0-sfx and https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | rubberduck | `slam_03.ogg`, `bfh1_wood_falling_02.ogg`, `bfh1_metal_falling_05.ogg` | cut |
 | Gong | `Clips/Gong/gong.ogg` | https://opengameart.org/content/100-cc0-sfx | rubberduck | `gong_01.ogg`, `gong_02.ogg` | cut |
 | Horn | `Clips/Horn/horn.ogg` | https://opengameart.org/content/war-horns | Eldritch Grim | `war_horns.wav` | cut |
+| Shout | `Clips/Shout/shout_1.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `3yell1.wav` | cut |
+| Shout | `Clips/Shout/shout_2.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `3yell2.wav` | cut |
+| Shout | `Clips/Shout/shout_3.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `3yell10.wav` | cut |
+| Shout | `Clips/Shout/shout_4.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `3yell14.wav` | cut |
+| Shout | `Clips/Shout/shout_5.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `yell10.wav` | cut |
+| Shout | `Clips/Shout/shout_6.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `yell2.wav` | cut |
+| Shout | `Clips/Shout/shout_7.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `yell4.wav` | cut |
+| Shout | `Clips/Shout/shout_8.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | `yell12.wav` | cut |
+| MobRoar | `Clips/MobRoar/mob_roar_1.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | all the `yell` files, 150 times over | cut |
+| MobRoar | `Clips/MobRoar/mob_roar_2.ogg` | https://opengameart.org/content/male-gruntyelling-sounds | HaelDB | all the `yell` files, 150 times over | cut |
+| SwordDraw | `Clips/SwordDraw/sword_draw_1.ogg` | https://opengameart.org/content/rpg-sound-pack | artisticdude | `sword-unsheathe.wav` | cut |
+| SwordDraw | `Clips/SwordDraw/sword_draw_2.ogg` | https://opengameart.org/content/rpg-sound-pack | artisticdude | `sword-unsheathe3.wav` | cut |
+| SwordDraw | `Clips/SwordDraw/sword_draw_3.ogg` | https://opengameart.org/content/rpg-sound-pack | artisticdude | `sword-unsheathe5.wav` | cut |
 
-`cut` in the last column: trimmed, filtered, layered or slowed from the original by `scripts/cut-cue-sounds.py` (mono, peak -1 dBFS).
+`cut` in the last column: trimmed, filtered, layered or slowed from the original by `scripts/cut-cue-sounds.py` or, for an angry crowd, `scripts/cut-mob-sounds.py` (mono, peak -1 dBFS).
 
 ## Made for this game
 

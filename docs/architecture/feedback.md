@@ -14,7 +14,7 @@
 
 ## 音效
 
-`CombatAudio` 讀 `SoundLibrary`：揮砍、格擋、招架、拚刀、依材質的命中、痛叫、倒地、依地面的腳步、蹄聲、觀眾、勝負。同一類有同時播放上限；玩家自己的格擋、招架、破防、腳步、揮砍和叫聲優先，人再多也聽得到。暫停時靜音。`SoundSettings` 可關全部聲音。做法見 skill `unity-game-audio`。來源見 `Assets/_Project/Audio/ATTRIBUTION.md`。
+`CombatAudio` 讀 `SoundLibrary`：揮砍、格擋、招架、拚刀、依材質的命中、痛叫、倒地、依地面的腳步、蹄聲、觀眾、勝負、拔劍、人群的怒吼。同一類有同時播放上限；玩家自己的格擋、招架、破防、腳步、揮砍和叫聲優先，人再多也聽得到。暫停時靜音。`SoundSettings` 可關全部聲音。做法見 skill `unity-game-audio`。來源見 `Assets/_Project/Audio/ATTRIBUTION.md`。
 
 ## 畫面提示
 
