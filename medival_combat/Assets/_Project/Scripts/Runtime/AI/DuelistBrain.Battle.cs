@@ -8,13 +8,12 @@ namespace MedievalCombat.AI
 {
     /// <summary>
     /// The duelist among many. With a <see cref="Squad"/> he looks for an enemy near him rather than being
-    /// given one; with none about he keeps his place in the ranks. No more than a few go at the same man:
-    /// the others stand off until there is room. He finds his way round walls, and keeps clear of his
+    /// given one; with none about he keeps his place in the ranks. He sooner goes for one whom few others are
+    /// at, but whoever can reach a man strikes, however many they are. He finds his way round walls, and keeps clear of his
     /// friends. Against the man he has picked he fights as in a duel.
     /// </summary>
     public sealed partial class DuelistBrain
     {
-        private const int MostBesiegers = 3;
         /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
         private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
         /// <summary>How near his friends may come to him before he makes room (m).</summary>
@@ -36,7 +35,7 @@ namespace MedievalCombat.AI
         private float _nextSearch;
         private float _pickedAt;
         private bool _claims;
-        private bool _waits;            // enough others are at him
+        private bool _waits;            // others are on the ladder to him already
         private bool _behindSomething;  // the one he picked cannot be walked to straight
         private bool _friendInWay;
         private Vector3 _strayedFrom;
@@ -287,8 +286,7 @@ namespace MedievalCombat.AI
             if (!_self.HasBow)
             {
                 int others = Crowd.BesiegersOf(one) - (_claims && one == opponent ? 1 : 0);
-                waits = others >= MostBesiegers;
-                cost += others * 1.5f + (waits ? 5f : 0f);
+                cost += others * 1.5f;
             }
 
             return cost;
@@ -404,11 +402,13 @@ namespace MedievalCombat.AI
             {
                 Vector3 push = Vector3.zero;
                 Vector3 at = transform.position;
+                _heading = input.sqrMagnitude > 0.01f ? Flat(transform.TransformDirection(new Vector3(input.x, 0f, input.y))) : Vector3.zero;
+                EndPassing(at);
                 input = RoundWhatHoldsHim(input, at);
                 Crowd.Near(at, ElbowRoom, Around);
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == _self || !Sides.AreFriends(_self, one))
+                    if (one == _self || !Sides.AreFriends(_self, one) || (_passing.Count > 0 && _passing.Exists(p => p != null && p._self == one)))
                     {
                         continue;
                     }
@@ -446,6 +446,7 @@ namespace MedievalCombat.AI
                     _sidestepUntil = Time.time + 0.6f;
                     _sidestep = Roll() < 0.5f ? -1f : 1f;
                     _way.Clear();
+                    SqueezePast(at);
                 }
 
                 _strayedFrom = at;

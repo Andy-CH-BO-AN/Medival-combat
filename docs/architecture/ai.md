@@ -11,7 +11,8 @@ Partial：
 - `DuelistBrain.Archery.cs` 弓
 - `DuelistBrain.Armour.cs` 看對方盔甲，板甲多刺、砍沒護到的腿
 - `DuelistBrain.Mounted.cs` 騎乘與對付騎兵
-- `DuelistBrain.Battle.cs` 會戰裡自己找對手
+- `DuelistBrain.Battle.cs` 會戰裡自己找對手。優先找較少人在打的，但不限幾個人圍一個
+- `DuelistBrain.Passing.cs` 在樓梯和門口被迎面的自己人、站著不動的自己人或沒人騎的坐騎擋住 1.2 秒，就側身擠過去
 - `DuelistBrain.Towers.cs` 箭塔
 - `DuelistBrain.Walls.cs` 靠在城牆上的雲梯
 - `DuelistBrain.Station.cs` 守在指定的位置，見 [raids.md](raids.md)

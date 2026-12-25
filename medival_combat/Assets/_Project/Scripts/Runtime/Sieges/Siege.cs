@@ -21,6 +21,10 @@ namespace MedievalCombat.Sieges
         private const float RecruitEvery = 0.4f;
         /// <summary>Whoever waits at a place that does not get on goes in where others have, after this long (s).</summary>
         private const float OthersFirst = 20f;
+        /// <summary>Those before a gate give the ram much longer: it is only a matter of time until it is through (s).</summary>
+        private const float RamFirst = 100f;
+        /// <summary>Behind a gate that is being battered they go only for whoever comes this near to their place, on foot and in the saddle (m), and for so long after the last blow that somebody could strike (s).</summary>
+        private const float GateLeash = 9f, RidersLeash = 14f, GateQuiet = 15f;
         /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
         /// <summary>A bridge cart that has come no nearer than this does not hinder those who come out of the gate (m).</summary>
@@ -29,6 +33,10 @@ namespace MedievalCombat.Sieges
         private const int GuardsEach = 10;
         /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
         private const float WallLeash = 7f, GuardWaits = 12f;
+        /// <summary>The ram has come so far into the yard that there is room to ride at those who push it (m from the wall's outer face).</summary>
+        private const float ComesIn = -12f;
+        /// <summary>Whoever is higher than this is up on the walls, or on his way there (m).</summary>
+        private const float AboveTheYard = 2f;
 
         /// <summary>One place that is stormed, and how far they have got there.</summary>
         private sealed class Storm
@@ -40,6 +48,8 @@ namespace MedievalCombat.Sieges
             public Ram Ram;
             public readonly List<AssaultLadder> Ladders = new List<AssaultLadder>();
             public bool IsOpen;
+            /// <summary>When somebody last had to do with its engines.</summary>
+            public float WorkedAt;
 
             public void Dismiss()
             {
@@ -112,12 +122,14 @@ namespace MedievalCombat.Sieges
         {
             _player = player != null && player.Side == attackingSide ? player : null;
             _withPlayer = _player != null ? host.Squads.FirstOrDefault(s => s.Side == attackingSide) : null;
-            int drawnUp = 0, drawnUpWithin = 0;
+            int drawnUp = 0, drawnUpWithin = 0, riders = 0;
+            List<Storm> gates = _storms.FindAll(s => s.Gate != null);
             foreach (Squad squad in host.Squads)
             {
                 bool storms = squad.Side == attackingSide;
                 int number = storms ? drawnUp++ : drawnUpWithin++;
-                squad.Waits = SiegeLayout.Front(storms, number, _number).at;
+                bool rides = !storms && squad.Members.Any(m => m.Self.Ride != null);
+                squad.Waits = rides ? SiegeLayout.RidersFront(riders, _number).at : SiegeLayout.Front(storms, number, _number).at;
                 if (storms)
                 {
                     Storm storm = _storms[number % _storms.Count];
@@ -126,7 +138,12 @@ namespace MedievalCombat.Sieges
                 }
                 else
                 {
-                    squad.WayTo = other => FirstWithin(other, squad.Centre);
+                    Storm gate = rides ? gates[riders++ % gates.Count] : SiegeLayout.IsBehindAGate(number, _number) ? _storms[number % _storms.Count] : null;
+                    squad.GuardsGate = gate != null;
+                    Vector3 post = squad.Waits.Value;
+                    float leash = rides ? RidersLeash : GateLeash;
+                    squad.Ignores = at => (squad.Riding && at.y > AboveTheYard) || (Waits(squad, gate) && (at.y > AboveTheYard || Flat(at - post).sqrMagnitude > leash * leash));
+                    squad.WayTo = other => FirstWithin(other, squad.Centre, squad.Ignores);
                 }
 
                 foreach (DuelistBrain man in squad.Members)
@@ -236,7 +253,7 @@ namespace MedievalCombat.Sieges
         /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
         private void PostGuardsOnTheWall(List<Squad> squads)
         {
-            var free = _defenders.Where(m => !m.Self.HasBow && m.Station == null).ToList();
+            var free = _defenders.Where(m => !m.Self.HasBow && m.Station == null && m.Self.Ride == null).ToList();
             int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
             for (int i = 0; i < _storms.Count; i++)
             {
@@ -246,7 +263,7 @@ namespace MedievalCombat.Sieges
                 }
 
                 Squad own = squads.ElementAtOrDefault(i);
-                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : 1).Take(each).ToList();
+                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : m.Squad.GuardsGate ? 2 : 1).Take(each).ToList();
                 PostOnTheWall(guards, _storms[i].Place);
                 free.RemoveAll(guards.Contains);
             }
@@ -273,21 +290,37 @@ namespace MedievalCombat.Sieges
 
         // ------------------------------------------------------------------ who goes where
 
-        private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + OthersFirst;
+        private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + (storm.Gate != null ? RamFirst : OthersFirst);
+
+        /// <summary>
+        /// This squad of the defenders stays behind its gate, whatever goes on up on the wall: the ram is at it.
+        /// Those on foot do so until the ram is out of the gateway, where there is no room for anybody. The riders
+        /// wait for the same at any of the gates, and then charge all together at who comes in with it.
+        /// </summary>
+        private bool Waits(Squad squad, Storm gate)
+        {
+            if (gate == null || !squad.GuardsGate || Time.time > gate.WorkedAt + GateQuiet)
+            {
+                return false;
+            }
+
+            return squad.Riding ? !_storms.Exists(s => s.Gate != null && s.Gate.IsOpen && s.Ram.Out < ComesIn) : !gate.IsOpen;
+        }
 
         /// <summary>Within the walls, up on them too.</summary>
         private static bool IsWithin(Vector3 at) => FortressLayout.WallGap(at.x, at.z) < 0f;
 
-        private Vector3? NearestOf(Squad squad, Vector3 from) => Nearest(squad, from, within: false);
+        private Vector3? NearestOf(Squad squad, Vector3 from) => Nearest(squad, from, within: false, null);
 
         /// <summary>The nearest of these who has got in; null: they are all outside.</summary>
-        private Vector3? FirstWithin(Squad squad, Vector3 from) => Nearest(squad, from, within: true);
+        private Vector3? FirstWithin(Squad squad, Vector3 from, System.Func<Vector3, bool> ignored) => Nearest(squad, from, within: true, ignored);
 
-        private Vector3? Nearest(Squad squad, Vector3 from, bool within)
+        private Vector3? Nearest(Squad squad, Vector3 from, bool within, System.Func<Vector3, bool> ignored)
         {
             Vector3? best = null;
             float least = float.PositiveInfinity;
-            if (squad == _withPlayer && _player != null && !_player.IsDead && (!within || IsWithin(_player.transform.position)))
+            if (squad == _withPlayer && _player != null && !_player.IsDead && (!within || IsWithin(_player.transform.position))
+                && !(ignored != null && ignored(_player.transform.position)))
             {
                 best = _player.transform.position;
                 least = (best.Value - from).sqrMagnitude;
@@ -302,7 +335,7 @@ namespace MedievalCombat.Sieges
 
                 Vector3 at = man.transform.position;
                 float far = (at - from).sqrMagnitude;
-                if (far < least && (!within || IsWithin(at)))
+                if (far < least && (!within || IsWithin(at)) && !(ignored != null && ignored(at)))
                 {
                     least = far;
                     best = at;
@@ -333,10 +366,15 @@ namespace MedievalCombat.Sieges
 
             foreach (Storm storm in _storms)
             {
-                if (!storm.IsOpen && MayGoIn(storm) && (storm.Gate == null || !storm.Gate.IsOpen))
+                if (!storm.IsOpen && storm.Gate == null && MayGoIn(storm))
                 {
-                    storm.Dismiss(); // they go in elsewhere: nobody is to be called back out for this
+                    storm.Dismiss(); // they go in elsewhere: nobody is to be called back out for this. A ram goes on to the end
                     continue;
+                }
+
+                if (!IsBreached || storm.Carts.Exists(c => c.Crew > 0) || (storm.Ram != null && storm.Ram.Crew > 0))
+                {
+                    storm.WorkedAt = Time.time;
                 }
 
                 foreach (BridgeCart cart in storm.Carts)
@@ -397,6 +435,7 @@ namespace MedievalCombat.Sieges
                 }
 
                 man.Squad.Waits = null; // from now on it looks for him
+                man.Squad.GuardsGate = false;
                 if (man.Station != null && !man.Self.HasBow)
                 {
                     man.Hold(null);

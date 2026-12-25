@@ -253,8 +253,8 @@ namespace MedievalCombat.Battles
         {
             bool mine = side == 0;
             int number = _plan.Men(mine) - (mine ? 1 : 0);
-            int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
-            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng);
+            int room = BattleSettings.MostRiders(_plan.Field, _plan.Storms(mine)) - (mine && playerRides ? 1 : 0);
+            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, lances: _siege != null);
             Vector3 towards = Towards(mine);
             if (_siege != null && _plan.Storms(mine))
             {
@@ -266,11 +266,11 @@ namespace MedievalCombat.Battles
                 PlacePlayer(ground, playerRides, taken);
             }
 
-            int made = 0;
+            int made = 0, riders = 0;
             for (int s = 0; s < squads.Count; s++)
             {
                 List<FighterPick> picks = squads[s];
-                (Vector3 front, Vector3 facing) = Front(mine, s, squads.Count);
+                (Vector3 front, Vector3 facing) = _siege != null && picks[0].Mount > 0 ? SiegeLayout.RidersFront(riders++, _plan.Attackers) : Front(mine, s, squads.Count);
                 List<Vector3> places = BattleGround.Ranks(ground, front, facing, towards, picks.Count, picks[0].Mount > 0, taken);
                 Squad squad = _host.Raise(mine ? Sides.First : Sides.Second);
                 for (int i = 0; i < picks.Count; i++)

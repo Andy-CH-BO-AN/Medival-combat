@@ -74,10 +74,25 @@ namespace MedievalCombat.Sieges
                 return (place.At(FirstSquad + here / 2 * SquadDeep, aside), -place.Outwards);
             }
 
-            // Behind the gates, a throw away from the doors; the rest in the middle of the yard.
-            return here < 2 && place.IsGate
-                ? (place.At(-15f - here * 5f, here * 4f), place.Outwards)
+            // To either side behind the gates, a throw away from the doors: the way from the middle of the yard is left free for the riders. The rest stand there.
+            return IsBehindAGate(squad, attackers)
+                ? (place.At(-14f, here == 0 ? -7f : 7f), place.Outwards)
                 : (place.Outwards * (2f - here * 3f) + Vector3.right * (squad % places.Count * 2.5f), place.Outwards);
+        }
+
+        /// <summary>This squad of the defenders on foot stands behind a gate that will be stormed.</summary>
+        public static bool IsBehindAGate(int squad, int attackers)
+        {
+            List<Assault> places = Of(attackers);
+            return squad / places.Count < 2 && places[squad % places.Count].IsGate;
+        }
+
+        /// <summary>The same for a squad of the defenders' riders: in the middle of the yard, a run-up away from a gate and straight before it.</summary>
+        public static (Vector3 at, Vector3 facing) RidersFront(int squad, int attackers)
+        {
+            List<Assault> gates = Of(attackers).FindAll(p => p.IsGate);
+            Assault gate = gates[squad % gates.Count];
+            return (gate.At(-36f - squad / gates.Count * 9f), gate.Outwards);
         }
 
         /// <summary>A place everybody of a side can walk to while the gates are shut.</summary>

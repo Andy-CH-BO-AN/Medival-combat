@@ -200,7 +200,11 @@ namespace MedievalCombat.Battles
                     return true;
 
                 default:
-                    squads.ForEach(s => s.Release());
+                    squads.ForEach(s =>
+                    {
+                        s.GuardsGate = false; // told to attack they do not wait for the gate
+                        s.Release();
+                    });
                     Said = Name(Selected) + "進攻";
                     return true;
             }
