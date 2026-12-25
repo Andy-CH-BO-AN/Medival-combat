@@ -78,7 +78,7 @@ namespace MedievalCombat.Sieges
             if (Out > _across)
             {
                 // Out over the edge, for as long as there is somebody to hold it down behind.
-                SlideTo(_across, Hands > 0 ? RunOut * Mathf.Max(0.5f, Strength) : 0f, dt);
+                SlideTo(_across, Hands > 0 || GoesByItself ? RunOut * Mathf.Max(0.5f, Strength) : 0f, dt);
                 Vector3 at = At(Out, 0f);
                 at.y = _height;
                 transform.SetPositionAndRotation(at, _tilt);

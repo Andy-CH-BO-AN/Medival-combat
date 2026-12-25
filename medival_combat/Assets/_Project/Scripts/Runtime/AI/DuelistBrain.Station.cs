@@ -11,6 +11,8 @@ namespace MedievalCombat.AI
         public Vector3 Facing = Vector3.forward;
         /// <summary>He goes for nobody who is further from the place than this (m).</summary>
         public float Leash = 16f;
+        /// <summary>If set, he goes only for those whose place answers to this, however near or far, but still defends himself.</summary>
+        public System.Func<Vector3, bool> Only;
         /// <summary>For an archer: the tower whose deck it is; null: on the ground.</summary>
         public Ladder Tower;
         /// <summary>For an archer: he shoots from this very spot, on a wall or behind the ranks, and does not walk about.</summary>
@@ -97,7 +99,8 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = one.transform.position;
-            return Flat(at - Station.Place).sqrMagnitude > Station.Leash * Station.Leash && (at - transform.position).sqrMagnitude > OwnSkin * OwnSkin;
+            bool beyond = Station.Only != null ? !Station.Only(at) : Flat(at - Station.Place).sqrMagnitude > Station.Leash * Station.Leash;
+            return beyond && (at - transform.position).sqrMagnitude > OwnSkin * OwnSkin;
         }
     }
 }

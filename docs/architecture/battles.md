@@ -1,6 +1,6 @@
 # 會戰
 
-`Scripts/Runtime/Battles/`。玩家是其中一邊的一員，一邊全滅就結束。
+`Scripts/Runtime/Battles/`。玩家是其中一邊的一員，一邊全滅就結束。堡壘是攻城，勝負看平民，見 [siege.md](siege.md)。
 
 ## 流程
 

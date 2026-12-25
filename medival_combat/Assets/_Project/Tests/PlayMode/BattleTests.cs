@@ -5,6 +5,7 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
@@ -47,11 +48,11 @@ namespace MedievalCombat.Tests
         private static T Load<T>(string path) where T : Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
         /// <summary>Swordsmen only, and the same ones every time.</summary>
-        private IEnumerator LoadBattle(DuelField field, int size)
+        private IEnumerator LoadBattle(DuelField field, int size, int civilians = 0, bool attacks = false)
         {
             var plan = new BattlePlan
             {
-                Field = field, Size = size, Shares = new[] { 1, 0, 0, 0 }, Seed = 1,
+                Field = field, Size = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, Shares = new[] { 1, 0, 0, 0 }, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             };
@@ -199,6 +200,64 @@ namespace MedievalCombat.Tests
 
         private static bool OnTheWall(MeleeCombatant man) =>
             !man.IsDead && man.OnLadder == null && Outside(man) < 0f && man.transform.position.y > FortressLayout.WallTop - 0.3f;
+
+        /// <summary>The soldiers of both sides stand still, so that it is about the civilians alone. About half a minute of play: they have to walk up into the keep.</summary>
+        [UnityTest]
+        public IEnumerator Civilians_HideInTheRooms_AndFightWhoComesIntoTheirs()
+        {
+            yield return LoadBattle(DuelField.Fortress, 5, civilians: 14);
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            StandStill(match.Men(true).Concat(match.Men(false)).Where(m => m != match.Player));
+            Assert.That(match.Civilians.Select(c => c.Weapon), Is.All.Matches<WeaponDefinition>(w => !w.IsTwoHanded && !w.IsBareHanded), "a sword for one hand each");
+            (Fortress.Room room, Squad people)[] groups = match.GetComponent<Civilians>().Groups.ToArray();
+            Assert.That(groups, Has.Length.EqualTo(Fortress.Rooms.Length), "some in every room");
+            yield return Until(() => groups.All(g => g.people.Members.All(m => m.AtStation && g.room.Holds(m.transform.position))), 60f);
+
+            MeleeCombatant intruder = match.Men(false)[0];
+            (Fortress.Room room, Squad people) = groups[^1];
+            Vector3 middle = (room.Door + people.Members[0].Station.Place) * 0.5f;
+            Assert.That(NavGround.Current.TryPlace(middle, false, out Vector3 place, 1.5f) && room.Holds(place), Is.True);
+            intruder.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, 0f);
+            yield return Until(() => intruder.Health.Current < intruder.Health.Max, 20f);
+            Assert.That(groups[0].people.Members.All(m => m.AtStation), Is.True, "those in other rooms stay where they are");
+        }
+
+        [UnityTest]
+        public IEnumerator TheLastAttackerIsYou_TheyOpenAGate_AndTheCiviliansStillDecideIt()
+        {
+            yield return LoadBattle(DuelField.Fortress, 5, civilians: 7, attacks: true);
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            StandStill(match.Men(false));
+            Assert.That(Outside(match.Player), Is.GreaterThan(FortressLayout.DitchTo), "you stand before the wall");
+            foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
+            {
+                Fell(man);
+            }
+
+            Vector3 you = match.Player.transform.position;
+            yield return Until(() => NavGround.Current.IsReachable(Vector3.zero, you, false), 60f);
+
+            foreach (MeleeCombatant one in match.Civilians)
+            {
+                Assert.That(match.Current, Is.EqualTo(BattleMatch.State.Fighting), "while one of them lives it goes on");
+                Fell(one);
+            }
+
+            Assert.That((match.Current, match.Won, match.Standing(false)), Is.EqualTo((BattleMatch.State.Over, true, 5)), "every guard still stands, and it has fallen");
+        }
+
+        private static void StandStill(IEnumerable<MeleeCombatant> men)
+        {
+            foreach (MeleeCombatant man in men)
+            {
+                man.GetComponent<DuelistBrain>().enabled = false;
+                man.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.zero, false);
+            }
+        }
 
         /// <summary>From the outer face of the wall (m); negative within.</summary>
         private static float Outside(Component man) => FortressLayout.WallGap(man.transform.position.x, man.transform.position.z);

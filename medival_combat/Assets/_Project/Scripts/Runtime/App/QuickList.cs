@@ -26,6 +26,7 @@ namespace MedievalCombat.App
         private MenuList _list;
         private MenuList _battle;
         private bool _inBattle;
+        private bool _battleIsSiege;
         private Action _battleBack; // opened at the battle page: back leads there, not to the list
         private MenuList _grid;
         private string _gridName;
@@ -72,19 +73,48 @@ namespace MedievalCombat.App
         /// <summary>The battle of squads: you go as you are picked on the first page.</summary>
         private void BuildBattlePage()
         {
+            _battleIsSiege = BattleSettings.IsSiege(BattleSettings.Field);
             _battle = new MenuList().Add(MenuRow.Do("開打", () => Leave(_goToBattle)));
             Row(_battle, "場地", BattleField, apart: true);
             Row(_battle, "天氣", Weather, oneAtATime: true);
             Row(_battle, "難度", Difficulty);
-            Row(_battle, "每邊人數", BattleSize);
+            if (_battleIsSiege)
+            {
+                Row(_battle, "你要", SideOfTheWall);
+                Row(_battle, "攻方人數", () => Number(BattleSettings.AttackerNumbers, BattleSettings.Attackers, n => BattleSettings.Attackers = n));
+                Row(_battle, "守軍人數", () => Number(BattleSettings.DefenderNumbers, BattleSettings.Defenders, n => BattleSettings.Defenders = n));
+                Row(_battle, "平民人數", () => Number(BattleSettings.CivilianNumbers, BattleSettings.Civilians, n => BattleSettings.Civilians = n));
+            }
+            else
+            {
+                Row(_battle, "每邊人數", () => Number(BattleSettings.Sizes, BattleSettings.Size, n => BattleSettings.Size = n));
+            }
+
             _battle.Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             foreach (TroopKind kind in BattleSettings.Kinds)
             {
                 TroopKind of = kind;
+                if (of == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0)
+                {
+                    continue;
+                }
+
                 Row(_battle, BattleSettings.Label(kind), () => Troops(of), apart: kind == TroopKind.Sword);
             }
 
             _battle.Add(MenuRow.Do("回上一頁", LeaveBattlePage, apart: true));
+        }
+
+        /// <summary>The storming of the fortress has rows of its own; whoever was on one stays there.</summary>
+        private void PickBattleField(DuelField field)
+        {
+            BattleSettings.Field = field;
+            if (BattleSettings.IsSiege(field) != _battleIsSiege)
+            {
+                int row = _battle.Selected;
+                BuildBattlePage();
+                _battle.Select(row);
+            }
         }
 
         private void ShowBattle(bool show)
@@ -247,17 +277,16 @@ namespace MedievalCombat.App
                 i => DuelSettings.Field = all[i]);
         }
 
-        private static Choice BattleField()
+        private Choice BattleField()
         {
             DuelField[] all = BattleSettings.Fields;
-            return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Field), i => DuelSettings.Label(all[i]), i => BattleSettings.Field = all[i]);
+            return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Field), i => DuelSettings.Label(all[i]), i => PickBattleField(all[i]));
         }
 
-        private static Choice BattleSize()
-        {
-            int[] all = BattleSettings.Sizes;
-            return new Choice(all.Length, Array.IndexOf(all, BattleSettings.Size), i => $"{all[i]} 人", i => BattleSettings.Size = all[i]);
-        }
+        private static Choice Number(int[] all, int now, Action<int> take) => new Choice(all.Length, Array.IndexOf(all, now), i => $"{all[i]} 人", i => take(all[i]));
+
+        private static Choice SideOfTheWall() =>
+            new Choice(2, BattleSettings.PlayerAttacks ? 1 : 0, i => i == 0 ? "守城" : "攻城", i => BattleSettings.PlayerAttacks = i == 1);
 
         private static Choice Troops(TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(kind),
             BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i));
@@ -266,13 +295,14 @@ namespace MedievalCombat.App
         private static string BattleNote()
         {
             string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
-            note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
-            int riders = BattleSettings.MostRiders(BattleSettings.Field);
-            if (riders == 0)
+            if (BattleSettings.IsSiege(BattleSettings.Field))
             {
-                return note + "攻城時所有人都步行。";
+                int all = BattleSettings.Attackers + BattleSettings.Defenders + BattleSettings.Civilians;
+                return $"平民死光，攻方就贏。所有人步行。{(all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "")}" + note;
             }
 
+            note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
+            int riders = BattleSettings.MostRiders(BattleSettings.Field);
             return riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
         }
 
@@ -301,7 +331,7 @@ namespace MedievalCombat.App
         /// <param name="back">Done as the page is left again without a battle.</param>
         public void OpenBattle(DuelField field, Action back)
         {
-            BattleSettings.Field = field;
+            PickBattleField(field);
             Open(back);
         }
 

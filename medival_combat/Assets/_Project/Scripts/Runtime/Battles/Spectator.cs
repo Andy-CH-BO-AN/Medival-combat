@@ -59,7 +59,7 @@ namespace MedievalCombat.Battles
 
         private void Next(int way, bool nearest = false)
         {
-            IReadOnlyList<MeleeCombatant> men = _match.Men(true);
+            IReadOnlyList<MeleeCombatant> men = _match.Comrades;
             int from = Watched != null ? IndexOf(men, Watched) : 0;
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
