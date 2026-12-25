@@ -23,6 +23,7 @@ namespace MedievalCombat.Arena
             foreach (float x in columns)
             {
                 Column(bay.At(x, BoxFloor, 0.62f), 0.235f, BoxCeiling - BoxFloor, 2, YellowMarble, Quaternion.identity);
+                _collision.Box(bay.At(x, BoxFloor + 1.5f, 0.62f), new Vector3(0.5f, 3f, 0.5f));
             }
 
             // Side walls with a walkable 1.6 m doorway at the back for the stairs, and the wall behind.
@@ -196,7 +197,10 @@ namespace MedievalCombat.Arena
             white.Tint = WhiteMarble * 0.9f;
             white.Box(bay.At(0f, y + 0.08f, z + 0.1f), new Vector3(3.0f, 0.16f, 2.0f));
             white.Box(bay.At(0f, y + 0.24f, z + 0.25f), new Vector3(2.2f, 0.16f, 1.5f));
+            _collision.Box(bay.At(0f, y + 0.08f, z + 0.1f), new Vector3(3.0f, 0.16f, 2.0f));
+            _collision.Box(bay.At(0f, y + 0.24f, z + 0.25f), new Vector3(2.2f, 0.16f, 1.5f));
             y += 0.32f;
+            _collision.Box(bay.At(0f, y + 0.75f, z + 0.25f), new Vector3(1.25f, 1.5f, 0.75f));
             white.Box(bay.At(0f, y + 0.2f, z + 0.22f), new Vector3(0.95f, 0.4f, 0.62f));
             white.Box(bay.At(0f, y + 0.75f, z + 0.52f), new Vector3(1.05f, 1.5f, 0.14f));
             foreach (float s in new[] { -1f, 1f })

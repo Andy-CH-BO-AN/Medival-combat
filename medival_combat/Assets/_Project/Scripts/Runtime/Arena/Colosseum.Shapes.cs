@@ -357,6 +357,12 @@ namespace MedievalCombat.Arena
                 roof.NewPiece();
                 roof.Quad(bay.At(e0.x, e0.y, recess), bay.At(e0.x, e0.y, back + 0.15f), bay.At(e1.x, e1.y, back + 0.15f), bay.At(e1.x, e1.y, recess), n, n, n, n, n,
                     Vector2.zero, new Vector2(back + 0.15f - recess, run));
+                // What one sees of it from below, where it stands out over the wall and past the back.
+                Vector2 f0 = e0 - up * 0.08f, f1 = e1 - Vector2.up * (0.08f / Mathf.Max(0.2f, up.y));
+                float end = back + 0.15f;
+                roof.Quad(bay.At(f0.x, f0.y, recess), bay.At(f0.x, f0.y, end), bay.At(f1.x, f1.y, end), bay.At(f1.x, f1.y, recess), -n);
+                roof.Quad(bay.At(f0.x, f0.y, recess), bay.At(f0.x, f0.y, end), bay.At(e0.x, e0.y, end), bay.At(e0.x, e0.y, recess), bay.Along * s);
+                roof.Quad(bay.At(f0.x, f0.y, end), bay.At(f1.x, f1.y, end), bay.At(e1.x, e1.y, end), bay.At(e0.x, e0.y, end), bay.Out);
             }
 
             if (wreath > 0f)

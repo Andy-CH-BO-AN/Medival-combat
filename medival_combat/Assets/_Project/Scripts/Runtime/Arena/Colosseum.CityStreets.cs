@@ -79,7 +79,7 @@ namespace MedievalCombat.Arena
                 for (int i = 0; i < around; i++)
                 {
                     Vector3 p = L.Point(i * Mathf.PI * 2f / around, rings[r]);
-                    p.y = C.Height(p.x, p.z, rings[r]) - (r == 0 ? 0.25f : 0.02f);
+                    p.y = C.Height(p.x, p.z, rings[r]) - (r == 0 ? 0.05f : 0.02f);
                     points[r, i] = p;
                 }
 
@@ -311,10 +311,10 @@ namespace MedievalCombat.Arena
                         _collision.Box(bay.At(x, 2f, 0f), new Vector3(0.5f, 4f, 0.5f), bay.FacingIn);
                     }
 
-                    MeshBuilder stone = Mesh(Part.Trim), tiles = Mesh(Part.RoofTile), wood = Mesh(Part.Wood);
+                    MeshBuilder stone = Mesh(Part.Trim), wood = Mesh(Part.Wood);
                     stone.Box(bay.At(length * 0.5f, 4.08f, 0f), new Vector3(length, 0.36f, 0.5f), bay.FacingOut);
                     stone.Box(bay.At(length * 0.5f, 4.33f, -0.05f), new Vector3(length + 0.1f, 0.14f, 0.7f), bay.FacingOut);
-                    Slope(tiles, bay.At(-0.2f, 4.42f, -0.45f), bay.At(length + 0.2f, 4.42f, -0.45f), bay.At(length + 0.2f, 5.25f, 2.55f), bay.At(-0.2f, 5.25f, 2.55f));
+                    Roof(bay.At(-0.2f, 4.42f, -0.45f), bay.At(length + 0.2f, 4.42f, -0.45f), bay.At(length + 0.2f, 5.25f, 2.55f), bay.At(-0.2f, 5.25f, 2.55f));
                     wood.Tint = OldOak * 0.5f;
                     wood.Quad(bay.At(0f, 4.3f, 0.2f), bay.At(length, 4.3f, 0.2f), bay.At(length, 5.0f, 2.5f), bay.At(0f, 5.0f, 2.5f), Vector3.down);
                     wood.Tint = Color.white;
@@ -421,8 +421,11 @@ namespace MedievalCombat.Arena
                     }
                 }
 
-                Amphora(bay.At(half + 0.35f, 0f, Next(0.1f, 0.6f)), 0.85f);
-                Basket(bay.At(-half - 0.4f, 0f, Next(-0.2f, 0.5f)), 0.3f, trade);
+                Vector3 jar = bay.At(half + 0.35f, 0f, Next(0.1f, 0.6f)), basket = bay.At(-half - 0.4f, 0f, Next(-0.2f, 0.5f));
+                Amphora(jar, 0.85f);
+                Basket(basket, 0.3f, trade);
+                _collision.Cylinder(jar, Vector3.up, 0.16f, 0.16f, 0.85f, 5);
+                _collision.Cylinder(basket, Vector3.up, 0.3f, 0.3f, 0.5f, 5);
             });
         }
 

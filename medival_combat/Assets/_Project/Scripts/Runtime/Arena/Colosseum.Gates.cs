@@ -196,6 +196,18 @@ namespace MedievalCombat.Arena
                 var bay = new Bay(posts[i], 0f);
                 stone.Box(bay.At(0f, foot + 0.46f, back * 0.5f), new Vector3(0.34f, 0.86f, back + 0.02f), bay.FacingIn);
             }
+
+            // Where it is open for the stairs it ends in a post on either side.
+            float step = Mathf.PI * 2f / sectors;
+            for (int i = 0; i < sectors; i++)
+            {
+                bool before = SkipStairLandings((i - 0.5f) * step), after = SkipStairLandings((i + 0.5f) * step);
+                if (before != after)
+                {
+                    var bay = new Bay(i * step, 0f);
+                    stone.Box(bay.At(before ? 0.1f : -0.1f, foot + 0.5f, back * 0.5f), new Vector3(0.36f, 1.04f, back + 0.16f), bay.FacingIn);
+                }
+            }
         }
 
         /// <summary>

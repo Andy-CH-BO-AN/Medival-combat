@@ -107,10 +107,11 @@ namespace MedievalCombat.Arena
 
             Face(wall, -1f, WallOut - 0.75f, 1.6f, WallOut, (-bay.Out + Vector3.up * 0.25f).normalized);
             Face(wall, 1.6f, WallOut, WalkY + 0.9f, WallOut, -bay.Out);
-            Face(wall, 0f, WallIn, WalkY + 0.95f, WallIn, bay.Out);
+            Face(wall, 0f, WallIn, WalkY, WallIn, bay.Out); // the low wall on top of it: below, for the stairs come up through it
             wall.Tint = TufaDark;
             Face(wall, WalkY, WallOut + 0.5f, WalkY + 0.9f, WallOut + 0.5f, bay.Out);
             trim.Tint = Tufa * 1.02f;
+            trim.Quad(bay.At(x0, WalkY + 0.9f, WallOut), bay.At(x1, WalkY + 0.9f, WallOut), bay.At(x1, WalkY + 0.9f, WallOut + 0.5f), bay.At(x0, WalkY + 0.9f, WallOut + 0.5f), Vector3.up);
             trim.Box(bay.At((x0 + x1) * 0.5f, WalkY - 0.25f, WallOut - 0.08f), new Vector3(x1 - x0, 0.22f, 0.3f), bay.FacingOut);
             MeshBuilder walk = Mesh(Part.Walkway);
             walk.Tint = new Color(0.78f, 0.74f, 0.68f);
@@ -131,6 +132,17 @@ namespace MedievalCombat.Arena
 
             wall.Tint = TufaDark;
             Panel(wall, bay, x0, x1, WalkY, WalkY + 0.95f, gap, WallIn - 0.35f);
+            foreach (Hole h in gap)
+            {
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    float x = h.X + s * h.Half;
+                    wall.Quad(bay.At(x, WalkY, WallIn - 0.35f), bay.At(x, WalkY, WallIn), bay.At(x, WalkY + 0.95f, WallIn), bay.At(x, WalkY + 0.95f, WallIn - 0.35f), bay.Along * -s);
+                }
+            }
+
+            wall.Tint = Tufa;
+            Panel(wall, bay, x0, x1, WalkY, WalkY + 0.95f, gap, WallIn, inside: true);
             float at = x0;
             foreach (Hole h in gap)
             {
@@ -144,6 +156,7 @@ namespace MedievalCombat.Arena
 
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY * 0.5f - 0.5f, 0f), new Vector3(x1 - x0, WalkY + 1f, C.WallHalf * 2f), bay.FacingOut);
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
+            _collision.Quad(bay.At(x0, -1f, WallOut - 0.75f), bay.At(x1, -1f, WallOut - 0.75f), bay.At(x1, 1.6f, WallOut), bay.At(x0, 1.6f, WallOut), -bay.Out);
             Stop(bay, x0, x1, WalkY, WalkY + 1.03f, 0.35f, gap, WallIn - 0.35f);
             _lot.OnFoot.Add(new RomanCityView.Box(bay.At((x0 + x1) * 0.5f, WalkY + 1f, 0f), bay.FacingOut, new Vector3(x1 - x0, 2.6f, C.WallHalf * 2f + 0.2f)));
             if (run.Stairs)
@@ -188,13 +201,13 @@ namespace MedievalCombat.Arena
             _lot.OnFoot.Add(new RomanCityView.Box(up.At(0f, WalkY * 0.5f + 1f, climb * 0.5f + 1f), up.FacingOut, new Vector3(half * 2f, WalkY + 2f, climb + 1.6f)));
             // A low wall on its open side, stepping up with it.
             MeshBuilder stone = Mesh(Part.Trim);
-            Vector3 aside = bay.Out * (half - 0.09f);
+            Vector3 aside = bay.Out * (half - 0.07f); // a hair proud of the steps
             Vector3 foot = up.At(0f, 0.75f, 0.2f) + aside, head = up.At(0f, WalkY + 0.75f, climb) + aside;
             stone.Tint = Tufa;
-            Vector3 thick = bay.Out * 0.09f, tall = Vector3.up * 0.28f;
-            stone.Block(foot - thick - tall, foot + thick - tall, foot + thick + tall, foot - thick + tall, head - thick - tall, head + thick - tall, head + thick + tall, head - thick + tall);
+            Vector3 thick = bay.Out * 0.09f, tall = Vector3.up * 0.28f, deep = Vector3.down * 0.95f; // down into the steps
+            stone.Block(foot - thick + deep, foot + thick + deep, foot + thick + tall, foot - thick + tall, head - thick + deep, head + thick + deep, head + thick + tall, head - thick + tall);
             stone.Box(up.At(0f, WalkY + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
-            stone.Box(up.At(0f, WalkY + 0.55f, climb + 1.63f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
+            stone.Box(up.At(0f, WalkY + 0.55f, climb + 1.65f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
             stone.Tint = Color.white;
             _collision.Box(up.At(0f, WalkY + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
             _collision.Box(up.At(0f, WalkY + 0.55f, climb + 1.63f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);

@@ -324,15 +324,13 @@ namespace MedievalCombat.Arena
         private void Peristyle(Vector3[] c, float y, float walk, bool marble, Color floor)
         {
             Vector3[] line = Widened(c, -walk);
-            MeshBuilder tiles = Mesh(Part.RoofTile), wood = Mesh(Part.Wood), paving = Mesh(Part.Walkway), trim = Mesh(Part.Trim);
+            MeshBuilder wood = Mesh(Part.Wood), paving = Mesh(Part.Walkway), trim = Mesh(Part.Trim);
             for (int i = 0; i < 4; i++)
             {
                 int j = (i + 1) % 4;
                 Vector3 up = Vector3.up;
-                tiles.NewPiece();
-                Slope(tiles, line[j] + up * 3.05f, line[i] + up * 3.05f, c[i] + up * 3.95f, c[j] + up * 3.95f);
-                wood.Tint = OldOak * 0.55f;
-                wood.Quad(line[i] + up * 2.95f, line[j] + up * 2.95f, c[j] + up * 3.82f, c[i] + up * 3.82f, Vector3.down);
+                Mesh(Part.RoofTile).NewPiece();
+                Roof(line[j] + up * 3.05f, line[i] + up * 3.05f, c[i] + up * 3.95f, c[j] + up * 3.95f);
                 wood.Tint = OldOak;
                 Vector3 along = line[j] - line[i];
                 wood.Box((line[i] + line[j]) * 0.5f + up * 2.92f, new Vector3(0.22f, 0.24f, along.magnitude + 0.2f), Quaternion.LookRotation(along));
@@ -439,6 +437,7 @@ namespace MedievalCombat.Arena
 
             Mesh(Part.Water).Quad(bay.At(-half, 0.45f, -reach), bay.At(half, 0.45f, -reach), bay.At(half, 0.45f, reach), bay.At(-half, 0.45f, reach), Vector3.up);
             trim.Lathe(bay.At(0f, 0.2f, 0f), new[] { new Vector2(0.3f, 0f), new Vector2(0.18f, 0.4f), new Vector2(0.16f, 0.9f), new Vector2(0.75f, 1.12f), new Vector2(0.8f, 1.22f), new Vector2(0.62f, 1.2f), new Vector2(0.01f, 1.05f) }, 14);
+            _collision.Cylinder(bay.At(0f, 0.2f, 0f), Vector3.up, 0.3f, 0.6f, 1.2f, 7);
             foreach (float s in new[] { -1f, 1f })
             {
                 Tree(Growth.Cypress, bay.At(s * (half + 3.2f), 0.17f, reach + 0.2f), 0.55f);
@@ -472,7 +471,7 @@ namespace MedievalCombat.Arena
                     Mesh(i % 2 == 0 ? Part.ClothOchre : Part.ClothLight).Ellipsoid(at + turn * new Vector3(Mathf.Lerp(-wide * 0.5f, wide * 0.5f, (i + 0.5f) / cushions), 0.58f, 0.3f), new Vector3(0.28f, 0.14f, 0.18f), 5, 9);
                 }
 
-                _collision.Box(at + Vector3.up * 0.28f, new Vector3(wide, 0.56f, 1f), turn);
+                _collision.Box(at + turn * new Vector3(0f, 0.4f, 0.03f), new Vector3(wide, 0.8f, 1.08f), turn);
             }
 
             Couch(bay.At(0f, 0f, deep - 0.75f), bay.FacingOut, 3.4f);
@@ -597,6 +596,7 @@ namespace MedievalCombat.Arena
 
             wood.Tint = OldOak * 0.8f;
             wood.Lathe(bay.At(-a - 1.4f, 0.17f, -4.2f), new[] { new Vector2(0.42f, 0f), new Vector2(0.52f, 0.45f), new Vector2(0.46f, 0.9f), new Vector2(0.4f, 0.9f), new Vector2(0.42f, 0.7f) }, 12);
+            _collision.Cylinder(bay.At(-a - 1.4f, 0.17f, -4.2f), Vector3.up, 0.5f, 0.46f, 0.9f, 8);
             wood.Tint = Color.white;
         }
 
@@ -720,7 +720,7 @@ namespace MedievalCombat.Arena
                 wall.Tint = Color.white;
                 for (int k = 0; k <= count; k++)
                 {
-                    brick.Box(side.At(Mathf.Clamp(length * k / count, 0.5f, length - 0.5f), 3.2f, -0.1f), new Vector3(0.9f, 6.4f, 0.7f), side.FacingOut);
+                    Solid(Part.Brick, side.At(Mathf.Clamp(length * k / count, 0.5f, length - 0.5f), 3.2f, -0.1f), new Vector3(0.9f, 6.4f, 0.7f), side.FacingOut);
                 }
 
                 trim.Box(side.At(length * 0.5f, low + 0.6f, -0.05f), new Vector3(length + 0.3f, 0.3f, 0.5f), side.FacingOut);
@@ -877,6 +877,7 @@ namespace MedievalCombat.Arena
                 Vector3 bowl = centre + axis.Along * (s * 6.7f) + axis.Out * 2.4f + Vector3.up * y;
                 bronze.Cylinder(bowl, Vector3.up, 0.24f, 0.06f, 0.9f, 8);
                 bronze.Cylinder(bowl + Vector3.up * 0.9f, Vector3.up, 0.12f, 0.36f, 0.26f, 12);
+                _collision.Cylinder(bowl, Vector3.up, 0.24f, 0.32f, 1.16f, 7);
                 Vector3 rest = centre + axis.Along * (s * 7.2f) - axis.Out * 1.6f + Vector3.up * y;
                 Bench(rest, Quaternion.LookRotation(axis.Along), 2.2f, Part.Marble);
                 Someone(Act.Sit, Look.Man, rest - axis.Along * (s * 0.05f), centre, 0.47f);

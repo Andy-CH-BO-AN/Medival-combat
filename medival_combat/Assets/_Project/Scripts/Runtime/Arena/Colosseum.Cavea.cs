@@ -49,7 +49,9 @@ namespace MedievalCombat.Arena
         private void BuildStands()
         {
             float y = L.PodiumHeight, d = L.TerraceDepth;
-            Sweep(Part.Walkway, L.BalustradeThickness, y, d, y, Vector2.up, collide: true);
+            // Each walk runs on under the lip of the bench behind it, the terrace also under its parapet: no slit to look down into.
+            const float lip = 0.06f;
+            Sweep(Part.Walkway, 0f, y, d + lip, y, Vector2.up, collide: true);
             for (int tier = 0; tier < L.Tiers.Length; tier++)
             {
                 (int rows, float walkway) = L.Tiers[tier];
@@ -69,7 +71,7 @@ namespace MedievalCombat.Arena
                     BuildDoorway(degrees * Mathf.Deg2Rad, start, y - rows * L.RowRise);
                 }
 
-                Sweep(Part.Walkway, d, y, d + walkway, y, Vector2.up, collide: true);
+                Sweep(Part.Walkway, d, y, d + walkway + (tier < L.Tiers.Length - 1 ? lip : 0f), y, Vector2.up, collide: true);
                 d += walkway;
             }
 
@@ -135,7 +137,12 @@ namespace MedievalCombat.Arena
 
             Mesh(Part.Walkway).Box(bay.At(0f, top + 0.035f, DoorwayBack * 0.5f - 0.05f), new Vector3(DoorwayHalf * 2f + 0.16f, 0.07f, DoorwayBack + 0.1f), bay.FacingOut);
             stone.Box(bay.At(0f, top + 0.3f, 0.1f), new Vector3(DoorwayHalf * 2f + 0.06f, 0.46f, 0.24f), bay.FacingOut);
-            _collision.Box(bay.At(0f, y + (DoorwayTall + 0.5f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.5f, DoorwayBack), bay.FacingOut);
+            _collision.Box(bay.At(0f, y + (DoorwayTall + 0.07f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.07f, DoorwayBack), bay.FacingOut);
+            _collision.Box(bay.At(0f, top + 0.3f, 0.1f), new Vector3(DoorwayHalf * 2f, 0.46f, 0.24f), bay.FacingOut);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                _collision.Box(bay.At(s * (DoorwayHalf - 0.1f), top + 0.3f, DoorwayBack * 0.5f), new Vector3(0.24f, 0.46f, DoorwayBack), bay.FacingOut);
+            }
         }
 
         private const float GalleryDado = 1.1f;
@@ -160,9 +167,9 @@ namespace MedievalCombat.Arena
                 new Vector2(-0.2f, y + columns), new Vector2(0.2f, y + columns), new Vector2(0.2f, y + columns + 0.2f), new Vector2(0.24f, y + columns + 0.22f),
                 new Vector2(0.24f, eaves - 0.08f), new Vector2(0.42f, eaves), new Vector2(0.42f, eaves + 0.07f),
             }, 0f, Mathf.PI * 2f);
-            Sweep(Part.Trim, front + 0.2f, eaves, front + 0.2f, y + columns, Vector2.right);
+            Sweep(Part.Trim, front + 0.2f, Mathf.Lerp(eaves, AtticTopY - 0.5f, 0.2f / (back - front)), front + 0.2f, y + columns, Vector2.right);
             Mesh(Part.RoofTile).NewPiece();
-            Sweep(Part.RoofTile, front - 0.5f, eaves + 0.05f, back, AtticTopY - 0.35f, new Vector2(-0.3f, 1f));
+            Sweep(Part.RoofTile, front - 0.42f, eaves + 0.07f, back, AtticTopY - 0.35f, new Vector2(-0.3f, 1f));
             Mesh(Part.Wood).Tint = OldOak * 0.6f;
             Mesh(Part.Wood).NewPiece();
             Sweep(Part.Wood, front, eaves, back, AtticTopY - 0.5f, new Vector2(0.3f, -1f));

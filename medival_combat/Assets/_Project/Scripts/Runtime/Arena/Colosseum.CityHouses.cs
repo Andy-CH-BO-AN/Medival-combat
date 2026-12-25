@@ -35,6 +35,8 @@ namespace MedievalCombat.Arena
             public bool Passage;
             /// <summary>Built by somebody else (rooms one can enter): only its roof and its neighbours' walls here.</summary>
             public bool Open;
+            /// <summary>How much of its ends belongs to the shops round the corner (m): their rooms reach in there.</summary>
+            public float ClearFrom, ClearTo;
             /// <summary>Furnishes a room below that is open to the court.</summary>
             public System.Action<Bay, float, float> Yard;
 
@@ -212,6 +214,15 @@ namespace MedievalCombat.Arena
                 float B(float t) => last ? Mathf.LerpUnclamped(length, mitreTo, t) : house.To;
                 Vector3 At(float x, float t, float y) => bay.At(x, y, t * deep);
                 float eaves = house.Eaves, rise = deep * 0.5f * RoofSlope, over = Overhang / deep, drop = Overhang * RoofSlope;
+                if (first)
+                {
+                    house.ClearFrom = RoundTheCorner(mitreFrom / deep);
+                }
+
+                if (last)
+                {
+                    house.ClearTo = RoundTheCorner((length - mitreTo) / deep);
+                }
 
                 // The roof: a slope to the street and one to the court.
                 MeshBuilder tiles = Mesh(Part.RoofTile);
@@ -228,13 +239,14 @@ namespace MedievalCombat.Arena
                 MeshBuilder wood = Mesh(Part.Wood);
                 wood.Tint = OldOak * 0.62f;
                 wood.Quad(At(A(-over), -over, eaves - drop), At(B(-over), -over, eaves - drop), At(B(0f), 0f, eaves), At(A(0f), 0f, eaves), Vector3.down - bay.Out * 0.3f);
+                wood.Quad(At(A(1f + over), 1f + over, eaves - drop), At(B(1f + over), 1f + over, eaves - drop), At(B(1f), 1f, eaves), At(A(1f), 1f, eaves), Vector3.down + bay.Out * 0.3f);
                 wood.Tint = Color.white;
                 For(Detail.Near, () =>
                 {
                     MeshBuilder cap = Mesh(Part.RoofTile);
                     cap.Tint = new Color(0.84f, 0.78f, 0.76f);
                     Vector3 r0 = At(A(0.5f), 0.5f, eaves + rise + 0.2f), r1 = At(B(0.5f), 0.5f, eaves + rise + 0.2f);
-                    cap.Cylinder(r0, r1 - r0, 0.13f, 0.13f, Vector3.Distance(r0, r1), 5, caps: false);
+                    cap.Cylinder(r0, r1 - r0, 0.13f, 0.13f, Vector3.Distance(r0, r1), 5);
                     cap.Tint = Color.white;
                     MeshBuilder rafters = Mesh(Part.Wood);
                     rafters.Tint = OldOak * 0.8f;
@@ -256,16 +268,26 @@ namespace MedievalCombat.Arena
                     }
 
                     House next = houses[e == 0 ? i - 1 : i + 1];
-                    if (next.Storeys >= house.Storeys)
+                    if (next.Storeys == house.Storeys)
                     {
                         continue;
                     }
 
                     float x = e == 0 ? house.From : house.To, foot = next.Eaves;
                     Vector3 n = bay.Along * (e == 0 ? -1f : 1f);
+                    foreach ((float edge, float head) in new[] { (-over, 0f), (1f + over, 1f) }) // the eaves end in the air there
+                    {
+                        tiles.Quad(At(x, edge, eaves - drop), At(x, head, eaves), At(x, head, eaves + lift), At(x, edge, eaves - drop + lift), n);
+                    }
+
+                    if (next.Storeys > house.Storeys)
+                    {
+                        continue;
+                    }
+
                     plaster.Tint = house.Paint * 0.93f;
-                    plaster.Quad(At(x, 0f, foot), At(x, 1f, foot), At(x, 1f, eaves), At(x, 0f, eaves), n);
-                    plaster.Triangle(At(x, 0f, eaves), At(x, 1f, eaves), At(x, 0.5f, eaves + rise + lift), n);
+                    plaster.Quad(At(x, 0f, foot), At(x, 1f, foot), At(x, 1f, eaves + lift), At(x, 0f, eaves + lift), n);
+                    plaster.Triangle(At(x, 0f, eaves + lift), At(x, 1f, eaves + lift), At(x, 0.5f, eaves + rise + lift), n);
                 }
 
                 plaster.Tint = Color.white;
@@ -280,6 +302,18 @@ namespace MedievalCombat.Arena
                 StreetFront(bay, house, main, first, last);
                 PlainFront(bay, house, deep, A(1f), B(1f));
             }
+        }
+
+        private const float ShopDeep = 1.9f;
+
+        /// <summary>
+        /// Two rows of shops meet at a corner, and each reaches into the block behind the other's front. How far from
+        /// the corner a row's first shop must begin; <paramref name="mitre"/> is the cotangent of half the corner's angle.
+        /// </summary>
+        private static float RoundTheCorner(float mitre)
+        {
+            float cot = (mitre * mitre - 1f) / (2f * mitre), one = (mitre * mitre + 1f) / (2f * mitre); // of the whole angle, and one over its sine
+            return (ShopDeep + 0.1f) * one + ShopDeep * Mathf.Max(0f, cot);
         }
 
         /// <summary>The openings of a house on the street, below and above.</summary>
@@ -304,12 +338,13 @@ namespace MedievalCombat.Arena
             }
             else
             {
-                int count = Mathf.Max(1, Mathf.FloorToInt((wide - 0.7f) / 3.4f));
-                float each = (wide - 0.7f) / count;
+                float free = wide - 0.7f - house.ClearFrom - house.ClearTo;
+                int count = Mathf.Max(1, Mathf.FloorToInt(free / 3.4f));
+                float each = free / count;
                 door = count > 1 ? _luck.Next(count) : -1;
                 for (int i = 0; i < count; i++)
                 {
-                    float x = house.From + 0.35f + (i + 0.5f) * each;
+                    float x = house.From + house.ClearFrom + 0.35f + (i + 0.5f) * each;
                     if (i == door)
                     {
                         shops.Add(new Hole(x, 1.25f, 0.18f, 2.45f, house.Arched ? 0.5f : 0f));
@@ -602,7 +637,7 @@ namespace MedievalCombat.Arena
         private void Shop(Bay bay, Hole hole, House house)
         {
             MeshBuilder wall = Mesh(Part.Plaster), wood = Mesh(Part.Wood);
-            const float deep = 1.9f;
+            const float deep = ShopDeep;
             var here = new Bay(bay.Foot + bay.Along * hole.X, bay.Along, bay.Out);
             float half = hole.Half;
             if (!house.Arched)
@@ -649,6 +684,11 @@ namespace MedievalCombat.Arena
 
             float side = Chance(0.5f) ? 1f : -1f;
             Counter(here, -half + 0.05f, half - 0.75f, 0.42f, side);
+            // The way in beside the counter is kept shut by a half door: nobody can go in, so nothing may look as if they could.
+            wood.Tint = OldOak * 0.7f;
+            wood.Box(here.At(side * (half - 0.36f), 0.65f, 0.14f), new Vector3(0.7f, 0.86f, 0.045f), bay.FacingOut);
+            wood.Tint = OldOak * 0.95f;
+            wood.Box(here.At(side * (half - 0.36f), 1.06f, 0.11f), new Vector3(0.72f, 0.07f, 0.07f), bay.FacingOut);
             // Shelves at the back, and what hangs under the lintel.
             wood.Tint = OldOak * 0.55f;
             for (int k = 0; k < 2; k++)
@@ -811,9 +851,8 @@ namespace MedievalCombat.Arena
             for (int i = 1; i < 4; i += 2)
             {
                 int j = (i + 1) % 4;
-                MeshBuilder tiles = Mesh(Part.RoofTile);
-                tiles.NewPiece();
-                Slope(tiles, line[i] + Vector3.up * 2.95f, line[j] + Vector3.up * 2.95f, c[j] + Vector3.up * 3.75f, c[i] + Vector3.up * 3.75f);
+                Mesh(Part.RoofTile).NewPiece();
+                Roof(line[i] + Vector3.up * 2.95f, line[j] + Vector3.up * 2.95f, c[j] + Vector3.up * 3.75f, c[i] + Vector3.up * 3.75f);
                 float length = Vector3.Distance(line[i], line[j]);
                 int columns = Mathf.Max(2, Mathf.RoundToInt(length / 3f));
                 for (int k = 0; k <= columns; k++)
@@ -933,6 +972,10 @@ namespace MedievalCombat.Arena
             {
                 Vector3 p = middle + new Vector3(Next(-10f, 10f), 0.17f, Next(-10f, 10f));
                 Tree(i < 3 ? Growth.Fig : i == 3 ? Growth.Cypress : Growth.Bush, p, i < 4 ? Next(0.5f, 0.7f) : Next(0.5f, 1f));
+                if (i < 4)
+                {
+                    _collision.Cylinder(p, Vector3.up, 0.2f, 0.2f, 2f, 6);
+                }
             }
         }
 

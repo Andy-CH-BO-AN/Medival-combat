@@ -198,6 +198,7 @@ namespace MedievalCombat.Arena
             {
                 Vector3 root = rostra.At(-4.2f + i * 2.1f, 1.05f, 0f);
                 MeshBuilder bronze = Mesh(Part.Bronze);
+                _collision.Box(root + Vector3.back * 0.45f, new Vector3(0.36f, 0.45f, 0.9f));
                 bronze.Block(root + new Vector3(-0.22f, -0.25f, 0f), root + new Vector3(0.22f, -0.25f, 0f), root + new Vector3(0.22f, 0.25f, 0f), root + new Vector3(-0.22f, 0.25f, 0f),
                     root + new Vector3(-0.05f, -0.08f, -0.95f), root + new Vector3(0.05f, -0.08f, -0.95f), root + new Vector3(0.05f, 0.1f, -0.95f), root + new Vector3(-0.05f, 0.1f, -0.95f));
             }
@@ -269,6 +270,7 @@ namespace MedievalCombat.Arena
                 stone.Tint = Color.white;
                 trim.Box(bay.At(s * (half - cheek * 0.5f), podium - 0.08f, steps * 0.5f), new Vector3(cheek + 0.24f, 0.2f, steps + 0.2f), bay.FacingOut);
                 Figure(s > 0f ? legionaryStatue : oratorStatue, Part.Bronze, bay.At(s * (half - cheek * 0.5f), podium, 0.95f), Quaternion.LookRotation(-bay.Out), 2.5f, s > 0f);
+                _collision.Box(bay.At(s * (half - cheek * 0.5f), podium + 1.2f, 0.95f), new Vector3(0.9f, 2.4f, 0.8f), bay.FacingOut);
             }
 
             float first = steps + radius * 2f + 0.2f, gap = (wide - radius * 4f) / (across - 1), hall = first + gap * deep, back = length - 0.35f;
@@ -306,6 +308,15 @@ namespace MedievalCombat.Arena
                 for (int k = 0; k < (i == 0 || i == across - 1 ? deep : 1); k++)
                 {
                     _collision.Box(bay.At(-half + radius * 2f + i * gap, under + 2f, first + k * gap), new Vector3(radius * 2f, 4f, radius * 2f), bay.FacingOut);
+                }
+            }
+
+            foreach (float s in new[] { -1f, 1f }) // the half columns stand out of the hall's walls
+            {
+                int along = Mathf.RoundToInt((back - hall) / gap);
+                for (int k = 0; k <= along; k++)
+                {
+                    _collision.Box(bay.At(s * (half - radius * 2f), under + 2f, Mathf.Lerp(hall + radius, back - radius, k / (float)along)), new Vector3(radius * 2f, 4f, radius * 2f), bay.FacingOut);
                 }
             }
 
@@ -476,6 +487,7 @@ namespace MedievalCombat.Arena
             foreach (float s in new[] { -1f, 1f })
             {
                 Column(end.At(s * 2.5f, 0f, 1.6f), 0.28f, high * 0.8f, 1, Porphyry * 1.5f, bay.FacingIn);
+                _collision.Box(end.At(s * 2.5f, 2f, 1.6f), new Vector3(0.7f, 4f, 0.9f), bay.FacingOut);
             }
 
             Entablature(end, 3.0f, high * 0.8f, 1.2f, 2.2f, 0.8f, Porphyry * 1.5f);
@@ -500,6 +512,7 @@ namespace MedievalCombat.Arena
                 Vector3 foot = bay.At(s * (half + 0.6f - 2.4f), 0f, deep - 6.2f);
                 bronze.Cylinder(foot, Vector3.up, 0.24f, 0.06f, 1.0f, 8);
                 bronze.Cylinder(foot + Vector3.up, Vector3.up, 0.12f, 0.4f, 0.28f, 12);
+                _collision.Cylinder(foot, Vector3.up, 0.24f, 0.34f, 1.28f, 7);
             }
         }
 
@@ -576,6 +589,7 @@ namespace MedievalCombat.Arena
             for (int i = 0; i <= arches; i++) // half columns between the arches
             {
                 float x = Mathf.Clamp(BasilicaLong * i / arches, 0.35f, BasilicaLong - 0.35f);
+                _collision.Box(front.At(x, 2f, -0.12f), new Vector3(0.6f, 4f, 0.6f), front.FacingOut);
                 For(Detail.Near, () => Column(front.At(x, 0f, -0.12f), 0.3f, low - 0.55f, 1, YellowMarble, front.FacingIn));
                 For(Detail.Far, () => Column(front.At(x, 0f, -0.12f), 0.3f, low - 0.55f, 0, YellowMarble, front.FacingIn));
             }
@@ -604,11 +618,7 @@ namespace MedievalCombat.Arena
             foreach (float s in new[] { -1f, 1f }) // lean-to roofs over the aisles
             {
                 Vector3 e = BasilicaMiddle + new Vector3(s * (halfW + 0.5f), step + low + 0.02f, 0f), r = BasilicaMiddle + new Vector3(s * nave, step + low + 1.95f, 0f), z = Vector3.forward * (halfL + 0.4f);
-                Slope(Mesh(Part.RoofTile), e - z, e + z, r + z, r - z);
-                MeshBuilder wood = Mesh(Part.Wood);
-                wood.Tint = OldOak * 0.55f;
-                wood.Quad(e - z + Vector3.down * 0.12f, e + z + Vector3.down * 0.12f, r + z + Vector3.down * 0.12f, r - z + Vector3.down * 0.12f, new Vector3(s * -0.3f, -1f, 0f));
-                wood.Tint = Color.white;
+                Roof(e - z, e + z, r + z, r - z, 0.12f);
             }
 
             // Rows of columns between nave and aisles carry the walls above.
@@ -655,8 +665,10 @@ namespace MedievalCombat.Arena
             Figure(oratorStatue, Part.Statue, end.At(0f, 1.9f, 3.7f), Quaternion.LookRotation(Vector3.back), 3.0f, false);
             marble.Tint = Porphyry * 1.4f;
             marble.Box(end.At(0f, 1.5f, 3.7f), new Vector3(1.6f, 0.9f, 1.4f), end.FacingOut);
+            _collision.Box(end.At(0f, 2.5f, 3.7f), new Vector3(1.6f, 3f, 1.4f), end.FacingOut);
             marble.Tint = Color.white;
             Table(end.At(0f, 1.07f, 1.4f), end.FacingOut, 2.2f, 0.8f);
+            _collision.Box(end.At(0f, 1.45f, 1.4f), new Vector3(2.2f, 0.76f, 0.8f), end.FacingOut);
             Stool(end.At(0f, 1.07f, 2.3f));
             for (int i = 0; i < 3; i++)
             {
@@ -712,6 +724,7 @@ namespace MedievalCombat.Arena
             bronze.Cylinder(foot, Vector3.up, 0.025f, 0.02f, 1.5f, 6);
             bronze.Cylinder(foot + Vector3.up * 1.5f, Vector3.up, 0.05f, 0.16f, 0.07f, 10);
             bronze.Ellipsoid(foot + Vector3.up * 1.62f, new Vector3(0.12f, 0.05f, 0.08f), 4, 8);
+            _collision.Cylinder(foot, Vector3.up, 0.12f, 0.12f, 1.65f, 5);
         }
 
         // ------------------------------------------------------------------ the sides of the forum
@@ -752,9 +765,9 @@ namespace MedievalCombat.Arena
 
             wall.Quad(bay.At(0f, 0f, deep), bay.At(length, 0f, deep), bay.At(length, top + 0.2f, deep), bay.At(0f, top + 0.2f, deep), bay.Out);
             wall.Tint = Color.white;
-            MeshBuilder tiles = Mesh(Part.RoofTile), wood = Mesh(Part.Wood);
-            Slope(tiles, bay.At(-0.4f, top - 0.02f, -0.35f), bay.At(length + 0.4f, top - 0.02f, -0.35f), bay.At(length + 0.4f, top + 2.7f, deep * 0.5f), bay.At(-0.4f, top + 2.7f, deep * 0.5f));
-            Slope(tiles, bay.At(length + 0.4f, top - 0.02f, deep + 0.35f), bay.At(-0.4f, top - 0.02f, deep + 0.35f), bay.At(-0.4f, top + 2.7f, deep * 0.5f), bay.At(length + 0.4f, top + 2.7f, deep * 0.5f));
+            MeshBuilder wood = Mesh(Part.Wood);
+            Roof(bay.At(-0.4f, top - 0.02f, -0.35f), bay.At(length + 0.4f, top - 0.02f, -0.35f), bay.At(length + 0.4f, top + 2.7f, deep * 0.5f), bay.At(-0.4f, top + 2.7f, deep * 0.5f));
+            Roof(bay.At(length + 0.4f, top - 0.02f, deep + 0.35f), bay.At(-0.4f, top - 0.02f, deep + 0.35f), bay.At(-0.4f, top + 2.7f, deep * 0.5f), bay.At(length + 0.4f, top + 2.7f, deep * 0.5f));
             wood.Tint = OldOak * 0.5f;
             wood.Quad(bay.At(0f, high + 0.4f, 0.9f), bay.At(length, high + 0.4f, 0.9f), bay.At(length, high + 0.4f, 5.6f), bay.At(0f, high + 0.4f, 5.6f), Vector3.down);
             wood.Tint = Color.white;
