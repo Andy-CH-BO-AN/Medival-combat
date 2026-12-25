@@ -39,6 +39,10 @@ namespace MedievalCombat.Modes
 
         public static bool TheyRide => Duty.Foe != null ? !string.IsNullOrEmpty(Duty.Foe.Mount) : DuelSettings.OpponentMount > 0;
 
+        /// <summary>He is as good as he has become, where that counts.</summary>
+        public static void Train(MeleeCombatant player) =>
+            player.Practice = PlayerCareer.OnDuty || DuelSettings.UseSkills ? Skills.At(PlayerCareer.Current.Level) : Practice.None;
+
         /// <summary>Arms him with it. On a job he can change only between the weapons he carries.</summary>
         public static void Arm(MeleeCombatant player, WeaponCatalog weapons, FighterPick pick)
         {
@@ -48,7 +52,7 @@ namespace MedievalCombat.Modes
             }
 
             weapons.Arm(player, pick.Weapon, pick.Shield);
-            player.Practice = PlayerCareer.OnDuty || DuelSettings.UseSkills ? Skills.At(PlayerCareer.Current.Level) : Practice.None;
+            Train(player);
             if (PlayerCareer.OnDuty && player.TryGetComponent(out PlayerCombatInput input))
             {
                 input.Loadout = PlayerCareer.Current.Carried(weapons);

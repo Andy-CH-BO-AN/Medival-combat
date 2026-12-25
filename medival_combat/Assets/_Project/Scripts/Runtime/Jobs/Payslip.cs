@@ -68,8 +68,15 @@ namespace MedievalCombat.Jobs
         public static Settlement Of(bool done, bool alive, string title, string says)
         {
             Payslip pay = Payslip.For(Duty.Job, Duty.Score, done, alive);
+            string learnt = Learn(pay.Total, done ? Duty.Job.Id : null, Duty.Score.Practice);
+            return new Settlement(title, says, done, Duty.Score, pay) { _learnt = learnt };
+        }
+
+        /// <summary>Puts it all into his career. In words, the skills that have risen a level; null: none.</summary>
+        public static string Learn(int money, string done, IReadOnlyList<float> practice)
+        {
             int[] before = Levels();
-            PlayerCareer.Current.Settle(pay.Total, done ? Duty.Job.Id : null, Duty.Score.Practice);
+            PlayerCareer.Current.Settle(money, done, practice);
             int[] now = Levels();
             var learnt = new List<string>();
             for (int i = 0; i < now.Length; i++)
@@ -80,7 +87,7 @@ namespace MedievalCombat.Jobs
                 }
             }
 
-            return new Settlement(title, says, done, Duty.Score, pay) { _learnt = learnt.Count > 0 ? "技能提升：" + string.Join("、", learnt) : null };
+            return learnt.Count > 0 ? "技能提升：" + string.Join("、", learnt) : null;
         }
 
         /// <summary>Between two rounds: nothing is paid yet, he only sees what it has come to.</summary>
