@@ -467,7 +467,7 @@ namespace MedievalCombat.Arena
                 var way = new[] { new Hole((house.From + house.To) * 0.5f, 3.0f, 0.16f, 2.3f, 1.3f) };
                 Panel(wall, bay, from, to, 0f, eaves, way, deep, inside: true);
             }
-            else if (!house.Open && house.Yard == null)
+            else if (house.Yard == null)
             {
                 wall.Quad(bay.At(from, 0f, deep), bay.At(to, 0f, deep), bay.At(to, eaves, deep), bay.At(from, eaves, deep), bay.Out);
             }

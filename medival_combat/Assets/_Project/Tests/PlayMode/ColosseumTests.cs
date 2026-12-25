@@ -147,8 +147,20 @@ namespace MedievalCombat.Tests
             Vector3 exteriorSpot = ColosseumLayout.Point(tunnelRad, ColosseumLayout.OuterD + 24f, 15f);
             Assert.That(Physics.Raycast(exteriorSpot, Vector3.down, out RaycastHit extHit, 25f), Is.True, "walkable exterior ground");
             Assert.That(extHit.point.y, Is.EqualTo(RomanCityLayout.Height(exteriorSpot.x, exteriorSpot.z)).Within(0.5f));
+        }
 
-            // Only the side he is on is drawn and moves; from the top of the stands he sees both.
+        [UnityTest]
+        public IEnumerator City_IsDrawnAndMovesOnlyForWhoeverCanSeeIt()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            colosseum.SetGatesOpen(true);
             colosseum.FinishCity();
             RomanCityView city = colosseum.City;
             Renderer bench = colosseum.Generated.Find("Public").GetComponentInChildren<MeshRenderer>(true);

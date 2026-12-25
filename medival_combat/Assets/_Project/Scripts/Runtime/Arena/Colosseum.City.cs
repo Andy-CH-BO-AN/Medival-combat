@@ -39,7 +39,9 @@ namespace MedievalCombat.Arena
             public Mesh Collision, Unseen;
             public bool Solid;
             public readonly List<(Vector3 at, float radius, bool light)> Fires = new List<(Vector3, float, bool)>();
-            public readonly List<Bounds> Rooms = new List<Bounds>();
+            public readonly List<RomanCityView.Box> Rooms = new List<RomanCityView.Box>();
+            /// <summary>On foot only, besides the rooms: the walk on the wall and the stairs to it.</summary>
+            public readonly List<RomanCityView.Box> OnFoot = new List<RomanCityView.Box>();
             public readonly List<RomanStreetFolk.Post> People = new List<RomanStreetFolk.Post>();
             public readonly List<(Mesh mesh, Part part, Vector3 foot, Quaternion turn, float tall, bool mirror)> Figures = new List<(Mesh, Part, Vector3, Quaternion, float, bool)>();
 
@@ -54,6 +56,7 @@ namespace MedievalCombat.Arena
 
         private Transform _city;
         private RomanCityView _view;
+        private RidingLimits _limits;
         private RomanStreetFolk _folk;
         private readonly List<Lot> _shown = new List<Lot>();
         private Coroutine _rising;
@@ -81,6 +84,7 @@ namespace MedievalCombat.Arena
             _city.SetParent(_generated, false);
             _view = _city.gameObject.AddComponent<RomanCityView>();
             _view.Watch(this);
+            _limits = _city.gameObject.AddComponent<RidingLimits>();
             _raise = Raise().GetEnumerator();
             NextStep(); // the ground
             if (!Application.isPlaying)
@@ -170,6 +174,16 @@ namespace MedievalCombat.Arena
             }
 
             _drawing = null;
+            if (_lot != null) // half done: nobody else knows its meshes
+            {
+                foreach ((Detail _, Part _, Mesh mesh) in _lot.Meshes)
+                {
+                    DestroyAsset(mesh);
+                }
+
+                End();
+            }
+
             _shown.Clear();
             (_rising, _raise, _city, _view, _folk) = (null, null, null, null, null);
         }
@@ -451,6 +465,14 @@ namespace MedievalCombat.Arena
                 }
 
                 drawn.Fires.Add((fire.gameObject, at));
+            }
+
+            foreach (List<RomanCityView.Box> boxes in new[] { lot.Rooms, lot.OnFoot })
+            {
+                foreach (RomanCityView.Box box in boxes)
+                {
+                    _limits.Close(_city.TransformPoint(box.Centre), _city.rotation * box.Turn, box.Size);
+                }
             }
 
             Solid("Collision", lot.Collision, false);

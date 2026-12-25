@@ -354,6 +354,9 @@ namespace MedievalCombat.Environment
         private static float Ambient(float intensity, float scale) =>
             Mathf.Min(intensity * scale, intensity + (scale - 1f) * 2.3f * Mathf.Max(0f, 1f - intensity));
 
+        /// <summary>The surroundings look different now: renders what metal and marble mirror once more.</summary>
+        public void MirrorAgain() => RefreshLightingAndProbe();
+
         private void RefreshLightingAndProbe()
         {
             DynamicGI.UpdateEnvironment();

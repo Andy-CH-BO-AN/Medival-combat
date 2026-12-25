@@ -11,7 +11,7 @@ OpenGL normal, and URP's metallic/smoothness with the smoothness in alpha), each
     Travertine  3.2 m  the same stone in long slabs, an upright joint now and then: seats, copings
     Veined      2.0 m  white marble with grey veins, no joints: columns, panels, the Imperial box
     Brick       1.2 m  thin Roman bricks in thick mortar: vaults and passages
-    Stucco      3.0 m  limewashed plaster, stained and hair-cracked, down to the brick here and there: houses
+    Stucco      5.4 m  limewashed plaster, stained and hair-cracked, down to the brick here and there: houses
     Basalt      3.2 m  the many-cornered dark slabs of a Roman street, worn round at the edges
 
 The same seed gives the same pictures.
