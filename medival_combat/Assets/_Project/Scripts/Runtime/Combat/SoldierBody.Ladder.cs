@@ -226,8 +226,7 @@ namespace MedievalCombat.Combat
                 _combatant.Sling(shoulders - up * 0.2f + behind * slingDepth, (-up - across * 0.42f).normalized, behind, SwingMath.SmoothStep01(_slung));
                 if (_overhead > 0f && _combatant.ShieldActive)
                 {
-                    Vector3 ahead = _climbs ? _combatant.OnLadder.Facing : transform.forward;
-                    _combatant.CarryShieldAt(OverheadPose(ahead), SwingMath.SmoothStep01(_overhead) * SwingMath.SmoothStep01(_slung));
+                    _combatant.CarryShieldAt(OverheadPose(ShieldAhead), SwingMath.SmoothStep01(_overhead) * SwingMath.SmoothStep01(_slung));
                 }
             }
         }
