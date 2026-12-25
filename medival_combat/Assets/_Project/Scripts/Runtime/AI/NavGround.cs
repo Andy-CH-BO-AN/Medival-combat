@@ -215,10 +215,15 @@ namespace MedievalCombat.AI
 
         private NavMeshQueryFilter For(bool riding) => riding ? _riding.Filter : _foot.Filter;
 
-        /// <summary>The nearest place one can stand.</summary>
+        /// <summary>
+        /// The nearest place one can stand, first on the floor he is on. Unity looks straight up and down before
+        /// it looks beside: from a chair, or pressed against a wall, it would take the roof overhead for the
+        /// nearest ground, and the way would lead down from there.
+        /// </summary>
         public bool TryPlace(Vector3 at, bool riding, out Vector3 place, float within = 6f)
         {
-            bool found = NavMesh.SamplePosition(at, out NavMeshHit hit, within, For(riding));
+            bool found = NavMesh.SamplePosition(at, out NavMeshHit hit, Mathf.Min(within, OneFloor), For(riding))
+                || (within > OneFloor && NavMesh.SamplePosition(at, out hit, within, For(riding)));
             place = found ? hit.position : at;
             return found;
         }
