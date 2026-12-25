@@ -53,7 +53,7 @@ namespace MedievalCombat.Arena
             float river = L.RiverDistance(x, z) - L.RiverHalfWidth - L.BankWidth;
             float mud = Mathf.Max(Step(-0.12f, -0.4f, y), 0.55f * Step(0.7f, 0.92f, L.Noise(x, z + 90f, 2.6f)) * (1f - Step(-1.6f, -0.2f, gap)));
             float shore = 1f - Step(0f, CampSite.StreamBank, brook);
-            mud = Mathf.Max(mud, shore);
+            mud = Mathf.Max(mud, Mathf.Max(shore, camp > 0f ? 0.85f * Camp.Mire(x, z) : 0f));
             bare = Mathf.Max(Mathf.Max(bare, worn), Mathf.Max(bank, shore));
 
             float lush = 0.42f + 0.75f * rough + 0.25f * (fine - 0.5f);

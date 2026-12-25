@@ -25,6 +25,7 @@ namespace MedievalCombat.Arena
                     CampStuff.Rock => Part.Rock,
                     CampStuff.Iron => Part.Iron,
                     CampStuff.Straw => Part.Thatch,
+                    CampStuff.Fur => Part.Thatch,
                     CampStuff.Snow => Part.Snow,
                     _ => Part.Wool,
                 }),
@@ -56,8 +57,8 @@ namespace MedievalCombat.Arena
                 Stand = (_, _, _, _) => { },
                 BothSides = true,
                 Snow = true,
+                Northern = true,
                 Canvas = new Color(0.86f, 0.77f, 0.62f),
-                Red = new Color(0.62f, 0.1f, 0.08f),
                 Blanket = new Color(0.42f, 0.27f, 0.17f),
             };
             new CampBuilder(tools, closedToTheWest: true).Build();

@@ -268,13 +268,14 @@ namespace MedievalCombat.Arena
         public static float Trodden(float x, float z, out float across)
         {
             float town = TownRoads(x, z, out across), gap = CampSite.Viking.TrackGap(x, z);
-            float camp = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.7f, 0.8f, gap));
+            float camp = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.9f, 1.8f, gap));
             if (camp <= town)
             {
                 return town;
             }
 
-            across = 0.42f; // feet have been everywhere there
+            // Feet have been everywhere there: down to the mud in places, elsewhere the snow is only trampled.
+            across = Mathf.Lerp(0.16f, 0.42f, Mathf.Max(CampSite.Viking.Mire(x, z), Noise(x, z, 3.7f, 9f)));
             return camp;
         }
 
