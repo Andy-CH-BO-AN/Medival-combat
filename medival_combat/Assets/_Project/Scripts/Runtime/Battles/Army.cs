@@ -46,7 +46,8 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>The squads, the leader first in each: those on foot, then the archers, then the riders.</summary>
-        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng)
+        /// <param name="lances">Every rider has something to couch, for a charge all together.</param>
+        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng, bool lances = false)
         {
             var foot = new List<FighterPick>();
             var archers = new List<FighterPick>();
@@ -56,7 +57,7 @@ namespace MedievalCombat.Battles
                 List<FighterPick> part = (TroopKind)kind switch { TroopKind.Bow => archers, TroopKind.Rider => riders, _ => foot };
                 for (int i = 0; i < counts[kind]; i++)
                 {
-                    part.Add(Arm((TroopKind)kind, i % 2 == 0, weapons, mounts, rng));
+                    part.Add(Arm((TroopKind)kind, (TroopKind)kind == TroopKind.Rider ? lances : i % 2 == 0, weapons, mounts, rng));
                 }
             }
 
@@ -104,14 +105,15 @@ namespace MedievalCombat.Battles
             return found;
         }
 
-        /// <param name="shielded">Of the spearmen: every other one comes with a shield, and his spear in one hand.</param>
-        private static FighterPick Arm(TroopKind kind, bool shielded, WeaponCatalog weapons, MountRoster mounts, Random rng)
+        /// <param name="picked">Of the spearmen: every other one comes with a shield, and his spear in one hand. Of the riders: with a lance or a spear and nothing else.</param>
+        private static FighterPick Arm(TroopKind kind, bool picked, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var pick = new FighterPick();
             var fitting = new List<int>();
             for (int i = 0; i < weapons.Count; i++)
             {
-                if (Suits(kind, weapons.Get(i)) && (kind != TroopKind.Spear || weapons.Get(i).IsTwoHanded != shielded))
+                WeaponDefinition weapon = weapons.Get(i);
+                if (Suits(kind, weapon) && (kind != TroopKind.Spear || weapon.IsTwoHanded != picked) && (kind != TroopKind.Rider || !picked || weapon.Couchable))
                 {
                     fitting.Add(i);
                 }

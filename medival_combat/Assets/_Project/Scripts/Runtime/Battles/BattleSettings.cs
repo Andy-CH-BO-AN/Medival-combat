@@ -32,6 +32,8 @@ namespace MedievalCombat.Battles
         public const int MostShare = 3;
         /// <summary>There is room for no more riders than this a side in the colosseum.</summary>
         private const int ColosseumRiders = 5;
+        /// <summary>And in the yard of the fortress, for those who hold it.</summary>
+        private const int FortressRiders = 20;
 
         public static readonly TroopKind[] Kinds = { TroopKind.Sword, TroopKind.Spear, TroopKind.Bow, TroopKind.Rider };
 
@@ -138,7 +140,7 @@ namespace MedievalCombat.Battles
             var shares = new int[Kinds.Length];
             foreach (TroopKind kind in Kinds)
             {
-                shares[(int)kind] = kind == TroopKind.Rider && MostRiders(field) == 0 ? 0 : Share(mine, kind);
+                shares[(int)kind] = kind == TroopKind.Rider && MostRiders(mine, field) == 0 ? 0 : Share(mine, kind);
             }
 
             return shares;
@@ -154,11 +156,15 @@ namespace MedievalCombat.Battles
             set => Save(HardcoreKey, value ? 1 : 0);
         }
 
+        /// <summary>Riders this side has on this field at most, as it is picked.</summary>
+        public static int MostRiders(bool mine, DuelField field) => MostRiders(field, IsSiege(field) && mine == PlayerAttacks);
+
         /// <summary>Riders a side on this field at most.</summary>
-        public static int MostRiders(DuelField field) => field switch
+        /// <param name="storms">The side that storms the fortress: nobody rides up a wall or through a gate that is shut.</param>
+        public static int MostRiders(DuelField field, bool storms) => field switch
         {
             DuelField.Colosseum => ColosseumRiders,
-            DuelField.Fortress => 0, // nobody rides up a wall or through a gate that is shut
+            DuelField.Fortress => storms ? 0 : FortressRiders,
             _ => int.MaxValue,
         };
 

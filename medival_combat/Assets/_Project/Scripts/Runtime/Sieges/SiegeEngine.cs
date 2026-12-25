@@ -23,6 +23,8 @@ namespace MedievalCombat.Sieges
         private const float Heaviness = 0.9f;
         /// <summary>One end of it rises or sinks no faster than this (m/s).</summary>
         private const float ClimbSpeed = 0.7f;
+        /// <summary>Two of the crew change places if that makes the longer of their ways at least this much shorter (m).</summary>
+        private const float WorthIt = 0.1f;
 
         private sealed class Hand
         {
@@ -105,6 +107,11 @@ namespace MedievalCombat.Sieges
         private void CountHands()
         {
             _crew.RemoveAll(h => h.Man == null || h.Man.Self.IsDead || h.Man.Station != h.Post);
+            if (Hands != _crew.Count)
+            {
+                ChangePlaces();
+            }
+
             Hands = 0;
             for (int i = 0; i < _crew.Count; i++)
             {
@@ -116,6 +123,27 @@ namespace MedievalCombat.Sieges
                 Follow(hand);
             }
         }
+
+        /// <summary>
+        /// Nobody gets through between two who are at work. Whoever would have to, because he comes last to a
+        /// front place or moves up to the other side, takes the place of one who is in his way and sends him on.
+        /// </summary>
+        private void ChangePlaces()
+        {
+            for (int i = 1; i < _crew.Count; i++)
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    if (Mathf.Max(Way(i, j), Way(j, i)) < Mathf.Max(Way(i, i), Way(j, j)) - WorthIt)
+                    {
+                        (_crew[i], _crew[j]) = (_crew[j], _crew[i]);
+                    }
+                }
+            }
+        }
+
+        /// <summary>How far this one of the crew is from that place (m).</summary>
+        private float Way(int man, int place) => Vector3.Distance(_crew[man].Man.transform.position, transform.TransformPoint(Stand(place)));
 
         // ------------------------------------------------------------------ on its way
 
