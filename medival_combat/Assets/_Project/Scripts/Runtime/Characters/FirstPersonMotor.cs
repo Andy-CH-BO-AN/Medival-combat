@@ -149,13 +149,36 @@ namespace MedievalCombat.Characters
             _highest = float.NegativeInfinity;
         }
 
-        private void Update() => Simulate(Time.deltaTime);
+        /// <summary>Standing still, he feels for the ground under him this often (s); 0: every frame. Others still bump into him.</summary>
+        public float RestEvery { get; set; }
+
+        private float _nextFeel;
+
+        private bool StandsStill => _moveInput == Vector2.zero && _planarVelocity.sqrMagnitude < 1e-6f && _knockback.sqrMagnitude < 1e-6f
+            && _controller.isGrounded && _verticalVelocity <= 0f && _timeSinceJumpRequested > jumpBufferTime;
+
+        private void Update()
+        {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Steps);
+            Simulate(Time.deltaTime);
+        }
 
         private void Simulate(float dt)
         {
             if (dt <= 0f || IsCarried)
             {
                 return;
+            }
+
+            if (RestEvery > 0f)
+            {
+                if (StandsStill && Time.time < _nextFeel)
+                {
+                    IsSprinting = false;
+                    return;
+                }
+
+                _nextFeel = Time.time + RestEvery;
             }
 
             bool grounded = _controller.isGrounded;

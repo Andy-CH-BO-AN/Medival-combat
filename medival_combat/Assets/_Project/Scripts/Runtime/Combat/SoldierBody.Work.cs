@@ -16,7 +16,7 @@ namespace MedievalCombat.Combat
         private void LookForWork(bool standing)
         {
             bool works = standing && !_climbs && _combatant != null && _combatant.AtWork != null;
-            _stoop = Mathf.MoveTowards(_stoop, works ? 1f : 0f, Time.deltaTime / HandsChange);
+            _stoop = Mathf.MoveTowards(_stoop, works ? 1f : 0f, _elapsed / HandsChange);
             if (works == _works)
             {
                 return;

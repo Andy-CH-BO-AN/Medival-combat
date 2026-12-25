@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace MedievalCombat.Battles
+{
+    /// <summary>
+    /// For whoever looks into how smoothly a battle runs, not for players: F3 shows how long the frames take and
+    /// what the time goes to, F4 turns <see cref="Thrift"/> off and on to compare. Every stretch between two of
+    /// these keys, or until the battle is decided, becomes a line in a file.
+    /// </summary>
+    public sealed class FrameReadout : MonoBehaviour
+    {
+        public const string FileName = "frame-times.csv";
+
+        private const float RefreshEvery = 0.5f;
+        /// <summary>The first moments after a key are not counted (s).</summary>
+        private const float Settles = 1f;
+        /// <summary>A stretch shorter than this is not worth a line (s).</summary>
+        private const float ShortestLine = 3f;
+
+        private static readonly string[] PartNames = { "思考", "走動", "姿勢", "武器" };
+
+        private readonly List<float> _frames = new List<float>(20000);
+        private readonly float[] _parts = new float[FrameCosts.Parts], _sums = new float[FrameCosts.Parts];
+        private readonly FrameTiming[] _timing = new FrameTiming[1];
+        private BattleMatch _match;
+        private Thrift _thrift;
+        private double _main, _render, _gpu;
+        private int _timed;
+        private float _from, _nextText;
+        private string _text = string.Empty;
+        private GUIStyle _style;
+
+        /// <summary>Counting, and on show.</summary>
+        public bool IsOn { get; private set; }
+        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+
+        public void Watch(BattleMatch match, Thrift thrift) => (_match, _thrift) = (match, thrift);
+
+        private void Update()
+        {
+            Keyboard keys = Keyboard.current;
+            if (keys != null && keys.f3Key.wasPressedThisFrame)
+            {
+                Show(!IsOn);
+            }
+            else if (IsOn && keys != null && keys.f4Key.wasPressedThisFrame)
+            {
+                WriteDown();
+                Thrift.On = !Thrift.On;
+                StartOver();
+            }
+
+            if (!IsOn)
+            {
+                return;
+            }
+
+            if (_match.Current == BattleMatch.State.Over)
+            {
+                Show(false);
+                return;
+            }
+
+            for (int i = 0; i < _parts.Length; i++)
+            {
+                _parts[i] = FrameCosts.Take((FrameCosts.Part)i); // of the frame before this one
+            }
+
+            FrameTimingManager.CaptureFrameTimings();
+            if (GamePause.IsPaused || Time.unscaledTime < _from)
+            {
+                return;
+            }
+
+            _frames.Add(Time.unscaledDeltaTime * 1000f);
+            for (int i = 0; i < _parts.Length; i++)
+            {
+                _sums[i] += _parts[i];
+            }
+
+            if (FrameTimingManager.GetLatestTimings(1, _timing) > 0)
+            {
+                _main += _timing[0].cpuMainThreadFrameTime;
+                _render += _timing[0].cpuRenderThreadFrameTime;
+                _gpu += _timing[0].gpuFrameTime;
+                _timed++;
+            }
+
+            if (Time.unscaledTime >= _nextText)
+            {
+                _nextText = Time.unscaledTime + RefreshEvery;
+                _text = Text();
+            }
+        }
+
+        private void Show(bool on)
+        {
+            if (!on)
+            {
+                WriteDown();
+            }
+
+            IsOn = FrameCosts.On = on;
+            StartOver();
+        }
+
+        private void StartOver()
+        {
+            _frames.Clear();
+            Array.Clear(_sums, 0, _sums.Length);
+            (_main, _render, _gpu, _timed) = (0.0, 0.0, 0.0, 0);
+            _from = Time.unscaledTime + Settles;
+            _nextText = _from + RefreshEvery;
+            _text = "量測中…";
+        }
+
+        private void OnDestroy()
+        {
+            if (IsOn)
+            {
+                WriteDown();
+                FrameCosts.On = false;
+            }
+        }
+
+        // ------------------------------------------------------------------ what it comes to
+
+        /// <summary>The average, and what 95 and 99 of a hundred frames do not go over (ms).</summary>
+        public static (float average, float p95, float p99) Of(List<float> frames)
+        {
+            if (frames.Count == 0)
+            {
+                return default;
+            }
+
+            var sorted = new List<float>(frames);
+            sorted.Sort();
+            float sum = 0f;
+            sorted.ForEach(f => sum += f);
+            float At(float share) => sorted[Mathf.Clamp(Mathf.CeilToInt(share * sorted.Count) - 1, 0, sorted.Count - 1)];
+            return (sum / sorted.Count, At(0.95f), At(0.99f));
+        }
+
+        private float Each(double sum, int count) => count > 0 ? (float)(sum / count) : 0f;
+
+        private string Text()
+        {
+            (float average, float p95, float p99) = Of(_frames);
+            string parts = string.Empty;
+            for (int i = 0; i < _sums.Length; i++)
+            {
+                parts += $"{PartNames[i]} {Each(_sums[i], _frames.Count):0.0}　";
+            }
+
+            return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {p95:0.0}　99% {p99:0.0}\n"
+                + $"主執行緒 {Each(_main, _timed):0.0}　繪圖執行緒 {Each(_render, _timed):0.0}　GPU {Each(_gpu, _timed):0.0}\n"
+                + parts + "\n"
+                + $"站著 {_match.Standing(true)}／{_match.Standing(false)}／平民 {_match.CiviliansStanding}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，F4 切換）";
+        }
+
+        /// <summary>One line for this stretch, under a heading when the file is new.</summary>
+        private void WriteDown()
+        {
+            if (_frames.Count == 0 || Time.unscaledTime < _from + ShortestLine)
+            {
+                return;
+            }
+
+            (float average, float p95, float p99) = Of(_frames);
+            BattlePlan plan = _match.Plan;
+            string Number(float n) => n.ToString("0.00", CultureInfo.InvariantCulture);
+            var cells = new List<string>
+            {
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), plan.Field.ToString(),
+                plan.Men(true).ToString(), plan.Men(false).ToString(), _match.Civilians.Count.ToString(),
+                _match.Standing(true).ToString(), _match.Standing(false).ToString(), Thrift.On ? "on" : "off", _frames.Count.ToString(),
+                Number(average), Number(p95), Number(p99), Number(Each(_main, _timed)), Number(Each(_render, _timed)), Number(Each(_gpu, _timed)),
+            };
+            foreach (float sum in _sums)
+            {
+                cells.Add(Number(Each(sum, _frames.Count)));
+            }
+
+            string line = string.Join(",", cells);
+            try
+            {
+                if (!File.Exists(FilePath))
+                {
+                    File.WriteAllText(FilePath, "time,field,mine,theirs,civilians,mine_left,theirs_left,thrift,frames,ms,ms_p95,ms_p99,main_ms,render_ms,gpu_ms,thoughts_ms,steps_ms,poses_ms,weapons_ms\n");
+                }
+
+                File.AppendAllText(FilePath, line + "\n");
+                Debug.Log($"Frame times written to {FilePath}: {line}");
+            }
+            catch (IOException problem)
+            {
+                Debug.LogWarning($"Frame times not written: {problem.Message} ({line})");
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!IsOn || Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+
+            MenuStyle.Fit();
+            _style ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.UpperLeft };
+            _style.normal.textColor = Color.white;
+            MenuStyle.Fill(new Rect(20f, 20f, 700f, 128f), new Color(0f, 0f, 0f, 0.6f));
+            GUI.Label(new Rect(32f, 26f, 680f, 120f), _text, _style);
+        }
+    }
+}

@@ -351,12 +351,26 @@ namespace MedievalCombat.Combat
 
         // ------------------------------------------------------------------ posing
 
+        /// <summary>It keeps the pose it has for now.</summary>
+        public bool Rests { get; set; }
+
+        private float _rested;
+
         private void LateUpdate()
         {
             if (_bones == null || IsLimp)
             {
                 return;
             }
+
+            if (Rests)
+            {
+                _rested += Time.deltaTime;
+                return;
+            }
+
+            float dt = Time.deltaTime + _rested;
+            _rested = 0f;
 
             if (IsGettingUp)
             {
@@ -383,7 +397,7 @@ namespace MedievalCombat.Combat
                 _bones[i].transform.SetLocalPositionAndRotation(_stand[i].position, _stand[i].rotation);
             }
 
-            Walk(Time.deltaTime);
+            Walk(dt);
 
             float lean = CurrentLeanDegrees;
             if (lean > 0.01f)

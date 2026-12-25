@@ -62,7 +62,7 @@ namespace MedievalCombat.Combat
         private Pose HoldShieldClear(Pose pose)
         {
             Pose plain = _combatant.BodyClearance.InLeftReach(pose);
-            if (Time.time > _shieldPosedAt + Time.deltaTime * 1.5f)
+            if (Time.time > _shieldPosedAt + _elapsed * 1.5f)
             {
                 _shieldTaken = 0f; // he was down, or had both hands on another weapon
             }
@@ -109,7 +109,7 @@ namespace MedievalCombat.Combat
                 ChooseShieldHold(back, grip, shoulder, reach, mostLift, outNow, aheadInShield, upInShield);
             }
 
-            float dt = Time.deltaTime;
+            float dt = _elapsed;
             _shieldTipped = GiveWay(_shieldTipped, ShieldTips[_shieldTip], ShieldTipSpeed * dt, ShieldUntipSpeed * dt);
             _shieldLifted = GiveWay(_shieldLifted, ShieldLifts[_shieldLift], ShieldLiftSpeed * dt, ShieldLowerSpeed * dt);
             float lifted = Mathf.Min(_shieldLifted, mostLift);

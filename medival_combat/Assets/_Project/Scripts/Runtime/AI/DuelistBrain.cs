@@ -170,6 +170,7 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Thoughts);
             _sinceThought += Time.deltaTime;
             if (_sinceThought < ThinkEvery)
             {
