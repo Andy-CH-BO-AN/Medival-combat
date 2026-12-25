@@ -441,6 +441,7 @@ namespace MedievalCombat.Arena
             foreach (float s in new[] { -1f, 1f })
             {
                 Tree(Growth.Cypress, bay.At(s * (half + 3.2f), 0.17f, reach + 0.2f), 0.55f);
+                _collision.Cylinder(bay.At(s * (half + 3.2f), 0.17f, reach + 0.2f), Vector3.up, 0.2f, 0.2f, 2f, 6);
             }
 
             Someone(Act.Talk, Look.Statesman, bay.At(-0.6f, y, -reach - 1.6f), bay.At(0.7f, y, -reach - 1.4f));
@@ -471,7 +472,8 @@ namespace MedievalCombat.Arena
                     Mesh(i % 2 == 0 ? Part.ClothOchre : Part.ClothLight).Ellipsoid(at + turn * new Vector3(Mathf.Lerp(-wide * 0.5f, wide * 0.5f, (i + 0.5f) / cushions), 0.58f, 0.3f), new Vector3(0.28f, 0.14f, 0.18f), 5, 9);
                 }
 
-                _collision.Box(at + turn * new Vector3(0f, 0.4f, 0.03f), new Vector3(wide, 0.8f, 1.08f), turn);
+                _collision.Box(at + Vector3.up * 0.25f, new Vector3(wide, 0.5f, 1f), turn);
+                _collision.Box(at + turn * new Vector3(0f, 0.4f, 0.52f), new Vector3(wide, 0.8f, 0.08f), turn);
             }
 
             Couch(bay.At(0f, 0f, deep - 0.75f), bay.FacingOut, 3.4f);

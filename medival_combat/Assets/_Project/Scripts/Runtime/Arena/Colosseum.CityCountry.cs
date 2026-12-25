@@ -469,7 +469,8 @@ namespace MedievalCombat.Arena
                 if (off < C.WalkD + span) // as far as anybody can come
                 {
                     var solid = new Bay(at - side * (half + 0.25f), way, side);
-                    Stop(solid, 0f, span, land, middle, half * 2f + 0.5f, overWall ? upper : lower);
+                    float slim = overWall ? 0.25f : 0f;
+                    Stop(solid, 0f, span, land, middle, (half + 0.25f - slim) * 2f, overWall ? upper : lower, slim);
                     Stop(solid, 0f, span, middle, C.AqueductTop, half * 2f + 0.5f, upper);
                 }
 

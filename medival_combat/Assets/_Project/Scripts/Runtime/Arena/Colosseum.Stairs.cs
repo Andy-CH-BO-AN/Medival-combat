@@ -70,7 +70,9 @@ namespace MedievalCombat.Arena
                     if (i == 0)
                     {
                         var foot = new Bay(footRad, -w + railThick * 0.5f);
-                        Mesh(Part.Trim).Box(foot.At(0f, railHeight * 0.5f + 0.03f, 0f), new Vector3(0.36f, railHeight + 0.26f, 0.36f), foot.FacingIn);
+                        var post = new Vector3(0.36f, railHeight + 0.26f, 0.36f);
+                        Mesh(Part.Trim).Box(foot.At(0f, railHeight * 0.5f + 0.03f, 0f), post, foot.FacingIn);
+                        _collision.Box(foot.At(0f, railHeight * 0.5f + 0.03f, 0f), post, foot.FacingIn);
                     }
 
                     // Smooth ramp collider over this segment (well within 45° slopeLimit) + side guard wall.

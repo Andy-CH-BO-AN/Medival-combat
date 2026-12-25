@@ -205,7 +205,9 @@ namespace MedievalCombat.Arena
                 if (before != after)
                 {
                     var bay = new Bay(i * step, 0f);
-                    stone.Box(bay.At(before ? 0.1f : -0.1f, foot + 0.5f, back * 0.5f), new Vector3(0.36f, 1.04f, back + 0.16f), bay.FacingIn);
+                    var size = new Vector3(0.36f, 1.04f, back + 0.16f);
+                    stone.Box(bay.At(before ? 0.1f : -0.1f, foot + 0.5f, back * 0.5f), size, bay.FacingIn);
+                    _collision.Box(bay.At(before ? 0.1f : -0.1f, foot + 0.5f, back * 0.5f), size, bay.FacingIn);
                 }
             }
         }
