@@ -66,12 +66,14 @@ namespace MedievalCombat.Battles
             }
         }
 
-        /// <summary>Squads side by side, and behind each other once a line is full.</summary>
+        /// <summary>Squads side by side from the middle outwards, and behind each other once a line is full: those on foot come first, the riders last and so on the wings.</summary>
         private static (float across, int row) Line(int squad, int squads, int abreast, float apart)
         {
             int row = squad / abreast;
             int inRow = Mathf.Min(abreast, squads - row * abreast);
-            return ((squad % abreast - (inRow - 1) * 0.5f) * apart, row);
+            int place = squad % abreast; // 0, 1, 2, 3...: the middle, right of it, left of it, further right...
+            float outwards = (place + 1) / 2 * (place % 2 == 0 ? -1f : 1f);
+            return ((outwards - (inRow % 2 == 0 ? 0.5f : 0f)) * apart, row);
         }
 
         /// <summary>

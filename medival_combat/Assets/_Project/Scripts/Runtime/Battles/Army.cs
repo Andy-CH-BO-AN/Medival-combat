@@ -7,7 +7,7 @@ using MedievalCombat.Mounts;
 namespace MedievalCombat.Battles
 {
     /// <summary>
-    /// Who takes the field on one side: squads of about ten, foot and riders apart, men of a kind
+    /// Who takes the field on one side: squads of about ten, foot, archers and riders apart, men of a kind
     /// together. Soldiers and veterans, and one of the elite or a hero to lead each squad.
     /// </summary>
     public static class Army
@@ -45,23 +45,25 @@ namespace MedievalCombat.Battles
             return counts;
         }
 
-        /// <summary>The squads, the leader first in each.</summary>
+        /// <summary>The squads, the leader first in each: those on foot, then the archers, then the riders.</summary>
         public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var foot = new List<FighterPick>();
+            var archers = new List<FighterPick>();
             var riders = new List<FighterPick>();
             for (int kind = 0; kind < counts.Count; kind++)
             {
+                List<FighterPick> part = (TroopKind)kind switch { TroopKind.Bow => archers, TroopKind.Rider => riders, _ => foot };
                 for (int i = 0; i < counts[kind]; i++)
                 {
-                    (kind == (int)TroopKind.Rider ? riders : foot).Add(Arm((TroopKind)kind, weapons, mounts, rng));
+                    part.Add(Arm((TroopKind)kind, i % 2 == 0, weapons, mounts, rng));
                 }
             }
 
             List<int> men = Bodies(soldiers, SoldierTier.Soldier, SoldierTier.Veteran);
             List<int> leaders = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Hero);
             var squads = new List<List<FighterPick>>();
-            foreach (List<FighterPick> part in new[] { foot, riders })
+            foreach (List<FighterPick> part in new[] { foot, archers, riders })
             {
                 int number = (part.Count + SquadSize - 1) / SquadSize;
                 for (int s = 0, i = 0; s < number; s++)
@@ -102,13 +104,14 @@ namespace MedievalCombat.Battles
             return found;
         }
 
-        private static FighterPick Arm(TroopKind kind, WeaponCatalog weapons, MountRoster mounts, Random rng)
+        /// <param name="shielded">Of the spearmen: every other one comes with a shield, and his spear in one hand.</param>
+        private static FighterPick Arm(TroopKind kind, bool shielded, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var pick = new FighterPick();
             var fitting = new List<int>();
             for (int i = 0; i < weapons.Count; i++)
             {
-                if (Suits(kind, weapons.Get(i)))
+                if (Suits(kind, weapons.Get(i)) && (kind != TroopKind.Spear || weapons.Get(i).IsTwoHanded != shielded))
                 {
                     fitting.Add(i);
                 }
@@ -119,7 +122,7 @@ namespace MedievalCombat.Battles
                 pick.TakeWeapon(weapons, fitting[rng.Next(fitting.Count)]);
             }
 
-            if (kind is TroopKind.Sword or TroopKind.Rider && weapons.Shields.Count > 0 && !weapons.Get(pick.Weapon).IsTwoHanded)
+            if (kind != TroopKind.Bow && weapons.Shields.Count > 0 && !weapons.Get(pick.Weapon).IsTwoHanded)
             {
                 pick.TakeShield(weapons, 1 + rng.Next(weapons.Shields.Count));
             }
