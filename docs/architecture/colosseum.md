@@ -1,14 +1,22 @@
 # 羅馬競技場
 
-`Colosseum` 在啟用時依 `ColosseumLayout` 產生：沙地、矮牆與鐵柵門、三層看台、三層拱廊外牆、主門柱廊、皇帝包廂、雕像、火盆、旗、遮陽篷、外圍石板和柏樹。看台觀眾是剪影貼片，合成一個網格。沙地上有飄塵。反射探針只看 `Arena` 層。
+`Colosseum` 在啟用時依 `ColosseumLayout` 產生，全部標成不存檔，場景裡主要是這個元件、材質、兩座雕像網格和人群資料。一種材質一個網格，把 draw call 壓在幾十次。沙地、牆、看台有碰撞。
 
-全部標成不存檔，場景裡主要是這個元件、材質和兩座雕像網格。一種材質一個網格，把 draw call 壓在幾十次。沙地、牆、看台有碰撞。
+| 檔案 | 內容 |
+| --- | --- |
+| `Colosseum.cs` | 沙地、矮牆、雕像、火盆、飄塵、反射探針（只看 `Arena` 層） |
+| `.Gates` `.Tunnels` | 閘門和鐵柵；兩條走得出去的隧道 |
+| `.Cavea` `.Stairs` | 三層看台、走道、最上面的迴廊。迴廊的窗開在外牆上，看得到城 |
+| `.Facade` `.Pulvinar` `.Cloth` | 拱廊外牆和主門柱廊、皇帝包廂、遮陽篷和旗 |
+| `.Spectators` `ColosseumCrowd` `ColosseumSpectatorPool` | 約 4000 個坐著不動的觀眾（合成網格），前排和包廂約 50 個會動的 |
+| `ColosseumNearPublic` | 玩家走近時，把 15 公尺內的觀眾從合成網格拿出來，換成有臉、會動的人（`RomanStreetFolk`） |
+| `.City*` `RomanCity*` `RomanStreetFolk` | 外面的城，見 [roman-city.md](roman-city.md) |
 
 `SandMarks` 在沙地上留血跡和腳印，舊痕跡會重用。
 
-單挑出生點在 `GameScenesBuilder.DuelPlayerSpawn` / `DuelOpponentSpawn`。開場 `MainMenu` 也用這座競技場，另外擺武器架、馬廄、閘門，見 [lobby.md](lobby.md)。
+單挑出生點在 `GameScenesBuilder.DuelPlayerSpawn` / `DuelOpponentSpawn`。開場 `MainMenu` 也用這座競技場，另外擺武器架、馬廄、閘門，見 [lobby.md](lobby.md)。`gatesOpen` 只在開場打開。
 
-貼圖與 HDRI 來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md`、`Textures/Sky/ATTRIBUTION.md`、`Models/Statues/ATTRIBUTION.md`。
+貼圖與 HDRI 來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md`、`Textures/Sky/ATTRIBUTION.md`、`Models/Statues/ATTRIBUTION.md`、`Models/Spectators/ATTRIBUTION.md`。
 
 改競技場形狀之後，若已烘焙 APV，要重烘，見 [../apv.md](../apv.md)。截圖比較見 [editor.md](editor.md)。
 

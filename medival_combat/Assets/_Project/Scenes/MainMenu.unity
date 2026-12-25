@@ -255,7 +255,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.05
-  far clip plane: 600
+  far clip plane: 1400
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -386,7 +386,7 @@ MonoBehaviour:
     FieldOfView: 70
     OrthographicSize: 10
     NearClipPlane: 0.05
-    FarClipPlane: 600
+    FarClipPlane: 1400
     Dutch: 0
     ModeOverride: 0
     PhysicalProperties:
@@ -674,12 +674,19 @@ MonoBehaviour:
     material: {fileID: 2100000, guid: b7df6f1cba7464e0f879bfc69da765e5, type: 2}
   - part: 17
     material: {fileID: 2100000, guid: 469bb121f1734692a4031423298f28e6, type: 2}
+  - part: 23
+    material: {fileID: 2100000, guid: d77e71b6fae2eebb30ae98cc0ef033f5, type: 2}
+  - part: 24
+    material: {fileID: 2100000, guid: ac671716ef138298cc3fa5f33827a7b9, type: 2}
+  - part: 25
+    material: {fileID: 2100000, guid: 69b38a9d1f8784bf688d010397efca51, type: 2}
+  - part: 29
+    material: {fileID: 2100000, guid: afdadda052410310f119a527276f2a3d, type: 2}
   fireMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
   oratorStatue: {fileID: -2432090755550338912, guid: 208578af60d6e45b0bc5ee3124864b52, type: 3}
   legionaryStatue: {fileID: -2432090755550338912, guid: 8034d371134cb47789d1367eb9472acf, type: 3}
   sectors: 192
   treeSeed: 7
-  treeCount: 70
   braziersLit: 1
   crowd: 1
   gatesOpen: 1
@@ -704,6 +711,7 @@ MonoBehaviour:
   - {fileID: 5413341718392354729, guid: 447cbc61329e0461b978c93d004ff113, type: 3}
   realSpectatorCount: 100
   crowdFigures: {fileID: 4900000, guid: abbcc497fa2514c9a60bed9851df5fa2, type: 3}
+  streetFolk: {fileID: 4900000, guid: ea13183441f1acb2ec6aabe90bae2009, type: 3}
 --- !u!4 &1750819045
 Transform:
   m_ObjectHideFlags: 0

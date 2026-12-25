@@ -184,9 +184,13 @@ namespace MedievalCombat.Arena
                 float x = s * (arch.HalfWidth + broad * 0.5f);
                 for (int i = 0; i < courses; i++)
                 {
-                    float wide = broad * (i % 2 == 0 ? 1.18f : 0.92f);
-                    stone.Box(bay.At(s * (arch.HalfWidth + wide * 0.5f), arch.Foot + (i + 0.5f) * tall / courses, (face + back) * 0.5f),
-                        new Vector3(wide, tall / courses - 0.012f, back - face), bay.FacingOut);
+                    // The narrow ones reach into the joints: were these open, one would look right through them from the side.
+                    bool narrow = i % 2 == 1;
+                    float wide = broad * (narrow ? 0.92f : 1.18f), each = tall / courses;
+                    float low = i * each + (narrow || i == 0 ? 0f : 0.006f), high = (i + 1) * each - (narrow || i == courses - 1 ? 0f : 0.006f);
+                    (low, high) = narrow ? (low - 0.006f, high + (i == courses - 1 ? 0f : 0.006f)) : (low, high);
+                    stone.Box(bay.At(s * (arch.HalfWidth + wide * 0.5f), arch.Foot + (low + high) * 0.5f, (face + back) * 0.5f),
+                        new Vector3(wide, high - low, back - face), bay.FacingOut);
                 }
 
                 stone.Box(bay.At(x + s * 0.03f, arch.Spring - impost * 0.5f, (face - 0.05f + back) * 0.5f),
@@ -353,6 +357,12 @@ namespace MedievalCombat.Arena
                 roof.NewPiece();
                 roof.Quad(bay.At(e0.x, e0.y, recess), bay.At(e0.x, e0.y, back + 0.15f), bay.At(e1.x, e1.y, back + 0.15f), bay.At(e1.x, e1.y, recess), n, n, n, n, n,
                     Vector2.zero, new Vector2(back + 0.15f - recess, run));
+                // What one sees of it from below, where it stands out over the wall and past the back.
+                Vector2 f0 = e0 - up * 0.08f, f1 = e1 - Vector2.up * (0.08f / Mathf.Max(0.2f, up.y));
+                float end = back + 0.15f;
+                roof.Quad(bay.At(f0.x, f0.y, recess), bay.At(f0.x, f0.y, end), bay.At(f1.x, f1.y, end), bay.At(f1.x, f1.y, recess), -n);
+                roof.Quad(bay.At(f0.x, f0.y, recess), bay.At(f0.x, f0.y, end), bay.At(e0.x, e0.y, end), bay.At(e0.x, e0.y, recess), bay.Along * s);
+                roof.Quad(bay.At(f0.x, f0.y, end), bay.At(f1.x, f1.y, end), bay.At(e1.x, e1.y, end), bay.At(e0.x, e0.y, end), bay.Out);
             }
 
             if (wreath > 0f)

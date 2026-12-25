@@ -20,6 +20,9 @@ namespace MedievalCombat.EditorTools
         private const string FireMaterialPath = "Assets/_Project/Materials/M_FX_Additive.mat";
         private const string DustMaterialPath = "Assets/_Project/Materials/M_FX_Alpha.mat";
         private const string SpectatorsPath = "Assets/_Project/Models/Spectators/Spectators.txt";
+        private const string StreetFolkPath = "Assets/_Project/Models/Spectators/StreetFolk.bytes";
+        private const string StreetFolkTexturePath = "Assets/_Project/Models/Spectators/T_StreetFolk_BaseColor.jpg", StreetFolkNormalPath = "Assets/_Project/Models/Spectators/T_StreetFolk_Normal.png";
+        private const string WaterMaterialPath = "Assets/_Project/Materials/MedievalTown/M_Town_Water.mat";
         private const string TexturesFolder = "Assets/_Project/Textures/Colosseum";
         private const string TownTexturesFolder = "Assets/_Project/Textures/MedievalTown";
         private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
@@ -88,6 +91,8 @@ namespace MedievalCombat.EditorTools
         private static readonly TextureSet Linen = new TextureSet(TexturesFolder, "Linen", 0.2707f);
         private static readonly TextureSet Grass = new TextureSet(TexturesFolder, "Grass", 2.51f);
         private static readonly TextureSet Veined = new TextureSet(TexturesFolder, "Veined", 2f);
+        private static readonly TextureSet Stucco = new TextureSet(TexturesFolder, "Stucco", 5.4f);
+        private static readonly TextureSet Basalt = new TextureSet(TexturesFolder, "Basalt", 3.2f);
         private static readonly TextureSet Dirt = new TextureSet(TownTexturesFolder, "Dirt", 2.07f);
         private static readonly TextureSet Wood = new TextureSet(TownTexturesFolder, "Wood", 1.80f);
         private static readonly TextureSet Bark = new TextureSet(TownTexturesFolder, "Bark", 1.00f);
@@ -100,7 +105,7 @@ namespace MedievalCombat.EditorTools
             // splashed up at the foot of walls, light shining through the awning, and the colours the generator
             // paints into the points (each block its own tone, coloured marbles, the dark of the vaults).
             // The stone is travertine as the Romans cut it, in textures of our own (scripts/gen-roman-stone.py).
-            // Sand and exterior grounds use MedievalCombat/TownGround for dual-scale anti-tiling.
+            // The sand and the land outside use MedievalCombat/TownGround for dual-scale anti-tiling.
             var masonry = new Weathering { Splash = 0.45f, Streaks = 0.52f, Moss = 0.14f, Drift = 0.42f };
             var seating = new Weathering { Splash = 0.22f, Streaks = 0.32f, Moss = 0.08f, Drift = 0.36f };
             var paving = new Weathering { Splash = 0.25f, Streaks = 0.15f, Moss = 0.16f, Drift = 0.38f };
@@ -113,6 +118,8 @@ namespace MedievalCombat.EditorTools
             var metal = new Weathering { Drift = 0.18f };
             var gilding = new Weathering { Drift = 0.40f };
             var people = new Weathering { Drift = 0.15f };
+            var limewash = new Weathering { Splash = 0.35f, Streaks = 0.35f, Moss = 0.05f, Drift = 0.30f };
+            var street = new Weathering { Moss = 0.10f, Drift = 0.30f };
 
             var parts = new[]
             {
@@ -125,12 +132,13 @@ namespace MedievalCombat.EditorTools
                 Part(Colosseum.Part.Brick, Weathered("M_Col_Brick", new Color(0.80f, 0.76f, 0.72f), 0.80f, Brick, vaults, saturation: 0.72f, bump: 1.1f)),
                 Part(Colosseum.Part.Opening, Lit("M_Col_Opening", new Color(0.06f, 0.045f, 0.032f), 0f)),
                 Part(Colosseum.Part.Marble, Weathered("M_Col_Marble", new Color(0.90f, 0.87f, 0.82f), 0.90f, Veined, marble)),
-                Part(Colosseum.Part.Statue, Lit("M_Marble", new Color(0.72f, 0.69f, 0.63f), 0.40f)),
-                Part(Colosseum.Part.Gold, Weathered("M_Gold", new Color(0.60f, 0.44f, 0.20f), 0.55f, null, gilding, metallic: 0.8f)),
+                // The figures are open under their skirts, and the big ones are looked at from below: drawn from both sides.
+                Part(Colosseum.Part.Statue, Lit("M_Marble", new Color(0.72f, 0.69f, 0.63f), 0.40f, cull: CullMode.Off)),
+                Part(Colosseum.Part.Gold, Weathered("M_Gold", new Color(0.60f, 0.44f, 0.20f), 0.55f, null, gilding, metallic: 0.8f, cull: CullMode.Off)),
                 Part(Colosseum.Part.Cloth, Weathered("M_Col_RedCloth", new Color(0.56f, 0.13f, 0.10f), 0.25f, Linen, hangings, cull: CullMode.Off)),
                 Part(Colosseum.Part.ClothLight, Weathered("M_Col_CreamCloth", new Color(0.95f, 0.91f, 0.82f), 0.20f, Linen, sailcloth, cull: CullMode.Off)),
                 Part(Colosseum.Part.ClothOchre, Weathered("M_Col_OchreCloth", new Color(1.08f, 0.80f, 0.42f), 0.28f, Linen, hangings, cull: CullMode.Off)),
-                Part(Colosseum.Part.Bronze, Weathered("M_Bronze", new Color(0.45f, 0.31f, 0.16f), 0.55f, null, metal, metallic: 0.85f)),
+                Part(Colosseum.Part.Bronze, Weathered("M_Bronze", new Color(0.45f, 0.31f, 0.16f), 0.55f, null, metal, metallic: 0.85f, cull: CullMode.Off)),
                 Part(Colosseum.Part.Iron, Weathered("M_Iron", new Color(0.18f, 0.17f, 0.16f), 0.42f, null, metal, metallic: 0.6f)),
                 Part(Colosseum.Part.Paving, Weathered("M_Col_Paving", new Color(0.80f, 0.77f, 0.72f), 0.80f, Travertine, paving, bump: 1.1f)),
                 Part(Colosseum.Part.Grass, ExteriorGroundMaterial()),
@@ -139,12 +147,27 @@ namespace MedievalCombat.EditorTools
                 Part(Colosseum.Part.Wood, Weathered("M_Col_Wood", new Color(1.10f, 1.07f, 1.00f), 0.42f, Wood, timber, saturation: 0.55f)),
                 Part(Colosseum.Part.RoofTile, Weathered("M_Col_RoofTile", new Color(0.94f, 0.86f, 0.82f), 0.68f, RoofTile, roofing, saturation: 0.82f)),
                 Part(Colosseum.Part.Crowd, Weathered("M_Col_Crowd", Color.white, 0.12f, null, people)), // their colours are in the points
+                Part(Colosseum.Part.Plaster, Weathered("M_Col_Stucco", new Color(1f, 0.97f, 0.92f), 0.60f, Stucco, limewash)),
+                Part(Colosseum.Part.Road, Weathered("M_Col_Basalt", new Color(0.96f, 0.94f, 0.90f), 0.80f, Basalt, street, bump: 1.1f)),
+                Part(Colosseum.Part.Water, AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath)),
+                Part(Colosseum.Part.Folk, StreetFolkMaterial()),
             };
 
             var figures = AssetDatabase.LoadAssetAtPath<TextAsset>(SpectatorsPath);
             if (figures == null)
             {
                 Debug.LogWarning($"[ColosseumBuilder] no {SpectatorsPath}; the benches stay empty");
+            }
+
+            var streetFolk = AssetDatabase.LoadAssetAtPath<TextAsset>(StreetFolkPath);
+            if (streetFolk == null)
+            {
+                Debug.LogWarning($"[ColosseumBuilder] no {StreetFolkPath}; the streets stay empty (run git lfs pull)");
+            }
+
+            if (Camera.main != null)
+            {
+                Camera.main.farClipPlane = 1400f; // the hills beyond the city
             }
 
             var colosseum = root.gameObject.AddComponent<Colosseum>();
@@ -159,7 +182,8 @@ namespace MedievalCombat.EditorTools
                 LoadPrefabs(CivilianPrefabPaths),
                 LoadPrefabs(StatesmanPrefabPaths),
                 LoadPrefabs(GuardPrefabPaths),
-                figures);
+                figures,
+                streetFolk);
             AssetDatabase.SaveAssets();
             return colosseum;
         }
@@ -354,6 +378,15 @@ namespace MedievalCombat.EditorTools
             material.doubleSidedGI = cull == CullMode.Off;
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>All the people in the streets, and those near the player in the stands, share one picture; the city gives some of them other colours to wear.</summary>
+        private static Material StreetFolkMaterial()
+        {
+            Material material = Weathered("M_Col_StreetFolk", Color.white, 0.12f, null, default);
+            material.SetTexture("_BaseMap", LoadTexture(StreetFolkTexturePath));
+            material.SetTexture("_BumpMap", LoadTexture(StreetFolkNormalPath));
             return material;
         }
 

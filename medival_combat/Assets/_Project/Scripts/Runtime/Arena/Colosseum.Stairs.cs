@@ -30,12 +30,23 @@ namespace MedievalCombat.Arena
                 float landRad = landingEndDeg * Mathf.Deg2Rad;
                 trim.NewPiece();
 
-                // The cheek of the stairs is one wall: its courses run through from step to step.
-                void Cheek(float a0, float a1, float d, float y0, float y1, float top, Vector3 facing)
+                // The cheek of the stairs is one wall, its courses running through from step to step, under a coping
+                // that slopes up with them; a post stands at its foot.
+                void Cheek(float a0, float a1, float d, float y0, float y1, float top0, float top1, Vector3 facing)
                 {
                     float u0 = ArcLength(footRad, a0, -w), u1 = ArcLength(footRad, a1, -w);
-                    trim.Slab(L.Point(a0, d, y0), L.Point(a1, d, y1), L.Point(a1, d, top), L.Point(a0, d, top), facing,
-                        new Vector2(u0, y0), new Vector2(u1, y1), new Vector2(u1, top), new Vector2(u0, top));
+                    trim.Slab(L.Point(a0, d, y0), L.Point(a1, d, y1), L.Point(a1, d, top1), L.Point(a0, d, top0), facing,
+                        new Vector2(u0, y0), new Vector2(u1, y1), new Vector2(u1, top1), new Vector2(u0, top0));
+                }
+
+                void Rail(float a0, float a1, float y0, float y1, float low, Vector3 n)
+                {
+                    const float proud = 0.035f, slab = 0.1f;
+                    Cheek(a0, a1, -w, 0f, 0f, y0, y1, -n);
+                    Cheek(a0, a1, -w + railThick, low, low, y0, y1, n);
+                    MeshBuilder coping = Mesh(Part.Trim);
+                    coping.Block(L.Point(a0, -w - proud, y0), L.Point(a0, -w + railThick + proud, y0), L.Point(a0, -w + railThick + proud, y0 + slab), L.Point(a0, -w - proud, y0 + slab),
+                        L.Point(a1, -w - proud, y1), L.Point(a1, -w + railThick + proud, y1), L.Point(a1, -w + railThick + proud, y1 + slab), L.Point(a1, -w - proud, y1 + slab));
                 }
 
                 // Steps climbing along the inner face of the podium wall.
@@ -52,17 +63,20 @@ namespace MedievalCombat.Arena
                     Vector3 n = L.Normal(tMid);
                     Vector3 upDir = (in1 - in0).normalized;
 
-                    // Step top tread, front riser, and arena-facing masonry cheek wall.
+                    // Step top tread, front riser, and the wall on the arena's side.
                     walkway.Quad(in0 + Vector3.up * y1, in1 + Vector3.up * y1, out1 + Vector3.up * y1, out0 + Vector3.up * y1, Vector3.up);
                     riser.Quad(in0 + Vector3.up * y0, out0 + Vector3.up * y0, out0 + Vector3.up * y1, in0 + Vector3.up * y1, -upDir);
-                    Cheek(t0, t1, -w, 0f, 0f, y1 + railHeight, -n);
-                    // Inner cheek & coping of the stair parapet.
-                    Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f);
-                    Cheek(t0, t1, -w + railThick, y1, y1, y1 + railHeight, n);
-                    walkway.Quad(in0 + Vector3.up * (y1 + railHeight), in1 + Vector3.up * (y1 + railHeight),
-                        rIn1 + Vector3.up * (y1 + railHeight), rIn0 + Vector3.up * (y1 + railHeight), Vector3.up);
+                    Rail(t0, t1, y0 + railHeight, y1 + railHeight, y1, n);
+                    if (i == 0)
+                    {
+                        var foot = new Bay(footRad, -w + railThick * 0.5f);
+                        var post = new Vector3(0.36f, railHeight + 0.26f, 0.36f);
+                        Mesh(Part.Trim).Box(foot.At(0f, railHeight * 0.5f + 0.03f, 0f), post, foot.FacingIn);
+                        _collision.Box(foot.At(0f, railHeight * 0.5f + 0.03f, 0f), post, foot.FacingIn);
+                    }
 
                     // Smooth ramp collider over this segment (well within 45° slopeLimit) + side guard wall.
+                    Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f);
                     Vector3 rampNormal = Vector3.Cross(upDir, n).normalized;
                     if (rampNormal.y < 0f) rampNormal = -rampNormal;
                     _collision.Quad(in0 + Vector3.up * y0, in1 + Vector3.up * y1, out1 + Vector3.up * y1, out0 + Vector3.up * y0, rampNormal);
@@ -70,40 +84,33 @@ namespace MedievalCombat.Arena
                     _collision.Quad(rIn0 + Vector3.up * y1, rIn1 + Vector3.up * y1, rIn1 + Vector3.up * (y1 + railHeight), rIn0 + Vector3.up * (y1 + railHeight), n);
                 }
 
-                // Top landing bridging seamlessly through the balustrade gap onto the podium terrace.
+                // Top landing bridging through the balustrade gap; the podium terrace goes on where it ends.
                 const int landSegs = 4;
+                const float y = L.PodiumHeight;
                 for (int s = 0; s < landSegs; s++)
                 {
                     float t0 = Mathf.Lerp(topRad, landRad, s / (float)landSegs);
                     float t1 = Mathf.Lerp(topRad, landRad, (s + 1) / (float)landSegs);
-                    float tMid = (t0 + t1) * 0.5f;
-                    Vector3 n = L.Normal(tMid);
-                    float y = L.PodiumHeight;
-
-                    Vector3 in0 = L.Point(t0, -w, 0f), in1 = L.Point(t1, -w, 0f);
-                    Vector3 out0 = L.Point(t0, L.BalustradeThickness + 0.15f, 0f);
-                    Vector3 out1 = L.Point(t1, L.BalustradeThickness + 0.15f, 0f);
-
-                    walkway.Quad(in0 + Vector3.up * y, in1 + Vector3.up * y, out1 + Vector3.up * y, out0 + Vector3.up * y, Vector3.up);
-                    _collision.Quad(in0 + Vector3.up * y, in1 + Vector3.up * y, out1 + Vector3.up * y, out0 + Vector3.up * y, Vector3.up);
+                    Vector3 n = L.Normal((t0 + t1) * 0.5f);
+                    Vector3 in0 = L.Point(t0, -w, y), in1 = L.Point(t1, -w, y);
+                    Vector3 out0 = L.Point(t0, 0f, y), out1 = L.Point(t1, 0f, y);
+                    walkway.Quad(in0, in1, out1, out0, Vector3.up);
+                    _collision.Quad(in0, in1, out1, out0, Vector3.up);
 
                     // Masonry support wall & parapet along the sand-facing edge of the landing.
-                    Cheek(t0, t1, -w, 0f, 0f, y + railHeight, -n);
-                    Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f);
-                    Cheek(t0, t1, -w + railThick, y, y, y + railHeight, n);
-                    walkway.Quad(in0 + Vector3.up * (y + railHeight), in1 + Vector3.up * (y + railHeight),
-                        rIn1 + Vector3.up * (y + railHeight), rIn0 + Vector3.up * (y + railHeight), Vector3.up);
-                    _collision.Quad(in0, in1, in1 + Vector3.up * (y + railHeight), in0 + Vector3.up * (y + railHeight), -n);
-                    _collision.Quad(rIn0 + Vector3.up * y, rIn1 + Vector3.up * y, rIn1 + Vector3.up * (y + railHeight), rIn0 + Vector3.up * (y + railHeight), n);
+                    Rail(t0, t1, y + railHeight, y + railHeight, y, n);
+                    Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f), sand = Vector3.down * y, high = Vector3.up * (y + railHeight);
+                    _collision.Quad(in0 + sand, in1 + sand, in1 + sand + high, in0 + sand + high, -n);
+                    _collision.Quad(rIn0 + Vector3.up * y, rIn1 + Vector3.up * y, rIn1 + high, rIn0 + high, n);
                 }
 
-                // Close the far end of the landing down to the sand and up to rail height.
-                Vector3 endIn = L.Point(landRad, -w, 0f);
-                Vector3 endOut = L.Point(landRad, 0.04f, 0f);
+                // Close the far end of the landing with a wall as thick as the others, from the sand up to rail height.
                 Vector3 endDir = (L.Point(landRad, 0f) - L.Point(topRad, 0f)).normalized;
-                float topY = L.PodiumHeight + railHeight;
-                trim.Quad(endIn, endOut, endOut + Vector3.up * topY, endIn + Vector3.up * topY, endDir);
-                _collision.Quad(endIn, endOut, endOut + Vector3.up * topY, endIn + Vector3.up * topY, endDir);
+                var end = new Bay(L.Point(landRad, -w * 0.5f + 0.02f), endDir, L.Normal(landRad));
+                float topY = y + railHeight;
+                trim.Box(end.At(-railThick * 0.5f, topY * 0.5f, 0f), new Vector3(railThick, topY, w + 0.04f), end.FacingOut);
+                Mesh(Part.Trim).Box(end.At(-railThick * 0.5f, topY + 0.05f, 0f), new Vector3(railThick + 0.07f, 0.1f, w + 0.11f), end.FacingOut);
+                _collision.Box(end.At(-railThick * 0.5f, topY * 0.5f, 0f), new Vector3(railThick, topY, w + 0.04f), end.FacingOut);
             }
         }
 

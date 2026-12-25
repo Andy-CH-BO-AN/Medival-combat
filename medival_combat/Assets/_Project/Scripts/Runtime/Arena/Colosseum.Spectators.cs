@@ -5,13 +5,17 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The public. Some 80 figures that stir (<see cref="ColosseumSpectatorPool"/>, with the full models and
-    /// pre-baked idle frames) stand where one can get close: in the Imperial box, on the terrace, in the
-    /// front rows, and on the plaza, in the camp and the market outside. The benches are filled by
-    /// thousands of small static ones (<see cref="ColosseumCrowd"/>).
+    /// The public. Some 50 figures that stir (<see cref="ColosseumSpectatorPool"/>, with the full models and
+    /// pre-baked idle frames) stand where one can get close: in the Imperial box, on the terrace and in
+    /// the front rows. The benches are filled by thousands of small static ones (<see cref="ColosseumCrowd"/>).
+    /// The people outside are <see cref="RomanStreetFolk"/>.
     /// </summary>
     public sealed partial class Colosseum
     {
+        private ColosseumNearPublic _nearPublic;
+        /// <summary>Those of the seated public whom the player is near to; null in edit mode.</summary>
+        public ColosseumNearPublic NearPublic => _nearPublic;
+
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 
         private void PlanRealSpectators()
@@ -85,51 +89,6 @@ namespace MedievalCombat.Arena
                 }
 
                 d += L.RowRun;
-            }
-
-            // 4. Exterior plaza, exit tunnel guards, gladiator camp and Roman market (~22).
-            // Guards flanking the exterior mouths of the two exit tunnels.
-            foreach (float deg in L.ExitTunnelDegrees)
-            {
-                float rad = deg * Mathf.Deg2Rad;
-                Vector3 n = L.Normal(rad), t = L.Tangent(rad);
-                Vector3 mouth = L.Point(rad, L.OuterD + 1.4f);
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    Vector3 pos = mouth + t * (side * (L.TunnelHalfWidth + 0.9f));
-                    AddSpectator(PickGuard(rng), pos, Quaternion.LookRotation(n), rng, collide: true);
-                }
-            }
-
-            // Guards flanking the southern portico entrance.
-            float porticoZ = -(L.ArenaB + L.OuterD + 1.1f);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                AddSpectator(PickGuard(rng), new Vector3(side * 2.35f, 0f, porticoZ), Quaternion.LookRotation(Vector3.back), rng, collide: true);
-            }
-
-            // Market vendors & shoppers around the eastern fountain (86, 0, 16).
-            var market = new Vector3(86f, 0f, 16f);
-            for (int i = 0; i < 8 && _spectatorSeats.Count < realSpectatorCount; i++)
-            {
-                float a = (i * 45f + 12f) * Mathf.Deg2Rad;
-                float rad = i % 2 == 0 ? 8.4f : 4.2f;
-                Vector3 pos = market + new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
-                pos.y = L.ExteriorHeight(pos.x, pos.z);
-                Quaternion rot = Quaternion.LookRotation((market - pos).normalized);
-                AddSpectator(PickCivilian(rng), pos, rot, rng, collide: true);
-            }
-
-            // Gladiator camp guards & attendants (-82, 0, 34).
-            var camp = new Vector3(-82f, 0f, 34f);
-            for (int i = 0; i < 8 && _spectatorSeats.Count < realSpectatorCount; i++)
-            {
-                float a = (i * 45f + 20f) * Mathf.Deg2Rad;
-                float rad = 7.4f + (i % 2) * 2.2f;
-                Vector3 pos = camp + new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
-                pos.y = L.ExteriorHeight(pos.x, pos.z);
-                Quaternion rot = Quaternion.LookRotation((camp - pos).normalized);
-                AddSpectator(i % 2 == 0 ? PickGuard(rng) : PickCivilian(rng), pos, rot, rng, collide: true);
             }
         }
 
@@ -236,6 +195,15 @@ namespace MedievalCombat.Arena
                 renderer.sharedMaterial = material;
                 // Thousands of small shadows on the benches would cost more than all the rest of the arena.
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            // Whoever the player comes near to steps out of these meshes as somebody with a face.
+            if (Application.isPlaying && streetFolk != null && MaterialFor(Part.Folk) != null)
+            {
+                var near = new GameObject("NearPublic") { hideFlags = HideFlags.DontSave };
+                near.transform.SetParent(_generated, false);
+                _nearPublic = near.AddComponent<ColosseumNearPublic>();
+                _nearPublic.Begin(this, streetFolk, MaterialFor(Part.Folk));
             }
         }
 

@@ -354,6 +354,9 @@ namespace MedievalCombat.Environment
         private static float Ambient(float intensity, float scale) =>
             Mathf.Min(intensity * scale, intensity + (scale - 1f) * 2.3f * Mathf.Max(0f, 1f - intensity));
 
+        /// <summary>The surroundings look different now: renders what metal and marble mirror once more.</summary>
+        public void MirrorAgain() => RefreshLightingAndProbe();
+
         private void RefreshLightingAndProbe()
         {
             DynamicGI.UpdateEnvironment();
@@ -528,6 +531,9 @@ namespace MedievalCombat.Environment
 
             _brazierBaseRanges.Clear();
         }
+
+        /// <summary>More ground has been laid since the weather was applied (the city, in a duel): wet that too.</summary>
+        public void WetTheGround() => ApplyGroundTint(CurrentPreset);
 
         private void ApplyGroundTint(WeatherPreset preset)
         {

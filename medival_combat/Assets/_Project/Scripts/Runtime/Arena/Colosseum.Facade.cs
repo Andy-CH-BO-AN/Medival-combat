@@ -76,6 +76,11 @@ namespace MedievalCombat.Arena
 
                     float r = 0.44f - 0.03f * s, plinth = s == 0 ? 0.7f : 0.5f;
                     trim.Box(bay.At(0f, y0 + plinth * 0.5f, -0.14f), new Vector3(1.24f, plinth, 0.72f), bay.FacingOut);
+                    if (s == 0)
+                    {
+                        _collision.Box(bay.At(0f, 2f, -0.14f), new Vector3(1.1f, 4f, 0.72f), bay.FacingOut);
+                    }
+
                     wall.Lathe(bay.At(0f, 0f, -0.1f), new[]
                     {
                         new Vector2(r * 1.2f, y0 + plinth), new Vector2(r * 1.2f, y0 + plinth + 0.14f), new Vector2(r, y0 + plinth + 0.2f), new Vector2(r * 0.86f, y1 - 0.62f),
@@ -122,6 +127,13 @@ namespace MedievalCombat.Arena
             foreach (float s in new[] { -1f, 1f })
             {
                 Mesh(Part.Trim).Box(bay.At(s * (arch.HalfWidth + 0.22f), arch.Spring - 0.1f, 0.02f), new Vector3(0.54f, 0.2f, 0.3f), bay.FacingOut);
+            }
+
+            float edge = Bulge(center, arch.HalfWidth, L.OuterD);
+            foreach (float s in new[] { -1f, 1f }) // the end of the wall; in the head its stones close it
+            {
+                float x = s * arch.HalfWidth;
+                wall.Quad(bay.At(x, arch.Foot, edge), bay.At(x, arch.Foot, 0.1f), bay.At(x, arch.Spring, 0.1f), bay.At(x, arch.Spring, edge), bay.Along * -s);
             }
 
             brick.Tint = Color.white * 0.7f;
@@ -236,13 +248,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>The attic: flat pilasters, a small square window in every second bay, and three brackets a bay under the masts.</summary>
+        /// <summary>The attic: flat pilasters, an arched window in every bay for those who walk in the gallery behind it, and three brackets a bay under the masts.</summary>
         private void BuildAttic(int bays, float[] fine)
         {
             float outer = L.OuterD, foot = L.Storeys[3];
             MeshBuilder trim = Mesh(Part.Trim);
             Mesh(Part.Facade).NewPiece();
-            Sweep(Part.Facade, outer, foot, outer, AtticTopY, Vector2.right);
             Sweep(_collision, outer, foot, outer, AtticTopY, Vector2.right);
             Cornice(Part.Trim, outer, 1f, new[]
             {
@@ -255,11 +266,7 @@ namespace MedievalCombat.Arena
                 trim.Box(pier.At(0f, (foot + AtticTopY) * 0.5f, 0f), new Vector3(0.7f, AtticTopY - foot - 0.5f, 0.24f), pier.FacingOut);
                 trim.Box(pier.At(0f, AtticTopY - 1.55f, -0.32f), new Vector3(0.42f, 0.4f, 0.66f), pier.FacingOut);
                 var bay = Outside(fine[b * 2]);
-                if (b % 2 == 1)
-                {
-                    trim.Box(bay.At(0f, foot + 2.1f, 0f), new Vector3(1.25f, 1.45f, 0.14f), bay.FacingOut);
-                    Mesh(Part.Opening).Box(bay.At(0f, foot + 2.1f, -0.01f), new Vector3(0.85f, 1.05f, 0.14f), bay.FacingOut);
-                }
+                GalleryWindow(bay, fine[b * 2], b == 0 ? fine[0] - (fine[1] - fine[0]) : fine[b * 2 - 1], fine[b * 2 + 1]);
 
                 foreach (float x in new[] { -1.8f, 1.8f })
                 {
@@ -268,13 +275,34 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>
+        /// A window through both faces of the wall behind the gallery: from up there one looks out over the city.
+        /// (To bump into, the wall stays whole.)
+        /// </summary>
+        private void GalleryWindow(Bay bay, float center, float from, float to)
+        {
+            var arch = new ArchLine(2.1f, L.GalleryY + 1.15f, L.GalleryY + 2.45f, 0.75f);
+            MeshBuilder wall = Mesh(Part.Facade), trim = Mesh(Part.Trim);
+            WallWithArch(wall, center, L.OuterD, from, to, L.Storeys[3], AtticTopY, arch, 1f, 6);
+            wall.Tint = GalleryPaint;
+            WallWithArch(wall, center, L.GalleryEndD, from, to, L.GalleryY + GalleryDado, AtticTopY, arch, -1f, 6);
+            wall.Tint = GalleryPaint * 0.9f;
+            float edge = Bulge(center, arch.HalfWidth, L.OuterD); // the sides of the opening lie that much farther in than its middle
+            Passage(wall, bay, arch, edge, L.ParapetThickness + edge, 6);
+            wall.Tint = Color.white;
+            trim.Box(bay.At(0f, arch.Foot - 0.05f, L.ParapetThickness * 0.5f), new Vector3(2.4f, 0.1f, L.ParapetThickness + 0.24f), bay.FacingOut);
+            ArchStones(trim, bay, arch, 0f, 0.06f, 0.24f, 9);
+        }
+
         private void BuildPortico()
         {
             const float columnX = 3.5f, radius = 0.52f, columnTop = 8.6f, front = -2.5f;
             var bay = new Bay(new Vector3(0f, 0f, -(L.ArenaB + L.OuterD)), Vector3.right, Vector3.forward);
             foreach (float side in new[] { -1f, 1f })
             {
-                Mesh(Part.Trim).Box(bay.At(side * columnX, 0.3f, front + 0.75f), new Vector3(1.55f, 0.6f, 1.55f));
+                Solid(Part.Trim, bay.At(side * columnX, 0.3f, front + 0.75f), new Vector3(1.55f, 0.6f, 1.55f), Quaternion.identity);
+                _collision.Box(bay.At(side * columnX, 2.4f, front + 0.75f), new Vector3(radius * 2f, 3.6f, radius * 2f));
+                _collision.Box(bay.At(side * columnX, 2f, 0.05f), new Vector3(1.05f, 4f, 0.5f));
                 Column(bay.At(side * columnX, 0.6f, front + 0.75f), radius, columnTop - 0.6f, 2, WhiteMarble, Quaternion.identity);
                 Mesh(Part.Trim).Box(bay.At(side * columnX, columnTop * 0.5f, 0.05f), new Vector3(1.05f, columnTop, 0.5f)); // a pilaster on the wall behind
             }

@@ -18,4 +18,6 @@ owner's SagaBurst project (`public/models/characters/v2/`, LOD1):
 - **How they were made.** In Blender 5.2, the textures and animations were stripped, the
   skeleton was posed with our own bone rotations, and the armature was applied. The mesh was
   then grounded at the origin and exported as OBJ (forward -Z, up Y).
-- **In the game.** The arena gives them a marble material (`M_Marble`).
+  Later the seams were sewn up, the surface subdivided once and thinned again to as many triangles as before,
+  with smooth normals: as a gilded giant beside the arena the old ones showed every facet.
+- **In the game.** The arena gives them a marble material (`M_Marble`), the city also bronze and gold.

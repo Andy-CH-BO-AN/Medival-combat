@@ -18,7 +18,7 @@
 
 各場地入口：
 
-- 競技場 `Colosseum` + `ColosseumLayout` → [colosseum.md](colosseum.md)
+- 競技場 `Colosseum` + `ColosseumLayout` → [colosseum.md](colosseum.md)，外面的城 `RomanCityLayout` → [roman-city.md](roman-city.md)
 - 草地 `Grassland` + `GrasslandLayout` → [grassland.md](grassland.md)
 - 中世紀城鎮 `MedievalTown` + `MedievalTownLayout` → [medieval-town.md](medieval-town.md)
 - 維京城鎮 `VikingTown` + `TownLayout` → [viking-town.md](viking-town.md)
