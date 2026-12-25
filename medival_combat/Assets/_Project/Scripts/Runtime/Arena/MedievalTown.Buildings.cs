@@ -732,8 +732,7 @@ namespace MedievalCombat.Arena
                     TownVillagerBrain brain = TownFighter.Build(go, prefab, fistsWeapon);
                     brain.Configure(transform, i, spots.Length, seed + (i + 1) * 97);
 
-                    go.AddComponent<RestingArms>();
-                    MarkDontSave(go);
+                    go.AddComponent<RestingArms>(); // not marked DontSave: see MarkDontSave
                 }
                 else
                 {
@@ -834,7 +833,6 @@ namespace MedievalCombat.Arena
                 var lod = go.AddComponent<LODGroup>();
                 lod.SetLODs(new[] { new LOD(0.018f, go.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
                 lod.RecalculateBounds();
-                MarkDontSave(go);
                 _guards.Add(go.transform);
                 return go.transform;
             }

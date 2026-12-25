@@ -186,7 +186,7 @@ namespace MedievalCombat.Feedback
 
         /// <summary>
         /// Also scaled in loudness and pitch. A sound that <paramref name="matters"/> (the player's own
-        /// block) takes the place of the farthest of its kind when all its voices are busy.
+        /// block, step, swing or cry) takes the place of the farthest of its kind when all its voices are busy.
         /// </summary>
         public bool Play(SoundId id, Vector3 position, float volumeScale, float pitchScale = 1f, bool matters = false)
         {
@@ -523,12 +523,13 @@ namespace MedievalCombat.Feedback
                 Stamina = combatant.GetComponent<Stamina>(),
                 IsPlayer = combatant.GetComponent<PlayerCombatInput>() != null,
             };
-            fighter.Swing = _ => Play(SoundId.Whoosh, body.position + Vector3.up * 1.3f);
-            fighter.Thrust = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.3f, 0.7f);
-            fighter.Bash = () => Play(SoundId.Whoosh, body.position + Vector3.up * 1.2f, 0.5f);
-            fighter.Kick = () => Play(SoundId.Whoosh, body.position + Vector3.up * 0.6f, 0.5f);
-            fighter.Draw = () => Play(SoundId.BowDraw, body.position + Vector3.up * 1.4f);
-            fighter.Shot = _ => Play(SoundId.BowRelease, body.position + Vector3.up * 1.4f);
+            void Sound(SoundId id, float height, float volume = 1f) => Play(id, body.position + Vector3.up * height, volume, 1f, fighter.IsPlayer);
+            fighter.Swing = _ => Sound(SoundId.Whoosh, 1.3f);
+            fighter.Thrust = () => Sound(SoundId.Whoosh, 1.3f, 0.7f);
+            fighter.Bash = () => Sound(SoundId.Whoosh, 1.2f, 0.5f);
+            fighter.Kick = () => Sound(SoundId.Whoosh, 0.6f, 0.5f);
+            fighter.Draw = () => Sound(SoundId.BowDraw, 1.4f);
+            fighter.Shot = _ => Sound(SoundId.BowRelease, 1.4f);
             combatant.DrawStarted += fighter.Draw;
             combatant.ShotFired += fighter.Shot;
             combatant.SwingStarted += fighter.Swing;
@@ -541,10 +542,10 @@ namespace MedievalCombat.Feedback
                 {
                     if (!health.IsDead) // a killing blow cries out once, as a death
                     {
-                        Play(SoundId.Pain, health.transform.position + Vector3.up * 1.5f);
+                        Sound(SoundId.Pain, 1.5f);
                     }
                 };
-                fighter.Died = (health, hit) => Play(SoundId.Death, health.transform.position + Vector3.up * 1.2f);
+                fighter.Died = (health, hit) => Sound(SoundId.Death, 1.2f);
                 fighter.Health.Damaged += fighter.Damaged;
                 fighter.Health.Died += fighter.Died;
             }
@@ -649,13 +650,13 @@ namespace MedievalCombat.Feedback
 
                 if (climbs)
                 {
-                    Play(SoundId.StepStone, position); // a hand or a foot on the next rung
+                    Play(SoundId.StepStone, position, 1f, 1f, pair.Value.IsPlayer); // a hand or a foot on the next rung
                     continue;
                 }
 
                 if (Ground(position, out SurfaceKind surface))
                 {
-                    Play(surface == SurfaceKind.Dirt ? SoundId.StepSand : SoundId.StepStone, position);
+                    Play(surface == SurfaceKind.Dirt ? SoundId.StepSand : SoundId.StepStone, position, 1f, 1f, pair.Value.IsPlayer);
                 }
             }
         }

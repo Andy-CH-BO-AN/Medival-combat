@@ -567,6 +567,10 @@ namespace MedievalCombat.Arena
             _generated.Find("Boundary").gameObject.AddComponent<InvisibleWall>();
         }
 
+        /// <summary>
+        /// Keeps what is put there out of the saved scene. Not for people who live in play: FindObjectsByType
+        /// leaves out whatever is marked, and the sounds, the footprints and the duel would not know of them.
+        /// </summary>
         protected static void MarkDontSave(GameObject root)
         {
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true))

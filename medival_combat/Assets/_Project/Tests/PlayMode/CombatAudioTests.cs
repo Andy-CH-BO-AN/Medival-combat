@@ -190,6 +190,50 @@ namespace MedievalCombat.Tests
             Assert.That(_played, Has.No.Member(SoundId.StepSand));
         }
 
+        /// <summary>A town or an army on the move fills every voice there is for steps and swings.</summary>
+        [UnityTest]
+        public IEnumerator AmongACrowd_HisOwnStepsAndSwingsAreStillHeard()
+        {
+            _audio.Library = Library(SoundId.StepSand, SoundId.Whoosh);
+            var crowd = new List<MeleeCombatant>();
+            for (int i = 0; i < 6; i++)
+            {
+                crowd.Add(Fighter($"Other {i}", new Vector3(i - 8f, 0f, -6f), 0f));
+            }
+
+            MeleeCombatant player = Fighter("Player", new Vector3(5f, 0f, -6f), 0f);
+            player.gameObject.AddComponent<PlayerCombatInput>().enabled = false;
+            yield return new WaitForSecondsRealtime(NoticeSeconds);
+
+            int steps = 0, swings = 0;
+            _audio.Played += (id, at) =>
+            {
+                bool his = Mathf.Abs(at.x - player.transform.position.x) < 0.5f;
+                steps += his && id == SoundId.StepSand ? 1 : 0;
+                swings += his && id == SoundId.Whoosh ? 1 : 0;
+            };
+            foreach (MeleeCombatant other in crowd)
+            {
+                Assert.That(other.TryStartAttack(SwingDirection.Left), Is.True);
+            }
+
+            for (int i = 0; i < 10; i++)
+            {
+                foreach (MeleeCombatant one in crowd)
+                {
+                    one.transform.position += new Vector3(0f, 0f, 0.3f);
+                }
+
+                yield return null;
+                player.transform.position += new Vector3(0f, 0f, 0.3f);
+            }
+
+            Assert.That(_played.FindAll(id => id == SoundId.Whoosh).Count, Is.EqualTo(4), "the others fill the voices");
+            Assert.That(player.TryStartAttack(SwingDirection.Left), Is.True);
+            Assert.That(swings, Is.EqualTo(1), "his own swing");
+            Assert.That(steps, Is.GreaterThanOrEqualTo(2), "his own steps, one every 0.75 m");
+        }
+
         [UnityTest]
         public IEnumerator HeldBlock_RingsSteel_AndTheSwingWhooshes()
         {

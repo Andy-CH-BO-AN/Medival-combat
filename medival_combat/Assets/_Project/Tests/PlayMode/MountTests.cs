@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
@@ -21,6 +22,7 @@ namespace MedievalCombat.Tests
         private const string FieldPath = "Assets/_Project/Scenes/Duel_Grassland.unity";
         private const string VikingPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string FortressPath = "Assets/_Project/Scenes/Duel_Fortress.unity";
+        private const string TownPath = "Assets/_Project/Scenes/Duel_MedievalTown.unity";
         private const string TrainingPath = "Assets/_Project/Scenes/Training_Grassland.unity";
         private const string HintsKey = "MedievalCombat.HintsSeen";
 
@@ -61,6 +63,10 @@ namespace MedievalCombat.Tests
             _loaded = path;
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
         }
+
+        /// <summary>All of them in the scene. Not FindObjectsByType: that leaves out what the places mark DontSave, which is nearly all they build.</summary>
+        private IEnumerable<T> InScene<T>() where T : Component =>
+            SceneManager.GetSceneByPath(_loaded).GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>());
 
         // ------------------------------------------------------------------ the mounts themselves
 
@@ -317,9 +323,9 @@ namespace MedievalCombat.Tests
             Assert.That(DuelSettings.TrainingScene, Is.EqualTo(GameScenes.FieldTraining));
         }
 
-        /// <summary>On the open field, in a town and in the fortress, where they start further apart and the ropes of the ring are gone.</summary>
+        /// <summary>On the open field, in the towns and in the fortress, where they start further apart, the ropes of the ring are gone and nobody stands in the way.</summary>
         [UnityTest]
-        public IEnumerator ADuel_StartsBothInTheSaddle_WithRoomToCharge([Values(FieldPath, VikingPath, FortressPath)] string path)
+        public IEnumerator ADuel_StartsBothInTheSaddle_WithRoomToCharge([Values(FieldPath, TownPath, VikingPath, FortressPath)] string path)
         {
             DuelSettings.PlayerMount = 1;
             DuelSettings.OpponentMount = 2;
@@ -334,7 +340,8 @@ namespace MedievalCombat.Tests
             Assert.That(mine.Motor.IsGrounded, Is.True);
             Assert.That(match.Player.GetComponent<FirstPersonMotor>().IsCarried, Is.True);
             Assert.That(Vector3.Distance(mine.transform.position, theirs.transform.position), Is.GreaterThan(35f), "room to charge");
-            Assert.That(Object.FindObjectsByType<InvisibleWall>().Any(w => w.name == "Ring"), Is.False, "no ropes round them");
+            Assert.That(InScene<InvisibleWall>().Any(w => w.name == "Ring"), Is.False, "no ropes round them");
+            Assert.That(InScene<TownVillagerBrain>().Select(v => v.name), Is.Empty, "ridden down, they would all join in");
         }
 
         /// <summary>The grassland training ground the player walks into: the stone where the range begins, the far targets, every mount, the instructors, and a finished lesson that stays finished.</summary>
@@ -386,7 +393,7 @@ namespace MedievalCombat.Tests
             yield return Load(TrainingPath);
             yield return null;
             yield return null;
-            Assert.That(Object.FindObjectsByType<TextMesh>(), Is.Empty, "no writing stands about");
+            Assert.That(InScene<TextMesh>(), Is.Empty, "no writing stands about");
             Assert.That(Object.FindObjectsByType<DrillMaster>().Select(master => master.MineVerb), Is.EqualTo(new[] { "受教", "受教", "受教" }));
 
             var lessons = Object.FindAnyObjectByType<TrainingLessons>();

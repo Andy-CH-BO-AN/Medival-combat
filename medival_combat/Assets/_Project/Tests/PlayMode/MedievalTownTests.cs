@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using MedievalCombat.Modes;
 using NUnit.Framework;
 using UnityEngine;
@@ -335,6 +337,52 @@ namespace MedievalCombat.Tests
             {
                 Health h = other.GetComponent<Health>();
                 Assert.That(h.Current, Is.EqualTo(h.Max), $"{other.name} must not take friendly fire from fellow villagers");
+            }
+        }
+
+        /// <summary>
+        /// The guards on their round are heard to walk, and the villagers who come at him to swing, and they
+        /// leave footprints. Waits for one guard's step and for the first villager to get to him.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Townspeople_AreHeard_AndLeaveFootprints()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>().Teleport(new Vector3(-7.5f, 0f, -1.5f), 0f);
+            yield return null;
+
+            // He stands still and strikes nobody: what is heard away from him is theirs.
+            int steps = 0, swings = 0;
+            Object.FindAnyObjectByType<CombatAudio>().Played += (id, at) =>
+            {
+                bool his = Vector3.ProjectOnPlane(at - player.transform.position, Vector3.up).magnitude < 0.3f;
+                steps += !his && (id == SoundId.StepSand || id == SoundId.StepStone) ? 1 : 0;
+                swings += !his && id == SoundId.Whoosh ? 1 : 0;
+            };
+            float end = Time.time + 5f;
+            while (steps == 0)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "no guard on his round is heard");
+                yield return null;
+            }
+
+            var marks = Object.FindAnyObjectByType<SandMarks>();
+            int before = marks.FootprintCount;
+            Transform victim = town.Villagers[0];
+            victim.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, victim.position + Vector3.up * 1.6f,
+                Vector3.forward, 8f, player.gameObject, null));
+            end = Time.time + 6f;
+            while (swings == 0 || marks.FootprintCount < before + 5) // more than he leaves himself, pushed about
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"{swings} swings heard, {marks.FootprintCount - before} footprints");
+                yield return null;
             }
         }
 
