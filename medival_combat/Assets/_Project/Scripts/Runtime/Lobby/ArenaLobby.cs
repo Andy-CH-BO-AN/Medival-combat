@@ -83,6 +83,8 @@ namespace MedievalCombat.Lobby
         private bool _hasCalled; // a man, in this go of blows
         private float _struckLast;
         private readonly Collider[] _inTheWay = new Collider[16];
+        private Colosseum _colosseum;
+        private bool _outOfSight; // he is out in the city, and nobody sees what stands on the sand
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -126,6 +128,8 @@ namespace MedievalCombat.Lobby
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
+            _colosseum = FindAnyObjectByType<Colosseum>();
+            gameObject.AddComponent<CityReadout>().Watch(_colosseum);
         }
 
         /// <summary>Reads Interact and SwitchGrip from the Player map of the given asset; tests use their own.</summary>
@@ -220,6 +224,28 @@ namespace MedievalCombat.Lobby
 
             view.Target.TrackingTarget = _motor.CameraAnchor;
             view.transform.SetPositionAndRotation(_motor.CameraAnchor.position, _motor.CameraAnchor.rotation);
+        }
+
+        /// <summary>
+        /// While he walks in the city, the racks and the men waiting on the sand are not drawn, and as nobody
+        /// sees them they do not breathe either (they are culled completely).
+        /// </summary>
+        private void LeaveTheSand()
+        {
+            RomanCityView city = _colosseum != null ? _colosseum.City : null;
+            bool unseen = city != null && !city.ArenaMoves;
+            if (unseen == _outOfSight)
+            {
+                return;
+            }
+
+            _outOfSight = unseen;
+            foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
+            {
+                Transform part = renderer.transform;
+                bool his = part.IsChildOf(_player.transform) || (_mount != null && part.IsChildOf(_mount.transform));
+                renderer.forceRenderingOff = unseen && !his;
+            }
         }
 
         /// <summary>
@@ -436,6 +462,7 @@ namespace MedievalCombat.Lobby
 
             DressAsPicked();
             HoldWhatIsPicked();
+            LeaveTheSand();
 
             if (IsAsking)
             {

@@ -366,7 +366,7 @@ namespace MedievalCombat.EditorTools
                 Camera camera = go.AddComponent<Camera>();
                 camera.enabled = false;
                 camera.nearClipPlane = 0.05f;
-                camera.farClipPlane = 600f;
+                camera.farClipPlane = 1400f;
                 RenderQuality.Apply(camera, singleFrame: true);
                 camera.targetTexture = rt;
                 foreach (View view in views)
