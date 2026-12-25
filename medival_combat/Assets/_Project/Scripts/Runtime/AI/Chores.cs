@@ -24,6 +24,8 @@ namespace MedievalCombat.AI
         Basket,
         Sack,
         Wait,
+        /// <summary>Folds the hands and bows the head.</summary>
+        Pray,
     }
 
     /// <summary>
@@ -149,6 +151,9 @@ namespace MedievalCombat.AI
 
                 case Chore.Wait:
                     return Arms(V(-0.46f, -0.86f, -0.2f), V(0.62f, -0.4f, 0.42f), V(0.46f, -0.86f, -0.2f), V(-0.62f, -0.4f, 0.42f), 0f, 0f, 0f, 18f * Sin(t * 0.3f));
+
+                case Chore.Pray:
+                    return Arms(V(-0.1f, -0.88f, 0.4f), V(0.62f, 0.5f, 0.68f), V(0.1f, -0.88f, 0.4f), V(-0.62f, 0.5f, 0.68f), 4f + 2f * Sin(t * 0.5f), 0f, 20f + 5f * Sin(t * 0.37f), 0f);
 
                 default:
                     return Arms(Vector3.down, Vector3.down, Vector3.down, Vector3.down, 0f, 0f, 0f, 0f);

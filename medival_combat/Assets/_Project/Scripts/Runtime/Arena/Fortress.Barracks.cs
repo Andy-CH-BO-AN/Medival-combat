@@ -9,7 +9,7 @@ namespace MedievalCombat.Arena
     public sealed partial class Fortress
     {
         public const float BarracksFloor = 0.14f;
-        private const float BarracksWall = 2.9f, BarracksRise = 3.3f, BarracksLight = 0.46f;
+        private const float BarracksWall = 2.9f, BarracksRise = 3.3f, BarracksLight = 0.46f, FrameFoot = 0.68f;
 
         private void BuildBarracks(L.Plot plot)
         {
@@ -43,9 +43,9 @@ namespace MedievalCombat.Arena
                     full = lengthwise ? reach - 0.06f : reach - 0.06f - wall;
                     float line = face - 0.06f - wall * 0.5f;
                     Wall(Part.Plaster, Part.Plaster, new Vector3(-full, 0f, line), new Vector3(full, 0f, line), 0.6f, BarracksWall, wall, 1f, BarracksLight * 1.05f, _colWood, holes);
-                    LongFrame(reach - 0.06f, face - 0.03f, 1f, holes, timber);
+                    LongFrame(reach - 0.06f, face - 0.03f, 1f, holes, timber, FrameFoot, BarracksWall - 0.1f);
                     Within(new Vector3(0f, 0f, 2f * line), Quaternion.Euler(0f, 180f, 0f), () => Indoors(BarracksLight, () =>
-                        LongFrame(reach - 0.3f, line + wall * 0.5f + 0.02f, -1f, holes, timber)));
+                        LongFrame(reach - 0.3f, line + wall * 0.5f + 0.02f, -1f, holes, timber, FrameFoot, BarracksWall - 0.1f)));
                     foreach (Opening o in windows)
                     {
                         Casement(o, line, wall);
@@ -93,97 +93,6 @@ namespace MedievalCombat.Arena
             Chimney(new Vector3(half - 0.85f, BarracksWall, 0f), BarracksWall + BarracksRise + 1.15f);
             _chimneyTops.Add(_place.MultiplyPoint3x4(new Vector3(half - 0.85f, BarracksWall + BarracksRise + 1.5f, 0f)));
             AtTown();
-        }
-
-        /// <summary>Posts, rails and braces on a wall towards +Z, clear of its openings, whose x runs the other way when <paramref name="hand"/> is -1.</summary>
-        private void LongFrame(float reach, float face, float hand, Opening[] openings, float timber)
-        {
-            const float low = 0.68f, high = BarracksWall - 0.1f;
-            bool Free(float a, float b)
-            {
-                foreach (Opening o in openings)
-                {
-                    float x = o.X * hand;
-                    if (b > x - o.Half - 0.05f && a < x + o.Half + 0.05f)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            }
-
-            int bays = Mathf.RoundToInt(reach * 2f / 1.45f);
-            float bay = reach * 2f / bays;
-            for (int i = 0; i <= bays; i++)
-            {
-                float x = -reach + bay * i, wide = i == 0 || i == bays ? 0.24f : 0.17f;
-                if (Free(x - wide * 0.5f, x + wide * 0.5f))
-                {
-                    Beam(new Vector3(x + Next(-0.02f, 0.02f), low - 0.08f, face), new Vector3(x, high, face), wide, 0.12f, Vector3.forward, Tone(timber));
-                }
-
-                if (i < bays && Free(x, x + bay))
-                {
-                    if (i == 0 || i == bays - 1)
-                    {
-                        Beam(new Vector3(i == 0 ? x + bay * 0.95f : x + bay * 0.05f, low, face - 0.01f), new Vector3(i == 0 ? x + bay * 0.05f : x + bay * 0.95f, high, face - 0.01f), 0.15f, 0.1f, Vector3.forward, Tone(timber));
-                    }
-                    else
-                    {
-                        Beam(new Vector3(x, 1.72f, face - 0.006f), new Vector3(x + bay, 1.72f, face - 0.006f), 0.13f, 0.11f, Vector3.forward, Tone(timber));
-                    }
-                }
-            }
-
-            Beam(new Vector3(-reach - 0.05f, high, face + 0.012f), new Vector3(reach + 0.05f, high, face + 0.012f), 0.2f, 0.14f, Vector3.forward, Tone(timber));
-            // The sill beam runs on both sides of a door.
-            float from = -reach;
-            foreach (Opening o in openings)
-            {
-                if (o.Sill < 0.5f)
-                {
-                    Beam(new Vector3(from, low, face + 0.012f), new Vector3(o.X * hand - o.Half, low, face + 0.012f), 0.18f, 0.14f, Vector3.forward, Tone(timber));
-                    from = o.X * hand + o.Half;
-                }
-
-                foreach (float s in new[] { -1f, 1f })
-                {
-                    Beam(new Vector3(o.X * hand + s * (o.Half + 0.07f), Mathf.Max(o.Sill, 0.05f) - 0.05f, face), new Vector3(o.X * hand + s * (o.Half + 0.07f), o.Top + 0.06f, face), 0.15f, 0.15f, Vector3.forward, Tone(timber));
-                }
-
-                Beam(new Vector3(o.X * hand - o.Half - 0.2f, o.Top + 0.08f, face + 0.01f), new Vector3(o.X * hand + o.Half + 0.2f, o.Top + 0.08f, face + 0.01f), 0.16f, 0.17f, Vector3.forward, Tone(timber));
-                if (o.Sill > 0.5f)
-                {
-                    Beam(new Vector3(o.X * hand - o.Half - 0.2f, o.Sill - 0.05f, face + 0.02f), new Vector3(o.X * hand + o.Half + 0.2f, o.Sill - 0.05f, face + 0.02f), 0.1f, 0.19f, Vector3.forward, Tone(timber));
-                }
-            }
-
-            Beam(new Vector3(from, low, face + 0.012f), new Vector3(reach, low, face + 0.012f), 0.18f, 0.14f, Vector3.forward, Tone(timber));
-        }
-
-        /// <summary>An unglazed window: two bars across it, and shutters folded back outside.</summary>
-        private void Casement(Opening o, float line, float wall)
-        {
-            Beam(new Vector3(o.X, o.Sill, line), new Vector3(o.X, o.Top, line), 0.055f, 0.055f, Vector3.forward, Tone(0.8f));
-            Beam(new Vector3(o.X - o.Half, (o.Sill + o.Top) * 0.5f, line), new Vector3(o.X + o.Half, (o.Sill + o.Top) * 0.5f, line), 0.05f, 0.05f, Vector3.forward, Tone(0.8f));
-            foreach (float x in new[] { -1f, 1f })
-            {
-                Within(new Vector3(o.X + x * (o.Half + 0.14f), o.Sill, line + wall * 0.5f + 0.16f), Quaternion.Euler(0f, -x * Next(6f, 18f), 0f), () =>
-                {
-                    float wide = o.Half * 0.95f;
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float c = x * wide * (i + 0.5f) / 3f;
-                        Beam(new Vector3(c, 0f, 0f), new Vector3(c, o.Height, 0f), wide / 3f - 0.006f, 0.03f, Vector3.forward, Tone(1.25f, 0.12f));
-                    }
-
-                    foreach (float y in new[] { 0.16f, o.Height - 0.16f })
-                    {
-                        Beam(new Vector3(0f, y, 0.025f), new Vector3(x * wide, y, 0.025f), 0.06f, 0.025f, Vector3.forward, Tone(1.1f));
-                    }
-                });
-            }
         }
 
         /// <summary>Between walls that are <paramref name="half"/> and <paramref name="deep"/> from the middle.</summary>

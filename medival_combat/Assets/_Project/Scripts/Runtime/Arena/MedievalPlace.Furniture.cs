@@ -7,23 +7,105 @@ using UnityEngine.Rendering;
 namespace MedievalCombat.Arena
 {
     /// <summary>What stands in rooms. Each piece is built at a spot of the present space and looks towards its own +Z.</summary>
-    public sealed partial class Fortress
+    public abstract partial class MedievalPlace
     {
-        private readonly List<Vector3> _wicks = new List<Vector3>();
+        private List<Vector3> _wicks = new List<Vector3>();
+        private List<(Vector3 at, float radius, float reach, float power, bool flames, bool outside)> _fires =
+            new List<(Vector3, float, float, float, bool, bool)>();
+        private readonly List<Light> _torches = new List<Light>();
+        private Transform _weaponProps;
 
-        private void Piece(Vector3 at, float yaw, Action build) => Within(at, Quaternion.Euler(0f, yaw, 0f), build);
+        /// <summary>Additive, for flames; null: fires only shine.</summary>
+        protected virtual Material FireMaterial => null;
+        /// <summary>Real shields, swords and polearms for walls and racks; without them, plain ones are drawn.</summary>
+        protected virtual GameObject[] WallShields => null;
+        protected virtual GameObject[] RackSwords => null;
+        protected virtual GameObject[] RackSpears => null;
+        /// <summary>The fires out of doors.</summary>
+        protected IReadOnlyList<Light> Torches => _torches;
+        protected Transform WeaponProps => _weaponProps != null ? _weaponProps : (_weaponProps = Group("WeaponProps"));
+
+        private void ForgetFires()
+        {
+            _wicks.Clear();
+            _fires.Clear();
+            _torches.Clear();
+            _weaponProps = null;
+        }
+
+        protected void Piece(Vector3 at, float yaw, Action build) => Within(at, Quaternion.Euler(0f, yaw, 0f), build);
 
         // ------------------------------------------------------------------ light
 
+        /// <summary>A fire in the present space: its flames (unless it is only a candle's light) and how far and strongly it shines.</summary>
+        protected void Burn(Vector3 at, float radius, float reach, float power, bool flames = true, bool outside = false) =>
+            _fires.Add((_place.MultiplyPoint3x4(at), radius, reach, power, flames, outside));
+
+        protected void BuildFires(Transform parent = null)
+        {
+            Transform root = Group("Fires");
+            root.SetParent(parent != null ? parent : _generated, false);
+            foreach ((Vector3 at, float radius, float reach, float power, bool flames, bool outside) in _fires)
+            {
+                if (flames && FireMaterial != null)
+                {
+                    Thicken(Flames.Fire(root, at, radius, FireMaterial), radius);
+                }
+
+                Light light = Flames.Glow(root, at + Vector3.up * (flames ? radius * 2f : 0.05f), radius);
+                light.range = reach;
+                light.intensity = power;
+                if (light.TryGetComponent(out FireFlicker flicker))
+                {
+                    // Reads the brightness it is given here as its own.
+                    flicker.enabled = false;
+                    DestroyImmediate(flicker);
+                    light.gameObject.AddComponent<FireFlicker>();
+                }
+
+                if (outside)
+                {
+                    _torches.Add(light);
+                }
+            }
+
+            MarkDontSave(root.gameObject);
+        }
+
+        /// <summary>
+        /// Flames that hold together: these fires are small next to a brazier of the arena, and seen by
+        /// day, where a few sparks this far apart would not show.
+        /// </summary>
+        private static void Thicken(ParticleSystem fire, float radius)
+        {
+            ParticleSystem.MainModule main = fire.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f + radius * 1.8f, 0.25f + radius * 3.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(radius * 1.6f, radius * 2.6f);
+            ParticleSystem.EmissionModule emission = fire.emission;
+            emission.rateOverTime = 75f;
+        }
+
+        /// <summary>A torch in an iron ring on a wall that faces +Z of the present space.</summary>
+        protected void Torch(Vector3 at, float reach = 8f, float power = 2.4f, bool outside = false)
+        {
+            Fine(Part.Iron).Box(at + new Vector3(-0.05f, -0.16f, 0f), at + new Vector3(0.05f, 0.12f, 0.03f), Dye(Color.white));
+            Fine(Part.Iron).Beam(at, at + new Vector3(0f, 0.02f, 0.2f), 0.03f, 0.03f, Vector3.up, Dye(Color.white));
+            Fine(Part.Iron).Lathe(at + new Vector3(0f, 0f, 0.2f), new[] { new Vector2(0.045f, -0.02f), new Vector2(0.055f, 0f), new Vector2(0.045f, 0.02f) }, 8, Dye(Color.white));
+            Fine(Part.Timber).Log(at + new Vector3(0f, -0.3f, 0.15f), at + new Vector3(0f, 0.2f, 0.22f), 0.022f, 0.035f, 7, Tone(1.1f), Next(0f, 9f));
+            Fine(Part.Goods).Stone(at + new Vector3(0f, 0.22f, 0.22f), new Vector3(0.05f, 0.07f, 0.05f), Next(0f, 9f), Dye(new Color(0.16f, 0.1f, 0.07f)), 4);
+            Burn(at + new Vector3(0f, 0.26f, 0.23f), 0.075f, reach, power, true, outside);
+        }
+
         /// <summary>A wax candle; its flame is drawn with all the others by <see cref="BuildWicks"/>.</summary>
-        private void Candle(Vector3 at, float tall = 0.16f)
+        protected void Candle(Vector3 at, float tall = 0.16f)
         {
             Fine(Part.Goods).Log(at, at + Vector3.up * tall, 0.018f, 0.016f, 7, Dye(new Color(2f, 1.9f, 1.55f)));
             _wicks.Add(_place.MultiplyPoint3x4(at + Vector3.up * (tall + 0.045f)));
         }
 
         /// <summary>A wheel of candles on a chain.</summary>
-        private void Chandelier(Vector3 at, float radius, float chain, float reach, float power)
+        protected void Chandelier(Vector3 at, float radius, float chain, float reach, float power)
         {
             const int candles = 8;
             for (int i = 0; i < candles; i++)
@@ -46,9 +128,9 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The flames of all candles: two crossed cards each, in one mesh.</summary>
-        private void BuildWicks()
+        protected void BuildWicks(Transform parent = null)
         {
-            if (_wicks.Count == 0 || kit.fire == null)
+            if (_wicks.Count == 0 || FireMaterial == null)
             {
                 return;
             }
@@ -81,11 +163,11 @@ namespace MedievalCombat.Arena
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             _ownedMeshes.Add(mesh);
-            Plant("CandleFlames", mesh, kit.fire, _generated);
+            Plant("CandleFlames", mesh, FireMaterial, parent != null ? parent : _generated);
         }
 
         /// <summary>A fireplace whose back is on the wall at z = 0, its hood going up to <paramref name="ceiling"/>.</summary>
-        private void Hearth(Vector3 at, float yaw, float wide, float ceiling, float reach, float power, bool cauldron = false)
+        protected void Hearth(Vector3 at, float yaw, float wide, float ceiling, float reach, float power, bool cauldron = false)
         {
             const float deep = 0.75f, mouth = 1.25f;
             Piece(at, yaw, () =>
@@ -122,13 +204,13 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private void Cauldron(Vector3 at, float r) =>
+        protected void Cauldron(Vector3 at, float r) =>
             Fine(Part.Iron).Lathe(at, new[] { new Vector2(0.01f, 0f), new Vector2(r * 0.7f, r * 0.12f), new Vector2(r, r * 0.6f), new Vector2(r * 0.96f, r * 1.05f), new Vector2(r * 0.8f, r * 1.3f), new Vector2(r * 0.92f, r * 1.42f), new Vector2(r * 0.76f, r * 1.4f), new Vector2(r * 0.74f, r * 1.1f), new Vector2(0.01f, r * 1.1f) }, 16, Dye(Color.white));
 
         // ------------------------------------------------------------------ tables, chairs, chests, shelves
 
         /// <summary>A trestle table along X, with a bench on each side.</summary>
-        private void Table(Vector3 at, float yaw, float length, float wide = 0.9f, bool benches = true, bool laid = true)
+        protected void Table(Vector3 at, float yaw, float length, float wide = 0.9f, bool benches = true, bool laid = true)
         {
             Piece(at, yaw, () =>
             {
@@ -183,9 +265,9 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private void Mug(Vector3 at) => Fine(Part.Timber).Lathe(at, new[] { new Vector2(0.001f, 0f), new Vector2(0.045f, 0f), new Vector2(0.04f, 0.11f), new Vector2(0.032f, 0.11f), new Vector2(0.03f, 0.03f), new Vector2(0.001f, 0.03f) }, 9, Tone(1.6f));
+        protected void Mug(Vector3 at) => Fine(Part.Timber).Lathe(at, new[] { new Vector2(0.001f, 0f), new Vector2(0.045f, 0f), new Vector2(0.04f, 0.11f), new Vector2(0.032f, 0.11f), new Vector2(0.03f, 0.03f), new Vector2(0.001f, 0.03f) }, 9, Tone(1.6f));
 
-        private void Bench(Vector3 at, float yaw, float length)
+        protected void Bench(Vector3 at, float yaw, float length)
         {
             Piece(at, yaw, () =>
             {
@@ -201,7 +283,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A chair with a tall back; a lord's one has arms, a cushion and a carved top.</summary>
-        private void Chair(Vector3 at, float yaw, bool lord = false)
+        protected void Chair(Vector3 at, float yaw, bool lord = false)
         {
             Piece(at, yaw, () =>
             {
@@ -231,7 +313,7 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private void Chest(Vector3 at, float yaw, float wide = 1f)
+        protected void Chest(Vector3 at, float yaw, float wide = 1f)
         {
             Piece(at, yaw, () =>
             {
@@ -257,7 +339,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Shelves against a wall, with pots and jars, or books and scrolls.</summary>
-        private void Shelves(Vector3 at, float yaw, float wide, bool books)
+        protected void Shelves(Vector3 at, float yaw, float wide, bool books)
         {
             Piece(at, yaw, () =>
             {
@@ -306,7 +388,7 @@ namespace MedievalCombat.Arena
         // ------------------------------------------------------------------ beds
 
         /// <summary>A soldier's bed two high, head at -X.</summary>
-        private void Bunk(Vector3 at, float yaw)
+        protected void Bunk(Vector3 at, float yaw)
         {
             Piece(at, yaw, () =>
             {
@@ -343,7 +425,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A straw mattress with a pillow at -X and a blanket thrown over it.</summary>
-        private void Mattress(Vector3 at, float half, float deep, float thick, Part blanket)
+        protected void Mattress(Vector3 at, float half, float deep, float thick, Part blanket)
         {
             float wave = Next(0f, 90f);
             Vector3 On(float x, float z, float up)
@@ -362,7 +444,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A great bed with posts and curtains, head at -Z.</summary>
-        private void LordsBed(Vector3 at, float yaw, Part cloth)
+        protected void LordsBed(Vector3 at, float yaw, Part cloth)
         {
             Piece(at, yaw, () =>
             {
@@ -400,11 +482,11 @@ namespace MedievalCombat.Arena
         private static readonly Part[] ShieldPaints = { Part.ClothRed, Part.ClothBlue, Part.ClothOchre, Part.ClothCream };
 
         /// <summary>A real shield hung on a wall towards +Z (falls back to a painted disc if no prefabs are wired).</summary>
-        private void Shield(Vector3 at, float r, int kind)
+        protected void Shield(Vector3 at, float r, int kind)
         {
-            if (kit.wallShields != null && kit.wallShields.Length > 0)
+            if (WallShields != null && WallShields.Length > 0)
             {
-                GameObject prefab = kit.wallShields[Mathf.Abs(kind) % kit.wallShields.Length];
+                GameObject prefab = WallShields[Mathf.Abs(kind) % WallShields.Length];
                 if (prefab != null)
                 {
                     PropDisplay.PlaceShield(prefab, WeaponProps, _place, at, Quaternion.identity, r * 2f, clearance: 0.018f, cullHeight: 0.01f);
@@ -429,12 +511,12 @@ namespace MedievalCombat.Arena
             Fine(Part.Iron).Stone(at + new Vector3(0f, 0f, 0.05f + 0.16f * r), new Vector3(0.2f * r, 0.2f * r, 0.16f * r), 1f, Dye(Color.white * 1.6f), 7, 0f);
         }
 
-        private void Sword(Vector3 hilt, Vector3 way, Vector3 flat, float length = 0.95f)
+        protected void Sword(Vector3 hilt, Vector3 way, Vector3 flat, float length = 0.95f)
         {
             way.Normalize();
-            if (kit.rackSwords != null && kit.rackSwords.Length > 0 && kit.rackSwords[0] != null)
+            if (RackSwords != null && RackSwords.Length > 0 && RackSwords[0] != null)
             {
-                GameObject prefab = kit.rackSwords[0];
+                GameObject prefab = RackSwords[0];
                 Vector3 center = hilt + way * (length * 0.4f) - flat.normalized * 0.02f;
                 PropDisplay.PlaceWeaponCentered(prefab, WeaponProps, _place, center, way, flat, restOnSurface: true, cullHeight: 0.01f);
                 return;
@@ -447,12 +529,12 @@ namespace MedievalCombat.Arena
             Fine(Part.Iron).Stone(hilt - way * 0.17f, Vector3.one * 0.03f, 1f, Dye(Color.white * 1.6f), 5, 0f);
         }
 
-        private void Spear(Vector3 foot, Vector3 tip)
+        protected void Spear(Vector3 foot, Vector3 tip)
         {
             Vector3 way = (tip - foot).normalized;
-            if (kit.rackSpears != null && kit.rackSpears.Length > 0)
+            if (RackSpears != null && RackSpears.Length > 0)
             {
-                GameObject prefab = kit.rackSpears[_detail.Next(kit.rackSpears.Length)];
+                GameObject prefab = RackSpears[_detail.Next(RackSpears.Length)];
                 if (prefab != null)
                 {
                     PropDisplay.PlaceWeaponFromButt(prefab, WeaponProps, _place, foot, way, Vector3.forward, cullHeight: 0.01f);
@@ -466,7 +548,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A rack against a wall: real spears and partisans upright along it, or swords and axes hung in front.</summary>
-        private void ArmsRack(Vector3 at, float yaw, float wide, bool swords)
+        protected void ArmsRack(Vector3 at, float yaw, float wide, bool swords)
         {
             Piece(at, yaw, () =>
             {
@@ -482,8 +564,8 @@ namespace MedievalCombat.Arena
                     Beam(new Vector3(-half - 0.05f, y, 0.16f), new Vector3(half + 0.05f, y, 0.16f), 0.1f, 0.06f, Vector3.forward, Tone(1.1f));
                 }
 
-                bool realSwords = swords && kit.rackSwords != null && kit.rackSwords.Length > 0;
-                bool realSpears = !swords && kit.rackSpears != null && kit.rackSpears.Length > 0;
+                bool realSwords = swords && RackSwords != null && RackSwords.Length > 0;
+                bool realSpears = !swords && RackSpears != null && RackSpears.Length > 0;
                 float step = realSwords ? 0.42f : realSpears ? 0.28f : swords ? 0.24f : 0.2f;
                 int index = 0;
                 for (float x = -half + (realSwords ? 0.26f : 0.18f); x < half - (realSwords ? 0.20f : 0.12f); x += step)
@@ -492,7 +574,7 @@ namespace MedievalCombat.Arena
                     {
                         if (realSwords)
                         {
-                            GameObject prefab = kit.rackSwords[index++ % kit.rackSwords.Length];
+                            GameObject prefab = RackSwords[index++ % RackSwords.Length];
                             if (prefab != null)
                             {
                                 Bounds box = PropDisplay.BoundsOf(prefab);
@@ -523,7 +605,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A shirt of mail and a helmet on a post.</summary>
-        private void ArmourStand(Vector3 at, float yaw)
+        protected void ArmourStand(Vector3 at, float yaw)
         {
             Piece(at, yaw, () =>
             {
@@ -550,7 +632,8 @@ namespace MedievalCombat.Arena
         // ------------------------------------------------------------------ doors, rugs
 
         /// <summary>A boarded door leaf from its hinge along +X of its own turned space; nothing bumps into it.</summary>
-        private void Leaf(Vector3 hinge, float yaw, float wide, float tall)
+        /// <param name="round">How much lower its far edge is, for a door in an arch; by its width.</param>
+        protected void Leaf(Vector3 hinge, float yaw, float wide, float tall, float round = 0.42f)
         {
             Piece(hinge, yaw, () =>
             {
@@ -558,7 +641,7 @@ namespace MedievalCombat.Arena
                 float each = wide / boards;
                 for (int i = 0; i < boards; i++)
                 {
-                    float x = each * (i + 0.5f), t = (i + 0.5f) / boards, top = tall - 0.42f * wide * t * t;
+                    float x = each * (i + 0.5f), t = (i + 0.5f) / boards, top = tall - round * wide * t * t;
                     Fine(Part.WoodPlanks).Beam(new Vector3(x, 0.03f, 0f), new Vector3(x, top, 0f), each - 0.006f, 0.05f, Vector3.forward, Tone(1f, 0.12f), Next(0f, 9f));
                 }
 
@@ -578,7 +661,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A woven rug with a border, flat on the floor.</summary>
-        private void Rug(Vector3 at, float yaw, float wide, float deep, Part cloth, Part border)
+        protected void Rug(Vector3 at, float yaw, float wide, float deep, Part cloth, Part border)
         {
             Piece(at, yaw, () =>
             {
@@ -590,7 +673,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>An iron grille in a window of a wall whose middle is at z = 0 of the present space.</summary>
-        private void Grille(Opening o)
+        protected void Grille(Opening o)
         {
             for (float x = -o.Half + 0.17f; x < o.Half - 0.05f; x += 0.18f)
             {
@@ -600,6 +683,120 @@ namespace MedievalCombat.Arena
             for (float y = o.Sill + 0.3f; y < o.Top - o.Half * 0.4f; y += 0.36f)
             {
                 Fine(Part.Iron).Beam(new Vector3(o.X - o.Half, y, 0f), new Vector3(o.X + o.Half, y, 0f), 0.026f, 0.026f, Vector3.forward, Dye(Color.white));
+            }
+        }
+
+        // ------------------------------------------------------------------ on walls
+
+        /// <summary>Hangs things on a wall that faces <paramref name="yaw"/>; x runs along it.</summary>
+        protected void OnWall(Vector3 at, float yaw, Action build) => Within(at, Quaternion.Euler(0f, yaw, 0f), build);
+
+        /// <summary>A long banner hung flat on a wall towards +Z, with a cross on it.</summary>
+        protected void Banner(Vector3 top, float wide, float drop, Part cloth, Part mark = Part.ClothOchre)
+        {
+            Fine(Part.Timber).Log(top + new Vector3(-wide * 0.5f - 0.12f, 0f, 0.09f), top + new Vector3(wide * 0.5f + 0.12f, 0f, 0.09f), 0.03f, 0.03f, 7, Tone(1.1f), Next(0f, 9f));
+            float wave = Next(0f, 9f);
+            Vector3 On(float u, float v)
+            {
+                float x = (u - 0.5f) * wide, tail = v > 0.8f ? (v - 0.8f) / 0.2f * (0.5f - Mathf.Abs(u - 0.5f)) * wide * 0.7f : 0f;
+                return top + new Vector3(x, -v * drop + tail, 0.09f + 0.025f * Mathf.Sin(u * 9f + wave) * (0.3f + v) + 0.03f * v);
+            }
+
+            Color32 dye = Dye(Color.white * Next(0.9f, 1.05f), 0.4f);
+            Sheet(Fine(cloth), 14, 16, On, dye, Vector3.forward);
+            Color32 gold = Dye(new Color(1.15f, 1.1f, 0.9f), 0.2f);
+            Vector3 out1 = Vector3.forward * 0.012f;
+            Sheet(Fine(mark), 2, 8, (u, v) => On(Mathf.Lerp(0.43f, 0.57f, u), Mathf.Lerp(0.14f, 0.66f, v)) + out1, gold, Vector3.forward);
+            Sheet(Fine(mark), 8, 2, (u, v) => On(Mathf.Lerp(0.2f, 0.8f, u), Mathf.Lerp(0.29f, 0.29f + 0.14f * wide / drop, v)) + out1 * 1.2f, gold, Vector3.forward);
+        }
+
+        /// <summary>Posts, rails and braces on a wall towards +Z, clear of its openings, whose x runs the other way when <paramref name="hand"/> is -1.</summary>
+        protected void LongFrame(float reach, float face, float hand, Opening[] openings, float timber, float low, float high)
+        {
+            bool Free(float a, float b)
+            {
+                foreach (Opening o in openings)
+                {
+                    float x = o.X * hand;
+                    if (b > x - o.Half - 0.05f && a < x + o.Half + 0.05f)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            int bays = Mathf.RoundToInt(reach * 2f / 1.45f);
+            float bay = reach * 2f / bays;
+            for (int i = 0; i <= bays; i++)
+            {
+                float x = -reach + bay * i, wide = i == 0 || i == bays ? 0.24f : 0.17f;
+                if (Free(x - wide * 0.5f, x + wide * 0.5f))
+                {
+                    Beam(new Vector3(x + Next(-0.02f, 0.02f), low - 0.08f, face), new Vector3(x, high, face), wide, 0.12f, Vector3.forward, Tone(timber));
+                }
+
+                if (i < bays && Free(x, x + bay))
+                {
+                    if (i == 0 || i == bays - 1)
+                    {
+                        Beam(new Vector3(i == 0 ? x + bay * 0.95f : x + bay * 0.05f, low, face - 0.01f), new Vector3(i == 0 ? x + bay * 0.05f : x + bay * 0.95f, high, face - 0.01f), 0.15f, 0.1f, Vector3.forward, Tone(timber));
+                    }
+                    else
+                    {
+                        Beam(new Vector3(x, 1.72f, face - 0.006f), new Vector3(x + bay, 1.72f, face - 0.006f), 0.13f, 0.11f, Vector3.forward, Tone(timber));
+                    }
+                }
+            }
+
+            Beam(new Vector3(-reach - 0.05f, high, face + 0.012f), new Vector3(reach + 0.05f, high, face + 0.012f), 0.2f, 0.14f, Vector3.forward, Tone(timber));
+            // The sill beam runs on both sides of a door.
+            float from = -reach;
+            foreach (Opening o in openings)
+            {
+                if (o.Sill < 0.5f)
+                {
+                    Beam(new Vector3(from, low, face + 0.012f), new Vector3(o.X * hand - o.Half, low, face + 0.012f), 0.18f, 0.14f, Vector3.forward, Tone(timber));
+                    from = o.X * hand + o.Half;
+                }
+
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    Beam(new Vector3(o.X * hand + s * (o.Half + 0.07f), Mathf.Max(o.Sill, 0.05f) - 0.05f, face), new Vector3(o.X * hand + s * (o.Half + 0.07f), o.Top + 0.06f, face), 0.15f, 0.15f, Vector3.forward, Tone(timber));
+                }
+
+                Beam(new Vector3(o.X * hand - o.Half - 0.2f, o.Top + 0.08f, face + 0.01f), new Vector3(o.X * hand + o.Half + 0.2f, o.Top + 0.08f, face + 0.01f), 0.16f, 0.17f, Vector3.forward, Tone(timber));
+                if (o.Sill > 0.5f)
+                {
+                    Beam(new Vector3(o.X * hand - o.Half - 0.2f, o.Sill - 0.05f, face + 0.02f), new Vector3(o.X * hand + o.Half + 0.2f, o.Sill - 0.05f, face + 0.02f), 0.1f, 0.19f, Vector3.forward, Tone(timber));
+                }
+            }
+
+            Beam(new Vector3(from, low, face + 0.012f), new Vector3(reach, low, face + 0.012f), 0.18f, 0.14f, Vector3.forward, Tone(timber));
+        }
+
+        /// <summary>An unglazed window: two bars across it, and shutters folded back outside.</summary>
+        protected void Casement(Opening o, float line, float wall)
+        {
+            Beam(new Vector3(o.X, o.Sill, line), new Vector3(o.X, o.Top, line), 0.055f, 0.055f, Vector3.forward, Tone(0.8f));
+            Beam(new Vector3(o.X - o.Half, (o.Sill + o.Top) * 0.5f, line), new Vector3(o.X + o.Half, (o.Sill + o.Top) * 0.5f, line), 0.05f, 0.05f, Vector3.forward, Tone(0.8f));
+            foreach (float x in new[] { -1f, 1f })
+            {
+                Within(new Vector3(o.X + x * (o.Half + 0.14f), o.Sill, line + wall * 0.5f + 0.16f), Quaternion.Euler(0f, -x * Next(6f, 18f), 0f), () =>
+                {
+                    float wide = o.Half * 0.95f;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float c = x * wide * (i + 0.5f) / 3f;
+                        Beam(new Vector3(c, 0f, 0f), new Vector3(c, o.Height, 0f), wide / 3f - 0.006f, 0.03f, Vector3.forward, Tone(1.25f, 0.12f));
+                    }
+
+                    foreach (float y in new[] { 0.16f, o.Height - 0.16f })
+                    {
+                        Beam(new Vector3(0f, y, 0.025f), new Vector3(x * wide, y, 0.025f), 0.06f, 0.025f, Vector3.forward, Tone(1.1f));
+                    }
+                });
             }
         }
     }

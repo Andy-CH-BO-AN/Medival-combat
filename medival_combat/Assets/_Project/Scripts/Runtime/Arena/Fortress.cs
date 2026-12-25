@@ -56,16 +56,14 @@ namespace MedievalCombat.Arena
         [Tooltip("Duel scene keeps a light garrison; explore scene mans the full 100-man garrison.")]
         [SerializeField] private bool forDuels;
 
-        private readonly List<Light> _torches = new List<Light>();
         private readonly List<Transform> _garrison = new List<Transform>();
-        private readonly List<(Vector3 at, float radius, float reach, float power, bool flames, bool outside)> _fires =
-            new List<(Vector3, float, float, float, bool, bool)>();
-        private Transform _weaponProps;
-
-        private Transform WeaponProps => _weaponProps != null ? _weaponProps : (_weaponProps = Group("WeaponProps"));
 
         /// <summary>The fires out of doors; the ones inside do not change with the weather.</summary>
-        public override IReadOnlyList<Light> BrazierLights => _torches;
+        public override IReadOnlyList<Light> BrazierLights => Torches;
+        protected override Material FireMaterial => kit.fire;
+        protected override GameObject[] WallShields => kit.wallShields;
+        protected override GameObject[] RackSwords => kit.rackSwords;
+        protected override GameObject[] RackSpears => kit.rackSpears;
         public IReadOnlyList<Transform> Garrison => _garrison;
         public bool IsForDuels => forDuels;
         protected override float WalkRadius => L.WalkRadius;
@@ -128,13 +126,9 @@ namespace MedievalCombat.Arena
 
         protected override void Forget()
         {
-            _torches.Clear();
             _garrison.Clear();
-            _fires.Clear();
-            _wicks.Clear();
             _towerStairs.Clear();
             _towerRooms.Clear();
-            _weaponProps = null;
             _gates.Clear();
             _crenels.Clear();
             _stakesInTheWay = null;
@@ -174,67 +168,6 @@ namespace MedievalCombat.Arena
             }
 
             return InATower(p) || p.y < 3f && (L.Stable.Holds(p) || L.Smithy.Holds(p) || L.Shed.Holds(p));
-        }
-
-        // ------------------------------------------------------------------ fire and light
-
-        /// <summary>A fire in the present space: its flames (unless it is only a candle's light) and how far and strongly it shines.</summary>
-        private void Burn(Vector3 at, float radius, float reach, float power, bool flames = true, bool outside = false) =>
-            _fires.Add((_place.MultiplyPoint3x4(at), radius, reach, power, flames, outside));
-
-        private void BuildFires()
-        {
-            Transform root = Group("Fires");
-            foreach ((Vector3 at, float radius, float reach, float power, bool flames, bool outside) in _fires)
-            {
-                if (flames && kit.fire != null)
-                {
-                    Thicken(Flames.Fire(root, at, radius, kit.fire), radius);
-                }
-
-                Light light = Flames.Glow(root, at + Vector3.up * (flames ? radius * 2f : 0.05f), radius);
-                light.range = reach;
-                light.intensity = power;
-                if (light.TryGetComponent(out FireFlicker flicker))
-                {
-                    // Reads the brightness it is given here as its own.
-                    flicker.enabled = false;
-                    DestroyImmediate(flicker);
-                    light.gameObject.AddComponent<FireFlicker>();
-                }
-
-                if (outside)
-                {
-                    _torches.Add(light);
-                }
-            }
-
-            MarkDontSave(root.gameObject);
-        }
-
-        /// <summary>
-        /// Flames that hold together: these fires are small next to a brazier of the arena, and seen by
-        /// day, where a few sparks this far apart would not show.
-        /// </summary>
-        private static void Thicken(ParticleSystem fire, float radius)
-        {
-            ParticleSystem.MainModule main = fire.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.12f + radius * 1.8f, 0.25f + radius * 3.6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(radius * 1.6f, radius * 2.6f);
-            ParticleSystem.EmissionModule emission = fire.emission;
-            emission.rateOverTime = 75f;
-        }
-
-        /// <summary>A torch in an iron ring on a wall that faces +Z of the present space.</summary>
-        private void Torch(Vector3 at, float reach = 8f, float power = 2.4f, bool outside = false)
-        {
-            Fine(Part.Iron).Box(at + new Vector3(-0.05f, -0.16f, 0f), at + new Vector3(0.05f, 0.12f, 0.03f), Dye(Color.white));
-            Fine(Part.Iron).Beam(at, at + new Vector3(0f, 0.02f, 0.2f), 0.03f, 0.03f, Vector3.up, Dye(Color.white));
-            Fine(Part.Iron).Lathe(at + new Vector3(0f, 0f, 0.2f), new[] { new Vector2(0.045f, -0.02f), new Vector2(0.055f, 0f), new Vector2(0.045f, 0.02f) }, 8, Dye(Color.white));
-            Fine(Part.Timber).Log(at + new Vector3(0f, -0.3f, 0.15f), at + new Vector3(0f, 0.2f, 0.22f), 0.022f, 0.035f, 7, Tone(1.1f), Next(0f, 9f));
-            Fine(Part.Goods).Stone(at + new Vector3(0f, 0.22f, 0.22f), new Vector3(0.05f, 0.07f, 0.05f), Next(0f, 9f), Dye(new Color(0.16f, 0.1f, 0.07f)), 4);
-            Burn(at + new Vector3(0f, 0.26f, 0.23f), 0.075f, reach, power, true, outside);
         }
     }
 }

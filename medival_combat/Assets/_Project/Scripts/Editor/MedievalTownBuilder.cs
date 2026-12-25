@@ -113,7 +113,8 @@ namespace MedievalCombat.EditorTools
             };
 
             var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers, fists, cow, sheep, forDuels, guardKit);
+            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers, fists, cow, sheep, forDuels, guardKit,
+                AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/M_FX_Additive.mat"));
             if (!forDuels)
             {
                 root.gameObject.AddComponent<TownRaids>().Settings = AssetDatabase.LoadAssetAtPath<RaidSettings>(RaidPath);
