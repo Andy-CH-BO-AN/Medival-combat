@@ -84,7 +84,7 @@ namespace MedievalCombat.Lobby
         private float _struckLast;
         private readonly Collider[] _inTheWay = new Collider[16];
         private Colosseum _colosseum;
-        private bool _outOfSight; // he is out in the city, and nobody sees what stands on the sand
+        private bool? _outOfSight = false; // he is out in the city, and nobody sees what stands on the sand; null: look again
 
         public Picks Picks { get; private set; }
         public MeleeCombatant Player => _player;
@@ -435,6 +435,7 @@ namespace MedievalCombat.Lobby
         /// <summary>Whoever stands where the opponent is about to appear steps back.</summary>
         private void MakeRoomForHim()
         {
+            _outOfSight = null; // somebody else stands there now
             const float room = 2.4f; // for a mount too
             Vector3 off = Vector3.ProjectOnPlane(_player.transform.position - Opponents.ChallengerPlace, Vector3.up);
             if (_player.Ride == null && off.magnitude < room)
