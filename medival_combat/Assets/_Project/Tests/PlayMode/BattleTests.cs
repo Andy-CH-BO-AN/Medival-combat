@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
@@ -182,6 +183,27 @@ namespace MedievalCombat.Tests
             yield return Until(() => match.Men(false).Except(crew).Any(m => !m.IsDead && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
+        /// <summary>He used to push at their backs until the bridge was laid: they are solid, and stay where they are.</summary>
+        [UnityTest]
+        public IEnumerator WhoComesLateToTheFrontOfACrew_DoesNotGetStuckBehindTheOthers()
+        {
+            yield return LoadBattle(DuelField.Fortress, 12);
+            TestClock.Fast();
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            BridgeCart cart = match.Siege.Carts.First();
+            yield return Until(() => cart.Hands == cart.Places, 25f);
+
+            Vector3 Seen(MeleeCombatant man) => cart.transform.InverseTransformPoint(man.transform.position);
+            MeleeCombatant[] crew = match.Men(false).Where(m => m.AtWork != null).OrderBy(m => Seen(m).z).ToArray(); // the row behind comes first
+            MeleeCombatant[] behind = crew.Take(cart.Places / 2).OrderByDescending(m => Seen(m).x).ToArray();
+            MeleeCombatant late = crew.Skip(cart.Places / 2).OrderByDescending(m => Seen(m).x).First();
+            Vector3 between = (behind[0].transform.position + behind[1].transform.position) * 0.5f;
+            late.GetComponent<FirstPersonMotor>().Teleport(between - cart.Forward * 0.6f + Vector3.up * 0.05f, late.transform.eulerAngles.y);
+            yield return Until(() => cart.Hands < cart.Places, 2f);
+            yield return Until(() => cart.Hands == cart.Places, 5f);
+        }
+
         /// <summary>
         /// About a minute and a half of play: three crossings and three ladders have to be carried up from where
         /// they stand. Yours stand still, so that nobody throws them down again.
@@ -305,7 +327,7 @@ namespace MedievalCombat.Tests
         private static void Fell(MeleeCombatant man) =>
             man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 10000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
 
-        private static IEnumerator Until(System.Func<bool> done, float within)
+        private static IEnumerator Until(System.Func<bool> done, float within, [CallerLineNumber] int line = 0)
         {
             float end = Time.time + within;
             while (!done() && Time.time < end)
@@ -313,7 +335,7 @@ namespace MedievalCombat.Tests
                 yield return null;
             }
 
-            Assert.That(done(), Is.True, "in time");
+            Assert.That(done(), Is.True, $"in time: what line {line} waits for");
         }
     }
 #endif

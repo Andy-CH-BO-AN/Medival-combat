@@ -30,7 +30,7 @@
 
 ## 器械
 
-`SiegeEngine`：有人把手放上去才會動，人越多越快。推的人用 `Station.Work`（`Handhold`）跟著走，武器背在背上；敵人到面前就放手打。推的人倒下，`Siege` 找最近有空的人補上。器械打不壞，擋它只能射推它的人。
+`SiegeEngine`：有人把手放上去才會動，人越多越快。推的人用 `Station.Work`（`Handhold`）跟著走，武器背在背上；敵人到面前就放手打。推的人倒下，`Siege` 找最近有空的人補上。兩個人互換位置能少走路就換（`SiegeEngine.ChangePlaces`）：人會互相擋住，站好的人中間擠不過去。器械打不壞，擋它只能射推它的人。
 
 模型在 `Fortress.Engines.cs`，用和堡壘一樣的工具畫。器械有 `Rigidbody` 的時候不算地面。
 
