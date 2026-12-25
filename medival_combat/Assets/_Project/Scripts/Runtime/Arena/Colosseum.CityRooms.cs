@@ -166,7 +166,7 @@ namespace MedievalCombat.Arena
             Room(bay, x0, x1, wall, back, first, first + UpperStorey - 0.1f, new Color(0.94f, 0.90f, 0.82f), new Color(0.80f, 0.62f, 0.44f), OldOak, floored: false); // its floor has the stair's opening
 
             For(Detail.Inside, () => FurnishTavern(new Bay(bay.At(0f, 0f, 0f), bay.Along, bay.Out), x0, sx, wall, back, ground, first, counter.X));
-            _lot.Rooms.Add(new Bounds(bay.At(middle, 3.6f, deep * 0.5f), new Vector3(9f, 7f, 9f)));
+            _lot.Rooms.Add(new RomanCityView.Box(bay.At(middle, 3.6f, deep * 0.5f), bay.FacingOut, new Vector3(house.Wide, 7.2f, deep)));
             _lot.Fires.Add((bay.At(x0 + 0.65f, ground + 0.62f, back - 0.7f), 0.24f, true));
         }
 
@@ -317,7 +317,7 @@ namespace MedievalCombat.Arena
             Mesh(Part.Trim).Box(bay.At(wide * 0.5f, 3.35f, -0.03f), new Vector3(5.2f, 0.3f, 0.3f), bay.FacingOut);
             Room(bay, 0.2f, wide - 0.2f, wall, back, ground, 3.95f, inside, new Color(0.20f, 0.13f, 0.12f), new Color(0.9f, 0.86f, 0.78f));
             For(Detail.Inside, () => house.Yard(new Bay(bay.At(wide * 0.5f, ground, wall), bay.Along, bay.Out), wide * 0.5f - 0.2f, back - wall));
-            _lot.Rooms.Add(new Bounds(bay.At(wide * 0.5f, 2f, back * 0.5f), new Vector3(wide, 4f, wide)));
+            _lot.Rooms.Add(new RomanCityView.Box(bay.At(wide * 0.5f, 2f, back * 0.5f), bay.FacingOut, new Vector3(wide, 4f, back)));
         }
 
         /// <summary>A covered walk round all four sides of a yard.</summary>
@@ -838,8 +838,8 @@ namespace MedievalCombat.Arena
             Disc(Mesh(Part.Water), centre + up2 + Vector3.up * 0.5f, 4.27f, 32);
             _collision.Lathe(centre + up2, new[] { new Vector2(5.4f, 0f), new Vector2(4.6f, 0.62f), new Vector2(4.25f, 0.62f), new Vector2(4.2f, 0f) }, 20);
 
-            _lot.Rooms.Add(new Bounds(centre + Vector3.up * 3f, new Vector3(radius * 2f, 7f, radius * 2f)));
-            _lot.Rooms.Add(new Bounds(bay.At(0f, 3f, start + inner * 0.5f), new Vector3(hall * 2f, 6f, hall * 2f)));
+            _lot.Rooms.Add(new RomanCityView.Box(centre + Vector3.up * 3f, bay.FacingOut, new Vector3(radius * 2f, 7f, radius * 2f)));
+            _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, 3f, start + inner * 0.5f), bay.FacingOut, new Vector3(hall * 2f, 6f, inner)));
             For(Detail.Inside, () => FurnishBaths(hallBay, hall, inner - 1.2f, floor, centre, bay));
             foreach (float s in new[] { -1f, 1f })
             {

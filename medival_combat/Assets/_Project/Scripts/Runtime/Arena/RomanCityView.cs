@@ -39,12 +39,30 @@ namespace MedievalCombat.Arena
         /// <summary>On in play. Off, everything is drawn finely and moves, for comparison (F4 with the readout up).</summary>
         public static bool Sparing { get; set; } = true;
 
+        /// <summary>A box that stands at any angle: a room, or a place where nobody rides.</summary>
+        public readonly struct Box
+        {
+            public readonly Vector3 Centre, Size;
+            public readonly Quaternion Turn;
+
+            public Box(Vector3 centre, Quaternion turn, Vector3 size) => (Centre, Turn, Size) = (centre, turn, size);
+
+            public bool Contains(Vector3 place) => SqrDistance(place) <= 0f;
+
+            public float SqrDistance(Vector3 place)
+            {
+                Vector3 off = Quaternion.Inverse(Turn) * (place - Centre);
+                var over = new Vector3(Mathf.Max(0f, Mathf.Abs(off.x) - Size.x * 0.5f), Mathf.Max(0f, Mathf.Abs(off.y) - Size.y * 0.5f), Mathf.Max(0f, Mathf.Abs(off.z) - Size.z * 0.5f));
+                return over.sqrMagnitude;
+            }
+        }
+
         /// <summary>Renderers of one lot by <c>Colosseum.Detail</c>.</summary>
         public sealed class Lot
         {
             internal readonly List<Renderer>[] Drawn = { new List<Renderer>(), new List<Renderer>(), new List<Renderer>(), new List<Renderer>() };
             internal readonly List<(GameObject go, Vector3 at)> Fires = new List<(GameObject, Vector3)>();
-            internal IReadOnlyList<Bounds> Rooms;
+            internal IReadOnlyList<Box> Rooms;
             internal Bounds Bounds;
             internal bool Any, Known, Seen = true, Fine = true, Furnished = true;
 
@@ -70,6 +88,7 @@ namespace MedievalCombat.Arena
         private Vector3 _seenFrom = new Vector3(0f, -999f, 0f), _seenTowards;
         private float _edge = 51f; // of the picture, left and right (degrees)
         private readonly bool[] _facing = new bool[L.ExitTunnelDegrees.Length];
+        private Environment.WeatherKind _weather; // when he left the arena
         private bool _up, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
 
         /// <summary>The viewer is out in the city (or in a tunnel past its middle).</summary>
@@ -310,6 +329,18 @@ namespace MedievalCombat.Arena
             if (_colosseum.SpectatorPool != null)
             {
                 _colosseum.SpectatorPool.gameObject.SetActive(seen);
+            }
+
+            // Weather that changed meanwhile was mirrored in an arena without its public: look at it again.
+            Environment.WeatherController weather = Environment.WeatherController.Active;
+            if (weather != null)
+            {
+                if (seen && weather.Current != _weather)
+                {
+                    weather.MirrorAgain();
+                }
+
+                _weather = weather.Current;
             }
         }
 

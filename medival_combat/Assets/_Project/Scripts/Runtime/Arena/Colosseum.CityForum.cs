@@ -331,7 +331,7 @@ namespace MedievalCombat.Arena
 
                 Mesh(Part.Marble).Tint = Color.white;
                 For(Detail.Inside, () => TempleHall(new Bay(bay.At(0f, under, hall + thick), bay.Along, bay.Out), inner - thick, longSide - thick * 2f, columns));
-                _lot.Rooms.Add(new Bounds(bay.At(0f, under + 3f, (hall + back) * 0.5f), new Vector3(inner * 2f + 2f, 7f, longSide + 5f)));
+                _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, under + 3f, (hall + back) * 0.5f), bay.FacingOut, new Vector3(inner * 2f + 2f, 7f, longSide + 5f)));
                 foreach (float s in new[] { -1f, 1f })
                 {
                     // The leaves stand open against the wall of the porch's inner side.
@@ -626,7 +626,7 @@ namespace MedievalCombat.Arena
             }
 
             For(Detail.Inside, () => BasilicaHall(step, nave, halfL - thick));
-            _lot.Rooms.Add(new Bounds(BasilicaMiddle + Vector3.up * 3f, new Vector3(BasilicaWide, 7f, BasilicaLong)));
+            _lot.Rooms.Add(new RomanCityView.Box(BasilicaMiddle + Vector3.up * 3f, Quaternion.identity, new Vector3(BasilicaWide, 7f, BasilicaLong)));
         }
 
         /// <summary>Marble floor, the judge's platform in the north, tables of clerks and money changers, benches, lamps.</summary>

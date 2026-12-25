@@ -145,6 +145,7 @@ namespace MedievalCombat.Arena
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY * 0.5f - 0.5f, 0f), new Vector3(x1 - x0, WalkY + 1f, C.WallHalf * 2f), bay.FacingOut);
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
             Stop(bay, x0, x1, WalkY, WalkY + 1.03f, 0.35f, gap, WallIn - 0.35f);
+            _lot.OnFoot.Add(new RomanCityView.Box(bay.At((x0 + x1) * 0.5f, WalkY + 1f, 0f), bay.FacingOut, new Vector3(x1 - x0, 2.6f, C.WallHalf * 2f + 0.2f)));
             if (run.Stairs)
             {
                 WallStairs(bay, x0 + run0, 1f, climb);
@@ -184,6 +185,7 @@ namespace MedievalCombat.Arena
             Mesh(Part.Facade).Tint = Tufa;
             Solid(Part.Facade, up.At(0f, WalkY * 0.5f, climb + 0.85f), new Vector3(half * 2f, WalkY, 1.72f), up.FacingOut);
             Mesh(Part.Facade).Tint = Color.white;
+            _lot.OnFoot.Add(new RomanCityView.Box(up.At(0f, WalkY * 0.5f + 1f, climb * 0.5f + 1f), up.FacingOut, new Vector3(half * 2f, WalkY + 2f, climb + 1.6f)));
             // A low wall on its open side, stepping up with it.
             MeshBuilder stone = Mesh(Part.Trim);
             Vector3 aside = bay.Out * (half - 0.09f);
@@ -241,7 +243,7 @@ namespace MedievalCombat.Arena
             trim.Tint = Color.white;
             Battlement(bay, TowerHalf, TowerFront, TowerBack, roof, shade);
             For(Detail.Inside, () => GuardRoom(bay, number));
-            _lot.Rooms.Add(new Bounds(bay.At(0f, WalkY + 1.8f, mid), new Vector3(8f, 4f, 8f)));
+            _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, mid), bay.FacingOut, new Vector3(TowerHalf * 2f, 4f, deep)));
             if (number % 3 == 0)
             {
                 _lot.Fires.Add((bay.At(2.2f, WalkY + 1.02f, 0.9f), 0.2f, true));
@@ -346,8 +348,11 @@ namespace MedievalCombat.Arena
 
             MeshBuilder stone = Mesh(Part.Facade), trim = Mesh(Part.Trim), brick = Mesh(Part.Brick);
             stone.Tint = Tufa * 1.06f;
-            Panel(stone, bay, -half, half, 0f, WalkY + 3.9f, WithWindows(holes, half, true), front);
-            Panel(stone, bay, -half, half, 0f, WalkY + 3.9f, WithWindows(holes, half, false), back, inside: true);
+            List<Hole> toCountry = Windows(half, true), toTown = Windows(half, false);
+            Panel(stone, bay, -half, half, 0f, WalkY, holes, front);
+            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, toCountry, front);
+            Panel(stone, bay, -half, half, 0f, WalkY, holes, back, inside: true);
+            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, toTown, back, inside: true);
             stone.Tint = Color.white;
             foreach (Hole hole in holes)
             {
@@ -399,19 +404,19 @@ namespace MedievalCombat.Arena
             }
 
             // The chamber above, on the level of the walk.
-            Stop(bay, -half, half, WalkY - 0.6f, WalkY + 3.9f, 0.6f, WithWindows(new List<Hole>(), half, true), front);
-            Stop(bay, -half, half, WalkY - 0.6f, WalkY + 3.9f, 0.6f, WithWindows(new List<Hole>(), half, false), back - 0.6f);
+            Stop(bay, -half, half, WalkY - 0.6f, WalkY + 3.9f, 0.6f, toCountry, front);
+            Stop(bay, -half, half, WalkY - 0.6f, WalkY + 3.9f, 0.6f, toTown, back - 0.6f);
             Stop(bay, -half, half, 0f, WalkY - 0.6f, 0.6f, holes, front);
             Stop(bay, -half, half, 0f, WalkY - 0.6f, 0.6f, holes, back - 0.6f);
             stone.Tint = new Color(0.66f, 0.60f, 0.52f);
-            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, WithWindows(new List<Hole>(), half, true), front + 0.6f, inside: true);
-            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, WithWindows(new List<Hole>(), half, false), back - 0.6f);
-            foreach (Hole w in WithWindows(new List<Hole>(), half, true))
+            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, toCountry, front + 0.6f, inside: true);
+            Panel(stone, bay, -half, half, WalkY, WalkY + 3.9f, toTown, back - 0.6f);
+            foreach (Hole w in toCountry)
             {
                 Reveal(stone, bay, w, front, front + 0.6f);
             }
 
-            foreach (Hole w in WithWindows(new List<Hole>(), half, false))
+            foreach (Hole w in toTown)
             {
                 Reveal(stone, bay, w, back - 0.6f, back);
             }
@@ -432,23 +437,17 @@ namespace MedievalCombat.Arena
 
             stone.Tint = Color.white;
             For(Detail.Inside, () => Windlass(bay, front));
-            _lot.Rooms.Add(new Bounds(bay.At(0f, WalkY + 1.8f, 0f), new Vector3(half * 2f, 4f, half * 2f)));
+            _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, (front + back) * 0.5f), bay.FacingOut, new Vector3(half * 2f, 4f, back - front)));
             foreach (float s in new[] { -1f, 1f })
             {
                 HangCloth(new Bay(bay.At(0f, 0f, back), -bay.Along, -bay.Out), s * (half + TowerHalf), 6.6f, -0.42f, 1.5f, 4.1f, 4, Madder);
             }
         }
 
-        private static List<Hole> WithWindows(List<Hole> ways, float half, bool outside)
+        /// <summary>The windows of the chamber over a gate.</summary>
+        private static List<Hole> Windows(float half, bool outside)
         {
-            // One wall face cannot have two holes above each other in one piece, so the windows sit between the ways.
             var all = new List<Hole>();
-            if (ways.Count > 0)
-            {
-                all.AddRange(ways);
-                return all;
-            }
-
             int count = Mathf.Max(3, Mathf.RoundToInt(half * 2f / 2.4f));
             for (int i = 0; i < count; i++)
             {
