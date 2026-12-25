@@ -143,6 +143,24 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator WeaponInItsScabbard_CannotStrike_UntilItIsDrawn()
+        {
+            _attacker.Configure(Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_Gladius.asset"), _eye);
+            Assert.That(_attacker.Sheathe(atOnce: true), Is.True, "it has a scabbard to go into");
+            Assert.That(_attacker.TryStartAttack(SwingDirection.Left), Is.False);
+
+            _attacker.Unsheathe();
+            float end = Time.time + 2f * MeleeCombatant.DrawSeconds;
+            while (!_attacker.TryStartAttack(SwingDirection.Left))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he never got it out");
+                yield return null;
+            }
+
+            Assert.That(_attacker.InHand, Is.EqualTo(1f), "not before it is all the way out");
+        }
+
+        [UnityTest]
         public IEnumerator Attack_RunsWindupReleaseRecovery_AndIgnoresClicksMeanwhile()
         {
             _eye.localPosition = new Vector3(0f, 1.42f, 0f);

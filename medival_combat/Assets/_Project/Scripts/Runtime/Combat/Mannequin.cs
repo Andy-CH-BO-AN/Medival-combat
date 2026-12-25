@@ -638,6 +638,9 @@ namespace MedievalCombat.Combat
             return nearest;
         }
 
+        /// <summary>His blade is in its scabbard, and stays there however he falls.</summary>
+        private bool Hangs => _combatant.BladeInScabbard && _combatant.Scabbard != null;
+
         /// <summary>The weapon (and any shield) leaves the view anchor and goes down with the hands.</summary>
         private void DetachWeapon()
         {
@@ -650,6 +653,13 @@ namespace MedievalCombat.Combat
             Transform rig = _combatant.WeaponRig;
             _weaponHome = rig.parent;
             _combatant.WeaponPoseSuspended = true;
+            if (Hangs)
+            {
+                rig.SetParent(_combatant.Scabbard, false);
+                rig.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                return; // whoever has a scabbard has no shield while his blade is in it
+            }
+
             Transform handLeft = forearmLeft != null ? forearmLeft.transform.Find("Hand") : null;
             rig.SetParent(_combatant.HasBow && handLeft != null ? handLeft : handRight, false);
             // Grip in the fist, blade along the forearm's front.
@@ -677,7 +687,7 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            if (_combatant.Weapon == null || _combatant.Weapon.IsBareHanded)
+            if (_combatant.Weapon == null || _combatant.Weapon.IsBareHanded || Hangs)
             {
                 DetachWeapon();
             }

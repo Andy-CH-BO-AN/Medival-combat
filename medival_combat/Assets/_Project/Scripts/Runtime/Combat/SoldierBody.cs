@@ -339,6 +339,7 @@ namespace MedievalCombat.Combat
         /// <summary>Bare fists are the soldier's own hands: the placeholder fist model is not shown.</summary>
         private void OnWeaponChanged(WeaponDefinition weapon)
         {
+            WearScabbard();
             GameObject model = _combatant != null ? _combatant.WeaponModel : null;
             if (model == null)
             {
@@ -370,6 +371,7 @@ namespace MedievalCombat.Combat
             Vector3 fwd = transform.forward;
 
             _hips = Bone(HumanBodyBones.Hips);
+            _hipsAtRest = Quaternion.Inverse(transform.rotation) * _hips.rotation;
             Transform pelvis = m[0].transform;
             _hipsFromPelvis = Quaternion.Inverse(pelvis.rotation) * (_hips.position - pelvis.position);
 
@@ -581,7 +583,7 @@ namespace MedievalCombat.Combat
         private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
             && !_mannequin.IsLimp && !_mannequin.IsGettingUp && _mannequin.CurrentLeanDegrees <= 0.01f && _combatant != null && !_combatant.IsDead
             && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.BodySwingWeight <= 0f
-            && _combatant.Ride == null && _combatant.OnLadder == null && _combatant.AtWork == null;
+            && _combatant.Ride == null && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
 
         /// <returns>False: he keeps the pose he has this frame.</returns>
         private bool IsPosedNow()
@@ -1102,6 +1104,20 @@ namespace MedievalCombat.Combat
             }
 
             _bowRightHand = 0f;
+            float firmly = rig == null || _combatant.InHand >= 1f ? 1f
+                : !_combatant.WeaponPoseSuspended ? FromScabbard(rig)
+                : _combatant.BladeInScabbard ? 0f : 1f; // knocked down as he drew it: Mannequin has seen to where it is
+            if (firmly <= 0f != _handAway)
+            {
+                _handAway = !_handAway;
+                _right?.ResetGrip();
+                _right?.ReleaseHold();
+            }
+
+            if (_handAway)
+            {
+                rig = null; // it hangs at his side, and his arms swing as he walks
+            }
 
             bool holding = rig != null && _combatant.Weapon != null && rig.gameObject.activeInHierarchy;
             // A weapon's blade runs along the rig's +Z and its edges (the cross-guard, an axe's
@@ -1179,13 +1195,24 @@ namespace MedievalCombat.Combat
             _right.MaxGripRoll = roll;
             if (holding && !_mannequin.IsLimp)
             {
+                Vector3 wrist = _right.WristFor(rightTarget, rightShaft, edge, transform);
+                if (firmly < 1f)
+                {
+                    wrist = Vector3.Lerp(Bone(HumanBodyBones.RightHand).position, wrist, firmly);
+                }
+
                 ReachWithBody(
-                    _right.WristFor(rightTarget, rightShaft, edge, transform), true,
+                    wrist, true,
                     leftHolds ? _left.WristFor(leftTarget, leftShaft, leftEdge, transform) : default, leftHolds,
                         twoHanded && !_combatant.Weapon.RightHandOnSupportGrip ? rightTarget : null);
             }
 
             Vector3 elbow = firstPerson ? viewElbowHint : elbowHint;
+            if (firmly < 1f)
+            {
+                _right?.CapturePose();
+            }
+
             if (holding)
             {
                 // A spear brought up from below: the right elbow draws back with the butt. Left in
@@ -1211,6 +1238,11 @@ namespace MedievalCombat.Combat
             else
             {
                 _right.Curl(empty, thumbCurl);
+            }
+
+            if (holding && firmly < 1f)
+            {
+                _right.BlendFromCaptured(firmly);
             }
 
             if (leftHolds)
