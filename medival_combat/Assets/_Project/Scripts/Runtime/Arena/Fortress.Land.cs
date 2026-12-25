@@ -94,10 +94,13 @@ namespace MedievalCombat.Arena
                 float size = ditch ? Next(0.14f, 0.45f) : Next(0f, 1f) > 0.8f ? Next(1.4f, 3f) : Next(0.4f, 1.1f);
                 At(new Vector3(x, Ground(x, z) + size * 0.2f, z), Quaternion.Euler(0f, Next(0f, 360f), 0f));
                 var shape = new Vector3(size * Next(0.8f, 1.3f), size * Next(0.55f, 0.95f), size * Next(0.7f, 1.1f));
-                Fine(Part.Rock).Stone(Vector3.zero, shape, Next(0f, 500f), Tone(0.95f, 0.15f), size > 1.2f ? 9 : 6);
+                float kind = Next(0f, 500f);
+                Fine(Part.Rock).Stone(Vector3.zero, shape, kind, Tone(0.95f, 0.15f), size > 1.2f ? 9 : 6);
                 if (size > 0.6f)
                 {
-                    Solid(_colStone, shape * -0.72f, shape * 0.72f);
+                    var solid = new TownMesh { Place = _place }; // the same stone, coarser
+                    solid.Stone(Vector3.zero, shape, kind, default, 5);
+                    solid.CopyTo(_colStone);
                 }
             }
 

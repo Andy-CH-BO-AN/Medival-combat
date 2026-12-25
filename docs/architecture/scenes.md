@@ -30,4 +30,4 @@
 
 切場景走 `GameScenes.Load`（會 `GamePause.Reset`）。回開場用 `GameScenes.ToMainMenu`（眨眼過場 `Blink`）。
 
-重建全部場景：編輯器選單 **Medieval Combat > Build All Scenes**，或 batchmode `GameScenesBuilder.BuildAll`。細節見 [editor.md](editor.md)。
+重建全部場景：編輯器選單 **Medieval Combat > Build All Scenes**，或在終端機跑 `scripts/build-macos.sh --scenes`（batchmode `GameScenesBuilder.BuildAll`，重建後接著打包）。細節見 [editor.md](editor.md)。

@@ -497,6 +497,8 @@ namespace MedievalCombat.Arena
                     Fine(Part.Bark).Log(at + new Vector3(x, y, -0.26f + poke), at + new Vector3(x, y, 0.24f + poke), size, size, 6, Tone(0.9f, 0.2f), Next(0f, 3f), 0f, Tone(1.7f, 0.12f, 0.4f));
                 }
             }
+
+            Solid(_colWood, at + new Vector3(-wide * 0.5f, 0f, -0.26f), at + new Vector3(wide * 0.5f, tall, 0.24f));
         }
 
         /// <summary>A barrel of staves, bellied, with iron hoops.</summary>

@@ -7,7 +7,8 @@ Repo 是公開的：放進來的檔案等於再散布。匯入前先查授權，
 ## 角色
 
 - 士兵：`Models/Characters/Soldiers/`，來自 SagaBurst（Meshy）。部分 CC BY 4.0，其餘作者提供。見該資料夾 `ATTRIBUTION.md`。
-- 村民：`Models/Characters/Villagers/`，Leonardo Carvalho，CC BY 4.0。
+- 城鎮和堡壘的居民：`Models/Characters/Townsfolk/`，十五種，用 `scripts/townsfolk/` 做，身體和頭改自下一行和士兵的模型。手上的工具：`Models/Props/TownTools/`，自製。
+- 競技場的村民：`Models/Characters/Villagers/`，Leonardo Carvalho，CC BY 4.0。
 - 動畫：KayKit Character Animations（Kay Lousberg，CC0），`Animations/KayKit/License.txt`。大斧／長劍全身揮砍：`Animations/Meshy/ATTRIBUTION.md`。
 
 ## 武器與盾

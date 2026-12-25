@@ -4,6 +4,8 @@
 
 逛街從正門木橋開始（`Explore_Fortress`）。單挑在中庭（`Duel_Fortress`）。會戰是攻城，見 [siege.md](siege.md)；原本的守衛和僕役不在場。
 
+鐵匠、廚娘、馬夫和女僕各在自己的地方做事（`SpawnServants`）。攻城時的平民從同一批八種人裡輪流選。
+
 馬廄和圍場裡有無主的馬，走近長按 E 可騎。塔從城牆走道的門進去，旋梯上到頂。室內不進雨雪。
 
 城門上會動的東西（吊橋、閘門、兩扇門板）是各自的物件，由 `CastleGate` 管：平常開著，`Fortress.MakeReadyForSiege` 把它們關起來。要做場地裡會動的東西，用 `MedievalPlace.Apart` 畫成獨立物件。

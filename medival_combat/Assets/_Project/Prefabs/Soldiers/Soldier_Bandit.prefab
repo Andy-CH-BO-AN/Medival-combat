@@ -124,22 +124,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: Model
       objectReference: {fileID: 0}
-    - target: {fileID: 1172552569012154679, guid: 40e05acc9f07b4e0382bb80d3bb6d140, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.6011035
-      objectReference: {fileID: 0}
-    - target: {fileID: 1172552569012154679, guid: 40e05acc9f07b4e0382bb80d3bb6d140, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.47732586
-      objectReference: {fileID: 0}
-    - target: {fileID: 1172552569012154679, guid: 40e05acc9f07b4e0382bb80d3bb6d140, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0.51489455
-      objectReference: {fileID: 0}
-    - target: {fileID: 1172552569012154679, guid: 40e05acc9f07b4e0382bb80d3bb6d140, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.3817307
-      objectReference: {fileID: 0}
     - target: {fileID: 4353691758659874605, guid: 40e05acc9f07b4e0382bb80d3bb6d140, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 

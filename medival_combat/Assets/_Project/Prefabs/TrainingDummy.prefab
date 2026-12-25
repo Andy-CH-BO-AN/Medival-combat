@@ -129,6 +129,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 1
   surface: 1
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0
 --- !u!1 &2310274644839624846
 GameObject:
   m_ObjectHideFlags: 0
@@ -256,6 +259,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 0
   surface: 1
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0
 --- !u!1 &2390546225698863486
 GameObject:
   m_ObjectHideFlags: 0
@@ -383,6 +389,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 2
   surface: 2
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0
 --- !u!1 &4314537810545410241
 GameObject:
   m_ObjectHideFlags: 0
@@ -512,6 +521,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 3
   surface: 2
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0
 --- !u!1 &5097451145272260478
 GameObject:
   m_ObjectHideFlags: 0
@@ -641,6 +653,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 3
   surface: 2
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0
 --- !u!1 &5100935455815057388
 GameObject:
   m_ObjectHideFlags: 0
@@ -865,3 +880,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Combat.HitZone
   zone: 2
   surface: 2
+  ownMultiplier: 0
+  armour: 0
+  openFace: 0

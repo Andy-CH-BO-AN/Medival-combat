@@ -100,6 +100,7 @@ namespace MedievalCombat.Arena
                 float x = Mathf.Lerp(s0, e0, i / (float)count);
                 stone.Box(new Vector3(x - 0.55f, foot, -0.1f), new Vector3(x + 0.55f, 3.1f, 0.5f), Tone(1.03f, 0.05f), i);
                 stone.Beam(new Vector3(x, 3.02f, 0.56f), new Vector3(x, 3.62f, -0.02f), 1.16f, 0.14f, new Vector3(0f, 0.7f, 0.7f), Tone(1.12f));
+                Solid(_colStone, new Vector3(x - 0.55f, foot, -0.1f), new Vector3(x + 0.55f, 3.1f, 0.5f));
             }
 
             Battlement(s0 + clearAtStart, e0 - clearAtEnd, top);

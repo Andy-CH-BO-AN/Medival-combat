@@ -316,6 +316,7 @@ namespace MedievalCombat.Battles
             {
                 MeleeCombatant one = FighterPick.Dress(_plan.FighterPrefab, looks, i % looks.Length, "平民", transform,
                     places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
+                Townsperson.Dress(one.gameObject, i / looks.Length + i % looks.Length);
                 one.GetComponent<SoldierBody>().Otherwise = s_civilian;
                 _plan.Weapons.Arm(one, sword, 0);
                 Brief(one, _plan.PlayerAttacks ? Sides.Second : Sides.First, DuelDifficulty.Easy, rng);

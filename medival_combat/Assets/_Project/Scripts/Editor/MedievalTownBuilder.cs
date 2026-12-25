@@ -24,7 +24,6 @@ namespace MedievalCombat.EditorTools
         /// <summary>When bandits come, how many and with what; kept by hand, for both towns.</summary>
         internal const string RaidPath = "Assets/_Project/Data/Raid.asset";
         private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
-        private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
         private static readonly string[] GuardSoldierNames = { "NordicWarrior", "DragonOathguard", "VarangianCaptain", "VikingInfantry" };
         private static readonly (string weapon, string shield)[] GuardArms =
         {
@@ -34,16 +33,6 @@ namespace MedievalCombat.EditorTools
         {
             ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
         };
-        /// <summary>The people of the town, by turns. None looks like the bandits who raid it.</summary>
-        private static readonly string[] VillagerPrefabPaths =
-        {
-            VillagersFolder + "/VillagerMan.prefab",
-            VillagersFolder + "/VillagerWoman.prefab",
-            SoldiersBuilder.PrefabsFolder + "/Soldier_NordicWarrior.prefab",
-            VillagersFolder + "/VillagerWoman_B.prefab",
-            VillagersFolder + "/VillagerMan_B.prefab",
-        };
-
         /// <summary>
         /// Aligns the HDRI sun azimuth (u = 0.5999 → -36°) with the town's directional light
         /// (yaw -38° → sun azimuth -52°): _Rotation = -52 - (-36) = -16 → 344°.
@@ -84,20 +73,7 @@ namespace MedievalCombat.EditorTools
 
         public static MedievalTown Build(Transform root, bool forDuels = false)
         {
-            var villagers = new System.Collections.Generic.List<GameObject>();
-            foreach (string path in VillagerPrefabPaths)
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (prefab != null)
-                {
-                    villagers.Add(prefab);
-                }
-                else
-                {
-                    Debug.LogWarning($"[MedievalTownBuilder] missing villager prefab {path}");
-                }
-            }
-
+            GameObject[] villagers = TownsfolkBuilder.Build(TownsfolkBuilder.Townspeople);
             WeaponDefinition fists = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(FistsWeaponPath);
             if (fists == null)
             {
@@ -137,7 +113,7 @@ namespace MedievalCombat.EditorTools
             };
 
             var town = root.gameObject.AddComponent<MedievalTown>();
-            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists, cow, sheep, forDuels, guardKit);
+            town.Configure(Parts(), PlantMaterials(), Smoke(), villagers, fists, cow, sheep, forDuels, guardKit);
             if (!forDuels)
             {
                 root.gameObject.AddComponent<TownRaids>().Settings = AssetDatabase.LoadAssetAtPath<RaidSettings>(RaidPath);

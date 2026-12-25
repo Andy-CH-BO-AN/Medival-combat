@@ -89,6 +89,8 @@ namespace MedievalCombat.Arena
         /// <summary>Snow throws the sky's light back up under eaves and chins.</summary>
         public float AmbientScale => 1.7f;
         public Terrain Ground => _terrain;
+        /// <summary>Soft particles, for smoke and breath.</summary>
+        public Material Vapour => smokeMaterial;
         /// <summary>A duel is fought here, with a ring or, on horseback, all over the town.</summary>
         public bool IsForDuels => duelRing;
 
@@ -154,6 +156,7 @@ namespace MedievalCombat.Arena
 
             BuildRocks();
             BuildWoods();
+            BuildWorkplaces();
             BuildBounds();
             LimitRiding();
             Finish();
@@ -316,6 +319,7 @@ namespace MedievalCombat.Arena
         private void Clear()
         {
             _lights.Clear();
+            _workplaces.Clear();
             _parts.Clear();
             _solid.Clear();
             _probe = null;

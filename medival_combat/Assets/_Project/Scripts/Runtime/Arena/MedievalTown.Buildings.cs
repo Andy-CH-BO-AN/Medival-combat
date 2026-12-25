@@ -292,6 +292,7 @@ namespace MedievalCombat.Arena
                         Fine(Part.StoneWall).Box(new Vector3(-0.28f, 2.5f, -0.1f), new Vector3(0.28f, 4.1f, 0.4f), Tone(1.04f));
                         Fine(Part.StoneWall).Beam(new Vector3(0f, 2.42f, 0.8f), new Vector3(0f, 2.98f, 0.3f), 0.7f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
                         Fine(Part.StoneWall).Beam(new Vector3(0f, 4.02f, 0.48f), new Vector3(0f, 4.6f, -0.02f), 0.62f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
+                        Solid(_colStone, new Vector3(-0.32f, -0.2f, -0.1f), new Vector3(0.32f, 2.5f, 0.72f));
                     });
                     if (i < 2)
                     {
@@ -547,18 +548,19 @@ namespace MedievalCombat.Arena
             RubbleWall(center + X * 0.3f + off, center + X + off, 0.85f, 0.42f);
         }
 
+        /// <summary>The stalls look on the middle, which stays clear for the duel, 10.5 m round.</summary>
+        private static readonly (float x, float z, float yaw, Part cloth)[] Stalls =
+        {
+            (-11.8f, -2.5f, 84f, Part.ClothCream), (-11.4f, 3.2f, 98f, Part.ClothRed), (-7.8f, 9.2f, 152f, Part.ClothOchre),
+            (-2.2f, 10.8f, 178f, Part.ClothCream), (4.5f, 10.4f, -162f, Part.ClothBlue), (10.6f, 6.2f, -114f, Part.ClothCream),
+            (11.4f, -0.5f, -88f, Part.ClothOchre), (9.2f, -6.8f, -44f, Part.ClothRed), (-8.6f, -8.2f, 42f, Part.ClothCream),
+        };
+
         private void BuildMarketSquare()
         {
-            // The middle, 10.5 m round, stays clear for the duel.
-            var stalls = new (float x, float z, float yaw, Part cloth)[]
+            for (int i = 0; i < Stalls.Length; i++)
             {
-                (-11.8f, -2.5f, 84f, Part.ClothCream), (-11.4f, 3.2f, 98f, Part.ClothRed), (-7.8f, 9.2f, 152f, Part.ClothOchre),
-                (-2.2f, 10.8f, 178f, Part.ClothCream), (4.5f, 10.4f, -162f, Part.ClothBlue), (10.6f, 6.2f, -114f, Part.ClothCream),
-                (11.4f, -0.5f, -88f, Part.ClothOchre), (9.2f, -6.8f, -44f, Part.ClothRed), (-8.6f, -8.2f, 42f, Part.ClothCream),
-            };
-            for (int i = 0; i < stalls.Length; i++)
-            {
-                BuildMarketStall(new Vector3(stalls[i].x, 0f, stalls[i].z), stalls[i].yaw, stalls[i].cloth, i);
+                BuildMarketStall(new Vector3(Stalls[i].x, 0f, Stalls[i].z), Stalls[i].yaw, Stalls[i].cloth, i);
             }
 
             BuildWell(new Vector3(8.5f, 0f, 11.8f));
@@ -574,8 +576,9 @@ namespace MedievalCombat.Arena
                 Crate(new Vector3(-0.68f, 0.56f, 0.28f), Next(-40f, 40f), 0.5f, 0.38f);
                 Sack(new Vector3(0.2f, 0f, 0.72f), 0.55f, false);
                 Sack(new Vector3(-0.28f, 0f, 0.85f), 0.48f, false);
+                Solid(_colWood, new Vector3(-1.08f, 0f, -0.32f), new Vector3(1.1f, 0.92f, 0.62f));
+                Solid(_colWood, new Vector3(-0.5f, 0f, 0.62f), new Vector3(0.42f, 0.5f, 1.05f)); // the sacks
                 AtTown();
-                _colWood.Box(at + Vector3.up * 0.45f, new Vector3(1.9f, 0.95f, 1.7f));
             }
         }
 
@@ -667,6 +670,14 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>Behind the counter of a stall, or before it to look at the wares.</summary>
+        private static (Vector3 at, float yaw, Chore chore) AtStall(int stall, bool sells)
+        {
+            (float x, float z, float yaw, _) = Stalls[stall];
+            Vector3 off = sells ? new Vector3(-0.3f, 0f, -1.2f) : new Vector3(0.45f, 0f, 1.35f);
+            return (new Vector3(x, 0f, z) + Quaternion.Euler(0f, yaw, 0f) * off, sells ? yaw : yaw + 180f, sells ? Chore.Sell : Chore.Browse);
+        }
+
         private void BuildVillagers(System.Random random)
         {
             if (villagerPrefabs == null || villagerPrefabs.Length == 0)
@@ -674,44 +685,24 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            // Townsfolk standing naturally around market stalls, tavern veranda, church path and lanes.
-            var spots = new (float x, float z, float yaw, int lookIndex)[]
-            {
-                (-10.1f, -2.2f,   78f, 0),
-                ( -9.8f,  3.5f,  112f, 1),
-                ( -6.8f,  7.9f,  160f, 2),
-                ( -1.8f,  9.4f,  185f, 0),
-                (  4.8f,  9.0f, -155f, 1),
-                (  9.2f,  5.6f, -105f, 2),
-                ( 10.0f, -0.4f,  -85f, 0),
-                (  7.9f, -5.8f,  -45f, 1),
-                ( -7.2f, -7.2f,   40f, 2),
-                ( 12.6f, -14.2f,  25f, 0),
-                ( 14.5f, -14.8f, -35f, 1),
-                (  3.5f,  13.2f,  45f, 1),
-                (  4.7f,  13.9f, -135f, 0),
-                (-13.2f, -11.2f,  65f, 2),
-                ( 26.8f,   3.2f,  85f, 0),
-                ( 18.0f,   5.2f,  20f, 2),
-            };
-
-            // Subtle cloth warmth/value variations so repeated civilian models read as distinct townsfolk.
-            Color[] tints =
-            {
-                Color.white,
-                new Color(0.95f, 0.90f, 0.84f, 1f),
-                new Color(0.88f, 0.92f, 0.96f, 1f),
-                new Color(0.96f, 0.86f, 0.82f, 1f),
-                new Color(0.90f, 0.94f, 0.86f, 1f),
-            };
-
             var villagersRoot = new GameObject("Villagers") { hideFlags = HideFlags.DontSave };
             villagersRoot.transform.SetParent(_generated, false);
+            var spots = new (Vector3 at, float yaw, Chore chore)[]
+            {
+                AtStall(0, false), AtStall(0, true), AtStall(2, true), AtStall(2, false), AtStall(4, true), AtStall(6, true), AtStall(6, false), AtStall(8, true),
+                (new Vector3(9.2f, 0f, -3.6f), 200f, Chore.Sack),
+                // Two pairs who have stopped to talk.
+                (new Vector3(12.6f, 0f, -14.2f), 108f, Chore.Talk), (new Vector3(14.1f, 0f, -14.7f), -72f, Chore.Listen),
+                (new Vector3(3.5f, 0f, 13.2f), 60f, Chore.Listen), (new Vector3(4.7f, 0f, 13.9f), -120f, Chore.Talk),
+                (new Vector3(-13.2f, 0f, -11.2f), 65f, Chore.Sweep),
+                (new Vector3(26.8f, 0f, 3.2f), 85f, Chore.Wait),
+                (new Vector3(18f, 0f, 5.2f), 20f, Chore.Basket),
+            };
 
             for (int i = 0; i < spots.Length; i++)
             {
-                (float x, float z, float yaw, int lookIndex) = spots[i];
-                GameObject prefab = villagerPrefabs[lookIndex % villagerPrefabs.Length];
+                (Vector3 at, float yaw, Chore chore) = spots[i];
+                GameObject prefab = villagerPrefabs[i % villagerPrefabs.Length];
                 if (prefab == null)
                 {
                     continue;
@@ -725,13 +716,13 @@ namespace MedievalCombat.Arena
                     // hit zones, unarmed MeleeCombatant (W_Fists), HitReactions and TownVillagerBrain!
                     go = new GameObject($"Villager_{i + 1:00}");
                     go.transform.SetParent(villagersRoot.transform, false);
-                    go.transform.SetPositionAndRotation(new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f));
+                    go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                     go.transform.localScale = Vector3.one;
 
                     TownVillagerBrain brain = TownFighter.Build(go, prefab, fistsWeapon);
                     brain.Configure(transform, i, spots.Length, seed + (i + 1) * 97);
 
-                    go.AddComponent<RestingArms>(); // not marked DontSave: see MarkDontSave
+                    go.AddComponent<RestingArms>().Do(chore, i * 1.7f); // not marked DontSave: see MarkDontSave
                 }
                 else
                 {
@@ -739,7 +730,7 @@ namespace MedievalCombat.Arena
                     go = Instantiate(prefab, villagersRoot.transform);
                     go.name = $"Villager_{i + 1:00}";
                     MarkDontSave(go);
-                    go.transform.SetPositionAndRotation(new Vector3(x, 0f, z), Quaternion.Euler(0f, yaw, 0f));
+                    go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                     go.transform.localScale = Vector3.one * scale;
                 }
 
@@ -755,15 +746,7 @@ namespace MedievalCombat.Arena
                     animator.Update(0f);
                 }
 
-                Color tint = tints[i % tints.Length];
-                foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
-                {
-                    if (r is SkinnedMeshRenderer)
-                    {
-                        Tint(r, tint);
-                    }
-                }
-
+                Townsperson.Dress(go, i / villagerPrefabs.Length + i % villagerPrefabs.Length); // the second time round in other colours
                 _villagers.Add(go.transform);
             }
         }
@@ -998,13 +981,20 @@ namespace MedievalCombat.Arena
                 Vector3 pier = bc + X * px;
                 // The abutments stop below the deck, which comes down to the road over them.
                 float bottom = L.RiverBedY - 0.65f, top = px == 0f ? 0.95f : -0.04f;
-                stone.Box(pier + Vector3.up * ((bottom + top) * 0.5f), new Vector3(2.2f, top - bottom, bridgeW + 0.5f), bRot);
+                foreach (MeshBuilder mesh in new[] { stone, _colStone })
+                {
+                    mesh.Box(pier + Vector3.up * ((bottom + top) * 0.5f), new Vector3(2.2f, top - bottom, bridgeW + 0.5f), bRot);
+                }
+
                 if (px == 0f)
                 {
                     // A pointed cutwater up- and downstream parts the current: a square pillar set cornerwise.
                     foreach (float sz in new[] { -1f, 1f })
                     {
-                        stone.Box(pier + Z * (sz * (bridgeW * 0.5f + 0.25f)) + Vector3.up * ((bottom + 0.55f) * 0.5f), new Vector3(1.5f, 0.55f - bottom, 1.5f), bRot * Quaternion.Euler(0f, 45f, 0f));
+                        foreach (MeshBuilder mesh in new[] { stone, _colStone })
+                        {
+                            mesh.Box(pier + Z * (sz * (bridgeW * 0.5f + 0.25f)) + Vector3.up * ((bottom + 0.55f) * 0.5f), new Vector3(1.5f, 0.55f - bottom, 1.5f), bRot * Quaternion.Euler(0f, 45f, 0f));
+                        }
                     }
                 }
             }

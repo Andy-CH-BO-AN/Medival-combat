@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
@@ -28,7 +27,6 @@ namespace MedievalCombat.EditorTools
         private const float SnowTile = 2f;
 
         private static readonly string[] Villagers = { "VillagerMan", "VillagerWoman" };
-        private static readonly string[] PlainFolk = { "NordicWarrior" };
         private static readonly string[] Guards = { "VikingSoldierA", "VikingInfantry", "VikingSoldierB" };
         private static readonly string[] RoundShieldPrefabs = { "SM_DragonShield", "SM_BerserkerShield" };
         private static readonly string[] SmithyWeaponPrefabs = { "WM_HandAxe", "WM_ArmingSword", "WM_Longsword", "WM_GreatAxe", "WM_Spear" };
@@ -52,7 +50,8 @@ namespace MedievalCombat.EditorTools
                 Load<Material>("Assets/_Project/Materials/M_FX_Alpha.mat"), ring,
                 RoundShieldPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray(),
                 SmithyWeaponPrefabs.Select(n => Load<GameObject>($"{WeaponPrefabsAt}{n}.prefab")).ToArray());
-            root.gameObject.AddComponent<TownFolk>().Configure(Folk(), Walkers(), SoldierPrefabs(Guards),
+            GameObject[] folk = TownsfolkBuilder.Build(TownsfolkBuilder.Northerners);
+            root.gameObject.AddComponent<TownFolk>().Configure(folk, folk, SoldierPrefabs(Guards),
                 Load<WeaponDefinition>(WeaponsAt + "W_Fists.asset"),
                 new[]
                 {
@@ -257,22 +256,6 @@ namespace MedievalCombat.EditorTools
         }
 
         // ------------------------------------------------------------------ people
-
-        private static GameObject[] Folk()
-        {
-            var made = new List<GameObject>();
-            foreach (string name in Villagers)
-            {
-                made.Add(Load<GameObject>($"{PrefabsFolder}/{name}.prefab"));
-                made.Add(Load<GameObject>($"{PrefabsFolder}/{name}_B.prefab"));
-            }
-
-            // Man, woman, the other man, the other woman, then the northerner.
-            return new[] { made[0], made[2], made[1], made[3] }.Concat(SoldierPrefabs(PlainFolk)).ToArray();
-        }
-
-        private static GameObject[] Walkers() => new[] { Load<GameObject>($"{PrefabsFolder}/VillagerMan.prefab"), Load<GameObject>($"{PrefabsFolder}/VillagerMan_B.prefab") }
-            .Concat(SoldierPrefabs(PlainFolk)).ToArray();
 
         private static GameObject[] SoldierPrefabs(string[] names) => names.Select(n => Load<GameObject>($"{SoldiersBuilder.PrefabsFolder}/Soldier_{n}.prefab")).ToArray();
 

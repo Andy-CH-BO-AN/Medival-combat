@@ -11,7 +11,7 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// Fills the town when play starts: sellers and buyers at the stalls, guards at the hall, gates,
     /// watchtowers, piers, market, smithy and on patrol (both foot and mounted in explore mode),
-    /// people talking, working at the harbour and walking the roads. Round the duelling ring they
+    /// people talking, trading, at work and walking the roads, some with a load. Round the duelling ring they
     /// stand and watch, and no blade reaches them; from a duel on horseback all but the sellers and
     /// guards keep away. Where there is no duel they are flesh and blood: strike one, and those near
     /// come for you, bare-handed, the guards with their weapons.
@@ -21,7 +21,7 @@ namespace MedievalCombat.Arena
     {
         [Tooltip("Townspeople, drawn from in turn.")]
         [SerializeField] private GameObject[] people = Array.Empty<GameObject>();
-        [Tooltip("Those of them who walk about: no long skirts, the legs come through.")]
+        [Tooltip("Those of them who walk about.")]
         [SerializeField] private GameObject[] walkers = Array.Empty<GameObject>();
         [Tooltip("Armoured men for the gates, hall, towers and patrols.")]
         [SerializeField] private GameObject[] guards = Array.Empty<GameObject>();
@@ -30,6 +30,9 @@ namespace MedievalCombat.Arena
 
         /// <summary>The roads walked, the main ones first (4 leads into the hall).</summary>
         private static readonly int[] Roads = { 1, 2, 3, 0, 6, 7, 5, 8, 9, 10 };
+        /// <summary>What the walkers carry, by turns.</summary>
+        private static readonly Chore[] Loads = { Chore.None, Chore.Basket, Chore.Sack, Chore.None, Chore.None, Chore.Sack, Chore.Basket };
+        private static readonly Chore[] Watching = { Chore.Listen, Chore.Wait, Chore.Talk, Chore.None, Chore.Listen };
 
         [Tooltip("What the townspeople fight with: their fists.")]
         [SerializeField] private WeaponDefinition fists;
@@ -86,6 +89,11 @@ namespace MedievalCombat.Arena
             }
 
             _fighters = !_town.IsForDuels && fists != null;
+            if (_town.Vapour != null)
+            {
+                gameObject.AddComponent<Breath>().Configure(_town, _all);
+            }
+
             Market();
             if (_town.IsForDuels)
             {
@@ -103,6 +111,7 @@ namespace MedievalCombat.Arena
             }
             else if (!_town.IsForDuels) // or they would be ridden down
             {
+                Workers();
                 Talkers();
                 Walkers(10);
             }
@@ -115,10 +124,10 @@ namespace MedievalCombat.Arena
                 float a = VikingTown.StallAngles[i] * Mathf.Deg2Rad;
                 var outwards = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Vector3 aside = Vector3.Cross(Vector3.up, outwards);
-                Stand(outwards * (_town.StallRadius + 0.35f) + aside * Next(-0.6f, 0.6f), -outwards);
+                Stand(outwards * (_town.StallRadius + 0.35f) + aside * Next(-0.6f, 0.6f), -outwards, Chore.Sell);
                 if (!_town.IsForDuels && i % 2 == 0)
                 {
-                    Stand(outwards * (_town.StallRadius - 1.75f) + aside * Next(-0.8f, 0.8f), outwards);
+                    Stand(outwards * (_town.StallRadius - 1.75f) + aside * Next(-0.8f, 0.8f), outwards, Chore.Browse);
                 }
             }
         }
@@ -129,7 +138,7 @@ namespace MedievalCombat.Arena
             {
                 float a = (i * 20f + Next(-6f, 6f)) * Mathf.Deg2Rad;
                 var outwards = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                Stand(outwards * (L.RingRadius + Next(1.3f, 2.2f)), -outwards);
+                Stand(outwards * (L.RingRadius + Next(1.3f, 2.2f)), -outwards, Watching[i % Watching.Length]);
             }
         }
 
@@ -144,7 +153,7 @@ namespace MedievalCombat.Arena
             Quaternion hall = L.Hall.Rotation;
             foreach (float side in new[] { -1f, 1f })
             {
-                Stand(L.Hall.Position + hall * new Vector3(L.Hall.Length * 0.5f + 4.3f, 0f, side * 1.75f), hall * Vector3.right, guards);
+                Stand(L.Hall.Position + hall * new Vector3(L.Hall.Length * 0.5f + 4.3f, 0f, side * 1.75f), hall * Vector3.right, from: guards);
             }
 
             foreach (Vector2 gate in L.Gates)
@@ -153,7 +162,7 @@ namespace MedievalCombat.Arena
                 Vector3 inwards = to.normalized, aside = Vector3.Cross(Vector3.up, inwards);
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    Stand(new Vector3(gate.x, 0f, gate.y) + inwards * 3.2f + aside * (side * 1.6f), -inwards, guards);
+                    Stand(new Vector3(gate.x, 0f, gate.y) + inwards * 3.2f + aside * (side * 1.6f), -inwards, from: guards);
                 }
             }
         }
@@ -358,26 +367,31 @@ namespace MedievalCombat.Arena
             return one;
         }
 
+        private void Workers()
+        {
+            foreach (VikingTown.Workplace place in _town.Workplaces)
+            {
+                Place(place.At, place.Facing, people).Stand(_town, Next(0f, 1f), place.Chore); // exactly there, or the axe misses
+            }
+        }
+
         private void Talkers()
         {
-            foreach ((float x, float z) in new[] { (-4f, 3f), (5f, 7f), (-22f, 1f), (34f, 0f), (14f, 42f), (-42f, 2f), (30f, -36f), (70f, 44f) })
+            foreach ((float x, float z) in new[] { (-4f, 3f), (5f, 7f), (-22f, 1f), (34f, 0f), (14f, 42f) })
             {
                 Vector3 way = Quaternion.Euler(0f, Next(0f, 360f), 0f) * Vector3.forward;
                 var at = new Vector3(x, 0f, z);
-                Stand(at + way * 0.65f, -way);
-                Stand(at - way * 0.65f, way);
+                Stand(at + way * 0.65f, -way, Chore.Talk);
+                Stand(at - way * 0.65f, way, Chore.Listen);
             }
 
-            // In the hall, at the smithy, out on the piers.
+            // Behind the high table, and out on the piers.
             Quaternion hall = L.Hall.Rotation;
-            Stand(L.Hall.Position + hall * new Vector3(-10.2f, 0f, 0f), hall * Vector3.right);
-            Stand(L.Hall.Position + hall * new Vector3(2f, 0f, 1.7f), hall * Vector3.back);
-            Stand(L.Hall.Position + hall * new Vector3(-2.5f, 0f, -1.7f), hall * Vector3.forward);
-            Stand(L.Smithy.Position + L.Smithy.Rotation * new Vector3(0.4f, 0f, 0.3f), L.Smithy.Rotation * Vector3.back);
+            Stand(L.Hall.Position + hall * new Vector3(-10.2f, 0f, 0f), hall * Vector3.right, Chore.Wait);
             foreach (L.Pier pier in L.Piers)
             {
                 Vector2 p = Vector2.Lerp(pier.From, pier.To, 0.62f), way = (pier.To - pier.From).normalized;
-                Stand(new Vector3(p.x, 0f, p.y), new Vector3(-way.y, 0f, way.x));
+                Stand(new Vector3(p.x, 0f, p.y), new Vector3(-way.y, 0f, way.x), Chore.Wait);
             }
         }
 
@@ -389,12 +403,12 @@ namespace MedievalCombat.Arena
                 int from = _random.Next(0, way.Length - 1);
                 Vector2 p = Vector2.Lerp(way[from], way[from + 1], Next(0.2f, 0.8f)), d = way[from + 1] - way[from];
                 Villager one = Place(new Vector3(p.x, 0f, p.y), new Vector3(d.x, 0f, d.y), walkers);
-                one.Walk(_town, way, from, Next(1.05f, 1.45f), Next(0f, 1f));
+                one.Walk(_town, way, from, Next(1.05f, 1.45f), Next(0f, 1f), Loads[i % Loads.Length]);
             }
         }
 
-        private void Stand(Vector3 position, Vector3 facing, GameObject[] from = null) =>
-            Place(position, Quaternion.Euler(0f, Next(-14f, 14f), 0f) * facing, from ?? people).Stand(_town, Next(0f, 1f));
+        private void Stand(Vector3 position, Vector3 facing, Chore chore = Chore.None, GameObject[] from = null) =>
+            Place(position, Quaternion.Euler(0f, Next(-14f, 14f), 0f) * facing, from ?? people).Stand(_town, Next(0f, 1f), chore);
 
         private Villager Place(Vector3 position, Vector3 facing, GameObject[] from)
         {
@@ -406,6 +420,8 @@ namespace MedievalCombat.Arena
 
             GameObject go = Instantiate(from[_drawn++ % from.Length], position, Quaternion.LookRotation(facing), transform);
             go.transform.localScale = Vector3.one * Next(0.95f, 1.04f);
+            Townsperson.Dress(go, _all.Count);
+            go.AddComponent<RestingArms>();
             var lod = go.AddComponent<LODGroup>();
             lod.SetLODs(new[] { new LOD(smallest, go.GetComponentsInChildren<Renderer>()) });
             lod.RecalculateBounds();
@@ -431,6 +447,7 @@ namespace MedievalCombat.Arena
             }
             else
             {
+                Townsperson.Dress(go, _all.Count);
                 go.AddComponent<RestingArms>();
             }
 

@@ -40,6 +40,7 @@ MonoBehaviour:
   cutDamage: 40
   referenceSpeed: 18
   speedFactorRange: {x: 0.6, y: 1.2}
+  axeHead: 0
   canThrust: 0
   thrustWindupTime: 0.32
   thrustReleaseTime: 0.16
@@ -49,10 +50,13 @@ MonoBehaviour:
   thrustDamage: 34
   thrustReferenceSpeed: 5
   thrustPreference: 0
+  couchable: 0
   blockStaminaScale: 1
   shieldStaminaScale: 0.8
   hooksShield: 0
   hookStun: 0.7
+  crushesOneHandBlock: 0
+  piercesOneHandBlock: 0
   parryWindowScale: 1
   defendStaminaScale: 1
   headHitKills: 1

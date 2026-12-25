@@ -21,19 +21,12 @@ namespace MedievalCombat.Arena
         private const float WaitDistance = 1.5f;
         private const float LeaveOut = 0.35f;
 
-        private static readonly HumanBodyBones[] ArmBones =
-        {
-            HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
-            HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
-        };
-
         private static readonly int MoveZ = Animator.StringToHash(SoldierAnimation.MoveZ);
 
         private VikingTown _town;
         private Animator _animator;
         private FirstPersonMotor _motor;
         private Transform _player;
-        private Transform[] _arms;
         private Vector2[] _way;
         private int _next;
         private int _step = 1;
@@ -43,16 +36,16 @@ namespace MedievalCombat.Arena
         public bool Walks => _way != null;
         public Animator Animator => _animator;
 
-        public void Stand(VikingTown town, float phase)
+        public void Stand(VikingTown town, float phase, Chore chore = Chore.None)
         {
-            SetUp(town, phase);
+            SetUp(town, phase, chore);
             _animator.speed = 0.8f + phase * 0.3f;
         }
 
         /// <summary>Walks <paramref name="way"/> to its end and back, from its point <paramref name="from"/>.</summary>
-        public void Walk(VikingTown town, Vector2[] way, int from, float pace, float phase)
+        public void Walk(VikingTown town, Vector2[] way, int from, float pace, float phase, Chore load = Chore.None)
         {
-            SetUp(town, phase);
+            SetUp(town, phase, load);
             _way = way;
             _next = Mathf.Min(from + 1, way.Length - 1);
             _pace = pace;
@@ -62,17 +55,21 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void SetUp(VikingTown town, float phase)
+        private void SetUp(VikingTown town, float phase, Chore chore)
         {
             _town = town;
             _animator = GetComponentInChildren<Animator>();
-            _arms = Array.ConvertAll(ArmBones, _animator.GetBoneTransform);
             // A culled animator writes its pose late on the frame it comes into view, over the lowered arms.
             _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             _animator.Play(0, 0, phase);
+            if (chore != Chore.None && TryGetComponent(out RestingArms arms))
+            {
+                arms.Do(chore, phase * 20f);
+            }
+
             if (TryGetComponent(out _motor))
             {
-                return; // a fighter has a body of his own, and RestingArms
+                return; // a fighter has a body of his own
             }
 
             var body = gameObject.AddComponent<CapsuleCollider>();
@@ -80,38 +77,6 @@ namespace MedievalCombat.Arena
             body.radius = 0.28f;
             body.center = new Vector3(0f, 0.88f, 0f);
             gameObject.AddComponent<Surface>().Kind = SurfaceKind.Straw; // a dull thud
-        }
-
-        /// <summary>
-        /// The clips hold the arms wide, for a big-headed figure in armour. Here they are let down to
-        /// the sides, keeping their swing.
-        /// </summary>
-        private void LateUpdate()
-        {
-            if (_motor != null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _arms.Length; i += 3)
-            {
-                float side = i == 0 ? -1f : 1f;
-                Lower(_arms[i], _arms[i + 1], side * 0.24f);
-                Lower(_arms[i + 1], _arms[i + 2], side * 0.05f);
-            }
-        }
-
-        private void Lower(Transform bone, Transform next, float outwards)
-        {
-            if (bone == null || next == null)
-            {
-                return;
-            }
-
-            Vector3 way = (next.position - bone.position).normalized, body = transform.InverseTransformDirection(way);
-            float swing = Mathf.Clamp(body.z, -0.45f, 0.6f);
-            var hanging = new Vector3(outwards, -Mathf.Sqrt(Mathf.Max(0.05f, 1f - outwards * outwards - swing * swing)), swing);
-            bone.rotation = Quaternion.FromToRotation(way, transform.TransformDirection(hanging)) * bone.rotation;
         }
 
         private void Start()

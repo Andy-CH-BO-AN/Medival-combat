@@ -36,11 +36,17 @@ scripts/build-macos.sh --smoke
 ```
 
 - Without `--smoke` it only builds.
+- `--scenes` first runs **Medieval Combat > Build All Scenes** in batch mode, then
+  builds. The player packs the scenes as they are, so use it when a PR changed the
+  scene builders (`Scripts/Editor`) or models that go into prefabs, and the rebuilt
+  scenes are not committed yet; the script prints a note when that looks to be so.
+  It rewrites tracked scenes, prefabs and materials: ask the user before committing them.
 - With `--smoke` it also runs the app headless (`-batchmode -nographics`) for
   8 s and fails if the log has any error or exception line.
 - The script reads the Unity version from `ProjectSettings/ProjectVersion.txt`
   and finds it under Unity Hub. Set `UNITY=/path/to/Unity` to use another editor.
-- Logs: `medival_combat/Logs/build-macos.log` (build) and
+- Logs: `medival_combat/Logs/build-macos.log` (build),
+  `medival_combat/Logs/build-scenes.log` (`--scenes`) and
   `medival_combat/Logs/smoke-macos.log` (headless run). Read them when it fails.
 - With `Library/` in place a build takes a minute or two; run it in the foreground with a long timeout.
 
