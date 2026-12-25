@@ -11,10 +11,11 @@ namespace MedievalCombat.Arena
     /// the podium wall with its marble facing and vaulted gates (Colosseum.Gates), three tiers of stone
     /// benches with doorways and a colonnade on top (Colosseum.Cavea), the outer wall of open arcades and
     /// the porch of the main entrance (Colosseum.Facade), the Imperial box (Colosseum.Pulvinar), the awning
-    /// and all other cloth (Colosseum.Cloth), statues, braziers, the grounds outside (Colosseum.Exterior),
-    /// the public (Colosseum.Spectators), dust drifting over the sand, and a reflection probe so metal, gold
-    /// and marble in and around the arena reflect the colosseum instead of the default sky. All of it is on
-    /// the <c>Arena</c> layer, which is all that probe sees.
+    /// and all other cloth (Colosseum.Cloth), statues, braziers, the tunnels out (Colosseum.Tunnels), the
+    /// city outside (<see cref="RomanCityLayout"/>, Colosseum.City and its neighbours), the public
+    /// (Colosseum.Spectators), dust drifting over the sand, and a reflection probe so metal, gold and marble in
+    /// and around the arena reflect the colosseum instead of the default sky. All of it is on the
+    /// <c>Arena</c> layer, which is all that probe sees.
     ///
     /// Everything is built when the component is enabled (in the editor too) and never saved, so
     /// the scene holds only this component, its materials, the two statue meshes and the figures of the
@@ -46,14 +47,26 @@ namespace MedievalCombat.Arena
             Crowd,
             /// <summary>The statues' own marble: smooth and untextured (Marble is the textured stonework).</summary>
             Statue,
-            /// <summary>Weathered Roman timber for exterior camp, market stalls and carts.</summary>
+            /// <summary>Weathered Roman timber: roofs, floors, market stalls and carts.</summary>
             Wood,
-            /// <summary>Terracotta roof tiles for exterior barracks and market pavilions.</summary>
+            /// <summary>Terracotta roof tiles.</summary>
             RoofTile,
-            /// <summary>Warm ochre cloth for exterior market awnings and camp tents.</summary>
+            /// <summary>Warm ochre cloth for awnings.</summary>
             ClothOchre,
             /// <summary>Roman brick: the vaults of the gates, tunnels and arcades, and the wall behind the colonnade.</summary>
             Brick,
+            /// <summary>Limewashed walls of the city's houses.</summary>
+            Plaster,
+            /// <summary>The basalt of the city's streets.</summary>
+            Road,
+            /// <summary>Fountains, baths and the river.</summary>
+            Water,
+            /// <summary>Leaves, needles and grass of the city's plants; their materials are fields of their own.</summary>
+            Leaves,
+            Needles,
+            Tufts,
+            /// <summary>The people in the city's streets.</summary>
+            Folk,
         }
 
         [Serializable]
@@ -71,7 +84,6 @@ namespace MedievalCombat.Arena
         [SerializeField] private Mesh legionaryStatue;
         [SerializeField, Range(48, 384)] private int sectors = 192;
         [SerializeField] private int treeSeed = 7;
-        [SerializeField, Range(0, 120)] private int treeCount = 70;
         [SerializeField] private bool braziersLit = true;
         [Tooltip("The public on the benches and those who stand about.")]
         [SerializeField] private bool crowd = true;
@@ -84,22 +96,24 @@ namespace MedievalCombat.Arena
         [SerializeField] private int crowdSeed = 17;
         [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
         [SerializeField] private Material dustMaterial;
-        [Tooltip("Textured broadleaf foliage material (MedievalCombat/Vegetation) for exterior trees.")]
+        [Tooltip("Textured broadleaf foliage material (MedievalCombat/Vegetation) for the trees outside.")]
         [SerializeField] private Material leavesMaterial;
-        [Tooltip("Textured conifer/cypress foliage material (MedievalCombat/Vegetation) for exterior cypresses.")]
+        [Tooltip("Textured conifer/cypress foliage material (MedievalCombat/Vegetation) for cypresses and pines.")]
         [SerializeField] private Material spruceMaterial;
-        [Tooltip("Alpha-clipped grass tuft material (MedievalCombat/Vegetation) for exterior grounds.")]
+        [Tooltip("Alpha-clipped grass tuft material (MedievalCombat/Vegetation) for the grass outside.")]
         [SerializeField] private Material tuftsMaterial;
         [Tooltip("3D civilian/villager prefabs baked into the instanced spectator pool.")]
         [SerializeField] private GameObject[] spectatorCivilians = Array.Empty<GameObject>();
         [Tooltip("3D Roman statesman prefabs for the Imperial box and front rows.")]
         [SerializeField] private GameObject[] spectatorStatesmen = Array.Empty<GameObject>();
-        [Tooltip("3D Roman guard prefabs flanking the Imperial box, tunnels and exterior plaza.")]
+        [Tooltip("3D Roman guard prefabs flanking the Imperial box and the tunnels.")]
         [SerializeField] private GameObject[] spectatorGuards = Array.Empty<GameObject>();
-        [Tooltip("At most this many figures that stir, with the full models: box, terrace, front rows and outside.")]
+        [Tooltip("At most this many figures that stir, with the full models: box, terrace and front rows.")]
         [SerializeField, Range(0, 400)] private int realSpectatorCount = 100;
         [Tooltip("Models/Spectators/Spectators.txt: the small static figures that fill the benches (Crowd material).")]
         [SerializeField] private TextAsset crowdFigures;
+        [Tooltip("Models/Spectators/StreetFolk.bytes: the people of the city, walking, selling, talking (Folk material).")]
+        [SerializeField] private TextAsset streetFolk;
 
         private const string GeneratedName = "~Generated";
         /// <summary>Layer of every generated object (Project Settings > Tags and Layers).</summary>
@@ -118,13 +132,13 @@ namespace MedievalCombat.Arena
         public Transform Generated => _generated;
         public ReflectionProbe ReflectionProbe => _probe;
         public IReadOnlyList<string> GroundParts => WetParts;
-        private static readonly string[] WetParts = { "Sand", "Paving", "Grass", "Tread", "Walkway" };
+        private static readonly string[] WetParts = { "Sand", "Paving", "Tread", "Walkway", "City/Ground/Facade", "City/Ground/Road", "City/Ground/Grass" };
 
         public float AmbientScale => 1f;
 
-        public float GroundHeight(Vector3 position) => transform.position.y + L.ExteriorHeight(position.x - transform.position.x, position.z - transform.position.z);
+        public float GroundHeight(Vector3 position) => transform.position.y + RomanCityLayout.Height(position.x - transform.position.x, position.z - transform.position.z);
 
-        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position);
+        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || (_view != null && _view.InRoom(position - transform.position));
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
@@ -137,7 +151,7 @@ namespace MedievalCombat.Arena
 
         public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary, Material dust = null,
             Material leaves = null, Material spruce = null, Material tufts = null,
-            GameObject[] civilians = null, GameObject[] statesmen = null, GameObject[] guards = null, TextAsset figures = null)
+            GameObject[] civilians = null, GameObject[] statesmen = null, GameObject[] guards = null, TextAsset figures = null, TextAsset folk = null)
         {
             materials = partMaterials;
             fireMaterial = fire;
@@ -151,6 +165,7 @@ namespace MedievalCombat.Arena
             spectatorStatesmen = statesmen ?? Array.Empty<GameObject>();
             spectatorGuards = guards ?? Array.Empty<GameObject>();
             crowdFigures = figures;
+            streetFolk = folk;
             Rebuild();
         }
 
@@ -194,7 +209,6 @@ namespace MedievalCombat.Arena
             BuildBraziers();
             BuildBanners();
             BuildVelarium();
-            BuildExteriorMap();
             PlanRealSpectators();
             BuildDust();
 
@@ -225,10 +239,15 @@ namespace MedievalCombat.Arena
 
             _parts = null;
             _collision = null;
+            if (gatesOpen)
+            {
+                FoundCity(); // in a duel nobody can get out: there it waits until somebody looks (LateUpdate)
+            }
         }
 
         private void Clear()
         {
+            ForgetCity();
             _statues.Clear();
             _lights.Clear();
             _probe = null;
@@ -353,9 +372,10 @@ namespace MedievalCombat.Arena
                 builder = new MeshBuilder();
                 if (UsesWeatheredVertexColor(part))
                 {
-                    builder.Vary = new System.Random(101 + (int)part * 37);
+                    builder.Vary = new System.Random(101 + (int)part * 37 + _lotSeed);
                     builder.Spread = part == Part.Cloth || part == Part.ClothLight || part == Part.ClothOchre ? 0.08f : 0.11f;
                     builder.GrainAlong = part == Part.Wood || part == Part.Bark;
+                    builder.Dim = _lot != null && _detail == Detail.Inside ? Indoors : 1f;
                 }
 
                 _parts[part] = builder;
@@ -365,7 +385,7 @@ namespace MedievalCombat.Arena
         }
 
         private static bool UsesWeatheredVertexColor(Part part) =>
-            part != Part.Crowd && part != Part.Sand && part != Part.Grass && part != Part.Statue && part != Part.Opening;
+            part != Part.Crowd && part != Part.Sand && part != Part.Grass && part != Part.Statue && part != Part.Opening && part != Part.Water;
 
         // ------------------------------------------------------------------ sweeps
 

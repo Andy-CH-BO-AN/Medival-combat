@@ -86,51 +86,6 @@ namespace MedievalCombat.Arena
 
                 d += L.RowRun;
             }
-
-            // 4. Exterior plaza, exit tunnel guards, gladiator camp and Roman market (~22).
-            // Guards flanking the exterior mouths of the two exit tunnels.
-            foreach (float deg in L.ExitTunnelDegrees)
-            {
-                float rad = deg * Mathf.Deg2Rad;
-                Vector3 n = L.Normal(rad), t = L.Tangent(rad);
-                Vector3 mouth = L.Point(rad, L.OuterD + 1.4f);
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    Vector3 pos = mouth + t * (side * (L.TunnelHalfWidth + 0.9f));
-                    AddSpectator(PickGuard(rng), pos, Quaternion.LookRotation(n), rng, collide: true);
-                }
-            }
-
-            // Guards flanking the southern portico entrance.
-            float porticoZ = -(L.ArenaB + L.OuterD + 1.1f);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                AddSpectator(PickGuard(rng), new Vector3(side * 2.35f, 0f, porticoZ), Quaternion.LookRotation(Vector3.back), rng, collide: true);
-            }
-
-            // Market vendors & shoppers around the eastern fountain (86, 0, 16).
-            var market = new Vector3(86f, 0f, 16f);
-            for (int i = 0; i < 8 && _spectatorSeats.Count < realSpectatorCount; i++)
-            {
-                float a = (i * 45f + 12f) * Mathf.Deg2Rad;
-                float rad = i % 2 == 0 ? 8.4f : 4.2f;
-                Vector3 pos = market + new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
-                pos.y = L.ExteriorHeight(pos.x, pos.z);
-                Quaternion rot = Quaternion.LookRotation((market - pos).normalized);
-                AddSpectator(PickCivilian(rng), pos, rot, rng, collide: true);
-            }
-
-            // Gladiator camp guards & attendants (-82, 0, 34).
-            var camp = new Vector3(-82f, 0f, 34f);
-            for (int i = 0; i < 8 && _spectatorSeats.Count < realSpectatorCount; i++)
-            {
-                float a = (i * 45f + 20f) * Mathf.Deg2Rad;
-                float rad = 7.4f + (i % 2) * 2.2f;
-                Vector3 pos = camp + new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad);
-                pos.y = L.ExteriorHeight(pos.x, pos.z);
-                Quaternion rot = Quaternion.LookRotation((camp - pos).normalized);
-                AddSpectator(i % 2 == 0 ? PickGuard(rng) : PickCivilian(rng), pos, rot, rng, collide: true);
-            }
         }
 
         /// <summary>A place on the benches that is no aisle, no doorway and not behind the Imperial box.</summary>

@@ -134,7 +134,7 @@ namespace MedievalCombat.Tests
             Assert.That(Physics.Raycast(landProbe, Vector3.down, out RaycastHit landHit, 5f), Is.True, "stair top landing");
             Assert.That(landHit.point.y, Is.EqualTo(ColosseumLayout.PodiumHeight).Within(0.08f));
 
-            // Opening gates opens the vaulted exit tunnel cleanly to the walkable exterior map.
+            // Opening gates opens the vaulted exit tunnel cleanly to the walkable city.
             colosseum.SetGatesOpen(true);
             yield return null;
             float tunnelRad = ColosseumLayout.ExitTunnelDegrees[0] * Mathf.Deg2Rad;
@@ -144,9 +144,28 @@ namespace MedievalCombat.Tests
                 && tunnelHit.collider.transform.IsChildOf(colosseum.transform);
             Assert.That(blocked, Is.False, "open exit tunnel should be unobstructed all the way outside");
 
-            Vector3 exteriorSpot = ColosseumLayout.Point(tunnelRad, ColosseumLayout.ApronD + 12f, 15f);
+            Vector3 exteriorSpot = ColosseumLayout.Point(tunnelRad, ColosseumLayout.OuterD + 24f, 15f);
             Assert.That(Physics.Raycast(exteriorSpot, Vector3.down, out RaycastHit extHit, 25f), Is.True, "walkable exterior ground");
-            Assert.That(extHit.point.y, Is.EqualTo(ColosseumLayout.ExteriorHeight(exteriorSpot.x, exteriorSpot.z)).Within(0.5f));
+            Assert.That(extHit.point.y, Is.EqualTo(RomanCityLayout.Height(exteriorSpot.x, exteriorSpot.z)).Within(0.5f));
+
+            // Only the side he is on is drawn and moves; from the top of the stands he sees both.
+            colosseum.FinishCity();
+            RomanCityView city = colosseum.City;
+            Renderer bench = colosseum.Generated.Find("Public").GetComponentInChildren<MeshRenderer>(true);
+            city.Look(new Vector3(5f, 1.7f, 0f), Vector3.forward);
+            (int fine, int plain, int hidden) = city.Count();
+            Assert.That(hidden, Is.GreaterThan(0), "there is a city to hide");
+            Assert.That(fine + plain, Is.EqualTo(0), "from the sand the city is not drawn");
+            Assert.That(city.CityMoves, Is.False, "nor does it move");
+            Assert.That(bench.enabled, Is.True);
+            city.Look(ColosseumLayout.Point(Mathf.PI * 1.5f, 60f, 1.7f), Vector3.left);
+            Assert.That(city.Count().hidden, Is.EqualTo(0), "out in the city it is all there");
+            Assert.That(city.CityMoves, Is.True);
+            Assert.That(city.ArenaMoves, Is.False, "and the public rests");
+            Assert.That(bench.enabled, Is.False);
+            city.Look(ColosseumLayout.Point(1f, ColosseumLayout.GalleryEndD - 1f, ColosseumLayout.GalleryY + 1.7f), ColosseumLayout.Normal(1f));
+            Assert.That(city.CityMoves && city.ArenaMoves && bench.enabled, Is.True, "both, from the windows of the gallery");
+            Assert.That(city.Count().hidden, Is.EqualTo(0));
         }
 
         [UnityTearDown]

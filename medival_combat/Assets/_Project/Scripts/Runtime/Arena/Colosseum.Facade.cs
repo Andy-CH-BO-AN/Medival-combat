@@ -236,13 +236,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>The attic: flat pilasters, a small square window in every second bay, and three brackets a bay under the masts.</summary>
+        /// <summary>The attic: flat pilasters, an arched window in every bay for those who walk in the gallery behind it, and three brackets a bay under the masts.</summary>
         private void BuildAttic(int bays, float[] fine)
         {
             float outer = L.OuterD, foot = L.Storeys[3];
             MeshBuilder trim = Mesh(Part.Trim);
             Mesh(Part.Facade).NewPiece();
-            Sweep(Part.Facade, outer, foot, outer, AtticTopY, Vector2.right);
             Sweep(_collision, outer, foot, outer, AtticTopY, Vector2.right);
             Cornice(Part.Trim, outer, 1f, new[]
             {
@@ -255,17 +254,31 @@ namespace MedievalCombat.Arena
                 trim.Box(pier.At(0f, (foot + AtticTopY) * 0.5f, 0f), new Vector3(0.7f, AtticTopY - foot - 0.5f, 0.24f), pier.FacingOut);
                 trim.Box(pier.At(0f, AtticTopY - 1.55f, -0.32f), new Vector3(0.42f, 0.4f, 0.66f), pier.FacingOut);
                 var bay = Outside(fine[b * 2]);
-                if (b % 2 == 1)
-                {
-                    trim.Box(bay.At(0f, foot + 2.1f, 0f), new Vector3(1.25f, 1.45f, 0.14f), bay.FacingOut);
-                    Mesh(Part.Opening).Box(bay.At(0f, foot + 2.1f, -0.01f), new Vector3(0.85f, 1.05f, 0.14f), bay.FacingOut);
-                }
+                GalleryWindow(bay, fine[b * 2], b == 0 ? fine[0] - (fine[1] - fine[0]) : fine[b * 2 - 1], fine[b * 2 + 1]);
 
                 foreach (float x in new[] { -1.8f, 1.8f })
                 {
                     trim.Box(bay.At(x, AtticTopY - 1.55f, -0.2f), new Vector3(0.36f, 0.4f, 0.42f), bay.FacingOut);
                 }
             }
+        }
+
+        /// <summary>
+        /// A window through both faces of the wall behind the gallery: from up there one looks out over the city.
+        /// (To bump into, the wall stays whole.)
+        /// </summary>
+        private void GalleryWindow(Bay bay, float center, float from, float to)
+        {
+            var arch = new ArchLine(2.1f, L.GalleryY + 1.15f, L.GalleryY + 2.45f, 0.75f);
+            MeshBuilder wall = Mesh(Part.Facade), trim = Mesh(Part.Trim);
+            WallWithArch(wall, center, L.OuterD, from, to, L.Storeys[3], AtticTopY, arch, 1f, 6);
+            wall.Tint = GalleryPaint;
+            WallWithArch(wall, center, L.GalleryEndD, from, to, L.GalleryY + GalleryDado, AtticTopY, arch, -1f, 6);
+            wall.Tint = GalleryPaint * 0.9f;
+            Passage(wall, bay, arch, 0f, L.ParapetThickness, 6);
+            wall.Tint = Color.white;
+            trim.Box(bay.At(0f, arch.Foot - 0.05f, L.ParapetThickness * 0.5f), new Vector3(2.4f, 0.1f, L.ParapetThickness + 0.24f), bay.FacingOut);
+            ArchStones(trim, bay, arch, 0f, 0.06f, 0.24f, 9);
         }
 
         private void BuildPortico()
