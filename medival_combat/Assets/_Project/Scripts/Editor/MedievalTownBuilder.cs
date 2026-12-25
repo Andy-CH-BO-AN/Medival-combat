@@ -1,5 +1,6 @@
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
+using MedievalCombat.Raids;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -20,6 +21,8 @@ namespace MedievalCombat.EditorTools
         private const string SkyTexturePath = "Assets/_Project/Textures/Sky/HDRI_Kloofendal38d.hdr";
         private const string FistsWeaponPath = "Assets/_Project/Data/Weapons/W_Fists.asset";
         private const string WeaponsFolder = "Assets/_Project/Data/Weapons";
+        /// <summary>When bandits come, how many and with what; kept by hand, for both towns.</summary>
+        internal const string RaidPath = "Assets/_Project/Data/Raid.asset";
         private const string HorsePath = "Assets/_Project/Prefabs/Mounts/Horse.prefab";
         private const string VillagersFolder = "Assets/_Project/Prefabs/Villagers";
         private static readonly string[] GuardSoldierNames = { "NordicWarrior", "DragonOathguard", "VarangianCaptain", "VikingInfantry" };
@@ -31,7 +34,7 @@ namespace MedievalCombat.EditorTools
         {
             ("W_Spear_OneHand", "S_Shield"), ("W_ArmingSword", "S_PaladinShield"),
         };
-        /// <summary>The people of the town, by turns.</summary>
+        /// <summary>The people of the town, by turns. None looks like the bandits who raid it.</summary>
         private static readonly string[] VillagerPrefabPaths =
         {
             VillagersFolder + "/VillagerMan.prefab",
@@ -39,7 +42,6 @@ namespace MedievalCombat.EditorTools
             SoldiersBuilder.PrefabsFolder + "/Soldier_NordicWarrior.prefab",
             VillagersFolder + "/VillagerWoman_B.prefab",
             VillagersFolder + "/VillagerMan_B.prefab",
-            SoldiersBuilder.PrefabsFolder + "/Soldier_Bandit.prefab",
         };
 
         /// <summary>
@@ -136,6 +138,11 @@ namespace MedievalCombat.EditorTools
 
             var town = root.gameObject.AddComponent<MedievalTown>();
             town.Configure(Parts(), PlantMaterials(), Smoke(), villagers.ToArray(), fists, cow, sheep, forDuels, guardKit);
+            if (!forDuels)
+            {
+                root.gameObject.AddComponent<TownRaids>().Settings = AssetDatabase.LoadAssetAtPath<RaidSettings>(RaidPath);
+            }
+
             AssetDatabase.SaveAssets();
             return town;
         }

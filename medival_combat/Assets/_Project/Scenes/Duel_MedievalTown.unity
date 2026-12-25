@@ -545,7 +545,6 @@ MonoBehaviour:
   - {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
   - {fileID: 3048354833156088698, guid: ed4374848a0be4339b7da9ee61f478e0, type: 3}
   - {fileID: 6127274419822496725, guid: 1574b8cc45f724cf5a85320c102a1779, type: 3}
-  - {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
   fistsWeapon: {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
   cowPrefab: {fileID: 6275460620290950695, guid: e83140510fd3a43d1a488f2193876cce, type: 3}
   sheepPrefab: {fileID: 3546933437551362707, guid: fa1d479b48d154170b568da691c5dafd, type: 3}

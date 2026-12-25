@@ -229,3 +229,10 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 947b078ff1fb4c789bb6bb47070324d7, type: 3}
     volume: 0.6
     pitchSpread: 0
+  - id: 33
+    clips:
+    - {fileID: 8300000, guid: c839d15b7ccc476ebd73a7335430d7ac, type: 3}
+    - {fileID: 8300000, guid: adf5a91f29164fe8abf80ecf3d3d9e29, type: 3}
+    - {fileID: 8300000, guid: d9428b31a8834032bbfb1aa705ff73f8, type: 3}
+    volume: 0.7
+    pitchSpread: 0

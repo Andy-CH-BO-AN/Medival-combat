@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
@@ -80,13 +81,18 @@ namespace MedievalCombat.Arena
             float theta = gate.AngleDeg * Mathf.Deg2Rad;
             Vector3 center = L.PalisadePoint(theta), outward = L.PalisadeNormal(theta);
             Quaternion rot = Quaternion.LookRotation(outward, Vector3.up);
-            const float clear = 2.3f, half = 3.3f, deep = 1.7f, deck = 3.55f, top = 5.6f;
+            const float clear = 2.3f, half = 3.3f, deep = 1.7f, deck = 3.55f, top = 5.95f, edge = half + 0.18f, hoarding = deep + 0.33f;
+            // Up from inside the wall, before one of the legs, clear of the way through.
+            float ladder = gate.LadderSide * (clear + 0.46f);
+            const float gap = Ladder.HalfMouth + Ladder.PostRadius * 2f;
+            var plan = new Ladder.Plan { Deck = deck + 0.03f, Rail = hoarding, Foot = 2.8f, Left = edge + ladder, Right = edge - ladder, Passage = true };
             At(center, rot);
             foreach (float x in new[] { -1f, 1f })
             {
                 foreach (float z in new[] { -1f, 1f })
                 {
-                    Post(new Vector3(x * (clear + 0.2f), 0f, z * (deep - 0.2f)), top, 0.36f);
+                    // Where the ladder comes up, only the outer one goes on to the roof.
+                    Post(new Vector3(x * (clear + 0.2f), 0f, z * (deep - 0.2f)), z < 0f && x == gate.LadderSide ? deck : top, 0.36f);
                     Post(new Vector3(x * (half - 0.1f), 0f, z * (deep - 0.2f)), top, 0.3f);
                     Beam(new Vector3(x * (clear + 0.1f), deck - 1.15f, z * (deep - 0.2f)), new Vector3(x * (clear - 1f), deck - 0.2f, z * (deep - 0.2f)), 0.2f, 0.18f, Vector3.forward, Tone(1f));
                     BoardWall(new Vector3(x * clear, 0f, z * (deep - 0.12f)), new Vector3(x * half, 0f, z * (deep - 0.12f)), 0f, deck, 0.95f);
@@ -113,11 +119,11 @@ namespace MedievalCombat.Arena
 
             for (float x = -half - 0.1f; x <= half + 0.15f; x += 0.6f)
             {
-                Beam(new Vector3(x, deck - 0.12f, -deep - 0.45f), new Vector3(x, deck - 0.12f, deep + 0.45f), 0.17f, 0.2f, Vector3.up, Tone(1f));
+                float inner = Mathf.Abs(x - ladder) < 0.45f ? 0.25f : 0.45f; // no beam's end between the rungs
+                Beam(new Vector3(x, deck - 0.12f, -deep - inner), new Vector3(x, deck - 0.12f, deep + 0.45f), 0.17f, 0.2f, Vector3.up, Tone(1f));
             }
 
             Deck(deck + 0.01f, half + 0.2f, deep + 0.35f);
-            _colWood.Box(center + rot * new Vector3(0f, deck - 0.06f, 0f), new Vector3((half + 0.2f) * 2f, 0.16f, (deep + 0.35f) * 2f), rot);
             foreach (float z in new[] { -1f, 1f })
             {
                 Beam(new Vector3(-half - 0.25f, deck - 0.36f, z * (deep - 0.2f)), new Vector3(half + 0.25f, deck - 0.36f, z * (deep - 0.2f)), 0.3f, 0.3f, Vector3.forward, Tone(1f));
@@ -125,10 +131,17 @@ namespace MedievalCombat.Arena
                 for (int i = -2; i <= 2; i++)
                 {
                     float x = i * (half * 2f + 0.3f) / 5f;
-                    BoardWall(new Vector3(x - 0.68f, 0f, z * (deep + 0.33f)), new Vector3(x + 0.68f, 0f, z * (deep + 0.33f)), deck - 0.1f, deck + (i % 2 == 0 ? 1.35f : 0.8f), 1f, 0.02f);
+                    foreach ((float from, float to) in AsideOf(x - 0.68f, x + 0.68f, z < 0f ? ladder : float.NaN, gap))
+                    {
+                        BoardWall(new Vector3(from, 0f, z * hoarding), new Vector3(to, 0f, z * hoarding), deck - 0.1f, deck + (i % 2 == 0 ? 1.35f : 0.8f), 1f, 0.02f);
+                    }
                 }
 
-                Beam(new Vector3(-half - 0.2f, deck + 0.7f, z * (deep + 0.27f)), new Vector3(half + 0.2f, deck + 0.7f, z * (deep + 0.27f)), 0.14f, 0.09f, Vector3.forward, Tone(1f));
+                foreach ((float from, float to) in AsideOf(-half - 0.2f, half + 0.2f, z < 0f ? ladder : float.NaN, gap))
+                {
+                    Beam(new Vector3(from, deck + 0.7f, z * (deep + 0.27f)), new Vector3(to, deck + 0.7f, z * (deep + 0.27f)), 0.14f, 0.09f, Vector3.forward, Tone(1f));
+                }
+
                 Beam(new Vector3(-half - 0.35f, top - 0.1f, z * (deep - 0.2f)), new Vector3(half + 0.35f, top - 0.1f, z * (deep - 0.2f)), 0.24f, 0.24f, Vector3.forward, Tone(1f));
             }
 
@@ -136,10 +149,68 @@ namespace MedievalCombat.Arena
             {
                 BoardWall(new Vector3(x * (half + 0.18f), 0f, -deep - 0.3f), new Vector3(x * (half + 0.18f), 0f, deep + 0.3f), deck - 0.1f, deck + 1.1f);
                 RoofTruss(x * (half - 0.1f), top, deep - 0.2f, 1.7f);
+                float post = ladder + x * (Ladder.HalfMouth + Ladder.PostRadius);
+                Beam(new Vector3(post, deck - 0.3f, -hoarding), new Vector3(post, deck + Ladder.PostHeight, -hoarding), Ladder.PostRadius * 2f, Ladder.PostRadius * 2f, Vector3.forward, Tone(1.1f));
             }
 
             GableRoof(Part.WoodPlanks, new Vector3(0f, top, 0f), Vector3.right, half * 2f, deep * 2f - 0.4f, 1.7f, 0.6f, 0.45f);
+            RoofStopsArrows(top, half + 0.45f, deep - 0.2f, 1.7f, 0.45f);
+            Within(Vector3.right * ladder, Quaternion.identity, () => LeanLadder(plan));
             AtTown();
+        }
+
+        /// <summary>What is left of a stretch of wall on either side of a gap in it.</summary>
+        private static IEnumerable<(float from, float to)> AsideOf(float from, float to, float gap, float half)
+        {
+            if (!(gap - half < to && gap + half > from))
+            {
+                yield return (from, to);
+                yield break;
+            }
+
+            if (gap - half > from + 0.05f)
+            {
+                yield return (from, gap - half);
+            }
+
+            if (gap + half < to - 0.05f)
+            {
+                yield return (gap + half, to);
+            }
+        }
+
+        /// <summary>A ladder up to a deck: poles, rungs, what stands in the way, and what makes it one to climb.</summary>
+        private void LeanLadder(Ladder.Plan plan)
+        {
+            foreach (float x in new[] { -1f, 1f })
+            {
+                Vector3 pole = Vector3.right * (x * Ladder.HalfWidth);
+                Fine(Part.Bark).Log(plan.On(-0.1f) + pole, plan.On(plan.Deck + 0.07f) + pole, 0.045f, 0.04f, 7, Tone(1.3f), Next(0f, 9f));
+            }
+
+            for (int i = 0; i < plan.Rungs; i++)
+            {
+                Vector3 p = plan.Rung(i);
+                Fine(Part.Bark).Log(p + Vector3.left * (Ladder.HalfWidth + 0.03f), p + Vector3.right * (Ladder.HalfWidth + 0.03f), Ladder.RungRadius, Ladder.RungRadius, 6, Tone(1.4f), Next(0f, 9f));
+            }
+
+            foreach (Ladder.Piece piece in Ladder.Solids(plan))
+            {
+                _colWood.Box(_place.MultiplyPoint3x4(piece.Middle), piece.Size, _place.rotation * piece.Turned);
+            }
+
+            Ladder.Raise(_generated, _place.GetPosition(), _place.rotation, plan);
+        }
+
+        /// <summary>A roof over a deck stops an arrow too.</summary>
+        private void RoofStopsArrows(float eaves, float halfLength, float halfDepth, float rise, float over)
+        {
+            float slope = rise / halfDepth;
+            foreach (float z in new[] { -1f, 1f })
+            {
+                var side = new Ladder.Piece(new Vector3(0f, eaves + rise + 0.05f, 0f), new Vector3(0f, eaves + 0.05f - slope * over, z * (halfDepth + over)), halfLength * 2f, 0.1f, new Vector3(0f, halfDepth, z * rise));
+                _colWood.Box(_place.MultiplyPoint3x4(side.Middle), side.Size, _place.rotation * side.Turned);
+            }
         }
 
         private void BuildWatchtower(float theta)
@@ -176,33 +247,14 @@ namespace MedievalCombat.Arena
                 Beam(new Vector3(x * (mouth + Ladder.PostRadius), deck - 0.3f, -w), new Vector3(x * (mouth + Ladder.PostRadius), deck + Ladder.PostHeight, -w), Ladder.PostRadius * 2f, Ladder.PostRadius * 2f, Vector3.forward, Tone(1.1f));
                 Beam(new Vector3(-w, top, x * (half - 0.05f)), new Vector3(w, top, x * (half - 0.05f)), 0.18f, 0.18f, Vector3.forward, Tone(1f));
                 RoofTruss(x * (half - 0.05f), top, half, 1.35f);
-                Vector3 pole = Vector3.right * (x * Ladder.HalfWidth);
-                Fine(Part.Bark).Log(plan.On(-0.1f) + pole, plan.On(deck + 0.1f) + pole, 0.045f, 0.04f, 7, Tone(1.3f), Next(0f, 9f));
             }
 
             BoardWall(new Vector3(-w, 0f, w), new Vector3(w, 0f, w), deck - 0.05f, rail - 0.06f);
             Beam(new Vector3(-w - 0.05f, rail - 0.06f, w), new Vector3(w + 0.05f, rail - 0.06f, w), 0.12f, 0.12f, Vector3.up, Tone(1f));
-            for (int i = 0; i < plan.Rungs; i++)
-            {
-                Vector3 p = plan.Rung(i);
-                Fine(Part.Bark).Log(p + Vector3.left * (Ladder.HalfWidth + 0.03f), p + Vector3.right * (Ladder.HalfWidth + 0.03f), Ladder.RungRadius, Ladder.RungRadius, 6, Tone(1.4f), Next(0f, 9f));
-            }
-
             Deck(deck, half + 0.25f, half + 0.25f);
             GableRoof(Part.WoodPlanks, new Vector3(0f, top + 0.05f, 0f), Vector3.right, half * 2f, half * 2f, 1.35f, 0.5f, 0.45f);
-            foreach (Ladder.Piece piece in Ladder.Solids(plan))
-            {
-                _colWood.Box(_place.MultiplyPoint3x4(piece.Middle), piece.Size, _place.rotation * piece.Turned);
-            }
-
-            foreach (float z in new[] { -1f, 1f })
-            {
-                // The roof stops an arrow too.
-                var slope = new Ladder.Piece(new Vector3(0f, top + 1.4f, 0f), new Vector3(0f, top - 0.35f, z * (half + 0.42f)), half * 2f + 0.9f, 0.1f, new Vector3(0f, half + 0.42f, z * 1.75f));
-                _colWood.Box(_place.MultiplyPoint3x4(slope.Middle), slope.Size, _place.rotation * slope.Turned);
-            }
-
-            Ladder.Raise(_generated, center, rot, plan);
+            RoofStopsArrows(top, half + 0.45f, half, 1.35f, 0.42f);
+            LeanLadder(plan);
             AtTown();
         }
 
@@ -723,7 +775,8 @@ namespace MedievalCombat.Arena
         /// <summary>
         /// Explore-mode garrison for the medieval town (30 guards total):
         /// 4 mounted patrol + 8 gate + 3 watchtower archers + 4 gatehouse archers +
-        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol.
+        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol. Two of those in the market and the two
+        /// at the church have bows: when the alarm is rung they join the archers on the gatehouses.
         /// </summary>
         private void BuildGuards()
         {
@@ -795,7 +848,8 @@ namespace MedievalCombat.Arena
                 Vector3 tangent = L.PalisadeTangent(theta);
                 foreach (float side in new[] { -1f, 1f })
                 {
-                    SpawnGuard(center + tangent * (side * 2.1f), outward, NextMelee());
+                    // Beside the way through; on the ladder's side, past the ladder (the tangent runs to the left of one who goes out).
+                    SpawnGuard(center + tangent * (side * (side == -gate.LadderSide ? 4.2f : 2.1f)), outward, NextMelee());
                 }
             }
 
@@ -828,12 +882,12 @@ namespace MedievalCombat.Arena
             // 5. Market square guards (4): corners outside the duel clearing.
             foreach ((float x, float z) in new[] { (-12.2f, -10.8f), (12.2f, -10.8f), (11.8f, 11.4f), (-11.8f, 11.4f) })
             {
-                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), NextMelee());
+                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), x < 0f ? NextBow() : NextMelee());
             }
 
             // 6. Church & graveyard guards (2).
-            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextMelee());
-            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextMelee());
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextBow());
+            SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextBow());
 
             // 7. Foot patrol guards (2): walking the inner ring lane.
             var ringWay = new Vector3[16];

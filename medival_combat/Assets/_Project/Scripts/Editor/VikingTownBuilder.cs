@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
+using MedievalCombat.Raids;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -77,6 +78,11 @@ namespace MedievalCombat.EditorTools
                     Arm("W_HandAxe", "S_DragonShield"),
                     Arm("W_ArmingSword", "S_BerserkerShield"),
                 });
+            if (!ring)
+            {
+                root.gameObject.AddComponent<TownRaids>().Settings = Load<RaidSettings>(MedievalTownBuilder.RaidPath);
+            }
+
             EditorUtility.SetDirty(town);
             return town;
         }

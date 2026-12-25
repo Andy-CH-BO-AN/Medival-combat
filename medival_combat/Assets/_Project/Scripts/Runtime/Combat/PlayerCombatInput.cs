@@ -22,7 +22,7 @@ namespace MedievalCombat.Combat
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
-    /// normal block, pressing just before it lands is a parry.
+    /// normal block, pressing just before it lands is a parry. On a ladder it holds the shield over the head.
     /// </summary>
     [DefaultExecutionOrder(-90)]
     [RequireComponent(typeof(MeleeCombatant))]
@@ -148,6 +148,7 @@ namespace MedievalCombat.Combat
             if (Suppressed || !cursorOk)
             {
                 _combatant.EndBlock();
+                _combatant.HoldShieldOverhead(false);
                 _combatant.LowerLance();
                 LetDown();
                 return;
@@ -325,6 +326,12 @@ namespace MedievalCombat.Combat
 
         private void UpdateBlock()
         {
+            if (_combatant.OnLadder != null)
+            {
+                _combatant.HoldShieldOverhead(_block.IsPressed());
+                return;
+            }
+
             if (_block.WasPressedThisFrame())
             {
                 _blockPressedAt = Time.unscaledTime;

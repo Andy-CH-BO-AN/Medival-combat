@@ -7,8 +7,9 @@ namespace MedievalCombat.Climbing
 {
     /// <summary>
     /// A fighter on a <see cref="Ladder"/>. He is carried along it as a rider is by his mount; his hands
-    /// are full, so he neither strikes nor blocks, and any blow that would make him stagger throws him
-    /// off. <see cref="SoldierBody"/> puts his hands and feet on the rungs.
+    /// are full, so he does not strike, and any blow that would make him stagger throws him off. Others may
+    /// climb it above and below him. With a shield he can hold that over his head and climb on with one hand,
+    /// slower. <see cref="SoldierBody"/> puts his hands and feet on the rungs.
     /// </summary>
     [DefaultExecutionOrder(30)] // like a rider: after whoever steers him
     [RequireComponent(typeof(MeleeCombatant))]
@@ -17,9 +18,11 @@ namespace MedievalCombat.Climbing
         /// <summary>How far to either side of the ladder he can look (degrees).</summary>
         public const float LookLimit = 100f;
         private const float UpSpeed = 1.05f, DownSpeed = 1.35f;
+        /// <summary>With one hand, the shield held over his head in the other, he goes this much of it.</summary>
+        private const float OneHanded = 0.65f;
         private const float TakeSeconds = 0.45f, TurnSeconds = 0.95f, OverSeconds = 0.75f, DownSeconds = 0.25f;
         /// <summary>His feet hang no lower than this: from here he steps down (m above the ground).</summary>
-        private const float Lowest = 0.12f;
+        internal const float Lowest = 0.12f;
 
         private enum Step
         {
@@ -47,9 +50,12 @@ namespace MedievalCombat.Climbing
         private Vector3 _placed;
 
         public Ladder Current { get; private set; }
+        public MeleeCombatant Fighter => _fighter;
         public bool IsClimbing => Current != null;
         /// <summary>He has it in both hands and may go up or down.</summary>
         public bool HasHold => _step == Step.Climbing;
+        /// <summary>Where he is going: up (above 0), down (below 0), or he hangs on.</summary>
+        public float Way => _way;
         /// <summary>How high his feet are above the foot of the tower (m).</summary>
         public float Height => _height;
         /// <summary>How much of him is the ladder's rather than the ground's, 0..1.</summary>
@@ -95,9 +101,10 @@ namespace MedievalCombat.Climbing
         {
             if (fighter.OnLadder == null && fighter.Ride == null)
             {
+                Vector3 at = fighter.transform.position;
                 foreach (Ladder ladder in Ladder.All)
                 {
-                    if (ladder.User == null && ladder.InReach(fighter.transform.position))
+                    if (ladder.InReach(at) && ladder.HasRoomAt(StartsAt(ladder, at)))
                     {
                         return ladder;
                     }
@@ -107,20 +114,30 @@ namespace MedievalCombat.Climbing
             return null;
         }
 
-        /// <summary>Takes hold of it, from below or from the deck. Not from the saddle, and only one at a time.</summary>
+        /// <summary>How high his feet are when he takes hold of it from here: at its foot, or up on the deck.</summary>
+        private static float StartsAt(Ladder ladder, Vector3 at) =>
+            ladder.InReachBelow(at) ? ladder.Lowest : ladder.Highest;
+
+        /// <summary>Takes hold of it, from below or from the deck. Not from the saddle, and not where another is in the way.</summary>
         public bool TryTake(Ladder ladder)
         {
-            if (ladder == null || ladder.User != null || Current != null || _fighter.Ride != null || _fighter.IsDead
+            if (ladder == null || Current != null || _fighter.Ride != null || _fighter.IsDead
                 || (_reactions != null && _reactions.IsDown) || !ladder.InReach(transform.position))
             {
                 return false;
             }
 
+            float start = StartsAt(ladder, transform.position);
+            if (!ladder.HasRoomAt(start))
+            {
+                return false;
+            }
+
             Current = ladder;
-            ladder.User = this;
-            _fighter.TakeToLadder(ladder);
             _fromAbove = !ladder.InReachBelow(transform.position);
-            _height = _fromAbove ? ladder.Highest : Ground(ladder) + Lowest + 0.05f;
+            _height = start;
+            ladder.Bear(this);
+            _fighter.TakeToLadder(ladder);
             _way = 0f;
             Hold = 0f;
             _motor.Carry(true);
@@ -170,9 +187,9 @@ namespace MedievalCombat.Climbing
             Current = null;
             _step = Step.Off;
             Hold = 0f;
-            if (ladder != null && ladder.User == this)
+            if (ladder != null)
             {
-                ladder.User = null;
+                ladder.Free(this);
             }
 
             if (_mannequin != null)
@@ -196,10 +213,6 @@ namespace MedievalCombat.Climbing
             _to = to;
             _yawFrom = transform.eulerAngles.y;
         }
-
-        /// <summary>How high the ground before the ladder is above the foot of the tower.</summary>
-        private static float Ground(Ladder ladder) =>
-            MountGround.Below(ladder.Foot, out Vector3 ground, 1f, 3f) ? ladder.HeightOf(ground) : 0f;
 
         private void Update()
         {
@@ -279,8 +292,9 @@ namespace MedievalCombat.Climbing
 
         private void Climb()
         {
-            float ground = Ground(Current), highest = Current.Highest;
-            _height += _way * (_way > 0f ? UpSpeed : DownSpeed) * Time.deltaTime;
+            float ground = Current.Ground, highest = Current.Highest;
+            float speed = (_way > 0f ? UpSpeed : DownSpeed) * (_fighter.ShieldOverhead ? OneHanded : 1f);
+            _height = Current.Between(this, _height, _height + _way * speed * Time.deltaTime);
             if (_way > 0f && _height >= highest && Current.TryFindLanding(_fighter, out Vector3 landing))
             {
                 _height = highest;

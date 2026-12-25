@@ -758,6 +758,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2040129075}
   - component: {fileID: 2040129074}
+  - component: {fileID: 2040129080}
   m_Layer: 0
   m_Name: MedievalTown
   m_TagString: Untagged
@@ -845,7 +846,6 @@ MonoBehaviour:
   - {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
   - {fileID: 3048354833156088698, guid: ed4374848a0be4339b7da9ee61f478e0, type: 3}
   - {fileID: 6127274419822496725, guid: 1574b8cc45f724cf5a85320c102a1779, type: 3}
-  - {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
   fistsWeapon: {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
   cowPrefab: {fileID: 6275460620290950695, guid: e83140510fd3a43d1a488f2193876cce, type: 3}
   sheepPrefab: {fileID: 3546933437551362707, guid: fa1d479b48d154170b568da691c5dafd, type: 3}
@@ -889,6 +889,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2040129080
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040129073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14534f0a92254cdb9abd2651617dc782, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Raids.TownRaids
+  settings: {fileID: 11400000, guid: cdbeb92d18214c85bdbe16bad8fa7ed6, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

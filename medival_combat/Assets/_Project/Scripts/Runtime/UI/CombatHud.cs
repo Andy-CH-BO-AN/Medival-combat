@@ -432,7 +432,7 @@ namespace MedievalCombat.UI
 
             if (_combatant.OnLadder != null)
             {
-                hint = "W、S：上下爬   空白鍵：放手";
+                hint = _combatant.ShieldActive ? "W、S：上下爬   空白鍵：放手   按住右鍵：舉盾護頭" : "W、S：上下爬   空白鍵：放手";
             }
             else if (Climber.Find(_combatant) != null)
             {

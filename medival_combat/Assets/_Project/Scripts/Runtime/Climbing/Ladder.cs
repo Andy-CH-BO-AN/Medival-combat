@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.Climbing
@@ -33,6 +34,19 @@ namespace MedievalCombat.Climbing
             public float Deck, Rail;
             /// <summary>How far before the middle the ladder stands at its foot.</summary>
             public float Foot;
+            /// <summary>
+            /// How far the deck goes to either side of the ladder, where that is not in its middle; 0: as far as
+            /// the rail stands from it before and behind.
+            /// </summary>
+            public float Left, Right;
+            /// <summary>People ride and walk through between its legs: only the ladder itself is in the way.</summary>
+            public bool Passage;
+
+            public readonly float ToLeft => Left > 0f ? Left : Rail;
+            public readonly float ToRight => Right > 0f ? Right : Rail;
+            /// <summary>The middle of the deck beside the ladder, and half its width.</summary>
+            public readonly float Middle => (ToRight - ToLeft) * 0.5f;
+            public readonly float Half => (ToRight + ToLeft) * 0.5f;
 
             /// <summary>Where the ladder is at this height: it leans on the edge of the deck.</summary>
             public readonly Vector3 On(float y) => new Vector3(0f, y, Mathf.LerpUnclamped(-Foot, -Rail - 0.08f, y / Deck));
@@ -60,12 +74,13 @@ namespace MedievalCombat.Climbing
         {
             const float thick = 0.1f, floor = 0.18f;
             float r = plan.Rail, y = plan.Deck + RailHeight * 0.5f, under = plan.Deck + 0.02f - floor * 0.5f;
-            yield return new Piece(new Vector3(0f, under, -r), new Vector3(0f, under, r), r * 2f, floor, Vector3.up);
-            yield return new Piece(new Vector3(-r, y, r), new Vector3(r, y, r), RailHeight, thick, Vector3.forward);
+            yield return new Piece(new Vector3(plan.Middle, under, -r), new Vector3(plan.Middle, under, r), plan.Half * 2f, floor, Vector3.up);
+            yield return new Piece(new Vector3(-plan.ToLeft, y, r), new Vector3(plan.ToRight, y, r), RailHeight, thick, Vector3.forward);
             foreach (float side in new[] { -1f, 1f })
             {
-                yield return new Piece(new Vector3(side * r, y, -r), new Vector3(side * r, y, r), RailHeight, thick, Vector3.right);
-                yield return new Piece(new Vector3(side * HalfMouth, y, -r), new Vector3(side * r, y, -r), RailHeight, thick, Vector3.forward);
+                float edge = side < 0f ? -plan.ToLeft : plan.ToRight;
+                yield return new Piece(new Vector3(edge, y, -r), new Vector3(edge, y, r), RailHeight, thick, Vector3.right);
+                yield return new Piece(new Vector3(side * HalfMouth, y, -r), new Vector3(edge, y, -r), RailHeight, thick, Vector3.forward);
             }
 
             // All the way up: whoever falls slides down along it, with no upper end to land on.
@@ -78,7 +93,12 @@ namespace MedievalCombat.Climbing
             get
             {
                 float back = plan.Rail + 0.2f, front = plan.Foot + 0.3f;
-                return new Bounds(new Vector3(0f, 1f, (back - front) * 0.5f), new Vector3(plan.Rail * 2f + 0.4f, 5f, back + front));
+                if (plan.Passage)
+                {
+                    return new Bounds(new Vector3(0f, 1f, -(front + plan.Rail) * 0.5f), new Vector3(HalfWidth * 2f + 0.5f, 5f, front - plan.Rail + 0.4f));
+                }
+
+                return new Bounds(new Vector3(plan.Middle, 1f, (back - front) * 0.5f), new Vector3(plan.Half * 2f + 0.4f, 5f, back + front));
             }
         }
 
@@ -88,10 +108,7 @@ namespace MedievalCombat.Climbing
 
         public static IReadOnlyList<Ladder> All => Standing;
         public Plan Shape => plan;
-        /// <summary>Who is on it: one at a time.</summary>
-        public Climber User { get; internal set; }
-        /// <summary>The archer whose post its deck is, and the man whose turn it is to go up. NPCs settle it among themselves.</summary>
-        public MeleeCombatant Keeper { get; set; }
+        /// <summary>The man whose turn it is to go up. NPCs settle it among themselves.</summary>
         public MeleeCombatant Next { get; set; }
         /// <summary>Which way one looks who climbs it.</summary>
         public Vector3 Facing => transform.forward;
@@ -100,8 +117,11 @@ namespace MedievalCombat.Climbing
         public Vector3 Foot => At(plan.On(0f) + Vector3.back * Behind);
         /// <summary>As high as his feet get on it.</summary>
         public float Highest => plan.Deck - StepOver;
-        /// <summary>The middle of the deck.</summary>
-        public Vector3 Deck => At(new Vector3(0f, plan.Deck, 0f));
+        /// <summary>The middle of the deck, and how far it is from there to its corners.</summary>
+        public Vector3 Deck => At(new Vector3(plan.Middle, plan.Deck, 0f));
+        public float Span => new Vector2(plan.Half, plan.Rail).magnitude;
+        /// <summary>The middle of the tower at its foot.</summary>
+        public Vector3 Base => At(new Vector3(plan.Middle, 0f, 0f));
 
         public static Ladder Raise(Transform parent, Vector3 at, Quaternion facing, Plan plan)
         {
@@ -154,13 +174,154 @@ namespace MedievalCombat.Climbing
         public Vector3 Stand(int i, bool right) =>
             At(plan.Rung(Mathf.Clamp(i, 0, plan.Rungs - 1)) + new Vector3(right ? 0.11f : -0.11f, RungRadius, 0f));
 
+        // ------------------------------------------------------------------ who is on it
+
+        /// <summary>From one man's feet to the next one's: his head stays below the feet above him (m).</summary>
+        public const float Apart = 1.8f;
+
+        private readonly List<Climber> _climbers = new List<Climber>();
+
+        /// <summary>Those on it, in the order they took hold.</summary>
+        public IReadOnlyList<Climber> Climbers => _climbers;
+
+        internal void Bear(Climber climber) => _climbers.Add(climber);
+
+        internal void Free(Climber climber) => _climbers.Remove(climber);
+
+        /// <summary>Nobody on it is nearer to this height than one man is long.</summary>
+        public bool HasRoomAt(float height)
+        {
+            foreach (Climber one in _climbers)
+            {
+                if (Mathf.Abs(one.Height - height) < Apart)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Another can take hold at its foot, and nobody is on his way down to him.</summary>
+        public bool HasRoomBelow => HasRoomAt(Lowest) && !ComesDownFrom(Lowest);
+
+        /// <summary>The next one above this height is on his way down.</summary>
+        internal bool ComesDownFrom(float height)
+        {
+            Climber next = null;
+            foreach (Climber one in _climbers)
+            {
+                if (one.Height > height + 0.01f && (next == null || one.Height < next.Height))
+                {
+                    next = one;
+                }
+            }
+
+            return next != null && next.Way < 0f;
+        }
+
+        private float _ground = float.NaN;
+
+        /// <summary>How high the ground before the ladder is above the foot of the tower.</summary>
+        internal float Ground
+        {
+            get
+            {
+                if (float.IsNaN(_ground) && MountGround.Below(Foot, out Vector3 ground, 1f, 3f))
+                {
+                    _ground = HeightOf(ground);
+                }
+
+                return float.IsNaN(_ground) ? 0f : _ground;
+            }
+        }
+
+        /// <summary>How high the feet are of one who takes hold of it from the ground.</summary>
+        internal float Lowest => Ground + Climber.Lowest + 0.05f;
+
+        /// <summary>How far a climber gets who goes from this height to that: the others keep him off (feet to feet).</summary>
+        internal float Between(Climber climber, float from, float to)
+        {
+            foreach (Climber other in _climbers)
+            {
+                if (other == climber)
+                {
+                    continue;
+                }
+
+                if (to > from && other.Height >= from)
+                {
+                    to = Mathf.Min(to, Mathf.Max(from, other.Height - Apart));
+                }
+                else if (to < from && other.Height <= from)
+                {
+                    to = Mathf.Max(to, Mathf.Min(from, other.Height + Apart));
+                }
+            }
+
+            return to;
+        }
+
+        /// <summary>The highest on it whom this one would keep down; null: nobody of the kind comes up.</summary>
+        public Climber EnemyOf(MeleeCombatant man)
+        {
+            Climber highest = null;
+            foreach (Climber one in _climbers)
+            {
+                if ((highest == null || one.Height > highest.Height) && Sides.AreEnemies(man, one.Fighter))
+                {
+                    highest = one;
+                }
+            }
+
+            return highest;
+        }
+
+        // ------------------------------------------------------------------ whose post it is
+
+        private readonly List<MeleeCombatant> _keepers = new List<MeleeCombatant>();
+
+        /// <summary>A wide deck has room for three archers beside each other, a tower for one.</summary>
+        private bool IsWide => plan.Half > plan.Rail + 0.5f;
+
+        /// <summary>The archers whose post its deck is, or who are on their way there. NPCs settle it among themselves.</summary>
+        public IReadOnlyList<MeleeCombatant> Keepers => _keepers;
+
+        public bool HasPost
+        {
+            get
+            {
+                _keepers.RemoveAll(k => k == null || k.IsDead);
+                return _keepers.Count < (IsWide ? 3 : 1);
+            }
+        }
+
+        /// <param name="ordered">He is told to stand there, room for him or not.</param>
+        public bool TakePost(MeleeCombatant archer, bool ordered = false)
+        {
+            if (_keepers.Contains(archer))
+            {
+                return true;
+            }
+
+            if (!HasPost && !ordered)
+            {
+                return false;
+            }
+
+            _keepers.Add(archer);
+            return true;
+        }
+
+        public void LeavePost(MeleeCombatant archer) => _keepers.Remove(archer);
+
         // ------------------------------------------------------------------ the deck
 
         /// <summary>This is on the deck, or just above it.</summary>
         public bool Holds(Vector3 at)
         {
             Vector3 p = transform.InverseTransformPoint(at);
-            return p.y > plan.Deck - 0.3f && p.y < plan.Deck + 2f && Mathf.Abs(p.x) < plan.Rail && Mathf.Abs(p.z) < plan.Rail;
+            return p.y > plan.Deck - 0.3f && p.y < plan.Deck + 2f && p.x > -plan.ToLeft && p.x < plan.ToRight && Mathf.Abs(p.z) < plan.Rail;
         }
 
         /// <summary>The ladder whose deck this is on; null: on none.</summary>
@@ -181,21 +342,30 @@ namespace MedievalCombat.Climbing
         public static Ladder Of(MeleeCombatant man) => man.OnLadder != null ? man.OnLadder : Under(man.transform.position);
 
         /// <summary>The nearest place on the deck where one can stand at the rail, clear of the corner posts and the gap.</summary>
-        public Vector3 AtTheRail(Vector3 wanted)
+        /// <param name="keeper">One of several whose post it is: they stand beside each other.</param>
+        public Vector3 AtTheRail(Vector3 wanted, MeleeCombatant keeper = null)
         {
             Vector3 p = transform.InverseTransformPoint(wanted);
-            float most = plan.Rail - 0.43f;
+            float wide = plan.Half - 0.43f, deep = plan.Rail - 0.43f;
             // Out to the rail in that direction.
-            p *= most / Mathf.Max(0.01f, Mathf.Abs(p.x), Mathf.Abs(p.z));
-            p.y = 0f;
-            p = Vector3.ClampMagnitude(p, most * 1.18f);
-            if (p.z < 0f && Mathf.Abs(p.x) < HalfMouth + 0.4f)
+            var on = new Vector2((p.x - plan.Middle) / wide, p.z / deep);
+            on /= Mathf.Max(0.01f, Mathf.Abs(on.x), Mathf.Abs(on.y));
+            int place = keeper != null && (IsWide || _keepers.Count > 1) ? _keepers.IndexOf(keeper) : -1;
+            if (place >= 0)
             {
-                p.x = p.x < 0f ? -HalfMouth - 0.4f : HalfMouth + 0.4f;
+                float aside = IsWide ? place == 0 ? 0f : place == 1 ? 0.55f : -0.55f : place == 0 ? 0.6f : -0.6f;
+                on = new Vector2(aside, on.y < 0f ? -1f : 1f);
             }
 
-            p.y = plan.Deck;
-            return At(p);
+            on = Vector2.ClampMagnitude(on, 1.18f);
+            float x = plan.Middle + on.x * wide, z = on.y * deep, beside = HalfMouth + 0.4f;
+            if (z < 0f && Mathf.Abs(x) < beside)
+            {
+                bool left = x < 0f ? plan.ToLeft - 0.43f >= beside : plan.ToRight - 0.43f < beside;
+                x = left ? -beside : beside;
+            }
+
+            return At(new Vector3(x, plan.Deck, z));
         }
 
         /// <summary>Where one stands inside the gap to keep others from coming up.</summary>
@@ -204,8 +374,8 @@ namespace MedievalCombat.Climbing
         /// <summary>Sheltered from whoever is on the deck: under it. A few have room beside each other.</summary>
         public Vector3 Shelter(int place)
         {
-            float near = plan.Rail - 1.05f;
-            Vector3 at = (place % 5) switch
+            float near = plan.Passage ? 1.3f : plan.Rail - 1.05f;
+            Vector3 at = Vector3.right * plan.Middle + (place % 5) switch
             {
                 0 => new Vector3(0f, 0f, 0.1f),
                 1 => new Vector3(near, 0f, near),
@@ -222,6 +392,11 @@ namespace MedievalCombat.Climbing
             float inside = -plan.Rail + 0.75f;
             foreach (float x in new[] { 0f, 0.65f, -0.65f })
             {
+                if (x > plan.ToRight - 0.3f || x < 0.3f - plan.ToLeft)
+                {
+                    continue; // the rail
+                }
+
                 place = At(new Vector3(x, plan.Deck + 0.03f, inside + Mathf.Abs(x) * 0.3f));
                 bool free = true;
                 foreach (MeleeCombatant one in MeleeCombatant.All)

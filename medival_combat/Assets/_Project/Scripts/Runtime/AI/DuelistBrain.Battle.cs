@@ -106,9 +106,9 @@ namespace MedievalCombat.AI
 
             if (opponent == null)
             {
-                Vector3 place = Squad.PlaceOf(this);
+                Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
                 Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
-                GoTo(place, Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
+                GoTo(place, Station != null ? Station.Facing : Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
                 return false;
             }
 
@@ -173,7 +173,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one))
+                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one))
                     {
                         continue;
                     }
@@ -210,6 +210,12 @@ namespace MedievalCombat.AI
             }
 
             _behindSomething = best == null && hidden != null;
+            if (_behindSomething && Station != null)
+            {
+                _behindSomething = false;
+                hidden = null; // he does not leave his post for one he does not see
+            }
+
             if (_behindSomething && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
             {
                 _behindSomething = false;
@@ -235,8 +241,8 @@ namespace MedievalCombat.AI
             Ladder tower = one.transform.position.y - at.y > SameLevel ? Ladder.Of(one) : null;
             if (tower != null && !_self.HasBow)
             {
-                // Up a tower, and only one at a time gets there: sooner somebody down here.
-                waits = tower.User != null || (tower.Next != null && tower.Next != _self);
+                // Up a tower, where they get one after the other: sooner somebody down here.
+                waits = !tower.HasRoomBelow || !MayFollow(tower);
                 return cost + (waits ? 24f : 10f) + (Mine != null ? 20f : 0f);
             }
 
