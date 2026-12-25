@@ -22,10 +22,12 @@ namespace MedievalCombat.Tests
         private const string VikingPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string FortressPath = "Assets/_Project/Scenes/Duel_Fortress.unity";
         private const string TrainingPath = "Assets/_Project/Scenes/Training_Grassland.unity";
+        private const string HintsKey = "MedievalCombat.HintsSeen";
 
         private MountTestWorld _world;
         private (int mine, int theirs, DuelField field) _saved;
         private int _lessons;
+        private int _hints;
         private string _loaded;
 
         [SetUp]
@@ -33,6 +35,7 @@ namespace MedievalCombat.Tests
         {
             _saved = (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field);
             _lessons = PlayerPrefs.GetInt(TrainingLessons.PrefsKey, 0);
+            _hints = PlayerPrefs.GetInt(HintsKey, 0); // a master who names a key marks its hint as seen
             _world = new MountTestWorld();
         }
 
@@ -41,6 +44,7 @@ namespace MedievalCombat.Tests
         {
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
             PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
+            PlayerPrefs.SetInt(HintsKey, _hints);
             PlayerPrefs.Save();
             _world.Clear();
             GamePause.Reset();
@@ -333,7 +337,7 @@ namespace MedievalCombat.Tests
             Assert.That(Object.FindObjectsByType<InvisibleWall>().Any(w => w.name == "Ring"), Is.False, "no ropes round them");
         }
 
-        /// <summary>The grassland training ground the player walks into: the zero stone, the far targets, every mount, the instructors, and a finished lesson that stays finished.</summary>
+        /// <summary>The grassland training ground the player walks into: the stone where the range begins, the far targets, every mount, the instructors, and a finished lesson that stays finished.</summary>
         [UnityTest]
         public IEnumerator TrainingGround_HasTheRangeMountsAndInstructors_AndAFinishedLessonIsRemembered()
         {
@@ -343,7 +347,7 @@ namespace MedievalCombat.Tests
             yield return null;
             yield return null;
 
-            Assert.That(Object.FindObjectsByType<LookSpot>().Any(spot => spot.Title == "零尺"), Is.True, "the 0 m stone");
+            Assert.That(Object.FindObjectsByType<LookSpot>().Any(spot => spot.Title == "箭道起點"), Is.True, "the stone where the range begins");
             Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_10m_")), Is.True, "a 10 m target");
             Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_100m_")), Is.True, "a 100 m target");
             Assert.That(Object.FindObjectsByType<TrainingMountHome>().Length, Is.EqualTo(9), "nine paddock mounts");
@@ -371,6 +375,34 @@ namespace MedievalCombat.Tests
             yield return Load(TrainingPath);
             yield return null;
             Assert.That(TrainingLessons.IsDone(0), Is.True, "still remembered after coming back");
+        }
+
+        /// <summary>No board tells a newcomer what to do: the first master speaks to him, walks over to the post and hacks at it.</summary>
+        [UnityTest]
+        public IEnumerator TrainingGround_TheFirstMasterCallsANewcomer_AndShowsHimTheDrill()
+        {
+            DuelSettings.PlayerMount = 0;
+            TrainingLessons.Forget();
+            yield return Load(TrainingPath);
+            yield return null;
+            yield return null;
+            Assert.That(Object.FindObjectsByType<TextMesh>(), Is.Empty, "no writing stands about");
+            Assert.That(Object.FindObjectsByType<DrillMaster>().Select(master => master.MineVerb), Is.EqualTo(new[] { "受教", "受教", "受教" }));
+
+            var lessons = Object.FindAnyObjectByType<TrainingLessons>();
+            Health post = GameObject.Find("MeleePost_1").GetComponent<Health>();
+            GameObject striker = null;
+            post.Damaged += (_, hit) => striker = hit.Attacker;
+            string first = null;
+            for (float until = Time.time + 15f; striker == null && Time.time < until;)
+            {
+                first ??= lessons.Line;
+                yield return null;
+            }
+
+            Assert.That(first, Does.StartWith("百夫長"), "he speaks first");
+            Assert.That(striker, Is.Not.Null, "he strikes the post");
+            Assert.That(striker.GetComponent<PlayerCombatInput>(), Is.Null);
         }
 
         [UnityTest]

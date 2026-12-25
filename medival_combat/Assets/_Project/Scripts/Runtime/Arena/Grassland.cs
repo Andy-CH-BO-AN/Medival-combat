@@ -41,7 +41,7 @@ namespace MedievalCombat.Arena
         [SerializeField] private Vector2 treeDistances = new Vector2(32f, 85f);
 
         [Header("Training")]
-        [Tooltip("Flatten the spawn, the duel ring and the shooting lane, and clear trees from the yard.")]
+        [Tooltip("Flatten the spawn, the duel ring and the shooting lane, clear trees from the yard, and wear the grass off where people tread.")]
         [SerializeField] private bool training;
 
         private const string GeneratedName = "Generated";
@@ -78,6 +78,9 @@ namespace MedievalCombat.Arena
         private float GroundHeight(float x, float z) => training ? TrainingLayout.Height(x, z) : GrasslandLayout.Height(x, z);
 
         private Vector3 GroundPoint(float x, float z) => training ? TrainingLayout.OnGround(x, z) : GrasslandLayout.OnGround(x, z);
+
+        /// <summary>Trodden to bare earth here: 1; as it grows: 0.</summary>
+        private float Worn(float x, float z) => training ? TrainingLayout.Worn(x, z) : 0f;
 
         private List<GrasslandLayout.Plant> GroundPlants() => training ? TrainingLayout.Plants() : GrasslandLayout.Plants();
 
@@ -159,7 +162,7 @@ namespace MedievalCombat.Arena
                     heights[j, i] = height;
                     int at = (j * N + i) * 4;
                     map[at] = (ushort)(height * ushort.MaxValue);
-                    map[at + 1] = (ushort)(GrasslandLayout.Grass(x, z) * ushort.MaxValue);
+                    map[at + 1] = (ushort)(GrasslandLayout.Grass(x, z) * (1f - Worn(x, z)) * ushort.MaxValue);
                     map[at + 2] = (ushort)(GrasslandLayout.Dryness(x, z) * ushort.MaxValue);
                     map[at + 3] = ushort.MaxValue;
                 }
@@ -202,7 +205,7 @@ namespace MedievalCombat.Arena
             go.AddComponent<TerrainCollider>().terrainData = data;
         }
 
-        private static float[,,] Splat()
+        private float[,,] Splat()
         {
             const int N = SplatSamples;
             var splat = new float[N, N, GroundLayers];
@@ -212,7 +215,7 @@ namespace MedievalCombat.Arena
                 {
                     float x = (i + 0.5f) / N * GrasslandLayout.Size - GrasslandLayout.HalfSize;
                     float z = (j + 0.5f) / N * GrasslandLayout.Size - GrasslandLayout.HalfSize;
-                    float grass = Mathf.Clamp01(GrasslandLayout.Grass(x, z) * 2f);
+                    float grass = Mathf.Clamp01(GrasslandLayout.Grass(x, z) * 2f) * (1f - Worn(x, z));
                     float dry = GrasslandLayout.Dryness(x, z);
                     float broad = Mathf.Lerp(0.45f * Mathf.PerlinNoise(500f + x / 19f, 500f + z / 19f), 0.85f,
                         Mathf.InverseLerp(150f, 185f, GrasslandLayout.Reach(x, z)));

@@ -5,13 +5,14 @@ namespace MedievalCombat.Arena
 {
     /// <summary>
     /// The grassland training ground: the same 400 × 400 m field as <see cref="GrasslandLayout"/>,
-    /// with the spawn, the duel ring and the 0–110 m shooting lane pressed flat so a target at
+    /// with the spawn, the stable, the duel ring and the 0–110 m shooting lane pressed flat so a target at
     /// 100 m stays in sight. Trees and bushes are cleared from that lane and from the middle of
     /// the field; grass stays, and the distant woods stay round the outside.
     ///
     /// The 0 m milestone, shooting rail, target rows, distance posts, weapon and shield
-    /// racks, the paddock of mounts, the rope duel ring with its instructors, the melee
-    /// posts and the five lesson boards stand on the points below.
+    /// racks, the stable of mounts, the rope duel ring with its instructors, the melee posts, the
+    /// straw men beside the riding path and the masters who teach the drills stand on the points
+    /// below. <see cref="TrainingGround"/> builds what is made of timber, stone, straw and cloth.
     /// </summary>
     public static class TrainingLayout
     {
@@ -71,20 +72,26 @@ namespace MedievalCombat.Arena
         public const float PaddockSide = 1.15f;
         /// <summary>Melee posts and sparring, between the spawn and the duel ring.</summary>
         public static readonly Vector3 Melee = new Vector3(10f, 0f, -6f);
-        /// <summary>The rope duel ring, on +X of the milestone.</summary>
-        public static readonly Vector3 DuelRing = new Vector3(28f, 0f, 4f);
+        /// <summary>The rope duel ring, on +X beyond the riding path.</summary>
+        public static readonly Vector3 DuelRing = new Vector3(38f, 0f, 4f);
         /// <summary>Wooden posts round the rope ring.</summary>
         public const int DuelPosts = 16;
         /// <summary>How far outside the rope the instructors stand (m).</summary>
         public const float InstructorStandOut = 2.4f;
         /// <summary>Spacing of the three instructors along the near side of the ring (m).</summary>
         public const float InstructorSpacing = 2.3f;
-        /// <summary>Lesson boards, just behind the milestone on the spawn side.</summary>
-        public static readonly Vector3 LessonBoards = new Vector3(4f, 0f, -3f);
-        /// <summary>How many lesson boards stand by the milestone.</summary>
-        public const int LessonCount = 5;
-        /// <summary>Spacing of the lesson boards (m).</summary>
-        public const float LessonSpacing = 1.35f;
+        /// <summary>Where the first master waits for a newcomer: in plain sight of the spawn.</summary>
+        public static readonly Vector3 Greeting = new Vector3(2.6f, 0f, -3.6f);
+        /// <summary>The sword master, beside the first melee post.</summary>
+        public static readonly Vector3 SwordMaster = new Vector3(7.8f, 0f, -4.7f);
+        /// <summary>The archer, at the shooting rail in front of the right-hand targets.</summary>
+        public static readonly Vector3 BowMaster = new Vector3(4f, 0f, -0.9f);
+        /// <summary>The horseman, at the near end of the riding path.</summary>
+        public static readonly Vector3 HorseMaster = new Vector3(14.5f, 0f, -1.5f);
+        /// <summary>Straw men for the lance stand this far beside the middle of the riding path, on a rider's right.</summary>
+        public const float QuintainAside = 1.7f;
+        private static readonly float[] QuintainsAlong = { 26f, 40f, 54f };
+        public static int QuintainCount => QuintainsAlong.Length;
         /// <summary>Melee posts around <see cref="Melee"/>.</summary>
         public const int MeleePosts = 3;
 
@@ -102,8 +109,49 @@ namespace MedievalCombat.Arena
             float spawn = Disk(x, z, Spawn.x, Spawn.z, 14f);
             float duel = Disk(x, z, DuelRing.x, DuelRing.z, DuelRadius + 4f);
             float lane = Lane(x, z);
-            return Mathf.Max(spawn, Mathf.Max(duel, lane));
+            float stable = 1f - Smooth(0f, FlattenBlend, Box(x, z, MountStalls.x, MountStalls.z, 4f, 11f));
+            return Mathf.Max(Mathf.Max(spawn, stable), Mathf.Max(duel, lane));
         }
+
+        /// <summary>
+        /// How far feet and hooves have worn the grass away: 0 in the meadow, 1 on trodden earth. The
+        /// riding path, the ring, the yard behind the rail, the stable and round every target.
+        /// </summary>
+        public static float Worn(float x, float z)
+        {
+            if (z < -20f || z > LaneTo + 8f || x < MountStalls.x - 8f || x > DuelRing.x + DuelRadius + 6f)
+            {
+                return 0f;
+            }
+
+            // Its edge wanders: nobody mows a path.
+            float ragged = 2.4f * (Mathf.PerlinNoise(700f + x / 3.1f, 700f + z / 3.1f) - 0.5f) + 0.9f * (Mathf.PerlinNoise(900f + x / 0.8f, 900f + z / 0.8f) - 0.5f);
+            float worn = 0f;
+            void Tread(float gap, float most) => worn = Mathf.Max(worn, most * (1f - Smooth(-0.7f, 0.8f, gap + ragged)));
+
+            Tread(Mathf.Max(Mathf.Abs(x - HorseLaneCentre) - 3.4f, Mathf.Max(-6f - z, z - LaneTo)), 0.95f);
+            Tread(new Vector2(x - DuelRing.x, z - DuelRing.z).magnitude - (DuelRadius - 0.9f), 1f);
+            Tread(Box(x, z, 0f, -1.7f, 10.5f, 1.5f), 0.95f); // where the archers stand
+            Tread(Box(x, z, -8.2f, -4f, 2.6f, 5f), 0.85f); // before the racks
+            Tread(Box(x, z, Melee.x + 1.4f, Melee.z, 6f, 2.3f), 0.95f);
+            Tread(Box(x, z, MountStalls.x + 1.6f, MountStalls.z, 4.2f, 10f), 0.95f);
+            Tread(Box(x, z, 1f, -8f, 17f, 1.3f), 0.8f); // the way between them all
+            Tread(Box(x, z, 24f, 0f, 5f, 1.4f), 0.9f); // over to the ring
+            if (z > TargetFirst - 4f && z < TargetLast + 4f)
+            {
+                float row = Mathf.Round(z / TargetStep) * TargetStep;
+                foreach (float across in TargetAcross)
+                {
+                    Tread(new Vector2(x - across, (z - row) * 0.7f).magnitude - 1.1f, 0.85f);
+                }
+            }
+
+            return worn;
+        }
+
+        /// <summary>How far outside a level box a point is (m); negative within.</summary>
+        private static float Box(float x, float z, float cx, float cz, float halfWidth, float halfDepth) =>
+            Mathf.Max(Mathf.Abs(x - cx) - halfWidth, Mathf.Abs(z - cz) - halfDepth);
 
         /// <summary>True where a trunk or a bush would hide the lane or crowd the yard.</summary>
         public static bool ClearsPlants(float x, float z)
@@ -217,12 +265,17 @@ namespace MedievalCombat.Arena
             return look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look).eulerAngles.y : 180f;
         }
 
-        /// <summary>Lesson board <paramref name="index"/> of five, counted from 0, beside the milestone.</summary>
-        public static Vector3 LessonBoardAt(int index)
+        /// <summary>A straw man for the lance, counted from 0, beside the riding path.</summary>
+        public static Vector3 QuintainAt(int index) => OnGround(HorseLaneCentre + QuintainAside, QuintainsAlong[index]);
+
+        /// <summary>The horseman's round when he shows a charge: up the middle of the path, past the straw men, and back along its near side.</summary>
+        public static Vector3[] ChargeWay => new[]
         {
-            float x = LessonBoards.x + (index - (LessonCount - 1) * 0.5f) * LessonSpacing;
-            return OnGround(x, LessonBoards.z);
-        }
+            OnGround(HorseLaneCentre, 8f), OnGround(HorseLaneCentre, 60f), OnGround(HorseLaneCentre - 2.4f, 68f),
+            OnGround(HorseLaneFrom + 1.4f, 58f), OnGround(HorseLaneFrom + 1.4f, 8f), OnGround(HorseMaster.x, HorseMaster.z),
+        };
+        /// <summary>The leg of <see cref="ChargeWay"/> that is ridden with the lance down: towards this point.</summary>
+        public const int ChargeLeg = 1;
 
         /// <summary>A melee post around <see cref="Melee"/>, counted from 0.</summary>
         public static Vector3 MeleePostAt(int index)
