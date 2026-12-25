@@ -257,6 +257,57 @@ namespace MedievalCombat.Tests
             return (host.Squads[0], enemy);
         }
 
+        /// <summary>On a stair with room for one, those going up and those coming down used to stand face to face for good; so did all behind a mount without a rider.</summary>
+        [UnityTest]
+        public IEnumerator WhereThereIsRoomForOne_FriendsGetPastEachOther_AndPastALooseMount([Values] bool mount)
+        {
+            const float far = 6f;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                _world.Box("Wall", new Vector3(side * 10.55f, 1.5f, 0f), new Vector3(20f, 3f, 6f)); // 1.1 m between them, as on a stair between its rails
+            }
+
+            if (mount)
+            {
+                _world.Mount(1, Vector3.zero);
+            }
+
+            (Squad squad, MeleeCombatant enemy) = Facing(6, new Vector3(0f, 0f, 38f), "W_ArmingSword");
+            enemy.GetComponent<DuelistBrain>().enabled = false;
+            yield return null;
+            DuelistBrain[] men = squad.Members.ToArray();
+            for (int i = 0; i < men.Length; i++)
+            {
+                float from = mount || i % 2 == 0 ? -1f : 1f;
+                men[i].GetComponent<FirstPersonMotor>().Teleport(new Vector3(0f, 0.05f, from * (4f + i * 0.8f)), 0f);
+                men[i].Hold(new Station { Place = new Vector3(i * 1.2f - 3f, 0f, -from * far), Leash = 0f });
+            }
+
+            float end = Time.time + 20f;
+            while (!men.All(m => m.AtStation))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "still on their way: " + string.Join(", ", men.Where(m => !m.AtStation).Select(m => m.transform.position)));
+                yield return null;
+            }
+        }
+
+        /// <summary>Only three at a time used to strike; the rest stood by, even where those three could not get at him.</summary>
+        [UnityTest]
+        public IEnumerator WhoeverCanReachAnEnemy_Strikes_HoweverManyTheyAre()
+        {
+            (Squad squad, MeleeCombatant enemy) = Facing(6, new Vector3(0f, 0f, 5f), "W_ArmingSword");
+            enemy.GetComponent<DuelistBrain>().enabled = false;
+            var struck = new HashSet<DuelistBrain>();
+            float end = Time.time + 12f;
+            while (struck.Count < 5 && Time.time < end)
+            {
+                struck.UnionWith(squad.Members.Where(m => m.GetComponent<MeleeCombatant>().IsAttacking));
+                yield return null;
+            }
+
+            Assert.That(struck.Count, Is.GreaterThanOrEqualTo(5));
+        }
+
         /// <summary>He was pushed up on a table in a room: his way leads over the floor of it, not down from the roof over his head.</summary>
         [Test]
         public void FromATableTop_TheWayLeadsAcrossTheRoom_NotFromTheRoof()

@@ -18,6 +18,8 @@ namespace MedievalCombat.AI
         private const float Step = 0.35f, Slope = 45f;
         /// <summary>With so much between them two may be on different floors (m).</summary>
         private const float OneFloor = 1.8f;
+        /// <summary>Somebody pressed against a wall or a rail stands no further than this from the ground known (m).</summary>
+        private const float Beside = 0.35f;
 
         private readonly struct Kind
         {
@@ -218,11 +220,13 @@ namespace MedievalCombat.AI
         /// <summary>
         /// The nearest place one can stand, first on the floor he is on. Unity looks straight up and down before
         /// it looks beside: from a chair, or pressed against a wall, it would take the roof overhead for the
-        /// nearest ground, and the way would lead down from there.
+        /// nearest ground, and the way would lead down from there; at the edge of a stair, the floor under it. So
+        /// what is close beside him comes before everything else.
         /// </summary>
         public bool TryPlace(Vector3 at, bool riding, out Vector3 place, float within = 6f)
         {
-            bool found = NavMesh.SamplePosition(at, out NavMeshHit hit, Mathf.Min(within, OneFloor), For(riding))
+            bool found = NavMesh.SamplePosition(at, out NavMeshHit hit, Mathf.Min(within, Beside), For(riding))
+                || NavMesh.SamplePosition(at, out hit, Mathf.Min(within, OneFloor), For(riding))
                 || (within > OneFloor && NavMesh.SamplePosition(at, out hit, within, For(riding)));
             place = found ? hit.position : at;
             return found;

@@ -341,6 +341,24 @@ namespace MedievalCombat.AI
         public float Width => Files * Spacing;
         public float Depth => Mathf.Ceil(Standing / (float)Files) * Spacing;
 
+        /// <summary>How far along the way it came somebody stands here: the number of the nearest place; -1: he is not on it.</summary>
+        private int AlongTheTrail(Vector3 at)
+        {
+            int nearest = -1;
+            float least = 2f * 2f;
+            for (int i = 0; i < _trail.Count; i++)
+            {
+                float far = (_trail[i] - at).sqrMagnitude;
+                if (far < least)
+                {
+                    least = far;
+                    nearest = i;
+                }
+            }
+
+            return nearest;
+        }
+
         /// <summary>Where this one belongs now: in ranks behind the point, or where there is no room for them, one behind the other the way it came.</summary>
         internal Vector3 PlaceOf(DuelistBrain man)
         {
@@ -363,8 +381,14 @@ namespace MedievalCombat.AI
                 return rank == 0 && files % 2 == 0 ? _point : place;
             }
 
-            int back = Mathf.RoundToInt(rank * Spacing);
-            return _trail.Count > 0 ? _trail[Mathf.Max(0, _trail.Count - 1 - back)] : until;
+            if (_trail.Count == 0)
+            {
+                return until;
+            }
+
+            int his = Mathf.Max(0, _trail.Count - 1 - Mathf.RoundToInt(rank * Spacing));
+            // He is ahead of it already: back up a stair he would only meet those who come down.
+            return AlongTheTrail(man.transform.position) > his + 2 ? _point : _trail[his];
         }
     }
 }
