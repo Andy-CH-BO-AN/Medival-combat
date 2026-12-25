@@ -9,7 +9,7 @@ namespace MedievalCombat.Combat
     /// ground, tipping the way the blow pushed; it rises again as the player gets up.
     /// Killed: the same fall, further over; after a delay the player is back at the spawn point
     /// with full health and stamina.
-    /// With a <see cref="Mannequin"/> body the view rides the ragdoll's head, so the eyes go down
+    /// With a <see cref="Mannequin"/> body the view rides the eyes of the ragdoll's head, so they go down
     /// with the body instead of leaving it standing.
     /// </summary>
     [RequireComponent(typeof(Health))]
@@ -28,6 +28,9 @@ namespace MedievalCombat.Combat
         [Tooltip("How far the eyes travel along the push while falling (metres).")]
         [SerializeField, Min(0f)] private float fallTravel = 0.5f;
         [SerializeField, Min(0.01f)] private float fallSeconds = 0.6f;
+
+        /// <summary>A lying head's eyes come no nearer to the ground (m): the camera would look through it.</summary>
+        private const float EyesAboveGround = 0.12f;
 
         private Health _health;
         private Stamina _stamina;
@@ -181,7 +184,7 @@ namespace MedievalCombat.Combat
             // Rotating about up × push tips the top of the view towards the push.
             _tiltAxis = Vector3.Cross(Vector3.up, local);
             _tiltDegrees = tilt;
-            _eyeFromHead = _body != null ? transform.TransformPoint(_aliveEyePosition) - _body.HeadCenter : Vector3.zero;
+            _eyeFromHead = _body != null ? transform.TransformPoint(_aliveEyePosition) - LyingEyes() : Vector3.zero;
             _downEyePosition = new Vector3(_aliveEyePosition.x, eyeHeight, _aliveEyePosition.z) + local * fallTravel;
             _down = 0f;
             _downTarget = 1f;
@@ -207,13 +210,26 @@ namespace MedievalCombat.Combat
             _down = Mathf.MoveTowards(_down, _downTarget, _downRate * dt);
             float s = SwingMath.SmoothStep01(_down);
             Transform anchor = _motor.CameraAnchor;
-            Vector3 downEye = _body != null ? _body.HeadCenter : transform.TransformPoint(_downEyePosition);
+            Vector3 downEye = _body != null ? LyingEyes() : transform.TransformPoint(_downEyePosition);
             // Falling he goes with his head from the first moment: thrown from a galloping mount it
             // would otherwise fly off ahead of his eyes, and he would see his own back.
             anchor.position = _body != null && _downTarget > 0f
                 ? downEye + _eyeFromHead * (1f - s)
                 : Vector3.Lerp(transform.TransformPoint(_aliveEyePosition), downEye, s);
-            anchor.localRotation = Quaternion.AngleAxis(_tiltDegrees * s, _tiltAxis) * Quaternion.Euler(_motor.Pitch, 0f, 0f);
+            // Whoever fell looking down does not lie there with his eyes turned into his own collar.
+            anchor.localRotation = Quaternion.AngleAxis(_tiltDegrees * s, _tiltAxis) * Quaternion.Euler(_motor.Pitch * (1f - s), 0f, 0f);
+        }
+
+        /// <summary>The eyes in the head as it lies: in front of the face, not in the middle, where one looks down one's own neck.</summary>
+        private Vector3 LyingEyes()
+        {
+            Vector3 eyes = _body.Eyes;
+            if (Mounts.MountGround.Below(eyes, out Vector3 ground, 0.5f, 0.5f))
+            {
+                eyes.y = Mathf.Max(eyes.y, ground.y + EyesAboveGround); // on his face
+            }
+
+            return eyes;
         }
 
         public void Respawn()

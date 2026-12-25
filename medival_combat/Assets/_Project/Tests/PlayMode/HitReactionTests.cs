@@ -332,7 +332,7 @@ namespace MedievalCombat.Tests
             Assert.That(Quaternion.Angle(motor.CameraAnchor.localRotation, Quaternion.identity), Is.GreaterThan(30f), "tipped over");
             var body = player.GetComponent<Mannequin>();
             Assert.That(body.IsLimp, Is.True, "the player's own body goes ragdoll too");
-            Assert.That(Vector3.Distance(motor.CameraAnchor.position, body.HeadCenter), Is.LessThan(0.02f), "the view rides the head");
+            AssertLooksOutOf(body, motor);
             Vector3 pelvis = body.Pelvis.transform.position - start;
             Assert.That(new Vector2(pelvis.x, pelvis.z).magnitude, Is.GreaterThan(0.2f), "knocked over along the push");
 
@@ -366,7 +366,7 @@ namespace MedievalCombat.Tests
             Vector3 head = body.HeadCenter;
             Assert.That(head.y, Is.LessThan(0.5f), "the body lies on the ground");
             Assert.That(head.x, Is.GreaterThan(start.x + 0.5f), "fell along the push");
-            Assert.That(Vector3.Distance(motor.CameraAnchor.position, head), Is.LessThan(0.02f), "the view went down with it");
+            AssertLooksOutOf(body, motor);
 
             yield return new WaitForSeconds(1.2f);
             Assert.That(player.GetComponent<Health>().IsDead, Is.False, "respawned");
@@ -422,6 +422,15 @@ namespace MedievalCombat.Tests
         }
 
         // ------------------------------------------------------------------ helpers
+
+        /// <summary>The view lies where the eyes of the lying head are, only not in the ground if it lies on them.</summary>
+        private static void AssertLooksOutOf(Mannequin body, FirstPersonMotor motor)
+        {
+            Vector3 view = motor.CameraAnchor.position, off = view - body.Eyes;
+            Assert.That(new Vector2(off.x, off.z).magnitude, Is.LessThan(0.02f), "the view rides the eyes in the head");
+            Assert.That(off.y, Is.InRange(-0.02f, 0.15f));
+            Assert.That(view.y, Is.GreaterThan(0.1f), "out of the ground");
+        }
 
         private sealed class Rig
         {

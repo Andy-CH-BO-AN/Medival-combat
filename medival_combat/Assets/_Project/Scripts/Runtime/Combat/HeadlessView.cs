@@ -8,8 +8,10 @@ namespace MedievalCombat.Combat
     /// Keeps a soldier's head out of his own eyes, which sit inside it, and out of nobody else's. What is
     /// drawn is split in two: the body without its head, and the head alone. The head is always there,
     /// except while a camera draws that looks out of his eyes; so whatever other camera looks at him, now
-    /// or in a scene still to be made, sees a whole man without having to ask for it. That goes for another player's eyes too: every body only
-    /// knows its own.
+    /// or in a scene still to be made, sees a whole man without having to ask for it. That goes for
+    /// another player's eyes too: every body only knows its own.
+    /// Knocked down or dead, his own eyes are not shown the rest of him either: a limp body folds up
+    /// round them, and they would look into his collar or the inside of an arm across his face.
     /// A second copy of the whole body only casts its shadow, the same for every camera.
     /// Soldiers are drawn from the front only, and from up there one looks into the open neck and
     /// sleeves: the body gets an inside of its own.
@@ -29,8 +31,13 @@ namespace MedievalCombat.Combat
         private static readonly Dictionary<Mesh, (Mesh body, Mesh head)> s_split = new Dictionary<Mesh, (Mesh, Mesh)>();
         private static readonly Dictionary<Material, Material> s_shadow = new Dictionary<Material, Material>();
 
+        /// <summary>He has gone over once his eyes are tipped this far (their upward axis's height, about 25 degrees).</summary>
+        private const float GoneOver = 0.9f;
+
         private readonly List<Renderer> _heads = new List<Renderer>();
+        private readonly List<Renderer> _bodies = new List<Renderer>();
         private Transform _eyes;
+        private Mannequin _doll;
 
         /// <summary>Splits the soldier <paramref name="animator"/> moves, whose wearer looks out of <paramref name="eyes"/>.</summary>
         public static HeadlessView Apply(Animator animator, Transform eyes)
@@ -44,6 +51,7 @@ namespace MedievalCombat.Combat
 
             var view = animator.gameObject.AddComponent<HeadlessView>();
             view._eyes = eyes;
+            view._doll = animator.GetComponentInParent<Mannequin>();
             foreach (SkinnedMeshRenderer body in animator.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (!body.sharedMesh.isReadable)
@@ -63,6 +71,7 @@ namespace MedievalCombat.Combat
                 head.name = body.name + "_Head";
                 (body.sharedMesh, head.sharedMesh) = Split(body.sharedMesh, body.bones, top);
                 view._heads.Add(head);
+                view._bodies.Add(body);
             }
 
             return view;
@@ -82,20 +91,28 @@ namespace MedievalCombat.Combat
         {
             RenderPipelineManager.beginCameraRendering -= OnCameraBegins;
             RenderPipelineManager.endCameraRendering -= OnCameraEnds;
-            Hide(false);
+            Show(ownEyes: false);
         }
 
-        private void OnCameraBegins(ScriptableRenderContext context, Camera camera) => Hide(IsHisOwn(camera));
+        private void OnCameraBegins(ScriptableRenderContext context, Camera camera) => Show(IsHisOwn(camera));
 
-        private void OnCameraEnds(ScriptableRenderContext context, Camera camera) => Hide(false);
+        private void OnCameraEnds(ScriptableRenderContext context, Camera camera) => Show(ownEyes: false);
 
-        private void Hide(bool hidden)
+        private void Show(bool ownEyes)
         {
-            foreach (Renderer head in _heads)
+            Draw(_heads, !ownEyes);
+            Draw(_bodies, !ownEyes || !LiesDown);
+        }
+
+        private bool LiesDown => _doll != null && (_doll.IsLimp || _doll.IsGettingUp) && _eyes.up.y < GoneOver;
+
+        private static void Draw(List<Renderer> parts, bool drawn)
+        {
+            foreach (Renderer part in parts)
             {
-                if (head != null)
+                if (part != null)
                 {
-                    head.forceRenderingOff = hidden;
+                    part.forceRenderingOff = !drawn;
                 }
             }
         }
