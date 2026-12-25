@@ -16,7 +16,7 @@
 
 ## 人
 
-村民在 `BuildVillagers`：街上 16 個、屋裡 11 個，共八種人，顧攤、逛攤、聊天、掃地、提籃或扛袋，動作見 [ai.md](ai.md) 的居民。逛街時打了其中一個，全鎮會空手圍上來；玩家倒下後他們走回原位。單挑時圍觀的人不加入。強盜來襲見 [raids.md](raids.md)。
+村民在 `BuildVillagers`：街上 16 個、屋裡 11 個，共八種人，顧攤、逛攤、聊天、掃地、提籃或扛袋，動作見 [ai.md](ai.md) 的居民。逛街時打了其中一個，全鎮會空手圍上來，在屋裡的也會從門走出來；玩家倒下後他們走回原位。單挑時圍觀的人不加入。強盜來襲見 [raids.md](raids.md)。
 
 守衛在 `BuildGuards`。巡邏路線在 `MedievalTownLayout`（`FootRound`、`RidingRound`、`SouthernRound`）：巡邏的人在點和點之間走直線，不會自己繞路，所以搬房子或加障礙後要跑 `MedievalTownTests`，它會用 `NavGround` 檢查每一段和每個守衛走不走得到門。
 

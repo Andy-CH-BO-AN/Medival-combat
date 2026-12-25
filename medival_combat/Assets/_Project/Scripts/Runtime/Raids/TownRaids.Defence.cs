@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
+using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
@@ -238,8 +239,15 @@ namespace MedievalCombat.Raids
             }
 
             int next = 0;
+            TryGetComponent(out IWeatherScenery town);
             foreach (Townsman one in _people)
             {
+                if (!one.Self.IsDead && !one.Brain.IsArmed && town != null && town.Sheltered(one.Self.transform.position))
+                {
+                    Refuge.Of(one.Brain).Flee(one.Self.transform.position, one.Self.transform.forward); // nobody runs out of a house now
+                    continue;
+                }
+
                 if (one.Self.IsDead || one.Brain.IsArmed || next >= free.Count || !_ground.IsReachable(one.Self.transform.position, _plan.Middle, false))
                 {
                     continue; // out on a pier: he stays where he is
