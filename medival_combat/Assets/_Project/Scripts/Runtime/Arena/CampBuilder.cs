@@ -481,7 +481,7 @@ namespace MedievalCombat.Arena
             Faced(CampStuff.Straw, 16, 6, (u, v) =>
             {
                 float a = u * Mathf.PI * 2f, r = Mathf.Sin(Mathf.Min(1f, v * 1.08f) * Mathf.PI * 0.5f) * (0.82f + 0.4f * MedievalTownLayout.Noise(Mathf.Cos(a) * 2f + seed, Mathf.Sin(a) * 2f + v, 0.6f));
-                return new Vector3(Mathf.Cos(a) * r * 0.74f, 0.62f * Mathf.Pow(1f - v, 0.8f) + 0.16f * Crease(a * 3f + seed, v * 5f, 0.6f) * v * (1f - v) * 2f, Mathf.Sin(a) * r * 0.56f) * size;
+                return new Vector3(Mathf.Cos(a) * r * 0.74f, 0.62f * Mathf.Pow(1f - v, 0.8f) + 0.16f * Crease(Mathf.Cos(a) * 1.5f + seed, Mathf.Sin(a) * 1.5f + v * 3f, 0.6f) * v * (1f - v) * 2f, Mathf.Sin(a) * r * 0.56f) * size;
             }, (_, __) => straw, Vector3.up);
             for (int i = 0; i < 5; i++)
             {

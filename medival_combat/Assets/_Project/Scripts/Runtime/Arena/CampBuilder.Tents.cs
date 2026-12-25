@@ -18,6 +18,8 @@ namespace MedievalCombat.Arena
             /// <summary>How black the smoke has made it about the door, 0 to 1.</summary>
             public float Soot;
             public int Patches, Pelts;
+            /// <summary>An awning stands before the door, so no ropes run down there.</summary>
+            public bool Covered;
 
             public readonly bool Slumped => Back < 0.9f;
         }
@@ -94,7 +96,11 @@ namespace MedievalCombat.Arena
                 // A flap of the door, thrown back.
                 Worn(CampStuff.Canvas, 5, 8, (u, v) => new Vector3(Mathf.Lerp(s * Mathf.Lerp(w, w * 0.5f, u), pitch.Lean, v), pitch.Front * v * 0.985f, l * 1.02f + u * 0.4f * (1f - v) + 0.04f * Mathf.Sin(u * 9f + wave)), dye * 0.9f, Vector3.forward, smoky, pitch.Soot);
                 Wood.Log(At(s * (w * 0.86f), l - 0.06f, -0.1f), At(pitch.Lean - s * Next(0.1f, 0.2f), l - 0.06f, pitch.Front + Next(0.1f, 0.3f)), 0.04f, 0.032f, 7, Tone(1.1f), Next(0f, 9f));
-                Guy(At(pitch.Lean, l, pitch.Front), At(s * 0.75f, l + 1.35f));
+                if (!pitch.Covered)
+                {
+                    Guy(At(pitch.Lean, l, pitch.Front), At(s * 0.75f, l + 1.35f));
+                }
+
                 if (!pitch.Slumped)
                 {
                     Wood.Log(At(s * (w * 0.86f), -l + 0.06f, -0.1f), At(pitch.Lean - s * Next(0.1f, 0.2f), -l + 0.06f, pitch.Back + Next(0.1f, 0.3f)), 0.04f, 0.032f, 7, Tone(1.1f), Next(0f, 9f));
@@ -186,7 +192,7 @@ namespace MedievalCombat.Arena
             Pelt((across, along) => Roof(0.42f + along / (half * 2f), Mathf.Clamp01(0.42f + across * 0.42f)) + Vector3.up * 0.02f, Vector3.up, 1.5f, 1.35f, Coat());
             float slope = Mathf.Atan2(high, front - back) * Mathf.Rad2Deg, side = Mathf.Sqrt(high * high + (front - back) * (front - back)) * 0.5f;
             _t.Within(new Vector3(0f, high * 0.5f, (front + back) * 0.5f), Quaternion.Euler(-slope, 0f, 0f), () => _t.Solid(new Vector3(-half, -0.05f, -side), new Vector3(half, 0.05f, side), false));
-            Drift(At(half, back + 0.12f), At(-half, back + 0.12f), 0.4f, 0.8f);
+            Drift(At(-half, back + 0.12f), At(half, back + 0.12f), 0.4f, 0.8f);
             Bedroll(-0.75f, 0.1f, 87f);
             Bedroll(0.95f, -0.2f, 176f);
             _t.Barrel(At(half + 0.75f, 0.6f), 0.9f);
@@ -244,8 +250,8 @@ namespace MedievalCombat.Arena
             _t.Sack(At(4.2f, 3.2f), 0.58f);
             _t.Sack(At(4.35f, 3.75f), 0.5f);
             // Shields of those who tried to stop him.
-            Shield(At(-4.05f, 4.12f, 0.36f), Quaternion.Euler(-72f, 24f, 0f), new Color(0.75f, 0.5f, 0.42f));
-            Shield(At(-4.95f, 3.62f, 0.38f), Quaternion.Euler(-68f, -34f, 0f), new Color(0.62f, 0.66f, 0.72f));
+            Shield(At(-3.95f, 4.16f, 0.4f), Quaternion.Euler(72f, 24f, 0f), new Color(0.75f, 0.5f, 0.42f));
+            Shield(At(-4.85f, 3.68f, 0.39f), Quaternion.Euler(68f, -16f, 0f), new Color(0.62f, 0.66f, 0.72f));
             Shield(At(3.35f, 4.05f, 0.05f), Quaternion.Euler(4f, 60f, 3f), new Color(0.8f, 0.68f, 0.48f));
         });
 
@@ -261,8 +267,9 @@ namespace MedievalCombat.Arena
             Vector3 Eave(float a, float out0) => new Vector3(Mathf.Cos(a) * (rx + out0), 0f, Mathf.Sin(a) * (rz + out0));
             float wave = Next(0f, 300f);
             Vector3 smoky = At(0f, rz * 0.6f, wall + 0.5f);
-            // No two poles are of one length.
-            float Rim(float a) => wall + 0.34f * Crease(Mathf.Cos(a) * 3f + wave, Mathf.Sin(a) * 3f, 1.7f);
+            float FromDoor(float a) => Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f));
+            // No two poles are of one length, but one can walk in upright.
+            float Rim(float a) => wall + Mathf.Lerp(0.12f, 0.34f * Crease(Mathf.Cos(a) * 3f + wave, Mathf.Sin(a) * 3f, 1.7f), Smooth(door, door + 20f, FromDoor(a)));
             Vector3 Roof(float u, float v)
             {
                 float a = u * Mathf.PI * 2f, between = Mathf.Abs(Mathf.Sin(a * ribs * 0.5f));
@@ -306,7 +313,7 @@ namespace MedievalCombat.Arena
             // Of the scalloped trimming only rags are left.
             Worn(CampStuff.Canvas, ribs * 6, 2, (u, v) =>
             {
-                float a = u * Mathf.PI * 2f, rag = Mathf.Max(0.05f, 0.5f * MedievalTownLayout.Noise(a * 9f + wave, 3f, 0.55f) - 0.02f);
+                float a = u * Mathf.PI * 2f, rag = FromDoor(a) < door + 2f ? 0.05f : Mathf.Max(0.05f, 0.5f * MedievalTownLayout.Noise(a * 9f + wave, 3f, 0.55f) - 0.02f);
                 Vector3 p = Eave(a, 0.17f + 0.05f * v);
                 return new Vector3(p.x, Rim(a) - 0.1f * Mathf.Abs(Mathf.Sin(a * ribs * 0.5f)) + 0.02f - rag * v, p.z);
             }, dye * 0.6f, Vector3.forward, smoky, 0.3f);
@@ -314,7 +321,7 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < ribs; i++)
             {
                 float a = (i + 0.5f) * Mathf.PI * 2f / ribs;
-                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f)) < door + 3f)
+                if (FromDoor(a) < door + 3f)
                 {
                     continue;
                 }
@@ -344,7 +351,7 @@ namespace MedievalCombat.Arena
         /// <summary>The great tent of a northern chief: two pairs of carved boards crossed over the gables, wool between them and pelts over the ridge.</summary>
         private void GabledTent()
         {
-            var pitch = new Pitch { Wide = 2.9f, Deep = 3.5f, Front = 3.5f, Back = 3.35f, Lean = 0f, Cloth = new Color(0.62f, 0.5f, 0.42f), Soot = 0.7f, Patches = 3, Pelts = 0 };
+            var pitch = new Pitch { Wide = 2.9f, Deep = 3.5f, Front = 3.5f, Back = 3.35f, Lean = 0f, Cloth = new Color(0.62f, 0.5f, 0.42f), Soot = 0.7f, Patches = 3, Covered = true };
             float w = pitch.Wide, l = pitch.Deep;
             RidgeTent(pitch);
             foreach (float end in new[] { -1f, 1f })
@@ -381,7 +388,7 @@ namespace MedievalCombat.Arena
         {
             foreach (float s in new[] { -1f, 1f })
             {
-                float tall = s < 0f ? 2.15f : 2.38f;
+                float tall = s < 0f ? 2.3f : 2.5f;
                 Wood.Log(At(s * half, far, -0.1f), At(s * (half - 0.08f), far - 0.05f, tall), 0.045f, 0.04f, 7, Tone(1.1f), Next(0f, 9f));
                 Guy(At(s * half, far, tall - 0.08f), At(s * (half + 0.7f), far + 1.3f));
             }
@@ -389,7 +396,7 @@ namespace MedievalCombat.Arena
             Vector3 Sail(float u, float v)
             {
                 float rag = 0.3f * MedievalTownLayout.Noise(u * 6f + wave, 2f, 0.6f) * v;
-                return new Vector3(Mathf.Lerp(-half - 0.05f, half + 0.05f, u), Mathf.Lerp(high, Mathf.Lerp(2.05f, 2.28f, u), v) - 0.3f * Mathf.Sin(v * Mathf.PI) * Mathf.Sin(u * Mathf.PI) + 0.1f * Crease(u * 4f + wave, v * 3f, 0.6f), Mathf.Lerp(near, far + 0.15f - rag, v));
+                return new Vector3(Mathf.Lerp(-half - 0.05f, half + 0.05f, u), Mathf.Lerp(high, Mathf.Lerp(2.2f, 2.4f, u), v) - 0.15f * Mathf.Sin(v * Mathf.PI) * Mathf.Sin(u * Mathf.PI) + 0.08f * Crease(u * 4f + wave, v * 3f, 0.6f), Mathf.Lerp(near, far + 0.15f - rag, v));
             }
 
             Worn(CampStuff.Canvas, 14, 8, Sail, Tinted(_t.Canvas, new Color(0.62f, 0.55f, 0.48f)), Vector3.up, At(0f, near, high), 0.6f, muddy: false);
