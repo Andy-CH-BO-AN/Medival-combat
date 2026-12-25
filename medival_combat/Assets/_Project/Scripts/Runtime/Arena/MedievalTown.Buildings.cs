@@ -707,7 +707,6 @@ namespace MedievalCombat.Arena
 
             var villagersRoot = new GameObject("Villagers") { hideFlags = HideFlags.DontSave };
             villagersRoot.transform.SetParent(_generated, false);
-            var block = new MaterialPropertyBlock();
 
             for (int i = 0; i < spots.Length; i++)
             {
@@ -761,9 +760,7 @@ namespace MedievalCombat.Arena
                 {
                     if (r is SkinnedMeshRenderer)
                     {
-                        r.GetPropertyBlock(block);
-                        block.SetColor("_BaseColor", tint);
-                        r.SetPropertyBlock(block);
+                        Tint(r, tint);
                     }
                 }
 
