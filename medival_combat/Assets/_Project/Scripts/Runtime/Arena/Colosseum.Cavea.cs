@@ -138,6 +138,9 @@ namespace MedievalCombat.Arena
             _collision.Box(bay.At(0f, y + (DoorwayTall + 0.5f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.5f, DoorwayBack), bay.FacingOut);
         }
 
+        private const float GalleryDado = 1.1f;
+        private static readonly Color GalleryPaint = new Color(0.74f, 0.70f, 0.64f);
+
         /// <summary>The colonnade along the top gallery, under a tiled roof that leans against the attic wall.</summary>
         private void BuildGallery()
         {
@@ -145,12 +148,9 @@ namespace MedievalCombat.Arena
             float y = L.GalleryY, front = L.GalleryEndD - 2.7f, back = L.GalleryEndD, eaves = y + columns + 0.42f;
             // Plastered, with a red dado, and dim under the roof.
             MeshBuilder wall = Mesh(Part.Facade);
-            foreach ((float low, float high, Color paint) in new[] { (y, y + 1.1f, new Color(0.52f, 0.25f, 0.20f)), (y + 1.1f, AtticTopY, new Color(0.74f, 0.70f, 0.64f)) })
-            {
-                wall.Tint = paint;
-                wall.NewPiece();
-                Sweep(wall, back, low, back, high, Vector2.left);
-            }
+            wall.Tint = new Color(0.52f, 0.25f, 0.20f);
+            wall.NewPiece();
+            Sweep(wall, back, y, back, y + GalleryDado, Vector2.left); // above it: GalleryWindow
 
             wall.Tint = Color.white;
             wall.NewPiece();

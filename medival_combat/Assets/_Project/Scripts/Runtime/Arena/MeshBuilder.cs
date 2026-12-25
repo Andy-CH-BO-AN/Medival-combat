@@ -41,6 +41,9 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>Darkens all of it: things in rooms, where the light of the sky does not get to but the renderer thinks it does.</summary>
+        public float Dim { get; set; } = 1f;
+
         public int VertexCount => _vertices.Count;
         public int TriangleCount => _triangles.Count / 3;
 
@@ -154,7 +157,7 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            float level = 1f + ((float)Vary.NextDouble() * 2f - 1f) * Spread, warm = ((float)Vary.NextDouble() - 0.5f) * 0.08f;
+            float level = Dim * (1f + ((float)Vary.NextDouble() * 2f - 1f) * Spread), warm = ((float)Vary.NextDouble() - 0.5f) * 0.08f;
             _tone = new Color32((byte)Mathf.Min(255f, 127f * level * (1f + warm) * Tint.r), (byte)Mathf.Min(255f, 127f * level * Tint.g),
                 (byte)Mathf.Min(255f, 127f * level * (1f - warm) * Tint.b), 255);
             _shift = GrainAlong ? new Vector2((float)Vary.NextDouble() * 7f, (float)Vary.NextDouble() * 7f) : Vector2.zero;
