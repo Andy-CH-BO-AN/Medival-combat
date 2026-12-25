@@ -387,7 +387,8 @@ namespace MedievalCombat.AI
                 float next = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one.IsDead || !Sides.AreEnemies(_self, one))
+                    if (one == null || one.IsDead || !Sides.AreEnemies(_self, one)
+                        || (Station?.Only != null && IsPostedOn(deck) && !Station.Only(one.transform.position)))
                     {
                         continue;
                     }

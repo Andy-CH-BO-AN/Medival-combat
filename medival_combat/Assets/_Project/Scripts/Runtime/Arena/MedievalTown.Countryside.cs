@@ -96,6 +96,11 @@ namespace MedievalCombat.Arena
 
                     float s = minS + (float)random.NextDouble() * (maxS - minS);
                     TownTreeMesh.Kind kind = random.NextDouble() < 0.55 ? TownTreeMesh.Kind.Oak : TownTreeMesh.Kind.TallOak;
+                    if (Camp.IsClear(tx, tz))
+                    {
+                        continue; // after the chances are drawn: the other trees stay where they were
+                    }
+
                     PlacePlant(new Vector3(tx, Ground(tx, tz), tz), s, kind, collide: tx * tx + tz * tz < Sq(L.WorldWalkRadius + 2f));
                 }
             }

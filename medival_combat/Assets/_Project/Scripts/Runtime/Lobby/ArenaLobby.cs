@@ -481,6 +481,7 @@ namespace MedievalCombat.Lobby
 
             if (IsAsking)
             {
+                _reader.Suppressed = _combat.Suppressed = true; // getting up from a fall would give them back
                 Answer();
                 return;
             }

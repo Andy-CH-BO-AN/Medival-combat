@@ -67,8 +67,26 @@ namespace MedievalCombat.Arena
                 _targets.Add(new Gaze.Target(spot.Point, spot.Size, spot.Reach));
             }
 
-            int looked = Gaze.Pick(eye.position, eye.forward, _targets, _focus != null ? _spots.IndexOf(_focus) : -1);
-            _focus = looked >= 0 && (!_spots[looked].NeedsSight || Sees(eye.position, _spots[looked])) ? _spots[looked] : null;
+            Spot before = _focus;
+            _focus = null;
+            while (_focus == null)
+            {
+                int looked = Gaze.Pick(eye.position, eye.forward, _targets, before != null ? _spots.IndexOf(before) : -1);
+                if (looked < 0)
+                {
+                    break;
+                }
+
+                if (!_spots[looked].NeedsSight || Sees(eye.position, _spots[looked]))
+                {
+                    _focus = _spots[looked];
+                }
+                else
+                {
+                    _spots.RemoveAt(looked); // hidden: perhaps the one beside it
+                    _targets.RemoveAt(looked);
+                }
+            }
 
             if (_focus != null && _focus.MineVerb != null && UsePressed())
             {

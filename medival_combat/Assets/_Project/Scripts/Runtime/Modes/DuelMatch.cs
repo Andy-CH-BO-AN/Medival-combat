@@ -328,6 +328,11 @@ namespace MedievalCombat.Modes
                 return; // he may still be hitting keys for the fight
             }
 
+            if (Blink.IsBusy)
+            {
+                return; // he has answered
+            }
+
             _input.Read();
             if (_input.Back || MenuInput.StartPressed)
             {

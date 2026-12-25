@@ -15,7 +15,7 @@ namespace MedievalCombat.Jobs
     {
         private const float RunsAt = 0.25f;
         /// <summary>At first each minds only who comes this near to his post; once they know, the whole camp (m).</summary>
-        private const float Careless = 14f, Roused = 60f, ChiefStays = 16f;
+        private const float Careless = 14f, Roused = 60f, ChiefStays = 16f, SeesFrom = 20f;
 
         private MeleeCombatant _chief;
         private bool _known;
@@ -41,7 +41,13 @@ namespace MedievalCombat.Jobs
                 if (Site.Holds(ladder.Foot))
                 {
                     // In place of one more on the ground: he keeps watch over the way in.
-                    Bandit(band, new Station { Place = ladder.Deck, Facing = -ladder.Facing, Tower = ladder, Leash = 45f }, bow: true);
+                    // Until they know, he takes those far off for travellers.
+                    Vector3 foot = ladder.Foot;
+                    Bandit(band, new Station
+                    {
+                        Place = ladder.Deck, Facing = ladder.Facing, Tower = ladder, Leash = SeesFrom,
+                        Only = at => _known || Flat(at - foot).sqrMagnitude < SeesFrom * SeesFrom,
+                    }, bow: true);
                     break;
                 }
             }

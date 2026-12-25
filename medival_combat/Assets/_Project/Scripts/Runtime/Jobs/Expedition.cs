@@ -20,7 +20,7 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public abstract class Expedition : MonoBehaviour
     {
-        private const float WatchAfter = 2.5f, FollowEvery = 0.3f, Behind = 3f, RidingBehind = 6f;
+        private const float WatchAfter = 2.5f, FollowEvery = 0.3f, Behind = 3f, RidingBehind = 6f, CalmAfter = 8f;
         /// <summary>The fallen player's men have this long to end it without him (s).</summary>
         private const float WithoutHim = 180f;
 
@@ -34,7 +34,7 @@ namespace MedievalCombat.Jobs
         private Transform _camp;
         private Fallen _fallen;
         private Vector3 _heading;
-        private float _fellAt, _nextFollow;
+        private float _fellAt, _nextFollow, _struckAt = float.NegativeInfinity;
         private bool _ready;
         private GUIStyle _line;
 
@@ -91,6 +91,14 @@ namespace MedievalCombat.Jobs
             for (int i = 0; i < 3; i++)
             {
                 yield return null; // the town is built
+            }
+
+            foreach (TownPatrol round in FindObjectsByType<TownPatrol>())
+            {
+                if (round.TryGetComponent(out MeleeCombatant rider) && rider.Ride != null)
+                {
+                    FighterPick.Remove(rider); // those who ride round outside would find the bandits before him
+                }
             }
 
             while (NavGround.Current == null)
@@ -190,12 +198,13 @@ namespace MedievalCombat.Jobs
             DuelistBrain brain = Brain(man);
             band.Add(brain);
             brain.Hold(station);
+            man.Health.Damaged += (_, _) => _struckAt = Time.time;
             _bandits.Add((man, brain));
             return man;
         }
 
         /// <summary>Somebody has been hurt, or goes for one of them: there is a fight.</summary>
-        protected bool IsFight => _bandits.Any(one => !one.man.IsDead && (one.brain.Opponent != null || one.man.Health.Current < one.man.Health.Max));
+        protected bool IsFight => Time.time < _struckAt + CalmAfter || _bandits.Any(one => !one.man.IsDead && one.brain.Opponent != null);
 
         /// <summary>From now on they go for whoever comes, wherever he is within this of their posts (m).</summary>
         protected void Rouse(float leash)
@@ -216,6 +225,7 @@ namespace MedievalCombat.Jobs
         /// <summary>His men go after him while it is quiet, and fight as they see fit when it is not.</summary>
         private void Lead(bool fight)
         {
+            _squad.HoldsFire = !fight && !Player.IsDead; // an archer sees them long before the others get there
             if (Player.IsDead || fight)
             {
                 if (_squad.Order != SquadOrder.None)

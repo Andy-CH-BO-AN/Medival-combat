@@ -208,7 +208,7 @@ namespace MedievalCombat.Raids
             {
                 CountGuards();
                 lost = GuardsStanding == 0 ? Mathf.Min(lost, Time.time) : float.PositiveInfinity;
-                bool held = RaidersStanding <= _raiders.Count * settings.runsAt || Time.time > began + settings.longest;
+                bool held = RaidersStanding <= _raiders.Count * settings.runsAt || (GuardsStanding > 0 && Time.time > began + settings.longest);
                 if (held || Time.time > lost + settings.plundersFor)
                 {
                     decided = true;

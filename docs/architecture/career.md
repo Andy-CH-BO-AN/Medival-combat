@@ -17,7 +17,7 @@
 - 新兵訓練是 `JobKind.Lesson`：`TrainingLessons.Assigned` 指定一門課，`Learned` 說學會了。接活時訓練場的武器只是借用，`Picks` 不寫回任何存檔。
 - 會戰、守城、攻城是 `JobKind.Battle`：`Duty.Accept` 照任務做一份 `BattlePlan`，不讀也不改會戰選單的設定。殺堡壘裡的平民沒有錢。
 - 強盜營地（`CampRun`）和巡邏（`PatrolRun`）都是 `Expedition`：在逛街的城鎮場景外面打，玩家用 `Duty` 的位置直接站在出發點。給任務的人和 `Job.Party` 跟著玩家（`Squad.Obey(Follow)`），一開打就自己打。強盜的外觀和武器用 `RaidSettings`。玩家倒下後看同伴打，三分鐘內沒分出勝負算失敗。
-  - 營地：站位是 `CampSite.Posts`，第一個是頭子（`Job.Foe`），瞭望台上多一個弓手。平常只管靠近的人，一有人動手就全部過來。頭子死了而且剩四分之一以下就贏，其他人逃走。
+  - 營地：站位是 `CampSite.Posts`，第一個是頭子（`Job.Foe`），瞭望台上多一個弓手。平常只管靠近的人（瞭望台用 `Station.Only`），一有人動手就全部過來。城外騎馬巡邏的守衛會先移走，免得他們先打起來。頭子死了而且剩四分之一以下就贏，其他人逃走。
   - 巡邏：`Job.Stops` 第一個是起點，走完全部而且埋伏的人都死了才算完成。埋伏在中間哪一站是隨機的。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。

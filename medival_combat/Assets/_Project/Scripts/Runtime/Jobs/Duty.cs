@@ -77,9 +77,9 @@ namespace MedievalCombat.Jobs
         /// <summary>The next man of the tournament. What he has done so far counts on.</summary>
         public static void NextRound()
         {
-            if (_awaited != null)
+            if (Job == null || _awaited != null)
             {
-                return; // he pressed twice: on the way there already
+                return; // he pressed twice: on the way already
             }
 
             Round++;
@@ -102,6 +102,11 @@ namespace MedievalCombat.Jobs
         /// <summary>Done, given up or failed: back to the town.</summary>
         public static void GoHome()
         {
+            if (Job == null || _awaited != null)
+            {
+                return; // on the way already
+            }
+
             Job = null;
             Await(null);
             Travel(Town);

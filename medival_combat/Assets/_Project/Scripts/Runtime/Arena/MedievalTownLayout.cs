@@ -288,7 +288,10 @@ namespace MedievalCombat.Arena
         private const float RingRx = 38.5f, RingRz = 34.5f, RingHalfWidth = 1.85f;
 
         /// <summary>How far (x, z) is outside the nearest road, lane or the market square, metres; negative on it.</summary>
-        public static float RoadGap(float x, float z)
+        public static float RoadGap(float x, float z) => Mathf.Min(TownRoadGap(x, z), CampSite.Medieval.TrackGap(x, z));
+
+        /// <summary>The same without the tracks of the bandits' camp.</summary>
+        private static float TownRoadGap(float x, float z)
         {
             var p = new Vector2(x, z);
             float square = (Mathf.Sqrt(Sq(x / (MarketHalfX + 3.2f)) + Sq(z / (MarketHalfZ + 3f))) - 1f) * MarketHalfZ;
@@ -303,11 +306,11 @@ namespace MedievalCombat.Arena
                 gap = Mathf.Min(gap, Vector2.Distance(p, road.From + along * t + aside) - road.HalfWidth);
             }
 
-            return Mathf.Min(gap, CampSite.Medieval.TrackGap(x, z));
+            return gap;
         }
 
         /// <summary>True when (x, z) is on a packed-dirt road, lane or the market square.</summary>
-        public static bool IsDirtRoad(float x, float z) => RoadGap(x, z) < 0.4f;
+        public static bool IsDirtRoad(float x, float z) => TownRoadGap(x, z) < 0.4f;
 
         // ---- Patrols ----
         // Closed rounds, walked and ridden straight from point to point: nothing solid may stand in between.

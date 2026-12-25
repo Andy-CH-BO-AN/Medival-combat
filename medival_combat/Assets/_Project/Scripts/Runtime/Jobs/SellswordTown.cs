@@ -171,14 +171,15 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
-            if (now.Mount == 0 || now.Mount == _ridden && _player.Ride != null)
+            Vector3 at = _player.Ride != null ? _player.Ride.transform.position : _player.transform.position; // not up in the saddle
+            bool stays = now.Mount == 0 || (now.Mount == _ridden && _player.Ride != null);
+            if (stays || FreeSpot.Find(at, Quaternion.Euler(0f, _player.transform.eulerAngles.y, 0f), new Vector3(0.7f, 1.2f, 1.5f), out at))
             {
-                Vector3 at = _player.Ride != null ? _player.Ride.transform.position : _player.transform.position; // not up in the saddle
-                Duty.ComeBackHere(at, _player.transform.eulerAngles.y);
+                Duty.ComeBackHere(at, _player.transform.eulerAngles.y); // else, with a mount, where everybody comes in
             }
 
             (_worn, _ridden) = (now.Look, now.Mount);
-            Blink.Into(gameObject.scene.name); // with a new mount he starts where there is room for it
+            Blink.Into(gameObject.scene.name);
         }
 
         /// <summary>He is being fought: no time for other clothes.</summary>
