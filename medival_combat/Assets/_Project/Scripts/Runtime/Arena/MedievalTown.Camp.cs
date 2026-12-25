@@ -17,12 +17,11 @@ namespace MedievalCombat.Arena
                 {
                     CampStuff.Round => Part.Bark,
                     CampStuff.Planks => Part.WoodPlanks,
-                    CampStuff.Red => Part.ClothRed,
-                    CampStuff.Blanket => Part.ClothOchre,
                     CampStuff.Rock => Part.Rock,
                     CampStuff.Iron => Part.Iron,
                     CampStuff.Straw => Part.RoofThatch,
                     CampStuff.Rope => Part.Goods,
+                    CampStuff.Fur => Part.RoofThatch,
                     _ => Part.ClothCream,
                 }),
                 Within = Within,
@@ -44,9 +43,8 @@ namespace MedievalCombat.Arena
                     Within(at, Quaternion.Euler(0f, yaw, 0f), () => Solid(_colWood, new Vector3(-wide * 0.5f, 0f, -wide * 0.5f), new Vector3(wide * 0.5f, tall, wide * 0.5f)));
                 },
                 Stand = (at, yaw, wide, deep) => Stand(_place.MultiplyPoint3x4(at), _place.rotation.eulerAngles.y + yaw, wide, deep),
-                Canvas = new Color(0.88f, 0.82f, 0.7f),
-                Red = new Color(0.85f, 0.8f, 0.78f),
-                Blanket = new Color(0.62f, 0.5f, 0.42f),
+                Canvas = new Color(0.72f, 0.72f, 0.7f),
+                Blanket = new Color(0.44f, 0.33f, 0.25f),
             };
             Furnish("Camp", Vector3.zero, 175f, () => new CampBuilder(tools, closedToTheWest: false).Build());
             AtTown();

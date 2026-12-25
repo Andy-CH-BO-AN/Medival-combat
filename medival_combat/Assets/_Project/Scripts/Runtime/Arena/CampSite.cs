@@ -15,7 +15,7 @@ namespace MedievalCombat.Arena
         /// <summary>Beyond this nothing of the land is changed (m).</summary>
         private const float Reach = 118f;
         public const float StreamHalf = 1.9f, StreamBank = 2.2f, StreamDepth = 0.85f, WaterBelow = 0.36f;
-        private const float RingRadius = 9.2f, TrackHalf = 1.4f, WayHalf = 1.8f;
+        private const float WayHalf = 1.8f;
 
         public static readonly CampSite Medieval = new CampSite(new Vector2(4f, -118f), 180f, 1.4f,
             new[] { new Vector2(3.5f, -85f), new Vector2(8f, -64f), new Vector2(16f, -52f), new Vector2(26f, -39f) },
@@ -31,11 +31,14 @@ namespace MedievalCombat.Arena
             new Vector2(22.5f, 8f), new Vector2(25.5f, 3.5f), new Vector2(30f, 1f), new Vector2(38f, 3f), new Vector2(48f, 13f), new Vector2(58f, 32f), new Vector2(66f, 60f),
         };
 
-        /// <summary>Beside the ring round the fire: to the way in, to the west, and to the tents.</summary>
-        private static readonly (Vector2 from, Vector2 to)[] Tracks =
+        /// <summary>Where feet go every day, and half as wide: to the way in and the west, from the fire to each shelter and the pen, and down to the water.</summary>
+        private static readonly (Vector2 from, Vector2 to, float half)[] Tracks =
         {
-            (new Vector2(0f, -9f), new Vector2(0.5f, -33f)), (new Vector2(-9f, 2.5f), new Vector2(-35f, 3.5f)), (new Vector2(-8f, -5f), new Vector2(-13f, -7f)),
-            (new Vector2(7f, 6.5f), new Vector2(9f, 8f)), (new Vector2(9f, -3.5f), new Vector2(17f, -6f)), (new Vector2(-1.5f, 9f), new Vector2(-1.5f, 11f)),
+            (new Vector2(0f, -6f), new Vector2(0.5f, -33f), 1.5f), (new Vector2(-6f, 2f), new Vector2(-35f, 3.5f), 1.4f),
+            (new Vector2(-5f, -3f), new Vector2(-12.6f, -8.2f), 0.9f), (new Vector2(-6f, 0f), new Vector2(-15f, -2f), 0.7f), (new Vector2(-6f, 4f), new Vector2(-10f, 6.6f), 1.5f),
+            (new Vector2(-1f, 5f), new Vector2(-1.5f, 11f), 1f), (new Vector2(4f, 5f), new Vector2(6.6f, 9f), 0.9f), (new Vector2(6f, 2f), new Vector2(12.6f, 4.2f), 0.7f),
+            (new Vector2(6f, -2f), new Vector2(12f, -3f), 1.1f), (new Vector2(12f, -3f), new Vector2(17.6f, -6.6f), 0.8f), (new Vector2(5f, -4f), new Vector2(9.9f, -8.6f), 0.9f),
+            (new Vector2(7f, 6f), new Vector2(12.4f, 8.6f), 0.6f), (new Vector2(12.4f, 8.6f), new Vector2(16.2f, 14.6f), 0.6f), (new Vector2(-1.5f, 11f), new Vector2(-6.4f, 14.6f), 0.7f),
         };
 
         /// <summary>Where the bandits stand about, and what each looks at. Their chief comes first, then those at the way in.</summary>
@@ -113,7 +116,10 @@ namespace MedievalCombat.Arena
             return nearest - StreamHalf;
         }
 
-        /// <summary>From the nearest track of the camp, metres, and of the ways to it; negative on it.</summary>
+        /// <summary>
+        /// From the edge of the trodden ground of the camp, metres, and of the ways to it; negative on it. Round
+        /// the fire it is one worn patch that runs out unevenly, with tracks that wander off from it.
+        /// </summary>
         public float TrackGap(float x, float z)
         {
             if (Distance(x, z) > Reach)
@@ -123,14 +129,28 @@ namespace MedievalCombat.Arena
 
             Vector2 p = Local(x, z);
             // They bend and widen as feet and wheels have it.
-            float wander = (MedievalTownLayout.Noise(x, z, 4.5f) - 0.5f) * 0.9f;
-            float gap = Mathf.Min(Mathf.Abs(p.magnitude - RingRadius), p.magnitude < 4.5f ? 0f : float.PositiveInfinity);
-            foreach ((Vector2 from, Vector2 to) in Tracks)
+            float wander = (MedievalTownLayout.Noise(x, z, 4.5f) - 0.5f) * 0.9f, stray = (MedievalTownLayout.Noise(x + 40f, z, 2.6f) - 0.5f) * 1.1f;
+            float gap = p.magnitude < Radius ? p.magnitude - 4.6f - 7.5f * MedievalTownLayout.Noise(x, z + 60f, 6.5f) : float.PositiveInfinity;
+            foreach ((Vector2 from, Vector2 to, float half) in Tracks)
             {
-                gap = Mathf.Min(gap, ToSegment(p, from, to));
+                gap = Mathf.Min(gap, ToSegment(p, from, to) - half + stray);
             }
 
-            return Mathf.Min(gap - TrackHalf + wander, WayGap(x, z) + wander);
+            return Mathf.Min(gap + wander, WayGap(x, z) + wander);
+        }
+
+        /// <summary>How far the ground here has been trampled to mire, 0 to 1: in places round the fire, at the way in and by the pen.</summary>
+        public float Mire(float x, float z)
+        {
+            Vector2 p = Local(x, z);
+            if (p.magnitude > LevelTo)
+            {
+                return 0f;
+            }
+
+            float busy = Mathf.Min(p.magnitude - 6.5f, Mathf.Min(ToSegment(p, new Vector2(0f, -8f), new Vector2(0.5f, -24f)) - 1.2f, Vector2.Distance(p, new Vector2(-9f, 6f)) - 2.2f));
+            busy = Mathf.Min(busy, Vector2.Distance(p, new Vector2(11.4f, -3f)) - 2f);
+            return (1f - Smooth(-1f, 2.5f, busy)) * Smooth(0.4f, 0.72f, MedievalTownLayout.Noise(x + 17f, z, 3.1f));
         }
 
         /// <summary>From the nearest way through the country, metres; negative on it.</summary>

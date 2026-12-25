@@ -11,12 +11,13 @@ namespace MedievalCombat.Arena
         Round,
         Planks,
         Canvas,
-        Red,
         Blanket,
         Rock,
         Iron,
         Straw,
         Rope,
+        /// <summary>Coarse stalks that, dyed dark, pass for the long hair of a pelt.</summary>
+        Fur,
         /// <summary>Only where <see cref="CampTools.Snow"/>.</summary>
         Snow,
     }
@@ -40,18 +41,20 @@ namespace MedievalCombat.Arena
         public Action<Vector3, float, float, float> Stand;
         /// <summary>Cloth has to be drawn on both sides, and snow lies on everything.</summary>
         public bool BothSides, Snow;
-        public Color Canvas, Red, Blanket;
+        /// <summary>Hunters from the north: the chief lives in a great gabled tent, and pelts lie on everything.</summary>
+        public bool Northern;
+        public Color Canvas, Blanket;
     }
 
     /// <summary>
-    /// Draws the bandits' camp of a <see cref="CampSite"/>: the great fire with logs to sit on, the chief's round
-    /// tent, seven small ones each with its fire and bedding, a covered wagon, a ring to spar in with a target and
-    /// racks, and a fence of stakes and felled trunks with a lookout beside the way in.
+    /// Draws the bandits' camp of a <see cref="CampSite"/>: the great fire with logs to sit on, the chief's tent,
+    /// seven small shelters of which no two are alike, a covered wagon, a ring to spar in with a target and
+    /// racks, and a fence of stakes and felled trunks with a lookout beside the way in. All of it is stolen,
+    /// mended and long lived in: nothing here is clean, straight or twice the same.
     /// </summary>
-    internal sealed class CampBuilder
+    internal sealed partial class CampBuilder
     {
         private static readonly Vector2[] EntranceRocks = { new Vector2(-6.4f, -19.5f), new Vector2(7.2f, -19.2f) };
-        private const float TentHalf = 1.75f, TentDeep = 2.15f, TentHigh = 2.2f;
 
         /// <summary>The trees that stand among the boulders beside the way in, in the camp's space.</summary>
         public static readonly Vector2[] Trees = { new Vector2(-9.6f, -21.2f), new Vector2(-8.9f, -17.2f), new Vector2(7.6f, -19.8f), new Vector2(10f, -22.6f), new Vector2(16.2f, 10.6f), new Vector2(3f, 19.8f) };
@@ -88,17 +91,54 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ cloth
 
+        /// <summary>A sheet with its front to this side, and seen from behind too where the town's cloth is not.</summary>
+        private void Faced(CampStuff stuff, int nu, int nv, Func<float, float, Vector3> f, Func<float, float, Color32> colour, Vector3 facing, bool bothSides = false)
+        {
+            Vector3 du = f(0.6f, 0.5f) - f(0.4f, 0.5f), dv = f(0.5f, 0.6f) - f(0.5f, 0.4f);
+            bool flip = Vector3.Dot(Vector3.Cross(dv, du), facing) < 0f;
+            _t.Mesh(stuff).Surface(nu, nv, f, colour, flip);
+            if (bothSides)
+            {
+                _t.Mesh(stuff).Surface(nu, nv, f, colour, !flip);
+            }
+        }
+
         private void Cloth(CampStuff stuff, int nu, int nv, Func<float, float, Vector3> f, Color dye, Vector3 facing)
         {
             Color32 colour = _t.Dye(dye * Next(0.92f, 1.06f), 0.75f);
-            Vector3 du = f(0.6f, 0.5f) - f(0.4f, 0.5f), dv = f(0.5f, 0.6f) - f(0.5f, 0.4f);
-            bool flip = Vector3.Dot(Vector3.Cross(dv, du), facing) < 0f;
-            _t.Mesh(stuff).Surface(nu, nv, f, (_, __) => colour, flip);
-            if (_t.BothSides)
-            {
-                _t.Mesh(stuff).Surface(nu, nv, f, (_, __) => colour, !flip);
-            }
+            Faced(stuff, nu, nv, f, (_, __) => colour, facing, _t.BothSides);
         }
+
+        /// <summary>
+        /// Cloth that has been out for years: stained in blotches, <paramref name="muddy"/> at the foot, and black
+        /// from smoke round <paramref name="smoky"/>.
+        /// </summary>
+        private void Worn(CampStuff stuff, int nu, int nv, Func<float, float, Vector3> f, Color dye, Vector3 facing, Vector3 smoky, float soot, bool muddy = true)
+        {
+            float wave = Next(0f, 300f);
+            dye *= Next(0.92f, 1.06f);
+            Faced(stuff, nu, nv, f, (u, v) =>
+            {
+                Vector3 p = f(u, v);
+                float broad = MedievalTownLayout.Noise(p.x + wave, p.z + p.y * 1.4f, 1.3f), blotch = MedievalTownLayout.Noise(p.x - p.y * 0.7f, p.z + wave, 0.6f);
+                Color c = dye * ((0.42f + 0.8f * broad) * (1f - 0.6f * Smooth(0.45f, 0.75f, blotch)));
+                if (muddy)
+                {
+                    c = Color.Lerp(c, Mud, 0.95f * Mathf.Clamp01(1.15f - p.y / (0.3f + 1.1f * broad)));
+                }
+
+                c = Color.Lerp(c, Soot, soot * Mathf.Clamp01(1.25f - Vector3.Distance(p, smoky) / (0.9f + 1.3f * broad)));
+                return _t.Dye(c, _t.Snow ? 0.25f : 0.6f);
+            }, facing, _t.BothSides);
+        }
+
+        private static float Smooth(float from, float to, float value)
+        {
+            float t = Mathf.Clamp01((value - from) / (to - from));
+            return t * t * (3f - 2f * t);
+        }
+
+        private static Color Tinted(Color a, Color b) => new Color(a.r * b.r, a.g * b.g, a.b * b.b);
 
         private void Rope(Vector3 a, Vector3 b) => _t.Mesh(CampStuff.Rope).Log(a, b, 0.012f, 0.012f, 5, _t.Dye(new Color(0.55f, 0.45f, 0.3f), 0.2f));
 
@@ -204,6 +244,16 @@ namespace MedievalCombat.Arena
             Vector3 a = At(-1.55f, 0f, 0.23f), b = At(1.55f, 0f, 0.22f);
             Wood.Log(a, b, 0.26f, 0.23f, 12, Tone(1f), Next(0f, 9f), 0f, Tone(1.7f));
             Cap(a, b, 0.24f);
+            if (_t.Northern || yaw < 0f)
+            {
+                float at = Next(-0.7f, 0.7f);
+                Pelt((across, along) =>
+                {
+                    float turn = Mathf.Clamp(across / 0.27f, -1.75f, 1.75f);
+                    return new Vector3(at + along * 0.6f, 0.23f + Mathf.Cos(turn) * 0.27f, Mathf.Sin(turn) * 0.27f);
+                }, Vector3.up, 1.05f, 1.5f, Coat());
+            }
+
             _t.Solid(new Vector3(-1.5f, 0f, -0.22f), new Vector3(1.5f, 0.44f, 0.22f), false);
         });
 
@@ -227,188 +277,7 @@ namespace MedievalCombat.Arena
             });
         }
 
-        // ------------------------------------------------------------------ tents
-
-        private void Tents()
-        {
-            Tent(-1.5f, 13.6f, 180f, true);
-            Tent(8.2f, 11.6f, Towards(8.2f, 11.6f, 2f, 2f), true);
-            Tent(14.8f, 5.2f, Towards(14.8f, 5.2f, 6f, 2f), false);
-            Tent(20.3f, -7.4f, Towards(20.3f, -7.4f, 13f, -6f), false);
-            Tent(10.4f, -11.2f, Towards(10.4f, -11.2f, 9f, -4f), true);
-            Tent(-15.3f, -10.4f, Towards(-15.3f, -10.4f, -7f, -5f), true);
-            Tent(-18.2f, -1.9f, 90f, false);
-
-            FireRing(At(4.4f, 9.1f), 0.5f, 10, 0.2f, 7f);
-            FireRing(At(12.3f, -7.4f), 0.5f, 10, 0.2f, 0f);
-            FireRing(At(-14f, -3.9f), 0.5f, 10, 0.2f, 7f);
-            FireRing(At(-10.5f, -8.5f), 0.5f, 10, 0.2f, 0f);
-            LanternPost(-4.4f, 9.6f, 0f);
-            LanternPost(-12.4f, -2.6f, 200f);
-            LanternPost(4f, -11.6f, 90f);
-            LanternPost(-5.9f, -1.9f, 40f);
-        }
-
-        /// <summary>A ridge tent, open to +Z, with bedding in it and, if so, beside it.</summary>
-        private void Tent(float x, float z, float yaw, bool moreBeds) => Piece(x, z, yaw, () =>
-        {
-            const float w = TentHalf, l = TentDeep, h = TentHigh;
-            float wave = Next(0f, 300f);
-            _t.Stand(Vector3.zero, 0f, w * 2f, l * 2f);
-            foreach (float s in new[] { -1f, 1f })
-            {
-                // From the ridge down to the pegs: it hangs in between and is drawn out at the ropes.
-                Vector3 On(float u, float v)
-                {
-                    float along = Mathf.Lerp(-l, l, u), hang = Mathf.Sin(v * Mathf.PI) * (0.1f + 0.05f * Mathf.Sin(u * Mathf.PI));
-                    float ties = 0.07f * Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f)) * v * v, fold = 0.05f * Crease(along + wave, v * 2f + s * 9f, 0.5f) * Mathf.Sin(v * Mathf.PI);
-                    float dip = 0.07f * Mathf.Sin(u * Mathf.PI) * (1f - v);
-                    return new Vector3(s * (w * v - hang * 0.75f - ties + fold), h * (1f - v) - hang * 0.6f - dip + ties, along * (1f + 0.03f * v));
-                }
-
-                Cloth(CampStuff.Canvas, 16, 10, On, _t.Canvas, new Vector3(s, 1f, 0f));
-                // A flap of the door, thrown back.
-                Cloth(CampStuff.Canvas, 5, 8, (u, v) => new Vector3(s * Mathf.Lerp(w, w * 0.5f, u) * (1f - v), h * v * 0.985f, l * 1.02f + u * 0.4f * (1f - v) + 0.04f * Mathf.Sin(u * 9f + wave)), _t.Canvas, Vector3.forward);
-                foreach (float end in new[] { -1f, 1f })
-                {
-                    Wood.Log(At(s * (w * 0.86f), end * (l - 0.06f), -0.1f), At(-s * 0.13f, end * (l - 0.06f), h + 0.17f), 0.04f, 0.032f, 7, Tone(1.1f), Next(0f, 9f));
-                    Guy(At(0f, end * l, h), At(s * 0.75f, end * (l + 1.35f)));
-                }
-
-                float slope = Mathf.Atan2(h, w) * Mathf.Rad2Deg, side = Mathf.Sqrt(w * w + h * h) * 0.5f;
-                _t.Within(new Vector3(s * w * 0.5f, h * 0.5f, 0f), Quaternion.Euler(0f, 0f, -s * slope), () => _t.Solid(new Vector3(-side, -0.04f, -l), new Vector3(side, 0.04f, l), false));
-                Drift(At(s * (w - 0.12f), s * -l), At(s * (w - 0.12f), s * l), 0.34f, 0.8f);
-            }
-
-            Wood.Log(At(0f, -l - 0.18f, h - 0.02f), At(0f, l + 0.18f, h - 0.02f), 0.035f, 0.035f, 7, Tone(1.1f), Next(0f, 9f));
-            Cloth(CampStuff.Canvas, 8, 8, (u, v) => new Vector3(Mathf.Lerp(-w, w, u) * (1f - v), h * v * 0.985f, -l + 0.05f * Mathf.Sin(u * 7f + wave) * (1f - v)), _t.Canvas, Vector3.back);
-            _t.Solid(new Vector3(-w * 0.62f, 0f, -l - 0.04f), new Vector3(w * 0.62f, h * 0.55f, -l + 0.04f), false);
-
-            Bedroll(-0.62f, -0.5f, 180f);
-            Bedroll(0.62f, -0.5f, 180f);
-            if (moreBeds)
-            {
-                Bedroll(-w - 0.95f, 0.4f, 170f);
-                _t.Barrel(At(w + 0.75f, 1.5f), Next(0.85f, 1f));
-            }
-            else
-            {
-                _t.Crate(At(w + 0.85f, 0.9f), Next(-20f, 20f), 0.62f, 0.52f);
-                _t.Sack(At(w + 0.7f, 0.05f), 0.55f);
-            }
-        });
-
-        /// <summary>A mat, a rolled up cloak for the head at +Z, and a blanket thrown back.</summary>
-        private void Bedroll(float x, float z, float yaw) => Piece(x, z, yaw + Next(-7f, 7f), () =>
-        {
-            const float half = 0.37f, deep = 0.93f;
-            float wave = Next(0f, 200f);
-            float High(float u, float v) => 0.075f * Mathf.Sqrt(Mathf.Clamp01(8f * Mathf.Min(0.5f - Mathf.Abs(u - 0.5f), 0.5f - Mathf.Abs(v - 0.5f))));
-            Cloth(CampStuff.Canvas, 6, 12, (u, v) => new Vector3(Mathf.Lerp(-half, half, u), 0.01f + High(u, v), Mathf.Lerp(-deep, deep, v)), _t.Canvas * 0.82f, Vector3.up);
-            Cloth(CampStuff.Blanket, 8, 12, (u, v) => new Vector3(Mathf.Lerp(-half - 0.05f, half + 0.05f, u), 0.035f + High(u, v * 0.98f + 0.01f) * 1.25f + 0.05f * Mathf.Max(0f, Crease(u * 2f + wave, v * 3f, 0.4f)), Mathf.Lerp(-deep - 0.03f, deep * 0.3f, v)), _t.Blanket * Next(0.75f, 1.2f), Vector3.up);
-            _t.Mesh(CampStuff.Canvas).Stone(new Vector3(0f, 0.13f, deep * 0.76f), new Vector3(0.27f, 0.09f, 0.14f), wave, _t.Dye(_t.Canvas * 1.05f, 0.2f), 6, 0.15f);
-        });
-
-        /// <summary>A pavilion on two poles, its door and an awning before it to +Z.</summary>
-        private void ChiefsTent(float x, float z, float yaw) => Piece(x, z, yaw, () =>
-        {
-            const float rx = 4.5f, rz = 3.7f, wall = 1.95f, top = 4.1f, half = 1.35f, door = 15f;
-            const int ribs = 12;
-            _t.Stand(Vector3.zero, 0f, rx * 1.75f, rz * 1.75f);
-            Vector3 Eave(float a, float out0) => new Vector3(Mathf.Cos(a) * (rx + out0), 0f, Mathf.Sin(a) * (rz + out0));
-            float wave = Next(0f, 300f);
-            Vector3 Roof(float u, float v)
-            {
-                float a = u * Mathf.PI * 2f, between = Mathf.Abs(Mathf.Sin(a * ribs * 0.5f));
-                Vector3 eave = Eave(a, 0.16f - 0.1f * between), peak = new Vector3(Mathf.Clamp(Mathf.Cos(a) * 2.2f, -1f, 1f) * half, top, 0f);
-                Vector3 p = Vector3.Lerp(new Vector3(eave.x, wall - 0.05f * between, eave.z), peak, v);
-                p.y -= Mathf.Sin(v * Mathf.PI) * (0.3f + 0.08f * between) - 0.05f * Crease(p.x + wave, p.z, 0.6f) * (1f - v);
-                return p;
-            }
-
-            Cloth(CampStuff.Canvas, ribs * 6, 12, Roof, _t.Canvas, Vector3.up);
-            // Hides sewn over where it leaks.
-            foreach ((float u, float v) in new[] { (0.2f, 0.3f), (0.38f, 0.24f), (0.83f, 0.34f) })
-            {
-                Cloth(CampStuff.Blanket, 6, 6, (a, b) =>
-                {
-                    float r = 1f - 0.25f * MedievalTownLayout.Noise(a * 7f + u * 50f, b * 7f, 1.6f);
-                    return Roof(u + (a - 0.5f) * 0.075f * r, v + (b - 0.5f) * 0.3f * r) + Vector3.up * 0.035f;
-                }, _t.Blanket * 0.6f, Vector3.up);
-            }
-
-            float from = (90f + door) * Mathf.Deg2Rad, around = (360f - door * 2f) * Mathf.Deg2Rad;
-            Cloth(CampStuff.Canvas, ribs * 5, 5, (u, v) =>
-            {
-                float a = from + u * around, fold = 0.05f * Mathf.Sin(a * ribs * 3f) * v;
-                Vector3 p = Eave(a, 0.02f + v * 0.22f + fold);
-                return new Vector3(p.x, wall * (1f - v), p.z);
-            }, _t.Canvas * 0.95f, Vector3.back);
-            Cloth(CampStuff.Red, ribs * 8, 2, (u, v) =>
-            {
-                float a = u * Mathf.PI * 2f, tooth = 0.17f + 0.13f * Mathf.Abs(Mathf.Sin(a * ribs * 1.5f));
-                Vector3 p = Eave(a, 0.19f + 0.03f * v);
-                return new Vector3(p.x, wall + 0.02f - tooth * v, p.z);
-            }, _t.Red, Vector3.forward);
-
-            for (int i = 0; i < ribs; i++)
-            {
-                float a = (i + 0.5f) * Mathf.PI * 2f / ribs;
-                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f)) < door + 3f)
-                {
-                    continue;
-                }
-
-                Vector3 foot = Eave(a, -0.03f);
-                Wood.Log(foot + Vector3.down * 0.1f, foot + Vector3.up * (wall + 0.05f), 0.045f, 0.04f, 7, Tone(1.1f), Next(0f, 9f));
-                Guy(foot + Vector3.up * wall, Eave(a, 1.5f));
-                float b = a + Mathf.PI * 2f / ribs;
-                float reach = Vector3.Distance(foot, Eave(b, 0f)) * 0.5f;
-                Vector3 outwards = new Vector3(Mathf.Cos(a) / rx, 0f, Mathf.Sin(a) / rz).normalized;
-                _t.Within(foot, Quaternion.LookRotation(outwards), () =>
-                {
-                    _t.Solid(new Vector3(-reach, 0f, -0.05f), new Vector3(reach, wall, 0.08f), false);
-                    Drift(At(reach, 0.12f), At(-reach, 0.12f), 0.42f, 0.9f);
-                });
-            }
-
-            foreach (float s in new[] { -1f, 1f })
-            {
-                Wood.Log(At(s * half, 0f, -0.1f), At(s * half, 0f, top + 0.45f), 0.08f, 0.06f, 9, Tone(1f), Next(0f, 9f));
-                _t.Solid(new Vector3(s * half - 0.08f, 0f, -0.08f), new Vector3(s * half + 0.08f, top, 0.08f), false);
-                // The awning's poles, and the banners beside them.
-                Wood.Log(At(s * 1.6f, rz + 2.7f, -0.1f), At(s * 1.6f, rz + 2.7f, 2.35f), 0.045f, 0.04f, 7, Tone(1.1f), Next(0f, 9f));
-                Guy(At(s * 1.6f, rz + 2.7f, 2.28f), At(s * 2.3f, rz + 4f));
-                Banner(s * 2.75f, rz + 1.2f, 8f * s);
-            }
-
-            Cloth(CampStuff.Canvas, 14, 8, (u, v) => new Vector3(Mathf.Lerp(-1.65f, 1.65f, u), Mathf.Lerp(wall + 0.12f, 2.28f, v) - 0.17f * Mathf.Sin(v * Mathf.PI) * Mathf.Sin(u * Mathf.PI) + 0.03f * Crease(u * 4f + wave, v * 3f, 0.5f), Mathf.Lerp(rz - 0.1f, rz + 2.75f, v)), _t.Canvas, Vector3.up);
-
-            // What is his: a rug, a bed and a chest, and a table where the plunder is shared out.
-            Cloth(CampStuff.Red, 8, 8, (u, v) => new Vector3(Mathf.Lerp(-1.1f, 1.1f, u), 0.02f + 0.01f * Crease(u * 3f, v * 3f, 0.6f), Mathf.Lerp(0.6f, 2.9f, v)), _t.Red * 0.9f, Vector3.up);
-            Bedroll(-2.6f, -0.9f, 75f);
-            _t.Crate(At(2.7f, -0.8f), -28f, 0.8f, 0.5f);
-            _t.Crate(At(2.2f, 1.3f), 14f, 0.55f, 0.55f);
-            _t.Crate(At(-4.6f, 3.1f), 20f, 0.7f, 0.62f);
-            _t.Crate(At(-3.9f, 3.7f), -8f, 0.62f, 0.55f);
-            _t.Sack(At(3.7f, 3.6f), 0.62f);
-            _t.Sack(At(4.2f, 3.2f), 0.58f);
-        });
-
-        /// <summary>A red cloth with a torn foot, hung from a pole.</summary>
-        private void Banner(float x, float z, float yaw) => Piece(x, z, yaw, () =>
-        {
-            const float high = 2.9f, half = 0.42f;
-            float wave = Next(0f, 60f);
-            Wood.Log(At(0f, 0f, -0.2f), At(0f, 0f, high + 0.12f), 0.045f, 0.035f, 7, Tone(1f), Next(0f, 9f), 0.12f);
-            Wood.Log(At(-half - 0.08f, 0.06f, high - 0.1f), At(half + 0.08f, 0.06f, high - 0.1f), 0.022f, 0.022f, 6, Tone(1.1f), Next(0f, 9f));
-            Cloth(CampStuff.Red, 10, 12, (u, v) =>
-            {
-                float torn = 0.2f * Mathf.Abs(Mathf.Sin(u * 8f + wave)) * Mathf.Clamp01(v * 5f - 4f);
-                return new Vector3(Mathf.Lerp(-half, half, u) * (1f - 0.12f * v), high - 0.1f - v * 1.5f + torn, 0.09f + 0.06f * Mathf.Sin(u * 7f + v * 3f + wave) * v);
-            }, _t.Red, Vector3.forward);
-            _t.Solid(new Vector3(-0.05f, 0f, -0.05f), new Vector3(0.05f, high, 0.05f), false);
-        });
+        // ------------------------------------------------------------------ light
 
         private void LanternPost(float x, float z, float yaw) => Piece(x, z, yaw, () =>
         {
@@ -456,6 +325,12 @@ namespace MedievalCombat.Arena
             }
 
             TableOfPlunder(-6.2f, -10.4f, -12f);
+            DryingFrame(4.9f, 13.4f, 190f);
+            if (_t.Northern)
+            {
+                DryingFrame(16.9f, 1.7f, -70f);
+                DryingFrame(-11.8f, -13f, 25f);
+            }
         }
 
         private void TableOfPlunder(float x, float z, float yaw) => Piece(x, z, yaw, () =>
@@ -473,7 +348,13 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            Cloth(CampStuff.Red, 8, 5, (u, v) => new Vector3(Mathf.Lerp(-0.5f, 0.35f, u), 0.76f + 0.05f * Mathf.Max(0f, Crease(u * 4f, v * 4f, 0.5f)), Mathf.Lerp(-0.25f, 0.25f, v)), _t.Red, Vector3.up);
+            Pelt((across, along) => new Vector3(along - 0.1f, 0.75f, across), Vector3.up, 0.78f, 1.5f, Coat());
+            foreach ((float px, float pz, float tall) in new[] { (-0.75f, 0.2f, 1f), (-0.62f, -0.24f, 0.8f), (0.86f, 0.24f, 1.15f) })
+            {
+                // Cups that were in a church a week ago.
+                _t.Mesh(CampStuff.Iron).Lathe(At(px, pz, 0.745f), new[] { new Vector2(0.045f * tall, 0f), new Vector2(0.012f, 0.02f * tall), new Vector2(0.012f, 0.07f * tall), new Vector2(0.045f * tall, 0.1f * tall), new Vector2(0.05f * tall, 0.16f * tall), new Vector2(0.01f, 0.12f * tall) }, 9, _t.Dye(new Color(2f, 1.7f, 1.1f), 0f));
+            }
+
             Sword(At(0.55f, -0.3f, 0.77f), new Vector3(0.25f, 0f, 1f).normalized, Vector3.up, 0.8f);
             _t.Solid(new Vector3(-1.05f, 0f, -0.42f), new Vector3(1.05f, 0.75f, 0.42f), false);
         });
@@ -514,12 +395,16 @@ namespace MedievalCombat.Arena
                 return new Vector3(along, bed + 0.42f + Mathf.Sin(a) * 1.22f * r + 0.04f * Crease(along + wave, v * 3f, 0.4f), Mathf.Cos(a) * (wide + 0.12f) * r);
             }
 
-            Cloth(CampStuff.Canvas, 24, 14, Tilt, _t.Canvas, Vector3.up);
-            Cloth(CampStuff.Canvas, 10, 5, (u, v) =>
+            Color old = Tinted(_t.Canvas, new Color(0.62f, 0.58f, 0.52f));
+            Worn(CampStuff.Canvas, 24, 14, Tilt, old, Vector3.up, Vector3.zero, 0f);
+            Patch(Tilt, 0.3f, 0.32f, 0.08f, 0.09f, Vector3.up);
+            Patch(Tilt, 0.72f, 0.62f, 0.07f, 0.1f, Vector3.up);
+            Patch(Tilt, 0.55f, 0.24f, 0.05f, 0.07f, Vector3.up);
+            Worn(CampStuff.Canvas, 10, 5, (u, v) =>
             {
                 Vector3 p = Tilt(1f, u);
                 return Vector3.Lerp(p, new Vector3(half - 0.05f, bed + 0.95f, 0f), v * 0.75f);
-            }, _t.Canvas * 0.9f, Vector3.right);
+            }, old * 0.8f, Vector3.right, Vector3.zero, 0f);
             _t.Solid(new Vector3(-half, 0.25f, -wide - 0.25f), new Vector3(half, bed + 1.5f, wide + 0.25f), false);
             Drift(At(-half, -wide - 0.3f), At(half, -wide - 0.3f), 0.3f, -0.8f);
         });
@@ -584,33 +469,36 @@ namespace MedievalCombat.Arena
             _t.Crate(At(11.3f, -1.7f), 4f, 0.75f, 0.55f);
             foreach ((float x, float z, float yaw) in new[] { (21.8f, 0.2f, 35f), (21.4f, -11.8f, -30f), (20.6f, -12.7f, -34f), (22f, -10.7f, -24f) })
             {
-                Bale(x, z, yaw);
+                Heap(x, z, yaw);
             }
         }
 
-        private void Bale(float x, float z, float yaw) => Piece(x, z, yaw, () =>
+        /// <summary>Straw for the beds and the horses, forked into a heap.</summary>
+        private void Heap(float x, float z, float yaw) => Piece(x, z, yaw, () =>
         {
-            Color32 straw = Tone(1f);
-            _t.Mesh(CampStuff.Straw).Box(new Vector3(-0.55f, 0f, -0.28f), new Vector3(0.55f, 0.48f, 0.28f), straw, Next(0f, 9f));
-            foreach (float px in new[] { -0.26f, 0.26f })
+            float size = Next(0.85f, 1.1f), seed = Next(0f, 90f);
+            Color32 straw = Tone(1.1f);
+            Faced(CampStuff.Straw, 16, 6, (u, v) =>
             {
-                foreach (float s in new[] { -0.29f, 0.29f })
-                {
-                    Rope(At(px, s), At(px, s, 0.49f));
-                }
-
-                Rope(At(px, -0.29f, 0.49f), At(px, 0.29f, 0.49f));
+                float a = u * Mathf.PI * 2f, r = Mathf.Sin(Mathf.Min(1f, v * 1.08f) * Mathf.PI * 0.5f) * (0.82f + 0.4f * MedievalTownLayout.Noise(Mathf.Cos(a) * 2f + seed, Mathf.Sin(a) * 2f + v, 0.6f));
+                return new Vector3(Mathf.Cos(a) * r * 0.74f, 0.62f * Mathf.Pow(1f - v, 0.8f) + 0.16f * Crease(Mathf.Cos(a) * 1.5f + seed, Mathf.Sin(a) * 1.5f + v * 3f, 0.6f) * v * (1f - v) * 2f, Mathf.Sin(a) * r * 0.56f) * size;
+            }, (_, __) => straw, Vector3.up);
+            for (int i = 0; i < 5; i++)
+            {
+                // What has slid off it.
+                float a = i * 1.26f + Next(-0.4f, 0.4f);
+                _t.Mesh(CampStuff.Straw).Stone(new Vector3(Mathf.Cos(a) * 0.72f, 0f, Mathf.Sin(a) * 0.55f) * size, new Vector3(Next(0.2f, 0.34f), 0.05f, Next(0.16f, 0.26f)), Next(0f, 90f), Tone(1f), 5, 0.5f);
             }
 
             if (_t.Snow)
             {
-                _t.Mesh(CampStuff.Snow).Stone(At(0f, 0f, 0.48f), new Vector3(0.52f, 0.07f, 0.26f), Next(0f, 90f), _t.Dye(Color.white, 1f), 6, 0.2f);
+                _t.Mesh(CampStuff.Snow).Stone(At(0f, 0f, 0.42f) * size, new Vector3(0.44f, 0.14f, 0.32f) * size, Next(0f, 90f), _t.Dye(Color.white, 1f), 6, 0.3f);
             }
 
-            _t.Solid(new Vector3(-0.55f, 0f, -0.28f), new Vector3(0.55f, 0.48f, 0.28f), false);
+            _t.Solid(new Vector3(-0.5f, 0f, -0.32f), new Vector3(0.5f, 0.45f, 0.32f), false);
         });
 
-        /// <summary>A straw butt with a painted cloth on it, looking to +Z.</summary>
+        /// <summary>A straw butt with a rag tied over it, looking to +Z.</summary>
         private void Target(float x, float z, float yaw) => Piece(x, z, yaw, () =>
         {
             foreach (float s in new[] { -1f, 1f })
@@ -622,11 +510,21 @@ namespace MedievalCombat.Arena
             _t.Within(At(0f, 0f, 1.15f), Quaternion.Euler(83f, 0f, 0f), () =>
             {
                 _t.Mesh(CampStuff.Straw).Lathe(Vector3.zero, new[] { new Vector2(0.01f, 0f), new Vector2(0.6f, 0f), new Vector2(0.66f, 0.08f), new Vector2(0.6f, 0.17f), new Vector2(0.01f, 0.17f) }, 22, Tone(1f));
-                for (int i = 0; i < 4; i++)
+                // An old sack for a cloth, with a mark of soot on it; what is left of the last arrows.
+                float seed = Next(0f, 50f);
+                Faced(CampStuff.Canvas, 18, 4, (u, v) =>
                 {
-                    float r = 0.57f - i * 0.14f, y = 0.178f + i * 0.003f;
-                    bool red = i % 2 == 0;
-                    _t.Mesh(red ? CampStuff.Red : CampStuff.Canvas).Lathe(Vector3.zero, new[] { new Vector2(r, y), new Vector2(0.004f, y + 0.001f) }, 22, _t.Dye(red ? _t.Red : _t.Canvas, 0.2f));
+                    float a = u * Mathf.PI * 2f, r = v * (0.5f - 0.14f * MedievalTownLayout.Noise(Mathf.Cos(a) * 2f + seed, Mathf.Sin(a) * 2f, 0.6f));
+                    return new Vector3(Mathf.Cos(a) * r, 0.182f, Mathf.Sin(a) * r);
+                }, (_, v) => _t.Dye(v < 0.3f ? Soot : _t.Canvas * Mathf.Lerp(0.6f, 0.42f, v), 0.2f), Vector3.up);
+                foreach ((float px, float pz, float lean) in new[] { (0.12f, 0.05f, 0.05f), (-0.2f, 0.16f, -0.08f), (0.3f, -0.24f, 0.1f) })
+                {
+                    Vector3 hit = new Vector3(px, 0.15f, pz), end = hit + new Vector3(lean, 0.6f, lean * 0.6f);
+                    Wood.Log(hit, end, 0.006f, 0.006f, 5, Tone(1.7f));
+                    foreach (float turned in new[] { 0f, 90f })
+                    {
+                        _t.Mesh(CampStuff.Rope).Beam(end - Vector3.up * 0.02f, end - Vector3.up * 0.16f, 0.035f, 0.003f, Quaternion.Euler(0f, turned, 0f) * Vector3.forward, _t.Dye(Bone * 0.6f, 0f));
+                    }
                 }
             });
             _t.Solid(new Vector3(-0.55f, 0.4f, -0.1f), new Vector3(0.55f, 1.75f, 0.2f), false);
