@@ -8,14 +8,14 @@ namespace MedievalCombat.AI
     /// <summary>
     /// Mob retaliation AI for the people of the towns: bare-handed, or with what a guard carries.
     /// Villagers stand peacefully at their spawn spots until any villager in the same town is
-    /// struck by a non-villager attacker, at which point all living villagers within aggro range
-    /// raise their fists, close in with staggered angular spacing, and fight back unarmed (hooks,
-    /// jabs, kicks and brief forearm blocks) without harming one another.
+    /// struck by a non-villager attacker. From then on everybody he comes near to (see
+    /// TownVillagerBrain.Grudge.cs) raises his fists or draws, closes in with staggered angular
+    /// spacing, and fights back (hooks, jabs, kicks and brief forearm blocks) without harming the others.
     /// </summary>
     [RequireComponent(typeof(MeleeCombatant), typeof(FirstPersonMotor), typeof(Health))]
     public sealed partial class TownVillagerBrain : MonoBehaviour
     {
-        [Tooltip("Town villagers within this radius of the victim or attacker join the brawl (metres).")]
+        [Tooltip("When raiders strike somebody, villagers within this radius of either join the brawl (metres).")]
         [SerializeField, Min(1f)] private float aggroRadius = 45f;
         [SerializeField, Min(10f)] private float turnSpeed = 300f;
         [Tooltip("Height above the target's feet to aim at.")]
@@ -156,6 +156,7 @@ namespace MedievalCombat.AI
             _targetHealth = attacker.GetComponentInParent<Health>();
             _targetCombatant = attacker.GetComponentInParent<MeleeCombatant>();
             SetWeaponRigVisible(true);
+            _self.Unsheathe();
 
             if (newlyProvoked)
             {
@@ -220,6 +221,13 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            var attacker = attackerObject.GetComponentInParent<MeleeCombatant>();
+            if (attackerHealth != null && attacker != null && attacker.Side == Sides.None) // no horse that has lost its rider
+            {
+                BearGrudge(attackerHealth);
+                return;
+            }
+
             Transform attackerRoot = attackerHealth != null ? attackerHealth.transform : attackerObject.transform;
             Vector3 victimPos = transform.position;
             Vector3 attackerPos = attackerRoot.position;
@@ -244,6 +252,11 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            if (!IsProvoked)
+            {
+                LookAbout();
+            }
+
             if (!IsProvoked)
             {
                 GoHome(Time.deltaTime);
@@ -323,6 +336,7 @@ namespace MedievalCombat.AI
 
             StopMount();
             _returning = Errand == null || (_self.Ride == null && !TakesShelter); // from there his errand finds the way
+            _self.Sheathe();
             SetWeaponRigVisible(false);
         }
 
@@ -563,16 +577,17 @@ namespace MedievalCombat.AI
             _motor.SetMoveInput(localMove * scale, sprint);
         }
 
+        private static readonly List<MeleeCombatant> Shoulders = new List<MeleeCombatant>();
+
         private Vector3 ComputeNeighborSeparation()
         {
             Vector3 push = Vector3.zero;
             float radiusSq = neighborSpacing * neighborSpacing;
             Vector3 mine = transform.position;
-
-            for (int i = 0; i < Active.Count; i++)
+            Crowd.Near(mine, neighborSpacing, Shoulders);
+            foreach (MeleeCombatant other in Shoulders)
             {
-                TownVillagerBrain other = Active[i];
-                if (other == null || other == this || !other.IsProvoked || other._health.IsDead)
+                if (other == _self || other.Side != _self.Side)
                 {
                     continue;
                 }
@@ -669,7 +684,7 @@ namespace MedievalCombat.AI
 
         private void SetWeaponRigVisible(bool visible)
         {
-            visible |= _armed; // a guard has his in hand in peace too
+            visible |= _armed || (_self != null && _self.HasScabbard); // a guard has his in hand in peace too, others at their side
             if (_self != null && _self.WeaponRig != null)
             {
                 _self.WeaponRig.gameObject.SetActive(visible);
