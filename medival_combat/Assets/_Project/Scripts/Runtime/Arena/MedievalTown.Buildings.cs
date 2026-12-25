@@ -344,12 +344,12 @@ namespace MedievalCombat.Arena
             // The wings of the two inns and farms end at the wall of the main house, because there is a room behind it.
             var tavern = new HouseSpec(17.5f, -11.5f, -12f, 11.5f, 6.2f, 3.6f, 2.7f, WallKind.Plaster, RoofKind.ClayTile, chimney: true, smoke: true);
             BuildTavern(tavern);
-            OnItsOwn(8, DrawnForTheTavernsWing, () => BuildHouse(new HouseSpec(21.75f, -17.53f, 78f, 7.3f, 5.4f, 3.3f, 2.4f, WallKind.PlasterWarm, RoofKind.ClayTile)));
+            OnItsOwn(8, DrawnForTheTavernsWing, () => BuildHouse(new HouseSpec(21.75f, -17.53f, 78f, 7.3f, 5.4f, 3.3f, 2.4f, WallKind.PlasterWarm, RoofKind.ClayTile, joins: -1f)));
             BuildTavernYard(tavern);
 
             // ---- 2. SW Large L-Shaped Farmhouse / Hall (foreground-left of market square) ----
             BuildFarmhouse(new HouseSpec(-17.8f, -9.8f, 22f, 11.2f, 5.8f, 3.4f, 2.8f, WallKind.PlasterWarm, RoofKind.Thatch, chimney: true, smoke: true));
-            OnItsOwn(9, DrawnForTheFarmsWing, () => BuildHouse(new HouseSpec(-22.33f, -15.12f, -68f, 7.1f, 5.2f, 3.1f, 2.5f, WallKind.Plaster, RoofKind.Thatch)));
+            OnItsOwn(9, DrawnForTheFarmsWing, () => BuildHouse(new HouseSpec(-22.33f, -15.12f, -68f, 7.1f, 5.2f, 3.1f, 2.5f, WallKind.Plaster, RoofKind.Thatch, joins: 1f)));
 
             // ---- 3. NW Tall Stone-Gabled Merchant House (right at NW edge of market square, matches image!) ----
             BuildMerchantsHouse(new HouseSpec(-11.2f, 14.8f, -24f, 6.4f, 8.4f, 5.2f, 3.1f, WallKind.Stone, RoofKind.ClayDark, chimney: true, twoStory: true));

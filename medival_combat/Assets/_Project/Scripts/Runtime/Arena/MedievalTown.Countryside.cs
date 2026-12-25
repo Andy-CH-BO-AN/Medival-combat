@@ -17,8 +17,8 @@ namespace MedievalCombat.Arena
             // ---- 1. Iconic village & riverside branching oaks (clear of buildings, roads & river water) ----
             var villageTrees = new (float x, float z, float scale, TownTreeMesh.Kind kind)[]
             {
-                // Prominent spreading oak right beside the west churchyard gate (signature landmark of reference!)
-                (  2.8f,  23.5f, 1.05f, TownTreeMesh.Kind.Oak),
+                // Prominent spreading oak beside the way to the church, clear of its west door (signature landmark of reference!)
+                (  2.8f,  25.8f, 1.05f, TownTreeMesh.Kind.Oak),
                 // Yard oaks tucked organically inside the village
                 (-23.5f,   2.5f, 0.85f, TownTreeMesh.Kind.Oak),
                 (-33.0f,  -4.5f, 0.90f, TownTreeMesh.Kind.TallOak),

@@ -21,12 +21,14 @@ namespace MedievalCombat.Arena
             public readonly bool Chimney;
             public readonly bool Smoke;
             public readonly bool TwoStory;
+            /// <summary>The end that is built on to another house, -1 or 1 along X: no eaves there, which would hang in the room behind.</summary>
+            public readonly float Joins;
 
             public HouseSpec(float x, float z, float yaw, float w, float d, float wallH, float roofH,
-                WallKind wall, RoofKind roof, bool chimney = false, bool smoke = false, bool twoStory = false)
+                WallKind wall, RoofKind roof, bool chimney = false, bool smoke = false, bool twoStory = false, float joins = 0f)
             {
                 X = x; Z = z; Yaw = yaw; Width = w; Depth = d; WallH = wallH; RoofH = roofH;
-                Wall = wall; Roof = roof; Chimney = chimney; Smoke = smoke; TwoStory = twoStory;
+                Wall = wall; Roof = roof; Chimney = chimney; Smoke = smoke; TwoStory = twoStory; Joins = joins;
             }
         }
         protected enum RoofKind { Thatch, ClayTile, ClayDark, Slate }
@@ -171,7 +173,8 @@ namespace MedievalCombat.Arena
 
             Door(new Vector3(0f, 0f, -deep), timber, stone);
             bool thatch = h.Roof == RoofKind.Thatch;
-            GableRoof(RoofPart(h.Roof), new Vector3(0f, h.WallH, 0f), Vector3.right, h.Width, upper * 2f, h.RoofH, thatch ? 0.6f : 0.42f, thatch ? 0.45f : 0.38f);
+            float verge = thatch ? 0.45f : 0.38f, less = verge * Mathf.Abs(h.Joins);
+            GableRoof(RoofPart(h.Roof), new Vector3(-0.5f * verge * h.Joins, h.WallH, 0f), Vector3.right, h.Width - less, upper * 2f, h.RoofH, thatch ? 0.6f : 0.42f, verge);
             if (h.Chimney)
             {
                 var at = new Vector3(half * 0.56f, h.WallH, deep * 0.3f);
