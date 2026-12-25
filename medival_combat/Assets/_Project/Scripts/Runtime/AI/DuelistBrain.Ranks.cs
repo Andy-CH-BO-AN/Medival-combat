@@ -15,6 +15,9 @@ namespace MedievalCombat.AI
         /// <summary>He thrusts at who is no further than this from straight ahead (degrees); past the man before him a little less.</summary>
         private const float ThrustsAside = 40f, ThrustsPast = 20f;
 
+        /// <summary>Riders he keeps an eye on so much further out than he reaches (m): they are there at once.</summary>
+        private const float SeesRiders = 7f;
+
         internal bool IsDown => _reactions != null && _reactions.IsDown;
 
         /// <summary>He is one of a shield wall just now.</summary>
@@ -105,13 +108,14 @@ namespace MedievalCombat.AI
         private MeleeCombatant BeforeHim(Vector3 facing, float aside)
         {
             Vector3 at = transform.position;
-            Crowd.Near(at, _self.ApproximateThrustReach + 1.5f, Around);
+            Crowd.Near(at, _self.ApproximateThrustReach + SeesRiders, Around);
+            float near = _self.ApproximateThrustReach + 1.5f;
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
             foreach (MeleeCombatant one in Around)
             {
                 Vector3 to = Flat(one.transform.position - at);
-                if (!one.IsDead && to.sqrMagnitude < least && Sides.AreEnemies(_self, one)
+                if (!one.IsDead && to.sqrMagnitude < least && (one.Ride != null || to.sqrMagnitude < near * near) && Sides.AreEnemies(_self, one)
                     && Mathf.Abs(one.transform.position.y - at.y) < OutOfReach && Vector3.Angle(facing, to) < aside)
                 {
                     least = to.sqrMagnitude;
@@ -131,7 +135,12 @@ namespace MedievalCombat.AI
 
             float arrivesIn = _self.Weapon.ThrustWindupTime + _self.Weapon.ThrustReleaseTime * 0.6f;
             float body = Theirs != null ? 0.55f : 0f; // he meets the mount before the man
-            if (!Meets(ToOpponent(), RelativeVelocity, arrivesIn, _self.ApproximateThrustReach - 0.1f + body) || !_self.TryStartThrust())
+            float reach = _self.ApproximateThrustReach - 0.1f + body;
+            // One who rides at him is met with the point as far out as it goes, while he still comes on at full speed.
+            bool meets = Theirs != null && Closing > ChargeSpeed
+                ? Distance <= reach + Closing * arrivesIn
+                : Meets(ToOpponent(), RelativeVelocity, arrivesIn, reach);
+            if (!meets || !_self.TryStartThrust())
             {
                 return;
             }

@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>What a squad gains by closing up, and what breaks it open again.</summary>
+    /// <summary>What a squad gains by closing up, and what breaks it open again; and riders who charge together.</summary>
     public class FormationTests
     {
         private MountTestWorld _world;
@@ -126,6 +127,106 @@ namespace MedievalCombat.Tests
             Assert.That(squad.Shell, Is.Null, "two gaps at once do");
             yield return new WaitForSeconds(0.5f);
             Assert.That(men.Where(m => !m.IsDead).Select(m => m.ShieldHold), Is.All.EqualTo(ShieldHold.AtHisSide), "their shields are their own again");
+        }
+
+        /// <summary>They stand 60 m apart, in the open: the riders go through them side by side and gather again beyond.</summary>
+        [UnityTest]
+        public IEnumerator AWedge_ChargesTogetherWithoutCrowding_AndGathersAgainBeyondThem()
+        {
+            List<MeleeCombatant> riders = Riders(6, -60f);
+            var men = new List<MeleeCombatant>();
+            for (int i = 0; i < 6; i++)
+            {
+                men.Add(_world.Fighter(new Vector3((i - 2.5f) * 1.7f, 0f, 0f), 180f));
+                men[i].Side = Sides.Second;
+                men[i].Health.SetMax(10000f); // so that there is somebody left to come back for
+            }
+
+            yield return null;
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(80f, 20f, 160f)));
+            _host = new GameObject("Host");
+            var host = _host.AddComponent<Host>();
+            host.Enlist(Sides.First, riders);
+            host.Enlist(Sides.Second, men);
+            foreach (MeleeCombatant man in riders.Concat(men))
+            {
+                man.GetComponent<DuelistBrain>().Seed = riders.IndexOf(man) + men.IndexOf(man) + 3;
+                man.GetComponent<DuelistBrain>().enabled = riders.Contains(man);
+            }
+
+            yield return null;
+            Squad squad = riders[0].GetComponent<DuelistBrain>().Squad;
+            Assert.That(squad.ChargeInWedge(men[0].GetComponent<DuelistBrain>().Squad, once: false), Is.True);
+            Wedge wedge = squad.Wedge;
+            var ranThem = new HashSet<Health>();
+            men.ForEach(m => m.Health.Damaged += (h, hit) => ranThem.Add(h));
+            float nearest = float.PositiveInfinity, fastest = 0f, end = Time.time + 25f;
+            while (wedge.Now != Wedge.Phase.Rally)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"they never got through: {wedge.Now}");
+                if (wedge.Now == Wedge.Phase.Charge)
+                {
+                    fastest = Mathf.Max(fastest, riders.Min(r => r.Ride.Motor.Speed));
+                    nearest = Mathf.Min(nearest, riders.SelectMany(a => riders.Where(b => a != b), (a, b) => Vector3.Distance(a.Ride.transform.position, b.Ride.transform.position)).Min());
+                }
+
+                yield return null;
+            }
+
+            Assert.That(fastest, Is.GreaterThan(riders[0].Ride.Definition.CruiseSpeed), "nobody hangs back");
+            Assert.That(nearest, Is.GreaterThan(riders[0].Ride.Definition.Width * 2f), "they keep out of each other's way");
+            Assert.That(ranThem.Count, Is.GreaterThan(1), "of those before them");
+            end = Time.time + 12f;
+            while (!wedge.NeedsTarget)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they do not gather");
+                yield return null;
+            }
+
+            Assert.That(riders.Count(r => r.Ride != null && r.transform.position.z > 12f), Is.GreaterThanOrEqualTo(4), "on the far side");
+        }
+
+        [UnityTest]
+        public IEnumerator AShieldWall_StopsRiders_ButNotThreeHeavyOnesTogether([Values(false, true)] bool heavy)
+        {
+            var men = new List<MeleeCombatant>();
+            yield return Close(men);
+            Squad squad = men[0].GetComponent<DuelistBrain>().Squad;
+            men.ForEach(m => m.Health.SetMax(10000f));
+            int run = 0;
+            men.ForEach(m => m.Health.Damaged += (_, hit) => run += hit.Kind == AttackKind.Trample ? 1 : 0);
+            List<Mount> mounts = Riders(3, 25f, 180f, 1f, heavy ? "ArmouredHorse" : "Horse").ConvertAll(r => r.Ride);
+            foreach (Mount mount in mounts)
+            {
+                mount.Rider.GetComponent<MeleeCombatant>().Side = Sides.Second;
+            }
+
+            bool broken = false;
+            for (float t = 0f; t < 5f && !broken; t += Time.deltaTime)
+            {
+                mounts.ForEach(m => m.Motor.Steer(1f, 0f, true));
+                yield return null;
+                broken = squad.Shell == null;
+            }
+
+            Assert.That((broken, run > 0), Is.EqualTo((heavy, heavy)), $"run down {run}");
+            if (!heavy)
+            {
+                Assert.That(mounts.Select(m => m.Motor.Speed), Is.All.LessThan(1f), "they stand before the shields");
+                Assert.That(mounts.Select(m => m.transform.position.z), Is.All.GreaterThan(0.5f));
+            }
+        }
+
+        private List<MeleeCombatant> Riders(int count, float z, float yaw = 0f, float apart = 3f, string mount = "Horse")
+        {
+            var riders = new List<MeleeCombatant>();
+            int number = Enumerable.Range(1, _world.Mounts.Count).First(i => _world.Mounts.Prefab(i).GetComponent<MountMotor>().Definition.name == mount);
+            for (int i = 0; i < count; i++)
+            {
+                riders.Add(_world.Fighter(new Vector3((i - (count - 1) * 0.5f) * apart, 0f, z), yaw, "W_ArmingSword", mount: number, look: i));
+            }
+
+            return riders;
         }
 
         private static void Fell(MeleeCombatant man) =>

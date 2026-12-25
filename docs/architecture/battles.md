@@ -18,14 +18,37 @@
 
 ## 玩家下令
 
-`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1、2、3、5 的命令，畫面在 `BattleHud.DrawOrders`。它只告訴 `Squad` 該站哪裡：
+`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1 到 5 的命令，畫面在 `BattleHud.DrawOrders`。它只告訴 `Squad` 該站哪裡：
 
 - `Squad.Obey(order, place, facing)`：跟隨每 0.3 秒給一次新位置，守住只給一次。`Release()` 回到自己判斷。`HoldsFire` 只管弓手。
 - 有命令的小隊，隊伍的點不因為有人在打就停下。`IsOutOfBounds` 之外的敵人不理（步兵 12 m、騎兵 25 m，3 m 內一律自衛）。跟隨時隊伍的點走得比較前面，人才會用跑的。
 - `DuelistBrain.Orders.cs`：離自己位置太遠就放下對手歸隊；弓手站在自己的位置上射，也不去佔塔。
 - 有 `Station` 或在梯子上的人不受影響。平民的小隊不在名單裡。玩家倒下時 `Dismiss()`，全部回到自己判斷。
 
+- `Command.Form`（4）只設 `Squad.Formed`（`AsItSees`、`Close`、`Loose`），真的結陣由 `Tactics` 做。
+
 弓手佔塔見 [climbing.md](climbing.md)。騎兵 AI 見 [ai.md](ai.md)、[mounts.md](mounts.md)。
+
+## 陣形
+
+`Tactics` 每 0.2 秒替兩邊的小隊決定結不結陣。玩家的命令優先。
+
+| 場地 | 龜甲陣、錐形陣 |
+| --- | --- |
+| 草地 | 自己判斷，也聽命令 |
+| 競技場 | 只聽命令；錐形陣衝一次就散開打 |
+| 城鎮 | 不結 |
+| 堡壘 | 只有攻方步兵在城外，由 `Siege` 決定，見 [siege.md](siege.md) |
+
+**龜甲陣**（`AI/Testudo.cs`）：一隊一個。它只管位置：誰站哪裡、誰補上、幾個缺口算散。走去哪裡是 `Squad.MarchInRanks`，人在陣裡做什麼是 `DuelistBrain.Ranks.cs`。
+
+- 草地上自己結陣的條件：在被箭射，或三騎以上衝過來；還沒在打，18 m 內也沒有敵方步兵。同一邊最多一半的持盾小隊結陣。敵方步兵到 12 m 就散開衝上去，附近還有騎兵時不散。
+- 擋箭靠盾真的碰到箭，沒有另外減傷。隊友之間站得比兩個身體還近，所以互相不碰撞，離陣時還原。
+- 陣中只刺不揮。騎兵衝來時，馬進到武器長度就刺。
+- 玩家是 `Guest`：走近哪個位置，那個位置就是他的，不會被強制移動。
+- **馬撞上來**：只問 `Testudo.Withstands(人, 坐騎)`，`MountMotor`（停不停）和 `Mount.Trample`（撞不撞得倒）都問它。正面和兩側撞不動，馬停在盾前約一公尺；三匹重的坐騎一起全速撞才會撞開（看動量，見 [mounts.md](mounts.md)）。從背後撞一律撞得倒。
+
+**錐形陣**（`AI/Wedge.cs`）：每排多一騎，最多 15 騎，長槍在前。階段是整隊 → 衝鋒 → 穿過去 → 在後面集合 → 再衝。衝誰由 `Tactics` 挑：先挑弓手和散兵，避開正面的長矛隊和龜甲陣。人在裡面怎麼騎是 `DuelistBrain.Wedge.cs`；前面 10 m 有敵人時各自挑對手。玩家騎馬並下令「跟我走」加「結陣」時，他是箭頭，一次只有一隊能跟成錐形。
 
 ## 人多時省著算
 
@@ -41,4 +64,4 @@
 
 會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間，以及思考、走動、姿勢、武器各佔多少；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，Mac 上是 `~/Library/Application Support/DefaultCompany/medival_combat/`。數字來自 `FrameCosts`，正式版也有。
 
-測試：`BattleTests`、`SquadTests`；會戰選單在 `ArenaLobbyTests`。
+測試：`BattleTests`、`SquadTests`、陣形在 `FormationTests`；會戰選單在 `ArenaLobbyTests`。

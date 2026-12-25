@@ -253,7 +253,7 @@ namespace MedievalCombat.Battles
             if (enough.Count == 0)
             {
                 Squad nearly = squads.OrderBy(Tactics.Missing).First();
-                Said = $"還差 {Tactics.Missing(nearly)} 面盾，結不了陣";
+                Said = $"還差 {Tactics.Missing(nearly)} {(nearly.Riding ? "騎" : "面盾")}，結不了陣";
                 return false;
             }
 

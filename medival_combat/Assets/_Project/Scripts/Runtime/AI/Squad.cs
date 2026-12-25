@@ -47,6 +47,8 @@ namespace MedievalCombat.AI
         private const float SideStep = 3f;
         /// <summary>Broken up, they do not close up again sooner than this (s).</summary>
         private const float ClosesUpAgain = 8f;
+        /// <summary>Riders who have given up their wedge do not form one again sooner than this (s).</summary>
+        private const float WedgeAgain = 5f;
         /// <summary>How fast those on foot go when they have broken out for a charge (m/s).</summary>
         private const float RushSpeed = 5.5f;
 
@@ -99,6 +101,8 @@ namespace MedievalCombat.AI
         public Forming Formed { get; set; }
         /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
         public Testudo Shell { get; private set; }
+        /// <summary>The wedge its riders charge in; null: each rides as he sees fit.</summary>
+        public Wedge Wedge { get; private set; }
         /// <summary>Under their shields they stand still and turn this way, whatever comes from there; null: they go on.</summary>
         public Vector3? Braces { get; set; }
 
@@ -153,6 +157,58 @@ namespace MedievalCombat.AI
             Shell.Dismiss();
             Shell = null;
             Braces = null;
+        }
+
+        /// <summary>How many riders it could form a wedge of.</summary>
+        public int Riders => _members.FindAll(Rides).Count;
+
+        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.HasBow && man.Station == null;
+
+        /// <summary>Its riders charge these together.</summary>
+        /// <param name="once">One charge, and they do not gather again.</param>
+        /// <returns>False: there are too few of them, or they have just given it up.</returns>
+        public bool ChargeInWedge(Squad target, bool once)
+        {
+            if (Riders < Wedge.LeastRiders || Time.time < _mayCloseUp)
+            {
+                return false;
+            }
+
+            if (Wedge == null || Wedge.Lead != null)
+            {
+                Wedge = new Wedge(_members.FindAll(Rides), once);
+            }
+
+            Wedge.Take(target);
+            return true;
+        }
+
+        /// <summary>They ride behind him, he at the tip.</summary>
+        public bool RideBehind(MeleeCombatant lead)
+        {
+            if (Riders < Wedge.LeastRiders - 1)
+            {
+                return false;
+            }
+
+            Wedge = new Wedge(_members.FindAll(Rides), once: false);
+            Wedge.Follow(lead);
+            return true;
+        }
+
+        /// <summary>Each rides for himself again.</summary>
+        public void EndWedge()
+        {
+            if (Wedge != null)
+            {
+                Wedge = null;
+                _mayCloseUp = Time.time + WedgeAgain;
+                _way.Clear();
+                if (Leader != null)
+                {
+                    StartFromTheLeader();
+                }
+            }
         }
 
         /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
@@ -279,7 +335,7 @@ namespace MedievalCombat.AI
         /// <summary>Picks whom to go for, and the way there.</summary>
         internal void Plan(IReadOnlyList<Squad> all)
         {
-            if (Standing == 0)
+            if (Standing == 0 || Wedge != null)
             {
                 return;
             }
@@ -391,6 +447,13 @@ namespace MedievalCombat.AI
             if (Shell != null)
             {
                 MarchInRanks(dt, ordered);
+                return;
+            }
+
+            if (Wedge != null)
+            {
+                Wedge.Tick(dt);
+                (_point, Facing) = (Wedge.Point, Wedge.Facing);
                 return;
             }
 
@@ -516,7 +579,7 @@ namespace MedievalCombat.AI
 
             int files = Files;
             Vector3 right = Vector3.Cross(Vector3.up, Facing);
-            Vector3 place = _point + right * ((rank % files - (files - 1) * 0.5f) * Spacing) - Facing * (rank / files * Spacing);
+            Vector3 place = Riding && Formed == Forming.Close ? _point + Quaternion.LookRotation(Facing) * Wedge.Shape(rank) : _point + right * ((rank % files - (files - 1) * 0.5f) * Spacing) - Facing * (rank / files * Spacing);
             if (rank == 0 || NavGround.Current == null || NavGround.Current.IsStraight(_point, place, Riding, out Vector3 until))
             {
                 return rank == 0 && files % 2 == 0 ? _point : place;

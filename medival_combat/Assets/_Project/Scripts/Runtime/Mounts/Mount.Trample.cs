@@ -95,7 +95,10 @@ namespace MedievalCombat.Mounts
                     continue;
                 }
 
-                RunDown(who, zone);
+                if (!AI.Testudo.Withstands(who.transform, this))
+                {
+                    RunDown(who, zone);
+                }
             }
         }
 

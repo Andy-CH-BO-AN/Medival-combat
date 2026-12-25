@@ -26,7 +26,7 @@ namespace MedievalCombat.AI
     /// dodging (DuelistBrain.Archery.cs).
     /// In the saddle, or against a rider, see DuelistBrain.Mounted.cs.
     /// In a squad it picks its opponents itself, see DuelistBrain.Battle.cs.
-    /// Under the shields of a testudo, see DuelistBrain.Ranks.cs.
+    /// Under the shields of a testudo, see DuelistBrain.Ranks.cs; in a wedge of riders, DuelistBrain.Wedge.cs.
     /// Up on a tower, or below one who is, see DuelistBrain.Towers.cs.
     /// It stops while dead or on the ground, and when the opponent is dead.
     /// </summary>
@@ -189,6 +189,11 @@ namespace MedievalCombat.AI
             bool down = _reactions != null && _reactions.IsDown;
             bool able = !down && !_self.IsDead;
             if (able && Squad?.Shell != null && InRanks(dt))
+            {
+                return;
+            }
+
+            if (able && Squad?.Wedge != null && Mine != null && RidesInWedge(dt))
             {
                 return;
             }

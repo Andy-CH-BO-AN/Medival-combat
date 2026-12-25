@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.AI
@@ -30,6 +31,18 @@ namespace MedievalCombat.AI
         private const float ComesIn = 0.35f, HasLeft = 0.9f;
         /// <summary>He stands nearer to another place for so long before he changes to it (s).</summary>
         private const float Changes = 0.3f;
+
+        /// <summary>
+        /// Three riders this near to each other (m) who come at a gallop (m/s) break through it if they have so much
+        /// momentum between them (kg m/s): on horses in armour or beasts as heavy, not on common ones. For so long
+        /// nothing holds them (s).
+        /// </summary>
+        private const int Three = 3;
+        private const float Together = 4f, AtSpeed = 7f, BreakThrough = 22000f, GoThroughFor = 1.5f;
+        /// <summary>Who rides at it the way it looks itself, to within this (degrees), comes from behind.</summary>
+        private const float FromBehind = 60f;
+
+        private static readonly List<Mount> Rush = new List<Mount>();
 
         private sealed class Place
         {
@@ -268,6 +281,47 @@ namespace MedievalCombat.AI
             }
 
             return -1;
+        }
+
+        // ------------------------------------------------------------------ riders
+
+        private readonly Dictionary<Mount, float> _through = new Dictionary<Mount, float>();
+
+        /// <summary>
+        /// This man stands in a shield wall that the mount cannot ride down: it stops before it as before any wall.
+        /// Only from behind, or when three heavy ones come together at speed, is it ridden over.
+        /// </summary>
+        public static bool Withstands(Transform man, Mount mount) =>
+            man.TryGetComponent(out DuelistBrain one) && one.InTestudo && one.Squad.Shell.Holds(one, mount);
+
+        private static float MomentumOf(Mount mount) => mount.Definition.Momentum(mount.Motor.Speed);
+
+        private bool Holds(DuelistBrain man, Mount mount)
+        {
+            if (man.IsDown || man.Self.ShieldHold == ShieldHold.AtHisSide || mount.Rider == null || Sides.AreFriends(man.Self, mount.Health)
+                || Vector3.Angle(mount.transform.forward, _facing) < FromBehind || (_through.TryGetValue(mount, out float until) && Time.time < until))
+            {
+                return false;
+            }
+
+            Rush.Clear();
+            foreach (Mount other in Mount.All)
+            {
+                if (!other.IsDead && other.Rider != null && other.Motor.Speed >= AtSpeed && (other.transform.position - mount.transform.position).sqrMagnitude < Together * Together
+                    && Vector3.Angle(other.transform.forward, mount.transform.forward) < 45f && !Sides.AreFriends(man.Self, other.Health))
+                {
+                    Rush.Add(other);
+                }
+            }
+
+            Rush.Sort((a, b) => MomentumOf(b).CompareTo(MomentumOf(a)));
+            if (Rush.Count < Three || MomentumOf(Rush[0]) + MomentumOf(Rush[1]) + MomentumOf(Rush[2]) < BreakThrough)
+            {
+                return true;
+            }
+
+            Rush.ForEach(m => _through[m] = Time.time + GoThroughFor);
+            return false;
         }
 
         // ------------------------------------------------------------------ the guest

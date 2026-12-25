@@ -21,6 +21,8 @@ namespace MedievalCombat.Mounts
         private const float RefusalBraking = 26f;
         /// <summary>It stops this far short: touching someone would shove him along step by step (m).</summary>
         private const float StandOff = 0.2f;
+        /// <summary>From a wall of shields with points between them it keeps this far away (m).</summary>
+        private const float ShyOfShields = 0.9f;
         /// <summary>How quickly a turn builds up (degrees per second, per second).</summary>
         private const float TurnGathering = 420f;
         /// <summary>Ground steeper than this ahead is a wall.</summary>
@@ -29,6 +31,7 @@ namespace MedievalCombat.Mounts
         private static readonly RaycastHit[] Hits = new RaycastHit[64];
 
         private CharacterController _controller;
+        private Mount _mount;
         private float _drive;
         private float _turnInput;
         private bool _full;
@@ -51,7 +54,11 @@ namespace MedievalCombat.Mounts
         public event Action Jumped;
         public event Action Landed;
 
-        private void Awake() => _controller = GetComponent<CharacterController>();
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+            _mount = GetComponent<Mount>();
+        }
 
         /// <summary>
         /// What the rider wants: <paramref name="drive"/> 1 on, 0 let it run out, −1 brake and then
@@ -190,7 +197,7 @@ namespace MedievalCombat.Mounts
 
             float way = Mathf.Sign(Speed);
             float half = definition.Length * 0.5f;
-            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + ShyOfShields;
             // Water and the like stop it as a wall does.
             float dry = Arena.RidingLimits.Clear(transform.position, transform.forward * way, half + look);
             if (dry < half + look)
@@ -211,7 +218,7 @@ namespace MedievalCombat.Mounts
                     continue;
                 }
 
-                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
+                float gap = Mathf.Max(0f, hit.distance + radius - half - (hit.collider is CharacterController && AI.Testudo.Withstands(hit.transform, _mount) ? ShyOfShields : StandOff));
                 // Along a wall rather than at it: only what goes into it is held.
                 float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
                 float most = Mathf.Sqrt(2f * RefusalBraking * gap) / into;
@@ -219,7 +226,7 @@ namespace MedievalCombat.Mounts
             }
         }
 
-        /// <summary>Scenery, another mount, and people while it is too slow to run them down.</summary>
+        /// <summary>Scenery, another mount, and people while it is too slow to run them down, or behind a wall of shields.</summary>
         private bool IsWall(Collider c)
         {
             if (c.transform.IsChildOf(transform))
@@ -233,7 +240,7 @@ namespace MedievalCombat.Mounts
             }
 
             return c is CharacterController
-                ? Speed < definition.TrampleFrom
+                ? Speed < definition.TrampleFrom || AI.Testudo.Withstands(c.transform, _mount)
                 : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
         }
 

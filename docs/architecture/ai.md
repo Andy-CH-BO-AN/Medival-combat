@@ -17,6 +17,7 @@ Partial：
 - `DuelistBrain.Walls.cs` 靠在城牆上的雲梯
 - `DuelistBrain.Station.cs` 守在指定的位置，見 [raids.md](raids.md)
 - `DuelistBrain.Orders.cs` 小隊有命令時留在隊伍附近，見 [battles.md](battles.md)
+- `DuelistBrain.Ranks.cs`、`DuelistBrain.Wedge.cs` 在龜甲陣和錐形陣裡，見 [battles.md](battles.md) 的「陣形」
 - `DuelistBrain.Siege.cs` 攻城：推器械、站在牆上或陣前射箭，見 [siege.md](siege.md)
 
 難度是 `DuelistProfile` 的 Easy／Normal／Hard：反應時間、防禦率、parry、佯攻、弓的準度、`armourSense` 等。能力值不跟難度走。
@@ -28,7 +29,7 @@ Partial：
 - `SparringPartner`：訓練場陪練，只攻不守。
 - `TownVillagerBrain` / `TownFighter` / `Host`：逛街時村民和守衛；被打會圍上來，玩家倒下後散去。
 - `Crowd`：避免擠成一團、不要站在別人頭上。
-- `Squad`：會戰小隊走路，見 [battles.md](battles.md)。
+- `Squad`：會戰小隊走路，龜甲陣 `Testudo` 和錐形陣 `Wedge` 掛在它上面，見 [battles.md](battles.md)。
 - `NavGround`：場上能不能走。
 - `Refuge`：強盜來襲時帶平民去躲，再帶回原位。
 - `RestingArms`：沒事的居民垂手，有事的做事；見下一節。
