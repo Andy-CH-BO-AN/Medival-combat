@@ -61,6 +61,12 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>
+        /// The way he faces under a shield over his head. The fighter asks before this body has noticed that he let
+        /// go of the ladder, so <see cref="_climbs"/> alone does not say that there is one.
+        /// </summary>
+        private Vector3 ShieldAhead => _climbs && _combatant.OnLadder != null ? _combatant.OnLadder.Facing : transform.forward;
+
         /// <summary>Where the shield is (world) when he holds it over his head, facing <paramref name="ahead"/>.</summary>
         private Pose OverheadPose(Vector3 ahead)
         {
@@ -101,7 +107,7 @@ namespace MedievalCombat.Combat
             }
 
             Transform view = _combatant.ViewAnchor;
-            Vector3 ahead = _climbs ? _combatant.OnLadder.Facing : transform.forward;
+            Vector3 ahead = ShieldAhead;
             Pose there = OverheadPose(ahead);
             float up = SwingMath.SmoothStep01(_overhead);
             there.position += ahead * (OverheadRound * Mathf.Sin(up * Mathf.PI));

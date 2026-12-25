@@ -317,7 +317,8 @@ namespace MedievalCombat.Arena
             new Vector2(17.5f, 32f), new Vector2(14.5f, 31.8f), new Vector2(6.5f, 37f), new Vector2(-12.5f, 37f), // behind the churchyard and the northern houses
             new Vector2(-17f, 32.5f), new Vector2(-20f, 31f), new Vector2(-20f, 20f), new Vector2(-24.5f, 15.5f), // round the house inside the north-west gate
             new Vector2(-32f, 15.5f), new Vector2(-40.5f, 6f), new Vector2(-40.5f, 2f), new Vector2(-39f, -10f), new Vector2(-40f, -14f),
-            new Vector2(-38.5f, -16.5f), new Vector2(-26f, -26.5f), new Vector2(-14f, -34f), new Vector2(0f, -35.5f),
+            new Vector2(-38.5f, -16.5f), new Vector2(-36.2f, -19f), new Vector2(-29f, -19.3f), new Vector2(-19.4f, -22.6f), new Vector2(-20.2f, -27.5f), new Vector2(-19f, -31f), // round the garden
+            new Vector2(-14f, -34f), new Vector2(0f, -35.5f),
             new Vector2(11f, -29f), new Vector2(11.5f, -24.3f), new Vector2(24.5f, -25f), // round the sheep
             new Vector2(27f, -27.2f), new Vector2(28.6f, -27.1f), new Vector2(32.6f, -23f), new Vector2(31.5f, -18f), new Vector2(35.5f, -15f),
             new Vector2(38f, -14f), new Vector2(39.8f, -12f), new Vector2(40f, -7f),
@@ -332,9 +333,9 @@ namespace MedievalCombat.Arena
         {
             new Vector2(-14f, -33f), new Vector2(2f, -32f), new Vector2(10.5f, -23.4f), new Vector2(21.5f, -23.6f), new Vector2(10.5f, -20.5f),
             new Vector2(9f, -18f), new Vector2(5.5f, -10.5f), new Vector2(2.5f, -9.8f), new Vector2(-8f, -15.5f), new Vector2(-16.5f, -21f),
-            new Vector2(-22f, -21.5f), new Vector2(-26.5f, -20f), new Vector2(-28f, -18f), new Vector2(-27.5f, -12f), new Vector2(-31.5f, -7.5f),
+            new Vector2(-21.2f, -20.8f), new Vector2(-26.8f, -18.7f), new Vector2(-28.2f, -17f), new Vector2(-27.5f, -12f), new Vector2(-31.5f, -7.5f),
             new Vector2(-36f, -7.7f), new Vector2(-38f, -11.3f), new Vector2(-39.6f, -12.6f), new Vector2(-40.6f, -14f), new Vector2(-39.6f, -16.3f), new Vector2(-36.5f, -19.5f),
-            new Vector2(-24.5f, -27f),
+            new Vector2(-29.3f, -19.2f), new Vector2(-26f, -20.05f), new Vector2(-17.6f, -22.4f), new Vector2(-19.6f, -27.5f), new Vector2(-19f, -30.8f), // round the garden, on the other side of the lane
         };
 
         /// <summary>On horseback over the roads south of the town, round the fenced fields.</summary>
