@@ -50,10 +50,12 @@ namespace MedievalCombat.Sieges
         public abstract bool NeedsCrew { get; }
         public int Places => _holds.Length;
         public int Crew => _crew.Count;
+        /// <summary>Nobody is left to hold it, and it runs on until it is where it was meant to go.</summary>
+        public bool GoesByItself { get; set; }
         /// <summary>How many have their hands on it.</summary>
         public int Hands { get; private set; }
         /// <summary>How much of a full crew is at it, 0..1.</summary>
-        protected float Strength => Hands == 0 ? 0f : Mathf.Lerp(OneMan, 1f, Hands / (float)Places);
+        protected float Strength => Hands == 0 ? (GoesByItself ? OneMan : 0f) : Mathf.Lerp(OneMan, 1f, Hands / (float)Places);
 
         protected void Set(FortressLayout.Side side, float along, float front, Handhold[] holds)
         {

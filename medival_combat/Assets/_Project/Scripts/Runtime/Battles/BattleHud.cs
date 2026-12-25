@@ -97,7 +97,7 @@ namespace MedievalCombat.Battles
                 Say(Mathf.CeilToInt(_match.CountdownRemaining).ToString(), MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
                 if (words)
                 {
-                    Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : _match.Plan.IsSiege ? (_match.GuardsCivilians ? "藍光是自己人，別讓敵人殺光城堡裡的平民" : "藍光是自己人，攻進城堡，一個都別留") : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
+                    Say(WhatToDo(), Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
                 }
             }
             else if (words && _match.Current == BattleMatch.State.Fighting && _match.SinceState < 1f)
@@ -160,6 +160,13 @@ namespace MedievalCombat.Battles
 
             _count.normal.textColor = color;
             GUI.Label(new Rect(left + 86f, 20f, 84f, 48f), count.ToString(), _count);
+        }
+
+        private string WhatToDo()
+        {
+            string tell = BattleSettings.Hardcore ? "看清楚再出手，" : "藍光是自己人，";
+            return tell + (_match.Plan.IsSiege ? _match.GuardsCivilians ? "別讓敵人殺光城堡裡的平民" : "攻進城堡，一個平民都別留"
+                : BattleSettings.Hardcore ? "打倒所有敵人" : "打倒所有發橘光的人");
         }
 
         private string AfterTheSiege()

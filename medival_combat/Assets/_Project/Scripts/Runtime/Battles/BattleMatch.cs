@@ -301,7 +301,7 @@ namespace MedievalCombat.Battles
             int sword = Army.OneHandedSword(_plan.Weapons);
             for (int i = 0; i < places.Count; i++)
             {
-                MeleeCombatant one = FighterPick.Dress(_plan.FighterPrefab, looks, i % looks.Length, looks[i % looks.Length].name, transform,
+                MeleeCombatant one = FighterPick.Dress(_plan.FighterPrefab, looks, i % looks.Length, "平民", transform,
                     places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
                 one.GetComponent<SoldierBody>().Otherwise = s_civilian;
                 _plan.Weapons.Arm(one, sword, 0);

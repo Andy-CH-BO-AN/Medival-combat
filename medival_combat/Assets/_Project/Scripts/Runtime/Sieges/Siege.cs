@@ -23,6 +23,8 @@ namespace MedievalCombat.Sieges
         private const float OthersFirst = 20f;
         /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
+        /// <summary>A bridge cart that has come no nearer than this does not hinder those who come out of the gate (m).</summary>
+        private const float OutOfTheWay = 14f;
         /// <summary>At most so many guard a breach.</summary>
         private const int GuardsEach = 10;
         /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
@@ -84,6 +86,7 @@ namespace MedievalCombat.Sieges
                 {
                     storm.Gate = fortress.Gates[place.Gate];
                     storm.Gate.Gave += OnGave;
+                    storm.Gate.Opened += OnOpened;
                     storm.Carts.Add(BridgeCart.Build(fortress, side, place.Along, SiegeLayout.FirstEngine, FortressLayout.DrawTo, 3.2f, 1.6f));
                     storm.Ram = Ram.Build(fortress, side, place.Along, SiegeLayout.SecondEngine, storm.Gate);
                 }
@@ -151,6 +154,7 @@ namespace MedievalCombat.Sieges
                 if (storm.Gate != null)
                 {
                     storm.Gate.Gave -= OnGave;
+                    storm.Gate.Opened -= OnOpened;
                 }
             }
         }
@@ -316,6 +320,11 @@ namespace MedievalCombat.Sieges
             }
 
             _nextRecruit = Time.time + RecruitEvery;
+            if (_withPlayer != null && _withPlayer.Standing == 0)
+            {
+                _withPlayer = _goes.Keys.Where(s => s.Standing > 0).OrderBy(s => (s.Centre - _player.transform.position).sqrMagnitude).FirstOrDefault() ?? _withPlayer;
+            }
+
             if (_player != null && !_player.IsDead && !_attackers.Exists(a => a != null && !a.Self.IsDead))
             {
                 ComeOut();
@@ -394,23 +403,27 @@ namespace MedievalCombat.Sieges
                 }
             }
 
-            if (IsBreached)
+            if (_storms.Exists(s => s.Gate != null && s.Gate.IsOpen))
             {
-                return;
+                return; // over the wall nobody gets out again
             }
 
-            // One that no ram stands before, if there is one: its bridge has room to come down.
-            Storm free = _storms.Find(s => s.Gate != null && s.Ram.Out > SiegeLayout.FirstEngine);
+            // One that nothing stands before, if there is one: its bridge has room to come down.
+            Storm free = _storms.Find(s => s.Gate != null && s.Ram.Out > SiegeLayout.FirstEngine && (s.Carts[0].IsLaid || s.Carts[0].Out > OutOfTheWay));
             if (free != null)
             {
+                free.Ram.Goes = false;
+                SiegeSounds.Play(SoundId.CartCreak, free.Gate.transform.position + Vector3.up * 2f, 1f, 0.7f, matters: true);
                 free.Gate.OpenFromWithin();
                 return;
             }
 
-            CastleGate gate = _storms.Find(s => s.Gate != null).Gate;
-            while (!gate.IsOpen)
+            // Otherwise what stands there goes on by itself: the crossing falls over the ditch, and the ram through the gate.
+            Storm first = _storms.Find(s => s.Gate != null);
+            first.Carts[0].GoesByItself = true;
+            while (!first.Gate.IsOpen)
             {
-                gate.Strike(100f);
+                first.Gate.Strike(100f);
             }
         }
 
@@ -502,6 +515,12 @@ namespace MedievalCombat.Sieges
 
             Vector3 to = man.Opponent.transform.position - man.transform.position;
             return Mathf.Abs(to.y) < 1.5f && to.sqrMagnitude < 8f * 8f;
+        }
+
+        private static void OnOpened(CastleGate gate)
+        {
+            SiegeSounds.Play(SoundId.WoodCrash, gate.transform.position + gate.transform.forward * FortressLayout.DrawTo, 0.6f, 0.8f, matters: true); // the bridge comes down on the bank
+            NavGround.Current?.Refresh();
         }
 
         private void OnGave(CastleGate gate, CastleGate.Barrier barrier)

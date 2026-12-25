@@ -298,7 +298,7 @@ namespace MedievalCombat.App
             if (BattleSettings.IsSiege(BattleSettings.Field))
             {
                 int all = BattleSettings.Attackers + BattleSettings.Defenders + BattleSettings.Civilians;
-                return $"平民死光，攻方就贏。{(all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "")}" + note;
+                return $"平民死光，攻方就贏。所有人步行。{(all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "")}" + note;
             }
 
             note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";

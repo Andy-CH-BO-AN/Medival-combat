@@ -45,6 +45,11 @@ namespace MedievalCombat.Battles
                 shares[(int)kind] = BattleSettings.Share(kind);
             }
 
+            if (BattleSettings.MostRiders(BattleSettings.Field) == 0)
+            {
+                shares[(int)TroopKind.Rider] = 0; // or they would come as swordsmen nobody asked for
+            }
+
             return new BattlePlan
             {
                 Field = BattleSettings.Field, Size = BattleSettings.Size, Shares = shares, Player = picks.Mine,

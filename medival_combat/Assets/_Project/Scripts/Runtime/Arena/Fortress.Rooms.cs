@@ -26,21 +26,6 @@ namespace MedievalCombat.Arena
                 return p.y > Floor - 0.5f && p.y < Floor + 3f && p.x > _from.x && p.x < _to.x && p.z > _from.y && p.z < _to.y;
             }
 
-            /// <summary>From here to its furthest corner (m).</summary>
-            public float Reach(Vector3 from)
-            {
-                float reach = 0f;
-                foreach (float x in new[] { _from.x, _to.x })
-                {
-                    foreach (float z in new[] { _from.y, _to.y })
-                    {
-                        reach = Mathf.Max(reach, Vector3.Distance(L.Keep.ToWorld(x, Floor, z), from));
-                    }
-                }
-
-                return reach;
-            }
-
             /// <summary>Spots all over its floor, those furthest from the door first; furniture may stand on some.</summary>
             public List<Vector3> Spots()
             {

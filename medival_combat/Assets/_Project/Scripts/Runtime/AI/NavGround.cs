@@ -248,6 +248,11 @@ namespace MedievalCombat.AI
             }
 
             bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
+            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
+            {
+                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
+            }
+
             until = blocked ? hit.position : to;
             return !blocked;
         }

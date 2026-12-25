@@ -68,8 +68,10 @@ namespace MedievalCombat.Arena
             _ => _doors[0].localPosition.z + 0.08f,
         };
 
-        /// <summary>One of the three has given way; or the doors, when it has been opened from within.</summary>
+        /// <summary>One of the three has given way.</summary>
         public event Action<CastleGate, Barrier> Gave;
+        /// <summary>It has been opened from within.</summary>
+        public event Action<CastleGate> Opened;
 
         internal void Hang(Transform bridge, Transform portcullis, Transform[] doors, Transform[] chains, Transform[] boards, Transform[] bars, Measures measures)
         {
@@ -118,7 +120,7 @@ namespace MedievalCombat.Arena
             Block(_portcullis, false);
             Block(_doors[0], false);
             Block(_doors[1], false);
-            Gave?.Invoke(this, Barrier.Doors);
+            Opened?.Invoke(this);
         }
 
         private void Set(bool shut)

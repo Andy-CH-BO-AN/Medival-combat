@@ -28,6 +28,7 @@ namespace MedievalCombat.Sieges
             public Fortress.Room Room;
             public Squad Squad;
             public float Health;
+            public bool Fights;
             public float FightsUntil = float.NegativeInfinity;
         }
 
@@ -150,11 +151,18 @@ namespace MedievalCombat.Sieges
 
             foreach (Group group in _groups)
             {
+                bool fights = Time.time < group.FightsUntil;
+                if (fights == group.Fights)
+                {
+                    continue;
+                }
+
+                group.Fights = fights;
                 foreach (DuelistBrain one in group.Squad.Members)
                 {
                     if (one != null && one.Station != null)
                     {
-                        one.Station.Leash = Time.time < group.FightsUntil ? group.Room.Reach(one.Station.Place) : 0f;
+                        one.Station.Only = fights ? group.Room.Holds : null; // otherwise his leash holds him, which is none
                     }
                 }
             }

@@ -162,7 +162,7 @@ namespace MedievalCombat.AI
 
             Vector3 at = transform.position;
             Crowd.Near(at, sight, Around);
-            MeleeCombatant best = null, hidden = null;
+            MeleeCombatant best = null, hidden = null, another = null;
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
             // The nearest few are looked at closely: is there a wall between them and him?
@@ -173,7 +173,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
+                    if (one == null || one == hidden || one == another || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
                     {
                         continue;
                     }
@@ -202,6 +202,10 @@ namespace MedievalCombat.AI
                 {
                     hidden = pick;
                     hiddenWaits = pickWaits;
+                }
+                else if (another == null && Station != null)
+                {
+                    another = pick; // at his post he goes for nobody he does not see: there may be one more whom he does
                 }
                 else
                 {
