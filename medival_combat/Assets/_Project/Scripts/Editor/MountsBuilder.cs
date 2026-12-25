@@ -112,12 +112,13 @@ namespace MedievalCombat.EditorTools
         };
 
         /// <summary>What sets a pawed mount apart from the horse.</summary>
-        private static System.Action<SerializedObject> Paws(bool hisses, float top, float turn, float length, float width, float height, Vector3 foot, float kneesOut)
+        private static System.Action<SerializedObject> Paws(bool hisses, float weight, float top, float turn, float length, float width, float height, Vector3 foot, float kneesOut)
         {
             return d =>
             {
                 d.FindProperty("paws").boolValue = true;
                 d.FindProperty("hisses").boolValue = hisses;
+                d.FindProperty("weight").floatValue = weight;
                 d.FindProperty("topSpeed").floatValue = top;
                 d.FindProperty("cruiseSpeed").floatValue = top * 0.54f;
                 d.FindProperty("acceleration").floatValue = 5.5f; // quicker off the mark than a horse
@@ -156,6 +157,7 @@ namespace MedievalCombat.EditorTools
                     d.FindProperty("cruiseSpeed").floatValue = 5.8f;
                     d.FindProperty("topSpeed").floatValue = 10.5f;
                     d.FindProperty("acceleration").floatValue = 3.8f;
+                    d.FindProperty("weight").floatValue = 800f; // hits harder than any other
                     d.FindProperty("width").floatValue = 0.9f;
                     d.FindProperty("height").floatValue = 1.8f;
                     d.FindProperty("foot").vector3Value = new Vector3(0.58f, -0.66f, 0.12f);
@@ -173,7 +175,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 14, 13, 12 },
                     new[] { 9, 8, 7 }),
                 Feet = new[] { "Bone_032", "Bone_037", "Bone_011", "Bone_006" },
-                Data = Paws(hisses: true, top: 13.2f, turn: 130f, length: 2f, width: 0.7f, height: 1.3f, foot: new Vector3(0.44f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Data = Paws(hisses: true, weight: 400f, top: 13.2f, turn: 130f, length: 2f, width: 0.7f, height: 1.3f, foot: new Vector3(0.44f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -186,7 +188,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 17, 16, 15 },
                     new[] { 12, 11, 10 }),
                 Feet = new[] { "Bone_028", "Bone_033", "Bone_014", "Bone_009" },
-                Data = Paws(hisses: true, top: 13.2f, turn: 130f, length: 1.9f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Data = Paws(hisses: true, weight: 400f, top: 13.2f, turn: 130f, length: 1.9f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -199,7 +201,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 24, 23, 22 },
                     new[] { 19, 18, 17 }),
                 Feet = new[] { "Bone_035", "Bone_029", "Bone_021", "Bone_016" },
-                Data = Paws(hisses: true, top: 12f, turn: 130f, length: 2f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
+                Data = Paws(hisses: true, weight: 440f, top: 12f, turn: 130f, length: 2f, width: 0.75f, height: 1.3f, foot: new Vector3(0.46f, -0.57f, 0.22f), kneesOut: 0.7f),
             },
             new Recipe
             {
@@ -212,7 +214,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 28, 27, 26, 25 },
                     new[] { 22, 21, 20, 19 }),
                 Feet = new[] { "Bone_042", "Bone_036", "Bone_025", "Bone_019" },
-                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.36f, -0.6f, 0.18f), kneesOut: 0.8f),
+                Data = Paws(hisses: true, weight: 350f, top: 15f, turn: 115f, length: 2.2f, width: 0.8f, height: 1.75f, foot: new Vector3(0.36f, -0.6f, 0.18f), kneesOut: 0.8f),
             },
             new Recipe
             {
@@ -225,7 +227,7 @@ namespace MedievalCombat.EditorTools
                     new[] { 22, 21, 20 },
                     new[] { 33, 32, 31 }),
                 Feet = new[] { "Bone_009", "Bone_014", "Bone_019", "Bone_030" },
-                Data = Paws(hisses: true, top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.41f, -0.64f, 0.18f), kneesOut: 0.6f),
+                Data = Paws(hisses: true, weight: 350f, top: 15f, turn: 115f, length: 2.2f, width: 0.65f, height: 1.75f, foot: new Vector3(0.41f, -0.64f, 0.18f), kneesOut: 0.6f),
             },
             new Recipe
             {
@@ -248,7 +250,11 @@ namespace MedievalCombat.EditorTools
                 Barding = ArmourMaterial.Plate,
                 Barded = new[] { "Head", "Neck", "Trunk", "ForeLegL", "ForeLegR", "HindLegL", "HindLegR" },
                 Feet = new[] { "Bone_027", "Bone_033", "Bone_019", "Bone_010" },
-                Data = Paws(hisses: true, top: 12.8f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f),
+                Data = d =>
+                {
+                    Paws(hisses: true, weight: 700f, top: 11.3f, turn: 120f, length: 2.3f, width: 0.95f, height: 1.55f, foot: new Vector3(0.55f, -0.66f, 0.1f), kneesOut: 0.9f)(d);
+                    d.FindProperty("acceleration").floatValue = 4.2f; // big and in plate: slower than the other cats, and harder to stop
+                },
             },
             new Recipe
             {
@@ -264,7 +270,7 @@ namespace MedievalCombat.EditorTools
                     new Zone("HindLegR", BodyZone.Leg, Leg, "corgi_rear_upper_r", "corgi_rear_lower_r"),
                 },
                 Feet = new[] { "corgi_front_paw_l", "corgi_front_paw_r", "corgi_rear_paw_l", "corgi_rear_paw_r" },
-                Data = Paws(hisses: false, top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
+                Data = Paws(hisses: false, weight: 440f, top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
             },
         };
 

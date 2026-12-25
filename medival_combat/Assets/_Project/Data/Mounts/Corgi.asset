@@ -25,9 +25,8 @@ MonoBehaviour:
   length: 2.1
   width: 0.8
   height: 1.4
+  weight: 440
   trampleFrom: 4
-  trampleDamage: {x: 8, y: 28}
-  trampleSlowdown: 0.7
   hipHeight: 0.1
   hipForward: 0
   foot: {x: 0.5, y: -0.6, z: 0.1}
