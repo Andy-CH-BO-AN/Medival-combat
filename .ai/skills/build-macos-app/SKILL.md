@@ -43,6 +43,9 @@ scripts/build-macos.sh --smoke
   It rewrites tracked scenes, prefabs and materials: ask the user before committing them.
 - With `--smoke` it also runs the app headless (`-batchmode -nographics`) for
   8 s and fails if the log has any error or exception line.
+- Unity ignores files with the macOS `hidden` flag and still reports success, so the
+  script clears the flag first (it prints a note) and fails with "does not hold the game"
+  when the app lacks the game's code or scenes. Do not hand over an app after that message.
 - The script reads the Unity version from `ProjectSettings/ProjectVersion.txt`
   and finds it under Unity Hub. Set `UNITY=/path/to/Unity` to use another editor.
 - Logs: `medival_combat/Logs/build-macos.log` (build),

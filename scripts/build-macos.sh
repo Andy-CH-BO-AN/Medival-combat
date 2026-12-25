@@ -11,6 +11,8 @@
 # Output: medival_combat/Builds/macOS/MedievalCombat.app (git-ignored).
 # Logs:   medival_combat/Logs/build-macos.log, build-scenes.log and smoke-macos.log
 # (git-ignored).
+# Clears the macOS "hidden" flag from the project first, and fails when the app came out
+# without the game in it, even if Unity reports success.
 # The Unity version comes from ProjectSettings/ProjectVersion.txt; set UNITY to
 # another editor binary to override it. The project must not be open in the
 # editor (batch mode cannot share it).
@@ -22,7 +24,7 @@ for arg in "$@"; do
   case "$arg" in
     --smoke) SMOKE=1 ;;
     --scenes) SCENES=1 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -47,6 +49,44 @@ if lsof "$PROJECT/Temp/UnityLockfile" >/dev/null 2>&1; then
   exit 1
 fi
 
+# Unity ignores files with the macOS "hidden" flag and still builds, without the game in
+# the app. Whole git worktrees have turned up with the flag set. Names that start with a
+# dot are left alone: Unity skips those anyway, and packages ship some of them hidden.
+hidden_files() {
+  (cd "$PROJECT" && find . -flags +hidden ! -path '*/.*' "$@")
+}
+
+show_hidden_files() {
+  local hidden
+  hidden="$(hidden_files | wc -l | tr -d ' ')"
+  [ "$hidden" -gt 0 ] || return 0
+  echo "note: $hidden files or folders in $PROJECT had the macOS hidden flag, which makes Unity ignore them; clearing it"
+  if ! hidden_files -exec chflags -h nohidden {} +; then
+    echo "Could not clear the hidden flag. Try: chflags -R nohidden \"$PROJECT\"" >&2
+    exit 1
+  fi
+}
+
+# Unity reports success for an app without the game in it. Prints what is wrong with the
+# app, one line each; prints nothing when it is whole. An empty app can still have
+# RuntimeInitializeOnLoads.json and one level file per scene, so this looks inside them.
+missing_from_app() {
+  local data="$APP/Contents/Resources/Data" dll="MedievalCombat.Runtime.dll" scenes levels
+  grep -oE "folder 'Assets/[^']*' can't be found" "$LOG" | sort -u | sed 's/^/in the Unity log: /' || true
+  [ -f "$data/Managed/$dll" ] || echo "the game's code is missing: Managed/$dll"
+  if [ ! -f "$data/RuntimeInitializeOnLoads.json" ]; then
+    echo "RuntimeInitializeOnLoads.json is missing"
+  elif ! grep -q "MedievalCombat" "$data/RuntimeInitializeOnLoads.json"; then
+    echo "RuntimeInitializeOnLoads.json does not name the game's code"
+  fi
+  # Scenes that Unity could not read become level files that are all the same.
+  scenes="$(grep -c "enabled: 1" "$PROJECT/ProjectSettings/EditorBuildSettings.asset" || true)"
+  levels="$(find "$data" -maxdepth 1 -name 'level*' -exec md5 -q {} + 2>/dev/null | sort -u | wc -l | tr -d ' ')" || true
+  if [ "$scenes" -eq 0 ] || [ "$levels" -lt "$scenes" ]; then
+    echo "the build settings list $scenes scenes, but the app has $levels different levels"
+  fi
+}
+
 # The player packs the scenes as they are. Are they older than what they are built from?
 scenes_are_old() {
   local scenes="medival_combat/Assets/_Project/Scenes"
@@ -66,6 +106,7 @@ scenes_are_old() {
 }
 
 mkdir -p "$(dirname "$LOG")"
+show_hidden_files
 if [ $SCENES -eq 1 ]; then
   echo "Rebuilding every scene, prefab and material with Unity $VERSION"
   set +e
@@ -99,6 +140,16 @@ if [ $STATUS -ne 0 ] || ! grep -q "Build Finished, Result: Success" "$LOG"; then
   exit 1
 fi
 
+MISSING="$(missing_from_app)"
+if [ -n "$MISSING" ]; then
+  echo "Unity reported success, but $APP does not hold the game:" >&2
+  echo "$MISSING" | sed 's/^/  /' >&2
+  HIDDEN="$(hidden_files | wc -l | tr -d ' ')"
+  [ "$HIDDEN" -eq 0 ] || echo "$HIDDEN files have the macOS hidden flag again, which makes Unity ignore them. Something set it during the build." >&2
+  echo "Do not use this app. Full log: $LOG" >&2
+  exit 1
+fi
+
 EXE="$(find "$APP/Contents/MacOS" -type f -perm -u+x | head -1)"
 echo "Built $APP ($(du -sh "$APP" | cut -f1), $(file -b "$EXE" | cut -d, -f1))"
 
@@ -115,10 +166,12 @@ if [ $SMOKE -eq 1 ]; then
   sleep $SMOKE_SECONDS
   kill $PID 2>/dev/null || true
   wait $PID 2>/dev/null || true
-  ERRORS="$(grep -ciE "error|exception" "$SMOKE_LOG" || true)"
+  # An app without the game says "Failed reading ..." and no "error".
+  BAD="error|exception|Failed reading 'RuntimeInitializeOnLoads\.json'"
+  ERRORS="$(grep -ciE "$BAD" "$SMOKE_LOG" || true)"
   if [ "$ERRORS" != "0" ]; then
     echo "Smoke run: $ERRORS error/exception lines in $SMOKE_LOG:" >&2
-    grep -iE "error|exception" "$SMOKE_LOG" | head -10 >&2
+    grep -iE "$BAD" "$SMOKE_LOG" | head -10 >&2
     exit 1
   fi
   echo "Smoke run: ${SMOKE_SECONDS}s headless, no errors or exceptions"
