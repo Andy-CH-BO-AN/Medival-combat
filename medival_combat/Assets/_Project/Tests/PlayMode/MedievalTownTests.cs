@@ -216,6 +216,25 @@ namespace MedievalCombat.Tests
             Assert.That(town.Generated.Find("Boundary").GetComponent<InvisibleWall>(), Is.Not.Null);
         }
 
+        /// <summary>A pass that does not compile leaves people in fur without the shadow or depth cut to their tufts.</summary>
+        [Test]
+        public void PeopleInFur_CompileInEveryPass_OnMetal()
+        {
+#if UNITY_EDITOR
+            var passes = UnityEditor.ShaderUtil.GetShaderData(Shader.Find("MedievalCombat/FolkLit")).GetSubshader(0);
+            Assert.That(passes.PassCount, Is.GreaterThan(0));
+            for (int i = 0; i < passes.PassCount; i++)
+            {
+                var pass = passes.GetPass(i);
+                var made = pass.CompileVariant(UnityEditor.Rendering.ShaderType.Fragment, new[] { "_FUR" },
+                    UnityEditor.Rendering.ShaderCompilerPlatform.Metal, UnityEditor.BuildTarget.StandaloneOSX);
+                Assert.That(made.Success, Is.True, $"{pass.Name}: {string.Join("; ", System.Array.ConvertAll(made.Messages, m => m.message))}");
+            }
+#else
+            Assert.Ignore("needs the editor's shader compiler");
+#endif
+        }
+
         [Test]
         public void WhoHasNoTools_DoesNotMimeHisWork_AndSaysThatTheSceneIsOld()
         {
