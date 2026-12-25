@@ -64,6 +64,34 @@ namespace MedievalCombat.Career
             }
         }
 
+        public bool HasDone(string job) => _data.done.Contains(job);
+
+        /// <summary>What a job brought him, and that it is done (null: it is not).</summary>
+        public void Settle(int money, string done)
+        {
+            if (done != null && !_data.done.Contains(done))
+            {
+                _data.done.Add(done);
+            }
+
+            _data.money = (int)Math.Min(int.MaxValue, (long)_data.money + Math.Max(0, money));
+            _file.Save(_data);
+        }
+
+        /// <summary>The captain's messenger has told him about the town; he comes running only once.</summary>
+        public bool WasCalled
+        {
+            get => _data.called;
+            set
+            {
+                if (_data.called != value)
+                {
+                    _data.called = value;
+                    _file.Save(_data);
+                }
+            }
+        }
+
         /// <param name="id">As the catalog or roster names it: a weapon by its ItemId, so both grips of a spear are one thing.</param>
         public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && Owned(kind).Contains(id);
 
@@ -119,11 +147,14 @@ namespace MedievalCombat.Career
             Mount = mounts == null ? 0 : mounts.Find(_data.mount),
         };
 
+        /// <summary>The weapon he can change to, an index into the catalog; −1 for none.</summary>
+        public int Second(WeaponCatalog weapons) => weapons.Find(_data.secondWeapon);
+
         /// <summary>The weapons he can change between: the one in his hand and the second one, if he has any.</summary>
         public WeaponDefinition[] Carried(WeaponCatalog weapons)
         {
             WeaponDefinition first = weapons.Get(Pick(null, weapons, null).Weapon);
-            int second = weapons.Find(_data.secondWeapon);
+            int second = Second(weapons);
             return second < 0 ? new[] { first } : new[] { first, weapons.Get(second) };
         }
 

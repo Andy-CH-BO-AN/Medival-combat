@@ -100,7 +100,7 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>Someone rides: the duel then takes the whole of the field.</summary>
-        public static bool AnyMounted => PlayerKit.Rides || OpponentMount > 0;
+        public static bool AnyMounted => PlayerKit.Rides || PlayerKit.TheyRide;
 
         private static void SaveInt(string key, int value)
         {
@@ -133,7 +133,9 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>The scene of the duel on the field picked.</summary>
-        public static string Scene => Field switch
+        public static string Scene => SceneOf(Field);
+
+        public static string SceneOf(DuelField field) => field switch
         {
             DuelField.Grassland => GameScenes.FieldDuel,
             DuelField.MedievalTown => GameScenes.DuelTown,

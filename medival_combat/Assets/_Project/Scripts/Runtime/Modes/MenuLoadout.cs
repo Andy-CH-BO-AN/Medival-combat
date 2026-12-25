@@ -1,4 +1,7 @@
+using MedievalCombat.Career;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 using UnityEngine;
 
@@ -48,6 +51,19 @@ namespace MedievalCombat.Modes
         private void Start()
         {
             var player = FindAnyObjectByType<PlayerCombatInput>();
+            if (PlayerCareer.OnDuty && player != null)
+            {
+                if (Duty.TakePlace(out Vector3 at, out float yaw))
+                {
+                    player.GetComponent<FirstPersonMotor>().Teleport(at, yaw); // before he is given his mount
+                }
+
+                if (Duty.Job == null)
+                {
+                    gameObject.AddComponent<SellswordTown>();
+                }
+            }
+
             if (weapons != null && player != null)
             {
                 PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts));

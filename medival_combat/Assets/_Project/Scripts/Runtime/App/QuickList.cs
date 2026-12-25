@@ -25,6 +25,7 @@ namespace MedievalCombat.App
         private Action _train;
         private Action _goToBattle;
         private Action<string> _visit;
+        private Action _work;
         private MenuList _list;
         private MenuList _battle;
         private bool _inBattle;
@@ -47,13 +48,15 @@ namespace MedievalCombat.App
         /// <param name="battle">Starts the battle of squads picked on its own page.</param>
         /// <param name="train">Goes to the training ground.</param>
         /// <param name="visit">Goes to this scene to look round.</param>
-        public void Configure(Picks picks, Action fight, Action battle, Action train, Action<string> visit)
+        /// <param name="work">Goes to the town where a sellsword finds work.</param>
+        public void Configure(Picks picks, Action fight, Action battle, Action train, Action<string> visit, Action work)
         {
             _picks = picks;
             _fight = fight;
             _goToBattle = battle;
             _train = train;
             _visit = visit;
+            _work = work;
             BuildBattlePage();
             _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)))
                 .Add(MenuRow.Do("會戰", () => ShowBattle(true)));
@@ -68,7 +71,8 @@ namespace MedievalCombat.App
             Row("難度", Difficulty);
             Row("場地", Field, apart: true);
             Row("天氣", Weather, oneAtATime: true);
-            _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
+            _list.Add(MenuRow.Do("接活賺錢", () => Leave(_work), apart: true))
+                .Add(MenuRow.Do("訓練場", () => Leave(_train)))
                 .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
                 .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))))
                 .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));

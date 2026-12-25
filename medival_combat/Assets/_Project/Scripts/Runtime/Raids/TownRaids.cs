@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Battles;
+using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
@@ -115,7 +116,7 @@ namespace MedievalCombat.Raids
             yield return NavGround.Prepare(_plan.Ground);
             _preparing = false;
             _ground = NavGround.Current;
-            float wait = Range(settings.firstAfter);
+            float wait = Pause(settings.firstAfter);
             while (true)
             {
                 for (float due = Time.time + wait; !_now && Time.time < due;)
@@ -132,9 +133,12 @@ namespace MedievalCombat.Raids
 
                 _now = false;
                 yield return Raid();
-                wait = Range(settings.nextAfter);
+                wait = Pause(settings.nextAfter);
             }
         }
+
+        /// <summary>To a sellsword no raid comes of itself: it is a job, and begins when he takes it.</summary>
+        private float Pause(Vector2 range) => PlayerCareer.OnDuty ? float.PositiveInfinity : Range(range);
 
         private void OnDestroy()
         {

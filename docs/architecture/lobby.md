@@ -16,6 +16,7 @@
 | `Sundial` | 天氣 |
 | `Gong` | 砍鑼或看著按 E：單挑；看著按 F：會戰 |
 | `Gate` | 走進閘門跳出會戰／單挑／逛街（草地沒有逛街） |
+| `Messenger` | 傳令兵；第一次跑來找玩家，之後站在中古城鎮閘門旁，E 去接活，見 [career.md](career.md) |
 | `QuickList` | Tab 快速清單 |
 | `CityReadout` | F3 看每格時間，F4 開關城的省效能做比較，見 [roman-city.md](roman-city.md) |
 | `Picks` / `FighterPick` | 所有選法匯到同一處，檢查能不能這樣配，再寫進 `DuelSettings` |

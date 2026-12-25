@@ -222,28 +222,36 @@ namespace MedievalCombat.Lobby
             Mount prefab = picks.Mounts.Prefab(number);
             var stall = Place<MountStall>(stable, picks.Mounts.Name(number));
             stall.transform.localPosition = new Vector3(x, 0f, 0f);
-            GameObject model = null;
-            float height = 1.4f;
-            if (prefab != null)
-            {
-                MountDefinition shape = prefab.GetComponent<MountMotor>().Definition;
-                height = shape.Height;
-                model = new GameObject(prefab.name);
-                model.transform.SetParent(stall.transform, false);
-                Transform tilt = prefab.GetComponent<MountBody>().Tilt;
-                GameObject body = Display.Copy(tilt.gameObject, model.transform);
-                Display.CopyLevels(prefab.GetComponent<LODGroup>(), tilt, body, model);
-                foreach (Animator animator in body.GetComponentsInChildren<Animator>())
-                {
-                    animator.keepAnimatorStateOnDisable = true; // it is hidden while you ride it
-                    animator.cullingMode = AnimatorCullingMode.CullCompletely;
-                    animator.SetFloat(MountBody.RateId, 1f); // standing, it breathes and looks about
-                }
+            float height = Figure(prefab, stall.transform, out GameObject model);
+            stall.Configure(picks, number, model, stall.transform.TransformPoint(new Vector3(0f, height * 0.72f, 0.3f)));
+        }
 
-                Props.Solid(model, new Vector3(0f, height * 0.5f, 0f), new Vector3(shape.Width, height, shape.Length * 0.9f), SurfaceKind.Straw);
+        /// <summary>A mount to be looked at, with something to bump into. How tall it is.</summary>
+        internal static float Figure(Mount prefab, Transform parent) => Figure(prefab, parent, out _);
+
+        private static float Figure(Mount prefab, Transform parent, out GameObject model)
+        {
+            model = null;
+            if (prefab == null)
+            {
+                return 1.4f;
             }
 
-            stall.Configure(picks, number, model, stall.transform.TransformPoint(new Vector3(0f, height * 0.72f, 0.3f)));
+            MountDefinition shape = prefab.GetComponent<MountMotor>().Definition;
+            model = new GameObject(prefab.name);
+            model.transform.SetParent(parent, false);
+            Transform tilt = prefab.GetComponent<MountBody>().Tilt;
+            GameObject body = Display.Copy(tilt.gameObject, model.transform);
+            Display.CopyLevels(prefab.GetComponent<LODGroup>(), tilt, body, model);
+            foreach (Animator animator in body.GetComponentsInChildren<Animator>())
+            {
+                animator.keepAnimatorStateOnDisable = true; // it is hidden while you ride it
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
+                animator.SetFloat(MountBody.RateId, 1f); // standing, it breathes and looks about
+            }
+
+            Props.Solid(model, new Vector3(0f, shape.Height * 0.5f, 0f), new Vector3(shape.Width, shape.Height, shape.Length * 0.9f), SurfaceKind.Straw);
+            return shape.Height;
         }
 
         // ------------------------------------------------------------------ shared

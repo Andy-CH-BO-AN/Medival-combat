@@ -13,6 +13,8 @@ namespace MedievalCombat.Combat
         public bool IsDead => Current <= 0f;
         public bool HasLastHit { get; private set; }
         public HitInfo LastHit { get; private set; }
+        /// <summary>What the last hit really took; a deadly one says only that it kills.</summary>
+        public float LastLoss { get; private set; }
 
         public event Action<Health, HitInfo> Damaged;
         public event Action<Health, HitInfo> Died;
@@ -38,7 +40,9 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            float before = Current;
             Current = hit.Lethal ? 0f : Mathf.Max(0f, Current - hit.Damage);
+            LastLoss = before - Current;
             LastHit = hit;
             HasLastHit = true;
 

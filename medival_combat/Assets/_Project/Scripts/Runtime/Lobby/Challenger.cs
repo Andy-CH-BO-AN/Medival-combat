@@ -79,7 +79,7 @@ namespace MedievalCombat.Lobby
         }
 
         /// <summary>After his first frame, when he holds what he was given, no blade or hoof finds anything on him.</summary>
-        private static IEnumerator LetEverythingThrough(MeleeCombatant fighter)
+        internal static IEnumerator LetEverythingThrough(MeleeCombatant fighter)
         {
             yield return null;
             if (fighter == null)

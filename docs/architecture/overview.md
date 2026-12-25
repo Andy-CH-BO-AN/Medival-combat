@@ -18,7 +18,7 @@ Repo 根目錄：`scripts/` 建 Mac 版和產生貼圖／音效；`.ai/` 是 AI 
 
 ## 命名空間
 
-`MedievalCombat.` 後面接資料夾名：`Combat`、`Characters`、`AI`、`Mounts`、`Battles`、`Arena`、`Lobby`、`Modes`、`Career`、`App`、`Feedback`、`UI`、`Environment`、`Climbing`、`EditorTools`。
+`MedievalCombat.` 後面接資料夾名：`Combat`、`Characters`、`AI`、`Mounts`、`Battles`、`Arena`、`Lobby`、`Modes`、`Career`、`Jobs`、`App`、`Feedback`、`UI`、`Environment`、`Climbing`、`EditorTools`。
 
 ## 一場戰鬥怎麼接起來
 

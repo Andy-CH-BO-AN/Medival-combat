@@ -1,0 +1,56 @@
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
+using UnityEngine;
+
+namespace MedievalCombat.Jobs
+{
+    public enum JobKind
+    {
+        /// <summary>One man against one, to the death.</summary>
+        Duel,
+    }
+
+    /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
+    public sealed class Foe
+    {
+        public string Look, Weapon, Shield, Mount;
+
+        public Foe(string look, string weapon, string shield = "", string mount = "")
+        {
+            Look = look;
+            Weapon = weapon;
+            Shield = shield;
+            Mount = mount;
+        }
+
+        public FighterPick Pick(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts) => new FighterPick
+        {
+            Look = soldiers == null ? 0 : Mathf.Max(0, soldiers.Find(Look)),
+            Weapon = weapons == null ? 0 : Mathf.Max(0, weapons.Find(Weapon)),
+            Shield = weapons == null ? 0 : weapons.FindShield(Shield),
+            Mount = mounts == null ? 0 : mounts.Find(Mount),
+        };
+    }
+
+    /// <summary>Something the player is paid for. All of them are in <see cref="JobBook"/>.</summary>
+    public sealed class Job
+    {
+        /// <summary>What the save file calls it; it never changes.</summary>
+        public string Id;
+        public string Title;
+        /// <summary>What he who gives it says about it, a line each.</summary>
+        public string[] Brief;
+        /// <summary>Who gives it (<see cref="Giver.Person.Id"/>).</summary>
+        public string Giver;
+        public JobKind Kind;
+        /// <summary>Where it is fought.</summary>
+        public DuelField Field;
+        public Foe Foe;
+        /// <summary>For doing it, and for being on one's feet at the end.</summary>
+        public int Completion = 60, Survival = 20;
+        /// <summary>This one has to be done first; null: none.</summary>
+        public string After;
+    }
+}

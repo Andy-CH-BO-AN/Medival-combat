@@ -1,0 +1,112 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.Career;
+using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>What a sellsword is paid for, and that jobs and shops name only what there is.</summary>
+    public class JobTests
+    {
+        private MountTestWorld _world;
+        private GameObject _tally;
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (_tally != null)
+            {
+                Object.Destroy(_tally);
+            }
+
+            _world?.Clear();
+            _world = null;
+        }
+
+        /// <summary>A name that is not there would only show as a bare rack, or as another man to fight.</summary>
+        [Test]
+        public void EverythingNamedInTheBooks_IsInTheCatalogs()
+        {
+            var missing = new List<string>();
+            void Check(Goods kind, string id)
+            {
+                if (!string.IsNullOrEmpty(id) && (kind is Goods.Shield or Goods.Mount ? Outfit.Number(kind, id) < 1 : Outfit.Number(kind, id) < 0))
+                {
+                    missing.Add($"{kind} {id}");
+                }
+            }
+
+            void CheckMan(Foe man)
+            {
+                Check(Goods.Soldier, man.Look);
+                Check(Goods.Weapon, man.Weapon);
+                Check(Goods.Shield, man.Shield);
+                Check(Goods.Mount, man.Mount);
+            }
+
+            foreach (Shop shop in TownBook.Shops)
+            {
+                Check(Goods.Soldier, shop.Keeper);
+                foreach (string id in shop.Ids)
+                {
+                    Check(shop.KindOf(id), id);
+                }
+            }
+
+            foreach (Giver.Person person in TownBook.People)
+            {
+                CheckMan(person.Body);
+            }
+
+            foreach (Job job in JobBook.All)
+            {
+                if (job.Foe != null)
+                {
+                    CheckMan(job.Foe);
+                }
+
+                if (TownBook.People.All(person => person.Id != job.Giver) || (job.After != null && JobBook.Find(job.After) == null))
+                {
+                    missing.Add("who gives, or what comes before, " + job.Id);
+                }
+            }
+
+            Assert.That(missing, Is.Empty);
+        }
+
+        /// <summary>A blow that kills has no end of damage in it; only what the enemy had left is paid. His horse counts, but not as a kill.</summary>
+        [UnityTest]
+        public IEnumerator ADeadlyBlow_PaysForWhatTheEnemyHadLeft_AndSoDoesHisHorse_ButTheMissionOnlyWhenDone()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant player = _world.Fighter(Vector3.zero, 0f), enemy = _world.Fighter(new Vector3(0f, 0f, 6f), 180f, mount: 1), other = _world.Fighter(new Vector3(6f, 0f, 0f), 180f);
+            _tally = new GameObject("Tally");
+            var score = new Score();
+            _tally.AddComponent<Tally>().Keep(score, player, man => man == enemy);
+            yield return null;
+
+            Health horse = enemy.Ride.Health, man = enemy.Health;
+            float before = horse.Current;
+            horse.ApplyHit(Blow(player, 20f, false));
+            other.Health.ApplyHit(Blow(player, 30f, false));
+            Assert.That(score.Damage, Is.EqualTo(before - horse.Current).Within(0.01f), "the horse of an enemy, and no stranger");
+            float left = man.Current;
+            man.ApplyHit(Blow(player, float.PositiveInfinity, true));
+            Assert.That(score.Damage, Is.EqualTo(before - horse.Current + left).Within(0.01f));
+            Assert.That(score.Kills, Is.EqualTo(1));
+
+            Job job = JobBook.All[0];
+            Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);
+            Assert.That(failed.Total, Is.EqualTo(done.Damage + done.Kills).And.GreaterThan(0), "who fails is paid for his blows");
+            Assert.That(done.Total - failed.Total, Is.EqualTo(job.Completion + job.Survival));
+        }
+
+        private static HitInfo Blow(MeleeCombatant by, float damage, bool lethal) =>
+            new HitInfo(BodyZone.Torso, damage, lethal, Vector3.up, Vector3.forward, 5f, by.gameObject, by.Weapon, AttackKind.Swing);
+    }
+}

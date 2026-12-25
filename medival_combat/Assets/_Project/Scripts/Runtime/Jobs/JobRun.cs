@@ -1,0 +1,46 @@
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+using MedievalCombat.Modes;
+using UnityEngine;
+
+namespace MedievalCombat.Jobs
+{
+    /// <summary>
+    /// Sees a job through in the scene it is done in: counts what the player does, and settles it when the
+    /// fight is decided. Put there by <see cref="Duty"/>.
+    /// </summary>
+    public sealed class JobRun : MonoBehaviour
+    {
+        private MeleeCombatant _player;
+        private DuelMatch _duel;
+
+        private void Start()
+        {
+            var controls = FindAnyObjectByType<PlayerCombatInput>();
+            _player = controls != null ? controls.GetComponent<MeleeCombatant>() : null;
+            var pause = FindAnyObjectByType<PauseMenu>();
+            if (pause != null)
+            {
+                pause.LeaveBy("放棄任務", Duty.GoHome, studio: false);
+            }
+
+            _duel = FindAnyObjectByType<DuelMatch>();
+            if (_duel != null)
+            {
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => _duel.Opponent != null && man.gameObject == _duel.Opponent.gameObject);
+                _duel.Decided += OnDuelDecided;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_duel != null)
+            {
+                _duel.Decided -= OnDuelDecided;
+            }
+        }
+
+        private void OnDuelDecided(bool won) => _duel.Settlement = Settlement.Of(won, !_player.IsDead,
+            won ? "任務完成" : "任務失敗", won ? Duty.Job.Title + "，解決了" : "你倒下了，有人把你抬回城裡");
+    }
+}

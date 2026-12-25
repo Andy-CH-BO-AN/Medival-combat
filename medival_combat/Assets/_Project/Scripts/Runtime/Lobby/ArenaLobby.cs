@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
-using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using Unity.Cinemachine;
@@ -110,7 +110,7 @@ namespace MedievalCombat.Lobby
         private void Awake()
         {
             GamePause.Reset();
-            PlayerCareer.OnDuty = false; // here everything is free, and so in every fight one goes to from here
+            Duty.End(); // here everything is free, and so in every fight one goes to from here
             Picks = new Picks(soldiers, weapons, mounts);
             Picks.TheirsChanged += MakeRoomForHim;
             Spawn(StartPlace, 0f, 0f);
@@ -119,6 +119,7 @@ namespace MedievalCombat.Lobby
             Armoury.Build(transform, Picks, materials);
             Challenger = Opponents.Build(transform, Picks, opponentPrefab, materials);
             BuildSundial();
+            gameObject.AddComponent<Messenger>().Await(_gates.Find(gate => gate.Title == DuelSettings.Label(DuelField.MedievalTown)), opponentPrefab, soldiers, weapons, () => _player, Work);
             if (dummyPrefab != null)
             {
                 Instantiate(dummyPrefab, DummyPlace, Quaternion.LookRotation(StartPlace - DummyPlace), transform);
@@ -128,7 +129,7 @@ namespace MedievalCombat.Lobby
             _audio = GetComponent<CombatAudio>();
             gameObject.AddComponent<BodyLanguage>(); // he tries a blade here as he will hold it in the fight
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
+            _quick.Configure(Picks, FightAgain, Battle, Train, Visit, Work);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
@@ -184,7 +185,7 @@ namespace MedievalCombat.Lobby
         /// <summary>A field to fight on, and to look round in where there is a scene for that.</summary>
         private void AddField(float degrees, DuelField field, string walk = null)
         {
-            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
+            AddGate(degrees, DuelSettings.Label(field), () => field == DuelField.MedievalTown ? "會戰、單挑、接活、逛街" : walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
         }
 
         private void AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
@@ -645,6 +646,9 @@ namespace MedievalCombat.Lobby
         /// <summary>One of the towns, with nobody to fight.</summary>
         public void Visit(string scene) => Leave(() => scene);
 
+        /// <summary>To the town where the captain has work, with nothing but what he owns.</summary>
+        public void Work() => Leave(() => Duty.Begin(GameScenes.TownExplore));
+
         private void Leave(Func<string> where, float after = 0f)
         {
             _goTo = where;
@@ -662,6 +666,11 @@ namespace MedievalCombat.Lobby
             MenuList answers = new MenuList()
                 .Add(MenuRow.Do("會戰", () => Go(() => _quick.OpenBattle(field, () => AskWhatToDo(field, walk)))))
                 .Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
+            if (field == DuelField.MedievalTown)
+            {
+                answers.Add(MenuRow.Do("接活　用自己的裝備賺錢", () => Go(Work)));
+            }
+
             if (walk != null)
             {
                 answers.Add(MenuRow.Do("逛街", () => Go(() => Visit(walk))));

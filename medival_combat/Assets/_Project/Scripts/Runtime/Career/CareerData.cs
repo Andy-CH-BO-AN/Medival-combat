@@ -33,6 +33,11 @@ namespace MedievalCombat.Career
         public string shield = "";
         public string mount = "";
 
+        /// <summary>The jobs he has done at least once.</summary>
+        public List<string> done = new List<string>();
+        /// <summary>The messenger has been to see him.</summary>
+        public bool called;
+
         public static CareerData New() => new CareerData
         {
             version = Latest,

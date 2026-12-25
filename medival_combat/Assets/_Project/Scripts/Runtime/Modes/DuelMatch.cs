@@ -5,6 +5,7 @@ using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 using MedievalCombat.UI;
 using UnityEngine;
@@ -69,6 +70,9 @@ namespace MedievalCombat.Modes
         /// <summary>What there is to do once it is decided; null before.</summary>
         public MenuList Result => _result;
 
+        /// <summary>On a job: what it paid, shown in place of the plain result. Set when it is decided.</summary>
+        public Settlement Settlement { get; set; }
+
         /// <summary>Raised once, when a death decides the duel (argument: the player won).</summary>
         public event Action<bool> Decided;
 
@@ -100,7 +104,7 @@ namespace MedievalCombat.Modes
             if (soldiers != null) // before the bodies pair their bones, in Start
             {
                 soldiers.Dress(player, PlayerKit.Pick(soldiers, weapons, mounts).Look);
-                soldiers.Dress(opponent, DuelSettings.OpponentLook);
+                soldiers.Dress(opponent, PlayerKit.Theirs(soldiers, weapons, mounts).Look);
             }
         }
 
@@ -130,13 +134,13 @@ namespace MedievalCombat.Modes
                 opponent.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
             }
 
-            FighterPick mine = PlayerKit.Pick(soldiers, weapons, mounts);
+            FighterPick mine = PlayerKit.Pick(soldiers, weapons, mounts), his = PlayerKit.Theirs(soldiers, weapons, mounts);
             if (weapons != null && weapons.Count > 0)
             {
                 PlayerKit.Arm(_playerFighter, weapons, mine);
-                int theirs = DuelSettings.OpponentWeapon;
-                int theirShield = DuelSettings.OpponentShield;
-                if (DuelSettings.OpponentRandom)
+                int theirs = his.Weapon;
+                int theirShield = his.Shield;
+                if (his.RandomGear)
                 {
                     weapons.PickRandom(new System.Random(), out theirs, out theirShield);
                 }
@@ -152,7 +156,7 @@ namespace MedievalCombat.Modes
                 }
 
                 mounts.GiveMount(_playerFighter, mine.Mount);
-                mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentMount);
+                mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), his.Mount);
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();
@@ -302,7 +306,7 @@ namespace MedievalCombat.Modes
         {
             if (_result == null)
             {
-                _result = new MenuList()
+                _result = Settlement != null ? Settlement.Answers : new MenuList()
                     .Add(MenuRow.Do("再戰", () => Blink.Into(gameObject.scene.name))) // the same field again
                     .Add(MenuRow.Do("回到場上", GameScenes.ToMainMenu));
                 _input.Reset();
@@ -317,11 +321,23 @@ namespace MedievalCombat.Modes
             _input.Read();
             if (_input.Back || MenuInput.StartPressed)
             {
-                GameScenes.ToMainMenu();
+                Leave();
             }
             else
             {
                 _result.Handle(_input);
+            }
+        }
+
+        private void Leave()
+        {
+            if (Settlement != null)
+            {
+                Duty.GoHome();
+            }
+            else
+            {
+                GameScenes.ToMainMenu();
             }
         }
 
@@ -457,6 +473,12 @@ namespace MedievalCombat.Modes
 
         private void DrawResult()
         {
+            if (Settlement != null)
+            {
+                Settlement.Draw();
+                return;
+            }
+
             const float left = 90f, width = 700f;
             MenuStyle.ShadeLeft(1150f);
             float y = MenuStyle.Height * 0.36f;

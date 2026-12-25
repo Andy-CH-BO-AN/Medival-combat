@@ -1,6 +1,22 @@
 # 傭兵
 
-`Scripts/Runtime/Career/`。玩家用自己的角色和裝備接任務賺錢。**目前只有地基**：存檔、擁有的東西、進場時從哪裡讀裝備。遊戲裡還沒有地方會用到，`PlayerCareer.OnDuty` 永遠是 `false`。
+`Scripts/Runtime/Career/` 管擁有什麼和存檔，`Scripts/Runtime/Jobs/` 管任務、報酬和商店。玩家用自己的角色和裝備接任務賺錢，用錢買武器、角色和坐騎。
+
+## 流程
+
+1. 競技場裡傳令兵（`Lobby/Messenger`）第一次會跑來找玩家，之後站在中古城鎮的閘門旁。看著他按 E、閘門的「接活」、快速清單的「接活賺錢」都呼叫 `ArenaLobby.Work`，它用 `Duty.Begin` 把 `OnDuty` 設成 `true` 再進城。
+2. 城裡的 `MenuLoadout` 看到 `OnDuty` 就加上 `SellswordTown`，由它放出給任務的人（`Giver`）、商店（`Shop`、`Ware`）、Tab 裝備頁（`GearList`）。**場景檔不用改**，逛街時城鎮跟以前一樣。
+3. 接下任務是 `Duty.Accept`：載入任務的場景，放一個 `JobRun` 進去。它用 `Tally` 記玩家造成的傷害和殺敵，分出勝負時用 `Settlement.Of` 結算，每個任務只付一次。
+4. 「繼續」是 `Duty.GoHome`，重新載入接任務的城鎮，所以城鎮會恢復原狀。中途放棄沒有報酬，也不會失去東西。
+
+## 任務和報酬
+
+- 任務都在 `JobBook`，給任務的人和商店都在 `TownBook`，價錢都在 `Prices`。三張表都用資產名字，`JobTests` 檢查名字都存在。任務的 `Id` 寫進存檔，不能改。
+- `Payslip`：每 10 點傷害 1 枚、每殺一人 15 枚、完成獎勵、活著回來的獎勵（要打中過人）。失敗時只有前兩項。
+- 傷害算**實際扣掉的血**（`Health.LastLoss`），致命一擊的 `HitInfo.Damage` 是無限大，不能直接用。敵人騎著的坐騎受傷也算傷害，殺掉坐騎不算殺敵。
+- 商店和隊長的位置只是大概，`FreeSpot` 會找最近的平坦空地。放不下就不放，並在 log 留一行警告。
+- 換武器馬上生效；換角色或坐騎會重新載入場景，人站回原地。被攻擊時不能換。
+- 接活時城鎮不會自己發生襲擊（`TownRaids`）。
 
 ## 兩套規則
 
@@ -11,7 +27,7 @@
 | 滾輪換武器 | 場景給的全部武器 | 身上帶的兩把 |
 
 - `PlayerKit`（`Modes/`）決定用哪一邊。`DuelMatch`、`MenuLoadout` 都問它；會戰的裝備在 `BattlePlan.Player`，由準備計畫的人用 `PlayerKit.Pick` 填，上場時用 `PlayerKit.Arm`。
-- `ArenaLobby` 一開始就把 `OnDuty` 設回 `false`，所以從競技場出去的每一場都是競技場的規則。
+- `ArenaLobby` 一開始就呼叫 `Duty.End` 把 `OnDuty` 設回 `false`，所以從競技場出去的每一場都是競技場的規則。
 - 兩邊的選擇分開存，互不影響。
 
 ## 擁有和攜帶
@@ -27,4 +43,4 @@
 - 先寫到 `.new` 再換掉舊檔，前一份留成 `.bak`。讀不出來的檔案移到 `.unreadable`，改用備份。
 - 加新欄位不用動 `CareerData.Latest`，舊檔讀進來就是預設值。改變舊欄位的意思時才加一，並在 `CareerFile` 轉換。
 
-測試：`CareerTests`。
+測試：`CareerTests`、`JobTests`，入口在 `ArenaLobbyTests`。

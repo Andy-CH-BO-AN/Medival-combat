@@ -5,9 +5,11 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
+using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
+using MedievalCombat.Jobs;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.UI;
@@ -42,6 +44,7 @@ namespace MedievalCombat.Tests
         /// <summary>The object the lobby is on as the scene file has it, switched off, to be copied for each test.</summary>
         private GameObject _pristine;
         private Transform _place;
+        private string _career;
         private readonly List<string> _went = new List<string>();
 
         [SetUp]
@@ -59,6 +62,8 @@ namespace MedievalCombat.Tests
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
             DuelSettings.Field = DuelField.Colosseum;
             _went.Clear();
+            _career = System.IO.Path.Combine(Application.temporaryCachePath, "ArenaLobbyTests-" + System.Guid.NewGuid().ToString("N"));
+            PlayerCareer.Current = new PlayerCareer(new CareerFile(System.IO.Path.Combine(_career, "career.json"))) { WasCalled = true }; // nobody comes running
             TestClock.Fast(); // only the blink of the eyes keeps to the wall clock: see Redressed
         }
 
@@ -103,6 +108,13 @@ namespace MedievalCombat.Tests
             }
 
             BattleMatch.Prepare(null);
+            Duty.End();
+            PlayerCareer.Current = null; // the player's own is read again when it is needed
+            if (System.IO.Directory.Exists(_career))
+            {
+                System.IO.Directory.Delete(_career, true);
+            }
+
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
             PlayerPrefs.SetInt(HintsKey, _hintsSeen);
@@ -594,6 +606,21 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
             Assert.That(DuelSettings.Field, Is.EqualTo(DuelField.Colosseum), "nobody fought there");
+        }
+
+        [UnityTest]
+        public IEnumerator WorkAtTheMedievalGate_LeadsToTheTown_WithNothingButWhatHeOwns()
+        {
+            DuelSettings.PlayerMount = 1;
+            yield return Load();
+            Gate town = Gate(DuelSettings.Label(DuelField.MedievalTown));
+            WalkTo(town.transform.position + town.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Choose("接活");
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.TownExplore }));
+            Assert.That(PlayerCareer.OnDuty, Is.True);
+            Assert.That(PlayerKit.Rides, Is.False, "the horse of the arena is not his");
         }
 
         [UnityTest]

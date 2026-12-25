@@ -15,7 +15,7 @@
 | 資料夾、命名空間、資料資產、執行順序 | [overview.md](architecture/overview.md) |
 | 場景清單、開場、單挑／會戰／逛街怎麼進場 | [scenes.md](architecture/scenes.md) |
 | 開場競技場、視線選取、快速清單、記住的選擇 | [lobby.md](architecture/lobby.md) |
-| 傭兵：錢、擁有的角色和裝備、存檔、玩家帶什麼進場 | [career.md](architecture/career.md) |
+| 傭兵：任務、報酬、商店、錢、擁有的角色和裝備、存檔、玩家帶什麼進場 | [career.md](architecture/career.md) |
 | 走路、視角、輸入、第一人稱鏡頭 | [player.md](architecture/player.md) |
 | 揮砍、刺、格擋、parry、拚刀、踢、盾擊、耐力 | [combat.md](architecture/combat.md) |
 | 武器數值、盾、空手、長矛換握 | [weapons.md](architecture/weapons.md) |
