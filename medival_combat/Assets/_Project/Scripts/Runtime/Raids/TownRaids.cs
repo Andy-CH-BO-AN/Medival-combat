@@ -127,6 +127,11 @@ namespace MedievalCombat.Raids
             yield return NavGround.Prepare(_plan.Ground);
             _preparing = false;
             _ground = NavGround.Current;
+            if (Jobs.Duty.Job == null)
+            {
+                gameObject.AddComponent<CampDwellers>().Settle(this, _plan.Camp, _player);
+            }
+
             float wait = Pause(settings.firstAfter);
             while (true)
             {

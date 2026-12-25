@@ -5,7 +5,6 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
-using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
@@ -131,8 +130,8 @@ namespace MedievalCombat.Jobs
             for (int i = 0; i < men.Count; i++)
             {
                 FighterPick pick = men[i].foe.Pick(stock.Soldiers, stock.Weapons, stock.Mounts);
-                MeleeCombatant man = Man(men[i].name, places[i], _heading, Sides.Townsfolk, stock.Soldiers.Prefabs[pick.Look], stock.Weapons.Get(pick.Weapon), stock.Weapons.Shield(pick.Shield));
-                _squad.Add(Brain(man));
+                MeleeCombatant man = Recruit.Man(men[i].name, _camp, places[i], _heading, Sides.Townsfolk, stock.Soldiers.Prefabs[pick.Look], stock.Weapons.Get(pick.Weapon), stock.Weapons.Shield(pick.Shield), _fallen);
+                Recruit.Enlist(man, _host, _squad, Rng);
                 _party.Add(man);
                 yield return null;
             }
@@ -149,54 +148,25 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ men
 
-        private MeleeCombatant Man(string name, Vector3 place, Vector3 facing, int side, GameObject look, WeaponDefinition weapon, ShieldDefinition shield)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(_camp, false);
-            go.transform.SetPositionAndRotation(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
-            MeleeCombatant man = TownFighter.Body(go, look, weapon, shield);
-            man.Side = side;
-            man.Health.Died += (_, _) => _fallen.Add(man);
-            var lod = go.AddComponent<LODGroup>();
-            lod.SetLODs(new[] { new LOD(0.01f, go.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
-            lod.RecalculateBounds();
-            return man;
-        }
-
-        private DuelistBrain Brain(MeleeCombatant man)
-        {
-            var brain = man.gameObject.AddComponent<DuelistBrain>();
-            brain.Host = _host;
-            brain.Seed = Rng.Next(1, int.MaxValue);
-            brain.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
-            brain.ThinkEvery = 0.1f;
-            return brain;
-        }
-
         protected Squad Band() => _host.Raise(Sides.Raiders);
 
         /// <summary>One of them at his post, as raiders look and arm themselves, or as this one does.</summary>
         protected MeleeCombatant Bandit(Squad band, Station station, bool bow = false, Foe foe = null)
         {
-            GameObject look;
-            WeaponDefinition weapon;
-            ShieldDefinition shield = null;
+            string name = $"Bandit_{_bandits.Count + 1:00}";
+            MeleeCombatant man;
             if (foe != null)
             {
                 Stock stock = Stock.Found;
                 FighterPick pick = foe.Pick(stock.Soldiers, stock.Weapons, stock.Mounts);
-                (look, weapon, shield) = (stock.Soldiers.Prefabs[pick.Look], stock.Weapons.Get(pick.Weapon), stock.Weapons.Shield(pick.Shield));
+                man = Recruit.Man(name, _camp, station.Place, station.Facing, Sides.Raiders, stock.Soldiers.Prefabs[pick.Look], stock.Weapons.Get(pick.Weapon), stock.Weapons.Shield(pick.Shield), _fallen);
             }
             else
             {
-                look = _who.looks[Rng.Next(_who.looks.Length)];
-                RaidSettings.Arms arms = _who.arms[Rng.Next(_who.arms.Length)];
-                (weapon, shield) = bow && _who.bows.Length > 0 ? (_who.bows[Rng.Next(_who.bows.Length)], null) : (arms.weapon, arms.shield);
+                man = Recruit.Bandit(name, _camp, station.Place, station.Facing, _who, bow, Rng, _fallen);
             }
 
-            MeleeCombatant man = Man($"Bandit_{_bandits.Count + 1:00}", station.Place, station.Facing, Sides.Raiders, look, weapon, shield);
-            DuelistBrain brain = Brain(man);
-            band.Add(brain);
+            DuelistBrain brain = Recruit.Enlist(man, _host, band, Rng);
             brain.Hold(station);
             man.Health.Damaged += (_, _) => _struckAt = Time.time;
             _bandits.Add((man, brain));
