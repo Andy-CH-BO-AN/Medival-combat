@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9fd15e263f64fba8cd28b3146e1c051, type: 3}
+  m_Name: RomanCitizens
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Arena.RomanCitizens
+  man: {fileID: 7306860367873031197, guid: 638a077df65124882b85618e62cf453d, type: 3}
+  statesman: {fileID: 4719744484295712898, guid: 0f792666a31c340a9833ce02a0d28216, type: 3}
+  woman: {fileID: 6148019116581076864, guid: d270d6dc6fc0c4bb99579999492b8c10, type: 3}
+  guard: {fileID: 8017948064400896626, guid: 03412a39865184826afb50911a407e22, type: 3}
+  sword: {fileID: 11400000, guid: 26bb7baa80344d88b8775ecca04b8919, type: 2}
+  spear: {fileID: 11400000, guid: a3e1e18f0951b43a8a7f09453949ca2d, type: 2}
+  fists: {fileID: 11400000, guid: bacbbfb40f9684322acc4a7f123d1f48, type: 2}
