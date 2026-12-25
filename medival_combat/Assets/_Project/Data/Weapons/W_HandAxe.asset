@@ -50,10 +50,13 @@ MonoBehaviour:
   thrustDamage: 34
   thrustReferenceSpeed: 5
   thrustPreference: 0
+  couchable: 0
   blockStaminaScale: 1.2
   shieldStaminaScale: 2
   hooksShield: 1
   hookStun: 0.7
+  crushesOneHandBlock: 0
+  piercesOneHandBlock: 0
   parryWindowScale: 1
   defendStaminaScale: 1
   headHitKills: 1

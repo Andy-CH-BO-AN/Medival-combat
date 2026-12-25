@@ -154,6 +154,8 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
+  armour: 0
+  openFace: 0
 --- !u!1 &5191346830929284869
 GameObject:
   m_ObjectHideFlags: 0
@@ -225,6 +227,8 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
+  armour: 0
+  openFace: 0
 --- !u!1 &5349670374881671060
 GameObject:
   m_ObjectHideFlags: 0
@@ -296,6 +300,8 @@ MonoBehaviour:
   zone: 1
   surface: 0
   ownMultiplier: 1
+  armour: 0
+  openFace: 0
 --- !u!1 &6665447116903666586
 GameObject:
   m_ObjectHideFlags: 0
@@ -367,6 +373,8 @@ MonoBehaviour:
   zone: 0
   surface: 0
   ownMultiplier: 2
+  armour: 0
+  openFace: 0
 --- !u!1 &6853802666635224929
 GameObject:
   m_ObjectHideFlags: 0
@@ -634,6 +642,8 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
+  armour: 0
+  openFace: 0
 --- !u!1 &7647759004394538184
 GameObject:
   m_ObjectHideFlags: 0
@@ -705,6 +715,8 @@ MonoBehaviour:
   zone: 1
   surface: 0
   ownMultiplier: 1.2
+  armour: 0
+  openFace: 0
 --- !u!1 &8528892179352683161
 GameObject:
   m_ObjectHideFlags: 0
@@ -776,6 +788,8 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
+  armour: 0
+  openFace: 0
 --- !u!1001 &8575012154683484546
 PrefabInstance:
   m_ObjectHideFlags: 0

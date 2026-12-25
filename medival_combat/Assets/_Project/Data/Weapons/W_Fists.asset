@@ -40,6 +40,7 @@ MonoBehaviour:
   cutDamage: 14
   referenceSpeed: 7
   speedFactorRange: {x: 0.7, y: 1.2}
+  axeHead: 0
   canThrust: 1
   thrustWindupTime: 0.12
   thrustReleaseTime: 0.12
@@ -49,10 +50,13 @@ MonoBehaviour:
   thrustDamage: 10
   thrustReferenceSpeed: 3
   thrustPreference: 0.5
+  couchable: 0
   blockStaminaScale: 1
   shieldStaminaScale: 1
   hooksShield: 0
   hookStun: 0.7
+  crushesOneHandBlock: 0
+  piercesOneHandBlock: 0
   parryWindowScale: 1
   defendStaminaScale: 1.6
   headHitKills: 0
@@ -61,3 +65,19 @@ MonoBehaviour:
   overrideBodyGuard: 0
   bodyGuardGripPosition: {x: 0.27, y: -0.76, z: 0.08}
   bodyGuardBladeDirection: {x: 0, y: 0.12, z: 1}
+  isBow: 0
+  arrowPrefab: {fileID: 0}
+  drawTime: 0.95
+  minimumDraw: 0.45
+  drawLength: 0.66
+  arrowSpeedRange: {x: 24, y: 58}
+  arrowDamage: 42
+  steadyTime: 1.6
+  swayRange: {x: 0.18, y: 2.2}
+  holdStamina: 14
+  drawMoveScale: 0.5
+  aimGripPosition: {x: 0.07, y: -0.18, z: 0.56}
+  aimBowDirection: {x: 0.42, y: 0.9, z: 0}
+  bodyAimGripPosition: {x: 0.07, y: -0.27, z: 0.94}
+  bodyAimBowDirection: {x: 0.14, y: 1, z: 0}
+  quiverPrefab: {fileID: 0}

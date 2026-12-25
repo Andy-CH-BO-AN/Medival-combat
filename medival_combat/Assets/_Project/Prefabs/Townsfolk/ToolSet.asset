@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53687b6e0f7a6787feccc277cad8c038, type: 3}
+  m_Name: ToolSet
+  m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.AI.ToolSet
+  tools:
+  - chore: 6
+    prefab: {fileID: 2845639221974757127, guid: 6f7159fcd3ed242d2b85c8dd2726869f, type: 3}
+  - chore: 9
+    prefab: {fileID: 1499882542961220945, guid: 53cce4fbfa34748358b3ade410abecc0, type: 3}
+  - chore: 11
+    prefab: {fileID: 5566158949059274310, guid: 3a978502912aa48e19fe759facd60e31, type: 3}
+  - chore: 12
+    prefab: {fileID: 1968241342742880770, guid: 9f151fa78e3814ad687668101f46d8ec, type: 3}
+  - chore: 10
+    prefab: {fileID: 4161407699129447734, guid: 63eeb98c7d5404c3f93ae1ad99aa3c6b, type: 3}
+  - chore: 13
+    prefab: {fileID: 3131120360395127112, guid: ee4e6d9c717b1490b84811d8cd8211c3, type: 3}
+  - chore: 14
+    prefab: {fileID: 3681744468299510591, guid: b4e6b4bc28a3445c49a587c39456b0ef, type: 3}
