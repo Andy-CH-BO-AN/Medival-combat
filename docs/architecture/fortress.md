@@ -1,6 +1,6 @@
 # 中古堡壘
 
-`Fortress`（`.Land` `.Walls` `.Gates` `.Engines` `.Towers` `.Yard` `.Keep` `.Barracks` `.Furniture` `.Garrison`）依 `FortressLayout` 產生森林裡的石造堡壘：壕溝、尖木樁、木橋、城牆走道、瞭望塔、中庭、可進入的城堡（兩層加屋頂）和兵營。造牆、屋頂、樹木走 `MedievalPlace`，和中世紀城鎮共用。
+`Fortress`（`.Land` `.Walls` `.Gates` `.Engines` `.Towers` `.Yard` `.Keep` `.Barracks` `.Garrison`）依 `FortressLayout` 產生森林裡的石造堡壘：壕溝、尖木樁、木橋、城牆走道、瞭望塔、中庭、可進入的城堡（兩層加屋頂）和兵營。造牆、屋頂、家具、樹木走 `MedievalPlace`，和中世紀城鎮共用。
 
 逛街從正門木橋開始（`Explore_Fortress`）。單挑在中庭（`Duel_Fortress`）。會戰是攻城，見 [siege.md](siege.md)；原本的守衛和僕役不在場。
 

@@ -538,9 +538,6 @@ namespace MedievalCombat.Arena
             Burn(new Vector3(1.2f, y + 1.6f, 5.4f), 0.08f, 7f, 2.4f, false);
         }
 
-        /// <summary>Hangs things on a wall that faces <paramref name="yaw"/>; x runs along it.</summary>
-        private void OnWall(Vector3 at, float yaw, Action build) => Within(at, Quaternion.Euler(0f, yaw, 0f), build);
-
         // ------------------------------------------------------------------ the court before the door
 
         private void BuildForecourt()

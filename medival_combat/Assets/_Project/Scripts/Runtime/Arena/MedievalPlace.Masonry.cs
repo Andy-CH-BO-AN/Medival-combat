@@ -12,15 +12,27 @@ namespace MedievalCombat.Arena
         {
             public readonly float X, Sill, Half, Height;
             public readonly bool Arched;
+            /// <summary>Arched, and coming to a point like a <see cref="PointedArch"/>.</summary>
+            public readonly bool Pointed;
 
-            public Opening(float x, float sill, float half, float height, bool arched = false) => (X, Sill, Half, Height, Arched) = (x, sill, half, height, arched);
+            public Opening(float x, float sill, float half, float height, bool arched = false, bool pointed = false) =>
+                (X, Sill, Half, Height, Arched, Pointed) = (x, sill, half, height, arched || pointed, pointed);
 
             public float Top => Sill + Height;
             /// <summary>Too high up to be walked through.</summary>
             public bool IsWindow(float foot) => Sill > foot + 0.7f;
 
             /// <summary>Its upper edge this far from the middle.</summary>
-            public float Edge(float x) => !Arched ? Top : Top - Half + Mathf.Sqrt(Mathf.Max(0f, Half * Half - x * x));
+            public float Edge(float x)
+            {
+                if (Pointed)
+                {
+                    float rise = PointedRise(Half, Height), r = (Half * Half + rise * rise) / (2f * Half), off = Mathf.Abs(x) + r - Half;
+                    return Top - rise + Mathf.Sqrt(Mathf.Max(0f, r * r - off * off));
+                }
+
+                return !Arched ? Top : Top - Half + Mathf.Sqrt(Mathf.Max(0f, Half * Half - x * x));
+            }
         }
 
         // ------------------------------------------------------------------ what stops people and blades
@@ -141,7 +153,7 @@ namespace MedievalCombat.Arena
 
                     // The arch, or a straight lintel; and the depth of the wall round the opening.
                     float foot = Mathf.Min(top, o.Edge(o.Half));
-                    int pieces = o.Arched ? 10 : 1;
+                    int pieces = o.Pointed ? 24 : o.Arched ? 10 : 1;
                     for (int i = 0; i < pieces; i++)
                     {
                         float x0 = -o.Half * Mathf.Cos(Mathf.PI * i / pieces), x1 = -o.Half * Mathf.Cos(Mathf.PI * (i + 1f) / pieces);
