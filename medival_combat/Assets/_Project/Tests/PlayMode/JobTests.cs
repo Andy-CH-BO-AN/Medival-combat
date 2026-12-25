@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Jobs;
@@ -65,7 +66,7 @@ namespace MedievalCombat.Tests
 
             foreach (Job job in JobBook.All)
             {
-                foreach (Foe foe in job.Rounds ?? (job.Foe != null ? new[] { job.Foe } : new Foe[0]))
+                foreach (Foe foe in (job.Rounds ?? new Foe[0]).Concat(job.Party ?? new Foe[0]).Append(job.Foe).Where(foe => foe != null))
                 {
                     CheckMan(foe);
                 }
@@ -105,6 +106,40 @@ namespace MedievalCombat.Tests
             Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);
             Assert.That(failed.Total, Is.EqualTo(done.Damage + done.Kills).And.GreaterThan(0), "who fails is paid for his blows");
             Assert.That(done.Total - failed.Total, Is.EqualTo(job.Completion + job.Survival));
+        }
+
+        /// <summary>The land round both towns is hills: the camp has to be level, and one has to get there on foot.</summary>
+        [Test]
+        public void TheBanditsCamps_LieFarFromTheTowns_OnLevelGround_WithWaysToWalkThere()
+        {
+            foreach (bool viking in new[] { false, true })
+            {
+                CampSite camp = viking ? CampSite.Viking : CampSite.Medieval;
+                float High(Vector2 p) => viking ? TownLayout.Height(p.x, p.y) : MedievalTownLayout.TerrainHeight(p.x, p.y);
+                float Room(Vector2 p) => viking ? TownLayout.Walkable(p.x, p.y) : MedievalTownLayout.WorldWalkRadius - p.magnitude;
+                float nearest = viking ? TownLayout.Gates.Min(gate => Vector2.Distance(gate, camp.Centre))
+                    : MedievalTownLayout.Gates.Min(gate => camp.Distance(MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).x, MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).z));
+                Assert.That(nearest, Is.GreaterThan(70f), "far from every gate");
+                foreach ((Vector2 at, Vector2 _) in CampSite.Posts)
+                {
+                    Vector2 p = camp.World(at);
+                    Assert.That(High(p), Is.EqualTo(camp.Level).Within(0.1f), $"level at {at}, viking {viking}");
+                    Assert.That(Room(p), Is.GreaterThan(2f), $"within the walls of the world at {at}, viking {viking}");
+                }
+
+                foreach (Vector2[] way in camp.Ways)
+                {
+                    for (int i = 1; i < way.Length; i++)
+                    {
+                        for (float t = 0f; t < 1f; t += 0.05f)
+                        {
+                            Vector2 a = Vector2.Lerp(way[i - 1], way[i], t), b = Vector2.Lerp(way[i - 1], way[i], t + 0.05f);
+                            Assert.That(Mathf.Abs(High(a) - High(b)), Is.LessThan(0.6f * Vector2.Distance(a, b)), $"too steep at {a}, viking {viking}");
+                            Assert.That(Room(a), Is.GreaterThan(2f), $"no way at {a}, viking {viking}");
+                        }
+                    }
+                }
+            }
         }
 
         private static HitInfo Blow(MeleeCombatant by, float damage, bool lethal) =>

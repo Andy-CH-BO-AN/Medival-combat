@@ -224,7 +224,10 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The ground's height; the building plots, the square and the roads are level.</summary>
-        public static float Height(float x, float z)
+        public static float Height(float x, float z) => CampSite.Viking.Shape(x, z, Hills(x, z));
+
+        /// <summary>The same without the bandits' camp.</summary>
+        private static float Hills(float x, float z)
         {
             float inland = Inland(x, z);
             float shore = inland < 0f
@@ -264,6 +267,20 @@ namespace MedievalCombat.Arena
         /// </summary>
         public static float Trodden(float x, float z, out float across)
         {
+            float town = TownRoads(x, z, out across), gap = CampSite.Viking.TrackGap(x, z);
+            float camp = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.7f, 0.8f, gap));
+            if (camp <= town)
+            {
+                return town;
+            }
+
+            across = 0.42f; // feet have been everywhere there
+            return camp;
+        }
+
+        /// <summary>The roads and the square of the town itself.</summary>
+        private static float TownRoads(float x, float z, out float across)
+        {
             var p = new Vector2(x, z);
             float best = float.PositiveInfinity;
             across = 0f;
@@ -295,6 +312,7 @@ namespace MedievalCombat.Arena
         public static float Walkable(float x, float z)
         {
             float within = 150f - new Vector2(x + 6f, z * 1.12f).magnitude;
+            within = Mathf.Max(within, 33f - CampSite.Viking.Distance(x, z), 7f - CampSite.Viking.WayGap(x, z)); // out to the bandits' camp
             float wade = (Height(x, z) - (SeaLevel - WadeDepth)) * 4f;
             float free = Mathf.Min(within, wade);
             foreach (Pier pier in Piers)
@@ -322,7 +340,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            return Trodden(x, z, out _) < 0.15f;
+            return TownRoads(x, z, out _) < 0.15f;
         }
 
         public static float ToPalisade(float x, float z)

@@ -197,6 +197,11 @@ namespace MedievalCombat.Raids
                     float least = float.PositiveInfinity;
                     foreach (Ladder ladder in Ladder.All)
                     {
+                        if (_plan.Camp.Holds(ladder.Foot))
+                        {
+                            continue; // the lookout of the bandits
+                        }
+
                         told.TryGetValue(ladder, out int others);
                         float cost = Flat(ladder.Foot - at).magnitude + others * 60f;
                         if (cost < least && _ground.IsReachable(at, ladder.Foot, false))

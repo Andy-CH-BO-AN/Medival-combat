@@ -118,10 +118,12 @@ namespace MedievalCombat.Arena
             BuildBridgeAndWatermill();
             BuildFarmsAndPastures();
             BuildRiver();
+            BuildCamp();
             BuildGround(); // after everything that stands on it
             BuildMeadow();
             BuildCrops();
             BuildTreesAndForests();
+            BuildCampWoods();
             var limits = _generated.gameObject.AddComponent<RidingLimits>();
             limits.Water(L.WaterSurfaceY);
             limits.CloseTowers();

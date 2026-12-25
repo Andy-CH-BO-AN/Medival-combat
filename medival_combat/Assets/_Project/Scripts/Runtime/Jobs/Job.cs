@@ -17,6 +17,10 @@ namespace MedievalCombat.Jobs
         Lesson,
         /// <summary>A battle, in the open or for the fortress (see <see cref="Battles.BattleMatch"/>).</summary>
         Battle,
+        /// <summary>The bandits' camp outside a town, to be taken with a few of its guards.</summary>
+        Camp,
+        /// <summary>A round outside a town, from stop to stop; at one of them somebody waits.</summary>
+        Patrol,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -60,6 +64,10 @@ namespace MedievalCombat.Jobs
         /// <summary>Of a defence: how many come, how many guards there are, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
         public int Raiders, Guards;
         public int[] Gates;
+        /// <summary>Of a camp and a patrol: who goes with him, beside the one who gave the job. On a camp <see cref="Foe"/> is the chief.</summary>
+        public Foe[] Party;
+        /// <summary>Of a patrol: where he begins, and then the stops; X and Z.</summary>
+        public Vector2[] Stops;
         /// <summary>Of a battle: men on his side, he among them, and on the other; who lives in the fortress; he is one of those who storm it.</summary>
         public int Mine, Theirs, Civilians;
         public bool Attacks;
@@ -77,7 +85,7 @@ namespace MedievalCombat.Jobs
         /// <summary>The scene it is done in.</summary>
         public string Scene => Kind switch
         {
-            JobKind.Defence => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
+            JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Battle => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),

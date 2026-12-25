@@ -29,8 +29,9 @@ namespace MedievalCombat.Arena
                 At(x, z, Next(0f, 360f), size * 0.25f);
                 var shape = new Vector3(size * Next(0.8f, 1.3f), size * Next(0.55f, 0.9f), size * Next(0.7f, 1.1f));
                 float kind = Next(0f, 500f);
-                Mesh(Part.Rock).Stone(Vector3.zero, shape, kind, Tone(0.85f, 0.15f), size > 1f ? 8 : 5);
-                if (size > 0.5f)
+                bool cleared = Camp.IsClear(x, z); // the chances are drawn all the same: every other stone lies where it always did
+                (cleared ? new TownMesh() : Mesh(Part.Rock)).Stone(Vector3.zero, shape, kind, Tone(0.85f, 0.15f), size > 1f ? 8 : 5);
+                if (size > 0.5f && !cleared)
                 {
                     Solid(SurfaceKind.Stone).Stone(Vector3.zero, shape * 0.95f, kind, Plain, 4);
                 }
@@ -56,6 +57,7 @@ namespace MedievalCombat.Arena
         {
             TreeCount = 0;
             var groves = new Dictionary<(int, int), SpruceGrove>();
+            SpruceGrove felled = NewGrove();
             for (float gz = -L.HalfSize + 5f; gz < L.HalfSize - 5f; gz += TreeSpacing)
             {
                 for (float gx = -L.HalfSize + 5f; gx < L.HalfSize - 5f; gx += TreeSpacing)
@@ -72,11 +74,17 @@ namespace MedievalCombat.Arena
                     (int, int) key = (Mathf.FloorToInt(x / WoodsCell), Mathf.FloorToInt(z / WoodsCell));
                     if (!groves.TryGetValue(key, out SpruceGrove grove))
                     {
-                        grove = new SpruceGrove(Next, () => Tone(0.8f, 0.1f, 0.3f), (shade, sway) => TownMesh.Paint(new Color(shade, shade, shade), sway));
+                        grove = NewGrove();
                         groves[key] = grove;
                     }
 
                     float height = (wild > 0.06f ? 13.5f : 9.5f) * tall;
+                    if (Camp.IsClear(x, z, 3f))
+                    {
+                        felled.Add(Vector3.zero, height, Next(0f, 360f)); // for the chances it takes: every other tree stays as it was
+                        continue;
+                    }
+
                     grove.Add(new Vector3(x, L.Height(x, z) - 0.25f, z), height, Next(0f, 360f));
                     if (L.Walkable(x, z) > -2f)
                     {
@@ -91,16 +99,24 @@ namespace MedievalCombat.Arena
             Transform root = Child("Woods").transform;
             foreach (KeyValuePair<(int x, int z), SpruceGrove> pair in groves)
             {
-                GameObject go = Child($"Grove {pair.Key.x},{pair.Key.z}", root);
-                Mesh near = Keep(pair.Value.Near.ToMesh("Near")), far = Keep(pair.Value.Far.ToMesh("Far")), trunks = Keep(pair.Value.Trunks.ToMesh("Trunks"));
-                Renderer nearShown = Show("Near", near, MaterialFor(Part.Branches), go.transform);
-                Renderer trunksShown = Show("Trunks", trunks, MaterialFor(Part.Bark), go.transform);
-                Renderer farShown = Show("Far", far, MaterialFor(Part.Branches), go.transform);
-                var lod = go.AddComponent<LODGroup>();
-                lod.SetLODs(new[] { new LOD(0.42f, new[] { nearShown, trunksShown }), new LOD(0.001f, new[] { farShown }) });
-                lod.RecalculateBounds();
-                TriangleCount += pair.Value.Near.TriangleCount;
+                ShowGrove($"Grove {pair.Key.x},{pair.Key.z}", pair.Value, root);
             }
+        }
+
+        private SpruceGrove NewGrove() =>
+            new SpruceGrove(Next, () => Tone(0.8f, 0.1f, 0.3f), (shade, sway) => TownMesh.Paint(new Color(shade, shade, shade), sway));
+
+        private void ShowGrove(string name, SpruceGrove grove, Transform root)
+        {
+            GameObject go = Child(name, root);
+            Mesh near = Keep(grove.Near.ToMesh("Near")), far = Keep(grove.Far.ToMesh("Far")), trunks = Keep(grove.Trunks.ToMesh("Trunks"));
+            Renderer nearShown = Show("Near", near, MaterialFor(Part.Branches), go.transform);
+            Renderer trunksShown = Show("Trunks", trunks, MaterialFor(Part.Bark), go.transform);
+            Renderer farShown = Show("Far", far, MaterialFor(Part.Branches), go.transform);
+            var lod = go.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(0.42f, new[] { nearShown, trunksShown }), new LOD(0.001f, new[] { farShown }) });
+            lod.RecalculateBounds();
+            TriangleCount += grove.Near.TriangleCount;
         }
     }
 }

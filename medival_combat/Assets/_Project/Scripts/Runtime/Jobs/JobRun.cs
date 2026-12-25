@@ -35,6 +35,18 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.Camp)
+            {
+                gameObject.AddComponent<CampRun>();
+                return;
+            }
+
+            if (Duty.Job.Kind == JobKind.Patrol)
+            {
+                gameObject.AddComponent<PatrolRun>();
+                return;
+            }
+
             if (Duty.Job.Kind == JobKind.Lesson)
             {
                 TakeLesson();

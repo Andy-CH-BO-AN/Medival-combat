@@ -196,7 +196,10 @@ namespace MedievalCombat.Arena
         /// apron, carved down to RiverBedY inside the river channel, and rising smoothly into gentle
         /// European hills beyond ~68 m from town centre.
         /// </summary>
-        public static float TerrainHeight(float x, float z)
+        public static float TerrainHeight(float x, float z) => CampSite.Medieval.Shape(x, z, Land(x, z));
+
+        /// <summary>The same without the bandits' camp.</summary>
+        private static float Land(float x, float z)
         {
             float radial = Mathf.Sqrt((x * x) / (56f * 56f) + (z * z) / (52f * 52f));
             // Keep the bridge approach and watermill pad level too.
@@ -300,7 +303,7 @@ namespace MedievalCombat.Arena
                 gap = Mathf.Min(gap, Vector2.Distance(p, road.From + along * t + aside) - road.HalfWidth);
             }
 
-            return gap;
+            return Mathf.Min(gap, CampSite.Medieval.TrackGap(x, z));
         }
 
         /// <summary>True when (x, z) is on a packed-dirt road, lane or the market square.</summary>

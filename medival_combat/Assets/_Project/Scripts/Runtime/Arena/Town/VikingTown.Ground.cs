@@ -62,7 +62,7 @@ namespace MedievalCombat.Arena
                     float patches = L.Noise(x, z, 2.3f, 5f) - 0.5f, broad = L.Noise(x, z, 9f, 15f) - 0.5f;
 
                     float track = 0f;
-                    if (Mathf.Abs(x) < 170f && z > -100f && z < 140f)
+                    if (Mathf.Abs(x) < 170f && z > -100f && z < 165f)
                     {
                         track = L.Trodden(x, z, out float across);
                         // Wheels cut through to the mud, the ridge between them keeps its snow.

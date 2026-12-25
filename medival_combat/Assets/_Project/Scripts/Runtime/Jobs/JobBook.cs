@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.Career;
 using MedievalCombat.Modes;
+using UnityEngine;
 
 namespace MedievalCombat.Jobs
 {
@@ -45,6 +46,27 @@ namespace MedievalCombat.Jobs
                 Completion = 260, Survival = 80, After = "defend_town",
             },
 
+            new Job
+            {
+                Id = "patrol_town", Title = "巡邏：南邊的田和樹林", Giver = Captain, Kind = JobKind.Patrol, Field = DuelField.MedievalTown,
+                Raiders = 4, Party = new[] { new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand") },
+                Stops = new[] { new Vector2(30f, -40f), new Vector2(46f, -88f), new Vector2(5f, -74f), new Vector2(-70f, -99f), new Vector2(-46f, -62f) },
+                Brief = new[] { "農夫說田邊有人在晃。你走一圈，每個地方都看過才算數。", "我跟一個長矛手陪你去。我猜會有三四個人躲在哪裡等我們。" },
+                Completion = 70, Survival = 30, After = "bounty_bandit",
+            },
+            new Job
+            {
+                Id = "camp_town", Title = "強盜營地", Giver = Captain, Kind = JobKind.Camp, Field = DuelField.MedievalTown,
+                Raiders = 12, Foe = new Foe("Soldier_IronbloodWarlord", "W_Longsword"),
+                Party = new[]
+                {
+                    new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand"), new Foe("Soldier_RomanInfantry", "W_ArmingSword", "S_Shield"),
+                    new Foe("Soldier_RomanSoldierA", "W_ArmingSword", "S_Shield"), new Foe("Soldier_RomanSoldierB", "W_Bow"),
+                },
+                Brief = new[] { "南邊樹林裡，河邊的空地，他們就住在那裡。連頭子大概十三個。", "我帶四個人跟你去。頭子在大帳篷前面，他一死，剩下的撐不了多久。", "入口旁邊有個瞭望台，上面有弓手，靠近時小心。" },
+                Completion = 200, Survival = 70, After = "defend_town",
+            },
+
             Lesson(0, "sword", "新兵訓練：刀劍", 60, "去訓練場把木樁砍倒。百夫長會教你怎麼揮。"),
             Lesson(1, "bow", "新兵訓練：弓箭", 60, "去訓練場射中一個靶。弓在架上，借你用。"),
             Lesson(2, "lance", "新兵訓練：騎槍", 80, "騎上馬，放平長槍撞倒一個草人。馬和長槍都借你。"),
@@ -69,6 +91,27 @@ namespace MedievalCombat.Jobs
                 Raiders = 24, Guards = 14, Gates = new[] { 0, 1 },
                 Brief = new[] { "林子裡有煙，不是我們的人生的火。大約二十四個。", "船都出海了，我手上只有十四個人。跟我守住寨門。" },
                 Completion = 220, Survival = 70, After = "viking_bounty",
+            },
+
+            new Job
+            {
+                Id = "patrol_viking", Title = "巡邏：寨牆外的雪地", Giver = Jarl, Kind = JobKind.Patrol, Field = DuelField.VikingTown,
+                Raiders = 5, Party = new[] { new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield") },
+                Stops = new[] { new Vector2(-122f, -5f), new Vector2(-138f, -32f), new Vector2(-137f, 36f), new Vector2(-60f, 113f), new Vector2(-28f, 106f) },
+                Brief = new[] { "昨晚雪地上有腳印，不是我們的人。從西門出去，繞到北門回來。", "我跟你走。他們要是在等我們，那更好。" },
+                Completion = 100, Survival = 40, After = "viking_bounty",
+            },
+            new Job
+            {
+                Id = "camp_viking", Title = "雪地裡的強盜營地", Giver = Jarl, Kind = JobKind.Camp, Field = DuelField.VikingTown,
+                Raiders = 15, Foe = new Foe("Soldier_DragonOathguard", "W_GreatAxe"),
+                Party = new[]
+                {
+                    new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), new Foe("Soldier_VikingSoldierB", "W_Spear_TwoHand"),
+                    new Foe("Soldier_VikingInfantry", "W_ArmingSword", "S_DragonShield"), new Foe("Soldier_VikingInfantry", "W_Bow"),
+                },
+                Brief = new[] { "煙是從西北邊的樹林來的，結冰的小溪旁邊。連頭子十六個。", "我帶四個人。順著雪地上的路走進去，先殺頭子。" },
+                Completion = 280, Survival = 90, After = "defend_viking",
             },
 
             new Job

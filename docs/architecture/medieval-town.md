@@ -25,3 +25,12 @@
 貼圖：`Assets/_Project/Textures/MedievalTown/ATTRIBUTION.md`。村民模型：`Models/Characters/Townsfolk/ATTRIBUTION.md`。牲畜模型：`Models/Livestock/ATTRIBUTION.md`。
 
 編輯器：`MedievalTownBuilder`，村民由 `TownsfolkBuilder` 做。測試：`MedievalTownTests`。
+
+## 強盜營地
+
+城外很遠的樹林裡有一座強盜營地，兩個城鎮用同一份配置，只有轉向、材質和雪不同。
+
+- `CampSite`：位置、整平的地、通往營地的路、旁邊的小溪、強盜站的地方。`Shape` 把營地和溪床壓進城鎮原本的地形，超過 118 m 不影響。都是純函式，可以在別的執行緒算。
+- `CampBuilder`：畫營火、頭子的大帳篷、七頂小帳篷、篷車、練武場、武器架、尖木樁、倒木和瞭望台。它只透過 `CampTools` 跟城鎮要材質、碰撞、火和梯子，改這裡兩邊一起變。
+- 營地用自己的亂數，**不能動到城鎮共用的 `_random`**，否則整座城鎮的樹和雜物都會換位置。
+- 平常沒有人，任務時由 `CampRun` 放強盜，見 [career.md](career.md)。

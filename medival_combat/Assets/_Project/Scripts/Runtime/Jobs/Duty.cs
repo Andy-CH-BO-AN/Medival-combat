@@ -65,7 +65,7 @@ namespace MedievalCombat.Jobs
             Job = job;
             Round = 0;
             Score = new Score();
-            _place = null;
+            _place = Expedition.StartOf(job);
             if (job.Kind == JobKind.Battle)
             {
                 BattleMatch.Prepare(Plan(job));
@@ -77,6 +77,11 @@ namespace MedievalCombat.Jobs
         /// <summary>The next man of the tournament. What he has done so far counts on.</summary>
         public static void NextRound()
         {
+            if (_awaited != null)
+            {
+                return; // he pressed twice: on the way there already
+            }
+
             Round++;
             GoTo(Job.Scene);
         }

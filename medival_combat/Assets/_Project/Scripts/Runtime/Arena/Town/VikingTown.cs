@@ -157,6 +157,7 @@ namespace MedievalCombat.Arena
             BuildRocks();
             BuildWoods();
             BuildWorkplaces();
+            BuildCamp();
             BuildBounds();
             LimitRiding();
             Finish();
