@@ -87,7 +87,7 @@ namespace MedievalCombat.Tests
         }
 
         /// <summary>
-        /// About 40 s of play: from the yard up onto the wall-walk and to the top of the square tower,
+        /// About 45 s of play: from the yard up two stairs onto the wall-walk and to the top of the square tower,
         /// then up a watchtower and a tower of each gate, whose stairs are all of another size.
         /// </summary>
         [UnityTest]
@@ -101,9 +101,15 @@ namespace MedievalCombat.Tests
             Vector3[] To(Vector3 near) => fortress.TowerStairs.OrderBy(way => Vector3.Distance(way[0], near)).First();
             Vector3[] square = To(CornerWith(FortressLayout.Tower.Square));
 
-            // Up the stairs by the wall west of it.
-            FortressLayout.Side side = FortressLayout.Sides[7];
             const float walk = -FortressLayout.WallThick - FortressLayout.WalkWide * 0.5f, stairs = -FortressLayout.WallThick - FortressLayout.WalkWide - 0.68f;
+            // The stairs behind the stable, which once stood in their way.
+            FortressLayout.Side side = FortressLayout.Sides[3];
+            player.Teleport(side.At(4.2f, stairs, 0.1f), 0f);
+            yield return Walk(player, "up the stairs behind the stable", side.At(11.4f, stairs), side.At(11.4f, walk));
+            Assert.That(player.transform.position.y, Is.EqualTo(FortressLayout.WallTop).Within(0.12f), "on the wall-walk");
+
+            // Up the stairs by the wall west of the square tower.
+            side = FortressLayout.Sides[7];
             player.Teleport(side.At(4f, stairs, 0.1f), 0f);
             yield return Walk(player, "up onto the wall-walk", side.At(11.2f, stairs), side.At(11.2f, walk), side.At(side.Length - 1.5f, walk));
             Assert.That(player.transform.position.y, Is.EqualTo(FortressLayout.WallTop).Within(0.12f), "on the wall-walk");

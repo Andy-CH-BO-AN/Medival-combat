@@ -19,7 +19,7 @@
 
 ## 動畫來源
 
-移動和大部分揮砍來自 KayKit（CC0）。大斧和長劍的下劈／橫砍用另一段全身動畫。往左的揮砍用鏡像，由下往上的倒放。細節和授權見 [assets.md](assets.md)。
+移動和大部分揮砍來自 KayKit（CC0）。大斧和長劍的下劈／橫砍用另一段全身動畫。往左的揮砍用鏡像，由下往上的倒放。KayKit 的走路是卡通步伐（大腿抬得跟跑步一樣高），所以往前、往後走用的是 `PlainWalk` 在建 animator 時壓低抬腿後另存的 `Soldier_Walk`、`Soldier_WalkBack`；只有跑步抬膝。細節和授權見 [assets.md](assets.md)。
 
 動畫檢視室 `AnimationStudio` 用來對角色、裝備和動作，見 [app.md](app.md)。
 

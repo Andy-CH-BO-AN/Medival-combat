@@ -458,6 +458,25 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>A modelled shape as it is; the texture is projected on it along <paramref name="across"/> and up.</summary>
+        internal void Shape(Vector3[] points, Vector3[] normals, int[] corners, Vector3 across)
+        {
+            NewPiece();
+            int first = _vertices.Count;
+            for (int i = 0; i < points.Length; i++)
+            {
+                _vertices.Add(points[i]);
+                _normals.Add(normals[i]);
+                _uvs.Add(_shift + new Vector2(Vector3.Dot(points[i], across), points[i].y));
+            }
+
+            Paint(points.Length);
+            for (int i = 0; i < corners.Length; i += 3)
+            {
+                Add(first + corners[i], first + corners[i + 1], first + corners[i + 2]);
+            }
+        }
+
         /// <param name="tangents">Leave on for anything rendered; a collision mesh needs none.</param>
         public Mesh ToMesh(string name, bool tangents = true)
         {
