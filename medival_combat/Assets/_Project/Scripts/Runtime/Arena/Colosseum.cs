@@ -130,6 +130,7 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Transform> Statues => _statues;
         public IReadOnlyList<Light> BrazierLights => _lights;
         public Transform Generated => _generated;
+        public bool GatesOpen => gatesOpen;
         public ReflectionProbe ReflectionProbe => _probe;
         public IReadOnlyList<string> GroundParts => WetParts;
         private static readonly string[] WetParts = { "Sand", "Paving", "Tread", "Walkway", "City/Ground/Facade", "City/Ground/Road", "City/Ground/Grass" };

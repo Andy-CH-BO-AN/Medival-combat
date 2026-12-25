@@ -826,11 +826,11 @@ namespace MedievalCombat.Arena
             _collision.Box(bay.At(0f, 0.45f, -2.4f), new Vector3(half * 2f + 0.8f, 0.9f, 4.8f), bay.FacingOut);
             _collision.Box(bay.At(0f, high * 0.5f, 1.4f), new Vector3(half * 2f, high, 3f), bay.FacingOut);
 
-            // Houses along the lanes behind the basilica and the row of shops.
-            foreach ((Vector3 from, Vector3 to) in new[]
+            // Houses along the lanes behind the basilica and the row of shops, no deeper than what stands behind them allows (its x).
+            foreach ((Vector3 from, Vector3 to, float until) in new[]
             {
-                (new Vector3(68f, 0f, 148f), new Vector3(60.5f, 0f, 112f)), (new Vector3(-55f, 0f, 104f), new Vector3(-61f, 0f, 138f)),
-                (new Vector3(40f, 0f, 150f), new Vector3(64f, 0f, 150f)), (new Vector3(-42f, 0f, 150f), new Vector3(-31f, 0f, 156f)),
+                (new Vector3(68f, 0f, 148f), new Vector3(60.5f, 0f, 112f), 57.7f), (new Vector3(-55f, 0f, 104f), new Vector3(-61f, 0f, 138f), -52.6f),
+                (new Vector3(40f, 0f, 150f), new Vector3(64f, 0f, 150f), 0f), (new Vector3(-42f, 0f, 150f), new Vector3(-31f, 0f, 156f), 0f),
             })
             {
                 Bay row = On(from, to);
@@ -838,7 +838,16 @@ namespace MedievalCombat.Arena
                 int count = Mathf.Max(1, Mathf.RoundToInt(length / 8.4f));
                 for (int i = 0; i < count; i++)
                 {
-                    SmallHouse(row, length * (i + 0.5f) / count, length / count - Next(0f, 0.7f), Next(6f, 6.8f), Chance(0.75f) ? 2 : 1, Chance(0.3f));
+                    float middle = length * (i + 0.5f) / count, across = length / count - Next(0f, 0.7f), deep = Next(6f, 6.8f);
+                    if (until != 0f)
+                    {
+                        deep = Mathf.Min(deep, Mathf.Min(Mathf.Abs(row.At(middle - across * 0.5f, 0f, 0f).x - until), Mathf.Abs(row.At(middle + across * 0.5f, 0f, 0f).x - until)));
+                    }
+
+                    if (deep > 2.4f)
+                    {
+                        SmallHouse(row, middle, across, deep, Chance(0.75f) ? 2 : 1, Chance(0.3f));
+                    }
                 }
             }
 

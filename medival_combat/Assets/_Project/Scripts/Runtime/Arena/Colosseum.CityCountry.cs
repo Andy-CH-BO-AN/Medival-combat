@@ -413,7 +413,8 @@ namespace MedievalCombat.Arena
             const float span = 8f, pier = 1.9f, half = 1.45f, middle = 9.2f;
             var way = new Vector3(C.AqueductWay.x, 0f, C.AqueductWay.y).normalized;
             var side = new Vector3(way.z, 0f, -way.x);
-            var foot = new Vector3(C.AqueductEnd.x, 0f, C.AqueductEnd.y);
+            // It starts inside the back of the nymphaeum, so far along that the middle of an arch stands over the city wall.
+            Vector3 foot = new Vector3(C.AqueductEnd.x, 0f, C.AqueductEnd.y) + way * 1.4f;
             MeshBuilder stone = Mesh(Part.Facade), brick = Mesh(Part.Brick);
             int count = Mathf.RoundToInt(C.AqueductLength / span);
             for (int i = 0; i < count; i++)
@@ -426,17 +427,20 @@ namespace MedievalCombat.Arena
                 }
 
                 float open = span - pier;
+                Vector3 mid = at + way * (span * 0.5f);
+                C.Locate(mid.x, mid.z, out _, out float off);
+                bool overWall = Mathf.Abs(off - C.WallD) < span * 0.5f; // one tall arch: the wall and its walk go through below
                 stone.Tint = Tufa * (0.96f + 0.1f * ((i * 7) % 5) / 5f);
                 var lower = new List<Hole>();
                 var upper = new List<Hole>();
-                if (land < middle - 5.6f)
+                if (land < middle - 5.6f && !overWall)
                 {
                     lower.Add(new Hole(span * 0.5f, open, land, middle - open * 0.5f - 0.7f, open * 0.5f));
                 }
 
                 if (land < C.AqueductTop - 6f)
                 {
-                    float sill = Mathf.Max(middle, land);
+                    float sill = overWall ? land : Mathf.Max(middle, land);
                     upper.Add(new Hole(span * 0.5f, open + 0.4f, sill, C.AqueductTop - 1.9f - (open + 0.4f) * 0.5f, (open + 0.4f) * 0.5f));
                 }
 
@@ -445,11 +449,22 @@ namespace MedievalCombat.Arena
                     // At the bend of the row above the wall draws in a little.
                     var low = new Bay(at + side * (s * (half + 0.25f)), way, side * -s);
                     var up = new Bay(at + side * (s * half), way, side * -s);
-                    Panel(stone, low, 0f, span, land, middle, lower);
+                    Panel(stone, low, 0f, span, land, middle, overWall ? upper : lower);
                     Panel(stone, up, 0f, span, middle, C.AqueductTop, upper);
-                    stone.Box(low.At(span * 0.5f, middle, 0f), new Vector3(span, 0.35f, 0.5f), low.FacingOut);
+                    if (!overWall)
+                    {
+                        stone.Box(low.At(span * 0.5f, middle, 0f), new Vector3(span, 0.35f, 0.5f), low.FacingOut);
+                    }
+
                     stone.Box(up.At(span * 0.5f, C.AqueductTop - 1.35f, 0f), new Vector3(span, 0.3f, 0.4f), low.FacingOut);
                     stone.Box(up.At(span * 0.5f, C.AqueductTop, 0.1f), new Vector3(span, 0.25f, 0.55f), low.FacingOut);
+                }
+
+                if (off < C.WalkD + span) // as far as anybody can come
+                {
+                    var solid = new Bay(at - side * (half + 0.25f), way, side);
+                    Stop(solid, 0f, span, land, middle, half * 2f + 0.5f, overWall ? upper : lower);
+                    Stop(solid, 0f, span, middle, C.AqueductTop, half * 2f + 0.5f, upper);
                 }
 
                 brick.Tint = Color.white * 0.75f;

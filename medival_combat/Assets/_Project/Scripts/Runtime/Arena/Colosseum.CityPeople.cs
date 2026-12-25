@@ -24,7 +24,11 @@ namespace MedievalCombat.Arena
             var go = new GameObject("People") { hideFlags = HideFlags.DontSave, layer = _city.gameObject.layer };
             go.transform.SetParent(_city, false);
             _folk = go.AddComponent<RomanStreetFolk>();
-            _folk.Begin(_view, streetFolk, MaterialFor(Part.Folk));
+            if (!_folk.Begin(_view, streetFolk, MaterialFor(Part.Folk)))
+            {
+                return; // the streets stay empty
+            }
+
             var random = new System.Random(treeSeed * 100 + 41);
             foreach (RomanStreetFolk.Post post in Posts())
             {
@@ -34,6 +38,7 @@ namespace MedievalCombat.Arena
             Queues(random);
             Walkers(random);
             Carts(random);
+            _view.Welcome();
         }
 
         /// <summary>Everyone who stands or sits somewhere: those the lots were built with, and those of the streets.</summary>
@@ -74,7 +79,7 @@ namespace MedievalCombat.Arena
                 knots.Add(L.Point(degrees * Mathf.Deg2Rad, Between(43.2f, 45.4f)));
             }
 
-            foreach (float degrees in new[] { 12f, 27.5f, 31f, 151f, 169f, 214f, 240f, 262f, 277f, 300f, 312f, 355f })
+            foreach (float degrees in new[] { 12f, 27.5f, 31f, 151f, 169f, 214f, 240f, 262f, 279.5f, 298f, 312f, 355f })
             {
                 knots.Add(L.Point(degrees * Mathf.Deg2Rad, 53.6f));
             }
@@ -150,7 +155,7 @@ namespace MedievalCombat.Arena
             foreach (float degrees in EntranceDegrees)
             {
                 float theta = EntranceArch(degrees), into = L.OuterD - ArcadeDepth;
-                float side = degrees < 180f == degrees > 90f ? -1f : 1f; // the line bends away from the tunnel beside it
+                float side = degrees > 90f && degrees < 270f ? -1f : 1f; // the line bends away from the tunnel or the main gate beside it
                 // Out of the arch two farther on, along the wall, back in line, and in at this one.
                 float exit = C.Step(theta, side * 11.2f, L.OuterD);
                 var way = new List<Vector3> { L.Point(exit, into + 1f), L.Point(exit, L.OuterD + 1.8f) };
@@ -227,10 +232,10 @@ namespace MedievalCombat.Arena
             }
 
             // Along the ring street, from one side of the forum to the other.
-            Send(ThereAndBack((t, aside) => L.Point(t, (C.InnerD + C.RingStreetD) * 0.5f + aside), 131f * Mathf.Deg2Rad, 409f * Mathf.Deg2Rad, 1.0f, 60), 22, 7, spread: 0.2f);
+            Send(ThereAndBack((t, aside) => L.Point(t, (C.InnerD + C.RingStreetD) * 0.5f + aside), 131f * Mathf.Deg2Rad, 406.5f * Mathf.Deg2Rad, 1.0f, 60), 22, 7, spread: 0.2f);
             // About the square, from the plaza to the temple.
             Send(new RomanStreetFolk.Route(new[] { new Vector3(-11f, 0.03f, 76f), new Vector3(-10.5f, 0.03f, 121f), new Vector3(10.5f, 0.03f, 121f), new Vector3(11f, 0.03f, 76f) }), 9, 1);
-            Send(new RomanStreetFolk.Route(new[] { new Vector3(33.5f, 0.03f, 115f), new Vector3(34f, 0.03f, 140f), new Vector3(33f, 0.03f, 116f), new Vector3(13.5f, 0.03f, 116f), new Vector3(-34f, 0.03f, 121f), new Vector3(-37.6f, 0.3f, 98f), new Vector3(-35f, 0.03f, 118f), new Vector3(12f, 0.03f, 118.5f) }), 8, 2);
+            Send(new RomanStreetFolk.Route(new[] { new Vector3(33.5f, 0.03f, 115f), new Vector3(34f, 0.03f, 140f), new Vector3(33f, 0.03f, 116f), new Vector3(20f, 0.03f, 112.8f), new Vector3(-20f, 0.03f, 112.8f), new Vector3(-36.5f, 0.03f, 119f), new Vector3(-37.6f, 0.03f, 98f), new Vector3(-35f, 0.03f, 117f), new Vector3(-20f, 0.03f, 114.8f), new Vector3(20f, 0.03f, 114.8f) }), 8, 2);
 
             // The watch on the wall: up and down between two gates.
             int run = 0;

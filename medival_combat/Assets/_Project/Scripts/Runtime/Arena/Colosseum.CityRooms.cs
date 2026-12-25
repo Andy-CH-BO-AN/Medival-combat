@@ -446,7 +446,7 @@ namespace MedievalCombat.Arena
 
             Someone(Act.Talk, Look.Statesman, bay.At(-0.6f, y, -reach - 1.6f), bay.At(0.7f, y, -reach - 1.4f));
             Someone(Act.Talk, Look.Statesman, bay.At(0.7f, y, -reach - 1.3f), bay.At(-0.6f, y, -reach - 1.6f));
-            Someone(Act.Idle, Look.Woman, bay.At(half + 0.9f, 0.17f, 0.2f), bay.At(0f, y, 0f));
+            Someone(Act.Idle, Look.Woman, bay.At(half + 1.0f, 0.17f, 1.2f), bay.At(0f, y, 0f));
         }
 
         /// <summary>Three couches round a low table, wine and fruit, lamps: a dinner that is about to begin.</summary>
@@ -662,6 +662,12 @@ namespace MedievalCombat.Arena
             wall.Tint = dado * 1.2f;
             Reveal(wall, new Bay(hallBay.At(0f, 0f, inner - 1.2f), bay.Along, bay.Out), new Hole(0f, 2.2f, floor, 2.9f, 1.1f), 0f, 1.1f, sill: false);
             wall.Tint = Color.white;
+            foreach (float s in new[] { -1f, 1f }) // its sides are thick enough to stop at
+            {
+                _collision.Box(hallBay.At(s * 1.3f, floor + 1.5f, inner - 0.4f), new Vector3(0.4f, 3.2f, 1.7f), bay.FacingOut);
+            }
+
+            _collision.Box(hallBay.At(0f, floor + 3.6f, inner - 0.4f), new Vector3(2.6f, 1.4f, 1.7f), bay.FacingOut);
             const int across = 6;
             for (int i = 0; i < across; i++)
             {
@@ -823,7 +829,8 @@ namespace MedievalCombat.Arena
             Disc(marble, centre + up2, radius + 0.1f, 40);
             Level(marble, bay.At(-1.2f, floor + 0.005f, start + inner - 1.6f), bay.At(1.2f, floor + 0.005f, start + inner - 1.6f), bay.At(1.2f, floor + 0.005f, start + inner + 1.6f), bay.At(-1.2f, floor + 0.005f, start + inner + 1.6f), Vector3.up);
             marble.Tint = Color.white;
-            _collision.Quad(centre + up2 + new Vector3(-12f, 0f, -12f), centre + up2 + new Vector3(12f, 0f, -12f), centre + up2 + new Vector3(12f, 0f, 12f), centre + up2 + new Vector3(-12f, 0f, 12f), Vector3.up);
+            Disc(_collision, centre + up2, radius + 0.3f, 24);
+            _collision.Quad(hallBay.At(-1.3f, floor, inner - 1.4f), hallBay.At(1.3f, floor, inner - 1.4f), hallBay.At(1.3f, floor, inner + 1.2f), hallBay.At(-1.3f, floor, inner + 1.2f), Vector3.up);
             marble.Lathe(centre + up2, new[]
             {
                 new Vector2(5.4f, 0f), new Vector2(5.4f, 0.2f), new Vector2(5.05f, 0.2f), new Vector2(5.05f, 0.4f), new Vector2(4.7f, 0.4f), new Vector2(4.7f, 0.62f), new Vector2(4.25f, 0.62f), new Vector2(4.25f, 0.1f),
