@@ -262,7 +262,8 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.5f);
             MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
             PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
-            TownVillagerBrain[] brains = WithinEarshot(town);
+            player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>().Teleport(new Vector3(-7.5f, 0f, -1.5f), 0f); // the market
+            TownVillagerBrain[] brains = NearTo(town, new Vector3(-7.5f, 0f, -1.5f));
             foreach (TownVillagerBrain brain in brains)
             {
                 Townsperson one = Townsperson.Of(brain.gameObject);
@@ -316,7 +317,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TownVillagers_StartPeaceful_AndRetaliateBareHandedWhenOneIsHit()
+        public IEnumerator TownVillagers_StartPeaceful_RetaliateBareHandedWhenOneIsHit_AndJoinInWhereverYouRun()
         {
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
@@ -336,7 +337,7 @@ namespace MedievalCombat.Tests
             playerMotor.Teleport(new Vector3(-7.5f, 0f, -1.5f), 0f);
             yield return null;
 
-            TownVillagerBrain[] brains = WithinEarshot(town);
+            TownVillagerBrain[] brains = NearTo(town, player.transform.position);
             Assert.That(brains.Length, Is.GreaterThanOrEqualTo(12));
             foreach (TownVillagerBrain brain in brains)
             {
@@ -348,7 +349,7 @@ namespace MedievalCombat.Tests
                 Assert.That(combatant.Weapon.IsBareHanded, Is.True, $"{brain.name} fights bare-handed");
             }
 
-            // Record initial distances of other villagers to the player, then strike Villager_01.
+            // Record initial distances of other villagers to the player, then strike the nearest.
             TownVillagerBrain victim = brains[0];
             TownVillagerBrain[] others = brains.Skip(1).ToArray();
             float[] initialDistances = others
@@ -389,6 +390,20 @@ namespace MedievalCombat.Tests
                 Health h = other.GetComponent<Health>();
                 Assert.That(h.Current, Is.EqualTo(h.Max), $"{other.name} must not take friendly fire from fellow villagers");
             }
+
+            // Those too far off to have joined do so once he turns up near them.
+            TownVillagerBrain far = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).Where(b => !brains.Contains(b))
+                .OrderByDescending(b => Vector3.Distance(b.transform.position, player.transform.position)).First();
+            Assert.That(far.IsProvoked, Is.False, $"{far.name} is out of reach of it all");
+            playerMotor.Teleport(far.transform.position + far.transform.forward * 3f, 0f);
+            float joins = Time.time + 1f;
+            while (!far.IsProvoked)
+            {
+                Assert.That(Time.time, Is.LessThan(joins), $"{far.name} does not mind him");
+                yield return null;
+            }
+
+            Assert.That(far.Target, Is.EqualTo(player.transform));
         }
 
         /// <summary>
@@ -581,9 +596,10 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>The first villager and everybody who comes when he is struck: not the miller, who is across the river.</summary>
-        private static TownVillagerBrain[] WithinEarshot(MedievalTown town) =>
-            town.Villagers.Where(v => Vector3.Distance(v.position, town.Villagers[0].position) < 45f).Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
+        /// <summary>Everybody who goes for somebody here once he has struck one of them, the nearest first: not the miller, who is across the river.</summary>
+        private static TownVillagerBrain[] NearTo(MedievalTown town, Vector3 here) =>
+            town.Villagers.Where(v => Vector3.Distance(v.position, here) < TownVillagerBrain.JoinsWithin - 0.5f)
+                .OrderBy(v => Vector3.Distance(v.position, here)).Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
 
         /// <summary>A property block on a skinned mesh with an instanced material draws it see-through.</summary>
         private static void AssertDrawnSolid(Transform who)

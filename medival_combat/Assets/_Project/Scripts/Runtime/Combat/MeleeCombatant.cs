@@ -398,7 +398,7 @@ namespace MedievalCombat.Combat
             ? ShieldBashExtendedPose.position.z + shield.BashRadius + 0.2f
             : 0f;
 
-        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null && AtWork == null;
+        private bool IsReady => weapon != null && viewAnchor != null && !IsDead && !WeaponPoseSuspended && OnLadder == null && AtWork == null && InHand >= 1f;
 
         /// <summary>Raised on the attacker for every landed hit, after the target's Health was updated.</summary>
         public event Action<HitInfo, HitZone> HitLanded;
@@ -658,6 +658,7 @@ namespace MedievalCombat.Combat
         private void SetWeapon(WeaponDefinition next)
         {
             weapon = next;
+            TakeInHand();
             PunchingLeft = false;
             _nextPunchLeft = true;
             SpawnModel();
@@ -1070,6 +1071,7 @@ namespace MedievalCombat.Combat
         private void LateUpdate()
         {
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Weapons);
+            TickScabbard(Time.deltaTime);
             if (Rests && CurrentPhase == Phase.Idle)
             {
                 _rested += Time.deltaTime;

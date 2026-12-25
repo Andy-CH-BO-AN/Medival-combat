@@ -42,12 +42,12 @@ namespace MedievalCombat.Feedback
         /// <summary>A gong or a horn is heard over the whole field, yet from its side of it.</summary>
         private const float SignalSpatial = 0.4f;
 
-        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result, Hoof, Breath, Signal }
+        private enum Kind { Impact, Block, Whoosh, Cry, Step, Cheer, Result, Hoof, Breath, Signal, Shout, Mob }
 
         private static readonly Dictionary<Kind, int> MaxVoices = new Dictionary<Kind, int>
         {
             { Kind.Impact, 6 }, { Kind.Block, 4 }, { Kind.Whoosh, 4 }, { Kind.Cry, 3 }, { Kind.Step, 4 }, { Kind.Cheer, 1 }, { Kind.Result, 1 }, { Kind.Hoof, 8 },
-            { Kind.Breath, 2 }, { Kind.Signal, 4 },
+            { Kind.Breath, 2 }, { Kind.Signal, 4 }, { Kind.Shout, 5 }, { Kind.Mob, 2 },
         };
 
         private sealed class Voice
@@ -124,6 +124,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.BladeDrawn += OnBladeDrawn;
             MountSteps.Any += OnMountStep;
             GamePause.Changed += OnPauseChanged;
             WeatherController.AnyWeatherApplied += OnWeatherApplied;
@@ -134,6 +135,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.BladeDrawn -= OnBladeDrawn;
             MountSteps.Any -= OnMountStep;
             GamePause.Changed -= OnPauseChanged;
             WeatherController.AnyWeatherApplied -= OnWeatherApplied;
@@ -175,6 +177,10 @@ namespace MedievalCombat.Feedback
             {
                 _nextRefresh = Time.unscaledTime + RefreshSeconds;
                 Refresh();
+            }
+            else if (MeleeCombatant.All.Count != _known)
+            {
+                MeetFighters(); // somebody has just stepped into a fight, and may be struck at once
             }
 
             Footsteps();
@@ -365,7 +371,12 @@ namespace MedievalCombat.Feedback
                 case SoundId.RamBlow:
                 case SoundId.WoodCrash:
                     return Kind.Signal;
+                case SoundId.Shout:
+                    return Kind.Shout;
+                case SoundId.MobRoar:
+                    return Kind.Mob;
                 case SoundId.Whoosh:
+                case SoundId.SwordDraw:
                     return Kind.Whoosh;
                 case SoundId.Pain:
                 case SoundId.Death:
@@ -395,17 +406,27 @@ namespace MedievalCombat.Feedback
 
         // ------------------------------------------------------------------ fighters, crowd, match
 
-        /// <summary>Picks up new fighters, the duel and the colosseum; drops destroyed fighters.</summary>
-        private void Refresh()
+        private int _known; // fighters about when last looked
+
+        private void MeetFighters()
         {
-            foreach (MeleeCombatant combatant in FindObjectsByType<MeleeCombatant>())
+            _known = MeleeCombatant.All.Count;
+            for (int i = 0; i < _known; i++)
             {
+                MeleeCombatant combatant = MeleeCombatant.All[i];
                 if (!_fighters.ContainsKey(combatant))
                 {
                     _fighters.Add(combatant, Hook(combatant));
                 }
             }
+        }
 
+        private void OnBladeDrawn(MeleeCombatant fighter) => Play(SoundId.SwordDraw, fighter.transform.position + Vector3.up);
+
+        /// <summary>Picks up new fighters, the duel and the colosseum; drops destroyed fighters.</summary>
+        private void Refresh()
+        {
+            MeetFighters();
             _gone.Clear();
             foreach (KeyValuePair<MeleeCombatant, Fighter> pair in _fighters)
             {

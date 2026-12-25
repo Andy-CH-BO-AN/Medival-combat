@@ -16,6 +16,7 @@
 | `.CityCountry` | 地形、樹、河、水道、農莊 |
 | `.CityPeople` `RomanStreetFolk` | 誰站哪、誰走哪條路。遠處的人是錄好的頂點，沒有 Animator |
 | `RomanCloseUp` `RomanFigures` | 最近的 12 人換成完整模型和骨架；`RomanFigures` 讀錄好的檔案 |
+| `RomanMob` `RomanFighter` `RomanCitizens` | 打了路人之後的全城圍攻，見下面 |
 | `RomanCityView` | 決定什麼要畫、什麼要動 |
 
 畫 lot 的程式在另一條執行緒跑：只能碰 `MeshBuilder` 和數字，不能建 `Mesh`、`GameObject` 或讀場景。隨機一律用 `Next`、`Chance`、`Any`，結果才會每次一樣。
@@ -30,6 +31,26 @@
 
 `RomanCityView.Sparing` 把這些全部關掉做比較。開場按 F3（Mac 上通常是 Fn+F3）顯示每格時間和現在畫了多少，F4 切換，收起來會自動開回去；GPU 那格量的是第一個指令到最後一個指令，在 Mac 上會含排隊，比每格時間長時以每格為準；每一段寫一行到 log（`City frame times:`）。會戰裡的 F3 是另一個，見 [battles.md](battles.md)。
 
+## 打了路人
+
+`RomanMob` 掛在開場的 `ArenaLobby` 上。玩家打中任何一個市民，全城就敵視他：走到哪，30 公尺內的人都放下手邊的事加入，沒有人數上限，追到他倒下為止。3 秒後他在沙地醒來，所有人回到原位；倒下的人不會回來，直到重新載入場景。
+
+一個人有兩種身體：
+
+- **人群**：先聽到、轉身、丟下東西、拔劍或叫罵，再跑過來，圍成一圈等。還是 `RomanStreetFolk` 錄好的動作，只是位置由 `RomanMob` 給；沒有碰撞，靠 `NavGround` 不穿牆，靠彼此推開不重疊（`RomanMob.Crowding`）。每格最多 8 個人重新找路，遠的隔 2 到 3 格走一步。
+- **打手**（`RomanFighter`）：離玩家 6.5 公尺內的人換成真的士兵：`MeleeCombatant`、`SoldierBody`、`TownVillagerBrain`，穿同一個模型，從同一個姿勢接下去。同時最多 24 個（`AtOnce`），倒一個，圈子最裡面的補上。這是能出手的人數，不是追來的人數。
+- **還沒打中之前**：出招、放箭、騎馬衝撞的那一刻，會被打到的人先換成打手，所以砍得到、射得倒。沒打中的話，2.5 秒後他們接著做原來的事。
+- 打手事先一個一個做好，收在城底下（`Muster`），換的那一格不用等。
+
+各種地方：
+
+- **看台**：玩家在看台上時，身邊的觀眾（17 公尺內）會站起來，跨過座位過來。在沙地上時觀眾不下來，街上的人從隧道進來。
+- **屋裡、城牆上**：照走得到的路過來，上下差 14 公尺內都算。
+- **騎馬**：一樣被圍，撞得倒擋在前面的人。
+- 男人拔短劍，衛兵用矛，角鬥士拿劍，女人和元老空手。`Resources/RomanCitizens.asset` 記誰用哪個骨架和武器，所以改它不用重建場景。
+
+F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
+
 ## 加東西
 
 - 新的房子或攤位：在負責的檔案裡加，用 `For(Detail.Near, ...)` 包小東西，碰撞畫進 `_collision`。
@@ -37,8 +58,8 @@
 - 新的室內：`Room(...)` 加 `_lot.Rooms.Add(範圍)`，家具放 `Detail.Inside`，人用 `Someone(...)`。室內顏色已經乘上 `Indoors`，因為天空光會照進屋裡。
 - 石雕：神廟山牆上的神是城裡的人換成大理石，`RomanFigures.Cut(...)` 取一個姿勢，`MeshBuilder.Shape(...)` 畫進大理石網格，不多一個物件。
 - 新的動作或角色：改 `scripts/gen-street-folk.py`，重產 `Models/Spectators/` 裡的 `StreetFolk.bytes`、貼圖和看台用的 `Spectators.txt`。
-- 要讓他們拿武器、還手：`RomanCloseUp` 的骨架名稱和階層跟專案的士兵一樣，武器可以掛在 `hand_r`。目前只播錄好的動作，沒有 Animator，也沒有 `MeleeCombatant`。
+- 每個錄好的人除了 17 根骨頭，後面還記了手上和腰上東西的位置（劍鞘、劍、矛、布袋），`RomanCloseUp` 照著掛真的模型。骨架名稱和階層跟專案的士兵一樣。
 
 材質在 `ColosseumBuilder`。貼圖 `Stucco`、`Basalt` 由 `scripts/gen-roman-stone.py` 產生。
 
-測試：`ColosseumTests`。
+測試：`ColosseumTests`；圍攻在 `ArenaLobbyTests`。

@@ -19,7 +19,7 @@ namespace MedievalCombat.Arena
     {
         // In the order of LOOKS and ACTS in the script.
         public enum Look { Man, Statesman, Woman, Guard, Fighter, Horse }
-        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard, Rest, Clap, Fist, Cheer }
+        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard, Rest, Clap, Fist, Cheer, Draw, Run, Rage }
 
         /// <summary>A place where somebody does something, standing or sitting.</summary>
         public struct Post
@@ -88,6 +88,74 @@ namespace MedievalCombat.Arena
             public float NextIn;
         }
 
+        /// <summary>How somebody near by holds himself, bone by bone, in his own space: he goes on from here when he begins something else.</summary>
+        internal sealed class Pose
+        {
+            /// <summary>He was seen so long ago that nobody remembers how he stood (s).</summary>
+            private const float Forgotten = 0.3f;
+
+            public readonly Vector3[] At;
+            public readonly Quaternion[] Turned;
+            private readonly Vector3[] _fromAt;
+            private readonly Quaternion[] _fromTurned;
+            private RomanFigures.Move _move;
+            private float _asOf = float.NegativeInfinity, _left;
+
+            public Pose(int bones) => (At, Turned, _fromAt, _fromTurned) = (new Vector3[bones], new Quaternion[bones], new Vector3[bones], new Quaternion[bones]);
+
+            public bool IsKnown(float clock) => clock - _asOf < Forgotten;
+
+            /// <summary>What <see cref="At"/> and <see cref="Turned"/> hold is how he stands now, whoever put it there.</summary>
+            public void Is(float clock) => (_asOf, _move, _left) = (clock, null, 0f);
+
+            /// <summary>His time is counted by another clock from now on.</summary>
+            public void Rebase(float was, float now) => _asOf += now - was;
+
+            /// <summary>He is at this moment of this movement, or on his way over to it.</summary>
+            /// <param name="step">How much of that way he makes now (1: all).</param>
+            public void Take(RomanFigures.Move move, float moment, float clock, float step)
+            {
+                bool known = IsKnown(clock);
+                if (move != _move || !known)
+                {
+                    _left = known ? 1f : 0f;
+                    if (known)
+                    {
+                        At.CopyTo(_fromAt, 0);
+                        Turned.CopyTo(_fromTurned, 0);
+                    }
+
+                    _move = move;
+                }
+
+                _asOf = clock;
+                RomanFigures.Sample(move, moment, At, Turned);
+                if (_left <= 0f)
+                {
+                    return;
+                }
+
+                _left = Mathf.Max(0f, _left - step);
+                float back = Mathf.SmoothStep(0f, 1f, _left);
+                for (int i = 0; i < At.Length; i++)
+                {
+                    At[i] = Vector3.LerpUnclamped(At[i], _fromAt[i], back);
+                    Turned[i] = Quaternion.SlerpUnclamped(Turned[i], _fromTurned[i], back);
+                }
+            }
+        }
+
+        /// <summary>What somebody was at before he was called away, to go back to it.</summary>
+        private struct Business
+        {
+            public Act Act;
+            public Vector3 At;
+            public float Yaw, Phase, Along, Range;
+            public Route Route;
+            public Queue Line;
+            public Person Beside;
+        }
+
         internal sealed class Person
         {
             public Look Look;
@@ -108,10 +176,18 @@ namespace MedievalCombat.Arena
             public float Moved, Distance;
             /// <summary>What he pulls: a cart that rolls along behind.</summary>
             public Transform[] Wheels;
+            /// <summary>Somebody else moves him and says how far into what he does he is (<see cref="Moment"/>, 0 to 1).</summary>
+            public bool Free;
+            public float Moment;
+            /// <summary>His horse stands until its driver is back.</summary>
+            public bool Held;
+            public Pose Pose;
         }
 
         /// <summary>The three thinned-out levels of a figure end at these distances (m); in the stands, where many sit close together, sooner.</summary>
         public static readonly float[] Reach = { 16f, 45f, 150f }, ReachInTheStands = { 9f, 45f, 150f };
+        /// <summary>And in a crowd of hundreds who all come to one place (<see cref="RomanMob"/>).</summary>
+        public static readonly float[] ReachInAMob = { 10f, 36f, 150f };
         /// <summary>So many of the nearest are whole models, if they are this near (m); from a little farther they are recorded again.</summary>
         public const int CloseUps = 12;
         public const float CloseWithin = 10f, CloseBeyond = 11.5f;
@@ -126,6 +202,7 @@ namespace MedievalCombat.Arena
         private readonly List<Queue> _queues = new List<Queue>();
         private readonly List<Person> _near = new List<Person>();
         private readonly Stack<Person> _away = new Stack<Person>();
+        private readonly Dictionary<Person, Business> _called = new Dictionary<Person, Business>();
         private RomanCloseUp[] _whole;
         private float[] _reach = Reach;
         private float _shadows = ShadowWithin;
@@ -156,9 +233,10 @@ namespace MedievalCombat.Arena
             new Color(0.62f, 0.46f, 0.34f), new Color(0.56f, 0.62f, 0.42f), new Color(1.10f, 0.98f, 0.88f), new Color(0.72f, 0.40f, 0.44f),
         };
 
-        /// <param name="moves">Whether anybody can see them at the moment.</param>
+        /// <param name="moves">Whether anybody can see them at the moment; null: somebody else lets the time pass for them.</param>
+        /// <param name="passable">Blades go through the nearest too, though feet do not.</param>
         /// <param name="eyes">Where the player's eyes are and which way they look, in the colosseum's space.</param>
-        internal bool Begin(TextAsset recorded, Material material, Func<bool> moves, Func<(Vector3 at, Vector3 way)> eyes, float[] reach)
+        internal bool Begin(TextAsset recorded, Material material, Func<bool> moves, Func<(Vector3 at, Vector3 way)> eyes, float[] reach, bool passable = false)
         {
             if (!RomanFigures.Read(recorded))
             {
@@ -166,13 +244,13 @@ namespace MedievalCombat.Arena
             }
 
             (_moves, _eyes, _reach) = (moves, eyes, reach);
-            _shadows = reach == Reach ? ShadowWithin : reach[0]; // the rest of the public throws none either
+            _shadows = reach == Reach ? ShadowWithin : reach == ReachInAMob ? reach[1] : reach[0]; // the rest of the public throws none either
             _skins = Array.ConvertAll(Skins, skin => Tinted(material, skin));
             _dyes = Array.ConvertAll(Dyes, dye => Tinted(material, dye));
             _whole = new RomanCloseUp[CloseUps];
             for (int i = 0; i < CloseUps; i++)
             {
-                _whole[i] = new RomanCloseUp(transform, i);
+                _whole[i] = new RomanCloseUp(transform, i, passable);
             }
 
             return true;
@@ -241,6 +319,167 @@ namespace MedievalCombat.Arena
             person.Body.gameObject.SetActive(false);
             _people.Remove(person);
             _away.Push(person);
+        }
+
+        /// <summary>
+        /// Everybody within <paramref name="reach"/> metres of this place, on the ground plan (in the colosseum's
+        /// space), but horses; and not whoever is on another floor, <paramref name="above"/> metres up or down.
+        /// </summary>
+        internal void Around(Vector3 place, float reach, float above, List<Person> into)
+        {
+            foreach (Person person in _people)
+            {
+                Vector3 off = person.At - place;
+                if (person.Look != Look.Horse && off.x * off.x + off.z * off.z <= reach * reach && Mathf.Abs(off.y) <= above)
+                {
+                    into.Add(person);
+                }
+            }
+        }
+
+        /// <summary>He drops what he is at and leaves these streets for <paramref name="to"/>. What he was at is kept for him.</summary>
+        internal void CallAway(Person person, RomanStreetFolk to)
+        {
+            var was = new Business { Act = person.Act, At = person.At, Yaw = person.Yaw, Phase = person.Phase, Along = person.Along, Range = person.Range, Route = person.Route, Beside = person.Beside };
+            foreach (Queue queue in _queues)
+            {
+                if (queue.Line.Remove(person))
+                {
+                    was.Line = queue;
+                }
+            }
+
+            if (person.Beside != null)
+            {
+                person.Beside.Held = true;
+            }
+
+            _called[person] = was;
+            person.Moment = Now(person).moment;
+            Hand(person, to);
+            (person.Route, person.Beside, person.Halted, person.Blocked, person.Free, person.Range) = (null, null, false, false, true, _reach[2]);
+        }
+
+        /// <summary>He is back where he was called away from, as if nothing had happened.</summary>
+        internal void TakeBack(Person person, RomanStreetFolk from)
+        {
+            if (!_called.TryGetValue(person, out Business was))
+            {
+                return;
+            }
+
+            _called.Remove(person);
+            from.Hand(person, this);
+            (person.Act, person.At, person.Yaw, person.Phase, person.Along, person.Range, person.Route, person.Beside) = (was.Act, was.At, was.Yaw, was.Phase, was.Along, was.Range, was.Route, was.Beside);
+            person.Free = false;
+            if (was.Line != null)
+            {
+                was.Line.Line.Add(person);
+                was.Line.Line.Sort((a, b) => b.Along.CompareTo(a.Along));
+            }
+
+            if (was.Beside != null)
+            {
+                was.Beside.Held = false;
+            }
+
+            if (person.Route != null && was.Line == null)
+            {
+                Follow(person);
+            }
+
+            Place(person);
+        }
+
+        /// <summary>He will not come back. A cart without its driver is taken away.</summary>
+        internal void Forget(Person person)
+        {
+            if (_called.TryGetValue(person, out Business was) && was.Beside != null)
+            {
+                _people.Remove(was.Beside);
+                Destroy(was.Beside.Body.gameObject);
+            }
+
+            _called.Remove(person);
+            Destroy(person.Body.gameObject);
+        }
+
+        /// <summary>One of the public from the stands, who has got up and will not sit down again: he is <paramref name="to"/>'s now.</summary>
+        internal void Release(Person person, RomanStreetFolk to)
+        {
+            person.Moment = Now(person).moment;
+            Hand(person, to);
+            (person.Free, person.Range) = (true, _reach[2]);
+        }
+
+        private void Hand(Person person, RomanStreetFolk to)
+        {
+            if (person.Slot >= 0)
+            {
+                Release(_whole[person.Slot]);
+            }
+
+            _people.Remove(person);
+            person.Pose?.Rebase(_clock, to._clock);
+            person.Body.SetParent(to.transform, false);
+            to._people.Add(person);
+        }
+
+        /// <summary>All but the horses.</summary>
+        internal void Everybody(List<Person> into)
+        {
+            foreach (Person person in _people)
+            {
+                if (person.Look != Look.Horse)
+                {
+                    into.Add(person);
+                }
+            }
+        }
+
+        /// <summary>He is not to be seen for now: a soldier stands where he stood.</summary>
+        internal void StepAside(Person person)
+        {
+            if (person.Slot >= 0)
+            {
+                Release(_whole[person.Slot]);
+            }
+
+            person.Body.gameObject.SetActive(false);
+            _people.Remove(person);
+        }
+
+        /// <summary>Here he is again, among these.</summary>
+        internal void Return(Person person)
+        {
+            person.Shown = true;
+            person.Body.gameObject.SetActive(true);
+            person.Level = person.Frame = -1;
+            person.Moved = 0f;
+            person.Distance = (person.At + Vector3.up - _eyes().at).magnitude;
+            Place(person);
+            _people.Add(person);
+        }
+
+        /// <summary>A pose for somebody else to fill in: he goes on from there.</summary>
+        internal Pose Blank(Person person)
+        {
+            person.Pose ??= new Pose(RomanFigures.MoveOf(person.Look, person.Act).Bones);
+            person.Pose.Is(_clock);
+            return person.Pose;
+        }
+
+        /// <summary>Where his bones are this moment: as he was last seen, or as what he does has them.</summary>
+        internal Pose PoseOf(Person person)
+        {
+            person.Pose ??= new Pose(RomanFigures.MoveOf(person.Look, person.Act).Bones);
+            if (!person.Pose.IsKnown(_clock))
+            {
+                (Act act, float moment) = Now(person);
+                person.Pose.Take(RomanFigures.MoveOf(person.Look, act), moment, _clock, 1f);
+            }
+
+            return person.Pose;
         }
 
         /// <summary>Somebody who walks round and round, <paramref name="offset"/> metres to the right of the line.</summary>
@@ -355,7 +594,12 @@ namespace MedievalCombat.Arena
 
         private void Update()
         {
-            if (_moves == null || !Application.isPlaying || !_moves())
+            if (_moves == null)
+            {
+                return; // Advance is called for them
+            }
+
+            if (!Application.isPlaying || !_moves())
             {
                 Posed = Whole = 0;
                 return;
@@ -416,7 +660,7 @@ namespace MedievalCombat.Arena
                     _near.Add(person);
                 }
 
-                ShadowCastingMode shadows = (!sparing && _shadows >= ShadowWithin) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                ShadowCastingMode shadows = (!sparing && _reach != ReachInTheStands) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 if (person.Renderer.shadowCastingMode != shadows)
                 {
                     person.Renderer.shadowCastingMode = shadows;
@@ -444,7 +688,7 @@ namespace MedievalCombat.Arena
                 person.Body.localRotation = Quaternion.Euler(0f, person.Yaw, 0f);
             }
 
-            Nearest(eye, looking);
+            Nearest(eye, looking, seconds);
         }
 
         private void Step(Person person, float seconds, Vector3 eye)
@@ -454,7 +698,7 @@ namespace MedievalCombat.Arena
             Vector3 off = eye - person.At;
             float ahead = off.x * way.x + off.z * way.z, aside = Mathf.Abs(off.x * way.z - off.z * way.x);
             bool cart = person.Look == Look.Horse;
-            person.Blocked = person.Beside?.Blocked ?? (Mathf.Abs(off.y) < 2.4f && ahead > 0f && ahead < (cart ? 2.6f : 1.1f) && aside < (cart ? 1.1f : 0.5f));
+            person.Blocked = person.Held || (person.Beside?.Blocked ?? (Mathf.Abs(off.y) < 2.4f && ahead > 0f && ahead < (cart ? 2.6f : 1.1f) && aside < (cart ? 1.1f : 0.5f)));
             if (person.Blocked)
             {
                 return;
@@ -529,6 +773,11 @@ namespace MedievalCombat.Arena
         private (Act act, float moment) Now(Person person)
         {
             Act act = person.Act;
+            if (person.Free)
+            {
+                return (act, person.Moment);
+            }
+
             if (person.Blocked)
             {
                 act = RomanFigures.Of(person.Look, Act.Idle, 0) != null ? Act.Idle : Act.Guard;
@@ -543,7 +792,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The few who are closest are whole, move smoothly and can be bumped into.</summary>
-        private void Nearest(Vector3 eye, Vector3 looking)
+        private void Nearest(Vector3 eye, Vector3 looking, float seconds)
         {
             // Whoever has a model keeps it a little longer, or two at the same distance would take turns.
             _near.Sort((a, b) => (a.Distance - (a.Slot >= 0 ? Stays : 0f)).CompareTo(b.Distance - (b.Slot >= 0 ? Stays : 0f)));
@@ -587,7 +836,7 @@ namespace MedievalCombat.Arena
                     continue;
                 }
 
-                whole.Show(move, moment, person);
+                whole.Show(move, moment, person, _clock, seconds);
                 person.Frame = -1;
                 Posed++;
                 Whole++;

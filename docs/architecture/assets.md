@@ -13,7 +13,7 @@ Repo 是公開的：放進來的檔案等於再散布。匯入前先查授權，
 
 ## 武器與盾
 
-`Models/Weapons/` 底下各武器、各盾一份 `ATTRIBUTION.md`。單手劍與聖騎士盾經 SagaBurst 取用（Efarys，分別為 CC BY-SA 4.0 與 CC BY 4.0）。長劍來自 DJMaesen（CC BY 4.0）。其餘多為作者提供給 SagaBurst 的 Meshy 模型。
+`Models/Weapons/` 底下各武器、各盾一份 `ATTRIBUTION.md`。單手劍與聖騎士盾經 SagaBurst 取用（Efarys，分別為 CC BY-SA 4.0 與 CC BY 4.0）。長劍來自 DJMaesen（CC BY 4.0）。羅馬短劍和鞘是自製。其餘多為作者提供給 SagaBurst 的 Meshy 模型。
 
 ## 坐騎、雕像、場景
 

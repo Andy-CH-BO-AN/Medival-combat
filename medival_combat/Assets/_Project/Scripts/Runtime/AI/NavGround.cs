@@ -29,7 +29,8 @@ namespace MedievalCombat.AI
             public readonly NavMeshDataInstance Instance;
 
             /// <param name="sources">Null: nothing is there yet, <see cref="WorkOut"/> follows.</param>
-            public Kind(float radius, float height, List<NavMeshBuildSource> sources, Bounds bounds)
+            /// <param name="grain">How fine it is looked at (m); 0: as fine as Unity does by itself, a third of the radius.</param>
+            public Kind(float radius, float height, List<NavMeshBuildSource> sources, Bounds bounds, float grain = 0f)
             {
                 NavMeshBuildSettings s = NavMesh.CreateSettings(); // an agent type of its own
                 s.agentRadius = radius;
@@ -37,6 +38,11 @@ namespace MedievalCombat.AI
                 s.agentClimb = Step;
                 s.agentSlope = Slope;
                 s.minRegionArea = 4f; // no islands on table tops
+                if (grain > 0f)
+                {
+                    (s.overrideVoxelSize, s.voxelSize) = (true, grain);
+                }
+
                 Settings = s;
                 Filter = new NavMeshQueryFilter { agentTypeID = s.agentTypeID, areaMask = NavMesh.AllAreas };
                 Data = sources != null ? NavMeshBuilder.BuildNavMeshData(s, sources, bounds, Vector3.zero, Quaternion.identity) : new NavMeshData(s.agentTypeID);
@@ -66,11 +72,14 @@ namespace MedievalCombat.AI
         public static NavGround Current { get; private set; }
         private static NavGround _coming;
 
-        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds)
+        private readonly bool _nobodyRides;
+
+        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f)
         {
             _bounds = bounds;
-            _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds);
-            _riding = new Kind(0.8f, 2.7f, sources != null ? Without(sources, bounds, true) : null, bounds);
+            _nobodyRides = onFootOnly;
+            _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds, grain);
+            _riding = onFootOnly ? _foot : new Kind(0.8f, 2.7f, sources != null ? Without(sources, bounds, true) : null, bounds);
         }
 
         /// <summary>What there is for a mount, or for a man on foot: without the places closed to it.</summary>
@@ -95,8 +104,8 @@ namespace MedievalCombat.AI
 
             _again = false;
             List<NavMeshBuildSource> sources = Sources(_bounds);
-            _working = 2;
-            foreach (bool riding in new[] { false, true })
+            _working = _nobodyRides ? 1 : 2;
+            foreach (bool riding in _nobodyRides ? new[] { false } : new[] { false, true })
             {
                 (riding ? _riding : _foot).WorkOut(Without(sources, _bounds, riding), _bounds).completed += _ =>
                 {
@@ -172,12 +181,15 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done.</summary>
-        public static IEnumerator Prepare(Bounds bounds)
+        /// <param name="onFootOnly">Nobody will ask for a rider: half the work.</param>
+        /// <param name="grain">How fine it is looked at (m): coarser for a large place. 0: a third of a man's breadth.</param>
+        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f)
         {
             Clear();
             List<NavMeshBuildSource> sources = Sources(bounds);
-            NavGround ground = _coming = new NavGround(null, bounds);
-            AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds), riding = ground._riding.WorkOut(Without(sources, bounds, true), bounds);
+            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain);
+            AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds);
+            AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(Without(sources, bounds, true), bounds);
             while (!foot.isDone || !riding.isDone)
             {
                 yield return null;
@@ -190,26 +202,33 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>What there is to stand on and to bump into, without fighters and mounts.</summary>
+        /// <summary>What there is to stand on and to bump into, without fighters, mounts and those who only stand about.</summary>
         private static List<NavMeshBuildSource> Sources(Bounds bounds)
         {
             Physics.SyncTransforms();
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             sources.RemoveAll(s => s.component is Collider c && (c.isTrigger || c is CharacterController
-                || c.GetComponentInParent<Health>() != null || c.GetComponentInParent<Rigidbody>() != null));
+                || c.GetComponentInParent<Health>() != null || c.GetComponentInParent<RomanStreetFolk>() != null || c.GetComponentInParent<Rigidbody>() != null));
             return sources;
         }
 
         public static void Clear()
         {
             Current?.Unlink();
-            Current?._foot.Remove();
-            Current?._riding.Remove();
+            Current?.Remove();
             Current = null;
-            _coming?._foot.Remove();
-            _coming?._riding.Remove();
+            _coming?.Remove();
             _coming = null;
+        }
+
+        private void Remove()
+        {
+            _foot.Remove();
+            if (!_nobodyRides)
+            {
+                _riding.Remove();
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -264,6 +283,24 @@ namespace MedievalCombat.AI
 
             until = blocked ? hit.position : to;
             return !blocked;
+        }
+
+        /// <summary>
+        /// A step from one place on the ground to another beside it, no farther than the next wall or edge. For
+        /// those who have no body to bump into things with. Off the known ground it is refused.
+        /// </summary>
+        public bool TryStep(Vector3 from, Vector3 to, out Vector3 place)
+        {
+            place = from;
+            if (!NavMesh.SamplePosition(from, out NavMeshHit start, 0.6f, _foot.Filter))
+            {
+                return false;
+            }
+
+            to.y = start.position.y;
+            NavMesh.Raycast(start.position, to, out NavMeshHit end, _foot.Filter);
+            place = NavMesh.SamplePosition(end.position, out NavMeshHit on, 0.6f, _foot.Filter) ? on.position : start.position;
+            return true;
         }
 
         /// <summary>

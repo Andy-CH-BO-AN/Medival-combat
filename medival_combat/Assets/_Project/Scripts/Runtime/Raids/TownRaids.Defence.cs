@@ -38,7 +38,7 @@ namespace MedievalCombat.Raids
         /// <summary>Nobody of the town is after the player, and he is on his feet.</summary>
         private bool IsCalm()
         {
-            if (_player == null || _player.IsDead)
+            if (_player == null || _player.IsDead || TownVillagerBrain.EnemyOf(transform) == _player.transform)
             {
                 return false;
             }
