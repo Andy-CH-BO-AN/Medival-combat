@@ -385,9 +385,14 @@ namespace MedievalCombat.AI
         private void Face(float dt)
         {
             Vector3 aimPoint = _self.HasBow ? AimPoint() : Target.position + Vector3.up * aimHeight;
-            if (GoesRound && !_self.HasBow && FlatToTarget().sqrMagnitude > 4f)
+            if (GoesRound && !_self.HasBow)
             {
-                aimPoint = _round[0] + Vector3.up * aimHeight; // he looks where he goes
+                // He looks where he goes, but not away from somebody who can strike him over a fence.
+                float reach = _targetCombatant != null ? Mathf.Max(_targetCombatant.ApproximateReach, _targetCombatant.ApproximateThrustReach) : 0f;
+                if (FlatToTarget().magnitude > Mathf.Max(_ringRadius, reach) + 1f)
+                {
+                    aimPoint = _round[0] + Vector3.up * aimHeight;
+                }
             }
 
             Vector3 to = aimPoint - transform.position;

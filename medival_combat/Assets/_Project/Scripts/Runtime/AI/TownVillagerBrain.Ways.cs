@@ -10,6 +10,8 @@ namespace MedievalCombat.AI
         private const float AtCorner = 0.35f, LooksEvery = 0.4f;
         /// <summary>So close to home he goes straight there, however tightly it stands between other things (m).</summary>
         private const float NearHome = 1.2f;
+        /// <summary>From here he goes straight for somebody who has got up on a table or a cart, or they would all queue for the same spot beside it (m).</summary>
+        private const float RoundTheTable = 3f;
 
         private readonly List<Vector3> _round = new List<Vector3>();
         private float _nextWayAt;
@@ -29,8 +31,8 @@ namespace MedievalCombat.AI
 
             if (Time.time >= _nextWayAt)
             {
-                _nextWayAt = Time.time + LooksEvery + _slotIndex % 8 * 0.02f; // not all of them in the same frame
-                if (ground.IsStraight(transform.position, goal, false, out _))
+                _nextWayAt = Time.time + LooksEvery + InTurn;
+                if (ground.IsStraight(transform.position, goal, false, out _) || IsUpOnSomethingNear(ground, goal))
                 {
                     _round.Clear();
                 }
@@ -48,19 +50,23 @@ namespace MedievalCombat.AI
             return GoesRound ? _round[0] : goal;
         }
 
+        /// <summary>So that they do not all look in the same frame when the whole town is roused (s).</summary>
+        private float InTurn => _slotIndex % 8 * 0.02f;
+
+        private bool IsUpOnSomethingNear(NavGround ground, Vector3 goal)
+        {
+            Vector3 to = goal - transform.position, breast = Vector3.up * aimHeight;
+            return to.sqrMagnitude < RoundTheTable * RoundTheTable && !ground.TryPlace(goal, false, out _, 0.45f) && !SightBlocked(transform.position + breast, to);
+        }
+
         private void ForgetWay()
         {
             _round.Clear();
-            _nextWayAt = 0f;
+            _nextWayAt = Time.time + InTurn;
         }
 
         private bool IsBehindWall()
         {
-            if (!GoesRound)
-            {
-                return false;
-            }
-
             Vector3 eye = _self.ViewAnchor != null ? _self.ViewAnchor.position : transform.position + Vector3.up * 1.6f;
             return SightBlocked(eye, Target.position + Vector3.up * aimHeight - eye);
         }

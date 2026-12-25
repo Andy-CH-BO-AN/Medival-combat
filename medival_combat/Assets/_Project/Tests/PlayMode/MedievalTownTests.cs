@@ -544,7 +544,9 @@ namespace MedievalCombat.Tests
 #endif
             yield return null;
             MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            Object.DestroyImmediate(town.GetComponent<TownRaids>()); // it would work out the ground anew meanwhile
             NavGround.Build(RaidPlan.Of(town.gameObject).Ground);
+            TestClock.Fast();
             PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
             player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>().Teleport(new Vector3(15.0f, 0f, -7.3f), 0f);
             yield return null;
@@ -576,6 +578,7 @@ namespace MedievalCombat.Tests
         [UnityTearDown]
         public IEnumerator UnloadScenes()
         {
+            TestClock.Restore();
             NavGround.Clear();
             foreach (string path in new[] { DuelTownPath, ExploreTownPath })
             {
