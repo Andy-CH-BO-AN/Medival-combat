@@ -849,7 +849,10 @@ namespace MedievalCombat.Arena
                 foreach (float side in new[] { -1f, 1f })
                 {
                     // Beside the way through; on the ladder's side, past the ladder (the tangent runs to the left of one who goes out).
-                    SpawnGuard(center + tangent * (side * (side == -gate.LadderSide ? 4.2f : 2.1f)), outward, NextMelee());
+                    // Where the other side is cramped, he stands out before the gate there.
+                    bool byLadder = side == -gate.LadderSide;
+                    Vector3 post = !byLadder && gate.Cramped ? L.PalisadePoint(theta, 3.4f) + tangent * (side * 2.4f) : center + tangent * (side * (byLadder ? 4.2f : 2.1f));
+                    SpawnGuard(post, outward, NextMelee());
                 }
             }
 
@@ -874,7 +877,7 @@ namespace MedievalCombat.Arena
             // 4. Stone bridge & watermill guards (3).
             Vector3 bridgeAxis = L.BridgeAxis;
             Vector3 bridgeAside = Vector3.Cross(Vector3.up, bridgeAxis);
-            SpawnGuard(L.BridgeEnd(-1.12f) + bridgeAside * 1.9f, bridgeAxis, NextMelee());
+            SpawnGuard(L.BridgeEnd(-0.97f) + bridgeAside * 1.6f, bridgeAxis, NextMelee());
             SpawnGuard(L.BridgeEnd(1.12f) - bridgeAside * 1.9f, -bridgeAxis, NextMelee());
             Vector3 millPos = L.WatermillPosition;
             SpawnGuard(new Vector3(millPos.x - 4.4f, 0f, millPos.z - 2.6f), Vector3.left, NextMelee());
@@ -889,66 +892,40 @@ namespace MedievalCombat.Arena
             SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -4.4f), new Vector3(-1f, 0f, -0.4f), NextBow());
             SpawnGuard(L.ChurchCenter + new Vector3(-7.4f, 0f, -1.2f), new Vector3(-1f, 0f, 0.2f), NextBow());
 
-            // 7. Foot patrol guards (2): walking the inner ring lane.
-            var ringWay = new Vector3[16];
-            for (int i = 0; i < ringWay.Length; i++)
+            // 7. Foot patrol guards (2): along the inside of the palisade.
+            Vector3[] footRound = OnGround(L.FootRound), ridingRound = OnGround(L.RidingRound), southernRound = OnGround(L.SouthernRound);
+            foreach (int start in new[] { 2, 19 })
             {
-                float a = i * Mathf.PI * 2f / ringWay.Length;
-                float x = 37.8f * Mathf.Cos(a);
-                float z = 33.8f * Mathf.Sin(a);
-                ringWay[i] = new Vector3(x, Ground(x, z), z);
+                Patrol(footRound, start, NextMelee(), false, 1.5f);
             }
 
-            foreach (int start in new[] { 2, 10 })
+            // 8. Mounted cavalry patrols (4): 2 through the lanes and the market + 2 on the southern outside roads.
+            foreach (int start in new[] { 0, 10 })
             {
-                Vector3 face = ringWay[(start + 1) % ringWay.Length] - ringWay[start];
-                Transform g = SpawnGuard(ringWay[start], face, NextMelee());
-                if (g != null && Application.isPlaying)
-                {
-                    g.gameObject.AddComponent<TownPatrol>().Configure(ringWay, start, loop: true, pace: 1.5f);
-                }
-            }
-
-            // 8. Mounted cavalry patrols (4): 2 along the inner ring lane + 2 patrolling southern outside roads.
-            foreach (int start in new[] { 6, 14 })
-            {
-                Vector3 face = ringWay[(start + 1) % ringWay.Length] - ringWay[start];
-                Transform g = SpawnGuard(ringWay[start], face, NextCavalry());
-                if (g != null && Application.isPlaying)
-                {
-                    if (guardKit.horse != null)
-                    {
-                        TownFighter.Mount(g.GetComponent<MeleeCombatant>(), guardKit.horse, guardsRoot.transform, g.position, g.rotation);
-                    }
-
-                    g.gameObject.AddComponent<TownPatrol>().Configure(ringWay, start, loop: true, pace: 3.4f);
-                }
-            }
-
-            var southOuterWay = new[]
-            {
-                new Vector3(-42f, 0f, -58f), new Vector3(-24f, 0f, -54f), new Vector3(0f, 0f, -52f),
-                new Vector3(26f, 0f, -50f), new Vector3(44f, 0f, -56f), new Vector3(36f, 0f, -72f),
-                new Vector3(0f, 0f, -74f), new Vector3(-36f, 0f, -74f),
-            };
-            for (int i = 0; i < southOuterWay.Length; i++)
-            {
-                southOuterWay[i].y = Ground(southOuterWay[i].x, southOuterWay[i].z);
+                Patrol(ridingRound, start, NextCavalry(), true, 3.4f);
             }
 
             foreach (int start in new[] { 0, 4 })
             {
-                Vector3 face = southOuterWay[(start + 1) % southOuterWay.Length] - southOuterWay[start];
-                Transform g = SpawnGuard(southOuterWay[start], face, NextCavalry());
-                if (g != null && Application.isPlaying)
-                {
-                    if (guardKit.horse != null)
-                    {
-                        TownFighter.Mount(g.GetComponent<MeleeCombatant>(), guardKit.horse, guardsRoot.transform, g.position, g.rotation);
-                    }
+                Patrol(southernRound, start, NextCavalry(), true, 3.6f);
+            }
 
-                    g.gameObject.AddComponent<TownPatrol>().Configure(southOuterWay, start, loop: true, pace: 3.6f);
+            Vector3[] OnGround(Vector2[] round) => Array.ConvertAll(round, p => new Vector3(p.x, Ground(p.x, p.y), p.y));
+
+            void Patrol(Vector3[] round, int start, Arms arms, bool riding, float pace)
+            {
+                Transform g = SpawnGuard(round[start], round[(start + 1) % round.Length] - round[start], arms);
+                if (g == null || !Application.isPlaying)
+                {
+                    return;
                 }
+
+                if (riding && guardKit.horse != null)
+                {
+                    TownFighter.Mount(g.GetComponent<MeleeCombatant>(), guardKit.horse, guardsRoot.transform, g.position, g.rotation);
+                }
+
+                g.gameObject.AddComponent<TownPatrol>().Configure(round, start, loop: true, pace: pace);
             }
         }
 

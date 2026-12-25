@@ -10,6 +10,8 @@ namespace MedievalCombat.Raids
         public Vector3 Gate;
         /// <summary>From the gate out into the country.</summary>
         public Vector3 Outward;
+        /// <summary>Where those who hold it on foot stand across the way in.</summary>
+        public Vector3 Inside;
         /// <summary>Where bands gather, as far off as one can go.</summary>
         public Vector3[] From;
     }
@@ -45,6 +47,8 @@ namespace MedievalCombat.Raids
                 {
                     Gate = MedievalTownLayout.PalisadePoint(theta),
                     Outward = MedievalTownLayout.PalisadeNormal(theta),
+                    // Behind the north-west gate stands a house: the way in turns aside before it, to the open ground beside.
+                    Inside = number == 3 ? new Vector3(-25.5f, 0f, 27f) : MedievalTownLayout.PalisadePoint(theta, -5f),
                     From = System.Array.ConvertAll(from, p => new Vector3(p.x, MedievalTownLayout.TerrainHeight(p.x, p.y), p.y)),
                 });
             }
@@ -83,7 +87,8 @@ namespace MedievalCombat.Raids
             var entrances = new List<Entrance>();
             for (int i = 0; i < TownLayout.Gates.Length; i++)
             {
-                entrances.Add(new Entrance { Gate = At(TownLayout.Gates[i]), Outward = outward[i], From = System.Array.ConvertAll(from[i], At) });
+                Vector3 gate = At(TownLayout.Gates[i]);
+                entrances.Add(new Entrance { Gate = gate, Outward = outward[i], Inside = gate - outward[i] * 5f, From = System.Array.ConvertAll(from[i], At) });
             }
 
             // In the mead hall, first in the aisles beside the hearth.

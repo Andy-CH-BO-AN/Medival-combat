@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
@@ -31,6 +32,9 @@ namespace MedievalCombat.AI
         private float _speed;
 
         public bool IsPatrolling => _waypoints != null && _waypoints.Length >= 2;
+        /// <summary>He goes straight from one to the next, so nothing may stand in between.</summary>
+        public IReadOnlyList<Vector3> Waypoints => _waypoints;
+        public bool IsLoop => _loop;
 
         public void Configure(Vector3[] waypoints, int startIndex, bool loop, float pace)
         {

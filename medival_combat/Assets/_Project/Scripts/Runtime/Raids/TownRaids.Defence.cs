@@ -87,7 +87,7 @@ namespace MedievalCombat.Raids
                 Guards++;
                 one.OnDuty = true;
 
-                bool reaches = _ground.IsReachable(one.Self.transform.position, Inside(_plan.Entrances[0]), one.Self.Ride != null);
+                bool reaches = _ground.IsReachable(one.Self.transform.position, _plan.Entrances[0].Inside, one.Self.Ride != null);
                 (one.Self.HasBow ? archers : !reaches ? lone : one.Self.Ride != null ? riders : foot).Add(one);
             }
 
@@ -104,7 +104,7 @@ namespace MedievalCombat.Raids
             for (int i = 0; i < squads.Length; i++)
             {
                 Entrance entrance = _plan.Entrances[i];
-                Post(atGate[i], squads[i], Inside(entrance), entrance.Outward, FootLeash, false, taken);
+                Post(atGate[i], squads[i], entrance.Inside, Flat(entrance.Gate - entrance.Inside).normalized, FootLeash, false, taken);
                 Post(before[i], mounted[i], entrance.Gate + entrance.Outward * 10f, entrance.Outward, RidingLeash, true, taken);
             }
 
@@ -115,8 +115,6 @@ namespace MedievalCombat.Raids
                 Arm(one, scattered, new Station { Place = one.Home, Facing = one.Facing * Vector3.forward, Leash = LoneLeash });
             }
         }
-
-        private static Vector3 Inside(Entrance entrance) => entrance.Gate - entrance.Outward * 5f;
 
         private int Nearest(Vector3 at)
         {
