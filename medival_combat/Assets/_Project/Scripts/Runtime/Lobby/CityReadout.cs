@@ -23,6 +23,7 @@ namespace MedievalCombat.Lobby
         private readonly List<float> _sorted = new List<float>(Shown);
         private readonly FrameTiming[] _timing = new FrameTiming[1];
         private Colosseum _colosseum;
+        private RomanMob _mob;
         private float _from, _nextText;
         private string _text = string.Empty;
         private GUIStyle _style;
@@ -37,7 +38,7 @@ namespace MedievalCombat.Lobby
 
         public bool IsOn { get; private set; }
 
-        public void Watch(Colosseum colosseum) => _colosseum = colosseum;
+        public void Watch(Colosseum colosseum, RomanMob mob) => (_colosseum, _mob) = (colosseum, mob);
 
         private void Update()
         {
@@ -139,7 +140,8 @@ namespace MedievalCombat.Lobby
                 RomanStreetFolk folk = _colosseum.Folk;
                 int whole = (view.CityMoves && folk != null ? folk.Whole : 0) + (_colosseum.NearPublic != null ? _colosseum.NearPublic.Folk.Whole : 0);
                 place = $"{(view.Outside ? "人在城裡" : "人在場內")}　場內{(view.ArenaMoves ? "更新" : "停")}　場外{(view.CityMoves ? "更新" : "停")}　"
-                    + $"街區 細 {fine}／粗 {plain}／不畫 {hidden}　行人 {(view.CityMoves && folk != null ? folk.Drawn : 0)}／{(folk != null ? folk.Count : 0)}　近看 {whole}";
+                    + $"街區 細 {fine}／粗 {plain}／不畫 {hidden}　行人 {(view.CityMoves && folk != null ? folk.Drawn : 0)}／{(folk != null ? folk.Count : 0)}　近看 {whole}"
+                    + (_mob != null && _mob.IsRoused ? $"　追打 {_mob.Hunters}（能出手 {_mob.Fighters}）倒下 {_mob.Dead}" : string.Empty);
             }
 
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {slow:0.0}\n"

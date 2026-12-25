@@ -21,6 +21,11 @@ RomanStreetFolk reads the file (little endian):
       points x (ushort place, ushort u, ushort v)   the picture in 1/65535; several points can share a place
       corners x ushort                              Unity's winding, skin first, then what can be dyed
       frames x places x (short x, y, z, sbyte normal x, y, z)      in 1/12000 m and 1/127
+    int bodies; for each body: the same whole model on every bone it came with, fingers too, for a soldier's skeleton to wear
+      byte look, byte bones; bones x (byte letters, name); then a figure as above, no thing held
+
+What somebody wears of the game's own weapons (his short sword and its scabbard, a guard's spear) is only a track
+among the bones of a whole model, in the weapon's own axes (Z to the point, Y the edge): the game hangs the real one there.
 
 ColosseumCrowd reads the text, for the public as it looks from afar:
 
@@ -62,14 +67,19 @@ CROWD_LEVELS = (1100, 440, 220)
 CROWD_HEAD = 0.004
 HEAD = 0.17  # the heads keep at least this share of the triangles
 LOOKS = ("man", "statesman", "woman", "guard", "fighter", "horse")
-ACTS = ("idle", "talk", "sit", "sell", "walk", "carry", "strike", "guard", "rest", "clap", "fist", "cheer")
+ACTS = ("idle", "talk", "sit", "sell", "walk", "carry", "strike", "guard", "rest", "clap", "fist", "cheer", "draw", "run", "rage")
 SITS, BONES = ("sit", "rest", "clap", "fist"), 24  # so many bones has every figure, needed or not
+FULL = ("walk", "carry", "strike", "clap", "fist", "cheer", "draw", "run", "rage")  # too quick to leave out every other pose
+ARMED = ("man", "fighter")  # a short sword at the side
+WRIST = math.radians(38)  # no wrist bends further
+GRIP_IN_FIST = 0.08  # from the wrist to where the fist closes
 CLIPS = {
-    "man": {"idle": (20, 4.2), "talk": (32, 3.6), "sit": (24, 4.4), "sell": (32, 3.8), "walk": (16, 1.08), "carry": (16, 1.12), "rest": (24, 4.6), "clap": (24, 2.2), "fist": (24, 2.6), "cheer": (24, 2.4)},
-    "statesman": {"rest": (24, 5.0), "clap": (24, 2.8), "idle": (20, 4.6), "talk": (32, 4.0), "sit": (24, 4.8), "walk": (16, 1.16)},
-    "woman": {"idle": (20, 4.0), "talk": (32, 3.4), "sell": (32, 3.6), "walk": (16, 1.04), "carry": (16, 1.10), "sit": (24, 4.6), "clap": (24, 2.4), "cheer": (24, 2.6)},
-    "guard": {"guard": (20, 5.0), "walk": (16, 1.12)},
-    "fighter": {"idle": (20, 3.8), "sit": (24, 4.0), "strike": (24, 1.7)},
+    "man": {"idle": (20, 4.2), "talk": (32, 3.6), "sit": (24, 4.4), "sell": (32, 3.8), "walk": (16, 1.08), "carry": (16, 1.12), "rest": (24, 4.6), "clap": (24, 2.2), "fist": (24, 2.6), "cheer": (24, 2.4),
+            "draw": (24, 0.95), "run": (16, 0.66), "rage": (28, 2.3)},
+    "statesman": {"rest": (24, 5.0), "clap": (24, 2.8), "idle": (20, 4.6), "talk": (32, 4.0), "sit": (24, 4.8), "walk": (16, 1.16), "run": (16, 0.72), "rage": (28, 2.6)},
+    "woman": {"idle": (20, 4.0), "talk": (32, 3.4), "sell": (32, 3.6), "walk": (16, 1.04), "carry": (16, 1.10), "sit": (24, 4.6), "clap": (24, 2.4), "cheer": (24, 2.6), "run": (16, 0.62), "rage": (28, 2.2)},
+    "guard": {"guard": (20, 5.0), "walk": (16, 1.12), "run": (16, 0.68), "rage": (28, 2.4)},
+    "fighter": {"idle": (20, 3.8), "sit": (24, 4.0), "strike": (24, 1.7), "draw": (24, 0.95), "run": (16, 0.64), "rage": (28, 2.1)},
     "horse": {"walk": (18, 1.25)},
 }
 # How far the thighs of those who sit slope, so that they sit SEAT high on a bench and REST high on a step.
@@ -422,6 +432,70 @@ def walking(t, brisk=1.0, skirt=False):
     return pose, turn
 
 
+def running(t, skirt=False):
+    """Leaning into it, knees up, elbows bent."""
+    pose, turn = {"spine": (0, 1, 0.24), "chest": (0, 1, 0.26), "neck": (0, 1, 0.16), "head": (0, 1, 0.02)}, {"chest": 11 * math.sin(2 * math.pi * t), "head": -9 * math.sin(2 * math.pi * t)}
+    reach = 17 if skirt else 31
+    for side, s, now in (("l", 1, t % 1), ("r", -1, (t + 0.5) % 1)):
+        # The foot goes back faster than it comes forward, or he would run on the spot.
+        p = 0.5 * now / 0.37 if now < 0.37 else 0.5 + 0.5 * (now - 0.37) / 0.63
+        lifted = max(0.0, math.sin(math.pi * min(1, max(0, (p - 0.38) / 0.56)))) ** 1.3
+        a = (8 if skirt else 12) + reach * math.cos(2 * math.pi * p)
+        k = 16 + (52 if skirt else 82) * lifted
+        y, z = swing(a)
+        pose[f"upper_leg_{side}"] = (s * 0.02, y, z)
+        y, z = swing(a - k)
+        pose[f"lower_leg_{side}"] = (0, y, z)
+        off = smooth((p - 0.26) / 0.14) * (1 - smooth((p - 0.62) / 0.25))
+        pose[f"foot_{side}"] = (s * 0.08, -0.30 - 1.3 * off + 0.25 * smooth((p - 0.8) / 0.18), 1)
+        b = -14 - 38 * math.cos(2 * math.pi * now)
+        y, z = swing(b)
+        pose[f"upper_arm_{side}"] = (s * 0.22, y, z)
+        y, z = swing(b + 82)
+        pose[f"lower_arm_{side}"] = (-s * 0.18, y, z)
+    return pose, turn
+
+
+# The short sword at his left side, seen from the hips (left, up, forward): where its grip is, which way it points, its edge.
+AT_SIDE, SITTING_AT_SIDE = ((0.185, 0.045, 0.085), (0.10, -0.86, -0.50)), ((0.20, 0.06, 0.05), (0.16, -0.34, -0.93))
+BLADE = 0.55
+LEAVES = (0.10, -0.12, 0.10)  # (right, up, forward) it goes this much another way than straight out of the scabbard
+DRAWN = (0.34, 0.66)  # in this part of the movement it comes out
+
+
+def out_of_the_fist(arm):
+    """Which way a sword points from the end of this forearm (x right, y up, z forward): up, and back a little when the arm is raised."""
+    x, y, z = arm
+    return 0.34 * x, 0.34 * y + 0.94 * z, 0.34 * z - 0.94 * y
+
+
+def closed(look, act):
+    """Whose hands are fists, left and right."""
+    if look == "guard":
+        return act in ("run", "rage"), True
+    if act not in ("draw", "run", "rage", "strike"):
+        return False, False
+    return act != "rage" or look not in ARMED, True
+
+
+def drawing(t):
+    """How far the hand is on its way to the grip, the blade out of the scabbard, and the sword up in front of him."""
+    return smooth(t / DRAWN[0]), smooth((t - DRAWN[0]) / (DRAWN[1] - DRAWN[0])), smooth((t - DRAWN[1]) / (1 - DRAWN[1]))
+
+
+def stance(t, w, wide=0.17):
+    """Knees bent, one foot before the other, rocking."""
+    pose, rock = {}, 0.05 * w(0.0, 0.4)
+    for side, s in (("l", 1), ("r", -1)):
+        front = 0.34 if s > 0 else -0.30
+        pose[f"upper_leg_{side}"] = (s * wide, -1, front + 0.16 + rock)
+        pose[f"lower_leg_{side}"] = (s * 0.06, -1, front * 0.2 - 0.30 + rock)
+        pose[f"foot_{side}"] = (s * (0.14 if s > 0 else 0.5), -0.30, 1)
+    pose["spine"], pose["chest"] = (0.02 * w(0.3), 1, 0.14 + 0.04 * w(0.1)), (0, 1, 0.16 + 0.05 * w(0.15, 0.5))
+    pose["neck"], pose["head"] = (0, 1, 0.20), (0.03 * w(0.4), 1, 0.04 + 0.05 * w(0.2, 0.6))
+    return pose
+
+
 def moved(look, act, t):
     """Directions of the bones (x to the figure's left, y up, z forward), and yaw of some in degrees."""
     w = lambda *s: wave(t, *s)
@@ -440,6 +514,46 @@ def moved(look, act, t):
         elif look == "statesman":  # holds the fold of his toga
             pose["upper_arm_l"], pose["lower_arm_l"] = (0.22, -1, 0.10), (-0.42, 0.18, 0.85)
         return pose, turn
+    if act == "run":
+        pose, turn = running(t, look in ("woman", "statesman"))
+        pump = math.cos(2 * math.pi * (t + 0.5))
+        if look in ARMED:  # the sword up beside his head
+            pose["upper_arm_r"], pose["lower_arm_r"] = (-0.62, -0.62 + 0.10 * pump, 0.02 + 0.22 * pump), (0.02, 0.62 + 0.08 * pump, 0.78)
+        elif look == "guard":  # the spear level at his hip
+            pose["upper_arm_r"], pose["lower_arm_r"] = (-0.34, -1, -0.50 + 0.14 * pump), (0.05, -0.20, 1)
+        elif look == "statesman":  # the cloak gathered up
+            pose["upper_arm_l"], pose["lower_arm_l"] = (0.26, -1, 0.14), (-0.42, 0.05, 0.85)
+        return pose, turn
+    if act == "rage":
+        pose = stance(t, w)
+        shake = math.sin(2 * math.pi * 5 * t) * smooth(1.8 * math.sin(2 * math.pi * (t + 0.05)))
+        if look in ARMED:
+            pose["upper_arm_r"], pose["lower_arm_r"] = (-0.62, -0.62 + 0.30 * abs(shake), 0.22 + 0.10 * w(0.2)), (0.10, 0.50 + 0.28 * shake, 0.86)
+            pose["upper_arm_l"], pose["lower_arm_l"] = (0.34, -0.80, 0.62 + 0.10 * w(0.5)), (-0.28, 0.42 + 0.12 * w(0.3, 0.7), 0.86)
+        elif look == "guard":
+            jab = smooth(2.2 * math.sin(2 * math.pi * 2 * t) - 1.1)
+            pose["upper_arm_r"], pose["lower_arm_r"] = (-0.36, -1, -0.30 + 0.75 * jab), (0.06, -0.12 + 0.10 * jab, 1)
+            pose["upper_arm_l"], pose["lower_arm_l"] = (0.32, -0.85, 0.50), (-0.34, 0.25, 0.90)
+        else:  # fists
+            for side, s in (("l", 1), ("r", -1)):
+                mine = shake if s < 0 else 0.4 * w(0.1, 0.4)
+                pose[f"upper_arm_{side}"] = (s * 0.34, -0.72 + (0.95 * smooth(1.8 * math.sin(2 * math.pi * (t + 0.05))) if s < 0 else 0), 0.52 + 0.08 * mine)
+                pose[f"lower_arm_{side}"] = (s * -0.16, 0.92, 0.42 + 0.30 * mine)
+        return pose, {"chest": 9 * w(0.0, 0.3), "head": 6 * w(0.5)}
+    if act == "draw":
+        there, out, up = drawing(t)
+        begin, end = {"spine": (0, 1, 0.02), "chest": (0, 1, 0.01), "neck": (0, 1, 0.12), "head": (0, 1, 0.0)}, moved(look, "rage", 0.0)
+        legs_apart(begin, 0.10)
+        begin["upper_arm_l"], begin["lower_arm_l"] = (0.16, -1, 0.04), (0.05, -1, 0.28)
+        begin["upper_arm_r"], begin["lower_arm_r"] = (-0.16, -1, 0.04), (-0.05, -1, 0.28)
+        mix = lambda a, b, k: tuple(x + (y - x) * k for x, y in zip(a, b))
+        pose = {name: mix(way, end[0][name], smooth(t * 1.25)) for name, way in begin.items()}
+        # The left hand holds the scabbard while the right one draws.
+        hold = there * (1 - up)
+        pose["upper_arm_l"], pose["lower_arm_l"] = mix(pose["upper_arm_l"], (0.42, -1, -0.10), hold), mix(pose["lower_arm_l"], (-0.42, -0.62, 0.50), hold)
+        pose["reach"] = (t, there, out, up)
+        bow = math.sin(math.pi * min(1, t / 0.7))
+        return pose, {"chest": 20 * bow * (1 - out) - 12 * out * (1 - up) + end[1]["chest"] * up, "head": -14 * bow * (1 - out)}
     pose = {"spine": (0, 1, 0.02), "chest": (0, 1, 0.01), "neck": (0, 1, 0.12), "head": (0, 1, 0.0)}
     if act == "idle":
         lean = 0.05 + 0.02 * w(0.1)
@@ -556,8 +670,85 @@ def slab(size, middle=(0, 0, 0), part="wood"):
     return np.array(points), faces, part
 
 
+def joined(*shapes):
+    """Several shapes as one."""
+    points, faces = [], []
+    for shape in shapes:
+        faces += [tuple(i + sum(len(p) for p in points) for i in f) for f in shape[1]]
+        points.append(shape[0])
+    return np.concatenate(points), faces, shapes[0][2]
+
+
+def lying(shape):
+    """What was made upright, along z."""
+    points, faces, part = shape
+    return np.stack([points[:, 0], -points[:, 2], points[:, 1]], 1), faces, part
+
+
+def framed(way, edge):
+    """Axes with z along the first and y as near as can be to the second."""
+    z = np.array(way, float) / np.linalg.norm(way)
+    x = np.cross(np.array(edge, float), z)
+    x /= np.linalg.norm(x)
+    return np.stack([x, np.cross(z, x), z], 1)
+
+
+def between(a, b, k):
+    """A turning on its way from one to another."""
+    return np.array(Matrix(a.tolist()).to_quaternion().slerp(Matrix(b.tolist()).to_quaternion(), k).to_matrix())
+
+
+def worn(look, act, level):
+    """The game's own weapons on somebody: only a track in a whole model, a plain shape in the others. In the weapon's axes."""
+    fist = lambda j: (j["hand_r"] - j["lower_arm_r"]) / np.linalg.norm(j["hand_r"] - j["lower_arm_r"])
+    if look == "guard":
+        shaft, point = lying(tube([(0.016, -0.85), (0.016, 1.0)], (7, 5, 4)[level], "wood")), lying(tube([(0.018, 0.97), (0.034, 1.07), (0.001, 1.35)], 4, "iron"))
+
+        def spear(j):
+            if act in ("run", "rage"):
+                return j["hand_r"] + fist(j) * GRIP_IN_FIST, framed((0.05, 0.08, 1.0), (0, 1, 0))
+            return np.array((j["hand_r"][0], 0.86, j["hand_r"][2] + 0.05)), framed((-0.02, 1, 0.04), (0, 0, 1))
+        return [(*shaft, spear, True), (*point, spear, True)]
+    if look not in ARMED:
+        return []
+    if level < 2:
+        ring = lambda z, wide, thick: [(0, wide, z), (-thick, 0, z), (0, -wide, z), (thick, 0, z)]
+        blade = np.array(ring(0.06, 0.025, 0.005) + ring(0.47, 0.024, 0.004) + ring(0.60, 0.001, 0.001)), [f for k in (0, 4) for i in range(4) for f in ((k + i, k + (i + 1) % 4 + 4, k + i + 4), (k + i, k + (i + 1) % 4, k + (i + 1) % 4 + 4))], "iron"
+        hilt = joined(slab((0.036, 0.070, 0.022), (0, 0, 0.055), "wood"), slab((0.022, 0.026, 0.09), (0, 0, 0), "wood"), slab((0.042, 0.054, 0.046), (0, 0, -0.074), "wood"))
+        sword = [blade, hilt]
+        sheath = joined(slab((0.022, 0.064, 0.42), (0, 0, 0.285), "leather"), slab((0.020, 0.040, 0.13), (0, 0, 0.555), "leather"))
+    else:
+        sword, sheath = [slab((0.016, 0.044, 0.68), (0, 0, 0.26), "iron")], slab((0.026, 0.064, 0.55), (0, 0, 0.35), "leather")
+
+    def at_side(j):
+        (x, y, z), (a, b, c) = SITTING_AT_SIDE if act in SITS else AT_SIDE
+        turn = j["hips_turn"]
+        return j["hips"] + turn @ np.array((-x, y, z)), framed(turn @ np.array((-a, b, c)), turn @ np.array((0.0, -c, b)))
+
+    def in_hand(j):
+        way = np.array(out_of_the_fist(fist(j)))
+        return j["hand_r"] + fist(j) * GRIP_IN_FIST, framed(way, np.cross((1.0, 0, 0), way))
+
+    def drawn(j):
+        if act in ("run", "rage", "strike"):
+            return in_hand(j)
+        at, axes = at_side(j)
+        if act != "draw":
+            return at, axes
+        _, out, up = drawing(j["moment"])
+        if up > 0:
+            there, wanted = in_hand(j)
+            return there, between(axes, wanted, up)
+        return at - axes[:, 2] * BLADE * out + j["hips_turn"] @ np.array(LEAVES) * out ** 2, axes
+    return [(*sheath, at_side, True)] + [(*piece, drawn, True) for piece in sword]
+
+
 def held(look, act, level):
-    """[(points, faces, colour, where)] with where(joints) giving the place and axes (3 x 3 columns) in the figure's own space."""
+    """[(points, faces, colour, where, worn)] with where(joints) giving the place and axes (3 x 3 columns) in the figure's own space."""
+    return worn(look, act, level) + [(*thing, False) for thing in carried(look, act, level)]
+
+
+def carried(look, act, level):
     sides = (10, 7, 4)[level]
     up = np.array((0.0, 1.0, 0.0))
 
@@ -581,22 +772,7 @@ def held(look, act, level):
             x /= np.linalg.norm(x)
             return j["upper_arm_r"] + np.array((-0.02, 0.20, -0.02)), np.stack([x, y, np.cross(x, y)], 1)
         return [(*sack, across)]
-    if look == "guard":
-        shaft = tube([(0.016, -1.05), (0.016, 1.05)], max(4, sides - 3), "wood")
-        point = tube([(0.018, 1.02), (0.035, 1.12), (0.001, 1.32)], 4, "iron")
-        grip = lambda j: upright(np.array((j["hand_r"][0], 1.06, j["hand_r"][2] + 0.05)), (-0.02, 0, 0.04))
-        return [(*shaft, grip), (*point, grip)]
     if act == "strike":
-        def sword(j):
-            y = j["hand_r"] - j["lower_arm_r"]
-            y /= np.linalg.norm(y)
-            y = y * 0.75 + np.cross((1.0, 0, 0), y) * -0.65  # turned up out of the line of the arm
-            y /= np.linalg.norm(y)
-            x = np.array((1.0, 0, 0)) - y * y[0]
-            x /= np.linalg.norm(x)
-            way = j["hand_r"] - j["lower_arm_r"]
-            return j["hand_r"] + way / np.linalg.norm(way) * 0.07, np.stack([x, y, np.cross(x, y)], 1)
-
         def shield(j):
             middle = (j["hand_l"] * 0.6 + j["lower_arm_l"] * 0.4) + np.array((-0.0, 0.0, 0.09))
             z = np.array((0.18, 0.05, 1.0))
@@ -604,8 +780,7 @@ def held(look, act, level):
             x = np.cross(up, z)
             x /= np.linalg.norm(x)
             return middle, np.stack([x, np.cross(z, x), z], 1)
-        return [(*slab((0.022, 0.62, 0.05), (0, 0.36, 0)), sword), (*slab((0.03, 0.03, 0.17), (0, 0.06, 0)), sword), (*slab((0.03, 0.14, 0.03), (0, -0.02, 0), "leather"), sword),
-                (*slab((0.44, 0.72, 0.03), part="leather"), shield), (*slab((0.14, 0.14, 0.05), (0, 0, 0.03), "iron"), shield)]
+        return [(*slab((0.44, 0.72, 0.03), part="leather"), shield), (*slab((0.14, 0.14, 0.05), (0, 0, 0.03), "iron"), shield)]
     return []
 
 
@@ -629,8 +804,51 @@ def aim(rig, name, way):
 ORDER = ("hips", "spine", "chest", "neck", "head", "upper_leg_l", "upper_leg_r", "lower_leg_l", "lower_leg_r", "foot_l", "foot_r", "upper_arm_l", "upper_arm_r", "lower_arm_l", "lower_arm_r")
 
 
-def set_pose(rig, axes, pose, turn):
+def reached(rig, axes, unit, moment, there, out, up_in_front):
+    """The ways of the right arm's bones with the hand at the sword's grip; unit is a metre in the armature's space."""
     left, up, forward = axes
+    hips = rig.pose.bones["hips"]
+    turn = hips.matrix.to_3x3() @ rig.data.bones["hips"].matrix_local.to_3x3().inverted()
+    inside = lambda v: left * v[0] + up * v[1] + forward * v[2]
+    (place, way), upper, lower = AT_SIDE, rig.pose.bones["upper_arm_r"], rig.pose.bones["lower_arm_r"]
+    grip = hips.head + turn @ (inside(place) - inside(way).normalized() * BLADE * out + inside((-LEAVES[0], *LEAVES[1:])) * out ** 2) * unit
+    shoulder, long1 = upper.head.copy(), (lower.head - upper.head).length
+    long2 = (rig.pose.bones["hand_r"].head - lower.head).length + GRIP_IN_FIST * unit
+    to = grip - shoulder
+    far = min(to.length, (long1 + long2) * 0.995)
+    to.normalize()
+    aside = inside((-0.55, -0.65, -0.45))
+    aside = (aside - to * aside.dot(to)).normalized()
+    along = (long1 ** 2 - long2 ** 2 + far ** 2) / (2 * far)
+    elbow = shoulder + to * along + aside * math.sqrt(max(0.0, long1 ** 2 - along ** 2))
+    return elbow - shoulder, shoulder + to * far - elbow
+
+
+def gripped(rig, axes, along):
+    """Turns the right hand so that the thumb's side of the fist looks along the haft (x right, y up, z forward), as far as a wrist bends."""
+    left, up, forward = axes
+    rest, pose = rig.data.bones, rig.pose.bones
+    haft = (left * -along[0] + up * along[1] + forward * along[2]).normalized()
+    arm = (pose["hand_r"].head - pose["lower_arm_r"].head).normalized()
+    out = arm - haft * arm.dot(haft)
+    out = out.normalized() if out.length > 1e-3 else forward
+    bend = arm.angle(out)
+    if bend > WRIST:
+        out = arm.slerp(out, WRIST / bend)
+    side = (haft - out * haft.dot(out)).normalized()
+    fingers = (rest["middle_01_r"].head_local - rest["hand_r"].head_local).normalized()
+    thumb = rest["index_01_r"].head_local - rest["pinky_01_r"].head_local
+    thumb = (thumb - fingers * thumb.dot(fingers)).normalized()
+    frame = lambda a, b: Matrix((a, b, a.cross(b))).transposed()
+    turn = frame(out, side) @ frame(fingers, thumb).inverted()
+    hand = pose["hand_r"]
+    hand.matrix = Matrix.Translation(hand.head) @ (turn @ rest["hand_r"].matrix_local.to_3x3()).to_4x4()
+    bpy.context.view_layer.update()
+
+
+def set_pose(rig, axes, pose, turn, unit=1.0):
+    left, up, forward = axes
+    by_hand = {}
     for bone in rig.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
@@ -646,7 +864,14 @@ def set_pose(rig, axes, pose, turn):
             bpy.context.view_layer.update()
         elif name in pose:
             x, y, z = pose[name]
-            aim(rig, name, left * x + up * y + forward * z)
+            way = left * x + up * y + forward * z
+            if name == "upper_arm_r" and "reach" in pose:
+                by_hand["upper_arm_r"], by_hand["lower_arm_r"] = reached(rig, axes, unit, *pose["reach"])
+            if name in by_hand:
+                _, there, _, in_front = pose["reach"]
+                k = there * (1 - in_front)
+                way = way.normalized() * (1 - k) + by_hand[name].normalized() * k
+            aim(rig, name, way)
         if name in turn:
             bone = rig.pose.bones[name]
             at = Matrix.Translation(bone.head)
@@ -820,6 +1045,38 @@ def seated(p, weights, order, hip, knee):
     return p, weights
 
 
+def clenched(p, n, weights, order, joint, left, right):
+    """The fingers closed round something; everything here is at rest."""
+    rest, ways, p, n = p, n, p.copy(), n.copy()
+    at = lambda name: joint[order.index(name)]
+
+    def spun(axis, degrees):
+        return np.array(Matrix.Rotation(math.radians(degrees), 3, Vector(axis)))
+    for side in ("l",) * left + ("r",) * right:
+        across = at(f"index_01_{side}") - at(f"pinky_01_{side}")
+        across /= np.linalg.norm(across)
+        out = at(f"middle_01_{side}") - at(f"hand_{side}")
+        palm = np.cross(across, out)
+        palm *= np.sign(palm @ (at(f"thumb_03_{side}") - at(f"hand_{side}"))) / np.linalg.norm(palm)
+        sign = 1 if np.cross(across, out) @ palm > 0 else -1
+        for finger, bends in (("index", (68, 92, 58)), ("middle", (72, 95, 60)), ("ring", (75, 95, 60)), ("pinky", (78, 92, 58)), ("thumb", (18, 30, 42))):
+            axis = across
+            if finger == "thumb":  # it lies down over the others
+                along = at(f"thumb_03_{side}") - at(f"thumb_01_{side}")
+                axis = np.cross(along, out * 0.35 - across * np.linalg.norm(out) + palm * np.linalg.norm(out) * 0.6) * sign
+                axis /= np.linalg.norm(axis)
+            turn, moved_to = np.eye(3), at(f"{finger}_01_{side}").copy()
+            for k, bend in enumerate(bends, 1):
+                name = f"{finger}_0{k}_{side}"
+                if k > 1:
+                    moved_to = moved_to + turn @ (at(name) - at(f"{finger}_0{k - 1}_{side}"))
+                turn = spun(axis * sign, bend) @ turn
+                on = weights[:, [i for i, b in enumerate(order) if b == name or (k == 3 and b == f"{finger}_04_{side}")]].sum(1, keepdims=True)
+                p += on * ((rest - at(name)) @ turn.T + moved_to - rest)
+                n += on * (ways @ turn.T - ways)
+    return p, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
 def turned(m):
     """A turning as (x, y, z, w)."""
     w = math.sqrt(max(0.0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2
@@ -836,7 +1093,12 @@ def shaded(shape, faces):
     return way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
 
 
-def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, action=None):
+def moment_of(act, f, frames):
+    """What is done once ends in its last pose; all else comes back to its first."""
+    return f / (frames - 1) if act == "draw" else f / frames
+
+
+def record(look, rig, body, figures, moves, clips, crowd, bodies, atlas, atlas_uv, action=None):
     axes = facing(rig) if action is None else None
     world = np.array(rig.matrix_world)
     if action is None:
@@ -880,7 +1142,7 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
             tilt[look] = 0.0
             soles = tables[0]["up"][2][:, [i for i, n in enumerate(order) if n.startswith(("foot", "toe"))]].sum(1) > 0.5
             for _ in range(4):
-                set_pose(rig, axes, *moved(look, act, 0))
+                set_pose(rig, axes, *moved(look, act, 0), 1 / (size * scale))
                 bones = np.array([np.array(rig.pose.bones[n].matrix) for n in order])
                 flesh = tables[0]["up"]
                 turns = np.einsum("ij,bjk,kl->bil", turn_into, np.einsum("bij,bjk->bik", bones[:, :3, :3], unrest), turn_into.T)
@@ -906,12 +1168,32 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
                 at = first + (last - first) * f / frames
                 bpy.context.scene.frame_set(int(at), subframe=at % 1)
             else:
-                set_pose(rig, axes, *moved(look, act, f / frames))
+                moment = moment_of(act, f, frames)
+                set_pose(rig, axes, *moved(look, act, moment), 1 / (size * scale))
+                if closed(look, act)[1] and (look == "guard" or look in ARMED):
+                    ahead = lambda v: np.array(v) @ onto.T
+                    arm = ahead(rig.pose.bones["hand_r"].head - rig.pose.bones["lower_arm_r"].head)
+                    haft = np.array(out_of_the_fist(arm / np.linalg.norm(arm)))
+                    if look == "guard":
+                        haft = np.array((0.05, 0.08, 1.0) if act in ("run", "rage") else (-0.02, 1, 0.04))
+                    elif act == "draw":
+                        hips = np.array((turn_into @ np.array(rig.pose.bones["hips"].matrix)[:3, :3] @ unrest[order.index("hips")]) @ turn_into.T)
+                        a, b, c = AT_SIDE[1]
+                        k = drawing(moment)[2]
+                        haft = hips @ np.array((-a, b, c)) * (1 - k) + haft * k
+                    gripped(rig, axes, haft)
             bones = np.array([np.array(rig.pose.bones[n].matrix) for n in order])
             turns.append(np.einsum("ij,bjk,kl->bil", turn_into, np.einsum("bij,bjk->bik", bones[:, :3, :3], unrest), turn_into.T))
             place = bones[:, :3, 3] @ onto.T * scale
             joints_at.append(place - (place[order.index("hips")] if action is None else -world[:3, 3] @ basis.T * scale))
         way = "down" if act in SITS else "up"
+        fists = closed(look, act) if action is None else (False, False)
+        if any(fists):
+            way = f"fists {fists}"
+            for table in tables:
+                if way not in table:
+                    p, n, weights = table["up"]
+                    table[way] = (*clenched(p, n, weights, order, joint, *fists), weights)
 
         def posed(level, f):
             rest, normals, weights = tables[level][way]
@@ -919,9 +1201,16 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
             shift = weights @ (joints_at[f] - np.einsum("bij,bj->bi", turns[f], joint))
             return np.einsum("vij,vj->vi", blend, rest) + shift, np.einsum("vij,vj->vi", blend, normals)
 
+        # Between two steps a runner is off the ground: he does not drop to it.
+        deepest = min(posed(0, f)[0][:, 1].min() for f in range(frames)) if act == "run" else 0
+
+        def ground_under(p):
+            return min(p[:, 1].min(), deepest + 0.045) if act == "run" else p[:, 1].min()
+
         def holding(p, f, ground):
             """Where what he holds is, once he stands on the ground."""
-            joints = {name: joints_at[f][order.index(name)] - np.array((0, ground, 0)) for name in ("hand_r", "hand_l", "lower_arm_r", "lower_arm_l", "upper_arm_r", "head")}
+            joints = {name: joints_at[f][order.index(name)] - np.array((0, ground, 0)) for name in ("hand_r", "hand_l", "lower_arm_r", "lower_arm_l", "upper_arm_r", "head", "hips")}
+            joints["hips_turn"], joints["moment"] = turns[f][order.index("hips")], moment_of(act, f, frames)
             over = np.abs(p[:, 0] - joints["head"][0]) < 0.09
             joints["crown"] = np.array((joints["head"][0], p[over, 1].max() - ground, joints["head"][2] + 0.02))
             return joints
@@ -934,13 +1223,13 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
 
         for level, (_, _, _, index, texture, corners) in enumerate(levels, first_level):
             if level < 0:
-                write_move(look, act, seconds, frames, way, levels[0], tables[0][way], joint, turns, joints_at, posed, holding, made, figures, moves, atlas_uv)
+                write_move(look, act, seconds, frames, way, levels[0], tables[0][way], joint, turns, joints_at, posed, holding, ground_under, made, figures, moves, atlas_uv)
                 continue
-            count = frames if level < 2 and act in ("walk", "carry", "strike", "clap", "fist", "cheer") else frames // 2
+            count = frames if level < 2 and act in FULL else frames // 2
             things = held(look, act, level)
             uvs, skinny, places = list(texture), list(corners[0]), len(tables[level - first_level][way][0])
             index = list(index)
-            for shape, faces, part, _ in things:
+            for shape, faces, part, *_ in things:
                 first = len(uvs)
                 uvs += [atlas_uv[part]] * len(shape)
                 index += range(places, places + len(shape))
@@ -949,11 +1238,11 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
             rows = []
             for f in range(count):
                 p, n = posed(level - first_level, f * frames // count)
-                ground = p[:, 1].min()
+                ground = ground_under(p)
                 joints = holding(p, f * frames // count, ground) if action is None else {}
                 p[:, 1] -= ground
                 n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
-                for shape, faces, _, where in things:
+                for shape, faces, _, where, _ in things:
                     at, axis = where(joints)
                     p, n = np.concatenate([p, shape @ axis.T + at]), np.concatenate([n, shaded(shape, faces) @ axis.T])
                 row = np.zeros(len(p), np.dtype([("p", "<i2", 3), ("n", "i1", 3)]))
@@ -961,6 +1250,8 @@ def record(look, rig, body, figures, moves, clips, crowd, atlas, atlas_uv, actio
                 rows.append(row.tobytes())
             head = struct.pack("<BBBBfHHHH", LOOKS.index(look), ACTS.index(act), level, count, seconds, len(uvs), places, len(skinny), len(corners[1]))
             clips.append(head + np.c_[index, np.round(np.array(uvs) * 65535)].astype("<u2").tobytes() + np.array(skinny + corners[1], "<u2").tobytes() + b"".join(rows))
+    if action is None and look != "fighter":  # he has the man's body
+        bodies.append(whole_body(look, order, joint, levels[0], tables[0]["up"]))
     print(look, [f"{len(l[4])} points {(len(l[5][0]) + len(l[5][1])) // 3} triangles ({len(l[5][1]) // 3} cloth)" for l in levels], flush=True)
 
 
@@ -1012,7 +1303,33 @@ def crowd_figure(name, p, neck, model, atlas):
     return text
 
 
-def write_move(look, act, seconds, frames, way, model, table, joint, turns, joints_at, posed, holding, made, figures, moves, atlas_uv):
+def rows_of(p, n, bone, share, uv):
+    row = np.zeros(len(p), np.dtype([("p", "<i2", 3), ("n", "i1", 3), ("b", "u1", 4), ("w", "u1", 4), ("u", "<u2", 2)]))
+    row["p"], row["n"], row["b"], row["w"], row["u"] = np.round(p * 12000), np.round(n * 127), bone, share, np.round(uv * 65535)
+    return row.tobytes()
+
+
+def heaviest(w):
+    """The four bones that pull most at each point, and how much, in 1/255."""
+    best = np.argsort(-w, axis=1)[:, :4]
+    share = np.take_along_axis(w, best, 1)
+    share /= share.sum(1, keepdims=True)
+    share = np.round(share * 255)
+    share[:, 0] += 255 - share.sum(1)
+    return best, share
+
+
+def whole_body(look, order, joint, model, table):
+    """The whole model on all of its own bones."""
+    rest, normals, weights = table
+    _, _, _, index, texture, corners = model
+    best, share = heaviest(weights)
+    names = b"".join(struct.pack("<B", len(n)) + n.encode("ascii") for n in order)
+    return struct.pack("<BB", LOOKS.index(look), len(order)) + names + struct.pack("<BHHH", len(order), len(index), len(corners[0]), len(corners[1])) + joint.astype("<f4").tobytes() \
+        + rows_of(rest[index], normals[index], best[index], share[index], np.array(texture)) + np.array(corners[0] + corners[1], "<u2").tobytes()
+
+
+def write_move(look, act, seconds, frames, way, model, table, joint, turns, joints_at, posed, holding, ground_under, made, figures, moves, atlas_uv):
     """One movement of the whole model, and the figure that makes it if no other movement has needed that one yet."""
     things = held(look, act, 0)
     rest, normals, weights = table
@@ -1021,35 +1338,31 @@ def write_move(look, act, seconds, frames, way, model, table, joint, turns, join
     own = [order.index(n) for n in names]
     if len(names) + len(things) > BONES:
         raise SystemExit("too many bones")
-    kind = (way, tuple(t[2] for t in things), tuple(len(t[0]) for t in things))
+    kind = (way, tuple((t[2], len(t[0]), t[4]) for t in things))
     if kind not in made:
         _, _, _, index, texture, corners = model
         w = np.zeros((len(weights), len(names)), np.float32)
         for b, name in enumerate(order):
             w[:, names.index(made["goes_with"][name])] += weights[:, b]
-        best = np.argsort(-w, axis=1)[:, :4]
-        share = np.take_along_axis(w, best, 1)
-        share /= share.sum(1, keepdims=True)
-        share = np.round(share * 255)
-        share[:, 0] += 255 - share.sum(1)
+        best, share = heaviest(w)
         p, n, u, bone, much = [rest[index]], [normals[index]], [np.array(texture)], [best[index]], [share[index]]
         skinny, count = list(corners[0]), len(index)
-        for k, (shape, faces, part, _) in enumerate(things):
+        for k, (shape, faces, part, _, game) in enumerate(things):
+            if game:
+                continue  # the real one hangs there
             skinny += [count + i for face in faces for i in face]
             count += len(shape)
             p.append(shape), n.append(shaded(shape, faces)), u.append(np.array([atlas_uv[part]] * len(shape)))
             bone.append(np.tile((len(names) + k, 0, 0, 0), (len(shape), 1))), much.append(np.tile((255, 0, 0, 0), (len(shape), 1)))
-        row = np.zeros(count, np.dtype([("p", "<i2", 3), ("n", "i1", 3), ("b", "u1", 4), ("w", "u1", 4), ("u", "<u2", 2)]))
-        row["p"], row["n"], row["b"], row["w"], row["u"] = np.round(np.concatenate(p) * 12000), np.round(np.concatenate(n) * 127), np.concatenate(bone), np.concatenate(much), np.round(np.concatenate(u) * 65535)
         at_rest = np.zeros((BONES, 3), "<f4")
         at_rest[:len(names)] = joint[own]
         made[kind] = len(figures)
-        figures.append(struct.pack("<BHHH", BONES, count, len(skinny), len(corners[1])) + at_rest.tobytes() + row.tobytes() + np.array(skinny + corners[1], "<u2").tobytes())
+        figures.append(struct.pack("<BHHH", BONES, count, len(skinny), len(corners[1])) + at_rest.tobytes() + rows_of(np.concatenate(p), np.concatenate(n), np.concatenate(bone), np.concatenate(much), np.concatenate(u)) + np.array(skinny + corners[1], "<u2").tobytes())
     out = np.zeros((frames, BONES, 7), "<f4")
     out[:, :, 6] = 1
     for f in range(frames):
         p, _ = posed(0, f)
-        ground = p[:, 1].min()
+        ground = ground_under(p)
         joints = holding(p, f, ground)
         for k, b in enumerate(own):
             out[f, k, :3], out[f, k, 3:] = joints_at[f][b] - np.array((0, ground, 0)), turned(turns[f][b])
@@ -1062,7 +1375,7 @@ def write_move(look, act, seconds, frames, way, model, table, joint, turns, join
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     atlas, bumped, done = Image.new("RGB", (ATLAS, ATLAS), (128, 110, 90)), Image.new("RGB", (BUMPS, BUMPS), (128, 128, 255)), set()
-    figures, moves, clips, crowd = [], [], [], []
+    figures, moves, clips, crowd, bodies = [], [], [], [], []
     patch, atlas_uv = 128, {}
     for part, (colour, i) in PALETTE.items():
         x, y = 2048 + 1536 + 64, 2048 + 64 + i * patch
@@ -1073,12 +1386,12 @@ def main():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if look == "horse":
             rig, body, action = horse(atlas, bumped)
-            record(look, rig, body, figures, moves, clips, crowd, None, atlas_uv, action)
+            record(look, rig, body, figures, moves, clips, crowd, bodies, None, atlas_uv, action)
             continue
         rig, body = dressed(look, atlas, bumped, done)
         small = np.asarray(atlas.resize((ATLAS // 16, ATLAS // 16), Image.BOX), np.float32) / 255  # a point stands for a patch of cloth
-        record(look, rig, body, figures, moves, clips, crowd, np.where(small <= 0.04045, small / 12.92, ((small + 0.055) / 1.055) ** 2.4), atlas_uv)
-    data = b"FOLK" + b"".join([struct.pack("<ii", 2, len(figures)), *figures, struct.pack("<i", len(moves)), *moves, struct.pack("<i", len(clips)), *clips])
+        record(look, rig, body, figures, moves, clips, crowd, bodies, np.where(small <= 0.04045, small / 12.92, ((small + 0.055) / 1.055) ** 2.4), atlas_uv)
+    data = b"FOLK" + b"".join([struct.pack("<ii", 3, len(figures)), *figures, struct.pack("<i", len(moves)), *moves, struct.pack("<i", len(clips)), *clips, struct.pack("<i", len(bodies)), *bodies])
     (OUT / "StreetFolk.bytes").write_bytes(data)
     (OUT / "Spectators.txt").write_text("# The public of the colosseum, made by scripts/gen-street-folk.py\n" + "\n".join(crowd) + "\n")
     atlas.save(OUT / "T_StreetFolk_BaseColor.jpg", quality=90, subsampling=0)

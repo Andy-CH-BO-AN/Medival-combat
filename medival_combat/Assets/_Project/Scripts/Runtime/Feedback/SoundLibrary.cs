@@ -80,6 +80,12 @@ namespace MedievalCombat.Feedback
         WoodCrash,
         /// <summary>A loaded cart or engine of war rolling on.</summary>
         CartCreak,
+        /// <summary>One angry man shouting.</summary>
+        Shout,
+        /// <summary>A sword leaving its scabbard.</summary>
+        SwordDraw,
+        /// <summary>A mob roaring for a few seconds: it swells and dies away, for another to take over.</summary>
+        MobRoar,
     }
 
     /// <summary>
