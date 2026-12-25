@@ -98,7 +98,11 @@ namespace MedievalCombat.AI
         /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
         private bool FindsAFight(float dt)
         {
-            if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
+            if (BreaksOff())
+            {
+                Engage(null);
+            }
+            else if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.35f, 0.6f, Roll());
                 Search();
@@ -149,7 +153,7 @@ namespace MedievalCombat.AI
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
-            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight)
+            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent))
             {
                 return;
             }
@@ -337,7 +341,7 @@ namespace MedievalCombat.AI
                 }
                 else
                 {
-                    Head(to, hurry ? 0.9f : 0.6f, false, left + 1f);
+                    Head(to, hurry ? 0.9f : 0.6f, UnderOrders && left > GallopsBack, left + 1f);
                 }
 
                 return;

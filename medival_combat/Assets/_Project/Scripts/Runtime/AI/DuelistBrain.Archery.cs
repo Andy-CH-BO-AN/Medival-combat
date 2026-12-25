@@ -143,6 +143,11 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (ShootsFromTheRanks())
+            {
+                return;
+            }
+
             bool up = Above != null;
             float far = Squad != null ? BattleRange : archerFar, near = archerNear;
             if (up)
@@ -205,8 +210,15 @@ namespace MedievalCombat.AI
         private void Shoot()
         {
             float distance = Apart;
+            bool holdsFire = Squad != null && Squad.HoldsFire;
             if (_self.IsDrawing)
             {
+                if (holdsFire)
+                {
+                    _self.CancelDraw();
+                    return;
+                }
+
                 if (distance < tooCloseToShoot && !_self.CanLoose)
                 {
                     _self.CancelDraw(); // caught with half a draw: get rid of them first
@@ -253,7 +265,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (distance < tooCloseToShoot || !_inSight || _friendInWay || Time.time < _nextAttackAt || !_self.TryStartDraw())
+            if (holdsFire || distance < tooCloseToShoot || !_inSight || _friendInWay || Time.time < _nextAttackAt || !_self.TryStartDraw())
             {
                 return;
             }

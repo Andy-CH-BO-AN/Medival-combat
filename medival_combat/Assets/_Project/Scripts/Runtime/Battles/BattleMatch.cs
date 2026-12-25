@@ -53,6 +53,7 @@ namespace MedievalCombat.Battles
         private Strays _strays;
         private Siege _siege;
         private Spectator _spectator;
+        private PlayerOrders _orders;
         private MeleeCombatant _player;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combatInput;
@@ -68,6 +69,8 @@ namespace MedievalCombat.Battles
         public MeleeCombatant Player => _player;
         public Host Host => _host;
         public Spectator Spectator => _spectator;
+        /// <summary>What the player tells his side; null until it is drawn up.</summary>
+        public PlayerOrders Orders => _orders;
         public BattlePlan Plan => _plan;
         /// <summary>The storming of the fortress; null on any other field.</summary>
         public Siege Siege => _siege;
@@ -221,6 +224,8 @@ namespace MedievalCombat.Battles
             }
 
             Count();
+            _orders = gameObject.AddComponent<PlayerOrders>();
+            _orders.Take(_host, _player); // before the civilians get squads of their own: nobody orders them about
             if (_siege != null)
             {
                 _siege.Take(_host, _plan.PlayerAttacks ? Sides.First : Sides.Second, _player);
@@ -358,6 +363,7 @@ namespace MedievalCombat.Battles
             if (state == State.Fighting)
             {
                 HoldPlayer(false);
+                _orders.enabled = true;
                 if (_siege != null)
                 {
                     _siege.Begin();
@@ -371,9 +377,13 @@ namespace MedievalCombat.Battles
                     }
                 }
             }
-            else if (state == State.Over && _pauseMenu != null)
+            else if (state == State.Over)
             {
-                _pauseMenu.Allowed = false;
+                _orders.enabled = false;
+                if (_pauseMenu != null)
+                {
+                    _pauseMenu.Allowed = false;
+                }
             }
         }
 
@@ -384,6 +394,7 @@ namespace MedievalCombat.Battles
             if (man == _player)
             {
                 _playerFell = Time.time;
+                _orders.Dismiss(); // nobody is left to tell them anything else
             }
             else
             {

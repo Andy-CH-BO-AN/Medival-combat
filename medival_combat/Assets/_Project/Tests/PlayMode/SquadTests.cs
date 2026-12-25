@@ -181,6 +181,82 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Longer than the usual five seconds: they walk away from the enemy, and back again.</summary>
+        [UnityTest]
+        public IEnumerator ASquadToldToHoldAPlace_LeavesTheEnemyAlone_UntilItMayAttack()
+        {
+            (Squad squad, MeleeCombatant enemy) = Facing(6, new Vector3(0f, 0f, 14f), "W_ArmingSword");
+            yield return null;
+            var post = new Vector3(0f, 0f, -14f);
+            squad.Obey(SquadOrder.Hold, post, Vector3.forward);
+            float end = Time.time + 12f;
+            while (squad.Members.Any(m => Vector3.Distance(m.transform.position, post) > 7f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they are not where they were sent");
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(1.5f);
+            Assert.That(squad.Members.Select(m => Vector3.Distance(m.transform.position, post)), Is.All.LessThan(7f), "somebody left the place");
+            Assert.That(Hurt(enemy), Is.False);
+
+            squad.Release();
+            end = Time.time + 15f;
+            while (!Hurt(enemy))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they do not go for him again");
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ArchersUnderOrders_ShootFromTheirPlace_ButNotWhileTheyHoldTheirFire()
+        {
+            (Squad squad, _) = Facing(4, new Vector3(0f, 0f, 26f), "W_Bow");
+            yield return null;
+            Vector3 post = squad.Centre;
+            squad.Obey(SquadOrder.Hold, post, Vector3.forward);
+            squad.HoldsFire = true;
+            yield return new WaitForSeconds(3f);
+            Assert.That(squad.Members.Sum(m => m.ShotsLoosed), Is.Zero, "they shot all the same");
+
+            squad.HoldsFire = false;
+            float end = Time.time + 6f;
+            while (squad.Members.Sum(m => m.ShotsLoosed) < 3)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they do not shoot again");
+                yield return null;
+            }
+
+            Assert.That(squad.Members.Select(m => Vector3.Distance(m.transform.position, post)), Is.All.LessThan(6f), "somebody went after him");
+        }
+
+        /// <summary>A squad round the middle of an open field, and an enemy there who only stands and does not fall.</summary>
+        private (Squad squad, MeleeCombatant enemy) Facing(int count, Vector3 there, string weapon)
+        {
+            var men = new List<MeleeCombatant>();
+            for (int i = 0; i < count; i++)
+            {
+                men.Add(_world.Fighter(new Vector3(i * 1.7f - (count - 1) * 0.85f, 0f, 0f), 0f, weapon, look: i));
+            }
+
+            MeleeCombatant enemy = _world.Fighter(there, 180f);
+            enemy.Health.SetMax(100000f);
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(120f, 20f, 80f)));
+            _host = new GameObject("Host");
+            var host = _host.AddComponent<Host>();
+            host.Enlist(Sides.First, men);
+            host.Enlist(Sides.Second, new[] { enemy });
+            foreach (MeleeCombatant man in men)
+            {
+                var brain = man.GetComponent<DuelistBrain>();
+                brain.Seed = men.IndexOf(man) + 1;
+                brain.enabled = true;
+            }
+
+            return (host.Squads[0], enemy);
+        }
+
         /// <summary>All of them press to the same place, striking as they go: the arm of one is always in another.</summary>
         [UnityTest]
         public IEnumerator ACrowdPressedTogether_StaysOnTheGround()

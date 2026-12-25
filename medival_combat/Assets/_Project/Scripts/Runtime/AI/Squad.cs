@@ -5,6 +5,17 @@ using UnityEngine;
 
 namespace MedievalCombat.AI
 {
+    /// <summary>What a squad has been told to do.</summary>
+    public enum SquadOrder
+    {
+        /// <summary>Nothing: it goes for the enemy as it sees fit.</summary>
+        None,
+        /// <summary>To keep to somebody, whose place it is told again and again.</summary>
+        Follow,
+        /// <summary>To go to a place and stay there.</summary>
+        Hold,
+    }
+
     /// <summary>
     /// About ten who go together. The squad has one way to go, worked out for all of them; each has a place
     /// in its ranks, beside and behind the point that moves along that way. Who meets an enemy fights him;
@@ -15,6 +26,10 @@ namespace MedievalCombat.AI
         /// <summary>The point waits when its men are further from their places than this (m).</summary>
         private const float Patience = 4f;
         private const float FootSpacing = 1.7f, RidingSpacing = 4f;
+        /// <summary>Under orders its men go for nobody who is further than this from where it stands or is to stand (m), on foot and in the saddle.</summary>
+        private const float FootLeash = 12f, RidingLeash = 25f;
+        /// <summary>He whom it follows may move this far before it makes for his new place (m).</summary>
+        private const float Slack = 2.5f;
 
         private readonly List<DuelistBrain> _members = new List<DuelistBrain>();
         private readonly List<Vector3> _way = new List<Vector3>();
@@ -23,6 +38,7 @@ namespace MedievalCombat.AI
         private readonly List<Vector3> _trail = new List<Vector3>();
         private float _astray;
         private bool _started;
+        private Vector3 _post, _postFacing;
 
         public Squad(int side)
         {
@@ -46,6 +62,55 @@ namespace MedievalCombat.AI
         public Vector3? Waits { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
+
+        /// <summary>What it has been told to do. Men with a post of their own (<see cref="DuelistBrain.Station"/>) or up on a tower do not mind it.</summary>
+        public SquadOrder Order { get; private set; }
+        /// <summary>Its archers do not draw their bows.</summary>
+        public bool HoldsFire { get; set; }
+        /// <summary>Where it has been told to stand: the middle of its front rank.</summary>
+        public Vector3 Post => _post;
+
+        /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
+        public void Obey(SquadOrder order, Vector3 place, Vector3 facing)
+        {
+            bool isNew = order != Order || order == SquadOrder.Hold;
+            _postFacing = facing;
+            if (!isNew && (place - _post).sqrMagnitude < Slack * Slack)
+            {
+                return;
+            }
+
+            Order = order;
+            _post = place;
+            if (Standing == 0)
+            {
+                return;
+            }
+
+            if (isNew && Engaged)
+            {
+                StartFromTheLeader();
+            }
+
+            Target = null;
+            FindWay(_post);
+        }
+
+        /// <summary>It goes for the enemy again as it sees fit.</summary>
+        public void Release()
+        {
+            Order = SquadOrder.None;
+            _way.Clear(); // until its next plan
+        }
+
+        /// <summary>Under orders: this place is no business of its men, unless somebody comes at them from there.</summary>
+        internal bool IsOutOfBounds(Vector3 at)
+        {
+            float leash = Riding ? RidingLeash : FootLeash;
+            return Order != SquadOrder.None && Flat(at - _post).sqrMagnitude > leash * leash && Flat(at - _point).sqrMagnitude > leash * leash;
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>Takes him in; his rank is the order of joining.</summary>
         public void Add(DuelistBrain man)
@@ -81,7 +146,8 @@ namespace MedievalCombat.AI
                 afoot++;
                 fighting += man.Opponent != null ? 1 : 0;
                 sum += man.transform.position;
-                _astray += Mathf.Min(man.Astray, 2f * Patience); // one who is lost does not hold up the rest
+                // One who is lost does not hold up the rest, nor under orders one who fights: he follows when he is too far behind.
+                _astray += Order != SquadOrder.None && man.Opponent != null ? 0f : Mathf.Min(man.Astray, (Order == SquadOrder.Follow ? 4f : 2f) * Patience);
             }
 
             if (Standing == 0)
@@ -107,6 +173,13 @@ namespace MedievalCombat.AI
         {
             if (Standing == 0)
             {
+                return;
+            }
+
+            if (Order != SquadOrder.None)
+            {
+                Target = null;
+                FindWay(_post);
                 return;
             }
 
@@ -152,10 +225,25 @@ namespace MedievalCombat.AI
             }
 
             // Behind a fight the point waits among its men, and goes on from there.
-            if (Engaged || (_point - Centre).sqrMagnitude > 900f)
+            if (Engaged)
             {
-                _point = Leader.transform.position;
-                _trail.Clear();
+                StartFromTheLeader();
+            }
+
+            FindWay(goal);
+        }
+
+        private void StartFromTheLeader()
+        {
+            _point = Leader.transform.position;
+            _trail.Clear();
+        }
+
+        private void FindWay(Vector3 goal)
+        {
+            if ((_point - Centre).sqrMagnitude > 900f)
+            {
+                StartFromTheLeader(); // it has lost its men
             }
 
             if (NavGround.Current == null || !NavGround.Current.TryFindWay(_point, goal, Riding, _way))
@@ -186,12 +274,26 @@ namespace MedievalCombat.AI
         /// <summary>The point goes on along the way, and waits for its men.</summary>
         internal void March(float dt)
         {
-            if (Standing == 0 || Engaged || _way.Count == 0 || _astray > (Riding ? 1.5f : 1f) * Patience)
+            bool ordered = Order != SquadOrder.None;
+            float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow ? 2f : 1f) * Patience; // further ahead of them, so that they run
+            if (Standing == 0 || (Engaged && !ordered) || _astray > patience)
             {
                 return;
             }
 
-            float left = (Riding ? 6f : 3.8f) * dt;
+            if (_way.Count == 0)
+            {
+                if (ordered)
+                {
+                    float turn = Vector3.SignedAngle(Facing, _postFacing, Vector3.up);
+                    Facing = Quaternion.AngleAxis(Mathf.Clamp(turn, -90f * dt, 90f * dt), Vector3.up) * Facing;
+                }
+
+                return;
+            }
+
+            // Whoever is followed may run or gallop; its men keep up as well as they can, and it waits for them.
+            float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? 6f : 3.8f) * dt;
             while (left > 0f && _way.Count > 0)
             {
                 Vector3 to = _way[0] - _point;
@@ -226,6 +328,9 @@ namespace MedievalCombat.AI
 
         private int Files => Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(_members.Count * 2f)), 1, 6);
         private float Spacing => Riding ? RidingSpacing : FootSpacing;
+        /// <summary>The room it takes up in its ranks, from side to side and from front to back (m).</summary>
+        public float Width => Files * Spacing;
+        public float Depth => Mathf.Ceil(Standing / (float)Files) * Spacing;
 
         /// <summary>Where this one belongs now: in ranks behind the point, or where there is no room for them, one behind the other the way it came.</summary>
         internal Vector3 PlaceOf(DuelistBrain man)
