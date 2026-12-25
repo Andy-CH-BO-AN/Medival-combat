@@ -32,4 +32,6 @@
 - 做場景畫面（打光、貼圖、反射、STP、APV）或修畫面問題：見 skill `unity-scene-realism`。
 - 做音效（找音檔、轉檔、音效庫、腳步聲）或修聲音問題：見 skill `unity-game-audio`。
 - 寫、改、刪或 review 測試：先讀 `medival_combat/Assets/_Project/Tests/AGENTS.md`。
+- 在本機只跑跟改動相關的測試 suite，發 PR 前也一樣，不要每次跑全部：見同一份的第 8 節。
+- 新的 git worktree 沒有 `Library/`，Unity 會從頭匯入。建置、測試或開編輯器前，先從主要的 worktree 複製：見 [docs/architecture/editor.md](../docs/architecture/editor.md) 的「新的 git worktree」。
 - 提交 Unity 資產時要一併提交 `.meta`，不要提交 `Library/`、`Temp/`、`Builds/`。
