@@ -56,6 +56,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0.005f)] private float haftRadius = 0.02f;
         [Tooltip("How far an empty hand's finger joints bend.")]
         [SerializeField] private Vector3 relaxedCurl = new Vector3(12f, 18f, 10f);
+        [Tooltip("The same round the handle of a tool.")]
+        [SerializeField] private Vector3 toolCurl = new Vector3(66f, 78f, 40f);
         [Tooltip("The thumb's share of the finger curl.")]
         [SerializeField, Range(0f, 1f)] private float thumbCurl = 0.5f;
         [Tooltip("Where an elbow points while reaching (body space, right arm; the left is mirrored).")]
@@ -225,6 +227,9 @@ namespace MedievalCombat.Combat
                 Spawn();
             }
         }
+
+        /// <summary>His hands are closed round something that is no weapon.</summary>
+        public bool HoldsTool { get; set; }
 
         /// <summary>How strong he is when what he wears does not say so; to be set before his first frame. Null: a common soldier.</summary>
         public BodyStats? Otherwise { get; set; }
@@ -962,9 +967,17 @@ namespace MedievalCombat.Combat
         /// <summary>How far he is bent forward by weariness and wounds (degrees).</summary>
         public float Stoop { get; set; }
 
+        /// <summary>How far his work bends his back forwards and turns it to the right (degrees).</summary>
+        public Vector2 WorkBow { get; set; }
+
         private void AddStoop()
         {
             Transform spine = Bone(HumanBodyBones.Spine), head = Bone(HumanBodyBones.Head);
+            if (WorkBow != Vector2.zero && !firstPerson && spine != null)
+            {
+                spine.rotation = Quaternion.AngleAxis(WorkBow.y, transform.up) * Quaternion.AngleAxis(WorkBow.x, transform.right) * spine.rotation;
+            }
+
             if (Stoop <= 0.01f || firstPerson || spine == null)
             {
                 return;
@@ -1203,6 +1216,7 @@ namespace MedievalCombat.Combat
                 _left.Reach(leftTarget, leftShaft, leftEdge, transform, Vector3.Scale(elbow, new Vector3(-1f, 1f, 1f)));
             }
 
+            Vector3 empty = HoldsTool ? toolCurl : relaxedCurl;
             float radius = twoHanded ? haftRadius : handleRadius;
             if (holding)
             {
@@ -1210,7 +1224,7 @@ namespace MedievalCombat.Combat
             }
             else
             {
-                _right.Curl(relaxedCurl, thumbCurl);
+                _right.Curl(empty, thumbCurl);
             }
 
             if (leftHolds)
@@ -1219,7 +1233,7 @@ namespace MedievalCombat.Combat
             }
             else
             {
-                _left.Curl(relaxedCurl, thumbCurl);
+                _left.Curl(empty, thumbCurl);
             }
         }
 

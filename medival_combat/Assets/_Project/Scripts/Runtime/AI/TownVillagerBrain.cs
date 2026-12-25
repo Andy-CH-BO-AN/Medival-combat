@@ -77,6 +77,7 @@ namespace MedievalCombat.AI
         private Quaternion _homeFacing;
         private float _wonAt = float.PositiveInfinity;
         private bool _returning;
+        private bool _homing;
         private bool _armed;
         private bool _holdPost;
 
@@ -138,6 +139,7 @@ namespace MedievalCombat.AI
             _homeAt = at;
             _homeFacing = facing;
             _returning = false;
+            _homing = true;
         }
 
         /// <summary>Turns this villager hostile against <paramref name="attacker"/>.</summary>
@@ -348,7 +350,10 @@ namespace MedievalCombat.AI
 
             Vector3 to = _homeAt - transform.position;
             to.y = 0f;
-            bool away = to.magnitude > 0.5f;
+            // Pushed a little aside he stays there; but once he goes back he goes all the way, to where his work is.
+            float off = to.magnitude;
+            bool away = off > (_homing ? 0.12f : 0.5f);
+            _homing = away;
             _returning &= away;
             Vector3 way = away ? to : _homeFacing * Vector3.forward;
             float yaw = Vector3.SignedAngle(transform.forward, way, Vector3.up);
@@ -358,7 +363,7 @@ namespace MedievalCombat.AI
             }
 
             _motor.SpeedScale = 1f;
-            _motor.SetMoveInput(new Vector2(0f, away && Mathf.Abs(yaw) < 50f ? 0.45f : 0f), false);
+            _motor.SetMoveInput(new Vector2(0f, away && Mathf.Abs(yaw) < 50f ? (off < 0.6f ? 0.18f : 0.45f) : 0f), false);
         }
 
         // ------------------------------------------------------------------ sensing & facing
