@@ -172,11 +172,11 @@ namespace MedievalCombat.Battles
         {
             const float left = 60f, width = 330f, line = 38f;
             float top = MenuStyle.Height * 0.36f;
-            MenuStyle.Fill(new Rect(left - 20f, top - 14f, width, 290f), new Color(0f, 0f, 0f, 0.5f));
+            MenuStyle.Fill(new Rect(left - 20f, top - 14f, width, 328f), new Color(0f, 0f, 0f, 0.5f));
             (int free, int busy) = orders.Count(orders.Selected);
             MenuStyle.Word(new Rect(left, top, width, 44f), $"{PlayerOrders.Name(orders.Selected)}　{free} 人", MenuStyle.Row, MenuStyle.Gold);
             float y = top + 48f;
-            foreach (string what in new[] { "1　跟我走", "2　守準心指的地方", "3　進攻", orders.HoldsFire ? "5　放箭" : "5　停火", "Tab　換一群人" })
+            foreach (string what in new[] { "1　跟我走", "2　守準心指的地方", "3　進攻", orders.AreClosed ? "4　散開" : "4　結陣", orders.HoldsFire ? "5　放箭" : "5　停火", "Tab　換一群人" })
             {
                 MenuStyle.Word(new Rect(left, y, width, line), what, MenuStyle.RowLabel, 0.9f);
                 y += line;

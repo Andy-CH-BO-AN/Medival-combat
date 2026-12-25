@@ -41,6 +41,11 @@ namespace MedievalCombat.Sieges
         /// <summary>The attackers' archers stand between this and that far from the wall (m): beyond the stakes, near enough to see over the wall.</summary>
         public const float ArchersFrom = 17f, ArchersTo = 22f;
 
+        /// <summary>The squads that go before the others under their shields come so near to the wall, behind the archers (m), and stand so far to the side of the engines' way.</summary>
+        public const float ShellsTo = 26f, ShellsAside = 6.5f;
+        /// <summary>They keep so far behind the last of the engines (m).</summary>
+        public const float BehindEngines = 4f;
+
         /// <summary>The places an army of this size storms.</summary>
         public static List<Assault> Of(int attackers)
         {

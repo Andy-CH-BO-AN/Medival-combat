@@ -16,6 +16,17 @@ namespace MedievalCombat.AI
         Hold,
     }
 
+    /// <summary>What a squad has been told about closing up: under its shields, or for riders into a wedge.</summary>
+    public enum Forming
+    {
+        /// <summary>When it helps (<see cref="Battles.Tactics"/>).</summary>
+        AsItSees,
+        /// <summary>As long as there are enough of them.</summary>
+        Close,
+        /// <summary>Not at all.</summary>
+        Loose,
+    }
+
     /// <summary>
     /// About ten who go together. The squad has one way to go, worked out for all of them; each has a place
     /// in its ranks, beside and behind the point that moves along that way. Who meets an enemy fights him;
@@ -29,7 +40,17 @@ namespace MedievalCombat.AI
         /// <summary>Under orders its men go for nobody who is further than this from where it stands or is to stand (m), on foot and in the saddle.</summary>
         private const float FootLeash = 12f, RidingLeash = 25f;
         /// <summary>He whom it follows may move this far before it makes for his new place (m).</summary>
-        private const float Slack = 2.5f;
+        private const float Slack = 2.5f, SlackInRanks = 0.6f;
+        /// <summary>Under their shields the point waits when they are further behind than this (m).</summary>
+        private const float PatienceInRanks = 0.7f;
+        /// <summary>Under their shields they go sideways or back only so far; for any longer way they turn (m).</summary>
+        private const float SideStep = 3f;
+        /// <summary>Broken up, they do not close up again sooner than this (s).</summary>
+        private const float ClosesUpAgain = 8f;
+        /// <summary>Riders who have given up their wedge do not form one again sooner than this (s).</summary>
+        private const float WedgeAgain = 5f;
+        /// <summary>How fast those on foot go when they have broken out for a charge (m/s).</summary>
+        private const float RushSpeed = 5.5f;
 
         private readonly List<DuelistBrain> _members = new List<DuelistBrain>();
         private readonly List<Vector3> _way = new List<Vector3>();
@@ -39,6 +60,8 @@ namespace MedievalCombat.AI
         private float _astray;
         private bool _started;
         private Vector3 _post, _postFacing;
+        private float _mayCloseUp;
+        private float _rushesUntil;
 
         public Squad(int side)
         {
@@ -74,12 +97,127 @@ namespace MedievalCombat.AI
         /// <summary>Where it has been told to stand: the middle of its front rank.</summary>
         public Vector3 Post => _post;
 
+        /// <summary>Whether it has been told to close up.</summary>
+        public Forming Formed { get; set; }
+        /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
+        public Testudo Shell { get; private set; }
+        /// <summary>The wedge its riders charge in; null: each rides as he sees fit.</summary>
+        public Wedge Wedge { get; private set; }
+        /// <summary>Under their shields they stand still and turn this way, whatever comes from there; null: they go on.</summary>
+        public Vector3? Braces { get; set; }
+
+        /// <summary>Free to go where the squad goes: he stands, on foot and on the ground, and has nothing else to do.</summary>
+        internal bool IsFree(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride == null && !man.Aloft && !man.HasOwnTask;
+
+        /// <summary>How many shields it could close up behind.</summary>
+        public int Shields
+        {
+            get
+            {
+                int shields = 0;
+                foreach (DuelistBrain man in _members)
+                {
+                    shields += IsFree(man) && man.Self.ShieldActive ? 1 : 0;
+                }
+
+                return shields;
+            }
+        }
+
+        /// <summary>Closes up behind its shields, where it stands and looking that way.</summary>
+        /// <returns>False: it has too few of them, or has just been broken up.</returns>
+        public bool CloseUp(Vector3 facing)
+        {
+            facing = Flat(facing);
+            if (Shell != null || Time.time < _mayCloseUp || Shields < Testudo.LeastShields || facing.sqrMagnitude < 1e-4f)
+            {
+                return Shell != null;
+            }
+
+            Facing = facing.normalized;
+            Shell = new Testudo(this, _members.FindAll(IsFree), Centre, Facing);
+            _point = Shell.Point;
+            _trail.Clear();
+            _way.Clear(); // until its next plan
+            Braces = null;
+            return true;
+        }
+
+        /// <summary>Everybody goes and fights for himself again.</summary>
+        /// <param name="rush">They run at the enemy.</param>
+        public void OpenUp(bool rush = false)
+        {
+            _rushesUntil = rush ? Time.time + 10f : _rushesUntil;
+            if (Shell == null)
+            {
+                return;
+            }
+
+            _mayCloseUp = Time.time + (Shell.IsBroken ? ClosesUpAgain : 1f);
+            Shell.Dismiss();
+            Shell = null;
+            Braces = null;
+        }
+
+        /// <summary>How many riders it could form a wedge of.</summary>
+        public int Riders => _members.FindAll(Rides).Count;
+
+        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.HasBow && man.Station == null;
+
+        /// <summary>Its riders charge these together.</summary>
+        /// <param name="once">One charge, and they do not gather again.</param>
+        /// <returns>False: there are too few of them, or they have just given it up.</returns>
+        public bool ChargeInWedge(Squad target, bool once)
+        {
+            if (Riders < Wedge.LeastRiders || Time.time < _mayCloseUp)
+            {
+                return false;
+            }
+
+            if (Wedge == null || Wedge.Lead != null)
+            {
+                Wedge = new Wedge(_members.FindAll(Rides), once);
+            }
+
+            Wedge.Take(target);
+            return true;
+        }
+
+        /// <summary>They ride behind him, he at the tip.</summary>
+        public bool RideBehind(MeleeCombatant lead)
+        {
+            if (Riders < Wedge.LeastRiders - 1)
+            {
+                return false;
+            }
+
+            Wedge = new Wedge(_members.FindAll(Rides), once: false);
+            Wedge.Follow(lead);
+            return true;
+        }
+
+        /// <summary>Each rides for himself again.</summary>
+        public void EndWedge()
+        {
+            if (Wedge != null)
+            {
+                Wedge = null;
+                _mayCloseUp = Time.time + WedgeAgain;
+                _way.Clear();
+                if (Leader != null)
+                {
+                    StartFromTheLeader();
+                }
+            }
+        }
+
         /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
         public void Obey(SquadOrder order, Vector3 place, Vector3 facing)
         {
             bool isNew = order != Order || order == SquadOrder.Hold;
             _postFacing = facing;
-            if (!isNew && (place - _post).sqrMagnitude < Slack * Slack)
+            float slack = Shell != null ? SlackInRanks : Slack;
+            if (!isNew && (place - _post).sqrMagnitude < slack * slack)
             {
                 return;
             }
@@ -156,7 +294,7 @@ namespace MedievalCombat.AI
                 fighting += man.Opponent != null ? 1 : 0;
                 sum += man.transform.position;
                 // One who is lost does not hold up the rest, nor under orders one who fights: he follows when he is too far behind.
-                _astray += Order != SquadOrder.None && man.Opponent != null ? 0f : Mathf.Min(man.Astray, (Order == SquadOrder.Follow ? 4f : 2f) * Patience);
+                _astray += Shell != null ? Mathf.Min(man.Astray, 2f) : Order != SquadOrder.None && man.Opponent != null ? 0f : Mathf.Min(man.Astray, (Order == SquadOrder.Follow ? 4f : 2f) * Patience);
             }
 
             if (Standing == 0)
@@ -175,12 +313,29 @@ namespace MedievalCombat.AI
                 _point = Centre;
                 Facing = Leader.transform.forward;
             }
+
+            if (Shell != null)
+            {
+                foreach (DuelistBrain man in _members)
+                {
+                    if (IsFree(man))
+                    {
+                        Shell.Take(man);
+                    }
+                }
+
+                Shell.Keep();
+                if (Shell.IsBroken)
+                {
+                    OpenUp();
+                }
+            }
         }
 
         /// <summary>Picks whom to go for, and the way there.</summary>
         internal void Plan(IReadOnlyList<Squad> all)
         {
-            if (Standing == 0)
+            if (Standing == 0 || Wedge != null)
             {
                 return;
             }
@@ -244,6 +399,11 @@ namespace MedievalCombat.AI
 
         private void StartFromTheLeader()
         {
+            if (Shell != null)
+            {
+                return; // it stands where it stands
+            }
+
             _point = Leader.transform.position;
             _trail.Clear();
         }
@@ -284,6 +444,19 @@ namespace MedievalCombat.AI
         internal void March(float dt)
         {
             bool ordered = Order != SquadOrder.None;
+            if (Shell != null)
+            {
+                MarchInRanks(dt, ordered);
+                return;
+            }
+
+            if (Wedge != null)
+            {
+                Wedge.Tick(dt);
+                (_point, Facing) = (Wedge.Point, Wedge.Facing);
+                return;
+            }
+
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow ? 2f : 1f) * Patience; // further ahead of them, so that they run
             if (Standing == 0 || (Engaged && !ordered) || _astray > patience)
             {
@@ -302,7 +475,7 @@ namespace MedievalCombat.AI
             }
 
             // Whoever is followed may run or gallop; its men keep up as well as they can, and it waits for them.
-            float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? 6f : 3.8f) * dt;
+            float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? 6f : Time.time < _rushesUntil ? RushSpeed : 3.8f) * dt;
             while (left > 0f && _way.Count > 0)
             {
                 Vector3 to = _way[0] - _point;
@@ -335,11 +508,36 @@ namespace MedievalCombat.AI
             }
         }
 
+        /// <summary>The same under their shields: slowly, and turned the way they go before they go there.</summary>
+        private void MarchInRanks(float dt, bool ordered)
+        {
+            while (_way.Count > 0 && Flat(_way[0] - _point).sqrMagnitude < 0.01f)
+            {
+                _way.RemoveAt(0);
+            }
+
+            Vector3 to = _way.Count > 0 ? Flat(_way[0] - _point) : Vector3.zero;
+            bool steps = ordered && _way.Count == 1 && to.sqrMagnitude < SideStep * SideStep;
+            Vector3 wanted = Braces ?? (_way.Count > 0 && !steps ? to : ordered ? _postFacing : Facing);
+            float turn = Vector3.SignedAngle(Facing, wanted, Vector3.up);
+            bool waits = Standing == 0 || _astray > PatienceInRanks;
+            if (!waits)
+            {
+                Facing = Quaternion.AngleAxis(Mathf.Clamp(turn, -Testudo.Turning * dt, Testudo.Turning * dt), Vector3.up) * Facing;
+                if (Braces == null && _way.Count > 0 && !(Engaged && !ordered) && Mathf.Abs(turn) < 25f)
+                {
+                    _point = Vector3.MoveTowards(_point, _way[0], Testudo.Pace * dt);
+                }
+            }
+
+            Shell.MoveTo(_point, Facing, dt);
+        }
+
         private int Files => Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(_members.Count * 2f)), 1, 6);
         private float Spacing => Riding ? RidingSpacing : FootSpacing;
         /// <summary>The room it takes up in its ranks, from side to side and from front to back (m).</summary>
-        public float Width => Files * Spacing;
-        public float Depth => Mathf.Ceil(Standing / (float)Files) * Spacing;
+        public float Width => Shell != null ? Shell.Width + FootSpacing : Files * Spacing;
+        public float Depth => Shell != null ? Shell.Depth + FootSpacing : Mathf.Ceil(Standing / (float)Files) * Spacing;
 
         /// <summary>How far along the way it came somebody stands here: the number of the nearest place; -1: he is not on it.</summary>
         private int AlongTheTrail(Vector3 at)
@@ -362,6 +560,12 @@ namespace MedievalCombat.AI
         /// <summary>Where this one belongs now: in ranks behind the point, or where there is no room for them, one behind the other the way it came.</summary>
         internal Vector3 PlaceOf(DuelistBrain man)
         {
+            int inShell = Shell != null ? Shell.PlaceOf(man) : -1;
+            if (inShell >= 0)
+            {
+                return Shell.At(inShell);
+            }
+
             int rank = 0;
             foreach (DuelistBrain other in _members) // the ranks close up
             {
@@ -375,7 +579,7 @@ namespace MedievalCombat.AI
 
             int files = Files;
             Vector3 right = Vector3.Cross(Vector3.up, Facing);
-            Vector3 place = _point + right * ((rank % files - (files - 1) * 0.5f) * Spacing) - Facing * (rank / files * Spacing);
+            Vector3 place = Riding && Formed == Forming.Close ? _point + Quaternion.LookRotation(Facing) * Wedge.Shape(rank) : _point + right * ((rank % files - (files - 1) * 0.5f) * Spacing) - Facing * (rank / files * Spacing);
             if (rank == 0 || NavGround.Current == null || NavGround.Current.IsStraight(_point, place, Riding, out Vector3 until))
             {
                 return rank == 0 && files % 2 == 0 ? _point : place;

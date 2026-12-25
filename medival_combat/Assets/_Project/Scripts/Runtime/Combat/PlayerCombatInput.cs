@@ -22,7 +22,8 @@ namespace MedievalCombat.Combat
     ///
     /// Holding Block raises the weapon. A block only starts on a fresh press (buffered briefly, so
     /// a press during a recovery still counts): holding the button through an enemy swing is a
-    /// normal block, pressing just before it lands is a parry. On a ladder it holds the shield over the head.
+    /// normal block, pressing just before it lands is a parry. On a ladder and in the middle of a testudo
+    /// it holds the shield over the head.
     /// </summary>
     [DefaultExecutionOrder(-90)]
     [RequireComponent(typeof(MeleeCombatant))]
@@ -74,6 +75,7 @@ namespace MedievalCombat.Combat
         private bool _wantsDraw;
         private bool _drawing;
         private bool _wantsLance;
+        private bool _wentOverhead;
 
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
@@ -84,6 +86,9 @@ namespace MedievalCombat.Combat
 
         /// <summary>When true the grip key is used by something else just now (giving away what is looked at).</summary>
         public bool GripBusy { get; set; }
+
+        /// <summary>When true Block holds the shield over the head, as on a ladder: he stands in the middle of a testudo.</summary>
+        public bool ShieldGoesOverhead { get; set; }
 
         public SwingDirection PredictedDirection { get; private set; }
 
@@ -326,10 +331,18 @@ namespace MedievalCombat.Combat
 
         private void UpdateBlock()
         {
-            if (_combatant.OnLadder != null)
+            if (_combatant.OnLadder != null || ShieldGoesOverhead)
             {
+                _wentOverhead = true;
+                _combatant.EndBlock();
                 _combatant.HoldShieldOverhead(_block.IsPressed());
                 return;
+            }
+
+            if (_wentOverhead)
+            {
+                _wentOverhead = false;
+                _combatant.HoldShieldOverhead(false);
             }
 
             if (_block.WasPressedThisFrame())

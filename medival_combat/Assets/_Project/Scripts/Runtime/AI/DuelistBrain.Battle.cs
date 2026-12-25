@@ -400,6 +400,7 @@ namespace MedievalCombat.AI
 
             if (Squad != null)
             {
+                bool inTestudo = InTestudo;
                 Vector3 push = Vector3.zero;
                 Vector3 at = transform.position;
                 _heading = input.sqrMagnitude > 0.01f ? Flat(transform.TransformDirection(new Vector3(input.x, 0f, input.y))) : Vector3.zero;
@@ -408,7 +409,7 @@ namespace MedievalCombat.AI
                 Crowd.Near(at, ElbowRoom, Around);
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == _self || !Sides.AreFriends(_self, one) || (_passing.Count > 0 && _passing.Exists(p => p != null && p._self == one)))
+                    if (one == _self || !Sides.AreFriends(_self, one) || (inTestudo && IsMate(one)) || (_passing.Count > 0 && _passing.Exists(p => p != null && p._self == one)))
                     {
                         continue;
                     }

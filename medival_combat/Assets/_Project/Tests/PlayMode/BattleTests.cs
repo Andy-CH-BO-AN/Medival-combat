@@ -239,9 +239,12 @@ namespace MedievalCombat.Tests
 
             AssaultLadder[] ladders = match.Siege.Ladders.ToArray();
             Assert.That(ladders, Has.Length.EqualTo(FortressLayout.LaddersEach));
+            Squad[] attackers = match.Host.Squads.Where(s => s.Side == Sides.Second).ToArray();
+            yield return Until(() => attackers.Any(s => s.Shell != null), 60f); // under their shields after the engines
             yield return Until(() => ladders.All(l => l.Stands != null), 120f);
             yield return Until(() => ladders.Count(l => l.Stands.Climbers.Count > 0) > 1, 40f); // they do not all queue at one
             yield return Until(() => match.Men(false).Any(OnTheWall), 40f);
+            Assert.That(attackers[1].Shell, Is.Null, "those for whom there is a way in run for it");
             Assert.That(Object.FindAnyObjectByType<Fortress>().Gates[0].IsOpen, Is.False, "they came in by the gate");
         }
 

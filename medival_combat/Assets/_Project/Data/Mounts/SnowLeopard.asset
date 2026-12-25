@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 169d36f254c1c49c9a3b9f860a30fb72, type: 3}
   m_Name: SnowLeopard
   m_EditorClassIdentifier: MedievalCombat.Runtime::MedievalCombat.Mounts.MountDefinition
-  cruiseSpeed: 6.912
-  topSpeed: 12.8
+  cruiseSpeed: 6.102
+  topSpeed: 11.3
   backSpeed: 1.6
-  acceleration: 5.5
+  acceleration: 4.2
   braking: 9
   easing: 2.5
   turnSpeed: 120
@@ -25,9 +25,8 @@ MonoBehaviour:
   length: 2.3
   width: 0.95
   height: 1.55
+  weight: 700
   trampleFrom: 4
-  trampleDamage: {x: 8, y: 28}
-  trampleSlowdown: 0.7
   hipHeight: 0.1
   hipForward: 0
   foot: {x: 0.55, y: -0.66, z: 0.1}

@@ -35,6 +35,12 @@ namespace MedievalCombat.Sieges
         private const float WallLeash = 7f, GuardWaits = 12f;
         /// <summary>The ram has come so far into the yard that there is room to ride at those who push it (m from the wall's outer face).</summary>
         private const float ComesIn = -12f;
+        /// <summary>After so long the crews are at the engines, and it is plain who is left to close up behind them (s).</summary>
+        private const float CrewsFirst = 3f;
+        /// <summary>With so many squads who could close up at one place two of them do, otherwise one.</summary>
+        private const int EnoughForTwo = 3;
+        /// <summary>One who goes under his shield is called to an engine only when nobody else is so much nearer (m).</summary>
+        private const float ShellsAreWorth = 30f;
         /// <summary>Whoever is higher than this is up on the walls, or on his way there (m).</summary>
         private const float AboveTheYard = 2f;
 
@@ -50,6 +56,20 @@ namespace MedievalCombat.Sieges
             public bool IsOpen;
             /// <summary>When somebody last had to do with its engines.</summary>
             public float WorkedAt;
+            /// <summary>Who goes before the others under their shields.</summary>
+            public readonly List<Squad> Shells = new List<Squad>();
+
+            /// <summary>How far from the wall the last of the engines is that are still on their way (m).</summary>
+            public float LastEngine
+            {
+                get
+                {
+                    float last = Ram != null ? Ram.Out : 0f;
+                    Carts.ForEach(c => last = Mathf.Max(last, c.IsLaid ? 0f : c.Out));
+                    Ladders.ForEach(l => last = Mathf.Max(last, l.Stands != null ? 0f : l.Out));
+                    return last;
+                }
+            }
 
             public void Dismiss()
             {
@@ -67,7 +87,9 @@ namespace MedievalCombat.Sieges
         private readonly Dictionary<Squad, Storm> _goes = new Dictionary<Squad, Storm>();
         private Fortress _fortress;
         private int _number;
+        private readonly Dictionary<Squad, Vector3> _fronts = new Dictionary<Squad, Vector3>();
         private bool _begun;
+        private float _beganAt;
         private float _nextRecruit;
         private float _firstIn = float.PositiveInfinity;
         private MeleeCombatant _player;   // where he is one of the attackers
@@ -134,6 +156,7 @@ namespace MedievalCombat.Sieges
                 {
                     Storm storm = _storms[number % _storms.Count];
                     _goes[squad] = storm;
+                    _fronts[squad] = squad.Waits.Value;
                     squad.WayTo = other => MayGoIn(storm) ? NearestOf(other, squad.Centre) : null;
                 }
                 else
@@ -161,6 +184,7 @@ namespace MedievalCombat.Sieges
         public void Begin()
         {
             _begun = true;
+            _beganAt = Time.time;
             SiegeSounds.Play(SoundId.Horn, _storms[0].Place.At(SiegeLayout.FirstSquad) + Vector3.up * 2f, 1f, 0.94f, matters: true);
         }
 
@@ -288,6 +312,45 @@ namespace MedievalCombat.Sieges
             }
         }
 
+        // ------------------------------------------------------------------ under their shields
+
+        /// <summary>This squad storms the fortress and is outside it still, where there is room to close up.</summary>
+        public bool MayCloseUp(Squad squad) => _goes.TryGetValue(squad, out Storm storm) && !MayGoIn(storm) && !IsWithin(squad.Centre);
+
+        /// <summary>It is one of those that go before the others under their shields.</summary>
+        public bool WantsClosed(Squad squad) => _goes.TryGetValue(squad, out Storm storm) && storm.Shells.Contains(squad) && MayCloseUp(squad);
+
+        /// <summary>
+        /// While there is no way in, the first squad or two at every place that have shields enough go after the
+        /// engines and stand to either side of their way. Once there is one they run for it like everybody else.
+        /// </summary>
+        private void SendShells(Storm storm)
+        {
+            storm.Shells.Clear();
+            if (Time.time < _beganAt + CrewsFirst || MayGoIn(storm))
+            {
+                return;
+            }
+
+            List<Squad> able = _goes.Where(p => p.Value == storm && p.Key.Order == SquadOrder.None && (p.Key.Shell != null || p.Key.Shields >= Testudo.LeastShields))
+                .Select(p => p.Key).OrderBy(s => s.Shell != null ? 0 : 1).ToList();
+            storm.Shells.AddRange(able.Take(able.Count >= EnoughForTwo ? 2 : 1));
+            float outwards = Mathf.Max(SiegeLayout.ShellsTo, storm.LastEngine + SiegeLayout.BehindEngines);
+            foreach (Squad squad in _goes.Where(p => p.Value == storm).Select(p => p.Key))
+            {
+                Vector3 front = _fronts[squad];
+                if (squad.Shell != null && storm.Shells.Contains(squad))
+                {
+                    float side = storm.Shells.IndexOf(squad) == 1 ? -1f : 1f;
+                    Vector3 at = storm.Place.At(outwards, side * SiegeLayout.ShellsAside);
+                    at.y = FortressLayout.TerrainHeight(at.x, at.z);
+                    front = NavGround.Current.TryPlace(at, false, out Vector3 place, 2f) ? place : front;
+                }
+
+                squad.Waits = front;
+            }
+        }
+
         // ------------------------------------------------------------------ who goes where
 
         private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + (storm.Gate != null ? RamFirst : OthersFirst);
@@ -401,6 +464,7 @@ namespace MedievalCombat.Sieges
                 }
             }
 
+            _storms.ForEach(SendShells);
             if (IsBreached)
             {
                 SendTheArchersIn();
@@ -527,7 +591,7 @@ namespace MedievalCombat.Sieges
                     }
 
                     float cost = Vector3.Distance(man.transform.position, engine.transform.position) + (_goes[man.Squad] == storm ? 0f : 40f)
-                        + (man.Self.HasBow ? 1000f : 0f);
+                        + (man.Self.HasBow ? 1000f : 0f) + (man.InTestudo ? ShellsAreWorth : 0f);
                     if (cost < least)
                     {
                         least = cost;

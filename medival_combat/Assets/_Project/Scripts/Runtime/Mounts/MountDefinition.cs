@@ -10,6 +10,11 @@ namespace MedievalCombat.Mounts
     [CreateAssetMenu(menuName = "Medieval Combat/Mount", fileName = "Mount")]
     public sealed class MountDefinition : ScriptableObject
     {
+        /// <summary>A man in armour in its way holds a mount up as if he weighed this much (kg): he is caught between its legs.</summary>
+        private const float ManInTheWay = 190f;
+        /// <summary>A horse of 500 kg at 12 m/s does 28.</summary>
+        private const float DamagePerMomentum = 28f / 6000f;
+
         /// <summary>One gait of the animation: from this speed on it is what the legs do.</summary>
         [Serializable]
         public struct Gait
@@ -45,13 +50,12 @@ namespace MedievalCombat.Mounts
         [Tooltip("Height of its back (m).")]
         [SerializeField, Min(0.2f)] private float height = 1.65f;
 
+        [Tooltip("With its rider and what both of them wear (kg): the heavier, the harder it runs into somebody and the less he holds it up.")]
+        [SerializeField, Min(1f)] private float weight = 500f;
+
         [Header("Trampling")]
         [Tooltip("From this speed on it runs people down.")]
         [SerializeField, Min(0f)] private float trampleFrom = 4f;
-        [Tooltip("Damage at that speed and at top speed.")]
-        [SerializeField] private Vector2 trampleDamage = new Vector2(8f, 28f);
-        [Tooltip("What is left of its speed after running into someone.")]
-        [SerializeField, Range(0f, 1f)] private float trampleSlowdown = 0.7f;
 
         [Header("Rider")]
         [Tooltip("The rider's hip joints from the saddle point: up, and back or forth (m).")]
@@ -88,7 +92,9 @@ namespace MedievalCombat.Mounts
         public float Width => width;
         public float Height => height;
         public float TrampleFrom => trampleFrom;
-        public float TrampleSlowdown => trampleSlowdown;
+        public float Weight => weight;
+        /// <summary>What is left of its speed after it has run into somebody: he takes his share of the momentum.</summary>
+        public float TrampleSlowdown => weight / (weight + ManInTheWay);
         public float HipHeight => hipHeight;
         public float HipForward => hipForward;
         public Vector3 Foot => foot;
@@ -105,9 +111,11 @@ namespace MedievalCombat.Mounts
             return v < 0.1f ? turnSpeed : Mathf.Min(turnSpeed, grip / v * Mathf.Rad2Deg);
         }
 
+        /// <summary>Its momentum at this speed (kg m/s).</summary>
+        public float Momentum(float speed) => weight * Mathf.Abs(speed);
+
         /// <summary>What running into someone at this speed does to him.</summary>
-        public float TrampleDamage(float speed) =>
-            Mathf.Lerp(trampleDamage.x, trampleDamage.y, Mathf.InverseLerp(trampleFrom, topSpeed, speed));
+        public float TrampleDamage(float speed) => Momentum(speed) * DamagePerMomentum;
 
         /// <summary>How fast the legs' clips play at this ground speed, so the feet keep up with the ground.</summary>
         public float ClipRate(float speed)

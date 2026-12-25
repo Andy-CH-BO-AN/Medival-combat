@@ -336,7 +336,7 @@ namespace MedievalCombat.UI
             Hint.Lean => "刀往哪邊歪，下一刀就砍哪邊",
             Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",
             Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
-            Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻",
+            Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻、4 結陣",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
             _ => null,
         };
