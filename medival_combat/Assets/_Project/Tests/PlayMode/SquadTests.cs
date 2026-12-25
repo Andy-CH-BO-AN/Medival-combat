@@ -274,6 +274,30 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(way[^1], goal), Is.LessThan(0.5f), "it does not get there");
         }
 
+        /// <summary>He stands right over their heads: they go up to him where there are stairs, and otherwise leave him alone.</summary>
+        [UnityTest]
+        public IEnumerator AnEnemyUpOnAWall_IsGoneForByTheStairs_AndNotStruckAtFromBelow([Values] bool stairs)
+        {
+            const float top = 4.2f;
+            _world.Box("Wall", new Vector3(0f, top * 0.5f, 3f), new Vector3(16f, top, 3f));
+            if (stairs)
+            {
+                GameObject ramp = _world.Box("Stairs", new Vector3(12f, top * 0.5f - 0.15f, 3f), new Vector3(9.4f, 0.3f, 2.4f));
+                ramp.transform.rotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(top, 8f) * Mathf.Rad2Deg);
+            }
+
+            (Squad squad, MeleeCombatant enemy) = Facing(4, new Vector3(0f, top + 0.05f, 2.2f), "W_ArmingSword");
+            float end = Time.time + (stairs ? 15f : 4f);
+            while (Time.time < end && !Hurt(enemy))
+            {
+                Assert.That(squad.Members.Where(m => m.transform.position.y < top - 2.5f).Select(m => m.GetComponent<MeleeCombatant>().CurrentPhase),
+                    Has.None.EqualTo(MeleeCombatant.Phase.Windup), "he strikes at the wall");
+                yield return null;
+            }
+
+            Assert.That(Hurt(enemy), Is.EqualTo(stairs));
+        }
+
         /// <summary>All of them press to the same place, striking as they go: the arm of one is always in another.</summary>
         [UnityTest]
         public IEnumerator ACrowdPressedTogether_StaysOnTheGround()
