@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draws the Roman stonework of the colosseum: original art, made from tiling noise only.
+"""Draws the Roman stonework of the colosseum and the city round it: original art, made from tiling noise only.
 
     python3 scripts/gen-roman-stone.py [output folder]        needs numpy and Pillow
 
-It writes four sets to medival_combat/Assets/_Project/Textures/Colosseum/<Name>/ (base colour,
+It writes six sets to medival_combat/Assets/_Project/Textures/Colosseum/<Name>/ (base colour,
 OpenGL normal, and URP's metallic/smoothness with the smoothness in alpha), each a tile of
 <size> metres:
 
@@ -11,6 +11,8 @@ OpenGL normal, and URP's metallic/smoothness with the smoothness in alpha), each
     Travertine  3.2 m  the same stone in long slabs, an upright joint now and then: seats, copings
     Veined      2.0 m  white marble with grey veins, no joints: columns, panels, the Imperial box
     Brick       1.2 m  thin Roman bricks in thick mortar: vaults and passages
+    Stucco      3.0 m  limewashed plaster, stained and hair-cracked, down to the brick here and there: houses
+    Basalt      3.2 m  the many-cornered dark slabs of a Roman street, worn round at the edges
 
 The same seed gives the same pictures.
 """
@@ -192,6 +194,59 @@ def brick(n=1024, metres=1.2):
     write("Brick", metres, base, -joint * 0.0045 + rng.uniform(-0.0012, 0.0012, count)[number] + (sandy - 0.5) * 0.001, 0.12 + 0.1 * (1 - joint))
 
 
+def stucco(n=2048, metres=5.4):
+    rng = np.random.default_rng(84)
+    grey, warm = mottled(rng, n, metres)
+    trowel = noise(rng, n, 5 * metres, 4 * metres, 4, 0.55)
+    grain = noise(rng, n, 90 * metres, 90 * metres, 2)
+    ridge = 1 - np.abs(noise(rng, n, 9, 9, 5, 0.6) * 2 - 1)
+    cracks = step(0.985, 1.0, ridge) * step(0.5, 0.68, noise(rng, n, 4, 4, 3))
+    # Scabs where the top coat has come away: a duller, sandier coat below, its edge standing up a little.
+    scab = noise(rng, n, 8, 8, 6, 0.6)
+    bare = step(0.725, 0.745, scab)
+    rim = step(0.70, 0.725, scab) * (1 - bare)
+    tone = 1 + (trowel - 0.5) * 0.16 + (grain - 0.5) * 0.08
+    base = colour(tone, (0.95, 0.925, 0.87), grey, warm, bloom=0.20, stain=0.30)
+    under = colour(0.92 + (grain - 0.5) * 0.5 + (trowel - 0.5) * 0.3, (0.70, 0.585, 0.455), grey, warm)
+    base = base * (1 - bare[..., None]) + under * bare[..., None]
+    base = base * (1 - 0.38 * cracks - 0.10 * rim)[..., None]
+    height = (trowel - 0.5) * 0.006 + (grain - 0.5) * 0.0009 - bare * 0.006 - cracks * 0.003
+    write("Stucco", metres, base, height, 0.16 - 0.08 * bare + (trowel - 0.5) * 0.1)
+
+
+def basalt(n=2048, metres=3.2):
+    rng = np.random.default_rng(85)
+    # Corners of the pattern on a loose grid, wrapped round the tile; each slab is what lies nearest to one of them.
+    across = 6
+    seeds = np.array([((i + 0.5 * (j % 2) + rng.uniform(-0.3, 0.3)) / across, (j + rng.uniform(-0.3, 0.3)) / across) for j in range(across) for i in range(across)]) % 1.0
+    y, x = np.mgrid[0:n, 0:n] / n
+    x = x + (noise(rng, n, 9, 9, 4) - 0.5) * 0.03
+    y = y + (noise(rng, n, 9, 9, 4) - 0.5) * 0.03
+    first, second, number = np.full((n, n), 9.0), np.full((n, n), 9.0), np.zeros((n, n), int)
+    for k, (sx, sy) in enumerate(seeds):
+        dx, dy = (x - sx + 0.5) % 1 - 0.5, (y - sy + 0.5) % 1 - 0.5
+        far = np.sqrt(dx * dx + dy * dy)
+        closer = far < first
+        second = np.where(closer, first, np.minimum(second, far))
+        number = np.where(closer, k, number)
+        first = np.where(closer, far, first)
+    edge = (second - first) * metres * 0.5  # about the metres to the joint
+    joint = 1 - step(0.008, 0.022, edge)
+    crown = step(0.0, 0.16, edge)  # worn round
+    pock = noise(rng, n, 60 * metres, 60 * metres, 2)
+    worn = noise(rng, n, 4 * metres, 4 * metres, 4)
+    grey, warm = mottled(rng, n, metres)
+    level = rng.uniform(0.80, 1.18, len(seeds))[number]
+    stone = np.array([0.43, 0.42, 0.405])[None, None, :] * (level * (0.80 + 0.22 * crown) * (0.86 + 0.28 * worn) * (0.93 + 0.14 * pock))[..., None]
+    dust = (step(0.42, 0.75, warm) * 0.45 * (1 - 0.5 * crown))[..., None]
+    stone = stone * (1 - dust) + np.array([0.62, 0.55, 0.45]) * dust
+    dirt = np.array([0.36, 0.305, 0.235]) * (0.8 + 0.4 * pock[..., None])
+    base = stone * (1 - joint[..., None]) + dirt * joint[..., None]
+    tilt = rng.uniform(-0.003, 0.003, len(seeds))[number]
+    height = crown * 0.014 - joint * 0.010 + tilt + (pock - 0.5) * 0.0016 + (worn - 0.5) * 0.004
+    write("Basalt", metres, base, height, 0.20 + 0.26 * crown * (1 - joint) + (worn - 0.5) * 0.2 - 0.12 * dust[..., 0])
+
+
 if __name__ == "__main__":
-    for draw in (ashlar, slabs, veined, brick):
+    for draw in (ashlar, slabs, veined, brick, stucco, basalt):
         draw()

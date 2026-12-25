@@ -30,6 +30,8 @@
 *.tiff  filter=lfs diff=lfs merge=lfs -text
 *.exr   filter=lfs diff=lfs merge=lfs -text
 *.hdr   filter=lfs diff=lfs merge=lfs -text
+# Recorded animation read by our own code
+*.bytes filter=lfs diff=lfs merge=lfs -text
 # Audio
 *.wav   filter=lfs diff=lfs merge=lfs -text
 *.mp3   filter=lfs diff=lfs merge=lfs -text
