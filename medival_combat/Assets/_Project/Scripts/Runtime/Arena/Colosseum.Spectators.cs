@@ -5,10 +5,10 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The public. Some 80 figures that stir (<see cref="ColosseumSpectatorPool"/>, with the full models and
-    /// pre-baked idle frames) stand where one can get close: in the Imperial box, on the terrace, in the
-    /// front rows, and on the plaza, in the camp and the market outside. The benches are filled by
-    /// thousands of small static ones (<see cref="ColosseumCrowd"/>).
+    /// The public. Some 50 figures that stir (<see cref="ColosseumSpectatorPool"/>, with the full models and
+    /// pre-baked idle frames) stand where one can get close: in the Imperial box, on the terrace and in
+    /// the front rows. The benches are filled by thousands of small static ones (<see cref="ColosseumCrowd"/>).
+    /// The people outside are <see cref="RomanStreetFolk"/>.
     /// </summary>
     public sealed partial class Colosseum
     {

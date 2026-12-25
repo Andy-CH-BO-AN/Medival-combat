@@ -37,10 +37,14 @@ namespace MedievalCombat.Arena
         {
             public readonly List<(Detail detail, Part part, Mesh mesh)> Meshes = new List<(Detail, Part, Mesh)>();
             public Mesh Collision, Unseen;
+            public bool Solid;
             public readonly List<(Vector3 at, float radius, bool light)> Fires = new List<(Vector3, float, bool)>();
             public readonly List<Bounds> Rooms = new List<Bounds>();
             public readonly List<RomanStreetFolk.Post> People = new List<RomanStreetFolk.Post>();
             public readonly List<(Mesh mesh, Part part, Vector3 foot, Quaternion turn, float tall, bool mirror)> Figures = new List<(Mesh, Part, Vector3, Quaternion, float, bool)>();
+
+            /// <summary>Its meshes were thrown away behind our back (the editor does that).</summary>
+            public bool Lost => (Meshes.Count > 0 && Meshes[0].mesh == null) || (Solid && Collision == null);
         }
 
         private const string CityName = "City";
@@ -126,7 +130,7 @@ namespace MedievalCombat.Arena
             {
                 if (!NextStep())
                 {
-                    _drawing.Wait();
+                    Task.WaitAny(_drawing); // PutUp says so if it failed
                 }
             }
         }
@@ -143,6 +147,10 @@ namespace MedievalCombat.Arena
             if (eyes != null && LooksOut(transform.InverseTransformPoint(eyes.transform.position)))
             {
                 FoundCity();
+                if (Environment.WeatherController.Active != null)
+                {
+                    Environment.WeatherController.Active.WetTheGround();
+                }
             }
         }
 
@@ -156,7 +164,11 @@ namespace MedievalCombat.Arena
                 StopCoroutine(_rising);
             }
 
-            _drawing?.Wait(); // it draws into this component's fields
+            if (_drawing != null)
+            {
+                Task.WaitAny(_drawing); // it draws into this component's fields
+            }
+
             _drawing = null;
             _shown.Clear();
             (_rising, _raise, _city, _view, _folk) = (null, null, null, null, null);
@@ -235,7 +247,7 @@ namespace MedievalCombat.Arena
         private IEnumerable<bool> PutUp(string name, int number, Action build, bool now = false)
         {
             string key = $"{name}/{treeSeed}/{sectors}";
-            if (!Lots.TryGetValue(key, out Lot lot) || (lot.Meshes.Count > 0 && lot.Meshes[0].mesh == null))
+            if (!Lots.TryGetValue(key, out Lot lot) || lot.Lost)
             {
                 // Only plain numbers are touched while it is drawn, so that can go on beside the game.
                 Begin(number);
@@ -347,8 +359,21 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            lot.Collision = _collision.VertexCount > 0 ? _collision.ToMesh($"Rome_{name}_Collision", tangents: false) : null;
-            lot.Unseen = _unseen.VertexCount > 0 ? _unseen.ToMesh($"Rome_{name}_Unseen", tangents: false) : null;
+            lot.Collision = Bump(_collision, "Collision");
+            lot.Unseen = Bump(_unseen, "Unseen");
+            lot.Solid = lot.Collision != null;
+
+            Mesh Bump(MeshBuilder solid, string called)
+            {
+                if (solid.VertexCount == 0)
+                {
+                    return null;
+                }
+
+                Mesh mesh = solid.ToMesh($"Rome_{name}_{called}", tangents: false);
+                mesh.hideFlags = HideFlags.DontSave; // it has to outlive the scene like the others
+                return mesh;
+            }
         }
 
         private void End() => (_parts, _collision, _unseen, _details, _grown, _lot, _luck, _lotSeed) = (null, null, null, null, null, null, null, 0);

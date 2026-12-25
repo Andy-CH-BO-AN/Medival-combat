@@ -27,10 +27,10 @@ namespace MedievalCombat.Arena
         /// <summary>He is up among the windows of the gallery from this height of the eyes (m), and down again below the other.</summary>
         private const float UpAbove = 17.2f, DownBelow = 16.2f;
 
-        /// <summary>Turning the head this little changes nothing (cosine, 6 degrees).</summary>
-        private const float TurnedCos = 0.9945f;
-        /// <summary>From the sand a tunnel shows something only to one who faces it, within the picture's edge and this much more (degrees) to begin and to stop.</summary>
-        private const float FacingFrom = 3f, FacingUntil = 7f;
+        /// <summary>Turning the head this little changes nothing (cosine, 2 degrees).</summary>
+        private const float TurnedCos = 0.9994f;
+        /// <summary>From the sand a tunnel shows something only to one who has what shows there in the picture, or this near its edge (degrees), to begin and to stop.</summary>
+        private const float FacingFrom = 3.5f, FacingUntil = 5.5f;
         /// <summary>From outside, the benches show through a tunnel to one this near its mouth (m).</summary>
         private const float DeepWithin = 28f, DeepBeyond = 33f;
         /// <summary>From farther in than this (m before the wall) the city behind a tunnel is drawn plainly.</summary>
@@ -96,6 +96,9 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>The people have come out: see to them too.</summary>
+        internal void Welcome() => _force = true;
+
         /// <summary>How many lots are drawn finely, plainly and not at all.</summary>
         public (int fine, int plain, int hidden) Count()
         {
@@ -151,8 +154,9 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < ways.Length; i++)
             {
                 float theta = L.ExitTunnelDegrees[i] * Mathf.Deg2Rad;
-                _facing[i] = Faces(theta, d, _facing[i]);
-                ways[i] = _facing[i] ? new Cone(theta, eye) : default;
+                var through = new Cone(theta, eye);
+                _facing[i] = through.Open && _colosseum.GatesOpen && Shows(through, theta, d, _facing[i]);
+                ways[i] = _facing[i] ? through : default;
                 anyWay |= ways[i].Open;
             }
 
@@ -191,6 +195,11 @@ namespace MedievalCombat.Arena
             }
 
             ShowPublic(!Sparing || !_outside || anyWay);
+            GameObject folk = _colosseum != null && _colosseum.Folk != null ? _colosseum.Folk.gameObject : null;
+            if (folk != null && folk.activeSelf != CitySeen)
+            {
+                folk.SetActive(CitySeen);
+            }
         }
 
         /// <summary>In one of the rooms that can be entered: no rain there.</summary>
@@ -210,18 +219,25 @@ namespace MedievalCombat.Arena
             return false;
         }
 
-        /// <summary>Whether a tunnel's near mouth is in the picture, and from outside near enough to show more than a dark hole.</summary>
-        private bool Faces(float theta, float d, bool already)
+        /// <summary>Whether what can be seen through a tunnel is in the picture, and from outside near enough to be more than a dark hole.</summary>
+        private bool Shows(in Cone through, float theta, float d, bool already)
         {
             if (d > 0f && d < L.OuterD)
             {
-                return true; // in it, or on the benches (Cone sees to those)
+                return true; // in the tunnel
             }
 
-            Vector3 mouth = L.Point(theta, _outside ? L.OuterD : 0f) - Eye, level = new Vector3(Looking.x, 0f, Looking.z);
-            mouth.y = 0f;
-            float far = mouth.magnitude, edge = Mathf.Min(170f, _edge + (already ? FacingUntil : FacingFrom));
-            return far < 3f || (!_outside || far < (already ? DeepBeyond : DeepWithin)) && Vector3.Dot(mouth, level) > Mathf.Cos(edge * Mathf.Deg2Rad) * far * level.magnitude;
+            if (_outside)
+            {
+                Vector3 mouth = L.Point(theta, L.OuterD) - Eye;
+                float near = already ? DeepBeyond : DeepWithin;
+                if (mouth.x * mouth.x + mouth.z * mouth.z > near * near)
+                {
+                    return false;
+                }
+            }
+
+            return through.Beside(Looking) < _edge + (already ? FacingUntil : FacingFrom);
         }
 
         /// <summary>Low enough to be in a tunnel, and not on the benches above it.</summary>
@@ -270,7 +286,7 @@ namespace MedievalCombat.Arena
 
                 foreach (Transform child in _colosseum.Generated)
                 {
-                    if (child.name == "Fire" || child.name == "FireLight")
+                    if ((child.name == "Fire" || child.name == "FireLight") && Offset(child.localPosition) < L.OuterD) // not the bowls before the main gate
                     {
                         _arenaFires.Add(child.gameObject);
                     }
@@ -332,6 +348,14 @@ namespace MedievalCombat.Arena
                 }
 
                 (_from, _to, _past, Open) = (from, to, last, from < to);
+            }
+
+            /// <summary>How far to the side of a gaze the nearest of what shows lies (degrees).</summary>
+            public float Beside(Vector3 way)
+            {
+                float gaze = Mathf.Atan2(Vector3.Dot(way, _along), Vector3.Dot(way, _out) * _sign) * Mathf.Rad2Deg;
+                float off = Mathf.Max(0f, Mathf.Max(Mathf.Atan(_from) * Mathf.Rad2Deg - gaze, gaze - Mathf.Atan(_to) * Mathf.Rad2Deg));
+                return Mathf.Min(off, 360f - off);
             }
 
             public bool Shows(Bounds bounds)

@@ -209,6 +209,8 @@ namespace MedievalCombat.Arena
                     clear &= off > street.Width * 0.5f + (street.Colonnade ? 8f : 4.5f);
                 }
 
+                // The fountain at 196 degrees and the giant at 43.
+                clear &= Mathf.Abs(Mathf.DeltaAngle(theta * Mathf.Rad2Deg, 196f)) * Mathf.Deg2Rad * 84f > 8.5f && Mathf.Abs(Mathf.DeltaAngle(theta * Mathf.Rad2Deg, 43f)) * Mathf.Deg2Rad * 84f > 6f;
                 foreach (float door in OpenDoors)
                 {
                     clear &= Mathf.Abs(Mathf.DeltaAngle(theta * Mathf.Rad2Deg, door)) * Mathf.Deg2Rad * 80f > 5.5f;

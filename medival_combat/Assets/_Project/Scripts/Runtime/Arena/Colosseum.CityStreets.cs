@@ -194,7 +194,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            Sweater(L.Point(196f * Mathf.Deg2Rad, 53.5f));
+            Sweater(L.Point(196f * Mathf.Deg2Rad, 54.4f));
             Trough(L.Point(338f * Mathf.Deg2Rad, 55f), 338f);
             Colossus(L.Point(43f * Mathf.Deg2Rad, 55f));
             BuildTriumphalArch();
@@ -357,14 +357,14 @@ namespace MedievalCombat.Arena
             // Carts that brought the goods, unhitched, and heaps of what came on them.
             for (int k = 0; k < 2; k++)
             {
-                float degrees = 178f + quarter * 45f + k * 21f;
-                if (NearAny(degrees * Mathf.Deg2Rad, 270f, 9f) || NearAny(degrees * Mathf.Deg2Rad, 196f, 9f) || NearAny(degrees * Mathf.Deg2Rad, 338f, 6f))
+                float degrees = 178f + quarter * 45f + k * 21f, theta = degrees * Mathf.Deg2Rad;
+                if (NearAny(degrees * Mathf.Deg2Rad, 270f, 9f) || NearAny(degrees * Mathf.Deg2Rad, 196f, 9f) || NearAny(degrees * Mathf.Deg2Rad, 338f, 6f)
+                    || System.Array.Exists(C.MainStreets, street => NearAny(theta, street.Degrees, 3.5f)))
                 {
                     continue;
                 }
 
-                float theta = degrees * Mathf.Deg2Rad;
-                Vector3 at = L.Point(theta, 53.8f);
+                Vector3 at = L.Point(theta, 52.8f);
                 Quaternion turn = Quaternion.LookRotation(L.Tangent(theta)) * Quaternion.Euler(0f, Next(-25f, 25f), 0f);
                 Cart(at, turn, k % 2 == 0);
                 Crates(at + turn * new Vector3(1.9f, 0f, -0.6f), Next(0f, 90f));

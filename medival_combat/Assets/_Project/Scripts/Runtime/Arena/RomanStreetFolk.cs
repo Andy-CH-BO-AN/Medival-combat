@@ -98,7 +98,10 @@ namespace MedievalCombat.Arena
             public MeshFilter Filter;
             public MeshRenderer Renderer;
             public int Level = -1, Frame = -1, Slot = -1;
-            public bool Shown = true, Halted;
+            public bool Shown = true, Halted, Blocked;
+            /// <summary>Whom he walks beside, and how far ahead of him (m).</summary>
+            public Person Beside;
+            public float Lead;
             public float Moved, Distance;
             /// <summary>What he pulls: a cart that rolls along behind.</summary>
             public Transform[] Wheels;
@@ -133,6 +136,7 @@ namespace MedievalCombat.Arena
 
         private static readonly Dictionary<int, Clip> Clips = new Dictionary<int, Clip>();
         private static byte[] _data;
+        private const int Magic = 0x4B4C4F46; // "FOLK"
         private static TextAsset _read;
 
         private readonly List<Person> _people = new List<Person>();
@@ -159,10 +163,14 @@ namespace MedievalCombat.Arena
             new Color(0.62f, 0.46f, 0.34f), new Color(0.56f, 0.62f, 0.42f), new Color(1.10f, 0.98f, 0.88f), new Color(0.72f, 0.40f, 0.44f),
         };
 
-        internal void Begin(RomanCityView view, TextAsset recorded, Material material)
+        internal bool Begin(RomanCityView view, TextAsset recorded, Material material)
         {
+            if (!Read(recorded))
+            {
+                return false;
+            }
+
             _view = view;
-            Read(recorded);
             _plain = Tinted(material, Color.white);
             _dyes = Array.ConvertAll(Dyes, dye => Tinted(material, dye));
             _slots = new Slot[Slots];
@@ -178,6 +186,8 @@ namespace MedievalCombat.Arena
                 _slots[i] = new Slot { Mesh = mesh, Body = body };
             }
 
+            return true;
+
             // Without colours of its own a mesh is drawn as white, which the shader takes for twice as bright.
             static Material Tinted(Material of, Color dye) => new Material(of) { hideFlags = HideFlags.DontSave, color = new Color(dye.r * 0.5f, dye.g * 0.5f, dye.b * 0.5f, 1f) };
         }
@@ -185,7 +195,7 @@ namespace MedievalCombat.Arena
         private void OnDestroy()
         {
             Scrap(_plain);
-            foreach (Material dye in _dyes)
+            foreach (Material dye in _dyes ?? Array.Empty<Material>())
             {
                 Scrap(dye);
             }
@@ -274,7 +284,8 @@ namespace MedievalCombat.Arena
             Place(horse);
 
             Person driver = Make(Look.Man, Act.Walk, random);
-            (driver.Route, driver.Along, driver.Offset, driver.Speed) = (route, along + 0.7f, -0.95f, horse.Speed);
+            (driver.Beside, driver.Lead) = (horse, 0.7f);
+            (driver.Route, driver.Along, driver.Offset, driver.Speed) = (route, along + driver.Lead, -0.95f, horse.Speed);
             Follow(driver);
             Place(driver);
 
@@ -400,11 +411,10 @@ namespace MedievalCombat.Arena
                     level = level < 0 || wanted < level || (wanted > level && distance > Reach[level] * 1.12f) ? wanted : level;
                 }
 
-                Clip clip = Of(person.Look, person.Act, level);
-                float t = Mathf.Repeat(_clock / clip.Seconds * (person.Route != null && person.Act != Act.Idle && person.Act != Act.Talk ? person.Speed / 1.25f : 1f) + person.Phase, 1f);
                 if (person.Slot < 0)
                 {
-                    Pose(person, clip, level, (int)(t * clip.Frames) % clip.Frames);
+                    (Clip clip, float at) = Now(person, level);
+                    Pose(person, clip, level, (int)at);
                 }
 
                 ShadowCastingMode shadows = !sparing || distance < ShadowWithin ? ShadowCastingMode.On : ShadowCastingMode.Off;
@@ -426,12 +436,14 @@ namespace MedievalCombat.Arena
             // Nobody walks into the player: he waits until the way is free.
             Vector3 off = eye - person.At;
             float ahead = off.x * way.x + off.z * way.z, aside = Mathf.Abs(off.x * way.z - off.z * way.x);
-            if (Mathf.Abs(off.y) < 2.4f && ahead > 0f && ahead < (person.Look == Look.Horse ? 2.6f : 1.1f) && aside < (person.Look == Look.Horse ? 1.1f : 0.5f))
+            bool cart = person.Look == Look.Horse;
+            person.Blocked = person.Beside?.Blocked ?? (Mathf.Abs(off.y) < 2.4f && ahead > 0f && ahead < (cart ? 2.6f : 1.1f) && aside < (cart ? 1.1f : 0.5f));
+            if (person.Blocked)
             {
                 return;
             }
 
-            person.Along += person.Speed * seconds;
+            person.Along = person.Beside != null ? person.Beside.Along + person.Lead : person.Along + person.Speed * seconds;
             float before = person.Yaw;
             Follow(person);
             person.Yaw = Mathf.MoveTowardsAngle(before, person.Yaw, 200f * seconds);
@@ -492,6 +504,21 @@ namespace MedievalCombat.Arena
             Posed++;
         }
 
+        /// <summary>What he does this moment, and how many frames into it he is.</summary>
+        private (Clip clip, float at) Now(Person person, int level)
+        {
+            bool walks = person.Route != null && !person.Halted && !person.Blocked;
+            Clip clip = person.Blocked ? Of(person.Look, Act.Idle, level) : null;
+            if (person.Blocked && clip == null)
+            {
+                clip = Of(person.Look, person.Act, level);
+                return (clip, person.Phase * clip.Frames % clip.Frames); // a horse just stands
+            }
+
+            clip ??= Of(person.Look, person.Act, level);
+            return (clip, Mathf.Repeat(_clock / clip.Seconds * (walks ? person.Speed / 1.25f : 1f) + person.Phase, 1f) * clip.Frames % clip.Frames);
+        }
+
         /// <summary>The few who are closest move smoothly, in meshes of their own, and can be bumped into.</summary>
         private void Nearest(Vector3 eye, Vector3 looking)
         {
@@ -499,10 +526,12 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < Slots; i++)
             {
                 Slot slot = _slots[i];
-                if (slot.Who != null && (_near.IndexOf(slot.Who) is int at && (at < 0 || at >= Slots)))
+                if (slot.Who != null && (_near.IndexOf(slot.Who) is int place && (place < 0 || place >= Slots)))
                 {
+                    // Before the mesh becomes somebody else.
+                    (Clip clip, float at) = Now(slot.Who, 0);
+                    Pose(slot.Who, clip, 0, (int)at);
                     slot.Who.Slot = -1;
-                    slot.Who.Frame = -1;
                     slot.Who = null;
                 }
             }
@@ -539,9 +568,8 @@ namespace MedievalCombat.Arena
                 }
 
                 slot.Body.transform.localPosition = person.At;
-                Clip clip = Of(person.Look, person.Act, 0);
-                float t = Mathf.Repeat(_clock / clip.Seconds * (person.Route != null && !person.Halted ? person.Speed / 1.25f : 1f) + person.Phase, 1f) * clip.Frames;
-                int frame = (int)t % clip.Frames;
+                (Clip clip, float t) = Now(person, 0);
+                int frame = (int)t;
                 Vector3 off = person.At + Vector3.up - eye;
                 if (person.Distance > SmoothWithin || (person.Distance > 3f && Vector3.Dot(off, looking) < 0f))
                 {
@@ -598,22 +626,21 @@ namespace MedievalCombat.Arena
 
         private static Clip Of(Look look, Act act, int level) => Clips.TryGetValue((int)look * 1000 + (int)act * 10 + level, out Clip clip) ? clip : null;
 
-        private static void Read(TextAsset recorded)
+        private static bool Read(TextAsset recorded)
         {
             if (ReferenceEquals(_read, recorded) && _data != null && Clips.Count > 0)
             {
-                return;
+                return true;
             }
 
             _read = recorded;
             _data = recorded.bytes;
             Clips.Clear();
             using var reader = new System.IO.BinaryReader(new System.IO.MemoryStream(_data));
-            reader.ReadInt32(); // "FOLK"
-            if (reader.ReadInt32() != 1)
+            if (_data.Length < 12 || reader.ReadInt32() != Magic || reader.ReadInt32() != 1)
             {
-                Debug.LogError("StreetFolk.bytes was written by another version of gen-street-folk.py.");
-                return;
+                Debug.LogError("StreetFolk.bytes is not what gen-street-folk.py writes; was it fetched with git lfs pull?");
+                return false;
             }
 
             for (int count = reader.ReadInt32(); count > 0; count--)
@@ -635,6 +662,8 @@ namespace MedievalCombat.Arena
                 reader.BaseStream.Position += clip.Frames * clip.Places * 9;
                 Clips[look * 1000 + act * 10 + level] = clip;
             }
+
+            return true;
 
             int[] Corners(int n)
             {

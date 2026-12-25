@@ -529,6 +529,9 @@ namespace MedievalCombat.Environment
             _brazierBaseRanges.Clear();
         }
 
+        /// <summary>More ground has been laid since the weather was applied (the city, in a duel): wet that too.</summary>
+        public void WetTheGround() => ApplyGroundTint(CurrentPreset);
+
         private void ApplyGroundTint(WeatherPreset preset)
         {
             ClearGroundTints();
