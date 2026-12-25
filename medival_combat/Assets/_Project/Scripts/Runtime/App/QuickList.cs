@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.Battles;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
@@ -27,6 +29,8 @@ namespace MedievalCombat.App
         private MenuList _battle;
         private bool _inBattle;
         private bool _battleIsSiege;
+        private MenuList _army; // the page of one side's army, or null
+        private bool _armyIsMine;
         private Action _battleBack; // opened at the battle page: back leads there, not to the list
         private MenuList _grid;
         private string _gridName;
@@ -34,7 +38,7 @@ namespace MedievalCombat.App
 
         public bool IsOpen { get; private set; }
         /// <summary>The list on show: the rows, or the choices of one of them.</summary>
-        public MenuList List => _grid ?? (_inBattle ? _battle : _list);
+        public MenuList List => _grid ?? (!_inBattle ? _list : _army ?? _battle);
 
         /// <summary>Raised as it opens and shuts.</summary>
         public event Action<bool> Shown;
@@ -85,12 +89,23 @@ namespace MedievalCombat.App
                 Row(_battle, "守軍人數", () => Number(BattleSettings.DefenderNumbers, BattleSettings.Defenders, n => BattleSettings.Defenders = n));
                 Row(_battle, "平民人數", () => Number(BattleSettings.CivilianNumbers, BattleSettings.Civilians, n => BattleSettings.Civilians = n));
             }
-            else
+
+            _battle.Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on))
+                .Add(MenuRow.Choose("我方軍隊", () => Summary(true), null, () => ShowArmy(true), apart: true))
+                .Add(MenuRow.Choose("敵方軍隊", () => Summary(false), null, () => ShowArmy(false)))
+                .Add(MenuRow.Do("回上一頁", LeaveBattlePage, apart: true));
+        }
+
+        /// <summary>How many of one side there are and of what; where a fortress is stormed the numbers are on the page before.</summary>
+        private void ShowArmy(bool mine)
+        {
+            _armyIsMine = mine;
+            _army = new MenuList();
+            if (!_battleIsSiege)
             {
-                Row(_battle, "每邊人數", () => Number(BattleSettings.Sizes, BattleSettings.Size, n => BattleSettings.Size = n));
+                Row(_army, "人數", () => Number(BattleSettings.Sizes, BattleSettings.Size(mine), n => BattleSettings.SetSize(mine, n)));
             }
 
-            _battle.Add(MenuRow.Switch("鐵血模式", () => BattleSettings.Hardcore, on => BattleSettings.Hardcore = on));
             foreach (TroopKind kind in BattleSettings.Kinds)
             {
                 TroopKind of = kind;
@@ -99,10 +114,37 @@ namespace MedievalCombat.App
                     continue;
                 }
 
-                Row(_battle, BattleSettings.Label(kind), () => Troops(of), apart: kind == TroopKind.Sword);
+                Row(_army, BattleSettings.Label(kind), () => Troops(mine, of), apart: kind == TroopKind.Sword && !_battleIsSiege);
             }
 
-            _battle.Add(MenuRow.Do("回上一頁", LeaveBattlePage, apart: true));
+            if (!mine)
+            {
+                _army.Add(MenuRow.Do("跟我方一樣", BattleSettings.MatchTheirsToMine, apart: true));
+            }
+
+            _army.Add(MenuRow.Do("回上一頁", () => _army = null, apart: mine));
+        }
+
+        /// <summary>The men this side gets as it is picked, by kind. You come on top of yours.</summary>
+        private int[] Counted(bool mine)
+        {
+            DuelField field = BattleSettings.Field;
+            bool youRide = mine && !_battleIsSiege && _picks.Mine.Mount > 0;
+            return Army.Count(BattleSettings.Men(mine, field) - (mine ? 1 : 0), BattleSettings.Shares(mine, field), BattleSettings.MostRiders(field) - (youRide ? 1 : 0));
+        }
+
+        private string Summary(bool mine)
+        {
+            int[] counts = Counted(mine);
+            IEnumerable<string> kinds = BattleSettings.Kinds.Where(k => counts[(int)k] > 0).Select(BattleSettings.ShortLabel);
+            return $"{BattleSettings.Men(mine, BattleSettings.Field)} 人：{string.Join("、", kinds)}";
+        }
+
+        private string ArmyNote(bool mine)
+        {
+            int[] counts = Counted(mine);
+            IEnumerable<string> kinds = BattleSettings.Kinds.Where(k => counts[(int)k] > 0).Select(k => $"{BattleSettings.Label(k)} {counts[(int)k]}");
+            return string.Join("、", kinds) + (mine ? "，加上你。" : "。");
         }
 
         /// <summary>The storming of the fortress has rows of its own; whoever was on one stays there.</summary>
@@ -120,6 +162,7 @@ namespace MedievalCombat.App
         private void ShowBattle(bool show)
         {
             _inBattle = show;
+            _army = null;
             List.Select(0);
         }
 
@@ -288,22 +331,24 @@ namespace MedievalCombat.App
         private static Choice SideOfTheWall() =>
             new Choice(2, BattleSettings.PlayerAttacks ? 1 : 0, i => i == 0 ? "守城" : "攻城", i => BattleSettings.PlayerAttacks = i == 1);
 
-        private static Choice Troops(TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(kind),
-            BattleSettings.ShareLabel, i => BattleSettings.SetShare(kind, i));
+        private static Choice Troops(bool mine, TroopKind kind) => new Choice(BattleSettings.MostShare + 1, BattleSettings.Share(mine, kind),
+            BattleSettings.ShareLabel, i => BattleSettings.SetShare(mine, kind, i));
 
         /// <summary>What is worth knowing before this battle, or nothing.</summary>
         private static string BattleNote()
         {
             string note = BattleSettings.Hardcore ? "鐵血模式：沒有光替你認人。" : "";
-            if (BattleSettings.IsSiege(BattleSettings.Field))
+            DuelField field = BattleSettings.Field;
+            bool siege = BattleSettings.IsSiege(field);
+            int all = BattleSettings.Men(true, field) + BattleSettings.Men(false, field) + (siege ? BattleSettings.Civilians : 0);
+            note = (all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "") + note;
+            if (siege)
             {
-                int all = BattleSettings.Attackers + BattleSettings.Defenders + BattleSettings.Civilians;
-                return $"平民死光，攻方就贏。所有人步行。{(all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "")}" + note;
+                return "平民死光，攻方就贏。所有人步行。" + note;
             }
 
-            note += BattleSettings.Size > BattleSettings.SmoothUpTo ? "超過 25 對 25，可能會很卡。" : "";
-            int riders = BattleSettings.MostRiders(BattleSettings.Field);
-            return riders < BattleSettings.Size ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
+            int riders = BattleSettings.MostRiders(field);
+            return riders < Mathf.Max(BattleSettings.Size(true), BattleSettings.Size(false)) ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
         }
 
         private static Choice Weather()
@@ -403,6 +448,10 @@ namespace MedievalCombat.App
             {
                 _grid = null;
             }
+            else if (_inBattle && _army != null)
+            {
+                _army = null;
+            }
             else if (_inBattle)
             {
                 LeaveBattlePage();
@@ -438,10 +487,12 @@ namespace MedievalCombat.App
 
             if (_inBattle)
             {
-                float y = Mathf.Max(140f, (MenuStyle.Height - _battle.Height) * 0.5f);
-                MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), "會戰", MenuStyle.Name);
-                MenuStyle.Word(new Rect(Left + 22f, y + _battle.Height + 16f, ShadeWidth - Left, 40f), BattleNote(), MenuStyle.Row, MenuStyle.Gold);
-                _battle.Draw(Left, y, ListWidth); // last: a click may turn the page
+                MenuList page = List;
+                string name = _army == null ? "會戰" : _armyIsMine ? "我方軍隊" : "敵方軍隊";
+                float y = Mathf.Max(140f, (MenuStyle.Height - page.Height) * 0.5f);
+                MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), name, MenuStyle.Name);
+                MenuStyle.Word(new Rect(Left + 22f, y + page.Height + 16f, ShadeWidth - Left, 40f), _army == null ? BattleNote() : ArmyNote(_armyIsMine), MenuStyle.Row, MenuStyle.Gold);
+                page.Draw(Left, y, ListWidth); // last: a click may turn the page
                 return;
             }
 

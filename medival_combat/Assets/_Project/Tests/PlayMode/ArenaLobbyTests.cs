@@ -32,6 +32,9 @@ namespace MedievalCombat.Tests
 
         private FighterPick _mine, _theirs;
         private DuelField _field, _battleField;
+        private bool _theirsArePicked;
+        private int[] _sizes;
+        private int[][] _shares;
         private DuelDifficulty _difficulty;
         private int _hintsSeen;
         private ArenaLobby _lobby;
@@ -47,6 +50,9 @@ namespace MedievalCombat.Tests
             _theirs = new FighterPick { Look = DuelSettings.OpponentLook, Weapon = DuelSettings.OpponentWeapon, Shield = DuelSettings.OpponentShield, Mount = DuelSettings.OpponentMount, RandomGear = DuelSettings.OpponentRandom };
             _field = DuelSettings.Field;
             _battleField = BattleSettings.Field;
+            _theirsArePicked = BattleSettings.TheirsArePicked;
+            _sizes = new[] { true, false }.Select(BattleSettings.Size).ToArray();
+            _shares = new[] { true, false }.Select(mine => BattleSettings.Shares(mine, DuelField.Grassland)).ToArray();
             _difficulty = DuelSettings.Difficulty;
             _hintsSeen = PlayerPrefs.GetInt(HintsKey, 0);
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
@@ -81,6 +87,20 @@ namespace MedievalCombat.Tests
 
             Remember(_mine, _theirs);
             BattleSettings.Field = _battleField;
+            for (int side = 0; side < 2; side++)
+            {
+                BattleSettings.SetSize(side == 0, _sizes[side]);
+                foreach (TroopKind kind in BattleSettings.Kinds)
+                {
+                    BattleSettings.SetShare(side == 0, kind, _shares[side][(int)kind]);
+                }
+            }
+
+            if (!_theirsArePicked)
+            {
+                BattleSettings.MatchTheirsToMine();
+            }
+
             BattleMatch.Prepare(null);
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
@@ -522,7 +542,7 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.3f);
             Choose("會戰");
             Assert.That(_lobby.QuickList.IsOpen, Is.True);
-            Assert.That(_lobby.QuickList.List.Rows.Any(row => row.Label == "每邊人數"), Is.True, "the page of the battle");
+            Assert.That(_lobby.QuickList.List.Rows.Any(row => row.Label == "我方軍隊"), Is.True, "the page of the battle");
             Assert.That(BattleSettings.Field, Is.EqualTo(DuelField.VikingTown));
 
             _lobby.QuickList.List.Rows[^1].Go();
@@ -617,6 +637,40 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.3f);
             Assert.That(_went, Is.EqualTo(new[] { GameScenes.ExploreVikingTown }));
         }
+
+        [UnityTest]
+        public IEnumerator TheEnemysArmy_GoesByYours_UntilItIsPickedByItself()
+        {
+            BattleSettings.Field = DuelField.Grassland;
+            BattleSettings.MatchTheirsToMine();
+            yield return Load();
+            _lobby.QuickList.OpenBattle(DuelField.Grassland, () => { });
+            PickArmy("我方軍隊", 5, TroopKind.Sword);
+            Assert.That(BattleSettings.Shares(false, DuelField.Grassland), Is.EqualTo(new[] { 1, 0, 0, 0 }), "nothing picked for him yet");
+            PickArmy("敵方軍隊", 25, TroopKind.Rider);
+
+            BattlePlan plan = BattlePlan.FromSettings(_lobby.Picks, null);
+            Assert.That((plan.Men(true), plan.Men(false)), Is.EqualTo((5, 25)));
+            Assert.That(plan.SharesOf(true), Is.EqualTo(new[] { 1, 0, 0, 0 }));
+            Assert.That(plan.SharesOf(false), Is.EqualTo(new[] { 0, 0, 0, 1 }));
+        }
+
+        /// <summary>On the page of that army: this many, all of one kind; and back to the page of the battle.</summary>
+        private void PickArmy(string page, int men, TroopKind only)
+        {
+            Take(page);
+            Take("人數");
+            Take($"{men} 人");
+            foreach (TroopKind kind in BattleSettings.Kinds)
+            {
+                Take(BattleSettings.Label(kind));
+                Take(BattleSettings.ShareLabel(kind == only ? 1 : 0));
+            }
+
+            Take("回上一頁");
+        }
+
+        private void Take(string row) => _lobby.QuickList.List.Rows.First(r => r.Label == row || (r.Label.Length == 0 && r.Value() == row)).Go();
 
         [UnityTest]
         public IEnumerator TheMainGate_AsksFirst()

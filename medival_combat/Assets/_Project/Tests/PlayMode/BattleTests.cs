@@ -52,7 +52,7 @@ namespace MedievalCombat.Tests
         {
             var plan = new BattlePlan
             {
-                Field = field, Size = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, Shares = new[] { 1, 0, 0, 0 }, Seed = 1,
+                Field = field, MySize = size, TheirSize = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, MyShares = new[] { 1, 0, 0, 0 }, TheirShares = new[] { 1, 0, 0, 0 }, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             };
@@ -63,7 +63,7 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
-        public void AnArmy_IsAsManyAsAsked_WithRidersApart_AndTheBestInTheLead()
+        public void AnArmy_IsAsManyAsAsked_WithArchersAndRidersApart_AndTheBestInTheLead()
         {
             var soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset");
             var weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset");
@@ -83,9 +83,14 @@ namespace MedievalCombat.Tests
             foreach (List<FighterPick> squad in squads)
             {
                 Assert.That(squad.Select(man => man.Mount > 0).Distinct().Count(), Is.EqualTo(1), "all ride or none");
+                Assert.That(squad.Select(man => weapons.Get(man.Weapon).IsBow).Distinct().Count(), Is.EqualTo(1), "all archers or none: they are given orders of their own");
                 Assert.That(soldiers.Stats(squad[0].Look).tier, Is.GreaterThanOrEqualTo(SoldierTier.Elite));
                 Assert.That(squad.Skip(1).Select(man => soldiers.Stats(man.Look).tier), Is.All.InRange(SoldierTier.Soldier, SoldierTier.Veteran));
             }
+
+            List<FighterPick> spears = Army.Muster(new[] { 0, 10, 0, 0 }, soldiers, weapons, mounts, new System.Random(1)).SelectMany(squad => squad).ToList();
+            Assert.That(spears.Count(man => man.Shield > 0), Is.EqualTo(5), "every other spearman has a shield");
+            Assert.That(spears.Select(man => weapons.Get(man.Weapon).IsTwoHanded == (man.Shield == 0)), Is.All.True, "the others need both hands");
 
             int[] cavalry = Army.Count(50, new[] { 0, 0, 0, 1 }, int.MaxValue);
             List<int> ridden = Army.Muster(cavalry, soldiers, weapons, mounts, new System.Random(1))

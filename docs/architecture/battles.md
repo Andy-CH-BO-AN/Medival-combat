@@ -6,11 +6,11 @@
 
 `BattleMatch.Prepare` 在載入場景前寫好計畫（`BattlePlan`、`BattleSettings`）。場景裡 `BattleMatch` 取代原本的單挑或逛街：列隊 → 倒數 → 開打 → 分出勝負。倒下的人不再起來。玩家倒下後由 `Spectator` 看還活著的隊友，換人、轉視角。
 
-人數可選 5、10、25、50、100。兵種是劍盾、長矛、弓、騎兵。超過 25 對 25 選單會提醒可能很卡。
+兩邊各有自己的人數（5、10、25、50、100）和兵種比例（劍盾、長矛、弓、騎兵）：`BattleSettings.Size(mine)`、`Shares(mine, field)`，進場後是 `BattlePlan.Men(mine)`、`SharesOf(mine)`。敵方沒調過就跟我方一樣，`TheirsArePicked` 之後才分開存。兩邊加起來超過 50 人選單會提醒可能很卡。
 
 ## 編隊與陣營
 
-`Army` 生出兩邊的人。`Squad` 約十人一隊，有一個帶隊的點沿路線走，隊員站在自己的位置；碰上敵人就打，打完歸隊。`Sides` 讓自己人打不到自己人。
+`Army` 生出兩邊的人：步兵、弓手、騎兵各自成隊，順序也是這樣，列隊時步兵在中間，騎兵在外側或後排（`BattleGround.Line`）。長矛兵每兩個有一個帶盾、單手拿矛。`Squad` 約十人一隊，有一個帶隊的點沿路線走，隊員站在自己的位置；碰上敵人就打，打完歸隊。`Sides` 讓自己人打不到自己人。
 
 `AllegianceLight`：30 m 內自己人邊緣藍光、敵人橘光。鐵血模式關掉光，準心指到敵人仍會變紅。`BattleHud` 顯示剩餘人數（沉浸模式要按住 Tab）。號角提示見 [feedback.md](feedback.md)。
 

@@ -14,14 +14,15 @@ namespace MedievalCombat.Battles
         Rider = 3,
     }
 
-    /// <summary>What was picked for the last battle: where, how many a side and of what. Difficulty and weather are those of the duel.</summary>
+    /// <summary>What was picked for the last battle: where, and for each side how many and of what. Difficulty and weather are those of the duel.</summary>
     public static class BattleSettings
     {
         private const string FieldKey = "settings.battle.field", SizeKey = "settings.battle.size", ShareKey = "settings.battle.share.",
+            TheirSizeKey = "settings.battle.theirs.size", TheirShareKey = "settings.battle.theirs.share.",
             HardcoreKey = "settings.battle.hardcore", AttackersKey = "settings.siege.attackers", DefendersKey = "settings.siege.defenders",
             CiviliansKey = "settings.siege.civilians", AttackKey = "settings.siege.attack";
 
-        /// <summary>Men on each side, you among them.</summary>
+        /// <summary>Men on a side, on yours you among them.</summary>
         public static readonly int[] Sizes = { 5, 10, 25, 50, 100 };
         /// <summary>More than this a side may not run smoothly.</summary>
         public const int SmoothUpTo = 25;
@@ -47,10 +48,44 @@ namespace MedievalCombat.Battles
             set => Save(FieldKey, (int)value);
         }
 
-        public static int Size
+        /// <summary>How many men this side has. The enemy has as many as you, and of the same kinds, until anything is picked for him.</summary>
+        public static int Size(bool mine) => mine || !TheirsArePicked ? OneOf(Sizes, SizeKey, 10) : OneOf(Sizes, TheirSizeKey, 10);
+
+        public static void SetSize(bool mine, int men)
         {
-            get => OneOf(Sizes, SizeKey, 10);
-            set => Save(SizeKey, value);
+            PickTheirsToo(mine);
+            Save(mine ? SizeKey : TheirSizeKey, men);
+        }
+
+        /// <summary>The enemy's army is picked by itself, and no longer goes by yours.</summary>
+        public static bool TheirsArePicked => PlayerPrefs.HasKey(TheirSizeKey);
+
+        /// <summary>The enemy has the same army as you again, whatever you pick.</summary>
+        public static void MatchTheirsToMine()
+        {
+            PlayerPrefs.DeleteKey(TheirSizeKey);
+            foreach (TroopKind kind in Kinds)
+            {
+                PlayerPrefs.DeleteKey(TheirShareKey + (int)kind);
+            }
+
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>From the first thing picked for the enemy on, nothing picked for you changes his army.</summary>
+        private static void PickTheirsToo(bool mine)
+        {
+            if (mine || TheirsArePicked)
+            {
+                return;
+            }
+
+            foreach (TroopKind kind in Kinds)
+            {
+                PlayerPrefs.SetInt(TheirShareKey + (int)kind, Share(true, kind));
+            }
+
+            PlayerPrefs.SetInt(TheirSizeKey, Size(true));
         }
 
         /// <summary>Here one side storms a fortress and the other holds it.</summary>
@@ -87,11 +122,30 @@ namespace MedievalCombat.Battles
             return Array.IndexOf(all, saved) >= 0 ? saved : otherwise;
         }
 
-        /// <summary>How much of an army this kind is, 0 to <see cref="MostShare"/>, against the other kinds.</summary>
-        public static int Share(TroopKind kind) =>
-            Mathf.Clamp(PlayerPrefs.GetInt(ShareKey + (int)kind, kind == TroopKind.Sword ? 2 : 1), 0, MostShare);
+        /// <summary>How much of this side's army this kind is, 0 to <see cref="MostShare"/>, against the other kinds.</summary>
+        public static int Share(bool mine, TroopKind kind) =>
+            Mathf.Clamp(PlayerPrefs.GetInt((mine || !TheirsArePicked ? ShareKey : TheirShareKey) + (int)kind, kind == TroopKind.Sword ? 2 : 1), 0, MostShare);
 
-        public static void SetShare(TroopKind kind, int share) => Save(ShareKey + (int)kind, Mathf.Clamp(share, 0, MostShare));
+        public static void SetShare(bool mine, TroopKind kind, int share)
+        {
+            PickTheirsToo(mine);
+            Save((mine ? ShareKey : TheirShareKey) + (int)kind, Mathf.Clamp(share, 0, MostShare));
+        }
+
+        /// <summary>All the shares of this side as they count on this field: where nobody rides there are no riders, or they would come as swordsmen nobody asked for.</summary>
+        public static int[] Shares(bool mine, DuelField field)
+        {
+            var shares = new int[Kinds.Length];
+            foreach (TroopKind kind in Kinds)
+            {
+                shares[(int)kind] = kind == TroopKind.Rider && MostRiders(field) == 0 ? 0 : Share(mine, kind);
+            }
+
+            return shares;
+        }
+
+        /// <summary>How many men this side has on this field.</summary>
+        public static int Men(bool mine, DuelField field) => !IsSiege(field) ? Size(mine) : mine == PlayerAttacks ? Attackers : Defenders;
 
         /// <summary>Nothing tells friend from foe but looking at them: <see cref="AllegianceLight"/> is off.</summary>
         public static bool Hardcore
@@ -124,6 +178,15 @@ namespace MedievalCombat.Battles
             TroopKind.Bow => "弓",
             TroopKind.Rider => "騎兵",
             _ => "劍盾",
+        };
+
+        /// <summary>In one word, where several stand in a row.</summary>
+        public static string ShortLabel(TroopKind kind) => kind switch
+        {
+            TroopKind.Spear => "矛",
+            TroopKind.Bow => "弓",
+            TroopKind.Rider => "騎",
+            _ => "劍",
         };
 
         public static string ShareLabel(int share) => share switch
