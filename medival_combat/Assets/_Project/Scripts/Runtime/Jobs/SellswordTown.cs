@@ -33,6 +33,7 @@ namespace MedievalCombat.Jobs
         private GearList _gear;
         private GUIStyle _corner;
         private int _worn, _ridden;
+        private float _nextLook;
 
         /// <summary>The answers on show, or null.</summary>
         public MenuList Answers { get; private set; }
@@ -134,8 +135,12 @@ namespace MedievalCombat.Jobs
         /// <summary>While a page is open he stands still, and the mouse is free for it.</summary>
         private void Hold(bool held)
         {
-            _reader.Suppressed = held;
-            _combat.Suppressed = held;
+            if (held || !_player.IsDead) // the dead get their limbs back when they rise again
+            {
+                _reader.Suppressed = held;
+                _combat.Suppressed = held;
+            }
+
             _reader.ManageCursor = !held;
             _look.Held = held;
             if (_pause != null)
@@ -168,7 +173,8 @@ namespace MedievalCombat.Jobs
 
             if (now.Mount == 0 || now.Mount == _ridden && _player.Ride != null)
             {
-                Duty.ComeBackHere(_player.transform.position, _player.transform.eulerAngles.y);
+                Vector3 at = _player.Ride != null ? _player.Ride.transform.position : _player.transform.position; // not up in the saddle
+                Duty.ComeBackHere(at, _player.transform.eulerAngles.y);
             }
 
             (_worn, _ridden) = (now.Look, now.Mount);
@@ -177,7 +183,7 @@ namespace MedievalCombat.Jobs
 
         /// <summary>He is being fought: no time for other clothes.</summary>
         private bool IsInTrouble => (_raids != null && _raids.Current != TownRaids.State.Quiet)
-            || System.Array.Exists(FindObjectsByType<TownVillagerBrain>(), one => one.IsProvoked);
+            || System.Array.Exists(FindObjectsByType<TownVillagerBrain>(), one => one.IsProvoked && one.TryGetComponent(out Health health) && !health.IsDead);
 
         // ------------------------------------------------------------------ every frame
 
@@ -197,6 +203,7 @@ namespace MedievalCombat.Jobs
                     return;
                 }
 
+                _reader.Suppressed = _combat.Suppressed = true; // getting up from a fall would give them back
                 if (!MenuInput.Free)
                 {
                     return;
@@ -215,6 +222,11 @@ namespace MedievalCombat.Jobs
             else if (MenuInput.ListPressed && MenuInput.Free && !GamePause.IsPaused && !_player.IsDead && !IsInTrouble)
             {
                 OpenGear();
+            }
+            else if (Time.time >= _nextLook)
+            {
+                _nextLook = Time.time + 1f;
+                ChangeClothes(); // what he picked while they were after him
             }
         }
 

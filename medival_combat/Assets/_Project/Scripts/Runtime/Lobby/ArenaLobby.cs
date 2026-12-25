@@ -597,7 +597,8 @@ namespace MedievalCombat.Lobby
 
         private bool Sees(Vector3 eye, Spot spot) =>
             !Physics.Linecast(eye, spot.Point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            || hit.transform.IsChildOf(spot.transform) || IsHis(hit.transform);
+            || hit.transform.IsChildOf(spot.transform) || IsHis(hit.transform)
+            || Vector3.Distance(hit.point, spot.Point) < 0.7f; // the rack it hangs on
 
         /// <summary>A part of the player or his mount.</summary>
         private bool IsHis(Transform part) =>

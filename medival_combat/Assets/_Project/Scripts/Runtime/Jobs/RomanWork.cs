@@ -62,7 +62,11 @@ namespace MedievalCombat.Jobs
                 }
 
                 Quaternion facing = Quaternion.Euler(0f, person.Yaw, 0f);
-                FreeSpot.Find(person.At, facing, new Vector3(0.4f, 0.8f, 0.4f), out Vector3 at);
+                if (!FreeSpot.Find(person.At, facing, new Vector3(0.4f, 0.8f, 0.4f), out Vector3 at))
+                {
+                    Debug.LogWarning($"[Giver] no room for {person.Name}");
+                }
+
                 var man = new GameObject(person.Name).AddComponent<Patron>();
                 man.transform.SetParent(_place.transform, false);
                 man.transform.SetPositionAndRotation(at, facing);

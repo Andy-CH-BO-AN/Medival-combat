@@ -159,6 +159,11 @@ namespace MedievalCombat.Modes
                 mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), his.Mount);
             }
 
+            if (Duty.Job != null)
+            {
+                StartCoroutine(SendVillagersIn());
+            }
+
             opponent.Opponent = player.GetComponent<MeleeCombatant>();
             player.Died += OnPlayerDied;
             _opponentHealth.Died += OnOpponentDied;
@@ -200,14 +205,19 @@ namespace MedievalCombat.Modes
             fighter.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg);
         }
 
-        private System.Collections.IEnumerator LearnTheGround(DuelField field)
+        /// <summary>Nobody stands about who could be struck and turn on them.</summary>
+        private static System.Collections.IEnumerator SendVillagersIn()
         {
             yield return null; // the place has been built
             foreach (TownVillagerBrain villager in FindObjectsByType<TownVillagerBrain>())
             {
-                villager.gameObject.SetActive(false); // ridden down, they would all join in
+                villager.gameObject.SetActive(false);
             }
+        }
 
+        private System.Collections.IEnumerator LearnTheGround(DuelField field)
+        {
+            yield return SendVillagersIn(); // ridden down, they would all join in
             _ground = NavGround.Build(BattleGround.Of(field));
         }
 

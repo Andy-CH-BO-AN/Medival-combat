@@ -38,7 +38,9 @@ namespace MedievalCombat.Jobs
     {
         private readonly string _title, _says;
         private readonly bool _good;
-        private readonly Score _score;
+        /// <summary>As it was when it was decided; he may still strike at those who run.</summary>
+        private readonly float _damage;
+        private readonly int _kills;
         private readonly Payslip _pay;
         private readonly int _money;
         private string _learnt;
@@ -49,7 +51,8 @@ namespace MedievalCombat.Jobs
             _title = title;
             _says = says;
             _good = good;
-            _score = score;
+            _damage = score.Damage;
+            _kills = score.Kills;
             _pay = pay;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));
@@ -109,8 +112,8 @@ namespace MedievalCombat.Jobs
             MenuStyle.Word(new Rect(left + 22f, y, width, 80f), _title, MenuStyle.Name, _good ? MenuStyle.Gold : MenuStyle.Blood);
             MenuStyle.Word(new Rect(left + 24f, y + 84f, width, 34f), _says, MenuStyle.Row, 0.8f);
             y += 150f;
-            Line($"造成傷害　{Mathf.FloorToInt(_score.Damage)}", _pay.Damage);
-            Line($"殺敵　{_score.Kills} 人", _pay.Kills);
+            Line($"造成傷害　{Mathf.FloorToInt(_damage)}", _pay.Damage);
+            Line($"殺敵　{_kills} 人", _pay.Kills);
             Line("完成任務", _pay.Completion);
             Line("活著回來", _pay.Survival);
             y += 12f;

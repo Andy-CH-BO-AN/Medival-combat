@@ -105,11 +105,17 @@ namespace MedievalCombat.Jobs
 
         private static void Explain(Person person, Job job, Page show, Action leave)
         {
-            var says = new List<string>(job.Brief)
+            var says = new List<string>(job.Brief);
+            if (job.Kind == JobKind.Lesson)
             {
-                $"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。",
-                "就算失敗，傷害和殺敵的錢照給。",
-            };
+                says.Add($"學會了給 {job.Completion} 枚。");
+            }
+            else
+            {
+                says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
+                says.Add("就算失敗，傷害和殺敵的錢照給。");
+            }
+
             show(job.Title, says.ToArray(), new MenuList()
                 .Add(MenuRow.Do("接下", () =>
                 {

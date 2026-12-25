@@ -15,6 +15,8 @@ namespace MedievalCombat.Jobs
         private Settlement _settlement;
         private float _due;
         private bool _shown;
+        private PlayerCombatInput _combat;
+        private PlayerInputReader _reader;
 
         public Settlement Settlement => _settlement;
         public bool IsShown => _shown;
@@ -45,6 +47,7 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            Free(); // getting up from a fall would give him his limbs back
             if (Time.time < _due + ReadSeconds)
             {
                 return;
@@ -62,13 +65,17 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>The mouse is for the page now, not for the sword.</summary>
-        private static void Free()
+        private void Free()
         {
-            var combat = FindAnyObjectByType<PlayerCombatInput>();
-            combat.Suppressed = true;
-            var reader = combat.GetComponent<PlayerInputReader>();
-            reader.Suppressed = true;
-            reader.ManageCursor = false;
+            if (_combat == null)
+            {
+                _combat = FindAnyObjectByType<PlayerCombatInput>();
+                _reader = _combat.GetComponent<PlayerInputReader>();
+            }
+
+            _combat.Suppressed = true;
+            _reader.Suppressed = true;
+            _reader.ManageCursor = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
