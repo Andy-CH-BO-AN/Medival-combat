@@ -8,7 +8,8 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// How the battle stands: how many are left on each side (yours with a blue wedge, theirs with an
-    /// orange diamond, so that it does not hang on the colour alone), the countdown and the result. In the
+    /// orange diamond, so that it does not hang on the colour alone; with a little house beside its side, the
+    /// civilians of the fortress), the countdown and the result. In the
     /// Body style the gong and the horns tell it (<see cref="FightSignals"/>), and the numbers show while Tab is held.
     /// </summary>
     public sealed class BattleHud : MonoBehaviour
@@ -18,7 +19,7 @@ namespace MedievalCombat.Battles
 
         private BattleMatch _match;
         private float _watchingSince = float.PositiveInfinity;
-        private Texture2D _wedge, _diamond;
+        private Texture2D _wedge, _diamond, _house;
         private GUIStyle _big, _count, _small;
 
         private void Awake()
@@ -26,12 +27,14 @@ namespace MedievalCombat.Battles
             _match = GetComponent<BattleMatch>();
             _wedge = Shape((x, y) => y > 0.12f && Mathf.Abs(x - 0.5f) < (y - 0.12f) * 0.55f);
             _diamond = Shape((x, y) => Mathf.Abs(x - 0.5f) + Mathf.Abs(y - 0.5f) < 0.48f);
+            _house = Shape((x, y) => y < 0.55f ? y > 0.08f && Mathf.Abs(x - 0.5f) < 0.3f : Mathf.Abs(x - 0.5f) < (0.95f - y) * 1.1f);
         }
 
         private void OnDestroy()
         {
             Destroy(_wedge);
             Destroy(_diamond);
+            Destroy(_house);
         }
 
         /// <summary>White inside with a dark rim, to be tinted. (0, 0) is the lower left corner.</summary>
@@ -94,7 +97,7 @@ namespace MedievalCombat.Battles
                 Say(Mathf.CeilToInt(_match.CountdownRemaining).ToString(), MenuStyle.Gold, _big, MenuStyle.Height * 0.28f, 80f);
                 if (words)
                 {
-                    Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
+                    Say(BattleSettings.Hardcore ? "看清楚再出手，打倒所有敵人" : _match.Plan.IsSiege ? (_match.GuardsCivilians ? "藍光是自己人，別讓敵人殺光城堡裡的平民" : "藍光是自己人，攻進城堡，一個都別留") : "藍光是自己人，打倒所有發橘光的人", Color.white, _small, MenuStyle.Height * 0.28f + 84f, 30f);
                 }
             }
             else if (words && _match.Current == BattleMatch.State.Fighting && _match.SinceState < 1f)
@@ -133,9 +136,14 @@ namespace MedievalCombat.Battles
         private void DrawCounts(bool words)
         {
             float middle = MenuStyle.Width * 0.5f;
-            MenuStyle.Fill(new Rect(middle - 190f, 20f, 380f, 48f), new Color(0f, 0f, 0f, 0.5f));
+            bool civilians = _match.Civilians.Count > 0, ours = _match.GuardsCivilians;
+            MenuStyle.Fill(new Rect(middle - (civilians && ours ? 380f : 190f), 20f, civilians ? 570f : 380f, 48f), new Color(0f, 0f, 0f, 0.5f));
             Side(_wedge, words ? "我方" : null, _match.Standing(true), AllegianceLight.Friend, middle - 180f);
             Side(_diamond, words ? "敵方" : null, _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
+            if (civilians)
+            {
+                Side(_house, words ? "平民" : null, _match.CiviliansStanding, ours ? AllegianceLight.Friend : AllegianceLight.Enemy, middle + (ours ? -370f : 200f));
+            }
         }
 
         private void Side(Texture2D mark, string label, int count, Color color, float left)
@@ -154,13 +162,21 @@ namespace MedievalCombat.Battles
             GUI.Label(new Rect(left + 86f, 20f, 84f, 48f), count.ToString(), _count);
         }
 
+        private string AfterTheSiege()
+        {
+            bool saved = _match.Won == _match.GuardsCivilians;
+            int civilians = _match.CiviliansStanding;
+            string how = saved ? $"城堡守住了，{civilians} 個平民活了下來" : "城堡裡的平民一個都不剩";
+            return _match.Won && _match.Player.IsDead ? "你倒下了，但" + how : how;
+        }
+
         private void DrawResult()
         {
             const float left = 90f, width = 700f;
             MenuStyle.ShadeLeft(1150f);
             float y = MenuStyle.Height * 0.36f;
             MenuStyle.Word(new Rect(left + 22f, y - 146f, width, 80f), _match.Won ? "勝利" : "敗北", MenuStyle.Name, _match.Won ? MenuStyle.Gold : MenuStyle.Blood);
-            string say = _match.Won
+            string say = _match.Civilians.Count > 0 ? AfterTheSiege() : _match.Won
                 ? _match.Player.IsDead ? $"你倒下了，但我方贏了，還有 {_match.Standing(true)} 人站著" : $"敵方全倒，我方還有 {_match.Standing(true)} 人站著"
                 : $"我方全倒，敵方還有 {_match.Standing(false)} 人站著";
             MenuStyle.Word(new Rect(left + 24f, y - 62f, width, 34f), say, MenuStyle.Row, 0.8f);

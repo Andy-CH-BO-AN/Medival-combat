@@ -80,22 +80,7 @@ namespace MedievalCombat.App
                 return null;
             }
 
-            // Dressed before it wakes: under an object that is switched off.
-            var holder = new GameObject("Dressing");
-            holder.SetActive(false);
-            GameObject go = Object.Instantiate(fighterPrefab, holder.transform);
-            go.name = soldiers.Name(Look);
-            go.GetComponent<SoldierBody>().Configure(soldiers.Prefabs, Look);
-            if (go.TryGetComponent(out AI.DuelistBrain brain))
-            {
-                brain.enabled = false;
-            }
-
-            go.transform.SetPositionAndRotation(position, rotation);
-            go.transform.SetParent(parent, true);
-            Object.Destroy(holder);
-
-            var fighter = go.GetComponent<MeleeCombatant>();
+            MeleeCombatant fighter = Dress(fighterPrefab, soldiers.Prefabs, Look, soldiers.Name(Look), parent, position, rotation);
             int fists = 0;
             while (RandomGear && fists < weapons.Count - 1 && !weapons.Get(fists).IsBareHanded)
             {
@@ -109,6 +94,26 @@ namespace MedievalCombat.App
             }
 
             return fighter;
+        }
+
+        /// <summary>Puts a fighter in one of these bodies on a spot, unarmed; its brain is off.</summary>
+        public static MeleeCombatant Dress(GameObject fighterPrefab, GameObject[] looks, int look, string name, Transform parent, Vector3 position, Quaternion rotation)
+        {
+            // Dressed before it wakes: under an object that is switched off.
+            var holder = new GameObject("Dressing");
+            holder.SetActive(false);
+            GameObject go = Object.Instantiate(fighterPrefab, holder.transform);
+            go.name = name;
+            go.GetComponent<SoldierBody>().Configure(looks, look);
+            if (go.TryGetComponent(out AI.DuelistBrain brain))
+            {
+                brain.enabled = false;
+            }
+
+            go.transform.SetPositionAndRotation(position, rotation);
+            go.transform.SetParent(parent, true);
+            Object.Destroy(holder);
+            return go.GetComponent<MeleeCombatant>();
         }
 
         /// <summary>Takes away a fighter stood by <see cref="Stand"/>, and the mount under him.</summary>

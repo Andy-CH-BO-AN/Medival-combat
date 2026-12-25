@@ -44,11 +44,19 @@ namespace MedievalCombat.Battles
                 {
                     if (man != match.Player)
                     {
-                        _men.Add(new Man { Self = man, Body = man.GetComponentsInChildren<SkinnedMeshRenderer>(true), Light = mine ? _friend : _enemy });
+                        Add(man, mine);
                     }
                 }
             }
+
+            foreach (MeleeCombatant one in match.Civilians)
+            {
+                Add(one, match.GuardsCivilians);
+            }
         }
+
+        private void Add(MeleeCombatant man, bool friend) =>
+            _men.Add(new Man { Self = man, Body = man.GetComponentsInChildren<SkinnedMeshRenderer>(true), Light = friend ? _friend : _enemy });
 
         private void OnDestroy()
         {

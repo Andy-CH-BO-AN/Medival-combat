@@ -37,6 +37,9 @@ namespace MedievalCombat.Arena
         /// <summary>A blow shakes them this far (m), for about this long (s).</summary>
         private const float Shake = 0.07f, ShakeSeconds = 0.35f;
 
+        /// <summary>Those within take this long to open it (s).</summary>
+        private const float OpenSeconds = 5f;
+
         private static readonly List<CastleGate> Standing = new List<CastleGate>();
 
         private readonly float[] _left = new float[3];
@@ -47,6 +50,7 @@ namespace MedievalCombat.Arena
         private int _next = 3;
         private float _struckAt = float.NegativeInfinity;
         private float _flungAt = float.PositiveInfinity;
+        private float _opensSince = float.PositiveInfinity;
 
         public static IReadOnlyList<CastleGate> All => Standing;
 
@@ -64,7 +68,7 @@ namespace MedievalCombat.Arena
             _ => _doors[0].localPosition.z + 0.08f,
         };
 
-        /// <summary>One of the three has given way.</summary>
+        /// <summary>One of the three has given way; or the doors, when it has been opened from within.</summary>
         public event Action<CastleGate, Barrier> Gave;
 
         internal void Hang(Transform bridge, Transform portcullis, Transform[] doors, Transform[] chains, Transform[] boards, Transform[] bars, Measures measures)
@@ -86,11 +90,42 @@ namespace MedievalCombat.Arena
 
         public void Shut() => Set(shut: true);
 
+        /// <summary>Those within open what is left of it: the doors, then the portcullis, and the drawbridge comes down.</summary>
+        public void OpenFromWithin()
+        {
+            if (!IsOpen && float.IsPositiveInfinity(_opensSince))
+            {
+                _opensSince = Time.time;
+            }
+        }
+
+        private void GoOnOpening()
+        {
+            float t = Mathf.Clamp01((Time.time - _opensSince) / OpenSeconds);
+            float Part(float from, float to) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, t));
+            Turn(0, OpenAngle * Part(0f, 0.35f));
+            Turn(1, OpenAngle * Part(0f, 0.35f));
+            _portcullis.localPosition = _portcullisAt + Vector3.up * (_is.PortcullisUp * Part(0.25f, 0.6f));
+            _bridge.localRotation = Quaternion.Euler(Mathf.Lerp(-90f, 0f, Part(0.5f, 1f)), 0f, 0f);
+            HangChains();
+            if (t < 1f)
+            {
+                return;
+            }
+
+            _opensSince = float.PositiveInfinity;
+            _next = 3;
+            Block(_portcullis, false);
+            Block(_doors[0], false);
+            Block(_doors[1], false);
+            Gave?.Invoke(this, Barrier.Doors);
+        }
+
         private void Set(bool shut)
         {
             _next = shut ? 0 : 3;
             Strength.CopyTo(_left, 0);
-            _flungAt = float.PositiveInfinity;
+            _flungAt = _opensSince = float.PositiveInfinity;
             _bridge.gameObject.SetActive(true);
             _portcullis.gameObject.SetActive(true);
             _bridge.localRotation = Quaternion.Euler(shut ? -90f : 0f, 0f, 0f);
@@ -146,7 +181,7 @@ namespace MedievalCombat.Arena
         /// <summary>A blow of a ram; 1 with all hands on it.</summary>
         public void Strike(float force)
         {
-            if (IsOpen)
+            if (IsOpen || !float.IsPositiveInfinity(_opensSince))
             {
                 return;
             }
@@ -200,6 +235,12 @@ namespace MedievalCombat.Arena
 
         private void Update()
         {
+            if (Time.time >= _opensSince)
+            {
+                GoOnOpening();
+                return;
+            }
+
             float since = Time.time - _struckAt;
             if (since < ShakeSeconds + 0.1f && !IsOpen)
             {

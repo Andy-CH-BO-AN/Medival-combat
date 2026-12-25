@@ -58,6 +58,9 @@ namespace MedievalCombat.Sieges
         private bool _begun;
         private float _nextRecruit;
         private float _firstIn = float.PositiveInfinity;
+        private MeleeCombatant _player;   // where he is one of the attackers
+        private Squad _withPlayer;        // whom the others take him to go with
+        private bool _comeOut;
 
         public IEnumerable<BridgeCart> Carts => _storms.SelectMany(s => s.Carts);
         public IEnumerable<Ram> Rams => _storms.Where(s => s.Ram != null).Select(s => s.Ram);
@@ -101,8 +104,11 @@ namespace MedievalCombat.Sieges
         }
 
         /// <summary>Takes charge of the squads once they stand there, in the order in which they were drawn up.</summary>
-        public void Take(Host host, int attackingSide)
+        /// <param name="player">He goes where he likes; the others only have to know of him.</param>
+        public void Take(Host host, int attackingSide, MeleeCombatant player)
         {
+            _player = player != null && player.Side == attackingSide ? player : null;
+            _withPlayer = _player != null ? host.Squads.FirstOrDefault(s => s.Side == attackingSide) : null;
             int drawnUp = 0, drawnUpWithin = 0;
             foreach (Squad squad in host.Squads)
             {
@@ -268,15 +274,21 @@ namespace MedievalCombat.Sieges
         /// <summary>Within the walls, up on them too.</summary>
         private static bool IsWithin(Vector3 at) => FortressLayout.WallGap(at.x, at.z) < 0f;
 
-        private static Vector3? NearestOf(Squad squad, Vector3 from) => Nearest(squad, from, within: false);
+        private Vector3? NearestOf(Squad squad, Vector3 from) => Nearest(squad, from, within: false);
 
         /// <summary>The nearest of these who has got in; null: they are all outside.</summary>
-        private static Vector3? FirstWithin(Squad squad, Vector3 from) => Nearest(squad, from, within: true);
+        private Vector3? FirstWithin(Squad squad, Vector3 from) => Nearest(squad, from, within: true);
 
-        private static Vector3? Nearest(Squad squad, Vector3 from, bool within)
+        private Vector3? Nearest(Squad squad, Vector3 from, bool within)
         {
             Vector3? best = null;
             float least = float.PositiveInfinity;
+            if (squad == _withPlayer && _player != null && !_player.IsDead && (!within || IsWithin(_player.transform.position)))
+            {
+                best = _player.transform.position;
+                least = (best.Value - from).sqrMagnitude;
+            }
+
             foreach (DuelistBrain man in squad.Members)
             {
                 if (man == null || man.Self.IsDead)
@@ -304,6 +316,12 @@ namespace MedievalCombat.Sieges
             }
 
             _nextRecruit = Time.time + RecruitEvery;
+            if (_player != null && !_player.IsDead && !_attackers.Exists(a => a != null && !a.Self.IsDead))
+            {
+                ComeOut();
+                return;
+            }
+
             foreach (Storm storm in _storms)
             {
                 if (!storm.IsOpen && MayGoIn(storm) && (storm.Gate == null || !storm.Gate.IsOpen))
@@ -350,6 +368,52 @@ namespace MedievalCombat.Sieges
             }
         }
 
+        /// <summary>
+        /// The player is the last of the attackers. Alone he could push no engine to the wall, and nobody would
+        /// ever get at him outside: those within open a gate, if none is, and go for him.
+        /// </summary>
+        private void ComeOut()
+        {
+            if (_comeOut)
+            {
+                return;
+            }
+
+            _comeOut = true;
+            foreach (DuelistBrain man in _defenders)
+            {
+                if (man == null || man.Self.IsDead)
+                {
+                    continue;
+                }
+
+                man.Squad.Waits = null; // from now on it looks for him
+                if (man.Station != null && !man.Self.HasBow)
+                {
+                    man.Hold(null);
+                }
+            }
+
+            if (IsBreached)
+            {
+                return;
+            }
+
+            // One that no ram stands before, if there is one: its bridge has room to come down.
+            Storm free = _storms.Find(s => s.Gate != null && s.Ram.Out > SiegeLayout.FirstEngine);
+            if (free != null)
+            {
+                free.Gate.OpenFromWithin();
+                return;
+            }
+
+            CastleGate gate = _storms.Find(s => s.Gate != null).Gate;
+            while (!gate.IsOpen)
+            {
+                gate.Strike(100f);
+            }
+        }
+
         private void Opened(Storm storm)
         {
             storm.IsOpen = true;
@@ -375,7 +439,8 @@ namespace MedievalCombat.Sieges
         /// <summary>A guard on the wall whom nobody troubles any more goes down to where the enemies are.</summary>
         private void CallTheGuardsDown()
         {
-            bool intruders = _attackers.Exists(a => a != null && !a.Self.IsDead && IsWithin(a.transform.position));
+            bool intruders = _attackers.Exists(a => a != null && !a.Self.IsDead && IsWithin(a.transform.position))
+                || (_player != null && !_player.IsDead && IsWithin(_player.transform.position));
             foreach (DuelistBrain man in _defenders)
             {
                 if (man == null || man.Self.IsDead || man.Station == null || man.HasOwnTask)

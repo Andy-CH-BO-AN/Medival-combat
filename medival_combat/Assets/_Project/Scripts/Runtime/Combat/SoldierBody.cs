@@ -226,6 +226,9 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>How strong he is when what he wears does not say so; to be set before his first frame. Null: a common soldier.</summary>
+        public BodyStats? Otherwise { get; set; }
+
         /// <summary>
         /// Changes the soldier worn, until the bones are paired in Start (so: from another
         /// object's Awake). Returns whether it did.
@@ -434,6 +437,10 @@ namespace MedievalCombat.Combat
             if (Model.TryGetComponent(out SoldierStats stats))
             {
                 Become(stats.Body);
+            }
+            else if (Otherwise != null)
+            {
+                Become(Otherwise.Value);
             }
         }
 
