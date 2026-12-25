@@ -66,7 +66,7 @@ namespace MedievalCombat.Battles
             }
         }
 
-        /// <summary>Squads side by side from the middle outwards, and behind each other once a line is full: those on foot come first, the riders last and so on the wings.</summary>
+        /// <summary>Squads side by side from the middle outwards, and behind each other once a line is full: those on foot come first, the riders last and so on the wings or behind.</summary>
         private static (float across, int row) Line(int squad, int squads, int abreast, float apart)
         {
             int row = squad / abreast;
