@@ -9,7 +9,7 @@
 `TownRaids` 掛在逛街場景的城鎮物件上（`MedievalTownBuilder`、`VikingTownBuilder` 會加；單挑和會戰時不動作）：
 
 1. 開場後在背景算好路（`NavGround.Prepare`，不會卡住畫面），等到時間到。鎮民正在追打玩家，或玩家倒下時，先不來。
-2. 敲鐘（`SoundId.AlarmBell`）。守衛的 `TownVillagerBrain` 換成 `DuelistBrain`，各拿到一個 `Station`；平民由 `Refuge` 帶去躲（中世紀在教堂南牆下，維京在大會堂裡）。
+2. 敲鐘（`SoundId.AlarmBell`）。守衛的 `TownVillagerBrain` 換成 `DuelistBrain`，各拿到一個 `Station`；平民由 `Refuge` 帶去躲（中世紀在教堂南牆下，維京在大會堂裡；已經在屋裡的人留在屋裡）。
 3. 強盜一批批從 `RaidPlan` 的位置出現，跟會戰一樣用 `Squad` 和 `Host` 走進來。騎不進去的入口就全部步行。
 4. 剩下四分之一、拖太久、或守衛全倒了一陣子，強盜就逃回來的地方，玩家看不到時移除。
 5. 守衛走回原位、換回原本的腦；倒下的守衛和平民過一陣子在玩家看不到的地方補上。

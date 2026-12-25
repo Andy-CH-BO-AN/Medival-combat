@@ -258,116 +258,6 @@ namespace MedievalCombat.Arena
             AtTown();
         }
 
-        private void BuildChurchAndGraveyard()
-        {
-            Vector3 c = L.ChurchCenter;
-            Quaternion rot = Quaternion.Euler(0f, 12f, 0f);
-            Vector3 nave = c + rot * Vector3.right * 0.6f;
-            const float half = 5.6f, deep = 3.4f, wall = 5.2f, rise = 3.5f, chHalf = 2.1f, chDeep = 2.3f, chWall = 3.8f, chRise = 2.4f, tower = 2.2f, towerTop = 10.6f, spire = 4.8f;
-            const float chX = half + chHalf, towerX = -half - tower * 0.84f;
-            Stand(nave + rot * Vector3.right * 0.4f, 12f, 19f, 7.4f);
-            At(nave, rot);
-            TownMesh stone = Fine(Part.StoneWall);
-            Color32 tone = Tone(1f, 0.02f);
-            stone.Box(new Vector3(-half, 0f, -deep), new Vector3(half, wall, deep), tone);
-            stone.Box(new Vector3(half, 0f, -chDeep), new Vector3(half + chHalf * 2f, chWall, chDeep), tone);
-            stone.Box(new Vector3(-half - 0.12f, -0.2f, -deep - 0.12f), new Vector3(half + 0.12f, 0.6f, deep + 0.12f), Tone(0.9f));
-            stone.Box(new Vector3(half, -0.2f, -chDeep - 0.12f), new Vector3(half + chHalf * 2f + 0.12f, 0.6f, chDeep + 0.12f), Tone(0.9f));
-            Triangle(stone, new Vector3(half, wall, -deep), new Vector3(half, wall, deep), new Vector3(half, wall + rise, 0f), tone);
-            Triangle(stone, new Vector3(-half, wall, -deep), new Vector3(-half, wall, deep), new Vector3(-half, wall + rise, 0f), tone);
-            float east = half + chHalf * 2f;
-            Triangle(stone, new Vector3(east, chWall, -chDeep), new Vector3(east, chWall, chDeep), new Vector3(east, chWall + chRise, 0f), tone);
-            Within(new Vector3(0f, wall, 0f), Quaternion.identity, () => GableRoof(Part.RoofSlate, Vector3.zero, Vector3.right, half * 2f, deep * 2f, rise, 0.35f, 0.18f));
-            GableRoof(Part.RoofSlate, new Vector3(chX, chWall, 0f), Vector3.right, chHalf * 2f, chDeep * 2f, chRise, 0.3f, 0.2f);
-            foreach (float z in new[] { -1f, 1f })
-            {
-                Quaternion facing = Quaternion.Euler(0f, z > 0f ? 0f : 180f, 0f);
-                for (int i = -1; i <= 2; i++)
-                {
-                    float x = i * 3.4f - 1.6f;
-                    // Buttresses in two steps, their tops sloped to shed the rain.
-                    Within(new Vector3(x, 0f, z * deep), facing, () =>
-                    {
-                        Fine(Part.StoneWall).Box(new Vector3(-0.32f, -0.2f, -0.1f), new Vector3(0.32f, 2.5f, 0.72f), Tone(1.04f));
-                        Fine(Part.StoneWall).Box(new Vector3(-0.28f, 2.5f, -0.1f), new Vector3(0.28f, 4.1f, 0.4f), Tone(1.04f));
-                        Fine(Part.StoneWall).Beam(new Vector3(0f, 2.42f, 0.8f), new Vector3(0f, 2.98f, 0.3f), 0.7f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
-                        Fine(Part.StoneWall).Beam(new Vector3(0f, 4.02f, 0.48f), new Vector3(0f, 4.6f, -0.02f), 0.62f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
-                        Solid(_colStone, new Vector3(-0.32f, -0.2f, -0.1f), new Vector3(0.32f, 2.5f, 0.72f));
-                    });
-                    if (i < 2)
-                    {
-                        GothicOpening(new Vector3(x + 1.7f, 1.75f, z * deep), facing, 0.46f, 2.35f, Part.Glass);
-                    }
-                }
-
-                GothicOpening(new Vector3(chX, 1.4f, z * chDeep), facing, 0.4f, 1.8f, Part.Glass);
-                for (float x = -half + 0.2f; x < half; x += 0.52f)
-                {
-                    Fine(Part.StoneWall).Box(new Vector3(x - 0.09f, wall - 0.3f, Mathf.Min(z * deep, z * (deep + 0.16f))), new Vector3(x + 0.09f, wall - 0.08f, Mathf.Max(z * deep, z * (deep + 0.16f))), Tone(1.1f));
-                }
-
-                Quoins(new Vector3(half, 0f, z * deep), 1f, z, wall);
-                Quoins(new Vector3(east, 0f, z * chDeep), 1f, z, chWall);
-            }
-
-            GothicOpening(new Vector3(east, 1.3f, 0f), Quaternion.Euler(0f, 90f, 0f), 0.75f, 2.7f, Part.Glass);
-
-            // The west tower.
-            Within(new Vector3(towerX, 0f, 0f), Quaternion.identity, () =>
-            {
-                TownMesh t = Fine(Part.StoneWall);
-                t.Box(new Vector3(-tower, -0.2f, -tower), new Vector3(tower, towerTop, tower), tone);
-                t.Box(new Vector3(-tower - 0.14f, -0.2f, -tower - 0.14f), new Vector3(tower + 0.14f, 0.7f, tower + 0.14f), Tone(0.9f));
-                foreach ((float y, float grow) in new[] { (5.2f, 0.1f), (7.35f, 0.08f), (towerTop - 0.3f, 0.16f), (towerTop - 0.12f, 0.26f) })
-                {
-                    t.Box(new Vector3(-tower - grow, y, -tower - grow), new Vector3(tower + grow, y + 0.18f, tower + grow), Tone(1.12f));
-                }
-
-                foreach (float x in new[] { -1f, 1f })
-                {
-                    foreach (float z in new[] { -1f, 1f })
-                    {
-                        Quoins(new Vector3(x * tower, 0f, z * tower), x, z, towerTop - 0.4f);
-                    }
-                }
-
-                for (int k = 0; k < 4; k++)
-                {
-                    Quaternion facing = Quaternion.Euler(0f, k * 90f, 0f);
-                    foreach (float x in new[] { -0.62f, 0.62f })
-                    {
-                        GothicOpening(facing * new Vector3(x, 7.7f, tower), facing, 0.4f, 1.95f, Part.Opening);
-                    }
-
-                    GothicOpening(facing * new Vector3(0f, 5.65f, tower), facing, 0.16f, 0.95f, Part.Opening);
-                    // The spire flares at its foot, and each side dips a little.
-                    float edge = tower + 0.45f;
-                    Vector3 Slope(float u, float v)
-                    {
-                        float s = 1f - v, up = s * spire, w = edge * (v < 0.82f ? v * 0.93f / 0.82f * 0.88f : Mathf.Lerp(0.818f, 1f, (v - 0.82f) / 0.18f));
-                        return facing * new Vector3((u * 2f - 1f) * w, towerTop + up * 1f, w);
-                    }
-
-                    Sheet(Fine(Part.RoofSlate), 6, 12, (u, v) => Slope(u, 1f - v), Tone(1f, 0.05f), facing * new Vector3(0f, 0.5f, 1f));
-                    Fine(Part.RoofSlate).Beam(Slope(1f, 0.02f), Slope(1f, 0.82f), 0.14f, 0.1f, facing * new Vector3(1f, 0.6f, 1f), Tone(0.85f));
-                    Fine(Part.RoofSlate).Beam(Slope(1f, 0.82f), Slope(1f, 1f), 0.14f, 0.1f, facing * new Vector3(1f, 0.6f, 1f), Tone(0.85f));
-                }
-
-                GothicOpening(new Vector3(-tower, 0.12f, 0f), Quaternion.Euler(0f, -90f, 0f), 0.8f, 2.9f, Part.WoodPlanks);
-                Fine(Part.StoneWall).Box(new Vector3(-tower - 0.95f, -0.2f, -1.3f), new Vector3(-tower, 0.12f, 1.3f), Tone(1.05f));
-                float tip = towerTop + spire;
-                Fine(Part.Iron).Log(new Vector3(0f, tip - 0.3f, 0f), new Vector3(0f, tip + 1.25f, 0f), 0.04f, 0.03f, 8, Dye(Color.white));
-                Fine(Part.Iron).Log(new Vector3(-0.32f, tip + 0.85f, 0f), new Vector3(0.32f, tip + 0.85f, 0f), 0.03f, 0.03f, 8, Dye(Color.white));
-                Fine(Part.Iron).Stone(new Vector3(0f, tip, 0f), Vector3.one * 0.11f, 0f, Dye(Color.white), 5, 0f);
-            });
-            AtTown();
-            _colStone.Box(nave + Vector3.up * (wall * 0.5f), new Vector3(half * 2f, wall, deep * 2f), rot);
-            _colStone.Box(nave + rot * new Vector3(chX, chWall * 0.5f, 0f), new Vector3(chHalf * 2f, chWall, chDeep * 2f), rot);
-            _colStone.Box(nave + rot * new Vector3(towerX, towerTop * 0.5f, 0f), new Vector3(tower * 2f, towerTop, tower * 2f), rot);
-
-            BuildChurchyard(c, rot, nave);
-        }
-
         private void BuildChurchyard(Vector3 c, Quaternion rot, Vector3 nave)
         {
             const float rx = 12.8f, rz = 9f, gate = -132f;
@@ -451,24 +341,25 @@ namespace MedievalCombat.Arena
         private void BuildHouses()
         {
             // ---- 1. SE Large L-Shaped Tavern / Inn (foreground-right of market square) ----
-            BuildHouse(new HouseSpec(17.5f, -11.5f, -12f, 11.5f, 6.2f, 3.6f, 2.7f, WallKind.Plaster, RoofKind.ClayTile, chimney: true, smoke: true));
-            BuildHouse(new HouseSpec(21.6f, -16.8f, 78f, 8.8f, 5.4f, 3.3f, 2.4f, WallKind.PlasterWarm, RoofKind.ClayTile));
-            BuildTavernVeranda(new Vector3(13.8f, 0f, -14.8f), -12f);
+            // The wings of the two inns and farms end at the wall of the main house, because there is a room behind it.
+            var tavern = new HouseSpec(17.5f, -11.5f, -12f, 11.5f, 6.2f, 3.6f, 2.7f, WallKind.Plaster, RoofKind.ClayTile, chimney: true, smoke: true);
+            BuildTavern(tavern);
+            OnItsOwn(8, DrawnForTheTavernsWing, () => BuildHouse(new HouseSpec(21.75f, -17.53f, 78f, 7.3f, 5.4f, 3.3f, 2.4f, WallKind.PlasterWarm, RoofKind.ClayTile, joins: -1f)));
+            BuildTavernYard(tavern);
 
             // ---- 2. SW Large L-Shaped Farmhouse / Hall (foreground-left of market square) ----
-            BuildHouse(new HouseSpec(-17.8f, -9.8f, 22f, 11.2f, 5.8f, 3.4f, 2.8f, WallKind.PlasterWarm, RoofKind.Thatch, chimney: true, smoke: true));
-            BuildHouse(new HouseSpec(-22.2f, -14.8f, -68f, 7.8f, 5.2f, 3.1f, 2.5f, WallKind.Plaster, RoofKind.Thatch));
+            BuildFarmhouse(new HouseSpec(-17.8f, -9.8f, 22f, 11.2f, 5.8f, 3.4f, 2.8f, WallKind.PlasterWarm, RoofKind.Thatch, chimney: true, smoke: true));
+            OnItsOwn(9, DrawnForTheFarmsWing, () => BuildHouse(new HouseSpec(-22.33f, -15.12f, -68f, 7.1f, 5.2f, 3.1f, 2.5f, WallKind.Plaster, RoofKind.Thatch, joins: 1f)));
 
             // ---- 3. NW Tall Stone-Gabled Merchant House (right at NW edge of market square, matches image!) ----
-            BuildHouse(new HouseSpec(-11.2f, 14.8f, -24f, 6.4f, 8.4f, 5.2f, 3.1f, WallKind.Stone, RoofKind.ClayDark, chimney: true, twoStory: true));
+            BuildMerchantsHouse(new HouseSpec(-11.2f, 14.8f, -24f, 6.4f, 8.4f, 5.2f, 3.1f, WallKind.Stone, RoofKind.ClayDark, chimney: true, twoStory: true));
 
             // ---- 4. Curated village ring of houses, cottages and barns (zero overlaps with square or roads) ----
+            // South-center cottage & timber barn flanking SW / SE roads
+            BuildHouse(new HouseSpec(-5.5f, -25.5f, 18f, 8.2f, 5.2f, 2.9f, 2.4f, WallKind.Plaster, RoofKind.Thatch));
+            BuildBarn(new HouseSpec(2.8f, -18.5f, -15f, 6.2f, 4.8f, 2.8f, 2.2f, WallKind.WoodBarn, RoofKind.Thatch));
             var specs = new[]
             {
-                // South-center cottage & timber barn flanking SW / SE roads
-                new HouseSpec(-5.5f, -25.5f, 18f, 8.2f, 5.2f, 2.9f, 2.4f, WallKind.Plaster, RoofKind.Thatch),
-                new HouseSpec(2.8f, -18.5f, -15f, 6.2f, 4.8f, 2.8f, 2.2f, WallKind.WoodBarn, RoofKind.Thatch),
-
                 // West quarter (clay tiles + thatch, 2-story gabled townhouses + outer barns)
                 new HouseSpec(-19.5f, 3.5f, 14f, 7.6f, 5.4f, 4.4f, 2.6f, WallKind.Plaster, RoofKind.ClayTile, chimney: true, twoStory: true),
                 new HouseSpec(-27.0f, -1.5f, 78f, 7.4f, 5.0f, 3.2f, 2.5f, WallKind.PlasterWarm, RoofKind.ClayDark),
@@ -503,51 +394,6 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void BuildTavernVeranda(Vector3 center, float yaw)
-        {
-            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
-            At(center, rot * Quaternion.Euler(0f, 180f, 0f));
-            foreach (float x in new[] { -2.55f, 0f, 2.55f })
-            {
-                Post(new Vector3(x, 0f, 1.5f), 2.4f, 0.13f);
-                Beam(new Vector3(x, 1.8f, 1.5f), new Vector3(x + (x > 0f ? -0.5f : 0.5f), 2.38f, 1.5f), 0.09f, 0.09f, Vector3.forward, Tone(1f));
-            }
-
-            Beam(new Vector3(-2.75f, 2.42f, 1.5f), new Vector3(2.75f, 2.42f, 1.5f), 0.12f, 0.12f, Vector3.forward, Tone(1f));
-            Canopy(Part.ClothCream, 2.7f, -1.6f, 2.95f, 1.62f, 2.5f, new Color(0.95f, 0.9f, 0.8f));
-            foreach (float x in new[] { -1.35f, 1.35f })
-            {
-                Within(new Vector3(x, 0f, 0f), Quaternion.Euler(0f, 90f + Next(-6f, 6f), 0f), () =>
-                {
-                    Deck(0.76f, 0.4f, 0.85f, 1.1f);
-                    foreach (float z in new[] { -0.6f, 0.6f })
-                    {
-                        Beam(new Vector3(-0.34f, 0f, z), new Vector3(0.25f, 0.74f, z), 0.09f, 0.07f, Vector3.forward, Tone(1f));
-                        Beam(new Vector3(0.34f, 0f, z), new Vector3(-0.25f, 0.74f, z), 0.09f, 0.07f, Vector3.forward, Tone(1f));
-                    }
-
-                    foreach (float bench in new[] { -0.72f, 0.72f })
-                    {
-                        Fine(Part.WoodPlanks).Beam(new Vector3(bench, 0.45f, -0.85f), new Vector3(bench, 0.45f, 0.85f), 0.28f, 0.06f, Vector3.up, Tone(1.1f), Next(0f, 9f));
-                        foreach (float z in new[] { -0.65f, 0.65f })
-                        {
-                            Beam(new Vector3(bench, 0f, z), new Vector3(bench, 0.43f, z), 0.24f, 0.05f, Vector3.forward, Tone(1f));
-                        }
-                    }
-
-                    for (int i = 0; i < 4; i++)
-                    {
-                        Pot(new Vector3(Next(-0.25f, 0.25f), 0.79f, -0.6f + i * 0.4f), Next(0.09f, 0.15f), i % 2);
-                    }
-                });
-            }
-
-            AtTown();
-            Vector3 X = rot * Vector3.right * 3.6f, off = rot * Vector3.back * 2.8f;
-            RubbleWall(center - X + off, center - X * 0.25f + off, 0.85f, 0.42f);
-            RubbleWall(center + X * 0.3f + off, center + X + off, 0.85f, 0.42f);
-        }
-
         /// <summary>The stalls look on the middle, which stays clear for the duel, 10.5 m round.</summary>
         private static readonly (float x, float z, float yaw, Part cloth)[] Stalls =
         {
@@ -565,9 +411,9 @@ namespace MedievalCombat.Arena
 
             BuildWell(new Vector3(8.5f, 0f, 11.8f));
             BuildCart(new Vector3(-11.5f, 0f, -12.8f), 32f);
-            BuildCart(new Vector3(6.8f, 0f, -21.2f), -18f);
+            BuildCart(new Vector3(7.3f, 0f, -21.6f), -18f);
             BuildCart(new Vector3(-2.5f, 0f, 15.2f), 105f);
-            foreach (Vector3 at in new[] { new Vector3(11.8f, 0f, -10.2f), new Vector3(-12.5f, 0f, -6.5f), new Vector3(-13.8f, 0f, 7.8f), new Vector3(14.8f, 0f, 3.8f), new Vector3(23.5f, 0f, 2.5f) })
+            foreach (Vector3 at in new[] { new Vector3(13.2f, 0f, -7.5f), new Vector3(-12.5f, 0f, -6.5f), new Vector3(-13.8f, 0f, 7.8f), new Vector3(14.8f, 0f, 3.8f), new Vector3(23.5f, 0f, 2.5f) })
             {
                 At(at, Quaternion.Euler(0f, Next(0f, 360f), 0f));
                 Cask(Vector3.zero, 1f);
@@ -692,23 +538,43 @@ namespace MedievalCombat.Arena
                 AtStall(0, false), AtStall(0, true), AtStall(2, true), AtStall(2, false), AtStall(4, true), AtStall(6, true), AtStall(6, false), AtStall(8, true),
                 (new Vector3(9.2f, 0f, -3.6f), 200f, Chore.Sack),
                 // Two pairs who have stopped to talk.
-                (new Vector3(12.6f, 0f, -14.2f), 108f, Chore.Talk), (new Vector3(14.1f, 0f, -14.7f), -72f, Chore.Listen),
+                (new Vector3(10.2f, 0f, -13.8f), 135f, Chore.Talk), (new Vector3(11.1f, 0f, -14.7f), -45f, Chore.Listen),
                 (new Vector3(3.5f, 0f, 13.2f), 60f, Chore.Listen), (new Vector3(4.7f, 0f, 13.9f), -120f, Chore.Talk),
-                (new Vector3(-13.2f, 0f, -11.2f), 65f, Chore.Sweep),
+                (new Vector3(-15.4f, 0f, -15f), -35f, Chore.Sweep),
                 (new Vector3(26.8f, 0f, 3.2f), 85f, Chore.Wait),
                 (new Vector3(18f, 0f, 5.2f), 20f, Chore.Basket),
             };
 
+            int all = spots.Length + (forDuels ? 0 : _indoors.Count); // nobody looks in while a duel is on
             for (int i = 0; i < spots.Length; i++)
             {
                 (Vector3 at, float yaw, Chore chore) = spots[i];
-                GameObject prefab = villagerPrefabs[i % villagerPrefabs.Length];
+                Put(i, i, at, yaw, chore, random);
+            }
+
+            var others = new System.Random(seed + 31); // the town's own goes on as if they were not there
+            for (int i = spots.Length; i < all; i++)
+            {
+                (int look, Vector3 at, float yaw, Chore chore) = _indoors[i - spots.Length];
+                Transform one = Put(i, look, at, yaw, chore, others);
+                if (one != null && Application.isPlaying)
+                {
+                    // Seen by few: behind walls nothing of them is drawn from the other end of the town.
+                    var lod = one.gameObject.AddComponent<LODGroup>();
+                    lod.SetLODs(new[] { new LOD(0.03f, one.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
+                    lod.RecalculateBounds();
+                }
+            }
+
+            Transform Put(int i, int look, Vector3 at, float yaw, Chore chore, System.Random chance)
+            {
+                GameObject prefab = villagerPrefabs[look % villagerPrefabs.Length];
                 if (prefab == null)
                 {
-                    continue;
+                    return null;
                 }
 
-                float scale = 0.94f + (float)random.NextDouble() * 0.10f;
+                float scale = 0.94f + (float)chance.NextDouble() * 0.10f;
                 GameObject go;
                 if (Application.isPlaying)
                 {
@@ -720,7 +586,7 @@ namespace MedievalCombat.Arena
                     go.transform.localScale = Vector3.one;
 
                     TownVillagerBrain brain = TownFighter.Build(go, prefab, fistsWeapon);
-                    brain.Configure(transform, i, spots.Length, seed + (i + 1) * 97);
+                    brain.Configure(transform, i, all, seed + (i + 1) * 97);
 
                     go.AddComponent<RestingArms>().Do(chore, i * 1.7f); // not marked DontSave: see MarkDontSave
                 }
@@ -741,13 +607,14 @@ namespace MedievalCombat.Arena
                     animator.cullingMode = Application.isPlaying
                         ? AnimatorCullingMode.AlwaysAnimate
                         : AnimatorCullingMode.CullUpdateTransforms;
-                    animator.speed = 0.88f + (float)random.NextDouble() * 0.24f;
-                    animator.Play("Move", 0, (float)random.NextDouble());
+                    animator.speed = 0.88f + (float)chance.NextDouble() * 0.24f;
+                    animator.Play("Move", 0, (float)chance.NextDouble());
                     animator.Update(0f);
                 }
 
-                Townsperson.Dress(go, i / villagerPrefabs.Length + i % villagerPrefabs.Length); // the second time round in other colours
+                Townsperson.Dress(go, i / villagerPrefabs.Length + look % villagerPrefabs.Length); // the second time round in other colours
                 _villagers.Add(go.transform);
+                return go.transform;
             }
         }
 
@@ -858,7 +725,8 @@ namespace MedievalCombat.Arena
             SpawnGuard(L.BridgeEnd(-0.97f) + bridgeAside * 1.6f, bridgeAxis, NextMelee());
             SpawnGuard(L.BridgeEnd(1.12f) - bridgeAside * 1.9f, -bridgeAxis, NextMelee());
             Vector3 millPos = L.WatermillPosition;
-            SpawnGuard(new Vector3(millPos.x - 4.4f, 0f, millPos.z - 2.6f), Vector3.left, NextMelee());
+            Quaternion mill = Quaternion.Euler(0f, MillYaw, 0f);
+            SpawnGuard(millPos + mill * new Vector3(-MillX - 0.7f, 0f, MillDoorZ - 1.35f), mill * Vector3.left, NextMelee()); // beside its door
 
             // 5. Market square guards (4): corners outside the duel clearing, beside the houses there and not in them.
             foreach ((float x, float z) in new[] { (-10.2f, -10.5f), (9.6f, -11.4f), (11.8f, 11.4f), (-14.4f, 10.4f) })
@@ -1030,46 +898,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            // ---- Riverside watermill (east bank, upstream of the bridge). Its ridge runs along the river. ----
-            Vector3 mp = L.WatermillPosition;
-            Quaternion mRot = Quaternion.Euler(0f, -14f, 0f), house = Quaternion.Euler(0f, -104f, 0f);
-            const float half = 4.7f, deep = 3.6f, floor = 2.6f, eave = 5.3f;
-            Stand(mp, -104f, half * 2f, deep * 2f);
-            At(mp, house);
-            Fine(Part.StoneWall).Box(new Vector3(-half - 0.12f, -1.7f, -deep - 0.12f), new Vector3(half + 0.12f, floor, deep + 0.12f), Tone(1f, 0.03f));
-            foreach (float x in new[] { -1f, 1f })
-            {
-                foreach (float z in new[] { -1f, 1f })
-                {
-                    Quoins(new Vector3(x * (half + 0.12f), 0f, z * (deep + 0.12f)), x, z, floor);
-                }
-
-                Window(new Vector3(x * 2.6f, 1.5f, -deep - 0.12f), -1f, 0.6f, 0.8f, true, ShutterPaints[1], true);
-            }
-
-            for (float x = -half + 0.1f; x < half; x += 0.55f)
-            {
-                Beam(new Vector3(x, floor - 0.1f, -deep - 0.3f), new Vector3(x, floor - 0.1f, deep + 0.3f), 0.15f, 0.18f, Vector3.up, Tone(1f));
-            }
-
-            Storey(Part.PlasterWarm, half + 0.05f, deep + 0.22f, floor, eave, 0.95f, ShutterPaints[1], false);
-            Gables(Part.PlasterWarm, half + 0.05f, deep + 0.22f, eave, 2.9f, 0.95f);
-            GableRoof(Part.RoofTileDark, new Vector3(0f, eave, 0f), Vector3.right, half * 2f, deep * 2f + 0.44f, 2.9f, 0.45f, 0.4f);
-            Chimney(new Vector3(1.8f, eave, -2.4f), 9f);
-            _chimneyTops.Add(_place.MultiplyPoint3x4(new Vector3(1.8f, 9.35f, -2.4f)));
-            Within(Vector3.zero, Quaternion.Euler(0f, 90f, 0f), () => Door(new Vector3(0f, 0f, -half - 0.12f), 1f, true));
-            Within(new Vector3(-1.6f, 0f, -deep - 2.2f), Quaternion.identity, () =>
-            {
-                Boards(2.7f, 2f, 3f, 1.5f, 1f);
-                Door(new Vector3(0f, 0f, -2f), 1f, false);
-                GableRoof(Part.WoodPlanks, new Vector3(0f, 3f, 0f), Vector3.right, 5.4f, 4f, 1.5f, 0.4f, 0.35f);
-            });
-            AtTown();
-            Vector3 mX = mRot * Vector3.right, mZ = mRot * Vector3.forward;
-            Stand(mp + mX * 5.8f - mZ * 1.6f, -104f, 5.4f, 4f);
-            _colStone.Box(mp + Vector3.up * 3f, new Vector3(7.8f, 6.2f, 9.8f), mRot);
-            _colWood.Box(mp + mX * 5.8f - mZ * 1.6f + Vector3.up * 1.8f, new Vector3(4.2f, 3.6f, 5.6f), mRot);
-            BuildWaterwheel(mp - mX * 4.4f + Vector3.up * 1.55f, mRot);
+            BuildWatermill();
         }
 
         private static float BridgeArchBottom(float u, float crownH)

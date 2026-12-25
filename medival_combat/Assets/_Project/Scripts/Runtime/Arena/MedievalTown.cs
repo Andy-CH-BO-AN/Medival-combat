@@ -50,6 +50,8 @@ namespace MedievalCombat.Arena
         [Tooltip("Duel scene keeps only the townsfolk; explore scene spawns the full town garrison.")]
         [SerializeField] private bool forDuels;
         [SerializeField] private GuardKit guardKit;
+        [Tooltip("Additive, for the flames of candles, torches and hearths indoors.")]
+        [SerializeField] private Material fireMaterial;
 
         private const float WaterwheelSpeedDeg = 14f;
 
@@ -63,7 +65,9 @@ namespace MedievalCombat.Arena
         public Transform Waterwheel => _waterwheel;
         public ReflectionProbe RiverReflectionProbe => _riverProbe;
         public override IReadOnlyList<Light> BrazierLights => Array.Empty<Light>();
-        public override bool Sheltered(Vector3 position) => false;
+        /// <summary>Out of the rain: in the houses that can be walked into.</summary>
+        public override bool Sheltered(Vector3 position) => InAHouse(position);
+        protected override Material FireMaterial => fireMaterial;
         public IReadOnlyList<Transform> Villagers => _villagers;
         public IReadOnlyList<Transform> Livestock => _livestock;
         public IReadOnlyList<Transform> Guards => _guards;
@@ -75,7 +79,7 @@ namespace MedievalCombat.Arena
 
         public void Configure(PartMaterial[] partMaterials, PlantMaterials plants, Material smoke = null,
             GameObject[] villagers = null, WeaponDefinition fists = null, GameObject cow = null, GameObject sheep = null,
-            bool duel = false, GuardKit garrison = default)
+            bool duel = false, GuardKit garrison = default, Material fire = null)
         {
             Take(partMaterials, plants, smoke);
             wheatMaterial = plants.Wheat;
@@ -88,6 +92,7 @@ namespace MedievalCombat.Arena
             sheepPrefab = sheep;
             forDuels = duel;
             guardKit = garrison;
+            fireMaterial = fire;
             Rebuild();
         }
 
@@ -97,6 +102,10 @@ namespace MedievalCombat.Arena
             {
                 // Spins continuously around its local X axle dipping into the stream.
                 _waterwheel.Rotate(Vector3.right, -WaterwheelSpeedDeg * Time.deltaTime, Space.Self);
+                if (_millstone != null)
+                {
+                    _millstone.Rotate(Vector3.up, WaterwheelSpeedDeg * GearRatio * Time.deltaTime, Space.Self);
+                }
             }
         }
 
@@ -116,6 +125,7 @@ namespace MedievalCombat.Arena
             var limits = _generated.gameObject.AddComponent<RidingLimits>();
             limits.Water(L.WaterSurfaceY);
             limits.CloseTowers();
+            KeepRidersOut(limits);
         }
 
         protected override void Populate()
@@ -131,8 +141,9 @@ namespace MedievalCombat.Arena
         protected override void Forget()
         {
             _riverProbe = null;
-            _waterwheel = null;
+            _waterwheel = _millstone = null;
             _villagers.Clear();
+            _indoors.Clear();
             _livestock.Clear();
             _pastureSpots.Clear();
             _guards.Clear();
@@ -145,10 +156,17 @@ namespace MedievalCombat.Arena
             Vector3 bridge = L.BridgeCenter;
             _riverProbe = CreateProbe("RiverReflectionProbe", new Vector3(bridge.x - 1f, 2.0f, bridge.z + 10f),
                 new Vector3(42f, 24f, 80f), new Vector3(0f, 10f, 0f), arenaLayer);
+            // Under the church's roof it is dark, and a polished blade must not mirror the sky there.
+            ReflectionProbe church = CreateProbe("ChurchProbe", L.ChurchCenter + Vector3.up * 2.4f, new Vector3(10f, 9f, 5.5f), Vector3.up * 2f, arenaLayer);
+            church.boxProjection = false;
+            church.importance = 2;
+            church.blendDistance = 0.4f;
+            church.resolution = 128;
+            church.farClipPlane = 60f;
 
             if (Application.isPlaying)
             {
-                StartCoroutine(RenderProbesAgain(_probe, _riverProbe));
+                StartCoroutine(RenderProbesAgain(_probe, _riverProbe, church));
             }
         }
     }

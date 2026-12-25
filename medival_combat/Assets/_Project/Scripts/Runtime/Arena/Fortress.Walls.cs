@@ -396,25 +396,6 @@ namespace MedievalCombat.Arena
                 + wind * (u * length) + aside * (Mathf.Sin(u * 7f + v * 0.8f + wave) * 0.13f * u), Dye(Color.white * Next(0.85f, 1.05f), 0.4f), aside);
         }
 
-        /// <summary>A long banner hung flat on a wall towards +Z, with a cross on it.</summary>
-        private void Banner(Vector3 top, float wide, float drop, Part cloth, Part mark = Part.ClothOchre)
-        {
-            Fine(Part.Timber).Log(top + new Vector3(-wide * 0.5f - 0.12f, 0f, 0.09f), top + new Vector3(wide * 0.5f + 0.12f, 0f, 0.09f), 0.03f, 0.03f, 7, Tone(1.1f), Next(0f, 9f));
-            float wave = Next(0f, 9f);
-            Vector3 On(float u, float v)
-            {
-                float x = (u - 0.5f) * wide, tail = v > 0.8f ? (v - 0.8f) / 0.2f * (0.5f - Mathf.Abs(u - 0.5f)) * wide * 0.7f : 0f;
-                return top + new Vector3(x, -v * drop + tail, 0.09f + 0.025f * Mathf.Sin(u * 9f + wave) * (0.3f + v) + 0.03f * v);
-            }
-
-            Color32 dye = Dye(Color.white * Next(0.9f, 1.05f), 0.4f);
-            Sheet(Fine(cloth), 14, 16, On, dye, Vector3.forward);
-            Color32 gold = Dye(new Color(1.15f, 1.1f, 0.9f), 0.2f);
-            Vector3 out1 = Vector3.forward * 0.012f;
-            Sheet(Fine(mark), 2, 8, (u, v) => On(Mathf.Lerp(0.43f, 0.57f, u), Mathf.Lerp(0.14f, 0.66f, v)) + out1, gold, Vector3.forward);
-            Sheet(Fine(mark), 8, 2, (u, v) => On(Mathf.Lerp(0.2f, 0.8f, u), Mathf.Lerp(0.29f, 0.29f + 0.14f * wide / drop, v)) + out1 * 1.2f, gold, Vector3.forward);
-        }
-
         // ------------------------------------------------------------------ gatehouses
 
         private void Gatehouse(L.Gate gate)

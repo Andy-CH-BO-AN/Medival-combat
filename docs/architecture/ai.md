@@ -26,7 +26,7 @@ Partial：
 ## 其他腦
 
 - `SparringPartner`：訓練場陪練，只攻不守。
-- `TownVillagerBrain` / `TownFighter` / `Host`：逛街時村民和守衛；被打會圍上來，玩家倒下後散去。
+- `TownVillagerBrain` / `TownFighter` / `Host`：逛街時村民和守衛；被打會圍上來，玩家倒下後散去。有 `NavGround` 時會繞過牆、從門進出（`.Ways`），沒有時走直線。
 - `Crowd`：避免擠成一團、不要站在別人頭上。
 - `Squad`：會戰小隊走路，見 [battles.md](battles.md)。
 - `NavGround`：場上能不能走。
