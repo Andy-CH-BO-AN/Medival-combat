@@ -23,6 +23,8 @@ namespace MedievalCombat.AI
         private const float BattleRange = 32f;
         /// <summary>A rider stays with the one he picked this long, unless he has ridden past him (s).</summary>
         private const float RiderKeeps = 8f;
+        /// <summary>One who stands more than this above or below him is on another floor (m), and he sooner goes for one on his own who is so much further away (m).</summary>
+        private const float OutOfReach = 2.4f, StairsAreWorth = 15f;
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
@@ -95,6 +97,9 @@ namespace MedievalCombat.AI
             }
         }
 
+        /// <summary>So much higher or lower no weapon gets at him, however near he looks from above: he has to go up or down to him.</summary>
+        private bool OnAnotherFloor(MeleeCombatant one) => Mathf.Abs(one.transform.position.y - transform.position.y) > OutOfReach;
+
         /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
         private bool FindsAFight(float dt)
         {
@@ -116,7 +121,7 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            if (_behindSomething && Distance > 2f)
+            if (_behindSomething && (Distance > 2f || OnAnotherFloor(opponent)))
             {
                 GoTo(WayTo(opponent), transform.forward, dt, hurry: true);
                 return false;
@@ -138,7 +143,7 @@ namespace MedievalCombat.AI
             {
                 _nextSearch = Time.time + 0.3f;
                 bool riding = Mine != null;
-                _behindSomething = Distance > (riding ? 5f : 2f)
+                _behindSomething = (Distance > (riding ? 5f : 2f) || OnAnotherFloor(opponent))
                     && !(_self.HasBow && Above != null ? !Blocked(Eye, Chest(opponent) - Eye) : NavGround.Current.IsStraight(transform.position, WayTo(opponent), riding, out _));
             }
 
@@ -231,6 +236,13 @@ namespace MedievalCombat.AI
                 hidden = null; // on the other side of a house: the squad will come to him
             }
 
+            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones.
+            if (_behindSomething && OnAnotherFloor(hidden) && TowerOf(hidden) == null && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
+            {
+                _behindSomething = false;
+                hidden = null;
+            }
+
             Engage(best != null ? best : hidden, best != null ? bestWaits : hiddenWaits);
         }
 
@@ -253,6 +265,11 @@ namespace MedievalCombat.AI
                 // Up a tower, where they get one after the other: sooner somebody down here.
                 waits = !tower.HasRoomBelow || !MayFollow(tower);
                 return cost + (waits ? 24f : 10f) + (Mine != null ? 20f : 0f);
+            }
+
+            if (tower == null && !_self.HasBow && OnAnotherFloor(one))
+            {
+                cost += StairsAreWorth; // the way there is much longer than it looks
             }
 
             if (Mine != null)
