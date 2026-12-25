@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -808,6 +809,92 @@ namespace MedievalCombat.Tests
             FirstTimeHints.Forget();
             yield return new WaitForSeconds(0.5f);
             Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Walk), "asked for again: from the first one on");
+        }
+
+        // ------------------------------------------------------------------ the city
+
+        /// <summary>
+        /// Up to ten seconds of the game: two crowds have to understand what has happened, and the player lies there
+        /// for three before he is back. The ground of the city is worked out by the clock on the wall.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStruckCitizen_SetsAllYouComeNearToOnYou_WhereverYouRun_UntilYouAreDown()
+        {
+            DuelSettings.PlayerWeapon = 0;
+            yield return Load();
+            var colosseum = Object.FindAnyObjectByType<Colosseum>();
+            colosseum.FinishCity();
+            MeleeCombatant player = _lobby.Player;
+            var motor = player.GetComponent<FirstPersonMotor>();
+            RomanMob mob = _lobby.Mob;
+            Transform streets = colosseum.Folk.transform;
+            yield return null;
+            int people = colosseum.Folk.Count;
+
+            Transform victim = Alone(streets);
+            Vector3 before = victim.position + victim.forward * 1.25f;
+            motor.Teleport(before, victim.eulerAngles.y + 180f);
+            float learnt = Time.realtimeSinceStartup + 40f;
+            while (!mob.IsReady)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(learnt), "nobody is there to step in for whoever is struck");
+                yield return null;
+            }
+
+            Assert.That(mob.IsRoused, Is.False, "nobody minds him who does nothing");
+            yield return Until(() => player.TryStartAttack(SwingDirection.Right), "he never struck");
+            yield return Until(() => mob.IsRoused, "the blow went through the man");
+
+            yield return Until(() => Near(streets, player.transform.position) == 0, "some round him go on with what they were at");
+            Assert.That(mob.Hunters + mob.Dead, Is.EqualTo(people - colosseum.Folk.Count), "and is after him");
+            int first = mob.Hunters;
+
+            Transform far = People(streets).OrderByDescending(who => (who.position - player.transform.position).sqrMagnitude).First();
+            motor.Teleport(far.position + far.forward * 3f, 0f);
+            yield return Until(() => Near(streets, player.transform.position) == 0, "some there do not mind him");
+            Assert.That(mob.Hunters, Is.GreaterThan(first), "and those from before have not given up");
+            Assert.That(mob.Hunters + mob.Dead, Is.EqualTo(people - colosseum.Folk.Count), "all of them, however many");
+
+            player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, player.transform.position, Vector3.forward, 1f, null, null));
+            int dead = mob.Dead;
+            float end = Time.time + 5f;
+            while (mob.IsRoused)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they never calm down");
+                yield return null;
+            }
+
+            Assert.That(player.GetComponent<Health>().IsDead, Is.False, "he is back on his feet");
+            Assert.That(colosseum.Folk.Count, Is.EqualTo(people - dead), "and the others are back at what they were at");
+        }
+
+        /// <summary>Those in the streets, but the horses.</summary>
+        private static IEnumerable<Transform> People(Transform streets) =>
+            streets.Cast<Transform>().Where(who => who.name == "Somebody" && who.gameObject.activeSelf && who.childCount == 0);
+
+        /// <summary>How many of them are clearly within reach of what happens here.</summary>
+        private static int Near(Transform streets, Vector3 place) => People(streets).Count(who =>
+        {
+            Vector3 off = who.position - place;
+            return Mathf.Abs(off.y) < 6f && new Vector2(off.x, off.z).magnitude < RomanMob.JoinsWithin - 1f;
+        });
+
+        /// <summary>Somebody with room before him for the player to stand in.</summary>
+        private static Transform Alone(Transform streets)
+        {
+            Physics.SyncTransforms();
+            foreach (Transform who in People(streets))
+            {
+                Vector3 place = who.position + who.forward * 1.25f;
+                if (!Physics.CheckCapsule(place + Vector3.up * 0.75f, place + Vector3.up * 1.6f, 0.4f, ~0, QueryTriggerInteraction.Ignore)
+                    && Physics.Raycast(place + Vector3.up, Vector3.down, out RaycastHit ground, 2f) && Mathf.Abs(ground.point.y - who.position.y) < 0.15f)
+                {
+                    return who;
+                }
+            }
+
+            Assert.Fail("nobody stands where one can get at him");
+            return null;
         }
 
         // ------------------------------------------------------------------ helpers

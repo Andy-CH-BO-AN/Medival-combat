@@ -391,6 +391,19 @@ namespace MedievalCombat.Arena
             Place(person);
         }
 
+        /// <summary>He will not come back. A cart without its driver is taken away.</summary>
+        internal void Forget(Person person)
+        {
+            if (_called.TryGetValue(person, out Business was) && was.Beside != null)
+            {
+                _people.Remove(was.Beside);
+                Destroy(was.Beside.Body.gameObject);
+            }
+
+            _called.Remove(person);
+            Destroy(person.Body.gameObject);
+        }
+
         /// <summary>One of the public from the stands, who has got up and will not sit down again: he is <paramref name="to"/>'s now.</summary>
         internal void Release(Person person, RomanStreetFolk to)
         {

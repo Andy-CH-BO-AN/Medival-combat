@@ -90,7 +90,7 @@ while (_contacts.Count == 0)
 | 行為 | suite |
 | --- | --- |
 | 揮砍方向、傷害倍率 | `CombatRulesTests` |
-| 命中部位、攻擊階段 | `MeleeAttackTests` |
+| 命中部位、攻擊階段、收在鞘裡的武器要先拔 | `MeleeAttackTests` |
 | 格擋、招架、拚刀、破防、擊中停頓 | `MeleeDefenseTests` |
 | 盾牌（含一直舉著不放）、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
 | 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
@@ -100,6 +100,7 @@ while (_contacts.Count == 0)
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
 | 陣形：龜甲陣擋箭、補位、散陣、擋馬；錐形陣衝鋒和集合 | `FormationTests` |
 | 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
+| 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
@@ -108,7 +109,7 @@ while (_contacts.Count == 0)
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
-| 開場的競技場、第一次的提示、視線選取、清單 | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
+| 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
 | 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 
