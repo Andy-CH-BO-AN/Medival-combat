@@ -39,7 +39,7 @@ namespace MedievalCombat.Arena
         [SerializeField] private Material wheatTuftsMaterial;
         [SerializeField] private Material cropMaterial;
         [SerializeField] private Material reedsMaterial;
-        [Tooltip("Character prefabs (SagaBurst civilians) placed around the market square and lanes.")]
+        [Tooltip("The townspeople at the stalls and in the lanes, by turns.")]
         [SerializeField] private GameObject[] villagerPrefabs = Array.Empty<GameObject>();
         [Tooltip("Unarmed weapon definition (W_Fists) equipped on townsfolk for bare-handed retaliation.")]
         [SerializeField] private WeaponDefinition fistsWeapon;

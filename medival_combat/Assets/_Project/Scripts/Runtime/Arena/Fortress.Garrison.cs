@@ -343,17 +343,29 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            var trades = new (Vector3 at, Vector3 to)[]
+            // At the anvil, at the pot over the fire, at the hay in the paddock, and in the keep's kitchen.
+            Vector3 hay = L.Paddock.ToWorld(L.Paddock.Width * 0.5f - 1.5f, 0f, -L.Paddock.Depth * 0.5f + 1.5f);
+            var trades = new (Vector3 at, Vector3 to, Chore chore)[]
             {
-                (L.Smithy.ToWorld(0.5f, 0f, -0.95f), L.Smithy.ToWorld(0.6f, 0f, 3f)),
-                (L.Kitchen.ToWorld(-1.9f, 0f, 2.6f), L.Kitchen.ToWorld(-1.9f, 0f, 0f)),
-                (L.Paddock.ToWorld(-3.4f, 0f, 1.6f), L.Paddock.ToWorld(0f, 0f, 0f)),
-                (L.Keep.ToWorld(-6.6f, KeepGround, 4.4f), L.Keep.ToWorld(-9f, 0f, 4.7f)),
+                (L.Smithy.ToWorld(0.5f, 0f, -0.95f), L.Smithy.ToWorld(0.5f, 0f, 3f), Chore.Hammer),
+                (L.Kitchen.ToWorld(-1.9f, 0f, 2.55f), L.Kitchen.ToWorld(-1.9f, 0f, 0f), Chore.Stir),
+                (hay + (L.Paddock.Position - hay).normalized * 2.05f, hay, Chore.Fork),
+                (L.Keep.ToWorld(-6.6f, KeepGround, 4.4f), L.Keep.ToWorld(-9f, 0f, 4.7f), Chore.Sweep),
             };
 
             for (int i = 0; i < trades.Length; i++)
             {
-                Man(root, kit.servants[i % kit.servants.Length], trades[i], new Arms { weapon = kit.fists }, false, total);
+                Transform one = Man(root, kit.servants[i % kit.servants.Length], (trades[i].at, trades[i].to), new Arms { weapon = kit.fists }, false, total);
+                if (one == null)
+                {
+                    continue;
+                }
+
+                Townsperson.Dress(one.gameObject, i + 1);
+                if (one.TryGetComponent(out RestingArms arms))
+                {
+                    arms.Do(trades[i].chore, i);
+                }
             }
         }
 

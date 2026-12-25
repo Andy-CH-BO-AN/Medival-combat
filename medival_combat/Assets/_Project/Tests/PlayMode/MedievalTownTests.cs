@@ -214,7 +214,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TownVillagers_RestTheirArms_AndCalmDownOnceTheirEnemyIsDead()
+        public IEnumerator TownVillagers_AreBusy_DropItInABrawl_AndCalmDownOnceTheirEnemyIsDead()
         {
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
@@ -228,15 +228,26 @@ namespace MedievalCombat.Tests
             TownVillagerBrain[] brains = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
             foreach (TownVillagerBrain brain in brains)
             {
+                Assert.That(brain.GetComponent<RestingArms>().IsBusy, Is.True, $"{brain.name} has something to do");
                 Animator animator = brain.GetComponentInChildren<Animator>();
-                Vector3 arm = animator.GetBoneTransform(HumanBodyBones.LeftHand).position - animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).position;
-                Assert.That(Vector3.Angle(arm, Vector3.down), Is.LessThan(40f), $"{brain.name} lets the arms hang");
+                foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })
+                {
+                    float aside = brain.transform.InverseTransformPoint(animator.GetBoneTransform(hand).position).x;
+                    Assert.That(Mathf.Abs(aside), Is.LessThan(0.55f), $"{brain.name} holds an arm out"); // as the bare clips do
+                }
             }
 
             brains[0].GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 1000f, true, brains[0].transform.position + Vector3.up * 1.6f,
                 Vector3.forward, 8f, player.gameObject, null));
             yield return null;
             Assert.That(brains[1].IsProvoked, Is.True);
+            float drops = Time.time + 1f;
+            while (brains.Skip(1).Any(b => b.GetComponent<RestingArms>().IsBusy))
+            {
+                Assert.That(Time.time, Is.LessThan(drops), "somebody works on in a brawl");
+                yield return null;
+            }
+
             player.GetComponent<Health>().ApplyHit(new HitInfo(BodyZone.Head, 10000f, true, player.transform.position + Vector3.up * 1.6f,
                 Vector3.forward, 8f, brains[1].gameObject, null));
             float deadline = Time.time + 9f;
