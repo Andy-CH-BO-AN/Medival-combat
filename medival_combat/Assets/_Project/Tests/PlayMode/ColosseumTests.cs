@@ -82,13 +82,12 @@ namespace MedievalCombat.Tests
             Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Count(p => p.name == "Fire"), Is.EqualTo(10), "eight braziers and two gate bowls");
             Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
 
-            // A seated crowd in one mesh, and dust over the sand.
-            Transform crowd = colosseum.Generated.Find("Crowd");
-            Assert.That(crowd, Is.Not.Null, "the crowd");
-            int spectators = crowd.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4;
-            Assert.That(spectators, Is.InRange(3000, 15000), "thousands of spectators");
-            Assert.That(crowd.GetComponent<MeshRenderer>().sharedMaterial.name, Is.EqualTo("M_Col_Crowd"));
-            Assert.That(crowd.GetComponent<MeshRenderer>().bounds.min.y, Is.GreaterThan(ColosseumLayout.PodiumHeight), "on the stands, not the sand");
+            // No 2D paper cutouts: the public on the benches is 3D figures, wired by the scene. Dust over the sand.
+            Assert.That(colosseum.Generated.Find("Crowd"), Is.Null, "no 2D cutout crowd");
+            Transform seated = colosseum.Generated.Find("Public");
+            Assert.That(seated, Is.Not.Null, "a public on the benches");
+            Assert.That(seated.GetComponentsInChildren<MeshRenderer>().All(r => r.sharedMaterial != null && r.GetComponent<MeshFilter>().sharedMesh != null), Is.True);
+            Assert.That(seated.GetComponentsInChildren<MeshRenderer>(), Is.Not.Empty, "the scene knows the figures to seat");
             ParticleSystem dust = colosseum.GetComponentsInChildren<ParticleSystem>().FirstOrDefault(p => p.name == "Dust");
             Assert.That(dust, Is.Not.Null, "dust over the sand");
             Assert.That(dust.isPlaying, Is.True);
@@ -114,6 +113,40 @@ namespace MedievalCombat.Tests
             yield return null;
             Assert.That(colosseum.transform.childCount, Is.EqualTo(1));
             Assert.That(colosseum.Statues.Count, Is.EqualTo(4));
+
+            // Real 3D spectators baked into the instanced pool (zero runtime Animators / SkinnedMeshRenderers).
+            Assert.That(colosseum.SpectatorPool, Is.Not.Null, "real 3D spectator pool");
+            Assert.That(colosseum.SpectatorPool.Count, Is.InRange(40, 110), "the ones close enough to be seen moving");
+            Assert.That(colosseum.SpectatorPool.GetComponentsInChildren<Animator>(true).Length, Is.EqualTo(0), "no runtime Animators");
+            Assert.That(colosseum.SpectatorPool.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, Is.EqualTo(0), "no runtime SkinnedMeshRenderers");
+            MeshRenderer firstSpec = colosseum.SpectatorPool.GetComponentInChildren<MeshRenderer>();
+            Assert.That(firstSpec, Is.Not.Null);
+            Assert.That(firstSpec.bounds.size.y, Is.InRange(1.2f, 2.3f), "human-sized baked spectator");
+
+            // Podium stairs climb smoothly (< 45° slope) from sand to terrace, and radial aisles climb the stands.
+            (float footDeg, float topDeg, float landDeg) = ColosseumLayout.PodiumStairs[0];
+            Vector3 midStair = ColosseumLayout.Point(((footDeg + topDeg) * 0.5f) * Mathf.Deg2Rad, -ColosseumLayout.PodiumStairWidth * 0.5f, 4f);
+            Assert.That(Physics.Raycast(midStair, Vector3.down, out RaycastHit stairHit, 6f), Is.True, "podium stair collider");
+            Assert.That(stairHit.point.y, Is.InRange(0.6f, ColosseumLayout.PodiumHeight), "mid-stair height");
+            Assert.That(Vector3.Angle(stairHit.normal, Vector3.up), Is.LessThan(40f), "walkable stair slope");
+
+            Vector3 landProbe = ColosseumLayout.Point(((topDeg + landDeg) * 0.5f) * Mathf.Deg2Rad, -0.5f, 5f);
+            Assert.That(Physics.Raycast(landProbe, Vector3.down, out RaycastHit landHit, 5f), Is.True, "stair top landing");
+            Assert.That(landHit.point.y, Is.EqualTo(ColosseumLayout.PodiumHeight).Within(0.08f));
+
+            // Opening gates opens the vaulted exit tunnel cleanly to the walkable exterior map.
+            colosseum.SetGatesOpen(true);
+            yield return null;
+            float tunnelRad = ColosseumLayout.ExitTunnelDegrees[0] * Mathf.Deg2Rad;
+            Vector3 tunnelStart = ColosseumLayout.Point(tunnelRad, -1f, 1.2f);
+            Vector3 tunnelDir = ColosseumLayout.Normal(tunnelRad);
+            bool blocked = Physics.Raycast(tunnelStart, tunnelDir, out RaycastHit tunnelHit, ColosseumLayout.OuterD + 2f, ~0, QueryTriggerInteraction.Ignore)
+                && tunnelHit.collider.transform.IsChildOf(colosseum.transform);
+            Assert.That(blocked, Is.False, "open exit tunnel should be unobstructed all the way outside");
+
+            Vector3 exteriorSpot = ColosseumLayout.Point(tunnelRad, ColosseumLayout.ApronD + 12f, 15f);
+            Assert.That(Physics.Raycast(exteriorSpot, Vector3.down, out RaycastHit extHit, 25f), Is.True, "walkable exterior ground");
+            Assert.That(extHit.point.y, Is.EqualTo(ColosseumLayout.ExteriorHeight(exteriorSpot.x, exteriorSpot.z)).Within(0.5f));
         }
 
         [UnityTearDown]

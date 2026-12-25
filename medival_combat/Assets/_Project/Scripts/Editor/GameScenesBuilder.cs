@@ -93,6 +93,17 @@ namespace MedievalCombat.EditorTools
             Debug.Log("[GameScenesBuilder] Built Duel_MedievalTown and MedievalTown");
         }
 
+        /// <summary>Only the colosseum scenes (MainMenu and Duel_Colosseum).</summary>
+        [MenuItem("Medieval Combat/Build Colosseum Scenes")]
+        public static void BuildColosseumScenes()
+        {
+            BuildDuelScene();
+            BuildMainMenuScene();
+            ApplyBuildScenes();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameScenesBuilder] Built Duel_Colosseum and MainMenu");
+        }
+
         /// <summary>Only the open field, leaving the other scenes as they are.</summary>
         [MenuItem("Medieval Combat/Build Field Duel Scene")]
         public static void BuildFieldDuel()
