@@ -290,6 +290,7 @@ namespace MedievalCombat.Combat
             {
                 StrikeWithOwnFoot();
                 _combatant.GuardOffset = viewGuardOffset;
+                _combatant.HoldShield = HoldShieldAsTold;
                 _combatant.WeaponChanged += OnWeaponChanged;
                 OnWeaponChanged(_combatant.Weapon);
             }
@@ -308,7 +309,7 @@ namespace MedievalCombat.Combat
                     shieldBashTravel);
                 if (_animated)
                 {
-                    _combatant.HoldShield = HoldShieldClear;
+                    _combatant.HoldShield = HoldShieldAsTold;
                 }
 
                 StrikeWithOwnFoot();
@@ -1163,6 +1164,7 @@ namespace MedievalCombat.Combat
             if (leftHolds && _combatant.ShieldActive && _combatant.ShieldRig != null)
             {
                 // A shield's handle runs across its back (the rig's X); the fist lines up with the forearm.
+                leftTarget = ShieldHandle();
                 leftShaft = _combatant.ShieldRig.right;
                 leftEdge = Vector3.zero;
             }
@@ -1170,7 +1172,7 @@ namespace MedievalCombat.Combat
             bool guarding = _combatant != null
                 && (_combatant.CurrentPhase == MeleeCombatant.Phase.Idle || _combatant.CurrentPhase == MeleeCombatant.Phase.ChangingWeapon);
             _right.AllowRegrip = guarding;
-            _left.AllowRegrip = guarding;
+            _left.AllowRegrip = guarding && _overhead <= 0f;
             float back = _combatant != null && _combatant.IsAttacking ? Mathf.Clamp01((_combatant.AttackProgress - 2f) / 0.6f) : 1f;
             _right.HomePull = _left.HomePull = Mathf.Lerp(0.5f, 3f, back);
             // A round haft turns in the hands; any two-handed grip a little, for the hand that
@@ -1200,7 +1202,7 @@ namespace MedievalCombat.Combat
             if (leftHolds)
             {
                 _left.ElbowPull = firstPerson ? viewElbowPull : 2f;
-                _left.Reach(leftTarget, leftShaft, leftEdge, transform, Vector3.Scale(elbow, new Vector3(-1f, 1f, 1f)));
+                _left.Reach(leftTarget, leftShaft, leftEdge, transform, ShieldElbow(elbow));
             }
 
             float radius = twoHanded ? haftRadius : handleRadius;
@@ -1248,7 +1250,7 @@ namespace MedievalCombat.Combat
             {
                 rightTarget = rig.position;
                 rightOut01 = _combatant.IsAttacking ? Mathf.Clamp01((view.InverseTransformPoint(rightTarget).z - guardBase.z) / 0.30f) : 0f;
-                leftTarget = _combatant.ShieldRig.position;
+                leftTarget = ShieldHandle();
             }
             else if (blocking)
             {
@@ -1300,7 +1302,7 @@ namespace MedievalCombat.Combat
             if (shield)
             {
                 Vector3 leftShaft = _combatant.ShieldRig.right;
-                _left.Reach(leftTarget, leftShaft, Vector3.zero, transform, Vector3.Scale(firstPerson ? viewElbowHint : elbowHint, new Vector3(-1f, 1f, 1f)));
+                _left.Reach(leftTarget, leftShaft, Vector3.zero, transform, ShieldElbow(firstPerson ? viewElbowHint : elbowHint));
                 _left.Wrap(leftShaft, handleRadius, gripCurl);
             }
             else

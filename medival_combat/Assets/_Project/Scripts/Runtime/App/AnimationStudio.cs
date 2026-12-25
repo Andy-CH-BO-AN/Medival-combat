@@ -41,6 +41,8 @@ namespace MedievalCombat.App
             Knockdown,
             Death,
             Shot,
+            ShieldHigh,
+            ShieldOverhead,
         }
 
         private const float HoldBow = 0.7f;
@@ -187,7 +189,7 @@ namespace MedievalCombat.App
         public bool CanPlay(MoveKind move) => move switch
         {
             MoveKind.Thrust => Fighter.CanThrust,
-            MoveKind.Bash => Fighter.ShieldActive && Mount == null,
+            MoveKind.Bash or MoveKind.ShieldHigh or MoveKind.ShieldOverhead => Fighter.ShieldActive && Mount == null,
             MoveKind.Kick => Mount == null,
             MoveKind.StrafeLeft or MoveKind.StrafeRight => Mount == null,
             MoveKind.Block => !Fighter.Weapon.IsBow,
@@ -246,6 +248,8 @@ namespace MedievalCombat.App
                 case MoveKind.Bash: Fighter.TryStartBash(); break;
                 case MoveKind.Kick: Fighter.TryStartKick(); break;
                 case MoveKind.Block: Fighter.TryStartBlock(); break;
+                case MoveKind.ShieldHigh: Fighter.HoldShieldUp(ShieldHold.High); break;
+                case MoveKind.ShieldOverhead: Fighter.HoldShieldUp(ShieldHold.Overhead); break;
                 case MoveKind.Flinch: _reactions?.React(HitReactionTier.Flinch, BlowFromFront(0f, false)); break;
                 case MoveKind.Stagger: _reactions?.React(HitReactionTier.Stagger, BlowFromFront(0f, false)); break;
                 case MoveKind.Knockdown: _reactions?.React(HitReactionTier.Knockdown, BlowFromFront(0f, false)); break;
@@ -268,6 +272,19 @@ namespace MedievalCombat.App
                 case MoveKind.Block:
                     yield return new WaitForSeconds(1.4f);
                     Fighter.EndBlock();
+                    yield return new WaitForSeconds(0.7f);
+                    break;
+
+                case MoveKind.ShieldHigh:
+                case MoveKind.ShieldOverhead:
+                    // Standing, on the march, and a thrust from behind it.
+                    yield return new WaitForSeconds(1.6f);
+                    _mannequin.TreadmillVelocity = TreadmillFor(MoveKind.Walk);
+                    yield return new WaitForSeconds(3f);
+                    _mannequin.TreadmillVelocity = null;
+                    Fighter.TryStartThrust();
+                    yield return new WaitForSeconds(1.8f);
+                    Fighter.HoldShieldUp(ShieldHold.AtHisSide);
                     yield return new WaitForSeconds(0.7f);
                     break;
 
@@ -327,6 +344,7 @@ namespace MedievalCombat.App
             }
 
             Fighter.EndBlock();
+            Fighter.HoldShieldUp(ShieldHold.AtHisSide);
             if (Fighter.IsAttacking)
             {
                 Fighter.Stun(0.01f);
@@ -421,6 +439,7 @@ namespace MedievalCombat.App
             (MoveKind.Thrust, "刺擊"), (MoveKind.Bash, "盾擊"), (MoveKind.Kick, "踢"),
             (MoveKind.Block, "格擋"), (MoveKind.Flinch, "受擊"), (MoveKind.Stagger, "踉蹌"),
             (MoveKind.Knockdown, "擊倒"), (MoveKind.Death, "死亡"), (MoveKind.Shot, "射箭"),
+            (MoveKind.ShieldHigh, "高舉盾"), (MoveKind.ShieldOverhead, "舉盾過頭"),
         };
 
         // The compass: blade travel, in the fighter's own left and right.

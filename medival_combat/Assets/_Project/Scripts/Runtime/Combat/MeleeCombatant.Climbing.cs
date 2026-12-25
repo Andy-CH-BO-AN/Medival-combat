@@ -25,13 +25,14 @@ namespace MedievalCombat.Combat
                 EnterPhase(Phase.Idle);
             }
 
+            _shieldHold = ShieldHold.AtHisSide; // that hand goes to the ladder first
             OnLadder = ladder;
         }
 
         internal void LeaveLadder()
         {
             OnLadder = null;
-            ShieldOverhead = false;
+            _shieldHold = ShieldHold.AtHisSide;
             TakeWeaponInHandAgain();
         }
 

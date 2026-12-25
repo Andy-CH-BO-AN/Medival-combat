@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.Combat;
@@ -271,6 +272,58 @@ namespace MedievalCombat.Tests
 
             var shieldBody = shield.GetComponent<SoldierBody>();
             Assert.That(Vector3.Distance(shieldBody.LeftGripPoint, shield.ShieldRig.position), Is.LessThan(0.02f), "left hand on the shield handle");
+        }
+
+        /// <summary>In the ranks, on the march: the front one behind a rim at his brow, the others under a roof, each with a fist that is not in the board.</summary>
+        [UnityTest]
+        public IEnumerator EveryLook_HoldsHisShieldHigh_AndOverHisHead_InHisHand([Values(ShieldHold.High, ShieldHold.Overhead)] ShieldHold hold)
+        {
+            var men = new List<MeleeCombatant>();
+            for (int look = 0; look < Soldiers.Length; look++)
+            {
+                men.Add(Spawn(look, "W_ArmingSword", true));
+            }
+
+            yield return null;
+            // Taken for another one, with another back: the hand goes by the one he has now.
+            men.ForEach(man => man.SetShield(Load<ShieldDefinition>("Assets/_Project/Data/Weapons/S_BerserkerShield.asset")));
+            yield return null;
+            men.ForEach(man => man.SetShield(Load<ShieldDefinition>("Assets/_Project/Data/Weapons/S_Shield.asset")));
+            yield return null;
+            foreach (MeleeCombatant man in men)
+            {
+                Assert.That(man.HoldShieldUp(hold), Is.True, "it does not go up");
+                man.GetComponent<Mannequin>().TreadmillVelocity = new Vector3(0f, 0f, 1.6f);
+            }
+
+            yield return new WaitForSeconds(0.7f);
+            for (int frame = 0; frame < 8; frame++)
+            {
+                yield return new WaitForSeconds(0.1f);
+                foreach (MeleeCombatant man in men)
+                {
+                    string who = $"{Soldiers[men.IndexOf(man)].name}, frame {frame}";
+                    var body = man.GetComponent<SoldierBody>();
+                    Transform rig = man.ShieldRig;
+                    float eyes = man.ViewAnchor.position.y;
+                    Bounds board = rig.GetComponentInChildren<MeshRenderer>().bounds;
+                    if (hold == ShieldHold.High)
+                    {
+                        Assert.That(board.max.y - eyes, Is.InRange(-0.03f, 0.12f), $"{who}: the rim is not at his brow");
+                        Assert.That(rig.forward.y, Is.LessThan(0.5f), $"{who}: it lies flat");
+                    }
+                    else
+                    {
+                        Assert.That(rig.position.y - eyes, Is.GreaterThan(0.08f), $"{who}: it is not over his head");
+                        Assert.That(rig.forward.y, Is.GreaterThan(0.85f), $"{who}: it is not a roof");
+                    }
+
+                    Vector3 fist = rig.InverseTransformPoint(body.LeftGripPoint);
+                    Assert.That(fist.z, Is.InRange(-0.08f, -0.02f), $"{who}: his fist is in the board, or not at it");
+                    Assert.That(new Vector2(fist.x, fist.y).magnitude, Is.LessThan(0.03f), $"{who}: his fist is beside the handle");
+                    Assert.That(Vector3.Distance(body.RightGripPoint, man.WeaponRig.position), Is.LessThan(0.03f), $"{who}: the other hand lost the sword");
+                }
+            }
         }
 
         [UnityTest]
