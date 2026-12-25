@@ -26,6 +26,7 @@ fi
 - 只複製 `Library/`。`Temp/`（有編輯器的鎖定檔）、`Logs/`、`Builds/`、`UserSettings/` 都不用。
 - 用複製，不要用 symlink：兩個 Unity 不能共用同一份 `Library/`。
 - 兩邊有差的檔案，Unity 會自己重新匯入，所以分支不同也能用。Unity 版本不同時，可能還是要重新匯入很多。
+- worktree 的檔案可能帶有 macOS 的 `hidden` 標記（用 `ls -lO` 看），Unity 會當作沒有這些檔案。`scripts/build-macos.sh` 會自己清掉；直接開編輯器或跑測試前，在 repo 根目錄執行 `chflags -R nohidden medival_combat`。
 - 兩個 worktree 要同時跑 `muted_unity.py` 時，各自加 `--copies 1 --work <repo 外的絕對路徑>`。預設的工作資料夾是大家共用的，同時跑會互相蓋掉；16 GB 的電腦總共最多開兩個 Unity。
 
 ## 選單（Medieval Combat）
