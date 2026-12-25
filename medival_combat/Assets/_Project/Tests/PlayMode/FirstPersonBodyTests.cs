@@ -88,12 +88,19 @@ namespace MedievalCombat.Tests
                 mount = Load<MountRoster>("Assets/_Project/Data/MountRoster.asset").GiveMount(fighter, 1);
                 yield return Frames(30);
                 LookAtHim("mounted");
+                body.GetComponent<FirstPersonMotor>().AddLook(new Vector2(0f, -55f)); // he dies looking down at himself
+                yield return Frames(10);
                 var blow = new HitInfo(BodyZone.Torso, 10000f, true, body.transform.position + Vector3.up, -body.transform.forward, 5f, null, null);
                 fighter.Health.ApplyHit(blow);
                 yield return Frames(15);
                 LookAtHim("falling dead out of the saddle");
                 yield return Frames(90);
                 LookAtHim("dead on the ground");
+                mount.gameObject.SetActive(false);
+                Vector3 eyes = fighter.ViewAnchor.position; // however he came to lie, his collar is that way
+                camera.transform.SetPositionAndRotation(eyes, Quaternion.LookRotation(body.Bone(HumanBodyBones.Neck).position - eyes));
+                camera.fieldOfView = 70f;
+                Assert.That(Drawn(camera), Is.LessThan(0.1f), "his own dead eyes do not look into his collar");
             }
             finally
             {
@@ -385,6 +392,12 @@ namespace MedievalCombat.Tests
             Vector3 at = HeadOf(body);
             camera.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
             camera.fieldOfView = 2f * Mathf.Atan(0.03f / Vector3.Distance(from, at)) * Mathf.Rad2Deg; // a few centimetres of it
+            return Drawn(camera) > 0.5f;
+        }
+
+        /// <summary>How much of a <see cref="Seer"/>'s picture anything is drawn on (0..1).</summary>
+        private static float Drawn(Camera camera)
+        {
             camera.Render();
             var picture = new Texture2D(32, 32, TextureFormat.RGB24, false);
             RenderTexture.active = camera.targetTexture;
@@ -392,7 +405,7 @@ namespace MedievalCombat.Tests
             RenderTexture.active = null;
             int drawn = picture.GetPixels32().Count(p => p.g > 20 || p.r < 200 || p.b < 200);
             Object.Destroy(picture);
-            return drawn > 32 * 32 / 2;
+            return drawn / (32f * 32f);
         }
 
         private static SoldierBody Player()

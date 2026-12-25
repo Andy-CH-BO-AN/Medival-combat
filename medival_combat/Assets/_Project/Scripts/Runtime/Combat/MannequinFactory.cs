@@ -15,6 +15,10 @@ namespace MedievalCombat.Combat
         public static readonly Vector3 EyePosition = new Vector3(0f, 1.7f, 0.1f);
 
         private const float PelvisHeight = 0.95f;
+        private const float ChestAbovePelvis = 0.1f, NeckAboveChest = 0.5f;
+
+        /// <summary>The same eyes from the head's own joint, for when it no longer stands.</summary>
+        public static readonly Vector3 EyesInHead = EyePosition - new Vector3(0f, PelvisHeight + ChestAbovePelvis + NeckAboveChest, 0f);
 
         /// <summary>Adds the bones under <paramref name="root"/> and a configured <see cref="Mannequin"/> on it.</summary>
         /// <param name="cloth">Torso and upper arms (null: the primitive default).</param>
@@ -27,11 +31,11 @@ namespace MedievalCombat.Combat
             Rigidbody pelvis = Bone("Pelvis", r, new Vector3(0f, PelvisHeight, 0f), 10f);
             BoxShape(pelvis, Vector3.zero, new Vector3(0.32f, 0.2f, 0.2f), legs);
 
-            Rigidbody chest = Bone("Chest", pelvis.transform, new Vector3(0f, 0.1f, 0f), 12f);
+            Rigidbody chest = Bone("Chest", pelvis.transform, new Vector3(0f, ChestAbovePelvis, 0f), 12f);
             CapsuleShape(chest, new Vector3(0f, 0.24f, 0f), 0.17f, 0.5f, cloth, new Vector3(0.38f, 0.25f, 0.26f));
             Joint(chest, pelvis, -20f, 40f, 15f, 15f);
 
-            Rigidbody head = Bone("Head", chest.transform, new Vector3(0f, 0.5f, 0f), 5f);
+            Rigidbody head = Bone("Head", chest.transform, new Vector3(0f, NeckAboveChest, 0f), 5f);
             SphereShape(head, new Vector3(0f, 0.13f, 0f), 0.12f, skin);
             Joint(head, chest, -40f, 40f, 30f, 30f);
 

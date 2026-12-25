@@ -79,7 +79,10 @@ namespace MedievalCombat.Combat
         public Rigidbody Chest => chest;
         public Transform HandRight => handRight;
 
-        /// <summary>Centre of the head, standing or lying (where a first-person view belongs).</summary>
+        /// <summary>The eyes, standing or lying (where a first-person view belongs).</summary>
+        public Vector3 Eyes => head.transform.TransformPoint(MannequinFactory.EyesInHead);
+
+        /// <summary>Centre of the head, standing or lying.</summary>
         public Vector3 HeadCenter
         {
             get
