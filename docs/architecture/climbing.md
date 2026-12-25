@@ -14,7 +14,7 @@
 
 中世紀城鎮、維京城鎮、堡壘的塔在各自的場地程式裡建立，再掛上 `Ladder`。平台不一定以梯子為中心：中世紀城鎮的門樓用 `Plan.Left`／`Right` 說平台往兩邊伸多遠，`Passage` 表示下面還要讓人馬通過。`Walk` 表示梯子靠在城牆的胸牆上：沒有平台，爬到頂翻過胸牆，落在牆後的走道；上去以後就是一般地面，沒有佔塔的規則。
 
-舉盾護頭的姿勢在 `MeleeCombatant.Overhead.cs` 和 `SoldierBody.Overhead.cs`，姿勢本身跟梯子無關，之後要做隊形可以沿用；現在只有人在梯子上時才會舉起來。NPC 往敵人那裡爬時會自己舉盾。寬的平台最多三個弓手同時佔，塔一個。
+舉盾護頭的姿勢在 `MeleeCombatant.Overhead.cs` 和 `SoldierBody.Overhead.cs`，跟站在地上時同一個姿勢，見 [combat.md](combat.md) 的「舉著盾不放」。NPC 往敵人那裡爬時會自己舉盾。寬的平台最多三個弓手同時佔，塔一個。
 
 會戰裡附近沒敵人的弓手會去佔空塔（`DuelistBrain.Towers.cs`）。
 

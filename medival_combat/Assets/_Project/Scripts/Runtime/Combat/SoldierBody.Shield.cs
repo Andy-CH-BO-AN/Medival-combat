@@ -76,6 +76,11 @@ namespace MedievalCombat.Combat
                 return plain;
             }
 
+            if (_high > 0f)
+            {
+                pose = SwingMath.Blend(pose, HighPose(back), SwingMath.SmoothStep01(_high));
+            }
+
             // Looking down he bends his head, not the arm that holds the shield: swung down with the
             // eyes it would go into his belly. Raised to what comes from above, it follows them.
             Transform view = _combatant.ViewAnchor;
@@ -92,7 +97,7 @@ namespace MedievalCombat.Combat
             GatherSpots(back, grip, Quaternion.Inverse(rotation), waist, pivot);
 
             // Held no higher than when it is raised to block: his eyes stay over the rim.
-            float mostLift = Mathf.Max(0f, shieldRaisedPosition.y - pose.position.y);
+            float mostLift = Mathf.Max(0f, shieldRaisedPosition.y - pose.position.y) * (1f - _high);
             float at = Vector3.Dot(grip - eyes, ahead);
             if (_shieldTaken <= 0f)
             {
@@ -133,7 +138,7 @@ namespace MedievalCombat.Combat
             if (_backOf != shield || _back == null)
             {
                 _backOf = shield;
-                _back = ShieldBack.Of(_combatant.ShieldRig);
+                _back = ShieldBack.Of(_combatant.ShieldModel);
             }
 
             return _back;
