@@ -136,6 +136,7 @@ namespace MedievalCombat.Arena
             _towerRooms.Clear();
             _weaponProps = null;
             _gates.Clear();
+            _crenels.Clear();
             _stakesInTheWay = null;
         }
 

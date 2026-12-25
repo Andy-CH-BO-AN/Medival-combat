@@ -41,6 +41,15 @@ namespace MedievalCombat.Climbing
             public float Left, Right;
             /// <summary>People ride and walk through between its legs: only the ladder itself is in the way.</summary>
             public bool Passage;
+            /// <summary>
+            /// It leans on a breastwork instead of a tower's deck: <see cref="Deck"/> is the top of that, and whoever
+            /// comes up climbs over it onto the walk behind, which lies this high (m). 0: no such ladder.
+            /// </summary>
+            public float Walk;
+            /// <summary>How thick the breastwork is (m).</summary>
+            public float Breastwork;
+
+            public readonly bool OnWall => Walk > 0f;
 
             public readonly float ToLeft => Left > 0f ? Left : Rail;
             public readonly float ToRight => Right > 0f ? Right : Rail;
@@ -50,7 +59,9 @@ namespace MedievalCombat.Climbing
 
             /// <summary>Where the ladder is at this height: it leans on the edge of the deck.</summary>
             public readonly Vector3 On(float y) => new Vector3(0f, y, Mathf.LerpUnclamped(-Foot, -Rail - 0.08f, y / Deck));
-            public readonly int Rungs => Mathf.FloorToInt((Deck - 0.1f) / Gap);
+            /// <summary>Against a wall it stands out over the top, to hold on to; elsewhere there are posts.</summary>
+            public readonly float Top => OnWall ? Deck + 0.85f : Deck;
+            public readonly int Rungs => Mathf.FloorToInt((Top - 0.1f) / Gap);
             public readonly Vector3 Rung(int i) => On((i + 1) * Gap);
         }
 
@@ -74,6 +85,12 @@ namespace MedievalCombat.Climbing
         {
             const float thick = 0.1f, floor = 0.18f;
             float r = plan.Rail, y = plan.Deck + RailHeight * 0.5f, under = plan.Deck + 0.02f - floor * 0.5f;
+            if (plan.OnWall)
+            {
+                yield return new Piece(plan.On(-0.1f), plan.On(plan.Deck - 0.12f), HalfWidth * 2f + 0.08f, 0.08f, Vector3.forward);
+                yield break; // the wall is there already
+            }
+
             yield return new Piece(new Vector3(plan.Middle, under, -r), new Vector3(plan.Middle, under, r), plan.Half * 2f, floor, Vector3.up);
             yield return new Piece(new Vector3(-plan.ToLeft, y, r), new Vector3(plan.ToRight, y, r), RailHeight, thick, Vector3.forward);
             foreach (float side in new[] { -1f, 1f })
@@ -162,6 +179,13 @@ namespace MedievalCombat.Climbing
                 handle = Right * -side;
                 radius = RungRadius;
                 return At(plan.Rung(Mathf.Max(i, 0)) + Vector3.right * (side * 0.17f));
+            }
+
+            if (plan.OnWall)
+            {
+                handle = Right * -side;
+                radius = RungRadius;
+                return At(plan.Rung(plan.Rungs - 1) + Vector3.right * (side * 0.17f));
             }
 
             handle = Vector3.up;
@@ -292,7 +316,7 @@ namespace MedievalCombat.Climbing
             get
             {
                 _keepers.RemoveAll(k => k == null || k.IsDead);
-                return _keepers.Count < (IsWide ? 3 : 1);
+                return !plan.OnWall && _keepers.Count < (IsWide ? 3 : 1);
             }
         }
 
@@ -317,11 +341,11 @@ namespace MedievalCombat.Climbing
 
         // ------------------------------------------------------------------ the deck
 
-        /// <summary>This is on the deck, or just above it.</summary>
+        /// <summary>This is on the deck, or just above it. A wall is no deck: up there one walks as on any ground.</summary>
         public bool Holds(Vector3 at)
         {
             Vector3 p = transform.InverseTransformPoint(at);
-            return p.y > plan.Deck - 0.3f && p.y < plan.Deck + 2f && p.x > -plan.ToLeft && p.x < plan.ToRight && Mathf.Abs(p.z) < plan.Rail;
+            return !plan.OnWall && p.y > plan.Deck - 0.3f && p.y < plan.Deck + 2f && p.x > -plan.ToLeft && p.x < plan.ToRight && Mathf.Abs(p.z) < plan.Rail;
         }
 
         /// <summary>The ladder whose deck this is on; null: on none.</summary>
@@ -369,7 +393,7 @@ namespace MedievalCombat.Climbing
         }
 
         /// <summary>Where one stands inside the gap to keep others from coming up.</summary>
-        public Vector3 Mouth => At(new Vector3(0f, plan.Deck, -plan.Rail + 0.62f));
+        public Vector3 Mouth => At(plan.OnWall ? new Vector3(0f, plan.Walk, plan.Breastwork + LandsBehind) : new Vector3(0f, plan.Deck, -plan.Rail + 0.62f));
 
         /// <summary>Sheltered from whoever is on the deck: under it. A few have room beside each other.</summary>
         public Vector3 Shelter(int place)
@@ -386,18 +410,25 @@ namespace MedievalCombat.Climbing
             return At(at);
         }
 
+        /// <summary>He comes down so far behind the breastwork (m).</summary>
+        private const float LandsBehind = 0.42f;
+        private static readonly float[] LandsAt = { 0f, 0.65f, -0.65f };
+
         /// <summary>A free place inside the gap to step onto from the ladder; false while others stand in the way.</summary>
         public bool TryFindLanding(MeleeCombatant climber, out Vector3 place)
         {
             float inside = -plan.Rail + 0.75f;
-            foreach (float x in new[] { 0f, 0.65f, -0.65f })
+            foreach (float x in LandsAt)
             {
-                if (x > plan.ToRight - 0.3f || x < 0.3f - plan.ToLeft)
+                if (!plan.OnWall && (x > plan.ToRight - 0.3f || x < 0.3f - plan.ToLeft))
                 {
                     continue; // the rail
                 }
 
-                place = At(new Vector3(x, plan.Deck + 0.03f, inside + Mathf.Abs(x) * 0.3f));
+                // Over a breastwork he gets only straight ahead between the merlons, and may go on from there.
+                place = plan.OnWall
+                    ? At(new Vector3(x * 0.6f, plan.Walk + 0.03f, plan.Breastwork + LandsBehind + Mathf.Abs(x) * 1.1f))
+                    : At(new Vector3(x, plan.Deck + 0.03f, inside + Mathf.Abs(x) * 0.3f));
                 bool free = true;
                 foreach (MeleeCombatant one in MeleeCombatant.All)
                 {
@@ -425,6 +456,61 @@ namespace MedievalCombat.Climbing
             }
 
             return transform.TransformDirection(way);
+        }
+
+        // ------------------------------------------------------------------ who waits at its foot
+
+        /// <summary>At a ladder against a wall so many at once are on it or on their way to it.</summary>
+        private const int MostWaiting = 5;
+        /// <summary>Whoever does not say again that he means to climb it gives up his turn after this long (s).</summary>
+        private const float KeepsHisTurn = 1.5f;
+
+        private readonly List<(MeleeCombatant man, float until)> _waiting = new List<(MeleeCombatant, float)>();
+
+        /// <summary>How many mean to go up this one now, without him.</summary>
+        public int WaitingBut(MeleeCombatant man)
+        {
+            int n = 0;
+            for (int i = _waiting.Count - 1; i >= 0; i--)
+            {
+                (MeleeCombatant one, float until) = _waiting[i];
+                if (one == null || one.IsDead || Time.time > until)
+                {
+                    _waiting.RemoveAt(i);
+                }
+                else
+                {
+                    n += one != man ? 1 : 0;
+                }
+            }
+
+            return n;
+        }
+
+        /// <summary>He may join those who mean to go up this one.</summary>
+        public bool HasTurnFor(MeleeCombatant man) => WaitingBut(man) < MostWaiting;
+
+        /// <summary>He means to go up this one, and says so again and again until he is up.</summary>
+        /// <returns>False: too many do already.</returns>
+        public bool WaitsFor(MeleeCombatant man)
+        {
+            if (!HasTurnFor(man))
+            {
+                return false;
+            }
+
+            float until = Time.time + KeepsHisTurn;
+            for (int i = 0; i < _waiting.Count; i++)
+            {
+                if (_waiting[i].man == man)
+                {
+                    _waiting[i] = (man, until);
+                    return true;
+                }
+            }
+
+            _waiting.Add((man, until));
+            return true;
         }
 
         // ------------------------------------------------------------------ within reach

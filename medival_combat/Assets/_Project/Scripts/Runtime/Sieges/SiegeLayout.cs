@@ -28,12 +28,14 @@ namespace MedievalCombat.Sieges
         private static readonly Assault[] InOrder =
         {
             new Assault(FortressLayout.MainGate.Side, FortressLayout.MainGate.Along, 0),
+            new Assault(FortressLayout.Breaches[0].Side, FortressLayout.Breaches[0].Along, -1),
             new Assault(FortressLayout.EastGate.Side, FortressLayout.EastGate.Along, 1),
+            new Assault(FortressLayout.Breaches[1].Side, FortressLayout.Breaches[1].Along, -1),
         };
-        private static readonly int[] MenFor = { 0, 40 };
+        private static readonly int[] MenFor = { 0, 25, 60, 100 };
 
-        /// <summary>The front of the first engine at each place, that of the one behind it, and the first squad (m from the wall).</summary>
-        public const float FirstEngine = 30f, SecondEngine = 39f, FirstSquad = 53f;
+        /// <summary>The front of the first engine at each place, that of the ram and of the ladders behind it, and the first squad (m from the wall).</summary>
+        public const float FirstEngine = 30f, SecondEngine = 39f, Ladders = 43.5f, FirstSquad = 53f;
         /// <summary>From one squad to the one behind it and to the one beside it (m).</summary>
         private const float SquadDeep = 6.5f, SquadWide = 9.2f;
         /// <summary>The attackers' archers stand between this and that far from the wall (m): beyond the stakes, near enough to see over the wall.</summary>
@@ -62,14 +64,20 @@ namespace MedievalCombat.Sieges
             int here = squad / places.Count;
             if (attacking)
             {
+                // Beside each other all along that side of the wall, those for the ladders on the outside of those for the gate.
                 float aside = (here % 2 == 0 ? -0.5f : 0.5f) * SquadWide;
+                if (!place.IsGate)
+                {
+                    aside = (here % 2 == 0 ? 4.2f : 13.6f) * Mathf.Sign(place.Along - FortressLayout.Gates[0].Along);
+                }
+
                 return (place.At(FirstSquad + here / 2 * SquadDeep, aside), -place.Outwards);
             }
 
             // Behind the gates, a throw away from the doors; the rest in the middle of the yard.
             return here < 2 && place.IsGate
                 ? (place.At(-15f - here * 5f, here * 4f), place.Outwards)
-                : (place.Outwards * (2f - here * 3f), place.Outwards);
+                : (place.Outwards * (2f - here * 3f) + Vector3.right * (squad % places.Count * 2.5f), place.Outwards);
         }
 
         /// <summary>A place everybody of a side can walk to while the gates are shut.</summary>
@@ -82,7 +90,7 @@ namespace MedievalCombat.Sieges
             {
                 for (float z = FirstEngine - 2f; z < FirstSquad - 2f; z += 1f)
                 {
-                    for (float x = -3f; x <= 3f; x += 1f)
+                    for (float x = -4f; x <= 4f; x += 1f)
                     {
                         Vector3 at = place.At(z, x);
                         at.y = FortressLayout.TerrainHeight(at.x, at.z);

@@ -66,14 +66,14 @@ namespace MedievalCombat.AI
                     return null;
                 }
 
-                return Ladder.Of(opponent);
+                return TowerOf(opponent);
             }
         }
 
         /// <summary>Where one has to walk to get at him: before his ladder, or with a bow, back to where he shows over the rail.</summary>
         private Vector3 WayTo(MeleeCombatant one)
         {
-            Ladder ladder = Ladder.Of(one);
+            Ladder ladder = TowerOf(one);
             if (ladder == null || one.transform.position.y - transform.position.y < SameLevel)
             {
                 return one.transform.position;
@@ -185,6 +185,12 @@ namespace MedievalCombat.AI
         private void Climb(float dt)
         {
             Ladder ladder = _self.OnLadder;
+            if (ladder.Shape.OnWall)
+            {
+                ClimbTheWall(ladder, dt);
+                return;
+            }
+
             if (_goesUp && _post == null && (opponent == null || opponent.IsDead || Ladder.Of(opponent) != ladder))
             {
                 MeleeCombatant another = EnemyOn(ladder);

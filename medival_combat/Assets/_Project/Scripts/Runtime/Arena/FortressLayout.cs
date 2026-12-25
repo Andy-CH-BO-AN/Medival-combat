@@ -120,7 +120,7 @@ namespace MedievalCombat.Arena
         public const int LaddersEach = 3;
         public const float LadderApart = 2.05f;
         /// <summary>To either side of the main gate, clear of its towers and those at the corners.</summary>
-        public static readonly Breach[] Breaches = { new Breach(10, 7.2f), new Breach(10, 28.9f) };
+        public static readonly Breach[] Breaches = { new Breach(10, 7.2f), new Breach(10, 28.4f) };
         /// <summary>As far out as engines of war are drawn up; nothing big stands on their way from there (m).</summary>
         public const float LaneFrom = 50f;
 

@@ -7,10 +7,11 @@
 1. `Fortress.MakeReadyForSiege`：吊橋升起、閘門放下、門關上，壕溝不能走（`RidingLimits.DitchBarsAll`）。
 2. 攻方在 53 m 外列隊（`SiegeLayout`）。`Squad.WayTo` 說能不能去打某一隊敵人：沒有路進去以前，小隊留在 `Squad.Waits`。
 3. `BridgeCart` 推到壕溝邊，把橋板伸過去放下。放好以後它就是地面，`NavGround.Refresh` 在背景重算路線。
-4. `Ram` 過橋，依序撞壞吊橋、閘門、門（`CastleGate.Strike`），再推進中庭讓出門口。
-5. 門開了，小隊去找最近的敵人。20 秒後，別處還沒打通的小隊也從這裡進去。
+4. 城門：`Ram` 過橋，依序撞壞吊橋、閘門、門（`CastleGate.Strike`），再推進中庭讓出門口。
+5. 城牆：每把 `AssaultLadder` 有自己的橋板車，三台並排成一座寬橋。四個人把梯子抬到牆腳，立起來靠在城垛的缺口（`Fortress.CrenelsAt`）。
+6. 門開了，或有梯子架好了，小隊去找最近的敵人。20 秒後，別處還沒打通的小隊也從這裡進去。
 
-攻方人數決定打幾個門（`SiegeLayout.Of`）。
+攻方人數決定打哪裡（`SiegeLayout.Of`）：先是正門，然後依序加上正門一側的城牆、東門、正門另一側的城牆。
 
 ## 器械
 
@@ -19,6 +20,13 @@
 模型在 `Fortress.Engines.cs`，用和堡壘一樣的工具畫。器械有 `Rigidbody` 的時候不算地面。
 
 調整：速度在 `SiegeEngine`，撞幾下破門在 `CastleGate.Strength`，撞的節奏在 `Ram`。
+
+## 城牆上的梯子
+
+- 立好的雲梯就是一座 `Ladder`，`Plan.Walk` 表示它靠在胸牆上，爬到頂要翻過去，見 [climbing.md](climbing.md)。
+- 路線靠 `NavGround.AddClimb` 接到牆上，單向，重算地面後會自己接回去。
+- 人走到附近才決定爬哪一把（`DuelistBrain.Walls.cs`）：近的、排隊人少的優先，一把最多五個人等，其他人在橋外等。爬到頂上不去，等一陣子就退下來。
+- 守方每個缺口有一隊步兵站在牆上，離開位置不超過 7 m。敵人從牆邊露頭就打。沒有人再來、院子裡已經有敵人的時候才下去。
 
 ## 弓手
 

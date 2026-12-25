@@ -75,18 +75,22 @@ namespace MedievalCombat.Sieges
             man.Hold(hand.Post);
         }
 
-        public void DismissCrew()
+        public void DismissCrew() => Dismiss(0);
+
+        /// <summary>Lets go all but the first so many.</summary>
+        protected void Dismiss(int but)
         {
-            foreach (Hand hand in _crew)
+            for (int i = _crew.Count - 1; i >= but; i--)
             {
+                Hand hand = _crew[i];
+                _crew.RemoveAt(i);
                 if (hand.Man != null && hand.Man.Station == hand.Post)
                 {
                     hand.Man.Hold(null);
                 }
             }
 
-            _crew.Clear();
-            Hands = 0;
+            Hands = Mathf.Min(Hands, _crew.Count);
         }
 
         private void Follow(Hand hand)
@@ -123,13 +127,13 @@ namespace MedievalCombat.Sieges
 
         /// <summary>Rolls on as far as this (its front, metres from the wall), if there is anybody to push it.</summary>
         /// <returns>True once it is there.</returns>
-        protected bool RollTo(float front, float dt)
+        protected bool RollTo(float front, float dt, bool creaks = true)
         {
             float left = Out - front;
             float wanted = left <= 0f ? 0f : Mathf.Min(FullSpeed * Strength, Mathf.Sqrt(2f * Heaviness * left) + 0.05f);
             Speed = Mathf.MoveTowards(Speed, wanted, Heaviness * dt);
             Out = Mathf.Max(front, Out - Speed * dt);
-            if (Speed > 0.2f && Time.time >= _creaksAt)
+            if (creaks && Speed > 0.2f && Time.time >= _creaksAt)
             {
                 _creaksAt = Time.time + UnityEngine.Random.Range(1.4f, 2.6f);
                 SiegeSounds.Play(SoundId.CartCreak, transform.position + Vector3.up * 0.5f, 0.8f, UnityEngine.Random.Range(0.9f, 1.1f));

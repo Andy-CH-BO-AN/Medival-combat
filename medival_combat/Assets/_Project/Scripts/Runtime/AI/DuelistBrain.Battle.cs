@@ -173,7 +173,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one))
+                    if (one == null || one == hidden || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
                     {
                         continue;
                     }
@@ -192,8 +192,8 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                bool up = pick.transform.position.y - at.y > SameLevel && Ladder.Of(pick) != null;
-                if (NavGround.Current == null || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
+                bool up = pick.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(pick) : TowerOf(pick)) != null;
+                if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
                 {
                     best = pick;
                     bestWaits = pickWaits;
@@ -238,7 +238,7 @@ namespace MedievalCombat.AI
                 cost -= 1.5f;
             }
 
-            Ladder tower = one.transform.position.y - at.y > SameLevel ? Ladder.Of(one) : null;
+            Ladder tower = one.transform.position.y - at.y > SameLevel ? TowerOf(one) : null;
             if (tower != null && !_self.HasBow)
             {
                 // Up a tower, where they get one after the other: sooner somebody down here.
@@ -309,6 +309,18 @@ namespace MedievalCombat.AI
                 }
 
                 next = _way.Count > 0 ? _way[0] : at;
+                if (!riding && TakesAWallLadder(ref next))
+                {
+                    if (_self.OnLadder == null)
+                    {
+                        Vector3 to1 = Flat(next - at);
+                        float turn = to1.sqrMagnitude > 0.01f ? Vector3.SignedAngle(transform.forward, to1, Vector3.up) : 0f;
+                        _motor.AddLook(new Vector2(Mathf.Clamp(turn, -turnSpeed * dt, turnSpeed * dt), 0f));
+                        Walk(Vector2.zero, false);
+                    }
+
+                    return;
+                }
             }
 
             Vector3 to = Flat(next - at);
