@@ -250,7 +250,7 @@ namespace MedievalCombat.Arena
             _t.Sack(At(4.2f, 3.2f), 0.58f);
             _t.Sack(At(4.35f, 3.75f), 0.5f);
             // Shields of those who tried to stop him.
-            Shield(At(-3.95f, 4.16f, 0.4f), Quaternion.Euler(72f, 24f, 0f), new Color(0.75f, 0.5f, 0.42f));
+            Shield(At(-3.95f, 4.07f, 0.4f), Quaternion.Euler(72f, -8f, 0f), new Color(0.75f, 0.5f, 0.42f));
             Shield(At(-4.85f, 3.68f, 0.39f), Quaternion.Euler(68f, -16f, 0f), new Color(0.62f, 0.66f, 0.72f));
             Shield(At(3.35f, 4.05f, 0.05f), Quaternion.Euler(4f, 60f, 3f), new Color(0.8f, 0.68f, 0.48f));
         });
@@ -276,6 +276,7 @@ namespace MedievalCombat.Arena
                 Vector3 eave = Eave(a, 0.16f - 0.16f * between), peak = new Vector3(Mathf.Clamp(Mathf.Cos(a) * 2.2f, -1f, 1f) * half, top, 0f);
                 Vector3 p = Vector3.Lerp(new Vector3(eave.x, Rim(a) - 0.12f * between, eave.z), peak, v);
                 p.y -= Mathf.Sin(v * Mathf.PI) * (0.38f + 0.12f * between + 0.5f * Crease(p.x + wave, p.z, 2.6f)) - 0.12f * Crease(p.x + wave, p.z, 0.6f) * (1f - v);
+                p.y = Mathf.Max(p.y, Mathf.Lerp(Rim(a) - 0.2f, wall + 0.12f, v * 8f)); // over the head of whoever stands in it
                 return p;
             }
 
@@ -323,6 +324,10 @@ namespace MedievalCombat.Arena
                 float a = (i + 0.5f) * Mathf.PI * 2f / ribs;
                 if (FromDoor(a) < door + 3f)
                 {
+                    // No pole beside the door, but the cloth from there to the next one is as solid as the rest.
+                    Vector3 edge = Eave(a, -0.03f), next = Eave(a + Mathf.Sign(Mathf.Cos(a)) * -Mathf.PI / ribs, -0.03f), way = next - edge;
+                    float half0 = way.magnitude * 0.5f;
+                    _t.Within((edge + next) * 0.5f, Quaternion.LookRotation(Vector3.Cross(way, Vector3.up) * -Mathf.Sign(Mathf.Cos(a))), () => _t.Solid(new Vector3(-half0, 0f, -0.05f), new Vector3(half0, wall, 0.08f), false));
                     continue;
                 }
 
@@ -507,7 +512,7 @@ namespace MedievalCombat.Arena
             Boards.Lathe(Vector3.zero, new[] { new Vector2(0.01f, 0f), new Vector2(0.41f, 0f), new Vector2(0.42f, 0.02f), new Vector2(0.3f, 0.04f), new Vector2(0.01f, 0.05f) }, 18, _t.Dye(paint, 0.4f));
             Color32 dull = _t.Dye(Color.white * 1.3f, 0f);
             _t.Mesh(CampStuff.Iron).Lathe(Vector3.up * 0.04f, new[] { new Vector2(0.11f, 0f), new Vector2(0.08f, 0.02f), new Vector2(0.06f, 0.06f), new Vector2(0.01f, 0.08f) }, 10, dull);
-            _t.Mesh(CampStuff.Iron).Lathe(Vector3.zero, new[] { new Vector2(0.405f, 0.028f), new Vector2(0.43f, 0.02f), new Vector2(0.43f, -0.008f) }, 18, dull);
+            _t.Mesh(CampStuff.Iron).Lathe(Vector3.zero, new[] { new Vector2(0.43f, -0.008f), new Vector2(0.43f, 0.02f), new Vector2(0.405f, 0.028f) }, 18, dull);
         });
     }
 }
