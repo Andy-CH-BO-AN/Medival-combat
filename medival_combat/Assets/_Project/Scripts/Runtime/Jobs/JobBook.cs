@@ -30,6 +30,20 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "有個拿長劍的逃兵混進城裡，沒人打得過他。", "你在廣場上跟他了結，我會把人清開。" },
                 Foe = new Foe("Soldier_ShadowWarden", "W_Longsword"), Completion = 150, Survival = 40, After = "bounty_raider",
             },
+            new Job
+            {
+                Id = "defend_town", Title = "守護小鎮", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
+                Raiders = 12, Guards = 8, Gates = new[] { 0, 1 },
+                Brief = new[] { "探子說有一幫強盜今天要來，大約十二個人，從南邊兩道門進來。", "我大部分的人在外面，城裡連我只有八個。鐘一響就跟我們一起守。", "守衛全倒下，小鎮就沒了；殺到他們逃跑，或撐過六分鐘就算贏。" },
+                Completion = 120, Survival = 40, After = "bounty_bandit",
+            },
+            new Job
+            {
+                Id = "defend_town_2", Title = "守護小鎮：大舉來襲", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
+                Raiders = 28, Guards = 14, Gates = new[] { 0, 1, 2, 3 },
+                Brief = new[] { "上次逃掉的人找來了幫手，四道門都會有人。", "我這次留了十四個人，還是一個要打兩個。" },
+                Completion = 260, Survival = 80, After = "defend_town",
+            },
         };
 
         public static Job Find(string id) => Array.Find(All, job => job.Id == id);

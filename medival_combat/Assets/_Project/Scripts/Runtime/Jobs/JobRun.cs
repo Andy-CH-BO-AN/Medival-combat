@@ -24,6 +24,12 @@ namespace MedievalCombat.Jobs
                 pause.LeaveBy("放棄任務", Duty.GoHome, studio: false);
             }
 
+            if (Duty.Job.Kind == JobKind.Defence)
+            {
+                gameObject.AddComponent<DefenceRun>();
+                return;
+            }
+
             _duel = FindAnyObjectByType<DuelMatch>();
             if (_duel != null)
             {

@@ -68,6 +68,7 @@ namespace MedievalCombat.Raids
             var archers = new List<Townsman>();
             var lone = new List<Townsman>();
             Guards = 0;
+            _defenders.Clear();
             foreach (Townsman one in _people)
             {
                 if (one.Self.IsDead)
@@ -86,6 +87,7 @@ namespace MedievalCombat.Raids
                 }
 
                 Guards++;
+                _defenders.Add(one.Self);
                 one.OnDuty = true;
 
                 bool reaches = _ground.IsReachable(one.Self.transform.position, _plan.Entrances[0].Inside, one.Self.Ride != null);

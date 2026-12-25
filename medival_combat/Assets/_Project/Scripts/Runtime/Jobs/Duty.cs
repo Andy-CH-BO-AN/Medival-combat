@@ -58,7 +58,7 @@ namespace MedievalCombat.Jobs
             Job = job;
             Score = new Score();
             _place = null;
-            GoTo(DuelSettings.SceneOf(job.Field));
+            GoTo(job.Scene);
         }
 
         /// <summary>Done, given up or failed: back to the town.</summary>

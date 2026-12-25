@@ -10,6 +10,8 @@ namespace MedievalCombat.Jobs
     {
         /// <summary>One man against one, to the death.</summary>
         Duel,
+        /// <summary>A raid on the town, to be held off with its guards.</summary>
+        Defence,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -48,9 +50,19 @@ namespace MedievalCombat.Jobs
         /// <summary>Where it is fought.</summary>
         public DuelField Field;
         public Foe Foe;
+        /// <summary>Of a defence: how many come, how many guards there are, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
+        public int Raiders, Guards;
+        public int[] Gates;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
         /// <summary>This one has to be done first; null: none.</summary>
         public string After;
+
+        /// <summary>The scene it is done in.</summary>
+        public string Scene => Kind switch
+        {
+            JobKind.Defence => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
+            _ => DuelSettings.SceneOf(Field),
+        };
     }
 }

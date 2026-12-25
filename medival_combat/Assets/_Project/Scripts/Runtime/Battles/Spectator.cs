@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MedievalCombat.Combat;
 using MedievalCombat.UI;
@@ -16,7 +17,8 @@ namespace MedievalCombat.Battles
     {
         private const float Behind = 3.6f, Above = 1.9f, NextAfter = 1.5f;
 
-        private BattleMatch _match;
+        private Func<IReadOnlyList<MeleeCombatant>> _comrades;
+        private Func<bool> _isOver;
         private Camera _camera;
         private float _yaw, _pitch = 12f;
         private float _fellAt = float.PositiveInfinity;
@@ -27,9 +29,15 @@ namespace MedievalCombat.Battles
 
         private void Awake() => enabled = false;
 
-        public void Watch(BattleMatch match)
+        public void Watch(BattleMatch match) => Watch(() => match.Comrades, match.Player.transform.position, () => match.ShowingResult);
+
+        /// <param name="comrades">Whom he may watch; the fallen are passed over.</param>
+        /// <param name="from">Where he fell: he begins with whoever is nearest.</param>
+        /// <param name="isOver">There is something else on the screen; the view rests.</param>
+        public void Watch(Func<IReadOnlyList<MeleeCombatant>> comrades, Vector3 from, Func<bool> isOver)
         {
-            _match = match;
+            _comrades = comrades;
+            _isOver = isOver;
             _camera = Camera.main;
             if (_camera == null)
             {
@@ -47,14 +55,14 @@ namespace MedievalCombat.Battles
             }
 
             _yaw = _camera.transform.eulerAngles.y;
-            _at = match.Player.transform.position;
+            _at = from;
             enabled = true;
             Next(1, nearest: true);
         }
 
         private void Next(int way, bool nearest = false)
         {
-            IReadOnlyList<MeleeCombatant> men = _match.Comrades;
+            IReadOnlyList<MeleeCombatant> men = _comrades();
             int from = Watched != null ? IndexOf(men, Watched) : 0;
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
@@ -101,7 +109,7 @@ namespace MedievalCombat.Battles
 
         private void LateUpdate()
         {
-            if (App.GamePause.IsPaused || _match.ShowingResult)
+            if (App.GamePause.IsPaused || _isOver())
             {
                 return;
             }

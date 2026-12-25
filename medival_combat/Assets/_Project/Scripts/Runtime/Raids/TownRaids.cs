@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
@@ -68,6 +69,7 @@ namespace MedievalCombat.Raids
         }
 
         private readonly List<Townsman> _people = new List<Townsman>();
+        private readonly List<MeleeCombatant> _defenders = new List<MeleeCombatant>();
         private readonly List<Band> _bands = new List<Band>();
         private readonly List<(DuelistBrain brain, MeleeCombatant man, Vector3 from)> _raiders = new List<(DuelistBrain, MeleeCombatant, Vector3)>();
         private Random _rng = new Random();
@@ -88,6 +90,15 @@ namespace MedievalCombat.Raids
         /// <summary>Guards who held a gate, a tower or a wall this time, and how many of them still stand.</summary>
         public int Guards { get; private set; }
         public int GuardsStanding { get; private set; }
+        /// <summary>Those guards themselves, the fallen too; some may be gone (null).</summary>
+        public IReadOnlyList<MeleeCombatant> Defenders => _defenders;
+
+        /// <summary>Raised once a raid, when it is decided: the town has held (true) or lies open to them.</summary>
+        public event Action<bool> Decided;
+
+        /// <summary>They come through these gates only, by their number in the plan; null: through all.</summary>
+        public int[] Through { get; set; }
+
         /// <summary>The bell has rung this many strokes (for tests).</summary>
         public int Strokes { get; private set; }
 
@@ -157,6 +168,12 @@ namespace MedievalCombat.Raids
                 yield break; // no way to find
             }
 
+            if (Through != null)
+            {
+                _plan.Entrances = Array.ConvertAll(Through, i => _plan.Entrances[i]);
+                Through = null;
+            }
+
             Current = State.Raided;
             float began = Time.time;
             _raiders.Clear();
@@ -178,6 +195,7 @@ namespace MedievalCombat.Raids
             {
                 while (Time.time < band.Due)
                 {
+                    CountGuards();
                     yield return null;
                 }
 
@@ -185,17 +203,26 @@ namespace MedievalCombat.Raids
             }
 
             float lost = float.PositiveInfinity;
+            bool decided = false;
             while (CountRaiders() > 0)
             {
                 CountGuards();
                 lost = GuardsStanding == 0 ? Mathf.Min(lost, Time.time) : float.PositiveInfinity;
-                if (RaidersStanding <= _raiders.Count * settings.runsAt || Time.time > began + settings.longest || Time.time > lost + settings.plundersFor)
+                bool held = RaidersStanding <= _raiders.Count * settings.runsAt || Time.time > began + settings.longest;
+                if (held || Time.time > lost + settings.plundersFor)
                 {
+                    decided = true;
+                    Decided?.Invoke(held);
                     yield return Run();
                     break;
                 }
 
                 yield return new WaitForSeconds(0.5f);
+            }
+
+            if (!decided)
+            {
+                Decided?.Invoke(true); // they fell one after the other before anybody counted
             }
 
             CountGuards();

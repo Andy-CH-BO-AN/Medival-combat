@@ -46,6 +46,8 @@ namespace MedievalCombat.Tests
             _settings.bandAfterBell = Vector2.zero;
             raids.Settings = _settings;
             raids.Seed = 7;
+            var decided = new System.Collections.Generic.List<bool>();
+            raids.Decided += decided.Add;
             raids.RaidNow();
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
             float end = Time.realtimeSinceStartup + 60f;
@@ -77,6 +79,7 @@ namespace MedievalCombat.Tests
                 yield return null;
             }
 
+            Assert.That(decided, Is.EqualTo(new[] { true }), "the town has held, and is told so once");
             Assert.That(player.Side, Is.EqualTo(Sides.None));
             Assert.That(called.All(b => !b.enabled && b.GetComponent<TownVillagerBrain>().enabled), Is.True, "a guard is still at war");
             Assert.That(called.Count(b => Ladder.Under(b.transform.position) != null), Is.EqualTo(7), "the archers who live up there are there again, and only they");
