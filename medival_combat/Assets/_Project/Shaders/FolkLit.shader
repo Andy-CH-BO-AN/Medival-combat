@@ -45,7 +45,7 @@ Shader "MedievalCombat/FolkLit"
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         TEXTURE2D(_BumpMap);
-        TEXTURE2D(_MaskMap);
+        TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 
         struct Attributes
         {
@@ -81,10 +81,11 @@ Shader "MedievalCombat/FolkLit"
         }
 
         // Far off the strands run together, and a low threshold keeps the fur full there.
+        // The mask brings its own sampler: Metal refuses one whose texture the pass never reads, and only ForwardLit reads _BaseMap.
         void Cut(float2 uv)
         {
         #if defined(_FUR)
-            clip(SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, uv).a - 0.1h);
+            clip(SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).a - 0.1h);
         #endif
         }
         ENDHLSL
@@ -111,7 +112,7 @@ Shader "MedievalCombat/FolkLit"
             half4 Fragment(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_BaseMap, input.uv);
+                half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.uv);
             #if defined(_FUR)
                 clip(mask.a - 0.1h);
             #endif
