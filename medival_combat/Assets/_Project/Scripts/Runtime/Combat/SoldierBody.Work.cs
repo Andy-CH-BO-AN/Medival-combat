@@ -16,7 +16,7 @@ namespace MedievalCombat.Combat
         private void LookForWork(bool standing)
         {
             bool works = standing && !_climbs && _combatant != null && _combatant.AtWork != null;
-            _stoop = Mathf.MoveTowards(_stoop, works ? 1f : 0f, Time.deltaTime / HandsChange);
+            _stoop = Mathf.MoveTowards(_stoop, works ? 1f : 0f, _elapsed / HandsChange);
             if (works == _works)
             {
                 return;
@@ -33,7 +33,7 @@ namespace MedievalCombat.Combat
             {
                 // Where no ladder stands nobody has kept them.
                 Transform bone = Bone(ArmBones[i]);
-                _armsWere[i] = _armsKeptAt >= Time.frameCount - 1 || bone == null ? _armsShown[i] : bone.localRotation;
+                _armsWere[i] = _armsKeptAt >= _posedBefore || bone == null ? _armsShown[i] : bone.localRotation;
             }
 
             _right?.ResetGrip();

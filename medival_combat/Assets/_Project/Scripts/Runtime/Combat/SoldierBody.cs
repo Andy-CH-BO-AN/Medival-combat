@@ -571,15 +571,84 @@ namespace MedievalCombat.Combat
 
         // ------------------------------------------------------------------ posing
 
+        /// <summary>
+        /// He is posed this often (s) while he only stands or walks about; 0: every frame. For those who are seen
+        /// from far away or not at all. In between he keeps the pose he has, and whoever fights, falls or climbs
+        /// is posed every frame whatever this says.
+        /// </summary>
+        public float PoseEvery { get; set; }
+
+        /// <summary>He is posed only now and then just now.</summary>
+        public bool IsSpared { get; private set; }
+
+        private float _elapsed;  // since he was last posed (s)
+        private float _unposed;
+        private bool _keepsPose; // this frame
+        private bool _catchesUp;
+        private int _posedIn, _posedBefore; // the frame in which he was last posed, and the one before that
+
+        /// <summary>Nothing about him has to be right to the frame.</summary>
+        private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
+            && !_mannequin.IsLimp && !_mannequin.IsGettingUp && _mannequin.CurrentLeanDegrees <= 0.01f && _combatant != null && !_combatant.IsDead
+            && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.BodySwingWeight <= 0f
+            && _combatant.Ride == null && _combatant.OnLadder == null && _combatant.AtWork == null;
+
+        /// <returns>False: he keeps the pose he has this frame.</returns>
+        private bool IsPosedNow()
+        {
+            _unposed += Time.deltaTime;
+            IsSpared = PoseEvery > 0f && _bound && _animated && IsCalm;
+            _keepsPose = IsSpared && _unposed < PoseEvery;
+            if (_animated && _animator.enabled == _keepsPose)
+            {
+                _animator.enabled = !_keepsPose; // off it leaves his bones as they are
+            }
+
+            if (_combatant != null)
+            {
+                _combatant.Rests = _keepsPose;
+            }
+
+            if (_mannequin != null)
+            {
+                _mannequin.Rests = _keepsPose;
+            }
+
+            if (_keepsPose)
+            {
+                return false;
+            }
+
+            _elapsed = _unposed;
+            _unposed = 0f;
+            _posedBefore = _posedIn;
+            _posedIn = Time.frameCount;
+            bool behind = _animated && Time.deltaTime > 0f && _elapsed > Time.deltaTime;
+            if (behind || _catchesUp)
+            {
+                // In this one frame it makes up for those it was off, along with everybody else's.
+                _animator.speed = behind ? _elapsed / Time.deltaTime : 1f;
+                _catchesUp = behind;
+            }
+
+            if (_right != null && _left != null)
+            {
+                _right.Elapsed = _left.Elapsed = _elapsed;
+            }
+
+            return true;
+        }
+
         /// <summary>Feeds the animator before it runs this frame.</summary>
         private void Update()
         {
-            if (!_bound || !_animated)
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Poses);
+            if (!IsPosedNow() || !_bound || !_animated)
             {
                 return;
             }
 
-            float dt = Time.deltaTime;
+            float dt = _elapsed;
             Vector3 v = _mannequin.GaitVelocity;
             _animator.SetFloat(SoldierAnimation.MoveXId, v.x, 0.1f, dt);
             _animator.SetFloat(SoldierAnimation.MoveZId, v.z, 0.1f, dt);
@@ -635,7 +704,7 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            float step = dt / actionBlendSeconds;
+            float step = Mathf.Min(dt, Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
             _upperWeight = Mathf.MoveTowards(_upperWeight, upper, step);
             float upperWeight = _upperWeight;
             float wholeWeight = 0f;
@@ -681,6 +750,12 @@ namespace MedievalCombat.Combat
 
         private void LateUpdate()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Poses);
+            if (_keepsPose)
+            {
+                return;
+            }
+
             if (!_bound)
             {
                 Bind();
@@ -701,7 +776,7 @@ namespace MedievalCombat.Combat
             LookForLadder(standing);
             LookForWork(standing);
             StandAtEase();
-            _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, Time.deltaTime / standBlendSeconds) : 0f;
+            _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, _elapsed / standBlendSeconds) : 0f;
             if (_animWeight < 1f)
             {
                 BlendTowardsMannequin(1f - _animWeight);
@@ -1260,7 +1335,7 @@ namespace MedievalCombat.Combat
             Vector3 drawing = nock - shot * stringInFingers;
             bool aiming = _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
             bool rightWanted = firstPerson || (_combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot);
-            _bowRightHand = firstPerson ? 1f : Mathf.MoveTowards(_bowRightHand, rightWanted ? 1f : 0f, Time.deltaTime / BowRightHandBlend);
+            _bowRightHand = firstPerson ? 1f : Mathf.MoveTowards(_bowRightHand, rightWanted ? 1f : 0f, _elapsed / BowRightHandBlend);
             float rightWeight = SwingMath.SmoothStep01(_bowRightHand);
             bool blendingRight = rightWeight > 0f && rightWeight < 1f;
             if (blendingRight)
@@ -1307,7 +1382,7 @@ namespace MedievalCombat.Combat
         {
             // Turns as the string comes back: before that the drawing hand could not reach it.
             float wanted = !aiming ? 0f : _combatant.IsDrawing ? Mathf.InverseLerp(0.25f, 0.9f, _combatant.Draw) : 1f;
-            _sideOn = firstPerson ? 0f : Mathf.MoveTowards(_sideOn, wanted, Time.deltaTime / 0.3f);
+            _sideOn = firstPerson ? 0f : Mathf.MoveTowards(_sideOn, wanted, _elapsed / 0.3f);
             if (_sideOn <= 0f || _mannequin.IsLimp || _right == null || _left == null)
             {
                 return;
@@ -1376,14 +1451,14 @@ namespace MedievalCombat.Combat
         {
             WeaponDefinition weapon = _combatant != null && !_combatant.IsDead ? _combatant.Weapon : null;
             bool spear = weapon != null && weapon.IsTwoHanded && !weapon.IsBow && !weapon.RightHandOnSupportGrip && _combatant.Ride == null;
-            _behindSpear = Mathf.MoveTowards(_behindSpear, spear ? 1f : 0f, Time.deltaTime / 0.3f);
+            _behindSpear = Mathf.MoveTowards(_behindSpear, spear ? 1f : 0f, _elapsed / 0.3f);
             if (_combatant != null && _combatant.BodyClearance != null)
             {
                 // Only a cut takes the haft across the body. A thrust keeps the reach it has.
                 bool cutting = spear && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Swing;
                 _combatant.BodyClearance.PassesBeside = spear;
                 _combatant.BodyClearance.FrontHandSlide = Mathf.MoveTowards(
-                    _combatant.BodyClearance.FrontHandSlide, cutting ? frontHandSlide : 0f, Time.deltaTime * FrontHandSpeed);
+                    _combatant.BodyClearance.FrontHandSlide, cutting ? frontHandSlide : 0f, _elapsed * FrontHandSpeed);
             }
 
             if (_behindSpear > 0f && standing)
@@ -1502,7 +1577,7 @@ namespace MedievalCombat.Combat
             }
 
             // The upper body turns at a body's speed, never in a jump.
-            float step = maxTorsoTurnSpeed * Time.deltaTime;
+            float step = maxTorsoTurnSpeed * _elapsed;
             _torsoYaw = Mathf.MoveTowards(_torsoYaw, bestYaw, step);
             _torsoPitch = Mathf.MoveTowards(_torsoPitch, bestPitch, step);
             float shoulderReach = _combatant != null && _combatant.HasBow ? maxDrawShoulderReach : maxShoulderReach;
@@ -1643,6 +1718,8 @@ namespace MedievalCombat.Combat
             private float _lastTurn = float.NaN; // last frame's hand turn about the forearm (degrees, unwrapped)
             private float _forearmRoll;          // the forearm's share of that turn (degrees)
             private float _frameStartRoll;
+            /// <summary>Since the arm was last posed (s).</summary>
+            public float Elapsed = 1f / 60f;
 
             /// <summary>Fastest the forearm turns (degrees per second).</summary>
             private const float MaxForearmRollSpeed = 1440f;
@@ -2022,7 +2099,7 @@ namespace MedievalCombat.Combat
             public void Reach(Vector3 target, Vector3 shaft, Vector3 edge, Transform body, Vector3 localElbowHint)
             {
                 StartFrame();
-                float dt = Mathf.Max(Time.deltaTime, 1e-3f);
+                float dt = Mathf.Max(Elapsed, 1e-3f);
                 Vector3 hint = body.TransformDirection(localElbowHint);
                 if (Vector3.ProjectOnPlane(edge, shaft).sqrMagnitude > 1e-6f)
                 {
@@ -2204,7 +2281,7 @@ namespace MedievalCombat.Combat
                 if (last.sqrMagnitude > 1e-6f)
                 {
                     // A clip's elbow is an arm's own movement: nothing to hold back.
-                    float step = MaxElbowSwivel * (1f + 3f * Clip.Weight) * Mathf.Deg2Rad * Mathf.Max(Time.deltaTime, 1e-3f);
+                    float step = MaxElbowSwivel * (1f + 3f * Clip.Weight) * Mathf.Deg2Rad * Mathf.Max(Elapsed, 1e-3f);
                     bend = Vector3.RotateTowards(last.normalized, bend.normalized, step, 0f);
                     bend = Vector3.ProjectOnPlane(bend, dir);
                     if (bend.sqrMagnitude < 1e-6f)
@@ -2261,7 +2338,7 @@ namespace MedievalCombat.Combat
 
                 // The forearm turns no faster than one can.
                 _lastTurn = turn;
-                _forearmRoll = Mathf.MoveTowards(_frameStartRoll, turn, MaxForearmRollSpeed * Mathf.Max(Time.deltaTime, 1e-3f));
+                _forearmRoll = Mathf.MoveTowards(_frameStartRoll, turn, MaxForearmRollSpeed * Mathf.Max(Elapsed, 1e-3f));
                 Twist?.Turn(_forearmRoll);
             }
 

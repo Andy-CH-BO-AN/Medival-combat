@@ -215,7 +215,7 @@ namespace MedievalCombat.Combat
                 _armsShown[i] = bone.localRotation;
             }
 
-            _slung = _mannequin.IsLimp || _mannequin.IsGettingUp ? 0f : Mathf.MoveTowards(_slung, _climbs || _works ? 1f : 0f, Time.deltaTime / HandsChange);
+            _slung = _mannequin.IsLimp || _mannequin.IsGettingUp ? 0f : Mathf.MoveTowards(_slung, _climbs || _works ? 1f : 0f, _elapsed / HandsChange);
             if (_slung > 0f && _right != null && _left != null)
             {
                 // From behind the right shoulder down to the left hip, flat on his back.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
@@ -233,6 +234,13 @@ namespace MedievalCombat.Battles
             }
 
             gameObject.AddComponent<AllegianceLight>().Watch(this, _plan.Soldiers.AllegianceLight);
+            var thrift = gameObject.AddComponent<Thrift>();
+            foreach (IReadOnlyList<MeleeCombatant> men in new[] { Men(true), Men(false), Civilians })
+            {
+                thrift.Watch(men.Where(m => m != _player));
+            }
+
+            gameObject.AddComponent<FrameReadout>().Watch(this, thrift);
             Enter(State.Countdown);
         }
 
