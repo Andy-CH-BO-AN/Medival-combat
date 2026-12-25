@@ -9,25 +9,31 @@ namespace MedievalCombat.Lobby
     /// <summary>
     /// For whoever looks into how smoothly the arena and its city run, not for players: F3 shows how long the
     /// frames take, F4 turns <see cref="RomanCityView.Sparing"/> off and on to compare; it is on again once this
-    /// is shut. Each stretch between two keys goes to the log as one line. (In a battle: FrameReadout.)
+    /// is shut. What it shows at a key goes to the log as one line. (In a battle: FrameReadout.)
     /// </summary>
     public sealed class CityReadout : MonoBehaviour
     {
         private const float RefreshEvery = 0.5f;
         /// <summary>The first moments after a key are not counted, and a shorter stretch than this is not written down (s).</summary>
         private const float Settles = 1f, ShortestLine = 3f;
-        /// <summary>It speaks of the last so many frames.</summary>
+        /// <summary>It speaks of the last so many frames, in the log too: stand still or walk on for ten seconds before F4.</summary>
         private const int Shown = 600;
 
-        private readonly Queue<float> _frames = new Queue<float>(Shown);
+        private readonly Queue<Frame> _frames = new Queue<Frame>(Shown);
         private readonly List<float> _sorted = new List<float>(Shown);
         private readonly FrameTiming[] _timing = new FrameTiming[1];
         private Colosseum _colosseum;
-        private double _main, _render, _gpu;
-        private int _timed;
         private float _from, _nextText;
         private string _text = string.Empty;
         private GUIStyle _style;
+
+        /// <summary>How long one frame took, and its two threads and the graphics card (ms; 0 where nobody can tell).</summary>
+        private readonly struct Frame
+        {
+            public readonly float All, Main, Render, Gpu;
+
+            public Frame(float all, float main, float render, float gpu) => (All, Main, Render, Gpu) = (all, main, render, gpu);
+        }
 
         public bool IsOn { get; private set; }
 
@@ -63,15 +69,8 @@ namespace MedievalCombat.Lobby
                 _frames.Dequeue();
             }
 
-            _frames.Enqueue(Time.unscaledDeltaTime * 1000f);
-            if (FrameTimingManager.GetLatestTimings(1, _timing) > 0)
-            {
-                _main += _timing[0].cpuMainThreadFrameTime;
-                _render += _timing[0].cpuRenderThreadFrameTime;
-                _gpu += _timing[0].gpuFrameTime;
-                _timed++;
-            }
-
+            FrameTiming timing = FrameTimingManager.GetLatestTimings(1, _timing) > 0 ? _timing[0] : default;
+            _frames.Enqueue(new Frame(Time.unscaledDeltaTime * 1000f, (float)timing.cpuMainThreadFrameTime, (float)timing.cpuRenderThreadFrameTime, (float)timing.gpuFrameTime));
             if (Time.unscaledTime >= _nextText)
             {
                 _nextText = Time.unscaledTime + RefreshEvery;
@@ -102,7 +101,6 @@ namespace MedievalCombat.Lobby
         private void StartOver()
         {
             _frames.Clear();
-            (_main, _render, _gpu, _timed) = (0.0, 0.0, 0.0, 0);
             _from = Time.unscaledTime + Settles;
             _nextText = _from + RefreshEvery;
             _text = "量測中…";
@@ -119,16 +117,16 @@ namespace MedievalCombat.Lobby
         private string Text()
         {
             _sorted.Clear();
-            _sorted.AddRange(_frames);
-            _sorted.Sort();
-            float sum = 0f;
-            foreach (float frame in _sorted)
+            float all = 0f, main = 0f, render = 0f, gpu = 0f;
+            foreach (Frame frame in _frames)
             {
-                sum += frame;
+                _sorted.Add(frame.All);
+                (all, main, render, gpu) = (all + frame.All, main + frame.Main, render + frame.Render, gpu + frame.Gpu);
             }
 
-            float average = sum / Mathf.Max(1, _sorted.Count), slow = _sorted.Count > 0 ? _sorted[(_sorted.Count - 1) * 95 / 100] : 0f;
-            string Each(double all) => (_timed > 0 ? all / _timed : 0.0).ToString("0.0");
+            _sorted.Sort();
+            int count = Mathf.Max(1, _frames.Count);
+            float average = all / count, slow = _sorted.Count > 0 ? _sorted[(_sorted.Count - 1) * 95 / 100] : 0f;
             string place = "城還沒蓋好";
             RomanCityView view = _colosseum != null ? _colosseum.City : null;
             if (view != null && _colosseum.CityStands)
@@ -140,7 +138,7 @@ namespace MedievalCombat.Lobby
             }
 
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {slow:0.0}\n"
-                + $"主執行緒 {Each(_main)}　繪圖執行緒 {Each(_render)}　GPU {Each(_gpu)}\n"
+                + $"主執行緒 {main / count:0.0}　繪圖執行緒 {render / count:0.0}　GPU {gpu / count:0.0}\n"
                 + place + "\n"
                 + $"省效能 {(RomanCityView.Sparing ? "開" : "關")}（Fn+F4 切換）";
         }
