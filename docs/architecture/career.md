@@ -4,7 +4,7 @@
 
 ## 流程
 
-1. 競技場裡傳令兵（`Lobby/Messenger`）第一次會跑來找玩家，之後站在中古城鎮的閘門旁。看著他按 E、閘門的「接活」、快速清單的「接活賺錢」都呼叫 `ArenaLobby.Work`，它用 `Duty.Begin` 把 `OnDuty` 設成 `true` 再進城。
+1. 競技場裡傳令兵（`Lobby/Messenger`）第一次會跑來找玩家，之後站在中古城鎮的閘門旁。看著他按 E、有逛街的閘門的「接活」、快速清單的「接活賺錢」都呼叫 `ArenaLobby.Work`，它用 `Duty.Begin` 把 `OnDuty` 設成 `true` 再進城。
 2. 城裡的 `MenuLoadout` 看到 `OnDuty` 就加上 `SellswordTown`，由它放出給任務的人（`Giver`）、商店（`Shop`、`Ware`）、Tab 裝備頁（`GearList`）。**場景檔不用改**，逛街時城鎮跟以前一樣。
 3. 接下任務是 `Duty.Accept`：載入任務的場景，放一個 `JobRun` 進去。它用 `Tally` 記玩家造成的傷害和殺敵，分出勝負時用 `Settlement.Of` 結算，每個任務只付一次。單挑和會戰的結果頁改畫 `Settlement`；其他任務用 `SettlementScreen`。守護小鎮見 [raids.md](raids.md) 的「當成任務」。
 4. 「繼續」是 `Duty.GoHome`，重新載入接任務的城鎮，所以城鎮會恢復原狀。中途放棄沒有報酬，也不會失去東西。
@@ -14,7 +14,8 @@
 - 任務都在 `JobBook`，給任務的人和商店都在 `TownBook`，價錢都在 `Prices`。三張表都用資產名字，`JobTests` 檢查名字都存在。任務的 `Id` 寫進存檔，不能改。
 - `Payslip`：每 10 點傷害 1 枚、每殺一人 15 枚、完成獎勵、活著回來的獎勵（要打中過人）。失敗時只有前兩項。
 - 傷害算**實際扣掉的血**（`Health.LastLoss`），致命一擊的 `HitInfo.Damage` 是無限大，不能直接用。敵人騎著的坐騎受傷也算傷害，殺掉坐騎不算殺敵。
-- 商店和隊長的位置只是大概，`FreeSpot` 會找最近的平坦空地。放不下就不放，並在 log 留一行警告。
+- 新兵訓練是 `JobKind.Lesson`：`TrainingLessons.Assigned` 指定一門課，`Learned` 說學會了。接活時訓練場的武器只是借用，`Picks` 不寫回任何存檔。
+- 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。放不下就不放，並在 log 留一行警告。
 - 換武器馬上生效；換角色或坐騎會重新載入場景，人站回原地。被攻擊時不能換。
 - 接活時城鎮不會自己發生襲擊（`TownRaids`）。
 

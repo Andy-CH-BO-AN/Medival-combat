@@ -1,4 +1,5 @@
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using UnityEngine;
@@ -30,12 +31,33 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.Lesson)
+            {
+                TakeLesson();
+                return;
+            }
+
             _duel = FindAnyObjectByType<DuelMatch>();
             if (_duel != null)
             {
                 gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => _duel.Opponent != null && man.gameObject == _duel.Opponent.gameObject);
                 _duel.Decided += OnDuelDecided;
             }
+        }
+
+        private void TakeLesson()
+        {
+            var lessons = FindAnyObjectByType<TrainingLessons>();
+            int drill = Duty.Job.Lesson;
+            lessons.Assigned = drill;
+            var screen = gameObject.AddComponent<SettlementScreen>();
+            lessons.Learned += done =>
+            {
+                if (done == drill && screen.Settlement == null)
+                {
+                    screen.Show(Settlement.Of(true, true, "訓練完成", Duty.Job.Title + "，學會了"));
+                }
+            };
         }
 
         private void OnDestroy()

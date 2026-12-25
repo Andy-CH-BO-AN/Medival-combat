@@ -12,6 +12,8 @@ namespace MedievalCombat.Jobs
         Duel,
         /// <summary>A raid on the town, to be held off with its guards.</summary>
         Defence,
+        /// <summary>One of the drills of the training ground.</summary>
+        Lesson,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -53,6 +55,10 @@ namespace MedievalCombat.Jobs
         /// <summary>Of a defence: how many come, how many guards there are, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
         public int Raiders, Guards;
         public int[] Gates;
+        /// <summary>Which drill (see <see cref="Arena.TrainingLessons"/>).</summary>
+        public int Lesson;
+        /// <summary>Done once, it is not offered again.</summary>
+        public bool Once;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
         /// <summary>This one has to be done first; null: none.</summary>
@@ -62,6 +68,7 @@ namespace MedievalCombat.Jobs
         public string Scene => Kind switch
         {
             JobKind.Defence => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
+            JobKind.Lesson => GameScenes.FieldTraining,
             _ => DuelSettings.SceneOf(Field),
         };
     }

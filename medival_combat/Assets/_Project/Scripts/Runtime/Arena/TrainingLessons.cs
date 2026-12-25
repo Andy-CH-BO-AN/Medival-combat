@@ -57,6 +57,11 @@ namespace MedievalCombat.Arena
             set => fighterPrefab = value;
         }
 
+        /// <summary>The one drill he is here for, on a job; −1: all, one after the other.</summary>
+        public int Assigned { get; set; } = -1;
+        /// <summary>Raised when a drill is done, also one he has done before.</summary>
+        public event System.Action<int> Learned;
+
         internal MeleeCombatant Player => _player;
 
         /// <summary>What is being said, as it is written on the screen; null when nobody speaks.</summary>
@@ -397,6 +402,14 @@ namespace MedievalCombat.Arena
             _restUntil = Time.time + LineSeconds;
             _callAt = Time.time + AgainAfter;
 
+            Learned?.Invoke(lesson);
+            if (lesson == Assigned)
+            {
+                Assigned = Count; // nothing more today
+                Say(who, "行了，回去吧。跟他說我沒話講。");
+                return;
+            }
+
             int next = NextUnfinished();
             if (next < 0)
             {
@@ -422,8 +435,13 @@ namespace MedievalCombat.Arena
             });
         }
 
-        private static int NextUnfinished()
+        private int NextUnfinished()
         {
+            if (Assigned >= 0)
+            {
+                return Assigned < Count ? Assigned : -1;
+            }
+
             for (int i = 0; i < Count; i++)
             {
                 if (!IsDone(i))

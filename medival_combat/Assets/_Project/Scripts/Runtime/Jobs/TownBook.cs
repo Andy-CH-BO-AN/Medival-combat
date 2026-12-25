@@ -1,4 +1,5 @@
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using UnityEngine;
 
@@ -18,7 +19,30 @@ namespace MedievalCombat.Jobs
             Body = new Foe("Soldier_VarangianCaptain", "W_ArmingSword", "S_Shield"), At = new Vector3(-11.4f, 0f, -21.4f), Yaw = 225f,
         };
 
-        public static readonly Giver.Person[] People = { Captain };
+        public static readonly Giver.Person Drill = new Giver.Person
+        {
+            Id = JobBook.Drill, Name = "老教官", Scene = GameScenes.TownExplore,
+            Greeting = new[] { "手還生？去訓練場練一練，練會了我照樣付錢。", "場上的武器和馬都借你用，但不能帶走。" },
+            Body = new Foe("Soldier_RomanCenturion", "W_Gladius"), At = new Vector3(-19.8f, 0f, -19.4f), Yaw = 160f,
+        };
+
+        public static readonly Giver.Person Jarl = new Giver.Person
+        {
+            Id = JobBook.Jarl, Name = "雅爾", Scene = GameScenes.ExploreVikingTown,
+            Greeting = new[] { "南方來的？在這裡，說話沒用，動手才算。" },
+            Body = new Foe("Soldier_VikingChampion", "W_HandAxe", "S_DragonShield"), At = InViking(-12.5f, 11.5f), Yaw = 134f, // before the porch of his hall
+        };
+
+        public static readonly Giver.Person Castellan = new Giver.Person
+        {
+            Id = JobBook.Castellan, Name = "堡壘城主", Scene = GameScenes.ExploreFortress,
+            Greeting = new[] { "我的人要守牆，走不開。外面的事得花錢請人。" },
+            Body = new Foe("Soldier_ByzantineCataphract", "W_Longsword"), At = FortressLayout.Forecourt.ToWorld(3.5f, 0f, -8f), Yaw = 205f, // beside the way to the keep
+        };
+
+        public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan };
+
+        private static Vector3 InViking(float x, float z) => new Vector3(x, TownLayout.Height(x, z), z);
 
         public static readonly Shop[] Shops =
         {
@@ -39,6 +63,40 @@ namespace MedievalCombat.Jobs
                 // By the barn.
                 Name = "馬販", Scene = GameScenes.TownExplore, At = new Vector3(0.5f, 0f, -24f), Yaw = 180f, Kind = Goods.Mount,
                 Ids = new[] { "Horse", "Corgi", "OrangeCat" },
+            },
+            new Shop
+            {
+                // Before the open smithy by the bay.
+                Name = "維京鐵匠", Scene = GameScenes.ExploreVikingTown, At = InViking(49.5f, 3.2f), Yaw = 190f, Keeper = "Soldier_VikingInfantry", Kind = Goods.Weapon,
+                Ids = new[] { "W_ArmingSword", "W_HandAxe", "W_Spear_TwoHand", "W_GreatAxe", "S_BerserkerShield", "S_DragonShield" },
+            },
+            new Shop
+            {
+                // On the square, before the mead hall.
+                Name = "大會堂的戰士頭子", Scene = GameScenes.ExploreVikingTown, At = InViking(-10.5f, 1f), Yaw = 100f, Keeper = "Soldier_VikingSoldierA", Kind = Goods.Soldier,
+                Ids = new[] { "Soldier_VikingSoldierA", "Soldier_VikingSoldierB", "Soldier_VikingInfantry", "Soldier_VikingChampion", "Soldier_VarangianCaptain" },
+            },
+            new Shop
+            {
+                // At the edge of the market.
+                Name = "北方獸販", Scene = GameScenes.ExploreVikingTown, At = InViking(-3f, -20.5f), Yaw = 10f, Kind = Goods.Mount,
+                Ids = new[] { "WhiteCat", "Caracal", "SnowLeopard" },
+            },
+            new Shop
+            {
+                Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = FortressLayout.Smithy.ToWorld(0f, 0f, -5.4f), Yaw = 160f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "S_EagleShield" },
+            },
+            new Shop
+            {
+                Name = "兵營管事", Scene = GameScenes.ExploreFortress, At = FortressLayout.Barracks[0].ToWorld(0f, 0f, -6.5f), Yaw = 147f, Keeper = "Soldier_RomanSoldierA", Kind = Goods.Soldier,
+                Ids = new[] { "Soldier_RomanSoldierA", "Soldier_ByzantineCataphract", "Soldier_MaskedRoman", "Soldier_ShadowWarden", "Soldier_IronbloodWarlord" },
+            },
+            new Shop
+            {
+                // By the paddock.
+                Name = "馬廄長", Scene = GameScenes.ExploreFortress, At = FortressLayout.Paddock.ToWorld(-8.5f, 0f, -1f), Yaw = 270f, Kind = Goods.Mount,
+                Ids = new[] { "Horse", "ArmouredHorse", "Serval", "BlackCat" },
             },
         };
     }
