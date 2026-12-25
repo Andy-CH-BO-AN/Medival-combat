@@ -26,6 +26,8 @@ Original art drawn for this project by `scripts/gen-roman-stone.py`, from noise 
 | Travertine | the same stone in long slabs: benches, copings, paving | 3.2 m |
 | Veined | white marble with grey veins: columns, panels, the Imperial box | 2 m |
 | Brick | thin Roman bricks in thick mortar: vaults and passages | 1.2 m |
+| Stucco | limewashed plaster, cracked and fallen off in places: the city's houses | 5.4 m |
+| Basalt | many-cornered paving stones: the city's streets | 3.2 m |
 
 ## Crowd and sand marks
 
