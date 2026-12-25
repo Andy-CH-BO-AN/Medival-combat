@@ -69,6 +69,7 @@ namespace MedievalCombat.Arena
         private Lot _lot;
         private int _lotSeed;
         private System.Random _luck;
+        private bool _peopleRead;
 
         /// <summary>The city, or null where nobody has looked at it yet.</summary>
         public RomanCityView City => _view;
@@ -191,6 +192,7 @@ namespace MedievalCombat.Arena
         /// <summary>The lots in the order they are wanted; see <see cref="NextStep"/>.</summary>
         private IEnumerable<bool> Raise()
         {
+            _peopleRead = crowd && streetFolk != null && RomanFigures.Read(streetFolk); // the temples have some of them in stone
             foreach (bool _ in PutUp("Ground", 0, LayGround, now: true))
             {
             }
@@ -260,7 +262,7 @@ namespace MedievalCombat.Arena
         /// <summary>Draws one lot, or takes it as it was drawn before, and makes objects of it.</summary>
         private IEnumerable<bool> PutUp(string name, int number, Action build, bool now = false)
         {
-            string key = $"{name}/{treeSeed}/{sectors}";
+            string key = $"{name}/{treeSeed}/{sectors}/{_peopleRead}";
             if (!Lots.TryGetValue(key, out Lot lot) || lot.Lost)
             {
                 // Only plain numbers are touched while it is drawn, so that can go on beside the game.

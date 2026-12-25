@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Act = MedievalCombat.Arena.RomanStreetFolk.Act;
 using C = MedievalCombat.Arena.RomanCityLayout;
 using L = MedievalCombat.Arena.ColosseumLayout;
+using Look = MedievalCombat.Arena.RomanStreetFolk.Look;
 
 namespace MedievalCombat.Arena
 {
@@ -377,29 +379,84 @@ namespace MedievalCombat.Arena
             trim.Box(bay.At(0f, under + tallDoor + 0.56f, hall - 0.14f), new Vector3(door.Half * 2f + 1.5f, 0.16f, 0.46f), bay.FacingOut);
 
             float top = Entablature(new Bay(bay.At(0f, 0f, 0f), bay.Along, bay.Out), half - radius * 0.9f, head, first - radius * 1.1f, back + radius * 0.4f, scale, new Color(0.88f, 0.80f, 0.72f));
-            Pediment(bay, half + 0.1f, top, (half + 0.1f) * 0.40f, first - radius * 1.1f - scale * 0.2f, back + radius * 0.4f + scale * 0.25f, scale * 0.42f);
-            For(Detail.Near, () => PedimentFigures(bay, half, top, (half + 0.1f) * 0.40f, first - radius * 1.1f - scale * 0.2f + 0.2f, scale));
+            float gable = (half + 0.1f) * 0.40f, face = first - radius * 1.1f - scale * 0.2f, inset = scale * 0.34f;
+            Pediment(bay, half + 0.1f, top, gable, face, back + radius * 0.4f + scale * 0.25f, scale * 0.42f, inset);
+            PedimentFigures(bay, half, top, gable, face + inset, inset);
         }
 
-        /// <summary>Gods in the gable, tallest in the middle, sitting and lying towards its corners.</summary>
-        private void PedimentFigures(Bay bay, float half, float y, float rise, float depth, float scale)
+        /// <summary>
+        /// Gods in the gable, on their feet towards the middle, sitting and lying towards its corners: the people of
+        /// the city (<see cref="RomanFigures"/>) in marble, pressed flat enough to stand on the cornice.
+        /// </summary>
+        private void PedimentFigures(Bay bay, float half, float y, float rise, float wall, float inset)
         {
-            MeshBuilder marble = Mesh(Part.Marble);
-            marble.Tint = new Color(0.98f, 0.92f, 0.84f);
-            for (int i = 1; i <= 4; i++)
+            foreach (float s in new[] { -1f, 1f })
             {
-                foreach (float s in new[] { -1f, 1f })
+                bool left = s < 0f;
+                God(0.195f, left ? Look.Statesman : Look.Woman, Act.Idle, 0f, 0.72f, 20f, false);
+                God(0.325f, left ? Look.Woman : Look.Statesman, Act.Talk, left ? 0.3f : 0.6f, 0.61f, 35f, false);
+                God(0.45f, left ? Look.Man : Look.Fighter, left ? Act.Talk : Act.Idle, 0.2f, 0.49f, 40f, false);
+                God(0.585f, left ? Look.Statesman : Look.Woman, Act.Sit, 0f, 0.48f, 62f, false);
+                God(0.77f, Look.Fighter, Act.Sit, 0.4f, 0.38f, -90f, true);
+
+                // tall: how high he would stand, as a part of the gable; turn: away from the front, towards its middle
+                void God(float at, Look look, Act act, float moment, float tall, float turn, bool lying)
                 {
-                    float t = 0.13f + i * 0.155f, x = s * half * t, room = rise * (1f - t) * 0.74f;
-                    float w = Mathf.Max(0.2f, room * 0.22f);
-                    marble.Lathe(bay.At(x, y + 0.03f, depth), new[] { new Vector2(w * 1.1f, 0f), new Vector2(w * 0.85f, room * 0.35f), new Vector2(w, room * 0.68f), new Vector2(w * 0.35f, room * 0.8f) }, 8);
-                    marble.Ellipsoid(bay.At(x, y + room * 0.88f, depth), Vector3.one * (room * 0.12f), 5, 8);
-                    Vector3 shoulder = bay.At(x, y + room * 0.68f, depth), hand = bay.At(x + s * room * 0.42f, y + room * 0.42f, depth - 0.12f);
-                    marble.Cylinder(shoulder, hand - shoulder, w * 0.4f, w * 0.24f, Vector3.Distance(shoulder, hand), 6);
+                    if (!(RomanFigures.Cut(look, act, 1, moment) is { } cut))
+                    {
+                        return; // not recorded, or no people in this scene: the gable has its wreath
+                    }
+
+                    if (lying)
+                    {
+                        LayDown(cut.points, cut.normals);
+                    }
+
+                    float size = tall * rise / 1.8f;
+                    Quaternion way = Quaternion.Euler(0f, s * turn, 0f);
+                    float low = float.MaxValue, near = float.MaxValue, far = float.MinValue;
+                    for (int i = 0; i < cut.points.Length; i++)
+                    {
+                        Vector3 p = cut.points[i] = way * cut.points[i] * size;
+                        (low, near, far) = (Mathf.Min(low, p.y), Mathf.Min(near, p.z), Mathf.Max(far, p.z));
+                    }
+
+                    float flat = Mathf.Min(1f, inset * 1.1f / (far - near)), seat = act == Act.Sit && !lying ? 0.44f * size : 0f;
+                    for (int i = 0; i < cut.points.Length; i++)
+                    {
+                        // He looks along Z in the model, out of the gable here, with his back in the wall.
+                        Vector3 p = cut.points[i], n = way * cut.normals[i];
+                        n.z /= flat;
+                        cut.points[i] = bay.At(s * half * at - p.x, y + p.y - (lying ? low : 0f), wall + 0.04f - (p.z - near) * flat);
+                        cut.normals[i] = (bay.Along * -n.x + Vector3.up * n.y - bay.Out * n.z).normalized;
+                    }
+
+                    Mesh(Part.Marble).Shape(cut.points, cut.normals, cut.corners, bay.Along + bay.Out * 0.7f); // aslant, or the veins would run to streaks on their sides
+                    if (seat > 0f)
+                    {
+                        Mesh(Part.Marble).Box(bay.At(s * half * at, y + seat * 0.5f, wall - inset * 0.3f), new Vector3(0.5f * size, seat, inset * 0.6f), bay.FacingOut);
+                    }
                 }
             }
+        }
 
-            marble.Tint = Color.white;
+        /// <summary>Makes one who lies back on his arm of one who sits: his shins go out straight and his back leans.</summary>
+        private static void LayDown(Vector3[] points, Vector3[] normals)
+        {
+            const float seat = 0.5f, knee = 0.42f;
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = points[i];
+                float shin = Mathf.Clamp01((seat + 0.02f - p.y) / 0.14f) * Mathf.Clamp01((p.z - 0.2f) / 0.12f), lean = Mathf.Clamp01((p.y - seat) / 0.25f) * Mathf.Clamp01((0.35f - p.z) / 0.1f);
+                Turn(new Vector3(0f, seat, knee), Quaternion.Euler(-78f * shin, 0f, 0f));
+                Turn(new Vector3(0f, seat, 0f), Quaternion.Euler(-38f * lean, 0f, 0f));
+
+                void Turn(Vector3 joint, Quaternion by)
+                {
+                    points[i] = joint + by * (points[i] - joint);
+                    normals[i] = by * normals[i];
+                }
+            }
         }
 
         /// <summary>One leaf of a bronze door: x from its hinge towards the middle.</summary>
