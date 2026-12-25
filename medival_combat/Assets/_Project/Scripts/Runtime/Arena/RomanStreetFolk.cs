@@ -382,7 +382,7 @@ namespace MedievalCombat.Arena
             {
                 Person person = _people[i];
                 // Those far off take a step every few frames, and then a longer one.
-                int every = !sparing || person.Distance < _reach[0] ? 1 : person.Distance < _reach[1] ? 2 : 4;
+                int every = !sparing || person.Distance < Mathf.Max(_reach[0], SolidWithin) ? 1 : person.Distance < _reach[1] ? 2 : 4;
                 person.Moved += seconds;
                 if ((_turn + i) % every != 0)
                 {
@@ -416,6 +416,12 @@ namespace MedievalCombat.Arena
                     _near.Add(person);
                 }
 
+                ShadowCastingMode shadows = (!sparing && _shadows >= ShadowWithin) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                if (person.Renderer.shadowCastingMode != shadows)
+                {
+                    person.Renderer.shadowCastingMode = shadows;
+                }
+
                 if (sparing && distance > 5f && Vector3.Dot(off, looking) < distance * -0.1f)
                 {
                     continue; // behind him: his shadow may stand still
@@ -432,12 +438,6 @@ namespace MedievalCombat.Arena
                 if (person.Slot < 0)
                 {
                     Record(person, level);
-                }
-
-                ShadowCastingMode shadows = (!sparing && _shadows >= ShadowWithin) || distance < _shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
-                if (person.Renderer.shadowCastingMode != shadows)
-                {
-                    person.Renderer.shadowCastingMode = shadows;
                 }
 
                 person.Body.localPosition = person.At;
@@ -531,12 +531,11 @@ namespace MedievalCombat.Arena
             Act act = person.Act;
             if (person.Blocked)
             {
-                if (RomanFigures.Of(person.Look, Act.Idle, 0) == null)
+                act = RomanFigures.Of(person.Look, Act.Idle, 0) != null ? Act.Idle : Act.Guard;
+                if (RomanFigures.Of(person.Look, act, 0) == null)
                 {
-                    return (act, Mathf.Repeat(person.Phase, 1f)); // a horse just stands
+                    return (person.Act, Mathf.Repeat(person.Phase, 1f)); // a horse just stands
                 }
-
-                act = Act.Idle;
             }
 
             bool walks = person.Route != null && !person.Halted && !person.Blocked;
@@ -603,6 +602,7 @@ namespace MedievalCombat.Arena
             Record(person, 0);
             person.Slot = -1;
             whole.Who = null;
+            whole.Stand(null);
         }
     }
 }

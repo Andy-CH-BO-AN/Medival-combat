@@ -17,6 +17,8 @@ namespace MedievalCombat.Arena
         /// <summary>So often it is looked who is near (s), and so many change at a time.</summary>
         private const float Every = 0.1f;
         private const int AtOnce = 12;
+        /// <summary>With all of them out, the farthest makes room for somebody nearer than he is by this much (m).</summary>
+        private const float Nearer = 1.5f;
 
         private readonly Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person> _out = new Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person>();
         private readonly List<(float distance, ColosseumCrowd.Placed who)> _near = new List<(float, ColosseumCrowd.Placed)>();
@@ -96,9 +98,26 @@ namespace MedievalCombat.Arena
             }
 
             _near.Sort((a, b) => a.distance.CompareTo(b.distance));
-            for (int i = 0; i < Mathf.Min(AtOnce, _near.Count) && _out.Count < Most; i++)
+            _leaving.Clear();
+            if (_out.Count + AtOnce > Most)
+            {
+                _leaving.AddRange(_out.Keys);
+                _leaving.Sort((a, b) => (b.Position - eye).sqrMagnitude.CompareTo((a.Position - eye).sqrMagnitude));
+            }
+
+            for (int i = 0, farthest = 0; i < Mathf.Min(AtOnce, _near.Count); i++)
             {
                 ColosseumCrowd.Placed who = _near[i].who;
+                if (_out.Count >= Most)
+                {
+                    if (farthest >= _leaving.Count || (_leaving[farthest].Position - eye).magnitude < Mathf.Sqrt(_near[i].distance) + Nearer)
+                    {
+                        break; // whoever comes next is farther off still
+                    }
+
+                    Return(_leaving[farthest++]);
+                }
+
                 float seat = who.Act == RomanStreetFolk.Act.Cheer ? 0f : RomanStreetFolk.SeatHeight * who.Scale;
                 _out[who] = _folk.Arrive(who.Look, who.Act, who.Moment, who.Position + Vector3.down * seat, who.Yaw, who.Scale, who.Dye, who.Skin);
                 ColosseumCrowd.Hide(who, true);
