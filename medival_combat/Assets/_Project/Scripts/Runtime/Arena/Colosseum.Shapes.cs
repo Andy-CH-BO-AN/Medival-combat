@@ -325,10 +325,10 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A gable over an entablature: the wall behind, the sloping cornices, a wreath in the middle and an ornament on each corner.</summary>
-        private void Pediment(Bay bay, float half, float y, float rise, float front, float back, float wreath)
+        private void Pediment(Bay bay, float half, float y, float rise, float front, float back, float wreath, float inset = 0.22f)
         {
             MeshBuilder white = Mesh(Part.Marble), roof = Mesh(Part.RoofTile), gold = Mesh(Part.Gold);
-            float recess = front + 0.22f, thick = 0.2f;
+            float recess = front + inset, thick = 0.2f;
             Vector3 l = bay.At(-half, y, recess), r = bay.At(half, y, recess), apex = bay.At(0f, y + rise, recess);
             Color before = white.Tint;
             white.Tint = new Color(0.86f, 0.80f, 0.74f);

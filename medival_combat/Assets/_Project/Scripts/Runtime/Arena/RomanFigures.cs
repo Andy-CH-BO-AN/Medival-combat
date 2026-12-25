@@ -140,6 +140,35 @@ namespace MedievalCombat.Arena
             return mesh;
         }
 
+        /// <summary>
+        /// The moment (0 to 1) of what somebody does, as plain points to cut in stone: metres, he stands on zero
+        /// and looks along Z. Null where it was not recorded. Any thread may ask, once <see cref="Read"/> is through.
+        /// </summary>
+        public static (Vector3[] points, Vector3[] normals, int[] corners)? Cut(Look look, Act act, int level, float moment)
+        {
+            Clip clip = Of(look, act, level);
+            if (clip == null)
+            {
+                return null;
+            }
+
+            int frame = Mathf.Min(clip.Frames - 1, (int)(moment * clip.Frames));
+            var points = new Vector3[clip.Places];
+            var normals = new Vector3[clip.Places];
+            for (int i = 0; i < clip.Places; i++)
+            {
+                Point(clip.At + (frame * clip.Places + i) * 9, out points[i], out normals[i]);
+            }
+
+            var corners = new int[clip.SkinCorners.Length + clip.ClothCorners.Length];
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = clip.Place[i < clip.SkinCorners.Length ? clip.SkinCorners[i] : clip.ClothCorners[i - clip.SkinCorners.Length]];
+            }
+
+            return (points, normals, corners);
+        }
+
         /// <summary>The whole model of a figure, hung on its bones.</summary>
         public static Mesh MeshOf(Figure figure)
         {

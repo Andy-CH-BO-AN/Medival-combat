@@ -196,6 +196,11 @@ namespace MedievalCombat.Arena
             }
 
             yield return true;
+            if (streetFolk != null)
+            {
+                RomanFigures.Read(streetFolk); // the temples have some of them in stone
+            }
+
             foreach (bool step in GrowSaplings())
             {
                 yield return step;
