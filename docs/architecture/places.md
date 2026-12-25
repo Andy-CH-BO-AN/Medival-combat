@@ -14,6 +14,8 @@
 | `FireFlicker`、`Flames` | 火 |
 | `RidingLimits` | 坐騎禁區 |
 
+產生的物件標 `HideFlags.DontSave`，才不會存進場景檔。`FindObjectsByType` 找不到標過的物件，所以播放時的活人（村民、守衛）不要標；要找場地的其他東西，用 `Generated` 底下的子物件或自己的清單（例如 `Spot.All`）。
+
 各場地入口：
 
 - 競技場 `Colosseum` + `ColosseumLayout` → [colosseum.md](colosseum.md)
