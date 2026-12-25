@@ -347,7 +347,7 @@ namespace MedievalCombat.Tests
             yield return null;
             yield return null;
 
-            Assert.That(Object.FindObjectsByType<LookSpot>().Any(spot => spot.Title == "箭道起點"), Is.True, "the stone where the range begins");
+            Assert.That(Spot.All.Any(spot => spot is LookSpot && spot.Title == "箭道起點"), Is.True, "the stone where the range begins");
             Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_10m_")), Is.True, "a 10 m target");
             Assert.That(Object.FindObjectsByType<TrainingDummy>().Any(dummy => dummy.name.StartsWith("Target_100m_")), Is.True, "a 100 m target");
             Assert.That(Object.FindObjectsByType<TrainingMountHome>().Length, Is.EqualTo(9), "nine paddock mounts");

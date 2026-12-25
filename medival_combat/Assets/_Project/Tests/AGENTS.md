@@ -2,7 +2,7 @@
 
 新增、修改、刪除或 review 這個資料夾裡的測試前先讀。專案共用規則在 repo 根目錄的 `AGENTS.md`。舊測試有不合的地方，改到那個測試時再順手改，不用一次改完。
 
-目標：測試紅了，代表玩家會遇到的事壞了；全部跑完要快到大家願意每次都跑。
+目標：測試紅了，代表玩家會遇到的事壞了；跑起來要快到大家願意每次改完都跑。
 
 ## 1. 先決定要不要寫
 
@@ -98,11 +98,11 @@ while (_contacts.Count == 0)
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |
 | 陣營（打不到自己人）、小隊找路、聽令守住和停火、不站在別人頭上、擠成一團不會被壓到地下 | `SquadTests` |
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
-| 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
+| 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
-| 騎乘的移動、戰鬥、長槍、AI、腳步聲 | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
+| 騎乘的移動、戰鬥、長槍、AI、腳步聲；草地練武場（`MountTests`） | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
 | 玩家移動、輸入（含爬梯子的按鍵）、第一人稱身體 | `FirstPersonMotorTests`、`PlayerCombatInputTests`、`FirstPersonBodyTests` |
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
@@ -115,12 +115,15 @@ while (_contacts.Count == 0)
 
 ```bash
 M=.ai/skills/fix-hand-animation/scripts/muted_unity.py
-python3 $M test BowTests ShieldTests   # 改到的 suite
-python3 $M test                        # 全部，發 PR 前跑
+python3 $M test BowTests ShieldTests   # 平常：只跑相關的 suite
+python3 $M test                        # 全部：只在下面說的兩種情況
 ```
 
-- 全部跑完會列出最慢的 15 個。新加的 case 如果在裡面，先縮小它。
-- PR 的 Validation 寫通過幾個、總共幾個、花多少秒。沒有在 Unity 跑過就直接寫沒跑過，不可以用型別檢查代替。
+- 在本機只跑相關的 suite，發 PR 前也一樣：新增或改到的測試，加上第 7 節裡負責這次改動的 suite。`docs/architecture/` 的子檔也有寫各系統的測試。只改文件就不用跑。
+- 只有兩種情況跑全部：使用者要求，或改到很多系統共用的程式，用第 7 節縮不出範圍。
+- 新的 git worktree 先複製 `Library/` 再跑，見 `docs/architecture/editor.md` 的「新的 git worktree」。
+- 跑完會列出最慢的 15 個。新加的 case 如果在裡面，先縮小它。
+- PR 的 Validation 寫跑了哪些 suite、通過幾個、總共幾個、花多少秒。沒有在 Unity 跑過就直接寫沒跑過，不可以用型別檢查代替。
 
 ## Review 時問
 

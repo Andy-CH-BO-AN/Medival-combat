@@ -879,8 +879,8 @@ namespace MedievalCombat.Arena
             Vector3 millPos = L.WatermillPosition;
             SpawnGuard(new Vector3(millPos.x - 4.4f, 0f, millPos.z - 2.6f), Vector3.left, NextMelee());
 
-            // 5. Market square guards (4): corners outside the duel clearing.
-            foreach ((float x, float z) in new[] { (-12.2f, -10.8f), (12.2f, -10.8f), (11.8f, 11.4f), (-11.8f, 11.4f) })
+            // 5. Market square guards (4): corners outside the duel clearing, beside the houses there and not in them.
+            foreach ((float x, float z) in new[] { (-10.2f, -10.5f), (9.6f, -11.4f), (11.8f, 11.4f), (-14.4f, 10.4f) })
             {
                 SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), x < 0f ? NextBow() : NextMelee());
             }

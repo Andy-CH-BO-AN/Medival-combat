@@ -218,13 +218,14 @@ namespace MedievalCombat.AI
             }
 
             _behindSomething = best == null && hidden != null;
-            if (_behindSomething && Station != null)
+            bool sentForHim = hidden != null && Station?.Only != null && Station.Only(hidden.transform.position); // round a table, if one is in the way
+            if (_behindSomething && Station != null && !sentForHim)
             {
                 _behindSomething = false;
                 hidden = null; // he does not leave his post for one he does not see
             }
 
-            if (_behindSomething && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
+            if (_behindSomething && !sentForHim && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
             {
                 _behindSomething = false;
                 hidden = null; // on the other side of a house: the squad will come to him
