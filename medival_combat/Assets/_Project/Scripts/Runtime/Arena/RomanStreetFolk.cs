@@ -684,7 +684,7 @@ namespace MedievalCombat.Arena
                     int wanted = distance < _reach[0] ? 0 : distance < _reach[1] ? 1 : 2;
                     // Finer at once, coarser only when he is clearly past the line.
                     level = level < 0 || wanted < level || (wanted > level && distance > _reach[level] * 1.12f) ? wanted : level;
-                    if (person.Level >= 0 && level < person.Level && ++finer > FinerAtOnce)
+                    if (person.Slot < 0 && person.Level >= 0 && level < person.Level && ++finer > FinerAtOnce)
                     {
                         level = person.Level;
                     }

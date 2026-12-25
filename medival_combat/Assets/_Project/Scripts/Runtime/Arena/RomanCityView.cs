@@ -90,7 +90,7 @@ namespace MedievalCombat.Arena
         private Camera _camera;
         private Vector3 _seenFrom = new Vector3(0f, -999f, 0f), _seenTowards;
         private float _edge = 51f; // of the picture, left and right (degrees)
-        private float _nearer = 1f; // how much nearer things seemed then
+        private float _nearer = 1f, _edgeThen; // how much nearer things seemed when it was last decided, and the edge then
         private readonly bool[] _facing = new bool[L.ExitTunnelDegrees.Length];
         private Environment.WeatherKind _weather; // when he left the arena
         private bool _up, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
@@ -162,12 +162,12 @@ namespace MedievalCombat.Arena
         public void Look(Vector3 eye, Vector3 way)
         {
             (Eye, Looking) = (eye, way);
-            if (!_force && Sparing == _sparedBefore && FarSight.Times == _nearer && (eye - _seenFrom).sqrMagnitude < 0.09f && Vector3.Dot(way, _seenTowards) > TurnedCos)
+            if (!_force && Sparing == _sparedBefore && FarSight.Times == _nearer && Mathf.Abs(_edge - _edgeThen) < 0.5f && (eye - _seenFrom).sqrMagnitude < 0.09f && Vector3.Dot(way, _seenTowards) > TurnedCos)
             {
                 return;
             }
 
-            (_seenFrom, _seenTowards, _force, _sparedBefore, _nearer) = (eye, way, false, Sparing, FarSight.Times);
+            (_seenFrom, _seenTowards, _force, _sparedBefore, _nearer, _edgeThen) = (eye, way, false, Sparing, FarSight.Times, _edge);
             float d = eye.x * eye.x + eye.z * eye.z < 16f * 16f ? -5f : Offset(eye);
             _up = eye.y > (_up ? DownBelow : UpAbove);
             // Changing sides in the middle of a tunnel, or by dropping in over the wall (a flying camera).

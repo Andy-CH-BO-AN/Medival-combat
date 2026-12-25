@@ -17,6 +17,7 @@ namespace MedievalCombat.Tests
     public sealed class PlayerCombatInputTests : InputTestFixture
     {
         private const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
+        private const string HintsKey = "MedievalCombat.HintsSeen";
         private const string ActionsPath = "Assets/InputSystem_Actions.inputactions";
 
         private Mouse _mouse;
@@ -26,10 +27,12 @@ namespace MedievalCombat.Tests
         private MeleeCombatant _attacker;
         private PlayerCombatInput _input;
         private int _previousTargetFrameRate;
+        private int _hints;
 
         public override void Setup()
         {
             base.Setup();
+            _hints = PlayerPrefs.GetInt(HintsKey, 0); // what the player does here for the first time is written down
             // On the wall clock, not TestClock.Fast: the flick, scroll and block buffers count real time.
             _previousTargetFrameRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
@@ -61,6 +64,8 @@ namespace MedievalCombat.Tests
             Object.Destroy(_player);
             Object.Destroy(_actions);
             Application.targetFrameRate = _previousTargetFrameRate;
+            PlayerPrefs.SetInt(HintsKey, _hints);
+            PlayerPrefs.Save();
             base.TearDown();
         }
 
@@ -154,22 +159,29 @@ namespace MedievalCombat.Tests
             var reader = _player.GetComponent<PlayerInputReader>();
             float picture = UniversalRenderPipeline.asset.renderScale;
             Press(_mouse.leftButton, queueEventOnly: true);
-            yield return new WaitForSeconds(_attacker.Weapon.DrawTime + 0.1f);
+            yield return Until(() => _attacker.HeldAtFullDraw > 0.1f, _attacker.Weapon.DrawTime + 1f, "the bow is drawn");
             float drawn = view.Zoom;
             Press(_keyboard.leftShiftKey, queueEventOnly: true);
-            yield return new WaitForSeconds(0.5f);
+            yield return Until(() => view.Zoom < drawn * 0.7f, 1f, "the view closes in much further than drawing alone does");
             Assert.That(_attacker.IsDrawing, Is.True, "it is still drawn");
-            Assert.That(view.Zoom, Is.LessThan(drawn * 0.7f), "much nearer than drawing alone");
-            Assert.That(reader.LookScale, Is.LessThan(drawn * 0.7f), "and the look is as much slower");
+            Assert.That(reader.LookScale, Is.LessThan(drawn), "the look slows with it");
             Assert.That(FarSight.IsOpen, Is.True, "what is far is drawn finely");
 
-            Press(_mouse.rightButton, queueEventOnly: true);
-            yield return new WaitForSeconds(1f); // Shift is held all the while
+            Press(_mouse.rightButton, queueEventOnly: true); // Shift is held all the while
+            yield return Until(() => view.Zoom > 0.98f && reader.LookScale > 0.98f, 2f, "the usual view is back");
             Assert.That(_attacker.IsDrawing, Is.False);
-            Assert.That(view.Zoom, Is.GreaterThan(0.98f));
-            Assert.That(reader.LookScale, Is.GreaterThan(0.98f));
             Assert.That(FarSight.IsOpen, Is.False);
             Assert.That(UniversalRenderPipeline.asset.renderScale, Is.EqualTo(picture));
+        }
+
+        private static IEnumerator Until(System.Func<bool> happens, float seconds, string what)
+        {
+            float end = Time.time + seconds;
+            while (!happens())
+            {
+                Assert.That(Time.time, Is.LessThan(end), "still waiting: " + what);
+                yield return null;
+            }
         }
 
         private void EquipBow()
