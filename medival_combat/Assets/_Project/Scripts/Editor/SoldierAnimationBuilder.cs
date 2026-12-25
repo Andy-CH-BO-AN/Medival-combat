@@ -24,6 +24,7 @@ namespace MedievalCombat.EditorTools
     {
         public const string Folder = "Assets/_Project/Animations/KayKit";
         public const string ControllerPath = "Assets/_Project/Animations/Soldier.controller";
+        private const string WalkClip = "Soldier_Walk", WalkBackClip = "Soldier_WalkBack";
         private const string UpperMaskPath = "Assets/_Project/Animations/UpperBody.mask";
 
         private static readonly string[] Files =
@@ -131,6 +132,11 @@ namespace MedievalCombat.EditorTools
             controller.AddParameter(SoldierAnimation.KickTime, AnimatorControllerParameterType.Float);
             controller.AddParameter(SoldierAnimation.Mirror, AnimatorControllerParameterType.Bool);
 
+            // Its walks lift the knees as high as its run does: baked down (see PlainWalk).
+            var rig = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Rig_Medium_MovementBasic.fbx");
+            clips[WalkClip] = PlainWalk.Bake(Clip("Walking_A"), rig, $"Assets/_Project/Animations/{WalkClip}.anim");
+            clips[WalkBackClip] = PlainWalk.Bake(Clip("Walking_Backwards"), rig, $"Assets/_Project/Animations/{WalkBackClip}.anim");
+
             BuildLocomotion(controller, Clip);
             BuildUpperBody(controller, Clip);
             BuildKick(controller, Clip);
@@ -151,9 +157,9 @@ namespace MedievalCombat.EditorTools
             tree.useAutomaticThresholds = false;
             // Speeds in metres per second, roughly how fast each clip's feet travel.
             tree.AddChild(clip("Idle_A"), Vector2.zero);
-            tree.AddChild(clip("Walking_A"), new Vector2(0f, 1.6f));
+            tree.AddChild(clip(WalkClip), new Vector2(0f, 1.6f));
             tree.AddChild(clip("Running_A"), new Vector2(0f, 4.5f));
-            tree.AddChild(clip("Walking_Backwards"), new Vector2(0f, -1.6f));
+            tree.AddChild(clip(WalkBackClip), new Vector2(0f, -1.6f));
             tree.AddChild(clip("Running_Strafe_Left"), new Vector2(-3.5f, 0f));
             tree.AddChild(clip("Running_Strafe_Right"), new Vector2(3.5f, 0f));
             move.speedParameterActive = true;
