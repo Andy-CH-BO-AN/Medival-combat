@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
@@ -213,6 +214,21 @@ namespace MedievalCombat.Tests
             Assert.That(town.Generated.Find("Boundary").GetComponent<InvisibleWall>(), Is.Not.Null);
         }
 
+        [Test]
+        public void WhoHasNoTools_DoesNotMimeHisWork_AndSaysThatTheSceneIsOld()
+        {
+            var man = new GameObject("Man of an old scene");
+            var arms = man.AddComponent<RestingArms>();
+            LogAssert.Expect(LogType.Warning, new Regex("Build All Scenes"));
+            arms.Do(Chore.Chop, 0f);
+            Assert.That(arms.Doing, Is.EqualTo(Chore.Wait));
+            arms.Do(Chore.Sack, 0f);
+            Assert.That(arms.Doing, Is.EqualTo(Chore.None));
+            arms.Do(Chore.Talk, 0f);
+            Assert.That(arms.Doing, Is.EqualTo(Chore.Talk), "that needs none");
+            Object.DestroyImmediate(man);
+        }
+
         [UnityTest]
         public IEnumerator TownVillagers_AreBusy_DropItInABrawl_AndCalmDownOnceTheirEnemyIsDead()
         {
@@ -228,6 +244,8 @@ namespace MedievalCombat.Tests
             TownVillagerBrain[] brains = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
             foreach (TownVillagerBrain brain in brains)
             {
+                Townsperson one = Townsperson.Of(brain.gameObject);
+                Assert.That(one != null && one.Tools != null, Is.True, $"{brain.name} has no tools: run Medieval Combat > Build All Scenes");
                 Assert.That(brain.GetComponent<RestingArms>().IsBusy, Is.True, $"{brain.name} has something to do");
                 Animator animator = brain.GetComponentInChildren<Animator>();
                 foreach (HumanBodyBones hand in new[] { HumanBodyBones.LeftHand, HumanBodyBones.RightHand })

@@ -1,6 +1,7 @@
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.AI
 {
@@ -30,6 +31,8 @@ namespace MedievalCombat.AI
         private float _busy;
         private float _since;
         private Transform _tool;
+        /// <summary>One word about it for each scene is enough.</summary>
+        private static Scene _warnedIn;
 
         /// <summary>What he does where he stands, or carries about.</summary>
         public Chore Doing { get; private set; }
@@ -39,7 +42,6 @@ namespace MedievalCombat.AI
         /// <param name="phase">Seconds he is ahead of the others at it.</param>
         public void Do(Chore chore, float phase)
         {
-            Doing = chore;
             _since = phase;
             if (_tool != null)
             {
@@ -49,6 +51,18 @@ namespace MedievalCombat.AI
 
             Townsperson one = Townsperson.Of(gameObject);
             GameObject tool = one != null && one.Tools != null ? one.Tools.For(chore) : null;
+            if (tool == null && Chores.NeedsTool(chore))
+            {
+                // Better idle than hewing the air with an empty hand.
+                chore = Chores.IsCarrying(chore) ? Chore.None : Chore.Wait;
+                if (_warnedIn != gameObject.scene)
+                {
+                    _warnedIn = gameObject.scene;
+                    Debug.LogWarning($"[RestingArms] {name} has no tools: the scene is older than its people. Run Medieval Combat > Build All Scenes (scripts/build-macos.sh --scenes).", this);
+                }
+            }
+
+            Doing = chore;
             if (tool != null)
             {
                 _tool = Instantiate(tool, transform).transform;
@@ -62,7 +76,7 @@ namespace MedievalCombat.AI
             _health = GetComponent<Health>();
             _motor = GetComponent<FirstPersonMotor>();
             _body = GetComponent<SoldierBody>();
-            _seen = GetComponentInChildren<SkinnedMeshRenderer>();
+            _seen = (_body != null && _body.Model != null ? _body.Model.transform : transform).GetComponentInChildren<SkinnedMeshRenderer>();
             Animator animator = GetComponentInChildren<Animator>();
             if (animator == null || !animator.isHuman)
             {

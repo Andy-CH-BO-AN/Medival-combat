@@ -292,6 +292,7 @@ namespace MedievalCombat.Arena
                         Fine(Part.StoneWall).Box(new Vector3(-0.28f, 2.5f, -0.1f), new Vector3(0.28f, 4.1f, 0.4f), Tone(1.04f));
                         Fine(Part.StoneWall).Beam(new Vector3(0f, 2.42f, 0.8f), new Vector3(0f, 2.98f, 0.3f), 0.7f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
                         Fine(Part.StoneWall).Beam(new Vector3(0f, 4.02f, 0.48f), new Vector3(0f, 4.6f, -0.02f), 0.62f, 0.12f, new Vector3(0f, 0.7f, 0.7f), Tone(1.15f));
+                        Solid(_colStone, new Vector3(-0.32f, -0.2f, -0.1f), new Vector3(0.32f, 2.5f, 0.72f));
                     });
                     if (i < 2)
                     {
@@ -575,8 +576,9 @@ namespace MedievalCombat.Arena
                 Crate(new Vector3(-0.68f, 0.56f, 0.28f), Next(-40f, 40f), 0.5f, 0.38f);
                 Sack(new Vector3(0.2f, 0f, 0.72f), 0.55f, false);
                 Sack(new Vector3(-0.28f, 0f, 0.85f), 0.48f, false);
+                Solid(_colWood, new Vector3(-1.08f, 0f, -0.32f), new Vector3(1.1f, 0.92f, 0.62f));
+                Solid(_colWood, new Vector3(-0.5f, 0f, 0.62f), new Vector3(0.42f, 0.5f, 1.05f)); // the sacks
                 AtTown();
-                _colWood.Box(at + Vector3.up * 0.45f, new Vector3(1.9f, 0.95f, 1.7f));
             }
         }
 
@@ -979,13 +981,20 @@ namespace MedievalCombat.Arena
                 Vector3 pier = bc + X * px;
                 // The abutments stop below the deck, which comes down to the road over them.
                 float bottom = L.RiverBedY - 0.65f, top = px == 0f ? 0.95f : -0.04f;
-                stone.Box(pier + Vector3.up * ((bottom + top) * 0.5f), new Vector3(2.2f, top - bottom, bridgeW + 0.5f), bRot);
+                foreach (MeshBuilder mesh in new[] { stone, _colStone })
+                {
+                    mesh.Box(pier + Vector3.up * ((bottom + top) * 0.5f), new Vector3(2.2f, top - bottom, bridgeW + 0.5f), bRot);
+                }
+
                 if (px == 0f)
                 {
                     // A pointed cutwater up- and downstream parts the current: a square pillar set cornerwise.
                     foreach (float sz in new[] { -1f, 1f })
                     {
-                        stone.Box(pier + Z * (sz * (bridgeW * 0.5f + 0.25f)) + Vector3.up * ((bottom + 0.55f) * 0.5f), new Vector3(1.5f, 0.55f - bottom, 1.5f), bRot * Quaternion.Euler(0f, 45f, 0f));
+                        foreach (MeshBuilder mesh in new[] { stone, _colStone })
+                        {
+                            mesh.Box(pier + Z * (sz * (bridgeW * 0.5f + 0.25f)) + Vector3.up * ((bottom + 0.55f) * 0.5f), new Vector3(1.5f, 0.55f - bottom, 1.5f), bRot * Quaternion.Euler(0f, 45f, 0f));
+                        }
                     }
                 }
             }

@@ -47,6 +47,9 @@ namespace MedievalCombat.AI
         /// <summary>Done on the way as well; the others only where one stands.</summary>
         public static bool IsCarrying(Chore chore) => chore == Chore.Basket || chore == Chore.Sack;
 
+        /// <summary>Makes no sense with bare hands.</summary>
+        public static bool NeedsTool(Chore chore) => chore == Chore.Chop || chore == Chore.Hammer || chore == Chore.Stir || chore == Chore.Sweep || chore == Chore.Fork || IsCarrying(chore);
+
         public static Pose At(Chore chore, float t)
         {
             switch (chore)
@@ -82,14 +85,16 @@ namespace MedievalCombat.AI
                         8f, 0f, 10f, 6f * Sin(t * 0.35f));
                 }
 
-                case Chore.Chop:
+                case Chore.Chop: // with one hand; the other keeps out of the way
                 {
                     float c = Mathf.Repeat(t, 2.6f) / 2.6f;
-                    float up = Smooth(0f, 0.4f, c) - Smooth(0.46f, 0.56f, c), down = Smooth(0.46f, 0.56f, c) - Smooth(0.8f, 1f, c);
-                    Vector3 upper = Between(V(-0.12f, -0.74f, 0.62f), V(-0.22f, 0.45f, 0.86f), V(-0.02f, -0.62f, 0.78f), up, down);
-                    Vector3 lower = Between(V(0.36f, -0.1f, 0.92f), V(0.42f, 0.82f, -0.1f), V(0.16f, -0.62f, 0.76f), up, down);
-                    return Arms(upper, lower, Mirrored(upper), Mirrored(lower), 4f - 10f * up + 30f * down, 0f, 10f - 14f * up, 0f,
-                        Between(V(0f, 0.7f, 0.55f), V(0f, -0.1f, -1f), V(0f, -0.12f, 1f), up, down), -0.11f);
+                    float up = Smooth(0f, 0.42f, c) - Smooth(0.48f, 0.57f, c), down = Smooth(0.48f, 0.57f, c) - Smooth(0.8f, 1f, c);
+                    return Arms(Between(V(-0.24f, -0.93f, 0.12f), V(-0.3f, -0.88f, 0.24f), V(-0.22f, -0.92f, -0.1f), up, down),
+                        Between(V(0.55f, -0.52f, 0.62f), V(0.3f, -0.3f, 0.86f), V(0.42f, -0.72f, 0.4f), up, down),
+                        Between(V(0.16f, -0.86f, 0.42f), V(0.42f, 0.3f, 0.72f), V(0.02f, -0.56f, 0.83f), up, down),
+                        Between(V(-0.1f, 0.1f, 0.98f), V(-0.04f, 0.96f, 0.1f), V(-0.08f, -0.26f, 0.96f), up, down),
+                        5f - 9f * up + 19f * down, 10f * up - 6f * down, 12f - 10f * up, 0f,
+                        Between(V(0f, 0.62f, 0.78f), V(0f, 0.35f, -1f), V(-0.02f, -0.16f, 1f), up, down));
                 }
 
                 case Chore.Mend:

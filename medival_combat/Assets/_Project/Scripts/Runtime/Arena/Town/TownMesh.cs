@@ -243,6 +243,16 @@ namespace MedievalCombat.Arena
             Surface(sides, rings, Point, (_, __) => color, flip: true);
         }
 
+        /// <summary>Adds the shape alone to a mesh that things bump into.</summary>
+        public void CopyTo(MeshBuilder solid)
+        {
+            for (int i = 0; i < _triangles.Count; i += 3)
+            {
+                Vector3 a = _vertices[_triangles[i]], b = _vertices[_triangles[i + 1]], c = _vertices[_triangles[i + 2]];
+                solid.Triangle(a, b, c, Vector3.Cross(b - a, c - a).normalized);
+            }
+        }
+
         public Mesh ToMesh(string name)
         {
             var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };

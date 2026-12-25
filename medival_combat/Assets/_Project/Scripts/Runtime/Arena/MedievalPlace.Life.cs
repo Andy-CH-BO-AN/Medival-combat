@@ -150,6 +150,8 @@ namespace MedievalCombat.Arena
 
                 Sheet(Fine(Part.Bark), steps, 4, On, Tone(1.3f, 0.2f), On(0.5f, 0.5f) - (On(0.5f, 0f) + On(0.5f, 0.5f)) * 0.5f);
             }
+
+            _colWood.Box((start + end) * 0.5f + Vector3.up * 0.35f, new Vector3(length, 0.7f, 0.1f), Quaternion.LookRotation(aside, Vector3.up));
         }
 
         // ------------------------------------------------------------------ livestock

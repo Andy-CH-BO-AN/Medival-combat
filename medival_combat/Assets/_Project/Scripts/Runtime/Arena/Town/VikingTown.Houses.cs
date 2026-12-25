@@ -199,11 +199,11 @@ namespace MedievalCombat.Arena
                 TownMesh shingle = Mesh(Part.Shingle);
                 for (int r = 0; r < rows; r++)
                 {
-                    float v0 = (float)r / rows, v1 = Mathf.Min(1f, (r + 1.12f) / rows), jitter = r * 13.7f;
+                    float v0 = (float)r / rows, v1 = Mathf.Min(1f, (r + 1.12f) / rows), jitter = r * 13.7f, end = r == rows - 1 ? -0.04f : 0.02f; // the last row down past the boards
                     Color32 tone = Tone(1.05f, 0.18f, 1f, 0.05f);
                     float Ragged(float u) => (L.Noise(u * length * 2f, jitter, 0.22f, noise) - 0.5f) * 0.09f / slope;
                     shingle.Surface(along, 1, (u, v) => On(u, Mathf.Lerp(v0, v1 + Ragged(u), v)) + out3 * Mathf.Lerp(0.02f, lift, v), (_, __) => tone, flip, new Vector2(Next(0f, 1f), Next(0f, 1f)));
-                    shingle.Surface(along, 1, (u, v) => On(u, v1 + Ragged(u)) + out3 * Mathf.Lerp(lift, 0.02f, v), (_, __) => TownMesh.Paint(Color.white * 0.45f, 0f), flip);
+                    shingle.Surface(along, 1, (u, v) => On(u, v1 + Ragged(u)) + out3 * Mathf.Lerp(lift, end, v), (_, __) => TownMesh.Paint(Color.white * 0.45f, 0f), flip);
                 }
             }
 

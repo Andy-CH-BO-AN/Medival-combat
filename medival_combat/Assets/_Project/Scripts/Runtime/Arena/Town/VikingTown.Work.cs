@@ -24,8 +24,8 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>From the feet to what an axe comes down on.</summary>
-        private const float AxeReach = 1.15f;
+        /// <summary>From the feet to what an axe comes down on: ahead, and to the right.</summary>
+        private const float AxeReach = 0.75f, AxeAside = 0.08f;
 
         private readonly List<Workplace> _workplaces = new List<Workplace>();
 
@@ -81,7 +81,7 @@ namespace MedievalCombat.Arena
                 Mesh(Part.Bark).Log(middle - half, middle + half, 0.055f, 0.05f, 4, Tone(1.5f, 0.2f, 0.2f, 0.1f), Next(0f, 3f), 0f, cut);
             }
 
-            Work(Chore.Chop, at.x, at.z, yaw, new Vector3(-AxeReach, 0f, 0f), Vector3.right);
+            Work(Chore.Chop, at.x, at.z, yaw, new Vector3(-AxeReach, 0f, AxeAside), Vector3.right);
         }
 
         /// <summary>A net hung over a pole between two trestles, to be mended.</summary>

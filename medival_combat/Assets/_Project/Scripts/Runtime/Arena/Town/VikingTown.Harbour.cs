@@ -33,7 +33,7 @@ namespace MedievalCombat.Arena
             }
 
             // Drawn up on the pebbles.
-            foreach ((float x, float yaw) in new[] { (16f, 80f), (27f, 110f), (56f, 75f), (66f, 95f), (92f, 70f) })
+            foreach ((float x, float yaw) in new[] { (16f, 80f), (27f, 110f), (59.3f, 75f), (66f, 95f), (92f, 70f) })
             {
                 float z = -20f;
                 while (L.Inland(x, z) > 5.5f && z > -80f)

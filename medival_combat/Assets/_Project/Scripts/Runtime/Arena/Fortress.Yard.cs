@@ -154,7 +154,7 @@ namespace MedievalCombat.Arena
                 float a = u * Mathf.PI * 2f, w = r * (v < 0.55f ? 0.86f + 0.2f * Mathf.Sin(v / 0.55f * Mathf.PI * 0.6f) : 1.04f * Mathf.Cos((v - 0.55f) / 0.45f * Mathf.PI * 0.5f));
                 w *= 0.93f + 0.14f * Noise(Mathf.Cos(a) * 1.4f + at.x, Mathf.Sin(a) * 1.4f + v * 2f + at.z, 0.5f);
                 return at + new Vector3(Mathf.Cos(a) * w, v * tall, Mathf.Sin(a) * w);
-            }, (_, __) => Tone(1.35f, 0.04f), true);
+            }, (_, __) => Tone(1.35f, 0.04f));
             Fine(Part.Bark).Log(at + Vector3.up * (tall - 0.2f), at + Vector3.up * (tall + 0.4f), 0.035f, 0.03f, 6, Tone(1f));
             Stand(at, 0f, r * 1.6f, r * 1.6f);
             _colWood.Cylinder(at, Vector3.up, r, r * 0.55f, tall, 10);

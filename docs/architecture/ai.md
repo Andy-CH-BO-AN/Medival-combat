@@ -40,6 +40,6 @@ Partial：
 - **樣子**：每種人一個模型、一個材質。貼圖是沒染色的，`FolkLit` 用遮罩把頭髮和兩種布各染一色。`Townsperson` 放在 prefab 上，存著 2 到 3 套染好的材質；`Townsperson.Dress(人, 編號)` 換一套，執行時不產生新材質。要加人或改顏色，改 `TownsfolkBuilder` 的表。
 - **做事**：`Chore` 是在做什麼，`Chores.At` 是那件事在某一秒的姿勢（手臂方向、彎腰、轉頭、工具朝向），`RestingArms.Do` 叫一個人去做。腿還是 `Animator` 在動。提籃和扛袋走路時也做，其他的站著才做。
 - **打架和躲避優先**：`TownVillagerBrain` 被惹到、或 `Refuge` 帶他去躲時，`RestingArms` 在四分之一秒內放手，工具收起來。平靜後回到原位再接著做。
-- **工具**：`ToolSet` 記每件事拿什麼。握的地方在工具的原點，工具朝 +Y。
+- **工具**：`ToolSet` 記每件事拿什麼。握的地方在工具的原點，工具朝 +Y。居民的 prefab 還沒有工具時（場景比程式舊），需要工具的事不做，改成站著，並在 log 提醒重建場景。
 
 測試：`DuelistBrainTests`；弓在 `BowTests`；騎兵在 `CavalryBrainTests`；小隊在 `SquadTests`。
