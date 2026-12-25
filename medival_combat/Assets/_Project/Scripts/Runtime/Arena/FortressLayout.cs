@@ -180,8 +180,8 @@ namespace MedievalCombat.Arena
         {
             new Plot(-18.2f, 31.2f, -32.5f, 13f, 7f), new Plot(-31.6f, 16.2f, -63.4f, 13f, 7f), new Plot(-33.8f, -1.8f, -104f, 13f, 7f),
         };
-        public static readonly Plot Stable = new Plot(37.6f, 21.6f, 105f, 11f, 5f);
-        public static readonly Plot Paddock = new Plot(35.5f, 10.4f, 0f, 10f, 7f);
+        public static readonly Plot Stable = new Plot(33.2f, 20.9f, 75f, 11f, 5f);
+        public static readonly Plot Paddock = new Plot(35.5f, 8f, 0f, 10f, 7f);
         public static readonly Plot Smithy = new Plot(31.6f, 31.4f, -20f, 6.4f, 5f);
         public static readonly Plot Store = new Plot(15f, -29.4f, 157.4f, 12f, 6.2f);
         public static readonly Plot Shed = new Plot(32f, -18.6f, 128f, 9f, 4f);
@@ -203,7 +203,7 @@ namespace MedievalCombat.Arena
                 (middle, main, 2.3f), (main, mainOut, 2.2f), (mainOut, new Vector2(-34f, -84f), 2.1f), (new Vector2(-34f, -84f), new Vector2(-40f, -140f), 2f),
                 (middle, east, 1.9f), (east, eastOut, 1.8f), (eastOut, new Vector2(92f, 6f), 1.8f), (new Vector2(92f, 6f), new Vector2(150f, 26f), 1.7f),
                 (middle, P(Forecourt.ToWorld(0f, 0f, 0f)), 1.8f), (middle, new Vector2(-22f, 12f), 1.8f), (new Vector2(-22f, 12f), new Vector2(-24f, -4f), 1.5f),
-                (new Vector2(-22f, 12f), new Vector2(-12f, 23f), 1.5f), (new Vector2(18f, 0f), new Vector2(29f, 20f), 1.6f), (new Vector2(29f, 20f), new Vector2(30f, 27f), 1.5f),
+                (new Vector2(-22f, 12f), new Vector2(-12f, 23f), 1.5f), (new Vector2(18f, 0f), new Vector2(28f, 20f), 1.6f), (new Vector2(28f, 20f), new Vector2(29f, 27f), 1.5f),
                 (middle, new Vector2(13f, -23f), 1.7f), (new Vector2(13f, -21f), new Vector2(27f, -15f), 1.5f),
             };
         }
