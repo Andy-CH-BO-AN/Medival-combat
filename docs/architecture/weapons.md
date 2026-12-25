@@ -17,8 +17,17 @@
 
 目前 catalog 裡的武器：單手劍、單手矛、雙手矛、手斧、大斧、長劍、空手、弓、獵弓、闊刃長槍、軍旗槍。帶盾時滾輪會跳過雙手武器。
 
+## 鞘
+
+`WeaponDefinition.scabbardPrefab` 有東西的武器可以掛在腰上（目前只有羅馬短劍 `W_Gladius`，不在 catalog 裡，玩家選不到）。
+
+- 規則在 `MeleeCombatant.Sheath`：`Sheathe()`、`Unsheathe()`、`TakeInHand()`。`InHand` 從 0（在鞘裡）到 1（在手裡），拔 0.95 秒、收 1.2 秒；到 1 之前不能出手也不能擋。帶盾時不能收。
+- 樣子在 `SoldierBody.Sheath`：伸手去握、抽出、舉起。鞘掛在骨盆上，跟著走路擺。被打倒時還沒拔的留在鞘裡（`Mannequin`）。
+- 別的場景要用：給角色這把武器，開始時 `Sheathe(atOnce: true)`，要打時 `Unsheathe()`。`TownVillagerBrain` 自己會叫。
+- 模型用 `scripts/gen-gladius.py` 產生。
+
 ## 盾
 
 `ShieldDefinition`：格擋半角、擋一下扣多少耐力、盾擊時間。六面：鷹徽、聖騎士、雙頭鷹、狂戰士、龍紋、月桂。舉盾比武器擋得寬，但不能 parry。
 
-模型路徑和授權見 [assets.md](assets.md)。測試：`ArmoryTests` 對模型和數值；各武器特性在 `ShieldTests`、`AxeTests`、`SpearTests`、`LongswordTests`、`UnarmedKickTests`、`BowTests`。
+模型路徑和授權見 [assets.md](assets.md)。測試：`ArmoryTests` 對模型和數值；鞘在 `MeleeAttackTests`；各武器特性在 `ShieldTests`、`AxeTests`、`SpearTests`、`LongswordTests`、`UnarmedKickTests`、`BowTests`。

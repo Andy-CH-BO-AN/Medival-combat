@@ -38,6 +38,9 @@ namespace MedievalCombat.Combat
         [SerializeField] private WeaponDefinition alternateGrip;
         [SerializeField, Min(0.05f)] private float gripSwitchTime = 0.35f;
 
+        [Tooltip("Hangs at the left hip and holds this weapon while there is peace. Its origin is where the grip is when the blade is in. None: it is always in the hand.")]
+        [SerializeField] private GameObject scabbardPrefab;
+
         [Header("Guard pose (view space)")]
         [Tooltip("Hold this weapon in its own guard pose instead of the fighter's.")]
         [SerializeField] private bool overrideGuard;
@@ -180,6 +183,7 @@ namespace MedievalCombat.Combat
         public float ShaftDamageScale => shaftDamageScale;
         public GameObject ModelPrefab => modelPrefab;
         public Vector3 ModelOffset => modelOffset;
+        public GameObject ScabbardPrefab => scabbardPrefab;
         public float SupportGrip => supportGrip;
         public bool IsTwoHanded => handedness == Handedness.TwoHanded;
         public WeaponDefinition AlternateGrip => alternateGrip;
