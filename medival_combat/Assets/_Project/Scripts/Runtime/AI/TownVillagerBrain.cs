@@ -161,6 +161,7 @@ namespace MedievalCombat.AI
             {
                 _nextAttackAt = Time.time + Mathf.Lerp(0.15f, 0.55f, Roll());
                 _nextOrbitFlipAt = Time.time + Mathf.Lerp(1.2f, 2.8f, Roll());
+                ForgetWay();
             }
         }
 
@@ -314,6 +315,7 @@ namespace MedievalCombat.AI
             _targetCombatant = null;
             _targetKnown = false;
             _wonAt = float.PositiveInfinity;
+            ForgetWay();
             if (_self.IsDrawing)
             {
                 _self.CancelDraw();
@@ -349,9 +351,14 @@ namespace MedievalCombat.AI
             }
 
             Vector3 to = _homeAt - transform.position;
+            if (GoesRound || to.sqrMagnitude > NearHome * NearHome)
+            {
+                to = Toward(_homeAt) - transform.position;
+            }
+
             to.y = 0f;
             // Pushed a little aside he stays there; but once he goes back he goes all the way, to where his work is.
-            float off = to.magnitude;
+            float off = GoesRound ? 1f : to.magnitude; // round a corner he is not there yet
             bool away = off > (_homing ? 0.12f : 0.5f);
             _homing = away;
             _returning &= away;
@@ -378,6 +385,11 @@ namespace MedievalCombat.AI
         private void Face(float dt)
         {
             Vector3 aimPoint = _self.HasBow ? AimPoint() : Target.position + Vector3.up * aimHeight;
+            if (GoesRound && !_self.HasBow && FlatToTarget().sqrMagnitude > 4f)
+            {
+                aimPoint = _round[0] + Vector3.up * aimHeight; // he looks where he goes
+            }
+
             Vector3 to = aimPoint - transform.position;
             to.y = 0f;
             if (to.sqrMagnitude < 1e-4f)
@@ -516,7 +528,8 @@ namespace MedievalCombat.AI
 
             Vector3 slotOffset = new Vector3(Mathf.Cos(_orbitAngle), 0f, Mathf.Sin(_orbitAngle)) * desiredRadius;
             Vector3 desiredPoint = Target.position + slotOffset;
-            Vector3 toDesired = desiredPoint - transform.position;
+            Vector3 next = Toward(Target.position);
+            Vector3 toDesired = (GoesRound ? next : desiredPoint) - transform.position;
             toDesired.y = 0f;
 
             Vector3 moveWorld = Vector3.zero;
@@ -591,6 +604,10 @@ namespace MedievalCombat.AI
             bool targetBlocking = _targetCombatant != null && _targetCombatant.IsBlocking;
             float kickReach = _self.ApproximateKickReach - 0.08f;
             float punchReach = Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.15f;
+            if (distance <= Mathf.Max(kickReach, punchReach) && IsBehindWall())
+            {
+                return;
+            }
 
             // Kick a blocking target (or mix in an occasional kick) when in close range.
             if (distance <= kickReach && ((targetBlocking && Roll() < kickAgainstBlockChance) || (!_defending && Roll() < kickMixupChance)))

@@ -158,6 +158,18 @@ namespace MedievalCombat.AI
             }
 
             _motor.SpeedScale = _self.MoveScale;
+            if (!_inSight)
+            {
+                Vector3 way = Toward(Target.position) - transform.position;
+                if (GoesRound)
+                {
+                    way.y = 0f;
+                    way.Normalize();
+                    _motor.SetMoveInput(new Vector2(Vector3.Dot(way, transform.right), Vector3.Dot(way, transform.forward)), false);
+                    return;
+                }
+            }
+
             float distance = FlatToTarget().magnitude;
             float forward = 0f;
             if (!_inSight || distance > ArcherFar)

@@ -532,6 +532,34 @@ namespace MedievalCombat.Tests
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
         }
 
+        /// <summary>He used to push against the wall. Out by the door and round the house he has some twenty metres to go.</summary>
+        [UnityTest]
+        public IEnumerator TavernGuest_ComesOutByTheDoor_ForWhoStandsBehindHisHouse()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            NavGround.Build(RaidPlan.Of(town.gameObject).Ground);
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>().Teleport(new Vector3(15.0f, 0f, -7.3f), 0f);
+            yield return null;
+
+            TownVillagerBrain guest = town.Villagers.Where(v => town.Sheltered(v.position))
+                .OrderBy(v => Vector3.Distance(v.position, player.transform.position)).First().GetComponent<TownVillagerBrain>();
+            guest.Provoke(player.transform);
+            float end = Time.time + 12f;
+            while (town.Sheltered(guest.transform.position) || Vector3.Distance(guest.transform.position, player.transform.position) > 2.5f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"he is at {guest.transform.position}");
+                yield return null;
+            }
+        }
+
         /// <summary>The first villager and everybody who comes when he is struck: not the miller, who is across the river.</summary>
         private static TownVillagerBrain[] WithinEarshot(MedievalTown town) =>
             town.Villagers.Where(v => Vector3.Distance(v.position, town.Villagers[0].position) < 45f).Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
