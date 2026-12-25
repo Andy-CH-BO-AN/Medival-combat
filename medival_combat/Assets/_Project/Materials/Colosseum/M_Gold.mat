@@ -39,16 +39,16 @@ Material:
     m_Floats:
     - _BumpScale: 1
     - _Cull: 2
-    - _Drift: 0.18
+    - _Drift: 0.4
     - _Metallic: 0.8
     - _Moss: 0
     - _Saturation: 1
-    - _Smoothness: 0.65
+    - _Smoothness: 0.55
     - _Splash: 0
     - _Streaks: 0
     - _Through: 0
     m_Colors:
-    - _BaseColor: {r: 0.78, g: 0.62, b: 0.27, a: 1}
+    - _BaseColor: {r: 0.6, g: 0.44, b: 0.2, a: 1}
     - _MossColor: {r: 0.24, g: 0.27, b: 0.13, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

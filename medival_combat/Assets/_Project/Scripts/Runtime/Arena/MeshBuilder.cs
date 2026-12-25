@@ -22,6 +22,7 @@ namespace MedievalCombat.Arena
         private readonly List<Color32> _colors = new List<Color32>();
         private Color32 _tone = new Color32(128, 128, 128, 255);
         private Vector2 _shift;
+        private Color _tint = Color.white;
 
         /// <summary>Gives each piece (box, cylinder, ...) its own tone; the mesh then has vertex colours, tint / 2.</summary>
         public System.Random Vary { get; set; }
@@ -29,6 +30,16 @@ namespace MedievalCombat.Arena
         public float Spread { get; set; } = 0.14f;
         /// <summary>Boxes run the texture's V along their longest side, as the grain runs in a beam.</summary>
         public bool GrainAlong { get; set; }
+        /// <summary>Colours the pieces that follow, on top of their own tone (needs <see cref="Vary"/>): a dyed cloth, a red marble.</summary>
+        public Color Tint
+        {
+            get => _tint;
+            set
+            {
+                _tint = value;
+                NewPiece(); // loose quads take the tone of the piece before them
+            }
+        }
 
         public int VertexCount => _vertices.Count;
         public int TriangleCount => _triangles.Count / 3;
@@ -58,6 +69,15 @@ namespace MedievalCombat.Arena
         {
             float w = Vector3.Distance(a, b), h = Vector3.Distance(b, c);
             Quad(a, b, c, d, normal, normal, normal, normal, normal, Vector2.zero, new Vector2(w, h));
+        }
+
+        /// <summary>A flat quad (or, with two corners in one place, a triangle) with a UV of its own at each corner.</summary>
+        public void Slab(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 uvA, Vector2 uvB, Vector2 uvC, Vector2 uvD)
+        {
+            int i = _uvs.Count;
+            Quad(a, b, c, d, normal, normal, normal, normal, normal, uvA, uvC);
+            _uvs[i + 1] = uvB;
+            _uvs[i + 3] = uvD;
         }
 
         /// <summary>
@@ -126,7 +146,8 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void NewPiece()
+        /// <summary>Boxes, cylinders and the like start a piece of their own; call this before loose quads that make up one.</summary>
+        internal void NewPiece()
         {
             if (Vary == null)
             {
@@ -134,8 +155,150 @@ namespace MedievalCombat.Arena
             }
 
             float level = 1f + ((float)Vary.NextDouble() * 2f - 1f) * Spread, warm = ((float)Vary.NextDouble() - 0.5f) * 0.08f;
-            _tone = new Color32((byte)(127f * level * (1f + warm)), (byte)(127f * level), (byte)(127f * level * (1f - warm)), 255);
+            _tone = new Color32((byte)Mathf.Min(255f, 127f * level * (1f + warm) * Tint.r), (byte)Mathf.Min(255f, 127f * level * Tint.g),
+                (byte)Mathf.Min(255f, 127f * level * (1f - warm) * Tint.b), 255);
             _shift = GrainAlong ? new Vector2((float)Vary.NextDouble() * 7f, (float)Vary.NextDouble() * 7f) : Vector2.zero;
+        }
+
+        /// <summary>
+        /// A block with any eight corners, 0-3 round one end and 4-7 behind them round the other (a wedge
+        /// of an arch, a leaning slab), flat-shaded.
+        /// </summary>
+        public void Block(params Vector3[] c)
+        {
+            NewPiece();
+            Vector3 middle = Vector3.zero;
+            foreach (Vector3 corner in c)
+            {
+                middle += corner * 0.125f;
+            }
+
+            void Face(int a, int b, int d, int e)
+            {
+                Vector3 n = Vector3.Cross(c[b] - c[a], c[d] - c[a]).normalized;
+                if (Vector3.Dot(n, (c[a] + c[b] + c[d] + c[e]) * 0.25f - middle) < 0f) n = -n;
+                Quad(c[a], c[b], c[d], c[e], n);
+            }
+
+            Face(0, 1, 2, 3);
+            Face(4, 5, 6, 7);
+            Face(0, 1, 5, 4);
+            Face(1, 2, 6, 5);
+            Face(2, 3, 7, 6);
+            Face(3, 0, 4, 7);
+        }
+
+        /// <summary>
+        /// Turned on a lathe: the profile (radius, height) goes round an upright axis through
+        /// <paramref name="foot"/>, smooth but for corners sharper than about 50°. With <paramref name="flutes"/>
+        /// every other upright edge is cut in, as a column's are (then segments is twice their number).
+        /// </summary>
+        public void Lathe(Vector3 foot, Vector2[] profile, int segments, bool flutes = false)
+        {
+            NewPiece();
+            float mean = 0f;
+            foreach (Vector2 p in profile)
+            {
+                mean += p.x / profile.Length;
+            }
+
+            var ways = new Vector3[segments + 1];
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                ways[i] = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            }
+
+            Vector2 Out(int k) // outward in the profile's plane, of the piece from k to k + 1
+            {
+                Vector2 along = profile[k + 1] - profile[k];
+                return new Vector2(along.y, -along.x).normalized;
+            }
+
+            float v = 0f;
+            for (int k = 0; k < profile.Length - 1; k++)
+            {
+                Vector2 low = profile[k], high = profile[k + 1], n = Out(k);
+                float length = Vector2.Distance(low, high);
+                if (length < 1e-4f)
+                {
+                    continue;
+                }
+
+                Vector2 below = k > 0 ? Out(k - 1) : n, above = k < profile.Length - 2 ? Out(k + 1) : n;
+                Vector2 n0 = Vector2.Dot(below, n) > 0.64f ? (below + n).normalized : n, n1 = Vector2.Dot(above, n) > 0.64f ? (above + n).normalized : n;
+                for (int i = 0; i < segments; i++)
+                {
+                    float cut0 = flutes && i % 2 == 1 ? 0.93f : 1f, cut1 = flutes && i % 2 == 0 ? 0.93f : 1f;
+                    Vector3 w0 = ways[i], w1 = ways[i + 1], mid = (w0 + w1).normalized;
+                    Vector3 a = foot + w0 * (low.x * cut0) + Vector3.up * low.y, b = foot + w1 * (low.x * cut1) + Vector3.up * low.y;
+                    Vector3 c = foot + w1 * (high.x * cut1) + Vector3.up * high.y, d = foot + w0 * (high.x * cut0) + Vector3.up * high.y;
+                    Vector3 facing = mid * n.x + Vector3.up * n.y;
+                    float u0 = Mathf.PI * 2f * mean * i / segments, u1 = Mathf.PI * 2f * mean * (i + 1) / segments;
+                    if (flutes)
+                    {
+                        Vector3 flat = Vector3.Cross(b - a, d - a).normalized;
+                        flat = Vector3.Dot(flat, facing) < 0f ? -flat : flat;
+                        Quad(a, b, c, d, flat, flat, flat, flat, flat, new Vector2(u0, v), new Vector2(u1, v + length));
+                        continue;
+                    }
+
+                    Quad(a, b, c, d, w0 * n0.x + Vector3.up * n0.y, w1 * n0.x + Vector3.up * n0.y, w1 * n1.x + Vector3.up * n1.y, w0 * n1.x + Vector3.up * n1.y,
+                        facing, new Vector2(u0, v), new Vector2(u1, v + length));
+                }
+
+                v += length;
+            }
+        }
+
+        /// <summary>
+        /// A bent sheet (hanging cloth, a sail, a vault) through (columns + 1) × (rows + 1) points, smooth,
+        /// its front towards <paramref name="facing"/>.
+        /// </summary>
+        public void Sheet(int columns, int rows, System.Func<int, int, Vector3> at, Vector3 facing)
+        {
+            NewPiece();
+            int wide = columns + 1;
+            var points = new Vector3[wide * (rows + 1)];
+            var normals = new Vector3[points.Length];
+            for (int r = 0; r <= rows; r++)
+            {
+                for (int c = 0; c <= columns; c++)
+                {
+                    points[r * wide + c] = at(c, r);
+                }
+            }
+
+            Vector3 total = Vector3.zero;
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < columns; c++)
+                {
+                    int i = r * wide + c;
+                    Vector3 n = Vector3.Cross(points[i + wide + 1] - points[i], points[i + wide] - points[i + 1]);
+                    normals[i] += n;
+                    normals[i + 1] += n;
+                    normals[i + wide] += n;
+                    normals[i + wide + 1] += n;
+                    total += n;
+                }
+            }
+
+            float side = Vector3.Dot(total, facing) < 0f ? -1f : 1f;
+            float width = 0f, height = 0f;
+            for (int c = 0; c < columns; c++) width += Vector3.Distance(points[c], points[c + 1]);
+            for (int r = 0; r < rows; r++) height += Vector3.Distance(points[r * wide], points[(r + 1) * wide]);
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < columns; c++)
+                {
+                    int i = r * wide + c;
+                    Vector3 front = Vector3.Cross(points[i + wide + 1] - points[i], points[i + wide] - points[i + 1]) * side;
+                    Quad(points[i], points[i + 1], points[i + wide + 1], points[i + wide], (normals[i] * side).normalized, (normals[i + 1] * side).normalized,
+                        (normals[i + wide + 1] * side).normalized, (normals[i + wide] * side).normalized, front,
+                        new Vector2(width * c / columns, height * r / rows), new Vector2(width * (c + 1) / columns, height * (r + 1) / rows));
+                }
+            }
         }
 
         private void Paint(int vertices)

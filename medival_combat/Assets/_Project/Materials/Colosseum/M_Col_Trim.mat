@@ -24,31 +24,31 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 8e79516d9ff644e99b1f55e1346bf1bc, type: 3}
-        m_Scale: {x: 0.8130081, y: 0.8130081}
+        m_Texture: {fileID: 2800000, guid: 2e4c44bf88d246441b4f6c7c63af02ea, type: 3}
+        m_Scale: {x: 0.3125, y: 0.3125}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 627c881a9e5e4fdcbeee7385cc1442e5, type: 3}
+        m_Texture: {fileID: 2800000, guid: a1e82332919edd626d1966d22cb4994a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: 961839febf9c4cb8b7f4f3dd1825dea3, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2716a3637fc7d239802fe0db3f535655, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpScale: 1.35
+    - _BumpScale: 1
     - _Cull: 2
     - _Drift: 0.42
     - _Metallic: 0
     - _Moss: 0.14
     - _Saturation: 1
-    - _Smoothness: 0.62
+    - _Smoothness: 0.8
     - _Splash: 0.45
     - _Streaks: 0.52
     - _Through: 0
     m_Colors:
-    - _BaseColor: {r: 0.92, g: 0.87, b: 0.8, a: 1}
+    - _BaseColor: {r: 0.9, g: 0.86, b: 0.8, a: 1}
     - _MossColor: {r: 0.24, g: 0.27, b: 0.13, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

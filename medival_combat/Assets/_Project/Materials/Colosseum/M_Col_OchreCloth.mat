@@ -25,7 +25,7 @@ Material:
     m_TexEnvs:
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: a6347a61d3754ec7bff88cca0cf852cb, type: 3}
-        m_Scale: {x: 3.6941261, y: 3.6941261}
+        m_Scale: {x: 3.694126, y: 3.694126}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
         m_Texture: {fileID: 2800000, guid: 232c4532b9f947dcb4bd27634d7432db, type: 3}
@@ -46,9 +46,22 @@ Material:
     - _Smoothness: 0.28
     - _Splash: 0
     - _Streaks: 0.14
-    - _Through: 0.42
+    - _Through: 0.35
     m_Colors:
     - _BaseColor: {r: 1.08, g: 0.8, b: 0.42, a: 1}
     - _MossColor: {r: 0.24, g: 0.27, b: 0.13, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &4228157333175076457
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 11

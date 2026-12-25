@@ -21,13 +21,22 @@ namespace MedievalCombat.Arena
             const float railThick = 0.22f;
             float w = L.PodiumStairWidth;
             float rise = L.PodiumHeight / steps;
-            MeshBuilder trim = Mesh(Part.Trim), riser = Mesh(Part.Riser), walkway = Mesh(Part.Walkway);
+            MeshBuilder trim = Mesh(Part.Facade), riser = Mesh(Part.Riser), walkway = Mesh(Part.Walkway);
 
             foreach ((float footDeg, float topDeg, float landingEndDeg) in L.PodiumStairs)
             {
                 float footRad = footDeg * Mathf.Deg2Rad;
                 float topRad = topDeg * Mathf.Deg2Rad;
                 float landRad = landingEndDeg * Mathf.Deg2Rad;
+                trim.NewPiece();
+
+                // The cheek of the stairs is one wall: its courses run through from step to step.
+                void Cheek(float a0, float a1, float d, float y0, float y1, float top, Vector3 facing)
+                {
+                    float u0 = ArcLength(footRad, a0, -w), u1 = ArcLength(footRad, a1, -w);
+                    trim.Slab(L.Point(a0, d, y0), L.Point(a1, d, y1), L.Point(a1, d, top), L.Point(a0, d, top), facing,
+                        new Vector2(u0, y0), new Vector2(u1, y1), new Vector2(u1, top), new Vector2(u0, top));
+                }
 
                 // Steps climbing along the inner face of the podium wall.
                 for (int i = 0; i < steps; i++)
@@ -46,10 +55,10 @@ namespace MedievalCombat.Arena
                     // Step top tread, front riser, and arena-facing masonry cheek wall.
                     walkway.Quad(in0 + Vector3.up * y1, in1 + Vector3.up * y1, out1 + Vector3.up * y1, out0 + Vector3.up * y1, Vector3.up);
                     riser.Quad(in0 + Vector3.up * y0, out0 + Vector3.up * y0, out0 + Vector3.up * y1, in0 + Vector3.up * y1, -upDir);
-                    trim.Quad(in0, in1, in1 + Vector3.up * (y1 + railHeight), in0 + Vector3.up * (y1 + railHeight), -n);
+                    Cheek(t0, t1, -w, 0f, 0f, y1 + railHeight, -n);
                     // Inner cheek & coping of the stair parapet.
                     Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f);
-                    riser.Quad(rIn0 + Vector3.up * y1, rIn1 + Vector3.up * y1, rIn1 + Vector3.up * (y1 + railHeight), rIn0 + Vector3.up * (y1 + railHeight), n);
+                    Cheek(t0, t1, -w + railThick, y1, y1, y1 + railHeight, n);
                     walkway.Quad(in0 + Vector3.up * (y1 + railHeight), in1 + Vector3.up * (y1 + railHeight),
                         rIn1 + Vector3.up * (y1 + railHeight), rIn0 + Vector3.up * (y1 + railHeight), Vector3.up);
 
@@ -79,9 +88,9 @@ namespace MedievalCombat.Arena
                     _collision.Quad(in0 + Vector3.up * y, in1 + Vector3.up * y, out1 + Vector3.up * y, out0 + Vector3.up * y, Vector3.up);
 
                     // Masonry support wall & parapet along the sand-facing edge of the landing.
-                    trim.Quad(in0, in1, in1 + Vector3.up * (y + railHeight), in0 + Vector3.up * (y + railHeight), -n);
+                    Cheek(t0, t1, -w, 0f, 0f, y + railHeight, -n);
                     Vector3 rIn0 = L.Point(t0, -w + railThick, 0f), rIn1 = L.Point(t1, -w + railThick, 0f);
-                    riser.Quad(rIn0 + Vector3.up * y, rIn1 + Vector3.up * y, rIn1 + Vector3.up * (y + railHeight), rIn0 + Vector3.up * (y + railHeight), n);
+                    Cheek(t0, t1, -w + railThick, y, y, y + railHeight, n);
                     walkway.Quad(in0 + Vector3.up * (y + railHeight), in1 + Vector3.up * (y + railHeight),
                         rIn1 + Vector3.up * (y + railHeight), rIn0 + Vector3.up * (y + railHeight), Vector3.up);
                     _collision.Quad(in0, in1, in1 + Vector3.up * (y + railHeight), in0 + Vector3.up * (y + railHeight), -n);

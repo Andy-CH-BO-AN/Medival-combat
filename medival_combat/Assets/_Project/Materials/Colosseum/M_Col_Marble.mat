@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-1420422161666908390
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
-  version: 11
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -37,31 +24,44 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 16f71e061f1e4749b05ba4e40600eb10, type: 3}
-        m_Scale: {x: 0.6666667, y: 0.6666667}
+        m_Texture: {fileID: 2800000, guid: a3cd0f0e477099805f6d506d64365d25, type: 3}
+        m_Scale: {x: 0.5, y: 0.5}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: cd3aedd7e33f48c286fcf019dfb6137a, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2745c08cf7370fc3051269478808969a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: 068cc12205ee48338109ce1d79e9fa78, type: 3}
+        m_Texture: {fileID: 2800000, guid: e0e93ee24c1f42f1cc5e2ebfe731b55b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpScale: 1.05
+    - _BumpScale: 1
     - _Cull: 2
     - _Drift: 0.25
     - _Metallic: 0
     - _Moss: 0.04
     - _Saturation: 1
-    - _Smoothness: 0.78
+    - _Smoothness: 0.9
     - _Splash: 0.12
     - _Streaks: 0.22
     - _Through: 0
     m_Colors:
-    - _BaseColor: {r: 1.06, g: 1.03, b: 0.98, a: 1}
+    - _BaseColor: {r: 0.9, g: 0.87, b: 0.82, a: 1}
     - _MossColor: {r: 0.24, g: 0.27, b: 0.13, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &-1420422161666908390
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Editor::UnityEditor.Rendering.Universal.AssetVersion
+  version: 11
