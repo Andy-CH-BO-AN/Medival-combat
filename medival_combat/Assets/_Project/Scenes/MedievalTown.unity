@@ -890,6 +890,7 @@ MonoBehaviour:
       shield: {fileID: 11400000, guid: 0beeca48e28f04b568ef5567729d730a, type: 2}
     - weapon: {fileID: 11400000, guid: e8ad7acc6cb8444c89b7c1655bc268b9, type: 2}
       shield: {fileID: 11400000, guid: b57c08d6181034973a9f904d1c5e2dbc, type: 2}
+  fireMaterial: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
 --- !u!4 &1975098776
 Transform:
   m_ObjectHideFlags: 0

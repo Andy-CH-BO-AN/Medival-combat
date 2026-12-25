@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MedievalCombat.Arena
@@ -209,17 +210,50 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>Where <see cref="FramedWall"/> has windows, along it.</summary>
+        protected static List<Opening> WindowsIn(float reach, float y0, float y1, bool ground, bool front, bool side)
+        {
+            var windows = new List<Opening>();
+            int bays = BaysOf(reach, side);
+            float bay = reach * 2f / bays, tall = WindowHeight(y0, y1);
+            for (int i = 0; i < bays; i++)
+            {
+                if (HasWindow(i, bays, ground, front, side))
+                {
+                    windows.Add(new Opening(-reach + bay * (i + 0.5f), y1 - 0.42f - tall, 0.31f, tall));
+                }
+            }
+
+            return windows;
+        }
+
+        private static int BaysOf(float reach, bool side) => side && reach > 3.9f ? 5 : 3;
+
+        private static float WindowHeight(float y0, float y1) => Mathf.Min(0.95f, y1 - y0 - 0.85f);
+
+        private static bool HasWindow(int i, int bays, bool ground, bool front, bool side)
+        {
+            bool end = i == 0 || i == bays - 1, centre = i == bays / 2;
+            return !(centre && front && ground) && (side ? (bays == 3 ? !centre || !ground : !end && (!centre || !ground)) : centre && !ground);
+        }
+
         /// <summary>A framed wall facing +Z, <paramref name="outwards"/> from the middle.</summary>
-        protected void FramedWall(Part plaster, float reach, float outwards, float y0, float y1, float timber, Color paint, bool ground, bool front, bool side)
+        /// <param name="holes">The doors and windows of the wall behind, which is there already: only the timber is drawn, and what is in the windows.</param>
+        protected void FramedWall(Part plaster, float reach, float outwards, float y0, float y1, float timber, Color paint, bool ground, bool front, bool side, List<Opening> holes = null)
         {
             float seed = Next(0f, 900f);
-            Sheet(Fine(plaster), Mathf.CeilToInt(reach * 2f / 0.55f), 5, (u, v) =>
+            bool pierced = holes != null;
+            int way = pierced ? holes.FindIndex(o => o.Sill < y0) : -1; // in
+            if (!pierced)
             {
-                float x = Mathf.Lerp(-reach, reach, u), y = Mathf.Lerp(y1, y0, v);
-                return new Vector3(x, y, outwards + (Noise(x + seed, y * 1.3f, 0.8f) - 0.5f) * 0.045f);
-            }, Tone(1f, 0.05f), Vector3.forward);
+                Sheet(Fine(plaster), Mathf.CeilToInt(reach * 2f / 0.55f), 5, (u, v) =>
+                {
+                    float x = Mathf.Lerp(-reach, reach, u), y = Mathf.Lerp(y1, y0, v);
+                    return new Vector3(x, y, outwards + (Noise(x + seed, y * 1.3f, 0.8f) - 0.5f) * 0.045f);
+                }, Tone(1f, 0.05f), Vector3.forward);
+            }
 
-            int bays = side ? (reach > 3.9f ? 5 : 3) : 3;
+            int bays = BaysOf(reach, side);
             float bay = reach * 2f / bays, face = outwards + 0.035f;
             for (int i = 0; i <= bays; i++)
             {
@@ -231,20 +265,31 @@ namespace MedievalCombat.Arena
 
             foreach (float y in new[] { y0 + 0.09f, y1 - 0.09f })
             {
+                if (way >= 0 && y < y1 - 0.5f)
+                {
+                    // The sill beam runs on both sides of the way in.
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        Beam(new Vector3(holes[way].X + s * (holes[way].Half + 0.02f), y, face + 0.012f), new Vector3(s * (reach + 0.05f), y, face + 0.012f), 0.2f, 0.15f, Vector3.forward, Tone(timber));
+                    }
+
+                    continue;
+                }
+
                 Beam(new Vector3(-reach - 0.05f, y + Next(-0.015f, 0.015f), face + 0.012f), new Vector3(reach + 0.05f, y + Next(-0.015f, 0.015f), face + 0.012f), 0.2f, 0.15f, Vector3.forward, Tone(timber));
             }
 
-            float middle = (y0 + y1) * 0.5f, tall = y1 - y0, window = Mathf.Min(0.95f, tall - 0.85f);
+            float middle = (y0 + y1) * 0.5f, window = WindowHeight(y0, y1);
             for (int i = 0; i < bays; i++)
             {
                 float x = -reach + bay * (i + 0.5f), hand = i < bays / 2 ? 1f : -1f;
                 bool end = i == 0 || i == bays - 1, centre = i == bays / 2;
-                if (centre && front && ground)
+                if (pierced ? way >= 0 && Mathf.Abs(holes[way].X - x) < bay * 0.5f : centre && front && ground)
                 {
                     continue; // the door
                 }
 
-                bool open = side ? (bays == 3 ? !centre || !ground : !end && (!centre || !ground)) : centre && !ground;
+                bool open = pierced ? holes.Exists(o => Mathf.Abs(o.X - x) < bay * 0.5f) : HasWindow(i, bays, ground, front, side);
                 float mid = y1 - 0.42f - window * 0.5f;
                 if (open)
                 {
@@ -257,7 +302,7 @@ namespace MedievalCombat.Arena
                         Beam(new Vector3(x + bay * 0.42f, y0 + 0.12f, face - 0.02f), new Vector3(x - bay * 0.42f, sill, face - 0.02f), 0.11f, 0.12f, Vector3.forward, Tone(timber));
                     }
 
-                    Window(new Vector3(x, mid, outwards), 1f, 0.62f, window, bay > 1.45f, paint, !ground || _detail.Next(3) > 0);
+                    Window(new Vector3(x, mid, outwards), 1f, 0.62f, window, bay > 1.45f, paint, pierced || !ground || _detail.Next(3) > 0, false, pierced);
                 }
                 else
                 {
@@ -349,13 +394,22 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A leaded window in a wall across Z (or across X with <paramref name="gable"/>), with shutters thrown open.</summary>
-        protected void Window(Vector3 at, float side, float wide, float tall, bool shutters, Color paint, bool glazed, bool gable = false)
+        /// <param name="pierced">The wall has a hole here, and daylight comes in through the glass.</param>
+        protected void Window(Vector3 at, float side, float wide, float tall, bool shutters, Color paint, bool glazed, bool gable = false, bool pierced = false)
         {
             Within(at, Quaternion.Euler(0f, (side > 0f ? 0f : 180f) + (gable ? 90f : 0f), 0f), () =>
             {
                 float w = wide * 0.5f, t = tall * 0.5f;
-                Fine(glazed ? Part.Glass : Part.Opening).Quad(new Vector3(-w, -t, 0.03f), new Vector3(-w, t, 0.03f), new Vector3(w, t, 0.03f), new Vector3(w, -t, 0.03f), Tone(1f));
-                Fine(glazed ? Part.Glass : Part.Opening).Quad(new Vector3(w, -t, 0.03f), new Vector3(w, t, 0.03f), new Vector3(-w, t, 0.03f), new Vector3(-w, -t, 0.03f), Tone(1f));
+                if (pierced)
+                {
+                    LeadedPanes(w, t);
+                }
+                else
+                {
+                    Fine(glazed ? Part.Glass : Part.Opening).Quad(new Vector3(-w, -t, 0.03f), new Vector3(-w, t, 0.03f), new Vector3(w, t, 0.03f), new Vector3(w, -t, 0.03f), Tone(1f));
+                    Fine(glazed ? Part.Glass : Part.Opening).Quad(new Vector3(w, -t, 0.03f), new Vector3(w, t, 0.03f), new Vector3(-w, t, 0.03f), new Vector3(-w, -t, 0.03f), Tone(1f));
+                }
+
                 foreach (float x in new[] { -1f, 1f })
                 {
                     Beam(new Vector3(x * (w + 0.03f), -t - 0.06f, 0.06f), new Vector3(x * (w + 0.03f), t + 0.06f, 0.06f), 0.09f, 0.15f, Vector3.forward, Tone(0.95f));

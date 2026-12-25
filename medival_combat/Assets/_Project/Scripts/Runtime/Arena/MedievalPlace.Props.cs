@@ -73,10 +73,12 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ stone church & walled graveyard
 
+        private static float PointedRise(float half, float height) => Mathf.Min(height * 0.6f, half * 1.75f);
+
         /// <summary>The outline of a pointed arch, from one foot over the top to the other.</summary>
         protected static Vector2[] PointedArch(float half, float height)
         {
-            float rise = Mathf.Min(height * 0.6f, half * 1.75f), spring = height - rise, r = (half * half + rise * rise) / (2f * half);
+            float rise = PointedRise(half, height), spring = height - rise, r = (half * half + rise * rise) / (2f * half);
             const int n = 7;
             var points = new Vector2[2 + n * 2 + 1];
             points[0] = new Vector2(-half, 0f);
@@ -94,12 +96,13 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A pointed opening in the wall behind: dressed stone round it, and glass, boards or louvres within.</summary>
-        protected void GothicOpening(Vector3 sill, Quaternion facing, float half, float height, Part fill)
+        /// <param name="pierced">The wall really has a hole here: the glass lets light through, a door stands open.</param>
+        protected void GothicOpening(Vector3 sill, Quaternion facing, float half, float height, Part fill, bool pierced = false)
         {
             Within(sill, facing, () =>
             {
                 Vector2[] arch = PointedArch(half, height);
-                TownMesh panel = Fine(fill);
+                TownMesh panel = pierced ? PanesOutside : Fine(fill);
                 Color32 tone = Tone(fill == Part.WoodPlanks ? 0.85f : 1f);
                 int middle = panel.Vertex(new Vector3(0f, height * 0.4f, 0.03f), Vector3.forward, new Vector2(0f, height * 0.4f), tone), first = middle + 1;
                 foreach (Vector2 p in arch)
@@ -107,7 +110,7 @@ namespace MedievalCombat.Arena
                     panel.Vertex(new Vector3(p.x, p.y, 0.03f), Vector3.forward, p, tone);
                 }
 
-                for (int i = 0; i < arch.Length; i++)
+                for (int i = 0; i < arch.Length && !(pierced && fill == Part.WoodPlanks); i++)
                 {
                     panel.Triangle(middle, first + i, first + (i + 1) % arch.Length);
                 }
@@ -139,6 +142,11 @@ namespace MedievalCombat.Arena
                         float reach = Mathf.Min(half, half * 1.5f * (1f - y / height) + 0.05f);
                         Fine(Part.Iron).Beam(new Vector3(-reach, y, 0.04f), new Vector3(reach, y, 0.04f), 0.014f, 0.014f, Vector3.forward, Dye(Color.white));
                     }
+
+                    if (pierced)
+                    {
+                        StainedGlass(half, height);
+                    }
                 }
                 else if (fill == Part.Opening)
                 {
@@ -148,7 +156,7 @@ namespace MedievalCombat.Arena
                         Beam(new Vector3(-reach, y, 0.05f), new Vector3(reach, y, 0.05f), 0.17f, 0.03f, new Vector3(0f, 0.7f, 0.7f), Tone(0.9f));
                     }
                 }
-                else
+                else if (!pierced)
                 {
                     foreach (float y in new[] { 0.5f, height * 0.6f })
                     {

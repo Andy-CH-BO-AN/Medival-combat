@@ -146,6 +146,7 @@ namespace MedievalCombat.Arena
             _fine = new Dictionary<Part, TownMesh>();
             _detail = new System.Random(seed);
             _piecesApart = 0;
+            _panesOutside = _panesInside = null;
             AtTown();
             SurveyGround();
             BuildPlace();
@@ -153,6 +154,7 @@ namespace MedievalCombat.Arena
             BuildAtmosphereParticles();
 
             PutUp(_generated);
+            Glaze();
             int arenaLayer = ToArenaLayer(_generated);
 
             // The people stay off the Arena layer, so that reflection probes see only what stands still.
@@ -168,6 +170,14 @@ namespace MedievalCombat.Arena
 
         /// <summary>Makes objects of what has been drawn, one for each material and each kind of thing to bump into.</summary>
         private void PutUp(Transform parent)
+        {
+            Draw(parent);
+            AddCollisionMesh("Collision_Dirt", _colDirt, SurfaceKind.Dirt, parent);
+            AddCollisionMesh("Collision_Wood", _colWood, SurfaceKind.Wood, parent);
+            AddCollisionMesh("Collision_Stone", _colStone, SurfaceKind.Stone, parent);
+        }
+
+        private void Draw(Transform parent)
         {
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)
             {
@@ -189,10 +199,6 @@ namespace MedievalCombat.Arena
             {
                 AddPart(Part.Water, water.ToMesh("Town_Water"), parent).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-
-            AddCollisionMesh("Collision_Dirt", _colDirt, SurfaceKind.Dirt, parent);
-            AddCollisionMesh("Collision_Wood", _colWood, SurfaceKind.Wood, parent);
-            AddCollisionMesh("Collision_Stone", _colStone, SurfaceKind.Stone, parent);
         }
 
         private static int ToArenaLayer(Transform root)
@@ -302,6 +308,8 @@ namespace MedievalCombat.Arena
         {
             _probe = null;
             _chimneyTops.Clear();
+            ForgetFires();
+            _closed.Clear();
             Forget();
             foreach (Mesh owned in _ownedMeshes)
             {

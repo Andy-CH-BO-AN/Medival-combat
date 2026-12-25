@@ -243,7 +243,7 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.5f);
             MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
             PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
-            TownVillagerBrain[] brains = town.Villagers.Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
+            TownVillagerBrain[] brains = WithinEarshot(town);
             foreach (TownVillagerBrain brain in brains)
             {
                 Townsperson one = Townsperson.Of(brain.gameObject);
@@ -317,9 +317,7 @@ namespace MedievalCombat.Tests
             playerMotor.Teleport(new Vector3(-7.5f, 0f, -1.5f), 0f);
             yield return null;
 
-            TownVillagerBrain[] brains = town.Villagers
-                .Select(v => v.GetComponent<TownVillagerBrain>())
-                .ToArray();
+            TownVillagerBrain[] brains = WithinEarshot(town);
             Assert.That(brains.Length, Is.GreaterThanOrEqualTo(12));
             foreach (TownVillagerBrain brain in brains)
             {
@@ -432,7 +430,7 @@ namespace MedievalCombat.Tests
             yield return null;
             MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
             Assert.That(town, Is.Not.Null);
-            Assert.That(town.Villagers.Count, Is.EqualTo(16), "explore medieval town keeps 16 bare-handed villagers");
+            Assert.That(town.Villagers.Count, Is.EqualTo(27), "16 bare-handed villagers in the streets and 11 in the houses");
             Assert.That(town.Guards.Count, Is.EqualTo(30), "explore medieval town spawns 30 guards");
 
             TownVillagerBrain[] guards = town.Guards.Select(g => g.GetComponent<TownVillagerBrain>()).ToArray();
@@ -501,6 +499,73 @@ namespace MedievalCombat.Tests
             Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
         }
 
+        [UnityTest]
+        public IEnumerator ExploreTown_ItsRoomsAreOpenToWhoWalks_AndNotToWhoRides()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            RaidPlan plan = RaidPlan.Of(town.gameObject);
+            NavGround ground = NavGround.Build(plan.Ground);
+            var rooms = town.Villagers.Where(v => town.Sheltered(v.position)).Select(v => (name: v.name, at: v.position)).ToList();
+            Assert.That(rooms.Count, Is.EqualTo(11), "somebody is in each of the six houses");
+            rooms.Add(("up the merchant's stairs", new Vector3(-10.5f, 2.9f, 14f)));
+            var wrong = new List<string>();
+            foreach ((string name, Vector3 at) in rooms)
+            {
+                if (!ground.TryPlace(at, false, out _, 0.5f) || !ground.IsReachable(plan.Middle, at, false))
+                {
+                    wrong.Add($"nobody gets from the market to {name} at {at}");
+                }
+
+                if (ground.TryPlace(at, true, out _, 0.5f))
+                {
+                    wrong.Add($"one can ride indoors, at {name} at {at}");
+                }
+            }
+
+            Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+        }
+
+        /// <summary>He used to push against the wall. Out by the door and round the house he has some twenty metres to go.</summary>
+        [UnityTest]
+        public IEnumerator TavernGuest_ComesOutByTheDoor_ForWhoStandsBehindHisHouse()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ExploreTownPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            MedievalTown town = Object.FindAnyObjectByType<MedievalTown>();
+            Object.DestroyImmediate(town.GetComponent<TownRaids>()); // it would work out the ground anew meanwhile
+            NavGround.Build(RaidPlan.Of(town.gameObject).Ground);
+            TestClock.Fast();
+            PlayerCombatInput player = Object.FindAnyObjectByType<PlayerCombatInput>();
+            player.GetComponent<MedievalCombat.Characters.FirstPersonMotor>().Teleport(new Vector3(15.0f, 0f, -7.3f), 0f);
+            yield return null;
+
+            TownVillagerBrain guest = town.Villagers.Where(v => town.Sheltered(v.position))
+                .OrderBy(v => Vector3.Distance(v.position, player.transform.position)).First().GetComponent<TownVillagerBrain>();
+            guest.Provoke(player.transform);
+            float end = Time.time + 12f;
+            while (town.Sheltered(guest.transform.position) || Vector3.Distance(guest.transform.position, player.transform.position) > 2.5f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"he is at {guest.transform.position}");
+                yield return null;
+            }
+        }
+
+        /// <summary>The first villager and everybody who comes when he is struck: not the miller, who is across the river.</summary>
+        private static TownVillagerBrain[] WithinEarshot(MedievalTown town) =>
+            town.Villagers.Where(v => Vector3.Distance(v.position, town.Villagers[0].position) < 45f).Select(v => v.GetComponent<TownVillagerBrain>()).ToArray();
+
         /// <summary>A property block on a skinned mesh with an instanced material draws it see-through.</summary>
         private static void AssertDrawnSolid(Transform who)
         {
@@ -513,6 +578,7 @@ namespace MedievalCombat.Tests
         [UnityTearDown]
         public IEnumerator UnloadScenes()
         {
+            TestClock.Restore();
             NavGround.Clear();
             foreach (string path in new[] { DuelTownPath, ExploreTownPath })
             {
