@@ -23,7 +23,7 @@ namespace MedievalCombat.Arena
     /// colliders.
     /// </summary>
     [ExecuteAlways]
-    public sealed class Colosseum : MonoBehaviour, IWeatherScenery
+    public sealed partial class Colosseum : MonoBehaviour, IWeatherScenery
     {
         public enum Part
         {
@@ -47,6 +47,12 @@ namespace MedievalCombat.Arena
             Crowd,
             /// <summary>The statues' own marble: smooth and untextured (Marble is the textured stonework).</summary>
             Statue,
+            /// <summary>Weathered Roman timber for exterior camp, market stalls and carts.</summary>
+            Wood,
+            /// <summary>Terracotta roof tiles for exterior barracks and market pavilions.</summary>
+            RoofTile,
+            /// <summary>Warm ochre cloth for exterior market awnings and camp tents.</summary>
+            ClothOchre,
         }
 
         [Serializable]
@@ -77,6 +83,20 @@ namespace MedievalCombat.Arena
         [SerializeField] private int crowdSeed = 17;
         [Tooltip("Soft alpha particle material for the dust drifting over the sand.")]
         [SerializeField] private Material dustMaterial;
+        [Tooltip("Textured broadleaf foliage material (MedievalCombat/Vegetation) for exterior trees.")]
+        [SerializeField] private Material leavesMaterial;
+        [Tooltip("Textured conifer/cypress foliage material (MedievalCombat/Vegetation) for exterior cypresses.")]
+        [SerializeField] private Material spruceMaterial;
+        [Tooltip("Alpha-clipped grass tuft material (MedievalCombat/Vegetation) for exterior grounds.")]
+        [SerializeField] private Material tuftsMaterial;
+        [Tooltip("3D civilian/villager prefabs baked into the instanced spectator pool.")]
+        [SerializeField] private GameObject[] spectatorCivilians = Array.Empty<GameObject>();
+        [Tooltip("3D Roman statesman prefabs for the Imperial box and front rows.")]
+        [SerializeField] private GameObject[] spectatorStatesmen = Array.Empty<GameObject>();
+        [Tooltip("3D Roman guard prefabs flanking the Imperial box, tunnels and exterior plaza.")]
+        [SerializeField] private GameObject[] spectatorGuards = Array.Empty<GameObject>();
+        [Tooltip("Target count of real 3D instanced spectators across stands, box and exterior.")]
+        [SerializeField, Range(0, 400)] private int realSpectatorCount = 200;
 
         private const string GeneratedName = "~Generated";
         /// <summary>Layer of every generated object (Project Settings > Tags and Layers).</summary>
@@ -101,21 +121,34 @@ namespace MedievalCombat.Arena
 
         public float AmbientScale => 1f;
 
-        public float GroundHeight(Vector3 position) => transform.position.y;
+        public float GroundHeight(Vector3 position) => transform.position.y + L.ExteriorHeight(position.x - transform.position.x, position.z - transform.position.z);
 
-        public bool Sheltered(Vector3 position) => false;
+        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position);
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
+        private readonly List<Mesh> _ownedMeshes = new List<Mesh>();
         private ReflectionProbe _probe;
+        private ColosseumSpectatorPool _spectatorPool;
 
-        public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary, Material dust = null)
+        /// <summary>The runtime instanced 3D spectator pool (null in edit mode or when disabled).</summary>
+        public ColosseumSpectatorPool SpectatorPool => _spectatorPool;
+
+        public void Configure(PartMaterial[] partMaterials, Material fire, Mesh orator, Mesh legionary, Material dust = null,
+            Material leaves = null, Material spruce = null, Material tufts = null,
+            GameObject[] civilians = null, GameObject[] statesmen = null, GameObject[] guards = null)
         {
             materials = partMaterials;
             fireMaterial = fire;
             dustMaterial = dust;
             oratorStatue = orator;
             legionaryStatue = legionary;
+            leavesMaterial = leaves;
+            spruceMaterial = spruce;
+            tuftsMaterial = tufts;
+            spectatorCivilians = civilians ?? Array.Empty<GameObject>();
+            spectatorStatesmen = statesmen ?? Array.Empty<GameObject>();
+            spectatorGuards = guards ?? Array.Empty<GameObject>();
             Rebuild();
         }
 
@@ -144,19 +177,23 @@ namespace MedievalCombat.Arena
             _generated.SetParent(transform, false);
             _parts = new Dictionary<Part, MeshBuilder>();
             _collision = new MeshBuilder();
+            _spectatorSeats.Clear();
 
             BuildArenaFloor();
             BuildPodium();
+            BuildPodiumStairs();
             BuildStands();
             BuildFacade();
             BuildPortico();
             BuildPulvinar();
+            BuildPulvinarStairs();
+            BuildExitTunnels();
             BuildStatues();
             BuildBraziers();
             BuildBanners();
             BuildVelarium();
-            BuildGrounds();
-            BuildCrowd();
+            BuildExteriorMap();
+            PlanRealSpectators();
             BuildDust();
 
             foreach (KeyValuePair<Part, MeshBuilder> pair in _parts)
@@ -181,6 +218,7 @@ namespace MedievalCombat.Arena
             }
 
             BuildReflectionProbe(arenaLayer);
+            SpawnRealSpectators();
 
             _parts = null;
             _collision = null;
@@ -191,6 +229,16 @@ namespace MedievalCombat.Arena
             _statues.Clear();
             _lights.Clear();
             _probe = null;
+            _spectatorPool = null;
+            for (int i = 0; i < _ownedMeshes.Count; i++)
+            {
+                if (_ownedMeshes[i] != null)
+                {
+                    DestroyAsset(_ownedMeshes[i]);
+                }
+            }
+
+            _ownedMeshes.Clear();
             if (_generated == null)
             {
                 Transform found = transform.Find(GeneratedName);
@@ -300,11 +348,21 @@ namespace MedievalCombat.Arena
             if (!_parts.TryGetValue(part, out MeshBuilder builder))
             {
                 builder = new MeshBuilder();
+                if (UsesWeatheredVertexColor(part))
+                {
+                    builder.Vary = new System.Random(101 + (int)part * 37);
+                    builder.Spread = part == Part.Cloth || part == Part.ClothLight || part == Part.ClothOchre ? 0.08f : 0.11f;
+                    builder.GrainAlong = part == Part.Wood || part == Part.Bark;
+                }
+
                 _parts[part] = builder;
             }
 
             return builder;
         }
+
+        private static bool UsesWeatheredVertexColor(Part part) =>
+            part != Part.Crowd && part != Part.Sand && part != Part.Grass && part != Part.Statue && part != Part.Opening;
 
         // ------------------------------------------------------------------ sweeps
 
@@ -353,12 +411,68 @@ namespace MedievalCombat.Arena
 
         private void BuildArenaFloor()
         {
-            MeshBuilder sand = Mesh(Part.Sand);
+            // Radial rings with vertex colours for TownGround: r = trampled centre, a = sun-bleached dry sand.
+            const int rings = 6;
+            var mesh = new Mesh { name = "Colosseum_Sand", hideFlags = HideFlags.DontSave };
+            int ringVerts = sectors;
+            var verts = new List<Vector3>(1 + rings * ringVerts);
+            var norms = new List<Vector3>(1 + rings * ringVerts);
+            var cols = new List<Color32>(1 + rings * ringVerts);
+            var tris = new List<int>(sectors * 3 + (rings - 1) * sectors * 6);
+
+            verts.Add(Vector3.zero);
+            norms.Add(Vector3.up);
+            cols.Add(new Color32(95, 0, 0, 75)); // slightly darker trampled centre
+
+            for (int r = 1; r <= rings; r++)
+            {
+                float f = r / (float)rings;
+                byte bare = (byte)Mathf.RoundToInt(Mathf.Lerp(95f, 38f, f));
+                byte dry = (byte)Mathf.RoundToInt(Mathf.Lerp(75f, 165f, f));
+                for (int i = 0; i < sectors; i++)
+                {
+                    float t = i * Mathf.PI * 2f / sectors;
+                    Vector3 edge = L.Point(t, 0.08f);
+                    verts.Add(new Vector3(edge.x * f, 0f, edge.z * f));
+                    norms.Add(Vector3.up);
+                    cols.Add(new Color32(bare, 0, 0, dry));
+                }
+            }
+
             for (int i = 0; i < sectors; i++)
             {
-                float t0 = i * Mathf.PI * 2f / sectors, t1 = (i + 1) * Mathf.PI * 2f / sectors;
-                sand.Triangle(Vector3.zero, L.Point(t1, 0.05f), L.Point(t0, 0.05f), Vector3.up);
+                int next = (i + 1) % sectors;
+                tris.Add(0);
+                tris.Add(1 + next);
+                tris.Add(1 + i);
             }
+
+            for (int r = 0; r < rings - 1; r++)
+            {
+                int a0 = 1 + r * ringVerts, b0 = 1 + (r + 1) * ringVerts;
+                for (int i = 0; i < sectors; i++)
+                {
+                    int next = (i + 1) % sectors;
+                    tris.Add(a0 + i); tris.Add(a0 + next); tris.Add(b0 + next);
+                    tris.Add(a0 + i); tris.Add(b0 + next); tris.Add(b0 + i);
+                }
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetColors(cols);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            _ownedMeshes.Add(mesh);
+
+            var sandGo = new GameObject("Sand") { hideFlags = HideFlags.DontSave };
+            sandGo.transform.SetParent(_generated, false);
+            sandGo.AddComponent<MeshFilter>().sharedMesh = mesh;
+            sandGo.AddComponent<MeshRenderer>().sharedMaterial = MaterialFor(Part.Sand);
+
+            // Low weathered stone drainage kerb hugging the podium foot (skipping open tunnel mouths).
+            SweepSkipping(Part.Paving, -0.45f, 0.03f, 0.02f, 0.03f, Vector2.up, SkipExitTunnels);
+            SweepSkipping(Part.Riser, -0.45f, 0f, -0.45f, 0.03f, Vector2.left, SkipExitTunnels);
 
             var floor = new GameObject("ArenaFloor") { hideFlags = HideFlags.DontSave };
             floor.transform.SetParent(_generated, false);
@@ -368,15 +482,81 @@ namespace MedievalCombat.Arena
             floor.AddComponent<Surface>().Kind = SurfaceKind.Dirt;
         }
 
+        private void SweepSkipping(Part part, float d0, float y0, float d1, float y1, Vector2 facing,
+            Func<float, bool> skip, bool collide = false)
+        {
+            MeshBuilder builder = Mesh(part);
+            facing.Normalize();
+            float v = new Vector2(d1 - d0, y1 - y0).magnitude;
+            float u = 0f;
+            for (int i = 0; i < sectors; i++)
+            {
+                float t0 = i * Mathf.PI * 2f / sectors;
+                float t1 = (i + 1) * Mathf.PI * 2f / sectors;
+                Vector3 a = L.Point(t0, d0, y0), b = L.Point(t1, d0, y0), c = L.Point(t1, d1, y1), d = L.Point(t0, d1, y1);
+                float u0 = u, u1 = u + Vector3.Distance(a, b);
+                u = u1;
+                if (skip != null && skip((t0 + t1) * 0.5f))
+                {
+                    continue;
+                }
+
+                Vector3 n0 = L.Normal(t0) * facing.x + Vector3.up * facing.y;
+                Vector3 n1 = L.Normal(t1) * facing.x + Vector3.up * facing.y;
+                builder.Quad(a, b, c, d, n0, n1, n1, n0, (n0 + n1) * 0.5f, new Vector2(u0, 0f), new Vector2(u1, v));
+                if (collide)
+                {
+                    _collision.Quad(a, b, c, d, n0, n1, n1, n0, (n0 + n1) * 0.5f, new Vector2(u0, 0f), new Vector2(u1, v));
+                }
+            }
+        }
+
+        private bool SkipExitTunnels(float theta)
+        {
+            if (!gatesOpen)
+            {
+                return false;
+            }
+
+            foreach (float deg in L.ExitTunnelDegrees)
+            {
+                float rad = deg * Mathf.Deg2Rad;
+                if (Vector3.Distance(L.Point(theta, 0f), L.Point(rad, 0f)) < L.TunnelHalfWidth)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool SkipStairLandings(float theta)
+        {
+            float deg = Mathf.Repeat(theta * Mathf.Rad2Deg, 360f);
+            foreach ((float _, float topDeg, float landingEndDeg) in L.PodiumStairs)
+            {
+                float lo = Mathf.Min(topDeg, landingEndDeg) - 0.5f;
+                float hi = Mathf.Max(topDeg, landingEndDeg) + 0.5f;
+                if (deg >= lo && deg <= hi)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void BuildPodium()
         {
-            // Arena-facing wall, its top and the balustrade above it.
-            Sweep(Part.Trim, 0f, 0f, 0f, L.PodiumHeight, Vector2.left, collide: true);
-            Sweep(Part.Trim, 0f, L.PodiumHeight, 0f, L.PodiumHeight + L.BalustradeHeight, Vector2.left, collide: true);
-            Sweep(Part.Walkway, 0f, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, Vector2.up);
-            Sweep(Part.Riser, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight, Vector2.right);
+            // Arena-facing wall (with real doorways at exit tunnels when gatesOpen), lintel above them,
+            // and the balustrade (with openings at the top of the two podium staircases).
+            SweepSkipping(Part.Trim, 0f, 0f, 0f, L.TunnelPodiumHeight, Vector2.left, SkipExitTunnels, collide: true);
+            Sweep(Part.Trim, 0f, L.TunnelPodiumHeight, 0f, L.PodiumHeight, Vector2.left, collide: true);
+            SweepSkipping(Part.Trim, 0f, L.PodiumHeight, 0f, L.PodiumHeight + L.BalustradeHeight, Vector2.left, SkipStairLandings, collide: true);
+            SweepSkipping(Part.Walkway, 0f, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, Vector2.up, SkipStairLandings);
+            SweepSkipping(Part.Riser, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight, Vector2.right, SkipStairLandings, collide: true);
             // A dark course along the foot of the wall.
-            Sweep(Part.Riser, -0.02f, 0f, -0.02f, 0.35f, Vector2.left);
+            SweepSkipping(Part.Riser, -0.02f, 0f, -0.02f, 0.35f, Vector2.left, SkipExitTunnels);
 
             // Gates at the four compass points, the main one under the main entrance (-Z).
             // Opened, the arena has more of them on the side of the main one, for more places to go to.
@@ -432,43 +612,41 @@ namespace MedievalCombat.Arena
             Sweep(Part.Riser, L.GalleryEndD, L.GalleryY, L.GalleryEndD, L.ParapetTopY, Vector2.left, collide: true);
             Sweep(Part.Walkway, L.GalleryEndD, L.ParapetTopY, L.OuterD + 0.15f, L.ParapetTopY, Vector2.up);
 
-            // Radial aisles: lighter stair strips down the seating every so often.
-            int aisles = 24;
-            for (int a = 0; a < aisles; a++)
-            {
-                float theta = (a + 0.5f) * Mathf.PI * 2f / aisles;
-                if (NearAny(theta, 90f, 14f))
-                {
-                    continue; // the Imperial box sits there
-                }
-
-                float dd = L.TerraceDepth, yy = L.PodiumHeight;
-                foreach ((int rows, float walkway) in L.Tiers)
-                {
-                    for (int r = 0; r < rows; r++)
-                    {
-                        Vector3 p = L.Point(theta, dd + L.RowRun * 0.5f, yy + L.RowRise + 0.01f);
-                        Mesh(Part.Walkway).Box(p, new Vector3(1.2f, 0.02f, L.RowRun), Quaternion.LookRotation(L.Normal(theta)));
-                        dd += L.RowRun;
-                        yy += L.RowRise;
-                    }
-
-                    dd += walkway;
-                }
-            }
+            // Radial aisles: walkable stairs with intermediate half-steps and smooth sloped ramp colliders.
+            BuildAisleStairs();
         }
 
         // ------------------------------------------------------------------ facade
+
+        private bool SkipFacadeTunnel(float theta)
+        {
+            if (!gatesOpen)
+            {
+                return false;
+            }
+
+            foreach (float deg in L.ExitTunnelDegrees)
+            {
+                float rad = deg * Mathf.Deg2Rad;
+                if (Vector3.Distance(L.Point(theta, L.OuterD), L.Point(rad, L.OuterD)) < L.TunnelHalfWidth + 0.1f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private void BuildFacade()
         {
             float outer = L.OuterD;
             float top = L.ParapetTopY;
-            Sweep(Part.Facade, outer, 0f, outer, top, Vector2.right);
+            SweepSkipping(Part.Facade, outer, 0f, outer, L.TunnelVaultHeight + 0.1f, Vector2.right, SkipFacadeTunnel, collide: true);
+            Sweep(Part.Facade, outer, L.TunnelVaultHeight + 0.1f, outer, top, Vector2.right, collide: true);
 
             // Plinth and cornices at each storey.
-            Sweep(Part.Trim, outer + 0.4f, 0f, outer + 0.4f, L.Storeys[0], Vector2.right);
-            Sweep(Part.Trim, outer, L.Storeys[0], outer + 0.4f, L.Storeys[0], Vector2.up);
+            SweepSkipping(Part.Trim, outer + 0.4f, 0f, outer + 0.4f, L.Storeys[0], Vector2.right, SkipFacadeTunnel);
+            SweepSkipping(Part.Trim, outer, L.Storeys[0], outer + 0.4f, L.Storeys[0], Vector2.up, SkipFacadeTunnel);
             for (int s = 1; s < L.Storeys.Length; s++)
             {
                 float y = L.Storeys[s];
@@ -488,10 +666,16 @@ namespace MedievalCombat.Arena
                 Quaternion faceOut = Quaternion.LookRotation(n);
                 bool mainGate = b == 0;
                 bool compassGate = b == bays / 4 || b == bays / 2 || b == bays * 3 / 4;
+                bool tunnelBay = gatesOpen && SkipFacadeTunnel(center);
 
                 for (int s = 0; s < 3; s++)
                 {
                     float y0 = L.Storeys[s], y1 = L.Storeys[s + 1];
+                    if (s == 0 && tunnelBay)
+                    {
+                        continue; // real vaulted tunnel mouth opens here
+                    }
+
                     if (s == 0 && mainGate)
                     {
                         opening.Arch(L.Point(center, outer + 0.03f, y0 - 0.7f), t, n, 4.6f, 6.4f, 14);
@@ -501,9 +685,24 @@ namespace MedievalCombat.Arena
                     float width = s == 2 ? 2.6f : (s == 0 && compassGate ? 3.8f : 3.2f);
                     float height = s == 2 ? (y1 - y0) - 2.2f : (y1 - y0) - 1.0f;
                     float bottom = s == 0 ? y0 - 0.7f : y0 + 0.5f;
-                    opening.Arch(L.Point(center, outer + 0.03f, bottom), t, n, width, height + (s == 0 ? 0.7f : 0f), 10);
+                    float totalH = height + (s == 0 ? 0.7f : 0f);
+                    opening.Arch(L.Point(center, outer + 0.03f, bottom), t, n, width, totalH, 10);
+                    // Moulded stone arch jambs and sill for real architectural depth.
+                    if (s == 0)
+                    {
+                        foreach (float side in new[] { -1f, 1f })
+                        {
+                            trim.Box(L.Point(center, outer + 0.14f, bottom + (totalH - width * 0.5f) * 0.5f) + t * (side * (width * 0.5f + 0.14f)),
+                                new Vector3(0.28f, totalH - width * 0.5f, 0.34f), faceOut);
+                        }
+                    }
+                    else
+                    {
+                        trim.Box(L.Point(center, outer + 0.16f, bottom - 0.1f), new Vector3(width + 0.5f, 0.22f, 0.34f), faceOut);
+                    }
+
                     // Keystone.
-                    trim.Box(L.Point(center, outer + 0.12f, bottom + height + (s == 0 ? 0.7f : 0f) + 0.12f), new Vector3(0.45f, 0.55f, 0.25f), faceOut);
+                    trim.Box(L.Point(center, outer + 0.16f, bottom + totalH + 0.12f), new Vector3(0.45f, 0.55f, 0.32f), faceOut);
                 }
 
                 // Half-columns at the bay boundaries, Doric / Ionic / Corinthian in spirit.
@@ -578,8 +777,16 @@ namespace MedievalCombat.Arena
 
             foreach (float side in new[] { -1f, 1f })
             {
-                marble.BoxBetween(new Vector3(side > 0 ? w - 0.3f : -w, floor, front + 0.3f), new Vector3(side > 0 ? w : -w + 0.3f, roof, back));
+                // Side wall with a walkable 1.6 m doorway at the back for the Imperial box stairs.
+                float x0 = side > 0 ? w - 0.3f : -w, x1 = side > 0 ? w : -w + 0.3f;
+                marble.BoxBetween(new Vector3(x0, floor, front + 0.3f), new Vector3(x1, roof, back - 2.1f));
+                marble.BoxBetween(new Vector3(x0, floor + 2.4f, back - 2.1f), new Vector3(x1, roof, back - 0.3f));
+                _collision.BoxBetween(new Vector3(x0, floor, front + 0.3f), new Vector3(x1, roof, back - 2.1f));
             }
+
+            // Front balustrade & back wall collisions so the player stays safely inside the box.
+            _collision.BoxBetween(new Vector3(-w + 0.2f, floor, front), new Vector3(w - 0.2f, floor + 1.03f, front + 0.28f));
+            _collision.BoxBetween(new Vector3(-w, floor, back - 0.3f), new Vector3(w, roof, back));
 
             marble.BoxBetween(new Vector3(-w, floor, back - 0.3f), new Vector3(w, roof, back));
             trim.BoxBetween(new Vector3(-w - 0.3f, roof, front + 0.1f), new Vector3(w + 0.3f, roof + 0.7f, back + 0.1f));
@@ -699,6 +906,8 @@ namespace MedievalCombat.Arena
             {
                 float theta = (i + 0.5f) * Mathf.PI * 2f / count;
                 if (NearAny(theta, 0f, 8f) || NearAny(theta, 90f, 16f) || NearAny(theta, 180f, 8f) || NearAny(theta, 270f, 8f)
+                    || NearAny(theta, 22.5f, 6f) || NearAny(theta, 157.5f, 6f)
+                    || NearAny(theta, 41f, 12f) || NearAny(theta, 139f, 12f)
                     || (gatesOpen && (NearAny(theta, 240f, 8f) || NearAny(theta, 300f, 8f) || NearAny(theta, FortressGate, 8f))))
                 {
                     continue;
@@ -738,115 +947,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        // ------------------------------------------------------------------ outside
-
-        private void BuildGrounds()
-        {
-            // Paved apron round the building, then a wide plain with cypresses.
-            Sweep(Part.Paving, L.OuterD + 0.4f, 0.02f, L.ApronD, 0.02f, Vector2.up);
-            const float plain = 1500f;
-            Mesh(Part.Grass).Quad(new Vector3(-plain, -0.02f, -plain), new Vector3(plain, -0.02f, -plain),
-                new Vector3(plain, -0.02f, plain), new Vector3(-plain, -0.02f, plain), Vector3.up);
-
-            var random = new System.Random(treeSeed);
-            MeshBuilder foliage = Mesh(Part.Foliage), bark = Mesh(Part.Bark);
-            for (int i = 0; i < treeCount; i++)
-            {
-                float theta = (float)(random.NextDouble() * Mathf.PI * 2f);
-                if (NearAny(theta, 270f, 9f))
-                {
-                    i--;
-                    continue; // keep the approach to the main gate clear
-                }
-
-                float d = L.ApronD + 10f + (float)random.NextDouble() * 90f;
-                float h = 7f + (float)random.NextDouble() * 6f;
-                float r = 1.0f + (float)random.NextDouble() * 0.7f;
-                Vector3 p = L.Point(theta, d);
-                bark.Cylinder(p, Vector3.up, 0.22f, 0.18f, 1.3f, 6, caps: false);
-                foliage.Cylinder(p + Vector3.up * 0.9f, Vector3.up, r, 0f, h, 7);
-            }
-        }
-
         // ------------------------------------------------------------------ crowd and dust
 
-        private const int CrowdAtlasColumns = 8;
-        private const int CrowdAtlasRows = 2;
-        private const float SpectatorWidth = 0.52f;
-        private const float SpectatorHeight = 1.04f;
-        private const float SeatSpacing = 0.62f;
         /// <summary>Top of the Imperial box's pediment (see <see cref="BuildPulvinar"/>), plus a seated figure.</summary>
         private const float ImperialBoxRoofY = 8.85f + 2.2f + 1f;
         /// <summary>Half the Imperial box's width with its trim (see <see cref="BuildPulvinar"/>).</summary>
         private const float ImperialBoxHalfWidth = 5.6f;
-
-        /// <summary>
-        /// One cut-out figure per seat on a share of the seats, standing on each tread and facing the
-        /// sand. All of them are one mesh (one draw call); aisles and the seats the Imperial box
-        /// stands on stay empty.
-        /// Seeded, so the crowd is the same on every load.
-        /// </summary>
-        private void BuildCrowd()
-        {
-            if (!crowd)
-            {
-                return;
-            }
-
-            var random = new System.Random(crowdSeed);
-            MeshBuilder people = Mesh(Part.Crowd);
-            float d = L.TerraceDepth, y = L.PodiumHeight;
-            foreach ((int rows, float walkway) in L.Tiers)
-            {
-                for (int r = 0; r < rows; r++)
-                {
-                    y += L.RowRise;
-                    float seatD = d + L.RowRun * 0.45f;
-                    int seats = Mathf.FloorToInt(L.Perimeter(seatD) / SeatSpacing);
-                    float[] thetas = L.ArcParameters(seatD, seats, (float)random.NextDouble());
-                    // The last parameter closes the loop (start + 2π), so it is skipped.
-                    for (int seat = 0; seat < seats; seat++)
-                    {
-                        float theta = thetas[seat];
-                        // Seats inside the Imperial box's footprint, up to its roof, are taken by the box.
-                        Vector3 seatPoint = L.Point(theta, seatD);
-                        bool behindBox = y < ImperialBoxRoofY && seatPoint.z > 0f
-                            && Mathf.Abs(seatPoint.x) < ImperialBoxHalfWidth + SpectatorWidth;
-                        if (random.NextDouble() > crowdFill || behindBox || NearAisle(theta, seatD))
-                        {
-                            continue;
-                        }
-
-                        int look = random.Next(CrowdAtlasColumns * CrowdAtlasRows);
-                        float scale = 0.92f + (float)random.NextDouble() * 0.14f;
-                        Spectator(people, theta, seatD + ((float)random.NextDouble() - 0.5f) * 0.12f, y, look, scale);
-                    }
-
-                    d += L.RowRun;
-                }
-
-                d += walkway;
-                // The walkway behind each tier has no seats.
-            }
-        }
-
-        private static void Spectator(MeshBuilder people, float theta, float d, float y, int look, float scale)
-        {
-            Vector3 facing = -L.Normal(theta);
-            // The viewer's right, looking at the figure from the sand (Unity is left-handed).
-            Vector3 right = Vector3.Cross(facing, Vector3.up).normalized * (SpectatorWidth * 0.5f * scale);
-            Vector3 foot = L.Point(theta, d, y);
-            Vector3 up = Vector3.up * (SpectatorHeight * scale);
-            float u0 = (look % CrowdAtlasColumns) / (float)CrowdAtlasColumns;
-            float v0 = (look / CrowdAtlasColumns) / (float)CrowdAtlasRows;
-            // Atlas row 0 is the top of the image, so flip V.
-            // Inset by half a texel of the 512 x 256 atlas so filtering never reads the next cell.
-            var inset = new Vector2(0.5f / 512f, 0.5f / 256f);
-            var uvMin = new Vector2(u0, 1f - v0 - 1f / CrowdAtlasRows) + inset;
-            var uvMax = new Vector2(u0 + 1f / CrowdAtlasColumns, 1f - v0) - inset;
-            people.Quad(foot - right, foot + right, foot + right + up, foot - right + up,
-                facing, facing, facing, facing, facing, uvMin, uvMax);
-        }
 
         /// <summary>True on the radial stair strips of <see cref="BuildStands"/> (1.2 m wide).</summary>
         private static bool NearAisle(float theta, float d)

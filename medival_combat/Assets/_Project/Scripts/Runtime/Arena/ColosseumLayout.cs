@@ -21,7 +21,31 @@ namespace MedievalCombat.Arena
         public const float RowRun = 0.8f;
         public const float ParapetThickness = 0.6f;
         public const float ParapetHeight = 1.1f;
-        public const float Apron = 10f;
+        public const float Apron = 12f;
+
+        /// <summary>Half-width and clear height of the walk-through exit tunnels under the stands (m).</summary>
+        public const float TunnelHalfWidth = 1.85f;
+        public const float TunnelPodiumHeight = 2.45f;
+        public const float TunnelVaultHeight = 3.25f;
+
+        /// <summary>Compass angles (degrees) of the two walk-through exit tunnels to the exterior map.</summary>
+        public static readonly float[] ExitTunnelDegrees = { 22.5f, 157.5f };
+
+        /// <summary>
+        /// Two symmetric staircases hugging the inside of the podium wall (sand y = 0 → terrace y = 2.6 m).
+        /// Each tuple is (footDegrees, topDegrees, landingEndDegrees) along the ellipse.
+        /// </summary>
+        public static readonly (float footDeg, float topDeg, float landingEndDeg)[] PodiumStairs =
+        {
+            (32f, 46f, 51f),
+            (148f, 134f, 129f),
+        };
+
+        /// <summary>Width of the podium staircases inward from the podium wall (m).</summary>
+        public const float PodiumStairWidth = 1.8f;
+
+        /// <summary>Outer walkable radius of the exterior Roman grounds beyond the arena centre (m).</summary>
+        public const float ExteriorRadius = 155f;
 
         /// <summary>Rows and the flat walkway behind them, per seating tier (bottom to top).</summary>
         public static readonly (int rows, float walkway)[] Tiers = { (12, 2f), (12, 2f), (10, 3f) };
@@ -146,6 +170,53 @@ namespace MedievalCombat.Arena
             }
 
             return total;
+        }
+
+        /// <summary>Approximate outward distance (m) from the arena ellipse wall (negative inside the sand).</summary>
+        public static float ApproxOutwardDistance(float x, float z)
+        {
+            float nx = x / ArenaA, nz = z / ArenaB;
+            float r = Mathf.Sqrt(nx * nx + nz * nz);
+            if (r < 1e-4f)
+            {
+                return -ArenaB;
+            }
+
+            float ex = x / r, ez = z / r;
+            float dist = Mathf.Sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez));
+            return r >= 1f ? dist : -dist;
+        }
+
+        /// <summary>
+        /// Natural ground height (m) at world (x, z): level (0) inside the arena, on the paved apron,
+        /// along the triumphal approach (-Z), and at the gladiator camp / market pads; gently rolling
+        /// Mediterranean hills further out.
+        /// </summary>
+        public static float ExteriorHeight(float x, float z)
+        {
+            float d = ApproxOutwardDistance(x, z);
+            if (d <= ApronD + 14f)
+            {
+                return 0f;
+            }
+
+            // Keep the southern triumphal road (-Z) level.
+            float roadBlend = z < -(ArenaB + OuterD) && Mathf.Abs(x) < 16f
+                ? Mathf.SmoothStep(0f, 1f, (Mathf.Abs(x) - 8f) / 8f)
+                : 1f;
+
+            // Keep the exterior camp (NW) and market (E) pads level.
+            float campDist = Vector2.Distance(new Vector2(x, z), new Vector2(-82f, 34f));
+            float campBlend = Mathf.SmoothStep(0f, 1f, (campDist - 18f) / 14f);
+            float marketDist = Vector2.Distance(new Vector2(x, z), new Vector2(86f, 16f));
+            float marketBlend = Mathf.SmoothStep(0f, 1f, (marketDist - 18f) / 14f);
+
+            float ramp = Mathf.SmoothStep(0f, 1f, (d - (ApronD + 14f)) / 42f) * roadBlend * campBlend * marketBlend;
+            float hill = Mathf.Sin(x * 0.022f + 0.7f) * Mathf.Cos(z * 0.024f - 0.4f) * 3.8f
+                + Mathf.Sin((x + z) * 0.013f) * 2.6f
+                + Mathf.Cos(x * 0.045f - z * 0.038f) * 0.9f;
+            float outerRise = Mathf.Max(0f, d - 105f) * 0.14f;
+            return Mathf.Max(-0.35f, (hill + 1.8f + outerRise) * ramp);
         }
     }
 }
