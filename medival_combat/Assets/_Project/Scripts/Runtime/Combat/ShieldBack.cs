@@ -11,6 +11,8 @@ namespace MedievalCombat.Combat
     public sealed class ShieldBack
     {
         private const float Square = 0.03f;
+        /// <summary>The board round the hand reaches this far to every side of it (m).</summary>
+        private const float RoundHand = 0.12f;
 
         private static readonly Dictionary<Mesh, ShieldBack> s_measured = new Dictionary<Mesh, ShieldBack>();
 
@@ -23,11 +25,13 @@ namespace MedievalCombat.Combat
         public float Right { get; }
         public float Bottom { get; }
         public float Top { get; }
+        /// <summary>How far back (z) the board is round the hand, on the whole: the hollow of a boss or a grip on it is not the board.</summary>
+        public float AtHand { get; }
 
         /// <summary>The back of this shield model, or null when its mesh cannot be read.</summary>
-        public static ShieldBack Of(Transform shieldRig)
+        public static ShieldBack Of(GameObject model)
         {
-            var filter = shieldRig.GetComponentInChildren<MeshFilter>();
+            MeshFilter filter = model != null ? model.GetComponentInChildren<MeshFilter>(true) : null;
             Mesh mesh = filter != null ? filter.sharedMesh : null;
             if (mesh == null || !mesh.isReadable)
             {
@@ -73,6 +77,20 @@ namespace MedievalCombat.Combat
                     }
                 }
             }
+
+            float sum = 0f;
+            int squares = 0;
+            for (int i = 0; i < _back.Length; i++)
+            {
+                Vector2 middle = _corner + new Vector2(i % _across + 0.5f, i / _across + 0.5f) * Square;
+                if (Mathf.Max(Mathf.Abs(middle.x), Mathf.Abs(middle.y)) < RoundHand && !float.IsInfinity(_back[i]))
+                {
+                    sum += _back[i];
+                    squares++;
+                }
+            }
+
+            AtHand = squares > 0 ? sum / squares : 0f;
         }
 
         /// <summary>How far back (z) it comes in each square, row by row from the lower left; +infinity beside it.</summary>

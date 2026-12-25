@@ -181,7 +181,7 @@ namespace MedievalCombat.Combat
         /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
         /// <summary>From the saddle there is no bash, nor a kick.</summary>
-        public bool CanBash => ShieldActive && CanAttack && Ride == null;
+        public bool CanBash => ShieldActive && CanAttack && Ride == null && ShieldHold == ShieldHold.AtHisSide;
         public bool CanKick => CanAttack && Ride == null;
         /// <summary>Rough horizontal reach of a kick from the feet (metres).</summary>
         /// <summary>
@@ -854,11 +854,11 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// Raises the weapon to block. Works from Idle and Recovery; from a windup it is a feint and
         /// costs stamina. The first <see cref="ParryWindow"/> seconds of a block are a parry. A bow
-        /// cannot block.
+        /// cannot block, nor can a shield that is held up (<see cref="ShieldHold"/>).
         /// </summary>
         public bool TryStartBlock()
         {
-            if (!IsReady || HasBow || Time.time < _blockReadyTime)
+            if (!IsReady || HasBow || Time.time < _blockReadyTime || ShieldHold != ShieldHold.AtHisSide)
             {
                 return false;
             }
@@ -903,7 +903,7 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            DropShieldOverhead();
+            DropShield();
             EnterPhase(Phase.Stunned);
             _phaseDuration = Mathf.Max(0.01f, seconds);
         }
@@ -1056,7 +1056,7 @@ namespace MedievalCombat.Combat
 
         private void OnDied(Health health, HitInfo hit)
         {
-            ShieldOverhead = false;
+            _shieldHold = ShieldHold.AtHisSide;
             EnterPhase(Phase.Idle);
         }
 
@@ -1570,6 +1570,11 @@ namespace MedievalCombat.Combat
 
         private Pose GuardPose()
         {
+            if (ShieldOverhead && OnLadder == null && !weapon.IsBareHanded)
+            {
+                return UnderShieldPose();
+            }
+
             if (weapon != null && UsesBodyGuard && weapon.OverrideBodyGuard)
             {
                 var bodyGuard = new Pose(weapon.BodyGuardGripPosition, HeldFacing(weapon.BodyGuardBladeDirection));

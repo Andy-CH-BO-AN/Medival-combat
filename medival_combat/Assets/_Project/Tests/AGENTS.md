@@ -92,7 +92,7 @@ while (_contacts.Count == 0)
 | 揮砍方向、傷害倍率 | `CombatRulesTests` |
 | 命中部位、攻擊階段 | `MeleeAttackTests` |
 | 格擋、招架、拚刀、破防、擊中停頓 | `MeleeDefenseTests` |
-| 盾牌、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
+| 盾牌（含一直舉著不放）、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
 | 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
 | 盔甲擋下多少、頭盔和露臉、重量、AI 看盔甲出手 | `ArmourTests` |
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |

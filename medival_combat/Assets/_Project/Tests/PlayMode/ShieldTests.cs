@@ -133,6 +133,25 @@ namespace MedievalCombat.Tests
             Assert.That(_hits, Is.Empty);
         }
 
+        /// <summary>In a shield wall an arrow through a gap hits; a raised guard would stop everything that comes from before him.</summary>
+        [Test]
+        public void HeldHighOrOverhead_ItStopsWhatMeetsIt_ButGuardsNothingElse([Values(ShieldHold.High, ShieldHold.Overhead)] ShieldHold hold)
+        {
+            var bow = Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_Bow.asset");
+            MeleeCombatant b = Fighter("B", Vector3.zero, 0f, withShield: true);
+            Vector3 archer = new Vector3(0f, 1.5f, 20f);
+            Assert.That(b.TryStartBlock(), Is.True);
+            Assert.That(b.ResolveArrow(bow, archer, onShield: false), Is.EqualTo(MeleeCombatant.DefenseResult.Blocked), "his guard does not stop it");
+
+            Assert.That(b.HoldShieldUp(hold), Is.True, "it does not go up");
+            Assert.That(b.IsBlocking || b.TryStartBlock(), Is.False, "he blocks with it as well");
+            Assert.That(b.ResolveArrow(bow, archer, onShield: false), Is.EqualTo(MeleeCombatant.DefenseResult.None), "it stops an arrow that passes it");
+            Assert.That(b.ResolveArrow(bow, archer, onShield: true), Is.EqualTo(MeleeCombatant.DefenseResult.Blocked), "it does not stop one that meets it");
+
+            b.Stun(0.5f);
+            Assert.That(b.ShieldHold, Is.EqualTo(ShieldHold.AtHisSide), "beaten back, he still holds it up");
+        }
+
         [UnityTest]
         public IEnumerator Bash_BreaksARaisedGuard_WithoutHurting()
         {

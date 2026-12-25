@@ -35,6 +35,8 @@ LOOKS=0,11 WEAPONS=W_Fists python3 $M/muted_unity.py capture $M/photos/hands.cs
 | --- | --- |
 | `photos/hands.cs` | both hands of every character, close up from two sides, per weapon |
 | `photos/bodies.cs` | ten whole-body poses per character |
+| `photos/shields.cs` | the shield held high and over the head, every character, one sheet per shield |
+| `photos/shield_ranks.cs` | nine men shoulder to shoulder on the march with their shields up, and the player's own view |
 | `photos/first_person.cs` | the player's own view, eight moments |
 | `photos/wrists.cs` | numbers: wrist bend, elbow height, bow hand, all eight swings |
 
