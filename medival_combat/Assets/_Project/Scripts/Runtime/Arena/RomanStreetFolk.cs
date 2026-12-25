@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -11,7 +12,8 @@ namespace MedievalCombat.Arena
     /// beforehand as a row of poses (<c>scripts/gen-street-folk.py</c>), all who do the same share the same meshes,
     /// and moving somebody means giving him the next one. The farther off he is, the coarser his meshes and the
     /// fewer poses a second he gets. The nearest are whole models, moved smoothly by their bones
-    /// (<see cref="RomanCloseUp"/>), and only they are solid.
+    /// (<see cref="RomanCloseUp"/>), and only they are solid. How far off is as it seems to the player: through the
+    /// closed-in view over his bow whoever is in it seems nearer (<see cref="FarSight"/>).
     ///
     /// Everything stops when nobody is there to see it (<see cref="RomanCityView"/>).
     /// </summary>
@@ -173,7 +175,9 @@ namespace MedievalCombat.Arena
             /// <summary>Whom he walks beside, and how far ahead of him (m).</summary>
             public Person Beside;
             public float Lead;
-            public float Moved, Distance;
+            public float Moved;
+            /// <summary>How far off he seems (m).</summary>
+            public float Distance;
             /// <summary>What he pulls: a cart that rolls along behind.</summary>
             public Transform[] Wheels;
             /// <summary>Somebody else moves him and says how far into what he does he is (<see cref="Moment"/>, 0 to 1).</summary>
@@ -197,6 +201,8 @@ namespace MedievalCombat.Arena
         /// <summary>Whoever is whole already gives way only to somebody nearer by this much (m).</summary>
         private const float Stays = 0.7f;
         private const float QueueGap = 0.95f;
+        /// <summary>So many get finer meshes in one frame, the others in the next ones: some have to be made first.</summary>
+        private const int FinerAtOnce = 10;
 
         private readonly List<Person> _people = new List<Person>();
         private readonly List<Queue> _queues = new List<Queue>();
@@ -617,6 +623,7 @@ namespace MedievalCombat.Arena
             (Posed, Drawn) = (0, 0);
             _near.Clear();
             bool sparing = RomanCityView.Sparing;
+            int finer = 0;
             foreach (Queue queue in _queues)
             {
                 Shuffle(queue, seconds);
@@ -641,7 +648,7 @@ namespace MedievalCombat.Arena
 
                 person.Moved = 0f;
                 Vector3 off = person.At + Vector3.up - eye;
-                float distance = person.Distance = off.magnitude;
+                float distance = person.Distance = FarSight.Seems(off, looking);
                 bool shown = distance < person.Range * (person.Shown ? 1.06f : 1f);
                 if (shown != person.Shown)
                 {
@@ -677,6 +684,10 @@ namespace MedievalCombat.Arena
                     int wanted = distance < _reach[0] ? 0 : distance < _reach[1] ? 1 : 2;
                     // Finer at once, coarser only when he is clearly past the line.
                     level = level < 0 || wanted < level || (wanted > level && distance > _reach[level] * 1.12f) ? wanted : level;
+                    if (person.Level >= 0 && level < person.Level && ++finer > FinerAtOnce)
+                    {
+                        level = person.Level;
+                    }
                 }
 
                 if (person.Slot < 0)

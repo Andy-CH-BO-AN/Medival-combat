@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
@@ -398,12 +399,13 @@ namespace MedievalCombat.Raids
         {
             float distance = Vector3.Distance(place, _player.transform.position);
             Camera eyes = Camera.main;
-            if (distance > 95f || eyes == null)
+            if (distance > 95f * FarSight.Times || eyes == null)
             {
                 return true;
             }
 
             Vector3 seen = eyes.WorldToViewportPoint(place + Vector3.up);
+            (seen.x, seen.y) = (0.5f + (seen.x - 0.5f) / FarSight.Times, 0.5f + (seen.y - 0.5f) / FarSight.Times); // the view will open again
             return distance > 18f && (seen.z < 0f || seen.x < -0.15f || seen.x > 1.15f || seen.y < -0.3f || seen.y > 1.3f);
         }
 

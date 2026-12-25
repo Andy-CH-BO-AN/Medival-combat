@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 using UnityEngine.Rendering;
 using C = MedievalCombat.Arena.RomanCityLayout;
@@ -15,7 +16,8 @@ namespace MedievalCombat.Arena
     ///
     /// Of the city, each lot is drawn finely near by and plainly from afar, and a room's furniture only for
     /// somebody at its door. What is not drawn still throws its shadow where that can be seen: the arena's falls on
-    /// the square before it. <see cref="Sparing"/> turns all of it off, to compare.
+    /// the square before it. What lies in the closed-in view over a drawn bow counts as so much nearer
+    /// (<see cref="FarSight"/>). <see cref="Sparing"/> turns all of it off, to compare.
     /// </summary>
     public sealed class RomanCityView : MonoBehaviour
     {
@@ -88,6 +90,7 @@ namespace MedievalCombat.Arena
         private Camera _camera;
         private Vector3 _seenFrom = new Vector3(0f, -999f, 0f), _seenTowards;
         private float _edge = 51f; // of the picture, left and right (degrees)
+        private float _nearer = 1f; // how much nearer things seemed then
         private readonly bool[] _facing = new bool[L.ExitTunnelDegrees.Length];
         private Environment.WeatherKind _weather; // when he left the arena
         private bool _up, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
@@ -148,7 +151,9 @@ namespace MedievalCombat.Arena
             if (_camera != null)
             {
                 Transform at = _camera.transform;
-                _edge = Camera.VerticalToHorizontalFieldOfView(_camera.fieldOfView, _camera.aspect) * 0.5f;
+                float across = Camera.VerticalToHorizontalFieldOfView(_camera.fieldOfView, _camera.aspect) * 0.5f;
+                // A view that has closed in will open again, and then what lies beside it has to be there.
+                _edge = Mathf.Atan(Mathf.Tan(across * Mathf.Deg2Rad) * FarSight.Times) * Mathf.Rad2Deg;
                 Look(_colosseum.transform.InverseTransformPoint(at.position), _colosseum.transform.InverseTransformDirection(at.forward));
             }
         }
@@ -157,12 +162,12 @@ namespace MedievalCombat.Arena
         public void Look(Vector3 eye, Vector3 way)
         {
             (Eye, Looking) = (eye, way);
-            if (!_force && Sparing == _sparedBefore && (eye - _seenFrom).sqrMagnitude < 0.09f && Vector3.Dot(way, _seenTowards) > TurnedCos)
+            if (!_force && Sparing == _sparedBefore && FarSight.Times == _nearer && (eye - _seenFrom).sqrMagnitude < 0.09f && Vector3.Dot(way, _seenTowards) > TurnedCos)
             {
                 return;
             }
 
-            (_seenFrom, _seenTowards, _force, _sparedBefore) = (eye, way, false, Sparing);
+            (_seenFrom, _seenTowards, _force, _sparedBefore, _nearer) = (eye, way, false, Sparing, FarSight.Times);
             float d = eye.x * eye.x + eye.z * eye.z < 16f * 16f ? -5f : Offset(eye);
             _up = eye.y > (_up ? DownBelow : UpAbove);
             // Changing sides in the middle of a tunnel, or by dropping in over the wall (a flying camera).
@@ -195,18 +200,18 @@ namespace MedievalCombat.Arena
                     seen = ways[i].Shows(lot.Bounds);
                 }
 
-                float off = Mathf.Sqrt(lot.Bounds.SqrDistance(eye));
-                bool fine = !Sparing || (off < (lot.Fine ? PlainBeyond : FineWithin) && (_outside || d > PlainInside)), furnished = !Sparing;
+                float off = FarSight.Seems(lot.Bounds, eye, way);
+                bool fine = !Sparing || (off < (lot.Fine ? PlainBeyond : FineWithin) && (_outside || d > PlainInside || FarSight.IsOpen)), furnished = !Sparing;
                 for (int i = 0; !furnished && lot.Rooms != null && i < lot.Rooms.Count; i++)
                 {
                     float within = lot.Furnished ? RoomBeyond : RoomWithin;
-                    furnished = lot.Rooms[i].SqrDistance(eye) < within * within;
+                    furnished = FarSight.Seems(Mathf.Sqrt(lot.Rooms[i].SqrDistance(eye)), Vector3.Dot(lot.Rooms[i].Centre - eye, way)) < within;
                 }
 
                 Set(lot, seen, fine, furnished);
                 foreach ((GameObject go, Vector3 at) in lot.Fires)
                 {
-                    bool burns = seen && (!Sparing || (at - eye).sqrMagnitude < FireWithin * FireWithin);
+                    bool burns = seen && (!Sparing || FarSight.Seems(at - eye, way) < FireWithin);
                     if (go.activeSelf != burns)
                     {
                         go.SetActive(burns);

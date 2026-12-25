@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MedievalCombat.App;
 using UnityEngine;
 
 namespace MedievalCombat.Arena
@@ -7,7 +8,8 @@ namespace MedievalCombat.Arena
     /// Gives the public a face when the player climbs the stands. From afar all of them are parts of a few big
     /// meshes (<see cref="ColosseumCrowd"/>); those near him are taken out of these and played by people like those
     /// in the streets, who wear the same and start from the same pose, but move, and of whom the nearest are whole
-    /// models (<see cref="RomanStreetFolk"/>).
+    /// models (<see cref="RomanStreetFolk"/>). When he looks far over his bow (<see cref="FarSight"/>) those round
+    /// what he aims at come out as well.
     /// </summary>
     public sealed class ColosseumNearPublic : MonoBehaviour
     {
@@ -16,9 +18,11 @@ namespace MedievalCombat.Arena
         public const int Most = 150;
         /// <summary>So often it is looked who is near (s), and so many change at a time.</summary>
         private const float Every = 0.1f;
-        private const int AtOnce = 12;
+        private const int AtOnce = 12, LeaveAtOnce = 24;
         /// <summary>With all of them out, the farthest makes room for somebody nearer than he is by this much (m).</summary>
         private const float Nearer = 1.5f;
+        /// <summary>Whoever is this near (m) keeps his place even if the player looks far, and then each metre up to <see cref="Within"/> stands for so many degrees from the middle of the picture.</summary>
+        private const float ComesFirst = 5f, DegreesEach = 1.5f;
 
         private readonly Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person> _out = new Dictionary<ColosseumCrowd.Placed, RomanStreetFolk.Person>();
         private readonly List<(float distance, ColosseumCrowd.Placed who)> _near = new List<(float, ColosseumCrowd.Placed)>();
@@ -26,6 +30,7 @@ namespace MedievalCombat.Arena
         private readonly Dictionary<RomanStreetFolk.Person, ColosseumCrowd.Placed> _gone = new Dictionary<RomanStreetFolk.Person, ColosseumCrowd.Placed>();
         private readonly HashSet<ColosseumCrowd.Placed> _empty = new HashSet<ColosseumCrowd.Placed>();
         private readonly List<ColosseumCrowd.Placed> _leaving = new List<ColosseumCrowd.Placed>();
+        private readonly List<(float distance, ColosseumCrowd.Placed who)> _farthest = new List<(float, ColosseumCrowd.Placed)>();
         private Colosseum _colosseum;
         private Camera _camera;
         private Vector3 _eye, _way = Vector3.forward;
@@ -63,17 +68,34 @@ namespace MedievalCombat.Arena
             {
                 _next = Time.time + Every;
                 RomanCityView city = _colosseum.City; // none in a duel, where nobody gets out
-                Look(_eye, city == null || (city.ArenaMoves && !city.Outside));
+                Look(_eye, city == null || (city.ArenaMoves && !city.Outside), _way);
             }
         }
 
-        /// <summary>Lets come out who is near to these eyes (in the colosseum's space), and go back in who is not any more.</summary>
-        public void Look(Vector3 eye, bool inside)
+        /// <summary>
+        /// How far somebody is from being looked at: metres from the eyes, or, when these look far, the less the nearer he
+        /// is to the middle of the picture.
+        /// </summary>
+        private static float Off(ColosseumCrowd.Placed who, Vector3 eye, Vector3 gaze)
+        {
+            Vector3 off = who.Position - eye;
+            float distance = off.magnitude;
+            // Farther off still he would be drawn no better than he is in the crowd.
+            return FarSight.IsOpen && FarSight.Seems(off, gaze) < Mathf.Min(distance, RomanStreetFolk.ReachInTheStands[1])
+                ? Mathf.Min(distance, ComesFirst + Vector3.Angle(off, gaze) / DegreesEach)
+                : distance;
+        }
+
+        /// <summary>
+        /// Lets come out who is near to these eyes (in the colosseum's space), and go back in who is not any more.
+        /// </summary>
+        /// <param name="gaze">Which way they look (length 1); it matters only to eyes that look far.</param>
+        public void Look(Vector3 eye, bool inside, Vector3 gaze = default)
         {
             _leaving.Clear();
             foreach (ColosseumCrowd.Placed who in _out.Keys)
             {
-                if (!inside || (who.Position - eye).sqrMagnitude > Beyond * Beyond)
+                if (!inside || (_leaving.Count < LeaveAtOnce && Off(who, eye, gaze) > Beyond))
                 {
                     _leaving.Add(who);
                 }
@@ -89,36 +111,41 @@ namespace MedievalCombat.Arena
                 return;
             }
 
+            int atOnce = Mathf.Max(AtOnce, _leaving.Count); // as many may come as have gone
             _near.Clear();
             IReadOnlyList<ColosseumCrowd.Placed> everybody = ColosseumCrowd.Everybody;
             for (int i = 0; i < everybody.Count; i++)
             {
-                float distance = (everybody[i].Position - eye).sqrMagnitude;
-                if (distance < Within * Within && !_out.ContainsKey(everybody[i]) && !_empty.Contains(everybody[i]))
+                float distance = Off(everybody[i], eye, gaze);
+                if (distance < Within && !_out.ContainsKey(everybody[i]) && !_empty.Contains(everybody[i]))
                 {
                     _near.Add((distance, everybody[i]));
                 }
             }
 
             _near.Sort((a, b) => a.distance.CompareTo(b.distance));
-            _leaving.Clear();
-            if (_out.Count + AtOnce > Most)
+            _farthest.Clear();
+            if (_out.Count + atOnce > Most)
             {
-                _leaving.AddRange(_out.Keys);
-                _leaving.Sort((a, b) => (b.Position - eye).sqrMagnitude.CompareTo((a.Position - eye).sqrMagnitude));
+                foreach (ColosseumCrowd.Placed who in _out.Keys)
+                {
+                    _farthest.Add((Off(who, eye, gaze), who));
+                }
+
+                _farthest.Sort((a, b) => b.distance.CompareTo(a.distance));
             }
 
-            for (int i = 0, farthest = 0; i < Mathf.Min(AtOnce, _near.Count); i++)
+            for (int i = 0, farthest = 0; i < Mathf.Min(atOnce, _near.Count); i++)
             {
                 ColosseumCrowd.Placed who = _near[i].who;
                 if (_out.Count >= Most)
                 {
-                    if (farthest >= _leaving.Count || (_leaving[farthest].Position - eye).magnitude < Mathf.Sqrt(_near[i].distance) + Nearer)
+                    if (farthest >= _farthest.Count || _farthest[farthest].distance < _near[i].distance + Nearer)
                     {
                         break; // whoever comes next is farther off still
                     }
 
-                    Return(_leaving[farthest++]);
+                    Return(_farthest[farthest++].who);
                 }
 
                 float seat = who.Act == RomanStreetFolk.Act.Cheer ? 0f : RomanStreetFolk.SeatHeight * who.Scale;

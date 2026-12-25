@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
+using MedievalCombat.App;
 using MedievalCombat.Combat;
 using NUnit.Framework;
 using UnityEngine;
@@ -40,6 +41,7 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
+            FarSight.Close();
             MeleeCombatant.AnyHitLanded -= OnHit;
             MeleeCombatant.AnyContact -= OnContact;
             MeleeCombatant.AnyShot -= OnShot;
@@ -132,6 +134,20 @@ namespace MedievalCombat.Tests
         {
             MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, _bow);
             Assert.That(archer.TryStartBlock(), Is.False);
+        }
+
+        [Test]
+        public void LookingFar_BringsNearerWhatIsInTheView_AndNothingElse()
+        {
+            Vector3 ahead = Vector3.forward * 60f, beside = Vector3.right * 6f;
+            Assert.That(FarSight.Seems(ahead, Vector3.forward), Is.EqualTo(60f), "nobody looks far yet");
+            FarSight.Open(70f, 16f / 9f);
+            Assert.That(FarSight.Seems(ahead, Vector3.forward), Is.EqualTo(60f / FarSight.Magnifies).Within(0.01f));
+            Assert.That(FarSight.Seems(beside, Vector3.forward), Is.EqualTo(6f).Within(0.01f), "whoever stands beside him is as near as he is");
+            var row = new Bounds(new Vector3(70f, 5f, 60f), new Vector3(130f, 10f, 10f)); // its middle is out of the picture, its near end is not
+            Assert.That(FarSight.Seems(row, Vector3.zero, Vector3.forward), Is.LessThan(30f), "a long row of houses counts by the part that shows");
+            FarSight.Close();
+            Assert.That(FarSight.Seems(ahead, Vector3.forward), Is.EqualTo(60f));
         }
 
         // ------------------------------------------------------------------ the arrow

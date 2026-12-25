@@ -1,11 +1,14 @@
 using System.Collections;
 using System.IO;
+using MedievalCombat.App;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Feedback;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
@@ -114,7 +117,7 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(_attacker.Weapon.DrawTime + 0.3f);
             Assert.That(_attacker.IsDrawing, Is.True);
             Assert.That(_attacker.Draw, Is.EqualTo(1f));
-            Assert.That(_player.GetComponent<MedievalCombat.Feedback.BowView>().Zoom, Is.LessThan(0.9f), "the view narrows");
+            Assert.That(_player.GetComponent<BowView>().Zoom, Is.LessThan(0.9f), "the view narrows");
             Assert.That(_player.GetComponent<FirstPersonMotor>().SpeedScale, Is.LessThan(1f), "and it walks slowly");
             Release(button, queueEventOnly: true);
             yield return null;
@@ -141,6 +144,32 @@ namespace MedievalCombat.Tests
             Release(_mouse.rightButton, queueEventOnly: true);
             yield return null;
             Assert.That(shots, Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator Shift_WithTheBowDrawn_ClosesTheViewIn_AndLettingItDownPutsEverythingBack()
+        {
+            EquipBow();
+            var view = _player.GetComponent<BowView>();
+            var reader = _player.GetComponent<PlayerInputReader>();
+            float picture = UniversalRenderPipeline.asset.renderScale;
+            Press(_mouse.leftButton, queueEventOnly: true);
+            yield return new WaitForSeconds(_attacker.Weapon.DrawTime + 0.1f);
+            float drawn = view.Zoom;
+            Press(_keyboard.leftShiftKey, queueEventOnly: true);
+            yield return new WaitForSeconds(0.5f);
+            Assert.That(_attacker.IsDrawing, Is.True, "it is still drawn");
+            Assert.That(view.Zoom, Is.LessThan(drawn * 0.7f), "much nearer than drawing alone");
+            Assert.That(reader.LookScale, Is.LessThan(drawn * 0.7f), "and the look is as much slower");
+            Assert.That(FarSight.IsOpen, Is.True, "what is far is drawn finely");
+
+            Press(_mouse.rightButton, queueEventOnly: true);
+            yield return new WaitForSeconds(1f); // Shift is held all the while
+            Assert.That(_attacker.IsDrawing, Is.False);
+            Assert.That(view.Zoom, Is.GreaterThan(0.98f));
+            Assert.That(reader.LookScale, Is.GreaterThan(0.98f));
+            Assert.That(FarSight.IsOpen, Is.False);
+            Assert.That(UniversalRenderPipeline.asset.renderScale, Is.EqualTo(picture));
         }
 
         private void EquipBow()

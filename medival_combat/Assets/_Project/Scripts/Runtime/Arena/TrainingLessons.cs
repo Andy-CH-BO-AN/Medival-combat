@@ -295,6 +295,11 @@ namespace MedievalCombat.Arena
             {
                 FirstTimeHints.SetSeen(key.Value); // he has just been told
             }
+
+            if (_active == Bow && key == FirstTimeHints.Hint.Draw && !FirstTimeHints.IsSeen(FirstTimeHints.Hint.LookFar))
+            {
+                FirstTimeHints.SetSeen(FirstTimeHints.Hint.LookFar); // in the same breath
+            }
         }
 
         /// <summary>What the player lacks for this drill, or how it is done once he has it all.</summary>
@@ -317,7 +322,7 @@ namespace MedievalCombat.Arena
                     return "架上有弓，去拿一把。";
                 case Bow:
                     key = FirstTimeHints.Hint.Draw;
-                    return pad ? "按住 X 拉滿，放開。射哪個靶都行。" : "按住左鍵拉滿，放開。射哪個靶都行。";
+                    return pad ? "按住 X 拉滿，放開。看不清楚，就再按下左搖桿。" : "按住左鍵拉滿，放開。看不清楚，就再按住 Shift。";
                 case Lance when weapon == null || !weapon.Couchable:
                     return "先去架上拿支長槍。";
                 case Lance when !riding:

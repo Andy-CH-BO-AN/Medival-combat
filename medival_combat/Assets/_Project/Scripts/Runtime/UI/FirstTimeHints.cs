@@ -41,8 +41,9 @@ namespace MedievalCombat.UI
             Lean,
             Ladder,
             Rungs,
-            // This one in any style: nothing else tells of it.
+            // These in any style: nothing else tells of them.
             Orders,
+            LookFar,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -217,6 +218,7 @@ namespace MedievalCombat.UI
             Hint.Kick => _near && _fighter.Ride == null,
             Hint.Grip => _fighter.CanSwitchGrip && !_combat.GripBusy,
             Hint.Scroll => _combat.Loadout.Length > 1 && !MenuInput.UsingPad, // a gamepad has no key for it
+            Hint.LookFar => _fighter.HasBow && IsSeen(Hint.Draw),
             Hint.Orders => !MenuInput.UsingPad && Orders != null && Orders.IsHeard, // a gamepad has no keys for it
             _ => !CueSettings.Words && FitsWithoutWords(hint),
         };
@@ -293,6 +295,11 @@ namespace MedievalCombat.UI
                 Did(Hint.Counts);
             }
 
+            if (_combat.LooksFar && !IsSeen(Hint.LookFar))
+            {
+                Did(Hint.LookFar);
+            }
+
             if (Orders != null && Orders.IsShown && Orders.Said.Length > 0 && !IsSeen(Hint.Orders))
             {
                 Did(Hint.Orders);
@@ -337,6 +344,7 @@ namespace MedievalCombat.UI
             Hint.Hurt when CueSettings.Style == CueStyle.Signs => "左下的線越短，傷得越重",
             Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
             Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻、4 結陣",
+            Hint.LookFar => pad ? "拉弓時按下左搖桿，拉近看遠方" : "拉弓時按住 Shift，拉近看遠方",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
             _ => null,
         };
