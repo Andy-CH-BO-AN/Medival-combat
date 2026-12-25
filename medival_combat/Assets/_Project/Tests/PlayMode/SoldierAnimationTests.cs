@@ -121,6 +121,42 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(body.RightGripPoint, npc.WeaponRig.position), Is.LessThan(0.02f), "the hand stays on the grip");
         }
 
+        /// <summary>A patrol's walk lifts the knees like a man's; only a run lifts them high.</summary>
+        [UnityTest]
+        public IEnumerator OnlyARun_LiftsTheKnees()
+        {
+            MeleeCombatant walker = Spawn("W_ArmingSword", false), runner = Spawn("W_ArmingSword", false);
+            runner.transform.position += Vector3.right * 3f;
+            yield return Settle(walker);
+            walker.GetComponent<Mannequin>().TreadmillVelocity = new Vector3(0f, 0f, 1.5f);
+            runner.GetComponent<Mannequin>().TreadmillVelocity = new Vector3(0f, 0f, 4.5f);
+            yield return new WaitForSeconds(0.6f);
+
+            float walking = 0f, running = 0f;
+            for (float end = Time.time + 1.2f; Time.time < end;)
+            {
+                walking = Mathf.Max(walking, ThighForward(walker));
+                running = Mathf.Max(running, ThighForward(runner));
+                yield return null;
+            }
+
+            Assert.That(walking, Is.InRange(15f, 40f), "walking: the thighs swing, the knees stay low (degrees forward of straight down)");
+            Assert.That(running, Is.GreaterThan(55f), "running still lifts them");
+        }
+
+        /// <summary>How far forward of straight down the more forward thigh is (degrees).</summary>
+        private static float ThighForward(MeleeCombatant npc)
+        {
+            var body = npc.GetComponent<SoldierBody>();
+            float Forward(HumanBodyBones upper, HumanBodyBones lower)
+            {
+                Vector3 thigh = npc.transform.InverseTransformDirection(body.Bone(lower).position - body.Bone(upper).position);
+                return Mathf.Atan2(thigh.z, -thigh.y) * Mathf.Rad2Deg;
+            }
+
+            return Mathf.Max(Forward(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg), Forward(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg));
+        }
+
         [UnityTest]
         public IEnumerator Swing_PlaysItsClipOnTheUpperBody_InStepWithTheBlade()
         {

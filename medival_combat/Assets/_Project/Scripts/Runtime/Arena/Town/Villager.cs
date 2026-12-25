@@ -15,8 +15,6 @@ namespace MedievalCombat.Arena
     {
         /// <summary>The walking clip's own pace, m/s: at it the feet do not slide.</summary>
         private const float ClipPace = 1.6f;
-        /// <summary>The clip is a cartoon's, knees and heels high: this much of it over standing looks like a walk.</summary>
-        private const float Stride = 0.62f;
         private const float TurnSpeed = 200f;
         private const float WaitDistance = 1.5f;
         private const float LeaveOut = 0.35f;
@@ -134,7 +132,7 @@ namespace MedievalCombat.Arena
             position += transform.forward * (_speed * dt);
             position.y = _town.GroundHeight(position);
             transform.position = position;
-            _animator.SetFloat(MoveZ, ClipPace * Stride * Mathf.Clamp01(_speed / _pace));
+            _animator.SetFloat(MoveZ, ClipPace * Mathf.Clamp01(_speed / _pace));
             _animator.speed = Mathf.Lerp(1f, _pace / ClipPace, _speed / _pace);
         }
     }
