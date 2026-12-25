@@ -29,6 +29,7 @@
 | 攻打堡壘：吊橋、橋板車、衝撞車、誰去哪裡 | [siege.md](architecture/siege.md) |
 | 場地怎麼在載入時產生、共用網格 | [places.md](architecture/places.md) |
 | 羅馬競技場 | [colosseum.md](architecture/colosseum.md) |
+| 競技場外的羅馬城 | [roman-city.md](architecture/roman-city.md) |
 | 草地 | [grassland.md](architecture/grassland.md) |
 | 中世紀城鎮 | [medieval-town.md](architecture/medieval-town.md) |
 | 維京城鎮 | [viking-town.md](architecture/viking-town.md) |
