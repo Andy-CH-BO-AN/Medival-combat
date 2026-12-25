@@ -131,8 +131,7 @@ namespace MedievalCombat.Combat
         private MeleeCombatant _combatant;
         private Animator _animator;
         private bool _bound;
-        private readonly List<HeadlessView.Part> _headless = new List<HeadlessView.Part>(); // first person only
-        private bool _showsOwnHead;
+        private HeadlessView _ownView; // first person only
 
         private readonly List<Follow> _follows = new List<Follow>();
         private Transform _hips;
@@ -187,22 +186,8 @@ namespace MedievalCombat.Combat
         /// <summary>True for the player's own body (see <see cref="firstPerson"/>).</summary>
         public bool IsFirstPerson => firstPerson;
 
-        /// <summary>
-        /// Draws the head of a first-person body too, for a camera that looks at it from outside
-        /// (watching on after he has fallen in a battle, a photo). Off while the camera sits inside it.
-        /// </summary>
-        public bool ShowsOwnHead
-        {
-            get => _showsOwnHead;
-            set
-            {
-                _showsOwnHead = value;
-                foreach (HeadlessView.Part part in _headless)
-                {
-                    part.ShowWhole(value);
-                }
-            }
-        }
+        /// <summary>Whether a camera, where it is now, is shown his head: every one but the player's own eyes (see <see cref="HeadlessView"/>).</summary>
+        public bool ShowsHeadTo(Camera camera) => _ownView == null || !_ownView.IsHisOwn(camera);
 
         /// <summary>One bone of the worn soldier (null if the rig lacks it).</summary>
                 public Transform Bone(HumanBodyBones bone) => _animator != null ? _animator.GetBoneTransform(bone) : null;
@@ -283,8 +268,7 @@ namespace MedievalCombat.Combat
 
             if (firstPerson)
             {
-                HeadlessView.Apply(_animator, _headless);
-                ShowsOwnHead = _showsOwnHead; // a new look keeps the choice
+                _ownView = HeadlessView.Apply(_animator, TryGetComponent(out MeleeCombatant wearer) ? wearer.ViewAnchor : null);
             }
         }
 

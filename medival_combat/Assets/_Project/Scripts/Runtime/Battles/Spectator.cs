@@ -41,11 +41,6 @@ namespace MedievalCombat.Battles
                 brain.enabled = false; // the camera is his own now
             }
 
-            if (match.Player.TryGetComponent(out SoldierBody body))
-            {
-                body.ShowsOwnHead = true; // he is seen from outside now, lying there
-            }
-
             foreach (CombatHud hud in FindObjectsByType<CombatHud>())
             {
                 hud.enabled = false;
