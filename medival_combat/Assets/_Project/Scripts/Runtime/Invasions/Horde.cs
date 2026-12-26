@@ -37,8 +37,10 @@ namespace MedievalCombat.Invasions
         /// <summary>So long do they stay away when their chief has fallen, and it takes as long as this until another leads them (s).</summary>
         public const float StayAway = 30f;
         private const float NextChief = 150f;
-        /// <summary>One of them near the player shouts this often (s), at most so far off (m); the roar is taken up again after so long, so many times.</summary>
-        private const float ShoutsEvery = 5f, Heard = 45f, RoarAgain = 2.6f;
+        /// <summary>On foot they go only so far out of the gate (m), and are waited for so much longer (s).</summary>
+        private const float OutsideOnFoot = 20f, WaitsForThem = 45f;
+        /// <summary>One of them near the player shouts this often (s), at most so far off (m); the roar is taken up again after so long, each time louder.</summary>
+        private const float ShoutsEvery = 5f, Heard = 45f, RoarAgain = 2.8f;
         private const int Roars = 3;
 
         private sealed class Road
@@ -50,6 +52,8 @@ namespace MedievalCombat.Invasions
             /// <summary>Until then its men are out of the city.</summary>
             public float AwayUntil = float.NegativeInfinity;
             public bool IsAway;
+            /// <summary>Their chief fell before they had set out.</summary>
+            public bool LostEarly;
         }
 
         private sealed class Band
@@ -168,7 +172,7 @@ namespace MedievalCombat.Invasions
                 if (leads)
                 {
                     road.Chief = man;
-                    Banner.Give(man, _dress.Stuff);
+                    Banner.Give(man, _dress);
                     man.Health.Died += (_, _) => LoseChief(road);
                 }
 
@@ -235,18 +239,25 @@ namespace MedievalCombat.Invasions
             }
 
             StartCoroutine(Roar());
+            foreach (Road road in _roads)
+            {
+                if (road.LostEarly)
+                {
+                    RideOut(road);
+                }
+            }
         }
 
-        /// <summary>The roar they were feared for: it begins on one road, and the others take it up.</summary>
+        /// <summary>The roar they were feared for, again and again, and louder each time.</summary>
         private IEnumerator Roar()
         {
             for (int i = 0; i < Roars; i++)
             {
-                foreach (Road road in _roads)
-                {
-                    SiegeSounds.Play(SoundId.MobRoar, InvasionRoads.From(road.Gate, 90f - i * 30f).at + Vector3.up * 2f, 1f, CueTuning.WarRoar, matters: true);
-                    yield return new WaitForSeconds(RoarAgain / _roads.Count);
-                }
+                // Hundreds of throats carry across the city, a sound in the game some forty metres: it is heard near him, from where they come.
+                Vector3 him = _levy.Player.transform.position, from = InvasionRoads.From(_plan.Post.Gate, FirstRow).at - him;
+                from.y = 0f;
+                SiegeSounds.Play(SoundId.MobRoar, him + Vector3.up * 2f + from.normalized * (10f - 3f * i), 1f, CueTuning.WarRoar, matters: true);
+                yield return new WaitForSeconds(RoarAgain);
             }
         }
 
@@ -268,11 +279,18 @@ namespace MedievalCombat.Invasions
         private void LoseChief(Road road)
         {
             (road.Chief, road.ChiefFrom) = (null, Time.time + NextChief);
-            if (_leaves || !_charges)
+            if (!_charges)
             {
-                return;
+                road.LostEarly = true; // as soon as the others set out
             }
+            else if (!_leaves)
+            {
+                RideOut(road);
+            }
+        }
 
+        private void RideOut(Road road)
+        {
             (road.IsAway, road.AwayUntil) = (true, Time.time + StayAway);
             StartCoroutine(BlowTheirHorn(InvasionRoads.From(road.Gate, FirstRow).at));
             foreach (Band band in _bands)
@@ -291,6 +309,12 @@ namespace MedievalCombat.Invasions
                 SiegeSounds.Play(SoundId.Horn, from, 1f, CueTuning.HornOfTheirs * 0.9f, matters: true);
                 yield return new WaitForSeconds(CueTuning.HornAgain);
             }
+        }
+
+        private static bool IsOutside(Band band)
+        {
+            C.Locate(band.Squad.Centre.x, band.Squad.Centre.z, out _, out float d);
+            return band.Squad.Standing == 0 || d > C.WallD + 4f;
         }
 
         private void BringBack(Road road)
@@ -327,7 +351,7 @@ namespace MedievalCombat.Invasions
             _nextLook = Time.time + 1f;
             foreach (Road road in _roads)
             {
-                if (road.IsAway && !_leaves && Time.time >= road.AwayUntil)
+                if (road.IsAway && !_leaves && Time.time >= road.AwayUntil && (Time.time >= road.AwayUntil + WaitsForThem || _bands.TrueForAll(b => b.Road != road || IsOutside(b))))
                 {
                     BringBack(road);
                 }
@@ -424,6 +448,11 @@ namespace MedievalCombat.Invasions
                 Send(band, Next());
             }
 
+            if (band.Road.IsAway && !rides)
+            {
+                band.Squad.OpenUp(rush: true); // they run
+            }
+
             band.Squad.Waits = goal;
             band.Squad.Gallops = far > Reins;
         }
@@ -445,7 +474,7 @@ namespace MedievalCombat.Invasions
             float least = float.PositiveInfinity;
             foreach (Road road in _leaves ? _roads : new List<Road> { band.Road })
             {
-                Vector3 end = InvasionRoads.From(road.Gate, _leaves ? LastRow : FirstRow).at;
+                Vector3 end = InvasionRoads.From(road.Gate, _leaves ? LastRow : band.Squad.Riding || band.Squad.Standing == 0 ? FirstRow : OutsideOnFoot).at;
                 if ((end - from).sqrMagnitude < least)
                 {
                     (least, away) = ((end - from).sqrMagnitude, end);

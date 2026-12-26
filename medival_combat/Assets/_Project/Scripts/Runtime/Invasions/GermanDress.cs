@@ -13,6 +13,8 @@ namespace MedievalCombat.Invasions
     public sealed class GermanDress : MonoBehaviour
     {
         private const string Folder = "Germans/";
+        /// <summary>The gloss of a shield whose face is bare wood and paint.</summary>
+        public const string BareShield = "ShieldBare_MetallicSmoothness";
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor"), Gloss = Shader.PropertyToID("_MetallicGlossMap");
 
         /// <summary>The horse is a grey: how much of each colour is left of it, on its body and its mane (linear). The first is as it is.</summary>
@@ -30,7 +32,7 @@ namespace MedievalCombat.Invasions
 
         private readonly Dictionary<(Material, string), Material> _made = new Dictionary<(Material, string), Material>();
         private PropMaterials _stuff;
-        private Mesh _ash;
+        private readonly Dictionary<string, Mesh> _shapes = new Dictionary<string, Mesh>();
 
         public PropMaterials Stuff => _stuff;
 
@@ -60,7 +62,10 @@ namespace MedievalCombat.Invasions
                 Destroy(material);
             }
 
-            Destroy(_ash);
+            foreach (Mesh shape in _shapes.Values)
+            {
+                Destroy(shape);
+            }
         }
 
         /// <summary>He has just been stood there, in the saddle already, and nobody has looked at what he is made of.</summary>
@@ -78,7 +83,7 @@ namespace MedievalCombat.Invasions
             {
                 foreach (MeshRenderer face in man.ShieldModel.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    face.sharedMaterial = Dyed(face.sharedMaterial, look.Paint, "ShieldBare_MetallicSmoothness");
+                    face.sharedMaterial = Dyed(face.sharedMaterial, look.Paint, BareShield);
                 }
             }
 
@@ -159,9 +164,20 @@ namespace MedievalCombat.Invasions
             if (mesh != null && mesh.TryGetComponent(out MeshRenderer look))
             {
                 mesh.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                mesh.sharedMesh = _ash != null ? _ash : _ash = Ash(2.2f);
+                mesh.sharedMesh = Shape("spear", () => Ash(2.2f));
                 look.sharedMaterials = new[] { _stuff.Wood, _stuff.Iron };
             }
+        }
+
+        /// <summary>Made once, for all who carry one.</summary>
+        internal Mesh Shape(string name, System.Func<Mesh> make)
+        {
+            if (!_shapes.TryGetValue(name, out Mesh shape))
+            {
+                _shapes[name] = shape = make();
+            }
+
+            return shape;
         }
 
         /// <summary>From its butt along +Z.</summary>
@@ -185,7 +201,7 @@ namespace MedievalCombat.Invasions
         }
 
         /// <summary>Several materials on one mesh.</summary>
-        internal static Mesh Join(string name, params MeshBuilder[] parts)
+        private static Mesh Join(string name, params MeshBuilder[] parts)
         {
             var pieces = new CombineInstance[parts.Length];
             for (int i = 0; i < parts.Length; i++)
