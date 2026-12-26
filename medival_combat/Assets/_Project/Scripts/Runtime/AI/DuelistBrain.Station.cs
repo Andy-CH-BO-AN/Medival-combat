@@ -17,6 +17,8 @@ namespace MedievalCombat.AI
         public Ladder Tower;
         /// <summary>For an archer: he shoots from this very spot, on a wall or behind the ranks, and does not walk about.</summary>
         public bool Rooted;
+        /// <summary>It is his place in what his whole squad has been told to do: he still does as it is told.</summary>
+        public bool WithHisSquad;
         /// <summary>What he works at there with others, if anything; the place then goes along with it, this fast (m/s).</summary>
         public Handhold Work;
         public Vector3 Velocity;

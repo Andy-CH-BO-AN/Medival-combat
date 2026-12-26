@@ -5,17 +5,18 @@ using UnityEngine;
 
 namespace MedievalCombat.Battles
 {
-    /// <summary>Whom he talks to, what he can tell them, and what they were told last; and a mark where they were sent. Only while he does.</summary>
+    /// <summary>Whom he talks to, what he can tell them, and what they were told last; and a mark where they were sent. Only while he does, or asks for it.</summary>
     public sealed class OrdersHud : MonoBehaviour
     {
         private PlayerOrders _orders;
-        private Func<bool> _hides;
+        private Func<bool> _hides, _asks;
         private Texture2D _mark;
 
         /// <param name="hides">Something else is on the screen.</param>
-        public void Show(PlayerOrders orders, Func<bool> hides = null)
+        /// <param name="asks">He wants to see it, whether he gives an order or not.</param>
+        public void Show(PlayerOrders orders, Func<bool> hides = null, Func<bool> asks = null)
         {
-            (_orders, _hides) = (orders, hides);
+            (_orders, _hides, _asks) = (orders, hides, asks);
             _mark = BattleHud.Wedge();
         }
 
@@ -23,7 +24,7 @@ namespace MedievalCombat.Battles
 
         private void OnGUI()
         {
-            if (_orders == null || !_orders.IsShown || (_hides != null && _hides()) || GamePause.IsPaused || Event.current.type != EventType.Repaint)
+            if (_orders == null || !(_orders.IsShown || (_orders.IsHeard && _asks != null && _asks())) || (_hides != null && _hides()) || GamePause.IsPaused || Event.current.type != EventType.Repaint)
             {
                 return;
             }
@@ -32,10 +33,12 @@ namespace MedievalCombat.Battles
             const float left = 60f, width = 330f, line = 38f;
             float top = MenuStyle.Height * 0.36f;
             (int free, int busy) = _orders.Count(_orders.Selected);
-            var says = new List<string>
+            var says = new List<string> { "1　跟我走", "2　守準心指的地方", "3　進攻" };
+            if (!_orders.AreAllArchers)
             {
-                "1　跟我走", "2　守準心指的地方", "3　進攻", _orders.AreClosed ? "4　散開" : "4　結陣",
-            };
+                says.Add(_orders.AreClosed ? "4　散開" : "4　結陣");
+            }
+
             if (_orders.HasArchers)
             {
                 says.Add(_orders.HoldsFire ? "5　放箭" : "5　停火");

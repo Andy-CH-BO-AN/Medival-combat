@@ -85,6 +85,8 @@ namespace MedievalCombat.Battles
         /// <summary>There are more squads than one to choose from.</summary>
         public bool HasChoice => _squads.Count > 1;
         public bool HasArchers => _squads.Exists(IsArchers);
+        /// <summary>There is nobody in the group but archers, who do not close up.</summary>
+        public bool AreAllArchers => Of(Selected).TrueForAll(IsArchers);
 
         private bool AreAllClosed(List<Squad> squads) => squads.Count > 0 && squads.TrueForAll(s => s.Formed == Forming.Close);
         private bool CanForm(Squad squad) => !IsArchers(squad) && _tactics.Allows(squad);
@@ -135,7 +137,7 @@ namespace MedievalCombat.Battles
                 {
                     if (man != null && !man.Self.IsDead)
                     {
-                        bool own = man.Station != null || man.Self.OnLadder != null;
+                        bool own = (man.Station != null && !man.Station.WithHisSquad) || man.Self.OnLadder != null;
                         free += own ? 0 : 1;
                         busy += own ? 1 : 0;
                     }

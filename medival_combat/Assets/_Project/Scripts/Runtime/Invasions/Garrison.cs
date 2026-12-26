@@ -19,7 +19,7 @@ namespace MedievalCombat.Invasions
     /// Those who hold the city beside the player: at each gate a shield wall in the passage and archers above, a few
     /// men in every great building, twenty-five picked men before each of the arena's two tunnels, the gladiators, who
     /// run to where it goes worst, the citizens who have taken up swords, and the player's own squad, which does as he
-    /// says. For every soldier and gladiator who falls another comes out of the arena (<see cref="Reinforcements"/>).
+    /// says: archers if he holds the wall (<see cref="WallArchers"/>). For every soldier and gladiator who falls another comes out of the arena (<see cref="Reinforcements"/>).
     /// A place where too few are left is given up; its men gather on the sand, and once they are enough again they go
     /// out and take it back. The women make for the houses at the plaza when the horn is blown.
     /// </summary>
@@ -118,7 +118,16 @@ namespace MedievalCombat.Invasions
             _his = levy.Host.Raise(Sides.First);
             Post post = levy.Plan.Post;
             taken.Add(post.Place);
-            yield return Fill(_his, null, levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f);
+            bool onTheWall = post.Id == "wall";
+            yield return Fill(_his, null, levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
+            if (onTheWall)
+            {
+                // Told to go for the enemy they do not run out through a gate to him, but come back up when there is nobody left.
+                _his.Waits = post.Place;
+                _his.WayTo = enemy => IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+                gameObject.AddComponent<WallArchers>().Take(_his, levy, () => _men);
+            }
+
             foreach (Post one in Posts.All)
             {
                 if (!one.IsGate && one.Id != "wall" && one.Id != "arena")
@@ -140,7 +149,7 @@ namespace MedievalCombat.Invasions
             var tactics = gameObject.AddComponent<Tactics>().Take(levy.Host, levy.Player, squad => squad.Side == Sides.First);
             Orders = gameObject.AddComponent<PlayerOrders>();
             Orders.Take(levy.Host, levy.Player, tactics, new[] { _his });
-            gameObject.AddComponent<OrdersHud>().Show(Orders);
+            gameObject.AddComponent<OrdersHud>().Show(Orders, asks: () => MenuInput.ListHeld);
             Raised = _men.Count;
         }
 
