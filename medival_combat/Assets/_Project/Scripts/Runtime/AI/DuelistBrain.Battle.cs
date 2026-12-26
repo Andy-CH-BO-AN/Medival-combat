@@ -54,6 +54,8 @@ namespace MedievalCombat.AI
         private bool _waits;            // others are on the ladder to him already
         private bool _behindSomething;  // the one he picked cannot be walked to straight
         private bool _friendInWay;
+        /// <summary>He holds his shield over his head because his squad waits under arrows.</summary>
+        private bool _shelters;
         private Vector3 _strayedFrom;
         private float _strayedAt;
         private float _queuedAt;
@@ -138,6 +140,13 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            bool shelters = opponent == null && Mine == null && Station == null && _errand == null && !Aloft && Squad.UnderShields && _self.ShieldActive;
+            if (shelters || _shelters)
+            {
+                _self.HoldShieldOverhead(shelters);
+                _shelters = shelters;
+            }
+
             if (opponent == null)
             {
                 Vector3 place = Station != null ? Station.Place : _errand != null ? (Mine != null ? _errand.Before : _errand.Place) : Squad.PlaceOf(this);
@@ -182,6 +191,11 @@ namespace MedievalCombat.AI
             if (Time.time >= _nextStep)
             {
                 _nextStep = Time.time + Mathf.Lerp(1.5f, 4f, Roll());
+                if (_shelters)
+                {
+                    return place + (_stepsAside = Vector3.zero); // close together, and nobody lets his shield down
+                }
+
                 float way = Roll() * Mathf.PI * 2f;
                 _stepsAside = new Vector3(Mathf.Cos(way), 0f, Mathf.Sin(way)) * (Mathf.Lerp(0.4f, 1f, Roll()) * StepsOnFoot);
                 Brandish(0.5f);
@@ -655,7 +669,8 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            const float far = 8f, beside = 0.45f;
+            const float far = 8f, beside = 0.45f, tall = 2.1f;
+            float rises = way.y / Mathf.Max(0.1f, Flat(way).magnitude);
             way = Flat(way);
             float distance = Mathf.Min(way.magnitude, far);
             way.Normalize();
@@ -669,7 +684,8 @@ namespace MedievalCombat.AI
 
                 Vector3 to = Flat(one.transform.position - eye);
                 float along = Vector3.Dot(to, way);
-                if (along > 0.3f && along < distance && (to - way * along).sqrMagnitude < beside * beside)
+                if (along > 0.3f && along < distance && (to - way * along).sqrMagnitude < beside * beside
+                    && (one.Ride != null || eye.y + rises * along < one.transform.position.y + tall)) // at somebody up on a wall he shoots over their heads
                 {
                     return true;
                 }

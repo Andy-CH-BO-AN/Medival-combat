@@ -5,8 +5,8 @@ using MedievalCombat.Jobs;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// What the riders from the north look like and carry: a few bodies, the same clothes dyed in several ways, old
-    /// painted shields, plain ash spears, and horses of every colour (<see cref="GermanDress"/> puts it on them).
+    /// What the men from the north look like and carry: a few bodies, the same clothes dyed in several ways, old
+    /// painted shields, plain ash spears, and if they ride horses of every colour (<see cref="GermanDress"/> puts it on them).
     /// </summary>
     public static class Germans
     {
@@ -55,8 +55,15 @@ namespace MedievalCombat.Invasions
             return new Look(new Foe(body, "W_HuntingBow", "", "Horse"), clothes, null, rng.Next(GermanDress.Coats));
         }
 
-        /// <summary>One of those who come on foot and climb the wall: they all have a shield to hold over their heads.</summary>
-        public static Look Climber(Random rng)
+        /// <summary>An archer on foot, dressed as lightly.</summary>
+        public static Look Bowman(Random rng)
+        {
+            (string body, string clothes) = Bodies[rng.Next(Bodies.Length - 1)];
+            return new Look(new Foe(body, "W_HuntingBow", ""), clothes, null, 0);
+        }
+
+        /// <summary>One of those who come on foot and climb the wall or push the ram: they all have a shield to hold over their heads.</summary>
+        public static Look OnFoot(Random rng)
         {
             (string body, string clothes) = Bodies[rng.Next(Bodies.Length)];
             (string weapon, string shield) = Arms[rng.Next(1, Arms.Length)];
@@ -65,6 +72,8 @@ namespace MedievalCombat.Invasions
 
         /// <summary>He who leads a road's men, under his banner (<see cref="Banner"/>), on a black horse.</summary>
         public static Look Chief => new Look(new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", "", "Horse"), null, null, GermanDress.Black);
+
+        public static Look ChiefOnFoot => new Look(new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", ""), null, null, 0);
 
         /// <summary>One of each body and each kind of arms.</summary>
         public static IEnumerable<Foe> Each()

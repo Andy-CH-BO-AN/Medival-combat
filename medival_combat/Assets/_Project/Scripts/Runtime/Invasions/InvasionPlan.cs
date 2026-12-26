@@ -12,8 +12,13 @@ namespace MedievalCombat.Invasions
     {
         public Post Post;
         public FighterPick Player;
-        /// <summary>Riders about at any time, and men on foot with ladders: whoever falls is made up for from outside. Half of each go for either gate.</summary>
-        public int Riders = 300, Climbers = 100;
+        /// <summary>
+        /// So many of them are about at any time, half at either gate; whoever falls is made up for from outside. Men on foot:
+        /// with ladders, with the ram and behind it, and archers who first keep the wall under their arrows. And riders,
+        /// of whom there are none at present; they wait until the gate is broken.
+        /// </summary>
+        public int Climbers = 200, Stormers = 100, Bowmen = 100, Riders = 0;
+        public int All => Climbers + Stormers + Bowmen + Riders;
         /// <summary>Of the riders: those in armour on armoured horses, who are the first through a broken gate, and those with bows.</summary>
         public int Heavies => Riders / 15;
         public int HorseArchers => Riders / 6;
@@ -28,7 +33,7 @@ namespace MedievalCombat.Invasions
         public SoldierRoster Soldiers;
         public WeaponCatalog Weapons;
         public MountRoster Mounts;
-        /// <summary>The same number gives the same riders; 0: others every time.</summary>
+        /// <summary>The same number gives the same men; 0: others every time.</summary>
         public int Seed;
 
         /// <summary>The arena's scene: the city round it is opened for the invasion as it loads.</summary>

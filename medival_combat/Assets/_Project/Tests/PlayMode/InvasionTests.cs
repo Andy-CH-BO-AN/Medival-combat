@@ -39,12 +39,12 @@ namespace MedievalCombat.Tests
 
         private static T Load<T>(string path) where T : UnityEngine.Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
-        private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0, float heartened = 60f)
+        private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0, float heartened = 60f, int stormers = 0, int bowmen = 0)
         {
             Horde.Folder = Application.temporaryCachePath;
             Invasion.Prepare(new InvasionPlan
             {
-                Post = Posts.Of(post), Riders = riders, Climbers = climbers, Defended = defended, Warning = 1f, Heartened = heartened, Seed = 1,
+                Post = Posts.Of(post), Riders = riders, Climbers = climbers, Stormers = stormers, Bowmen = bowmen, Defended = defended, Warning = 1f, Heartened = heartened, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             });
@@ -246,6 +246,48 @@ namespace MedievalCombat.Tests
             yield return Until(() => horde.Men.Any(IsThrough), 25f, "they are through");
             Assert.That(horde.Men.First(IsThrough).Ride.Definition.name, Is.EqualTo("ArmouredHorse"));
             yield return Until(() => horde.Men.Count(IsThrough) >= 10, 25f, "and the others after them");
+        }
+
+        /// <summary>The archers run 50 m to their places, and the player is the only one who holds the wall: whoever does not see him from there looks for another place.</summary>
+        [UnityTest]
+        public IEnumerator BeforeTheRam_ArchersOnFootTakeTheirPlaces_AndShootAtTheWall()
+        {
+            yield return LoadInvasion("wall", 0, defended: false, climbers: 20, stormers: 20, bowmen: 40);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they set out");
+            invasion.Player.Health.SetMax(1000000f);
+            Horde horde = invasion.Horde;
+            Vector3 gate = Posts.All[0].Place;
+            DuelistBrain[] archers = horde.Men.Where(m => m.HasBow && (m.transform.position - gate).sqrMagnitude < (m.transform.position - Posts.All[1].Place).sqrMagnitude).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
+            Assert.That(archers.Length, Is.EqualTo(20));
+            yield return Until(() => archers.Count(m => m.AtStation) >= 15, 40f, "they stand before the wall");
+            Assert.That(horde.RamOf(0).Out, Is.GreaterThan(20f), "and the ram comes after them");
+            yield return Until(() => archers.Sum(m => m.ShotsLoosed) >= 5, 40f, "they shoot at him");
+        }
+
+        /// <summary>Those behind the ram have 118 m to run, in the west over the bridge.</summary>
+        [UnityTest]
+        public IEnumerator WhenTheDoorsGive_ThoseBehindTheRamRushInByBothGates()
+        {
+            yield return LoadInvasion("temple", 0, defended: false, climbers: 20, stormers: 100, bowmen: 40);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they set out");
+            invasion.Player.Health.SetMax(1000000f);
+            Horde horde = invasion.Horde;
+            Assert.That(horde.Chiefs.Select(c => c.Ride), Is.EqualTo(new Mount[] { null, null }), "a chief on foot to each road");
+            MeleeCombatant[] behindTheRams = horde.Men.Where(m => !m.HasBow && Enumerable.Range(0, InvasionRoads.Gates).Any(g => InvasionRoads.Along(g, m.transform.position) >= 112f && Mathf.Abs(InvasionRoads.AsideOf(g, m.transform.position)) < 8f)).ToArray();
+            Assert.That(behindTheRams.Length, Is.EqualTo(100));
+            horde.DoorsOf(0).Strike(CityDoors.Strength);
+            horde.DoorsOf(1).Strike(CityDoors.Strength);
+            float end = Time.time + 60f;
+            for (int inside = 0; inside < 80;)
+            {
+                inside = behindTheRams.Count(m => D(m.transform.position) < RomanCityLayout.WallD - 3f);
+                Assert.That(Time.time, Is.LessThan(end), $"only {inside} of 100 are in, see {Horde.FilePath}");
+                yield return null;
+            }
         }
 
         private static MeleeCombatant Man(DuelistBrain brain) => brain.GetComponent<MeleeCombatant>();

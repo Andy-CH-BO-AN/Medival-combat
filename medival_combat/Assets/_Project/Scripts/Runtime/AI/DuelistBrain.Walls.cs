@@ -107,11 +107,11 @@ namespace MedievalCombat.AI
         private Ladder Shortest(Ladder there, Vector3 at)
         {
             Ladder best = null;
-            float least = float.PositiveInfinity;
+            float least = float.PositiveInfinity, together = Mathf.Max(SamePlace, there.Shape.Together);
             for (int i = 0; i < Ladder.All.Count; i++)
             {
                 Ladder ladder = Ladder.All[i];
-                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > SamePlace * SamePlace || !ladder.HasTurnFor(_self))
+                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > together * together || !ladder.HasTurnFor(_self))
                 {
                     continue;
                 }

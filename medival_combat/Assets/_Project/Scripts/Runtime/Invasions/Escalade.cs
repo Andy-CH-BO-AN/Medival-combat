@@ -20,10 +20,10 @@ namespace MedievalCombat.Invasions
     public sealed class Escalade : MonoBehaviour, IScaledWall
     {
         public const int Flanks = 2;
-        /// <summary>The gaps in the battlements where they are set, counted from the gate's tower.</summary>
-        public static readonly float[] Gaps = { 2f, 4f, 6f };
-        /// <summary>The first of them is carried so far, and the next lies so far behind it (m).</summary>
-        private const float From = 126f, Apart = 12f;
+        /// <summary>The gaps in the battlements where they are set, counted from the gate's tower: as many as there is room for on the first stretch of wall, but for those where the gate's own archers stand.</summary>
+        public static readonly float[] Gaps = { 2f, 4f, 6f, 12f, 14f };
+        /// <summary>The first of them is carried so far, and the next lies so far behind it (m): no further than half the way to the other gate, from where others come. From one gap to the next it is so far (m).</summary>
+        private const float From = 126f, Apart = 11f, GapWidth = 2f;
         /// <summary>Four men carry one at a trot (m/s).</summary>
         private const float Pace = 3f;
         /// <summary>They come along the wall so far from it, and turn towards it between these (m, on their way from its outer face).</summary>
@@ -32,8 +32,8 @@ namespace MedievalCombat.Invasions
         private const float MensLane = 162.5f, FirstBand = 122f, BandsApart = 12f;
         /// <summary>From here others come for the fallen (m).</summary>
         private const float ComeFrom = 165f;
-        /// <summary>Whoever has no hand at a ladder stays so far behind the last (m).</summary>
-        private const float KeepsBehind = 14f;
+        /// <summary>Whoever has no hand at a ladder stays so far behind the last, one band behind the other (m).</summary>
+        private const float KeepsBehind = 14f, BehindEachOther = 5f;
 
         private readonly List<AssaultLadder>[] _ladders = { new List<AssaultLadder>(), new List<AssaultLadder>() };
         private Material _wood;
@@ -64,7 +64,7 @@ namespace MedievalCombat.Invasions
                 for (int i = 0; i < Gaps.Length; i++)
                 {
                     (Func<float, Vector3> way, Vector3 forward) = escalade.WayTo(flank, Gaps[i]);
-                    AssaultLadder ladder = AssaultLadder.Build(escalade, way, forward, From + i * Apart, Pace);
+                    AssaultLadder ladder = AssaultLadder.Build(escalade, way, forward, From + i * Apart - (Gaps[i] - Gaps[0]) * GapWidth, Pace); // measured from its own gap
                     ladder.LeadsUp = false;
                     escalade._ladders[flank].Add(ladder);
                 }
@@ -129,8 +129,8 @@ namespace MedievalCombat.Invasions
         /// <summary>One of the ladders on that flank stands.</summary>
         public bool IsUp(int flank) => _ladders[flank].Exists(l => l.Stands != null);
 
-        /// <summary>On the walk where the first of them that stands comes up; before that behind those that are still carried.</summary>
-        public Vector3 Rally(int flank)
+        /// <summary>On the walk where the first of them that stands comes up; before that behind those that are still carried, the more bands wait there already the further.</summary>
+        public Vector3 Rally(int flank, int behind = 0)
         {
             AssaultLadder last = _ladders[flank][0];
             foreach (AssaultLadder ladder in _ladders[flank])
@@ -143,7 +143,7 @@ namespace MedievalCombat.Invasions
                 last = ladder.Out > last.Out ? ladder : last;
             }
 
-            return last.Place(last.Out + KeepsBehind);
+            return last.Place(last.Out + KeepsBehind + behind * BehindEachOther);
         }
 
         // ------------------------------------------------------------------ who carries them

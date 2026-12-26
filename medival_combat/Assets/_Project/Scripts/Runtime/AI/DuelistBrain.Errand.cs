@@ -328,7 +328,7 @@ namespace MedievalCombat.AI
             {
                 if (Mine == null)
                 {
-                    return "on foot";
+                    return WhatHoldsHimOnFoot;
                 }
 
                 if (Mathf.Abs(Mine.Motor.Speed) > 1f)
@@ -342,6 +342,48 @@ namespace MedievalCombat.AI
                     : by is CharacterController ? Testudo.Withstands(by.transform, Mine) ? "shields" : "a man" : "a wall";
             }
         }
+
+        private string WhatHoldsHimOnFoot
+        {
+            get
+            {
+                const float goes = 0.7f, close = 1.3f;
+                if (_self.OnLadder != null)
+                {
+                    return "on a ladder";
+                }
+
+                if (Speed > goes)
+                {
+                    return string.Empty;
+                }
+
+                if (Station != null || (opponent != null && Distance < 4f))
+                {
+                    return Station == null ? "fights" : Station.Work != null ? "at work" : opponent != null ? "shoots" : "at his place";
+                }
+
+                if (!_straight && _way.Count == 0 && _errand != null)
+                {
+                    return _askedTheWay ? "waits for a way" : "no way";
+                }
+
+                Vector3 to = _heading.sqrMagnitude > 0.01f ? _heading.normalized : transform.forward;
+                Crowd.Near(transform.position, close, Around);
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one != _self && !one.IsDead && Vector3.Dot(Flat(one.transform.position - transform.position).normalized, to) > 0.7f)
+                    {
+                        return Sides.AreFriends(_self, one) ? "a friend before him" : "a man";
+                    }
+                }
+
+                return _heading.sqrMagnitude > 0.01f ? "a wall" : "he stands";
+            }
+        }
+
+        /// <summary>How fast he gets on, in the saddle or on foot (m/s).</summary>
+        internal float Speed => Mine != null ? Mine.Motor.Speed : Flat(_motor.Velocity).magnitude;
 
         /// <summary>Among his own he waits for nobody: if one of them stands in his way he goes round him, on the side where he is not.</summary>
         /// <param name="far">How far it is to where he wants to get to (m): who stands behind that is not in his way.</param>

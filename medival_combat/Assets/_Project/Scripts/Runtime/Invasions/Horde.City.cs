@@ -148,8 +148,8 @@ namespace MedievalCombat.Invasions
 
             if (!inside)
             {
-                // Riders from wherever on the road they are: nobody waits for his band.
-                bool near = band.IsOnFoot ? left < GoesInFrom && at.y < Overhead : left > GoesInFrom || at.y < Overhead;
+                // From wherever before the wall they are: nobody waits for his band.
+                bool near = at.y < Overhead || (rides && left > GoesInFrom);
                 bool charges = band.Kind == Kind.Heavy && !band.HasCharged && road.Shields != null && InvasionRoads.NarrowOf(road.Gate).to <= 0f && left > RoomToCharge && Time.time < road.Doors.OpenedAt + FormsUpWithin;
                 bool goesIn = !_leaves && band.Goal == band.Gate && !road.Grating.IsShut && MayGoIn(band) && !band.Shoots && !charges
                     && d > C.WallD - 3f && near && man.Self.OnLadder == null && man.Station == null
@@ -227,6 +227,7 @@ namespace MedievalCombat.Invasions
             foreach (DuelistBrain man in _tracks.Keys.Where(m => m == null || m.Self.IsDead).ToList())
             {
                 _tracks.Remove(man);
+                _tookPlaceAt.Remove(man);
             }
         }
 
@@ -282,7 +283,7 @@ namespace MedievalCombat.Invasions
                 text.Append(FormattableString.Invariant($"{Time.time - _chargedAt:0},{band.Road.Gate},{band.Kind},{standing},{riding},{NameOf(band)},{Metres(band.Road.Gate, band.Squad.Centre):0},"))
                     .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why},"))
                     .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(band.Road.Shields?.Shell != null ? band.Road.Shields.Shell.Pressed : -1f):0},{(first != null ? nearest : 0f):0},"))
-                    .Append(FormattableString.Invariant($"{(first != null && first.Self.Ride != null ? first.Self.Ride.Motor.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues}")).Append('\n');
+                    .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues}")).Append('\n');
             }
 
             try
@@ -318,6 +319,7 @@ namespace MedievalCombat.Invasions
             return band.IsIn ? "each for himself"
                 : band.Squad.Wedge != null ? "wedge " + band.Squad.Wedge.Now
                 : band.Shoots ? "shoots at the wall"
+                : band.Kind == Kind.Stormers && band.Goal == band.Climb ? "behind the ram"
                 : band.WaitsForTheBridge ? "waits before the bridge"
                 : band.InLine ? !road.Doors.IsOpen ? "doors shut" : road.Grating.IsShut ? "grating down" : "lets those in armour go first"
                 : band.Goal == band.Climb ? "climbs or carries"
