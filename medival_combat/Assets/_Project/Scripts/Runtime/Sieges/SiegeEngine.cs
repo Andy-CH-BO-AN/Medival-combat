@@ -208,15 +208,15 @@ namespace MedievalCombat.Sieges
         /// <returns>True once it is there.</returns>
         protected bool DrawBackTo(float front, float speed, float dt)
         {
-            Speed = Mathf.MoveTowards(Speed, Out < front ? -speed : 0f, 2f * Heaviness * dt);
-            Out = Mathf.Min(front, Out - Mathf.Min(0f, Speed) * dt);
-            if (Out < front)
+            if (Out >= front)
             {
-                return false;
+                Speed = 0f;
+                return true;
             }
 
-            Speed = 0f;
-            return true;
+            Speed = Mathf.MoveTowards(Speed, -speed, 2f * Heaviness * dt);
+            Out = Mathf.Min(front, Out - Mathf.Min(0f, Speed) * dt);
+            return false;
         }
 
         /// <summary>From here on it goes another way: the same as before as far as it has come.</summary>

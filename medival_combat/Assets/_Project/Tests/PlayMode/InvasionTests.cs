@@ -155,6 +155,7 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>From where they ride about it is more than 100 m to the gate, and it is a while until all have set out: some 40 s.</summary>
         [UnityTest]
         public IEnumerator WhenTheGateBreaks_ThoseInArmourAreTheFirstThrough()
         {
@@ -162,8 +163,8 @@ namespace MedievalCombat.Tests
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "the horn has been blown");
-            yield return new WaitForSeconds(15f); // they ride about
             Horde horde = invasion.Horde;
+            yield return Until(() => horde.RamOf(0).Out < 90f, 30f, "the ram is on its way, and the others ride about");
             horde.DoorsOf(0).Strike(CityDoors.Strength);
             Vector3 gate = Posts.All[0].Place;
             bool IsThrough(MeleeCombatant m) => m.Ride != null && D(m.transform.position) < RomanCityLayout.WallD - 4f && (m.transform.position - gate).magnitude < 40f;

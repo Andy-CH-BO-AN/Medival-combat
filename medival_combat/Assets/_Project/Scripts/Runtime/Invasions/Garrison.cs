@@ -516,14 +516,15 @@ namespace MedievalCombat.Invasions
 
             _nextLook = Time.time + LooksEvery;
             _men.RemoveAll(m => m == null);
-            foreach (Held held in _held)
+            for (int i = 0; i < _held.Count; i++)
             {
+                Held held = _held[i];
                 if (held.Quota == 0 || held.IsLastLine)
                 {
                     continue;
                 }
 
-                int foes = _horde.Near(held.Place, Back, SameFloor), ours = OursNear(held.Place);
+                int foes = _horde.Near(held.Place, Back, SameFloor, inside: held.Abreast > 0 && _horde.IsShut(i)), ours = OursNear(held.Place);
                 held.TakenSince = foes >= Trouble && ours == 0 ? Mathf.Min(held.TakenSince, Time.time) : float.PositiveInfinity;
                 if (held.Lost)
                 {
