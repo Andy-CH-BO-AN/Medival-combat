@@ -154,6 +154,44 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>The first stands at the back of a narrow court that no horse gets into, the other behind it in the open.</summary>
+        [UnityTest]
+        public IEnumerator OnHisOwn_HeStaysInTheSaddle_AndLeavesOneWhomNoHorseGetsTo_ForTheNext()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                _world.Box("Court", new Vector3(side * 2.6f, 2f, -10f), new Vector3(4f, 4f, 9f));
+            }
+
+            _world.Box("Court", new Vector3(0f, 2f, -5f), new Vector3(9.2f, 4f, 1f));
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -35f), 0f, mount: 1);
+            MeleeCombatant first = _world.Fighter(new Vector3(0f, 0f, -6.5f), 180f), next = _world.Fighter(new Vector3(9f, 0f, 14f), 180f);
+            first.Side = next.Side = Sides.Second;
+            HealthOf(next).SetMax(10000f);
+            yield return null;
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(Half * 2f, 20f, Half * 2f)));
+            try
+            {
+                _host = new GameObject("Host");
+                _host.AddComponent<Host>().Enlist(Sides.First, new[] { rider });
+                var brain = rider.GetComponent<DuelistBrain>();
+                brain.Seed = 7;
+                brain.enabled = true;
+                brain.Errand = new Errand { Before = new Vector3(9f, 0f, 45f), Place = new Vector3(9f, 0f, 45f) };
+                float end = Time.time + 25f;
+                while (HealthOf(next).Current >= HealthOf(next).Max)
+                {
+                    Assert.That(rider.Ride, Is.Not.Null, "he got off");
+                    Assert.That(Time.time, Is.LessThan(end), $"he never got to the next; he is at {rider.transform.position}, after {(brain.Opponent != null ? brain.Opponent.transform.position.ToString() : "nobody")}");
+                    yield return null;
+                }
+            }
+            finally
+            {
+                NavGround.Clear();
+            }
+        }
+
         [UnityTest]
         public IEnumerator OnFoot_HeStepsOutOfTheWayOfACharge()
         {

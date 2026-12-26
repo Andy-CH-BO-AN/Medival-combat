@@ -29,33 +29,34 @@ namespace MedievalCombat.AI
         private const float GoesRoundTo = 35f;
         /// <summary>On foot he looks round for somebody so far (m).</summary>
         private const float ErrandSight = 30f;
-        /// <summary>For one whom no horse gets to he gets off, if he is this near (m) and no more than so many are at him.</summary>
-        private const float GetsOffForHim = 22f;
-        private const int EnoughForHim = 3;
         /// <summary>From the saddle he gets at somebody so far beside the ground his horse can stand on (m).</summary>
         private const float LeansOut = 2.2f;
+        /// <summary>He strikes at him as he rides by, and has done with him after so long at most (s).</summary>
+        private const float LeansOutFor = 6f;
+        /// <summary>So many he looks at closely, the nearest first, until there is one he can get at.</summary>
+        private const int LooksAt = 6;
         /// <summary>So much higher he leaves people alone (m).</summary>
         private const float TooHigh = 3.5f;
         /// <summary>That there is a way to somebody he believes for so long (s).</summary>
         private const float KnowsTheWay = 2f;
 
         private const int WaysInAFrame = 3;
-        private static readonly List<MeleeCombatant> After = new List<MeleeCombatant>();
+        private static readonly List<MeleeCombatant> LookedAt = new List<MeleeCombatant>();
         private static int _waysIn = -1, _ways;
 
-        private MeleeCombatant _knowsTheWayTo, _getsOffFor;
+        private MeleeCombatant _knowsTheWayTo, _leansOutFor;
         private float _knowsTheWayUntil, _looksAgainAt;
         private Errand _errand;
 
         /// <summary>Null: he goes with his squad.</summary>
-        internal Errand Errand
+        public Errand Errand
         {
             get => _errand;
             set
             {
                 if ((_errand == null) != (value == null))
                 {
-                    (_nextSearch, _nextStraight, _getsOffFor) = (0f, 0f, null);
+                    (_nextSearch, _nextStraight, _leansOutFor) = (0f, 0f, null);
                 }
 
                 _errand = value;
@@ -81,11 +82,24 @@ namespace MedievalCombat.AI
             NavGround ground = NavGround.Current;
             if (ground.IsStraight(at, to, Mine != null, out _))
             {
+                _leansOutFor = _leansOutFor == one ? null : _leansOutFor;
                 return true;
             }
 
-            return Mine != null && _errand != null && ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
+            if (Mine == null || _errand == null)
+            {
+                return false;
+            }
+
+            if (_self.HasBow)
+            {
+                return !Blocked(Eye, Chest(one) - Eye);
+            }
+
+            bool leans = ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
                 && Mathf.Abs(beside.y - to.y) < SameLevel && ground.IsStraight(at, beside, true, out _);
+            _leansOutFor = leans ? one : _leansOutFor;
+            return leans;
         }
 
         /// <summary>
@@ -116,15 +130,9 @@ namespace MedievalCombat.AI
 
             Vector3 to = one.transform.position;
             NavGround ground = NavGround.Current;
-            _getsOffFor = null;
             bool rides = Mine != null, there = rides
                 ? ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut && ground.IsReachable(at, beside, true)
                 : ground.IsReachable(at, to, false);
-            if (!there && rides && MayGetOffFor(one) && AreAfter(one) < EnoughForHim && ground.IsReachable(at, to, false))
-            {
-                (there, _getsOffFor) = (true, one);
-            }
-
             if (there)
             {
                 (_knowsTheWayTo, _knowsTheWayUntil) = (one, Time.time + KnowsTheWay);
@@ -132,28 +140,27 @@ namespace MedievalCombat.AI
             else
             {
                 (_knowsTheWayTo, _looksAgainAt) = (null, Time.time + KnowsTheWay);
-                (_outOfReach, _outOfReachUntil) = (one, Time.time + ForgetsHim);
+                LeaveAlone(one);
             }
 
             return there;
         }
 
-        /// <summary>He is near enough to get off for him, and in nobody's way.</summary>
-        private bool MayGetOffFor(MeleeCombatant one) =>
-            _errand is { PushesOn: false } && Flat(one.transform.position - transform.position).sqrMagnitude < GetsOffForHim * GetsOffForHim;
+        /// <summary>He leaves this one alone for a while, and takes the next.</summary>
+        private void LeaveAlone(MeleeCombatant one) => (_outOfReach, _outOfReachUntil, _leansOutFor) = (one, Time.time + ForgetsHim, null);
 
-        /// <summary>How many are after him on foot, or about to get off for him.</summary>
-        private int AreAfter(MeleeCombatant one)
+        /// <summary>He has left this one alone, and it is no use to look at him again yet: in the saddle, as long as he stays where no horse gets to.</summary>
+        private bool IsLeftAlone(MeleeCombatant one, Vector3 at)
         {
-            Crowd.Near(one.transform.position, GetsOffForHim + 3f, After);
-            int after = 0;
-            foreach (MeleeCombatant other in After)
+            if (one != _outOfReach || Time.time >= _outOfReachUntil)
             {
-                after += other != _self && !other.IsDead && Sides.AreFriends(_self, other) && other.TryGetComponent(out DuelistBrain man)
-                    && (man.Mine != null ? man._getsOffFor == one : man.opponent == one) ? 1 : 0;
+                return false;
             }
 
-            return after;
+            Vector3 to = one.transform.position;
+            return _errand != null && Mine != null && NavGround.Current != null
+                ? (_self.HasBow ? Blocked(Eye, Chest(one) - Eye) : !NavGround.Current.IsStraight(at, to, true, out _))
+                : (to - at).sqrMagnitude > ComesToHim * ComesToHim || OnAnotherFloor(one);
         }
 
         /// <summary>Among his own he waits for nobody: if one of them stands in his way he goes round him, on the side where he is not.</summary>

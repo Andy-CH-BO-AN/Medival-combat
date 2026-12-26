@@ -212,9 +212,8 @@ namespace MedievalCombat.AI
             }
 
             Vector3? there = _errand == null ? Squad.GetsOff : _errand.OnFoot ? _errand.Before : (Vector3?)null;
-            bool forHim = _getsOffFor != null && _getsOffFor == opponent && !opponent.IsDead && _behindSomething && MayGetOffFor(opponent);
-            if (!forHim && (!(there is Vector3 goal) || (opponent != null && !_behindSomething)
-                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin))
+            if (!(there is Vector3 goal) || (opponent != null && !_behindSomething)
+                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
             {
                 return false;
             }
@@ -257,6 +256,12 @@ namespace MedievalCombat.AI
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
+            if (alive && _leansOutFor == opponent && Time.time > _pickedAt + LeansOutFor)
+            {
+                LeaveAlone(opponent); // he does not ride up and down before him
+                alive = false;
+            }
+
             if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent) && !HasPassed(opponent, transform.position))
             {
                 return;
@@ -275,14 +280,16 @@ namespace MedievalCombat.AI
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
             // The nearest few are looked at closely: is there a wall between them and him?
-            for (int look = 0; look < 3 && best == null; look++)
+            bool ridesOn = _errand != null && Mine != null; // past those whom no horse gets to, to the first he can ride at
+            LookedAt.Clear();
+            for (int look = 0; look < (ridesOn ? LooksAt : 3) && best == null; look++)
             {
                 MeleeCombatant pick = null;
                 bool pickWaits = false;
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || (one == _outOfReach && Time.time < _outOfReachUntil && ((one.transform.position - at).sqrMagnitude > ComesToHim * ComesToHim || OnAnotherFloor(one))) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
+                    if (one == null || one == hidden || one == another || one.IsDead || IsLeftAlone(one, at) || (ridesOn && LookedAt.Contains(one)) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
@@ -317,8 +324,13 @@ namespace MedievalCombat.AI
                 }
                 else if (hidden == null)
                 {
+                    LookedAt.Add(pick);
                     hidden = pick;
                     hiddenWaits = pickWaits;
+                }
+                else if (ridesOn)
+                {
+                    LookedAt.Add(pick);
                 }
                 else if (another == null && Station != null)
                 {

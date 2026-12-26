@@ -162,6 +162,12 @@ namespace MedievalCombat.AI
                     _sideChosen = false;
                     _lanceDecided = false;
                     _self.LowerLance();
+                    if (_leansOutFor == opponent)
+                    {
+                        LeaveAlone(opponent); // once past one whom his horse does not get to, and on to the next
+                        _nextSearch = 0f;
+                    }
+
                     break;
                 case Pass.RideOut when distance > Mathf.Clamp(_room, RideOutAtLeast, RideOutTo) || Time.time > _passUntil:
                     _pass = Pass.Charge;
