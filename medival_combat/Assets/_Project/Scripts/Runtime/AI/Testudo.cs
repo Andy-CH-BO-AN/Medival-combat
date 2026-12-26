@@ -42,6 +42,10 @@ namespace MedievalCombat.AI
         /// <summary>Who rides at it the way it looks itself, to within this (degrees), comes from behind.</summary>
         private const float FromBehind = 60f;
 
+        /// <summary>Riders who come up against it from the front, no further before it than this and no further beside it than that (m), wear it down.</summary>
+        private const float PressedFrom = 4.5f, PressedBeside = 1.5f;
+
+        private static readonly List<MeleeCombatant> Pressing = new List<MeleeCombatant>();
         private static readonly List<Mount> Rush = new List<Mount>();
 
         private sealed class Place
@@ -58,6 +62,7 @@ namespace MedievalCombat.AI
         private readonly List<CharacterController> _bodies = new List<CharacterController>();
         private readonly int _files;
         private Vector3 _point, _facing, _velocity;
+        private float _pressed; // by how many riders, and how long (s)
         private float _spin; // radians per second, to the right positive
         private int _guestWants = -1;
         private float _guestSince;
@@ -216,9 +221,33 @@ namespace MedievalCombat.AI
                 place.WasDown = man.IsDown;
             }
 
+            WearDown();
             Welcome();
             CloseUp();
             IsBroken |= shields < FewestShields;
+        }
+
+        /// <summary>However well they stand, the weight of horses pushes them back step by step.</summary>
+        private void WearDown()
+        {
+            if (float.IsPositiveInfinity(_squad.Endures))
+            {
+                return;
+            }
+
+            Vector3 aside = Vector3.Cross(Vector3.up, _facing);
+            Crowd.Near(_point, PressedFrom + Width * 0.5f + PressedBeside, Pressing);
+            foreach (MeleeCombatant one in Pressing)
+            {
+                Vector3 off = one.transform.position - _point;
+                float before = Vector3.Dot(off, _facing);
+                if (one.Ride != null && one.Side != _squad.Side && before > 0f && before < PressedFrom && Mathf.Abs(Vector3.Dot(off, aside)) < Width * 0.5f + PressedBeside)
+                {
+                    _pressed += Time.deltaTime;
+                }
+            }
+
+            IsBroken |= _pressed > _squad.Endures;
         }
 
         private void Gap(int place, bool there)

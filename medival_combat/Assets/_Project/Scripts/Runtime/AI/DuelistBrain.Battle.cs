@@ -30,6 +30,15 @@ namespace MedievalCombat.AI
 
         /// <summary>So near to a place that no horse gets to he gets off (m).</summary>
         private const float GetsOffWithin = 24f;
+        /// <summary>With nobody to fight he goes about his place, so far from it (m).</summary>
+        private const float StepsRiding = 5f, StepsOnFoot = 1.8f;
+        /// <summary>Whom no horse gets to he forgets for so long (s).</summary>
+        private const float ForgetsHim = 4f;
+
+        private Vector3 _stepsAside;
+        private float _nextStep, _nextBrandish;
+        private MeleeCombatant _outOfReach;
+        private float _outOfReachUntil;
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
@@ -127,7 +136,13 @@ namespace MedievalCombat.AI
             {
                 Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
                 Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
-                GoTo(place, Station != null ? Station.Facing : Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
+                bool hurry = (place - transform.position).sqrMagnitude > 9f;
+                if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
+                {
+                    (place, hurry) = (AboutHisPlace(place), Astray > 9f);
+                }
+
+                GoTo(place, Station != null ? Station.Facing : Squad.Facing, dt, hurry);
                 return false;
             }
 
@@ -138,6 +153,41 @@ namespace MedievalCombat.AI
             }
 
             return true;
+        }
+
+        /// <summary>A few steps this way or that from his place, somewhere else every few seconds; now and then he shakes his weapon.</summary>
+        private Vector3 AboutHisPlace(Vector3 place)
+        {
+            bool riding = Mine != null;
+            if (Time.time >= _nextStep)
+            {
+                _nextStep = Time.time + Mathf.Lerp(1.5f, 4f, Roll());
+                float way = Roll() * Mathf.PI * 2f;
+                _stepsAside = new Vector3(Mathf.Cos(way), 0f, Mathf.Sin(way)) * (Mathf.Lerp(0.4f, 1f, Roll()) * (riding ? StepsRiding : StepsOnFoot));
+                Brandish(0.5f);
+            }
+
+            if (NavGround.Current != null && !NavGround.Current.IsStraight(place, place + _stepsAside, riding, out Vector3 until))
+            {
+                _stepsAside = Flat(until - place); // into no wall and off no bridge
+            }
+
+            return place + _stepsAside;
+        }
+
+        /// <summary>He swings his weapon over his head, at nobody: with this chance, and not again for a while.</summary>
+        private void Brandish(float chance)
+        {
+            if (Time.time < _nextBrandish)
+            {
+                return;
+            }
+
+            _nextBrandish = Time.time + Mathf.Lerp(2f, 5f, Roll());
+            if (Roll() < chance && !_self.HasBow && _self.CurrentPhase == MeleeCombatant.Phase.Idle)
+            {
+                _self.TryStartAttack(SwingDirection.Up);
+            }
         }
 
         /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
@@ -187,7 +237,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : FootSight;
+            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
             if (Squad.Engaged && Mine == null)
             {
                 sight *= 2f;
@@ -269,9 +319,11 @@ namespace MedievalCombat.AI
                 hidden = null; // on the other side of a house: the squad will come to him
             }
 
-            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones.
-            if (_behindSomething && OnAnotherFloor(hidden) && TowerOf(hidden) == null && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
+            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones. Nor does he sit in the saddle before a house.
+            if (_behindSomething && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || (Mine != null && !sentForHim))
+                && ((hidden == _outOfReach && Time.time < _outOfReachUntil) || !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null)))
             {
+                (_outOfReach, _outOfReachUntil) = (hidden, hidden == _outOfReach && Time.time < _outOfReachUntil ? _outOfReachUntil : Time.time + ForgetsHim);
                 _behindSomething = false;
                 hidden = null;
             }

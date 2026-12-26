@@ -109,6 +109,22 @@ namespace MedievalCombat.AI
         public Forming Formed { get; set; }
         /// <summary>Under its shields it stands so many abreast, to fill a passage, and turns to nobody; 0: as its number asks for.</summary>
         public int Abreast { get; set; }
+        /// <summary>Its shield wall is pushed in once riders have pressed against it for so long, two of them half as long (s); infinity: by no common horse, however long.</summary>
+        public float Endures { get; set; } = float.PositiveInfinity;
+        /// <summary>When its shield wall was last broken (s).</summary>
+        public float BrokeAt { get; private set; } = float.NegativeInfinity;
+        /// <summary>Under its shields it stands for so long at most, and does not close up again for as long (s).</summary>
+        public float ClosedAtMost { get; set; } = float.PositiveInfinity;
+        /// <summary>So long it has been closed up (s).</summary>
+        public float ClosedFor => Shell != null ? Time.time - _closedAt : 0f;
+        /// <summary>Holding a place its men go for anybody this near to it (m); null: as near as any squad's.</summary>
+        public float? Leash { get; set; }
+        /// <summary>Whoever has nobody to fight while it halts does not stand like a post: he shifts about his place and shakes his weapon.</summary>
+        public bool Restless { get; set; }
+        /// <summary>Its point has not moved for a moment: its men are where they are to be, or wait.</summary>
+        internal bool Halts => Time.time > _movedAt + 1f;
+        private float _movedAt, _closedAt;
+
         /// <summary>It closes up before a charge without being told, where others wait for the order.</summary>
         public bool KnowsTheCharge { get; set; }
         /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
@@ -147,6 +163,7 @@ namespace MedievalCombat.AI
             }
 
             Facing = facing.normalized;
+            _closedAt = Time.time;
             Shell = new Testudo(this, _members.FindAll(IsFree), Centre, Facing, Abreast);
             _point = Shell.Point;
             _trail.Clear();
@@ -165,7 +182,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            _mayCloseUp = Time.time + (Shell.IsBroken ? ClosesUpAgain : 1f);
+            _mayCloseUp = Time.time + (Shell.IsBroken ? ClosesUpAgain : ClosedFor >= ClosedAtMost ? ClosedAtMost : 1f);
             Shell.Dismiss();
             Shell = null;
             Braces = null;
@@ -265,7 +282,7 @@ namespace MedievalCombat.AI
                 return Ignores != null && Ignores(at);
             }
 
-            float leash = Riding ? RidingLeash : FootLeash;
+            float leash = Leash ?? (Riding ? RidingLeash : FootLeash);
             return Flat(at - _post).sqrMagnitude > leash * leash && Flat(at - _point).sqrMagnitude > leash * leash;
         }
 
@@ -343,6 +360,7 @@ namespace MedievalCombat.AI
                 Shell.Keep();
                 if (Shell.IsBroken)
                 {
+                    BrokeAt = Time.time;
                     OpenUp();
                 }
             }
@@ -496,6 +514,7 @@ namespace MedievalCombat.AI
             {
                 Vector3 to = _way[0] - _point;
                 float distance = to.magnitude;
+                _movedAt = distance > 0.5f ? Time.time : _movedAt; // it plans the way to where it stands again and again
                 if (distance <= left)
                 {
                     _point = _way[0];

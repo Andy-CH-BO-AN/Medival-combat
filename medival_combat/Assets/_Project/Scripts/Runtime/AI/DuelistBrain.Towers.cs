@@ -23,6 +23,11 @@ namespace MedievalCombat.AI
         private static readonly Vector2 TryAgain = new Vector2(2f, 4.5f);
         /// <summary>Two are on one level when neither stands higher than this above the other (m).</summary>
         private const float SameLevel = 1.5f;
+        /// <summary>From up there he looks at so many closely at a time; and sees nobody who is so much further down than off.</summary>
+        private const int LooksAtOnce = 4;
+        private const float TooSteep = 0.55f;
+
+        private float _lookedAtUpTo = float.NegativeInfinity;
 
         /// <summary>From this far off a man behind the rail shows over it (m), and nearer than that he soon does not.</summary>
         private const float ShootsUpFrom = 19f, HiddenWithin = 15f;
@@ -374,16 +379,22 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has.</summary>
+        /// <summary>
+        /// Who can be hit from the rail: the nearest, sooner one with a bow, on a ladder or at work on an engine, sooner the
+        /// one he has. Only so many are looked at closely at a time; if none of these can be seen, next time he goes on
+        /// with those who come after them, until there is one. Of those right under the wall and of those behind his back
+        /// a battlement mostly hides everybody: they come last.
+        /// </summary>
         /// <param name="deck">Null: from where he stands.</param>
         private MeleeCombatant BestBelow(Ladder deck)
         {
-            Crowd.Near(transform.position, BowSight * 1.4f, Around);
-            MeleeCombatant best = null;
-            float least = float.PositiveInfinity;
-            for (int look = 0; look < 4; look++)
+            Vector3 at = transform.position;
+            Crowd.Near(at, BowSight * 1.4f, Around);
+            Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
+            float least = _lookedAtUpTo;
+            for (int look = 0; look < LooksAtOnce; look++)
             {
-                best = null;
+                MeleeCombatant best = null;
                 float next = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
@@ -393,22 +404,38 @@ namespace MedievalCombat.AI
                         continue;
                     }
 
-                    float cost = Flat(one.transform.position - transform.position).magnitude - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f);
-                    if (cost < next && (look == 0 || cost > least))
+                    Vector3 to = one.transform.position - at;
+                    float far = Flat(to).magnitude;
+                    float cost = far - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f) - (one.AtWork != null || one.OnLadder != null ? 10f : 0f)
+                        + ((one.GetHashCode() ^ Seed) & 7); // not all of them at the same man
+                    if (outwards is Vector3 way)
+                    {
+                        cost += (to.y < -3f && -to.y > far * TooSteep ? 60f : 0f) + (Vector3.Dot(to, way) < 0f ? 60f : 0f);
+                    }
+
+                    if (cost < next && cost > least)
                     {
                         next = cost;
                         best = one;
                     }
                 }
 
-                if (best == null || Sees(deck, best))
+                if (best == null)
                 {
+                    _lookedAtUpTo = float.NegativeInfinity; // that was the last of them: again from the first
+                    return null;
+                }
+
+                if (Sees(deck, best))
+                {
+                    _lookedAtUpTo = float.NegativeInfinity;
                     return best;
                 }
 
                 least = next; // on to the one after him
             }
 
+            _lookedAtUpTo = least;
             return null;
         }
 

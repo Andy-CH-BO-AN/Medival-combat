@@ -29,6 +29,8 @@ namespace MedievalCombat.Invasions
         private const float There = 12f, ThereInAFight = 6f, SameFloor = 2.5f;
         /// <summary>They do not come out of a gate with an enemy this near to it, nor where the player would see them appear: so near to him, or so far to either side of where he looks (m, degrees).</summary>
         private const float ClearOf = 10f, NearHim = 6f, InSight = 55f;
+        /// <summary>On their way they go for enemies this near (m).</summary>
+        private const float GoesFor = 40f;
         private const float Apart = 1.1f, LooksEvery = 1f;
 
         /// <summary>One man's part in the garrison; when he falls, it is somebody else's.</summary>
@@ -48,6 +50,8 @@ namespace MedievalCombat.Invasions
             /// <summary>His place is on the wall, not with those who take the place back.</summary>
             public bool IsOnTheWall => Held != null && Home != Held.Men;
             public bool IsLost => Held != null && Held.Lost;
+            /// <summary>He has no place of his own to stand at: it is lost, or those who had it have gone to fight.</summary>
+            public bool IsFree => Held != null && (Held.Lost || (Held.Out && !IsOnTheWall));
             /// <summary>Nobody is left of his squad, and it need not be told first that its place is lost: whoever comes is the squad, wherever he is.</summary>
             public bool StartsAnew => Home.Standing == 0 && !IsOnTheWall && (Held == null || Held.Lost || Held.IsLastLine);
         }
@@ -140,7 +144,7 @@ namespace MedievalCombat.Invasions
             _coming = true;
             int left = Wave;
             // Those who have been missed the longest first.
-            foreach (IGrouping<Squad, Part> wanted in _parts.Where(p => Time.time >= p.Due && !(p.IsOnTheWall && p.IsLost)).OrderBy(p => p.Due).GroupBy(p => p.Home).ToList())
+            foreach (IGrouping<Squad, Part> wanted in _parts.Where(p => Time.time >= p.Due).OrderBy(p => p.Due).GroupBy(p => p.Home).ToList())
             {
                 List<Part> parts = wanted.Take(Mathf.Min(left, ColumnMost)).ToList();
                 if (parts.Count == 0 || (parts.Count < ColumnLeast && Time.time < parts[0].Due + WaitsAtMost))
@@ -164,12 +168,13 @@ namespace MedievalCombat.Invasions
         {
             Squad home = parts[0].Home;
             Garrison.Held held = parts[0].Held;
-            // With their squad at once where it gathers on the sand, or where nobody is left of it.
-            bool straight = parts[0].StartsAnew || !parts[0].IsOnTheWall && held != null && held.Lost && !held.Strikes;
+            // They are the squad at once where nobody is left of it.
+            bool straight = parts[0].StartsAnew;
             Squad squad = straight ? home : _levy.Host.Raise(Sides.First);
             if (!straight)
             {
-                (squad.WayTo, squad.Waits) = (_ => null, at); // until all of them are there
+                (squad.WayTo, squad.Waits, squad.Restless) = (_ => null, at, true); // until all of them are there
+                squad.Ignores = there => !Garrison.IsWithin(there);
             }
 
             var came = new List<Part>();
@@ -247,6 +252,8 @@ namespace MedievalCombat.Invasions
             Part first = column.Parts[0];
             Vector3 to = Where(first), off = to - column.Squad.Centre;
             column.Squad.Waits = to;
+            float sees = first.IsLost ? float.PositiveInfinity : GoesFor; // with no place to go to they go for whomever there is
+            column.Squad.WayTo = enemy => (enemy.Centre - column.Squad.Centre).sqrMagnitude < sees * sees && Garrison.IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
             bool there = Flat(off).magnitude < (column.Squad.Engaged ? ThereInAFight : There) && Mathf.Abs(off.y) < SameFloor;
             if (first.IsOnTheWall ? !there || first.IsLost : !there && !first.StartsAnew)
             {
@@ -263,11 +270,11 @@ namespace MedievalCombat.Invasions
             return true;
         }
 
-        /// <summary>Those of the wall go to its foot, or wait on the sand while the gate is lost; everybody else to where his squad is.</summary>
+        /// <summary>Those of the wall go to its foot; everybody else to where his squad is.</summary>
         private static Vector3 Where(Part part) =>
-            part.IsOnTheWall ? part.IsLost ? part.Held.OnTheSand : part.Held.Rally : part.Home.Standing > 0 ? part.Home.Centre : part.Held?.Rally ?? part.Home.Centre;
+            part.IsOnTheWall ? part.Held.Rally : part.Home.Standing > 0 ? part.Home.Centre : part.Held?.Rally ?? part.Home.Centre;
 
-        private static void TakesOver(Part part) => part.Man.Hold(part.IsLost ? null : part.Station);
+        private static void TakesOver(Part part) => part.Man.Hold(part.IsFree ? null : part.Station);
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }

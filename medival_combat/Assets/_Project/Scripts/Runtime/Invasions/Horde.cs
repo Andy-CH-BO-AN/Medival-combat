@@ -33,7 +33,7 @@ namespace MedievalCombat.Invasions
         private const int Enough = 6;
         private const float LongEnough = 12f;
         /// <summary>A band is where it wanted to be this near to it (m), and looks about there for so long (s).</summary>
-        private const float There = 14f, LooksAbout = 8f;
+        private const float There = 14f, LooksAbout = 1.5f;
         /// <summary>Nearer than this to its goal it no longer gallops (m).</summary>
         private const float Reins = 30f;
         /// <summary>Horses without a rider that may be about for the player to catch.</summary>
@@ -46,8 +46,8 @@ namespace MedievalCombat.Invasions
         /// <summary>One of them near the player shouts this often (s), at most so far off (m); the roar is taken up again after so long, each time louder.</summary>
         private const float ShoutsEvery = 5f, Heard = 45f, RoarAgain = 2.8f;
         private const int Roars = 3;
-        /// <summary>Storming a gate they mind only those so near to it or to themselves (m), and nobody so much higher; later those so near to them or to where they go.</summary>
-        private const float AtTheGate = 16f, Overhead = 3.5f, OnTheWay = 20f;
+        /// <summary>Storming a gate they mind only those so near to it or to themselves (m), and nobody so much higher; in the city anybody they see who is not so much higher than they are or are to go.</summary>
+        private const float AtTheGate = 16f, Overhead = 3.5f;
         /// <summary>A shield wall that has kept a band out for so long (s) is fought on foot, by so many bands of a road at most.</summary>
         private const float KeptOut = 5f;
         private const int OnFootAtAGate = 2;
@@ -248,6 +248,7 @@ namespace MedievalCombat.Invasions
             Squad squad = _levy.Host.Raise(Sides.Second);
             squad.WayTo = _ => null; // each fights whom he meets, but they go where they are sent
             squad.Waits = at; // until all of it is there
+            squad.Restless = true;
             muster.Standing += count;
             foreach (Vector3 place in places)
             {
@@ -517,12 +518,16 @@ namespace MedievalCombat.Invasions
             return goal != _his || !post.IsGate || post.Gate != band.Road.Gate || (!_levy.Player.IsDead && (_levy.Player.transform.position - post.Place).sqrMagnitude < there * there);
         }
 
-        /// <summary>Whoever is there is no business of this band, unless he comes at them: they have somewhere to go.</summary>
+        /// <summary>Whoever is there is no business of this band, unless he comes at them: they have a gate to storm, or he is up where they do not get to.</summary>
         private static bool IsNoneOfTheirs(Band band, Vector3 at)
         {
-            float near = band.Storms ? AtTheGate : OnTheWay;
+            if (!band.Storms)
+            {
+                return at.y > Mathf.Max(band.Squad.Centre.y, band.Goal.Place.y) + Overhead;
+            }
+
             return (band.Goal == band.Gate && at.y > band.Gate.Place.y + Overhead)
-                || (Flat(at - band.Squad.Centre).sqrMagnitude > near * near && (band.InLine || Flat(at - band.Goal.Place).sqrMagnitude > near * near));
+                || (Flat(at - band.Squad.Centre).sqrMagnitude > AtTheGate * AtTheGate && (band.InLine || Flat(at - band.Goal.Place).sqrMagnitude > AtTheGate * AtTheGate));
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

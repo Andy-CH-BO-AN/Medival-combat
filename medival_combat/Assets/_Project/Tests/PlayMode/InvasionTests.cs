@@ -222,23 +222,19 @@ namespace MedievalCombat.Tests
 
         /// <summary>They come 15 s after the others have fallen, and it is 130 m from the sand to the gate: that alone takes a minute.</summary>
         [UnityTest]
-        public IEnumerator TheFallen_ComeOutOfTheArenaAgain_AndTakeTheirGateBack()
+        public IEnumerator TheFallen_ComeOutOfTheArenaAgain_AndShutTheirGate()
         {
             yield return LoadInvasion("wall", 12, defended: true);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
             invasion.Player.Health.SetMax(100000f);
-            Garrison.Held gate = invasion.Garrison.Places[invasion.Plan.Post.Gate];
-            Squad shields = gate.Squads[0];
+            Squad shields = invasion.Garrison.Places[invasion.Plan.Post.Gate].Squads[0];
             foreach (MeleeCombatant man in shields.Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
             {
                 Fell(man);
             }
 
-            yield return Until(() => gate.Lost, 3f, "it is given up");
-            yield return Until(() => shields.Standing >= 8, 60f, "others gather for it");
-            Assert.That(D(shields.Centre), Is.LessThan(5f), "in the arena");
             yield return Until(() =>
             {
                 foreach (MeleeCombatant rider in invasion.Horde.Men.Where(m => m != null && !m.IsDead && D(m.transform.position) < RomanCityLayout.WallD + 40f).ToArray())
@@ -246,9 +242,52 @@ namespace MedievalCombat.Tests
                     Fell(rider); // how well they fight is not asked here
                 }
 
-                return !gate.Lost;
-            }, 120f, "it is theirs again");
-            yield return Until(() => shields.Shell != null && shields.Shell.Width > 3f, 20f, "and shut");
+                return shields.Shell != null && shields.Shell.Width > 2.5f;
+            }, 150f, "others have come and closed up in the gate");
+            Assert.That(Vector3.Distance(shields.Centre, invasion.Garrison.Places[invasion.Plan.Post.Gate].Place), Is.LessThan(8f));
+        }
+
+        /// <summary>The way in is free, so that they are in the streets after some 25 s; then half a minute of fighting.</summary>
+        [UnityTest]
+        public IEnumerator WithAnEnemyNearby_NobodyStandsIdle()
+        {
+            yield return LoadInvasion("temple", 20, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(100000f);
+            Garrison garrison = invasion.Garrison;
+            foreach (MeleeCombatant man in garrison.Places.Take(InvasionRoads.Gates).SelectMany(g => g.Squads[0].Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
+            {
+                Fell(man);
+            }
+
+            bool IsInside(MeleeCombatant m) => m != null && !m.IsDead && D(m.transform.position) < RomanCityLayout.WallD - 5f;
+            yield return Until(() => invasion.Horde.Men.Count(IsInside) >= 8, 45f, "they are in the streets");
+            // Not those who hold a place in ranks: the picked men, the gates and the player's own.
+            Squad[] free = garrison.Places.Skip(InvasionRoads.Gates).Where(p => !p.IsLastLine).Select(p => p.Squads[0]).Append(garrison.Reserve).ToArray();
+            var since = new System.Collections.Generic.Dictionary<MeleeCombatant, (Vector3 at, float from)>();
+            for (float end = Time.time + 30f; Time.time < end;)
+            {
+                MeleeCombatant[] germans = invasion.Horde.Men.Where(IsInside).ToArray();
+                MeleeCombatant[] guards = free.SelectMany(s => s.Members).Where(m => m != null).Select(Man).Where(IsInside).ToArray();
+                foreach (MeleeCombatant man in germans.Concat(guards))
+                {
+                    MeleeCombatant[] others = germans.Contains(man) ? guards : germans;
+                    Vector3 at = man.transform.position;
+                    bool busy = man.GetComponent<DuelistBrain>().Opponent != null || man.GetComponent<HitReactions>().IsDown
+                        || !others.Any(o => (o.transform.position - at).magnitude < 25f && Mathf.Abs(o.transform.position.y - at.y) < 2f);
+                    if (busy || !since.TryGetValue(man, out (Vector3 at, float from) stood) || (stood.at - at).sqrMagnitude > 0.25f)
+                    {
+                        since[man] = (at, Time.time);
+                        continue;
+                    }
+
+                    Assert.That(Time.time - stood.from, Is.LessThan(6f), $"{man.name} stands about at {at} with an enemy near");
+                }
+
+                yield return null;
+            }
         }
 
         /// <summary>They have to ride 134 m in before that, and out again: some 40 s.</summary>

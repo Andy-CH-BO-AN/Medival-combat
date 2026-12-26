@@ -43,7 +43,7 @@ namespace MedievalCombat.AI
         /// <summary>His mount stops this far before a wall of shields, from its nose to the man (m).</summary>
         private const float BeforeShields = 1.6f;
         /// <summary>Behind his own he waits so long before he looks for a way round them (s).</summary>
-        private const float WaitsHisTurn = 8f;
+        private const float WaitsHisTurn = 5f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
         private const float Swerve = 0.7f;
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
@@ -226,6 +226,7 @@ namespace MedievalCombat.AI
             {
                 Mine.Motor.Steer(0f, turn, false);
                 _stuckFor = 0f;
+                Brandish(0.6f); // there is no room for him yet
             }
             else
             {
