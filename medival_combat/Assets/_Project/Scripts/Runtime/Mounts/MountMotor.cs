@@ -137,7 +137,6 @@ namespace MedievalCombat.Mounts
                 return;
             }
 
-            _jumpAsked += dt;
             if (RestEvery > 0f)
             {
                 if (StandsStill && Time.time < _nextFeel)
@@ -158,8 +157,9 @@ namespace MedievalCombat.Mounts
             Vector3 before = transform.position;
             bool was = IsGrounded;
             Fall(dt);
+            _jumpAsked += dt; // only now: a frame may be longer than the time it is good for
             // Down a slope at speed it must be pressed on, or it would sail off every rise.
-            float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical;
+            float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical - Gravity * dt * 0.5f; // in the air at its mean speed over this step
             _controller.Move((transform.forward * Speed + _slide + Vector3.up * press) * dt);
             _slide = Vector3.MoveTowards(_slide, Vector3.zero, 10f * dt);
             IsGrounded = _controller.isGrounded;

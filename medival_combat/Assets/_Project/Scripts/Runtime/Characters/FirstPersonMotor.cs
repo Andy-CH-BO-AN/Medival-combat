@@ -191,10 +191,10 @@ namespace MedievalCombat.Characters
 
             bool grounded = _controller.isGrounded;
             _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + dt;
-            _timeSinceJumpRequested += dt;
 
             UpdatePlanarVelocity(grounded, dt);
             UpdateVerticalVelocity(grounded, dt);
+            _timeSinceJumpRequested += dt; // after it was looked at: in a frame longer than the buffer it would be over before that
 
             Vector3 shove = Vector3.zero;
             if (_knockback.sqrMagnitude > 1e-6f)
@@ -204,7 +204,9 @@ namespace MedievalCombat.Characters
                 _knockback *= Mathf.Exp(-_knockbackDamping * dt);
             }
 
-            _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt + shove);
+            // In the air he goes as far as at the mean of his speed before and after this step: as high in long frames as in short ones.
+            float rises = _timeSinceGrounded > 0f ? _verticalVelocity - gravity * dt * 0.5f : _verticalVelocity;
+            _controller.Move((_planarVelocity + Vector3.up * rises) * dt + shove);
             WatchTheFall();
         }
 
