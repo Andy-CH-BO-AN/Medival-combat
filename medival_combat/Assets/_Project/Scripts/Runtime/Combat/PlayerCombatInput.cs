@@ -66,6 +66,7 @@ namespace MedievalCombat.Combat
         private MeleeCombatant _combatant;
         private bool _cursorWasLocked;
         private float _blockPressedAt = float.NegativeInfinity;
+        private int _blockPressedIn = -2; // the frame
         private InputAction _attack;
         private InputAction _block;
         private InputAction _thrust;
@@ -409,7 +410,7 @@ namespace MedievalCombat.Combat
 
             if (_block.WasPressedThisFrame())
             {
-                _blockPressedAt = Time.unscaledTime;
+                (_blockPressedAt, _blockPressedIn) = (Time.unscaledTime, Time.frameCount);
             }
 
             bool held = _block.IsPressed();
@@ -419,9 +420,11 @@ namespace MedievalCombat.Combat
                 return;
             }
 
-            if (!_combatant.IsBlocking && Time.unscaledTime - _blockPressedAt <= blockBuffer && _combatant.TryStartBlock())
+            // However long the frames are, the one after the press still counts.
+            bool counts = Time.unscaledTime - _blockPressedAt <= blockBuffer || Time.frameCount <= _blockPressedIn + 1;
+            if (!_combatant.IsBlocking && counts && _combatant.TryStartBlock())
             {
-                _blockPressedAt = float.NegativeInfinity;
+                (_blockPressedAt, _blockPressedIn) = (float.NegativeInfinity, -2);
             }
         }
 
