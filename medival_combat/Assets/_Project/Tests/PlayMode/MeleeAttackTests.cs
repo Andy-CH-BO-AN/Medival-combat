@@ -263,6 +263,38 @@ namespace MedievalCombat.Tests
             Assert.That(_attacker.CurrentAttack, Is.EqualTo(AttackKind.Swing), "a later swing is a swing again");
         }
 
+        /// <summary>Castle walls and hills are meshes that are not convex: the blade used to ring off at its own grip there, with an error for every frame it was looked for.</summary>
+        [UnityTest]
+        public IEnumerator BladeAgainstAWallOfAnyShape_RingsOffWhereItTouches()
+        {
+            const float wallAt = 0.8f;
+            _dummyHealth.gameObject.SetActive(false);
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Quad); // it comes with a mesh for a collider
+            _spawned.Add(wall);
+            wall.transform.position = new Vector3(0f, 1.5f, wallAt);
+            wall.transform.localScale = new Vector3(6f, 3f, 1f);
+            Assert.That(wall.GetComponent<MeshCollider>().convex, Is.False);
+            Physics.SyncTransforms();
+            var touched = new List<CombatContact>();
+            void Note(CombatContact contact) => touched.Add(contact);
+            MeleeCombatant.AnyContact += Note;
+            try
+            {
+                yield return Swing(eyeHeight: 1.42f, SwingDirection.Left);
+                yield return Thrust(eyeHeight: 1.42f);
+            }
+            finally
+            {
+                MeleeCombatant.AnyContact -= Note;
+            }
+
+            Assert.That(touched.ConvertAll(c => c.Type), Is.EqualTo(new[] { ContactType.Environment, ContactType.Environment }), "once for the swing and once for the thrust");
+            foreach (CombatContact contact in touched)
+            {
+                Assert.That(contact.Point.z, Is.EqualTo(wallAt).Within(0.02f), $"not on the wall: {contact.Point}");
+            }
+        }
+
         // ------------------------------------------------------------------ helpers
 
         private IEnumerator Thrust(float eyeHeight)
