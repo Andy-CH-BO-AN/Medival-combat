@@ -236,6 +236,9 @@ namespace MedievalCombat.Combat
             public int Rolls;
             /// <summary>Not 0: in the middle of an attack; it already holds this weapon.</summary>
             public int Attacking, Known;
+            /// <summary>The trunk the arm bends round: a line and its thickness; 0: not looked at.</summary>
+            public float3 TrunkFrom, TrunkTo;
+            public float TrunkRadius;
         }
 
         /// <summary>Elbow positions tried round the shoulder–wrist line, either side of the hint (degrees), nearest first.</summary>
@@ -318,6 +321,13 @@ namespace MedievalCombat.Combat
                         + Sq(turn / 90f) + Sq(math.max(0f, math.abs(turn) - MaxForearmRoll) / 15f)
                         + Sq(offset / 120f) * (attacking ? h.ElbowPull : 0.6f)
                         + (hasPrevious ? Sq(Angle(previous, bend) / 90f) * 0.4f : 0f);
+                    if (h.TrunkRadius > 0f)
+                    {
+                        float into = InTrunk(h, math.lerp(h.Shoulder, elbow, 0.75f)) + InTrunk(h, elbow)
+                            + InTrunk(h, math.lerp(elbow, wristAt, 0.4f)) + InTrunk(h, math.lerp(elbow, wristAt, 0.8f));
+                        cost += Sq(into / IntoTrunk);
+                    }
+
                     if (cost < bestCost)
                     {
                         bestCost = cost;
@@ -326,6 +336,17 @@ namespace MedievalCombat.Combat
                     }
                 }
             }
+        }
+
+        /// <summary>An arm this far into the trunk (m) is as bad as a wrist bent to 45 degrees.</summary>
+        private const float IntoTrunk = 0.04f;
+
+        /// <summary>How deep a point is in the trunk (m).</summary>
+        private static float InTrunk(in Hold h, float3 p)
+        {
+            float3 along = h.TrunkTo - h.TrunkFrom;
+            float t = math.saturate(math.dot(p - h.TrunkFrom, along) / math.max(math.lengthsq(along), 1e-6f));
+            return math.max(0f, h.TrunkRadius - math.distance(p, h.TrunkFrom + along * t));
         }
 
         /// <summary>A fist on a handle that turns in a swing (world).</summary>

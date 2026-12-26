@@ -320,6 +320,8 @@ namespace MedievalCombat.Tests
             }
 
             SoldierBody[] bodies = archers.ConvertAll(a => a.GetComponent<SoldierBody>()).ToArray();
+            // Which way each face looks, in its head bone's own space: not animated yet, they look straight ahead.
+            Vector3[] faces = System.Array.ConvertAll(bodies, b => b.Bone(HumanBodyBones.Head).InverseTransformDirection(b.transform.forward));
             yield return new WaitForSeconds(0.5f);
             archers.ForEach(a => Assert.That(a.TryStartDraw(), Is.True));
             float end = Time.time + 3f;
@@ -347,6 +349,11 @@ namespace MedievalCombat.Tests
                 float shoulderYaw = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg;
                 float bowArmOut = Vector3.Distance(ls, lw) / (Vector3.Distance(ls, le) + Vector3.Distance(le, lw));
 
+                Vector3 hips = t.InverseTransformPoint(b.Bone(HumanBodyBones.RightUpperLeg).position) - t.InverseTransformPoint(b.Bone(HumanBodyBones.LeftUpperLeg).position);
+                Vector3 face = b.Bone(HumanBodyBones.Head).TransformDirection(faces[i]);
+
+                Assert.That(Vector3.Angle(face, archers[i].ViewAnchor.forward), Is.LessThan(10f), $"{who}: looks where he shoots");
+                Assert.That(Mathf.Atan2(-hips.z, hips.x) * Mathf.Rad2Deg, Is.GreaterThan(40f), $"{who}: stands side on, not only from the waist up");
                 Assert.That(shoulderYaw, Is.GreaterThan(55f), $"{who}: turns side on to draw");
                 Assert.That(bowArmOut, Is.GreaterThan(0.95f), $"{who}: bow arm stays straight");
                 Assert.That(Vector3.Distance(rs, rw), Is.GreaterThan(0.14f), $"{who}: drawing wrist stays clear of right shoulder");

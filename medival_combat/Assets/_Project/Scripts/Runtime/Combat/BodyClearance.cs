@@ -64,6 +64,9 @@ namespace MedievalCombat.Combat
         /// <summary>How far forward along body +Z the animated torso has leaned past standing rest (m).</summary>
         public float TorsoForward { get; set; }
 
+        /// <summary>How far a running body has carried its chest from where it is standing (view space): the weapon goes along.</summary>
+        public Vector3 Carry { get; set; }
+
         /// <summary>
         /// The standard soldier: volumes measured on the KayKit-rigged soldiers with the view
         /// anchor at 1.70 m (head mesh to 0.12 m above it with a helmet, chest to 0.12 m in front).
@@ -99,13 +102,13 @@ namespace MedievalCombat.Combat
                 {
                     Position = pose.position, Rotation = pose.rotation,
                     Butt = buttZ, Tip = tipZ, Right = rightHandZ ?? float.NaN, Left = leftHandZ ?? float.NaN,
-                    RightShoulder = RightShoulder, LeftShoulder = LeftShoulder, RightReach = RightReach, LeftReach = LeftReach,
+                    RightShoulder = RightShoulder - Carry, LeftShoulder = LeftShoulder - Carry, RightReach = RightReach, LeftReach = LeftReach,
                     WeaponMargin = WeaponMargin, ArmMargin = ArmMargin, MaxPush = MaxPush, WaistRadius = WaistRadius,
                     FrontHandSlide = FrontHandSlide, Beside = PassesBeside ? 1 : 0,
                     Volumes = volumes, VolumeCount = Volumes != null ? Volumes.Length : 0,
                 };
                 PoseMath.Clear(held, out Unity.Mathematics.float3 position);
-                return new Pose(position, pose.rotation);
+                return new Pose((Vector3)position + Carry, pose.rotation);
             }
         }
 
