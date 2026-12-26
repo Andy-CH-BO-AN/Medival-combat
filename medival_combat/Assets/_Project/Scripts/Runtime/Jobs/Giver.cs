@@ -5,6 +5,7 @@ using MedievalCombat.App;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Lobby;
 using UnityEngine;
 
@@ -119,10 +120,52 @@ namespace MedievalCombat.Jobs
             show(job.Title, says.ToArray(), new MenuList()
                 .Add(MenuRow.Do("接下", () =>
                 {
+                    if (job.Kind == JobKind.Invasion)
+                    {
+                        ChoosePost(person, job, false, show, leave);
+                        return;
+                    }
+
                     leave();
                     Duty.Accept(job);
                 }))
                 .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
+        }
+
+        /// <summary>Which place in the city he wants to hold; the five gates are on a page of their own.</summary>
+        private static void ChoosePost(Person person, Job job, bool gates, Page show, Action leave)
+        {
+            var answers = new MenuList();
+            if (!gates)
+            {
+                answers.Add(MenuRow.Do("城門　站在路中間，正面擋騎兵", () => ChoosePost(person, job, true, show, leave)));
+            }
+
+            foreach (Post post in Posts.All)
+            {
+                Post one = post;
+                if (one.IsGate == gates)
+                {
+                    answers.Add(MenuRow.Do($"{one.Name}　{one.Says}", () =>
+                    {
+                        leave();
+                        Duty.Accept(job, one);
+                    }));
+                }
+            }
+
+            answers.Add(MenuRow.Do("再想想", () =>
+            {
+                if (gates)
+                {
+                    ChoosePost(person, job, false, show, leave);
+                }
+                else
+                {
+                    Explain(person, job, show, leave);
+                }
+            }, apart: true));
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們最多的人會往你守的方向來。" }, answers);
         }
     }
 }

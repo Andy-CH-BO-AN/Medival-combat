@@ -1,6 +1,7 @@
 using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using UnityEngine;
@@ -21,6 +22,8 @@ namespace MedievalCombat.Jobs
         Camp,
         /// <summary>A round outside a town, from stop to stop; at one of them somebody waits.</summary>
         Patrol,
+        /// <summary>The Germans ride into the Roman city, and he holds a place of his choice for as long as he can.</summary>
+        Invasion,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -89,6 +92,7 @@ namespace MedievalCombat.Jobs
         {
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
+            JobKind.Invasion => InvasionPlan.Scene,
             JobKind.Battle => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };

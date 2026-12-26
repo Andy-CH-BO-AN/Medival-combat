@@ -167,7 +167,7 @@ namespace MedievalCombat.Jobs
             public override float NameHeight => 0.7f;
             public override bool NeedsSight => true;
             public override string Title => Who.Name;
-            public override string Trait => $"有比賽給你。你有 {PlayerCareer.Current.Money} 枚";
+            public override string Trait => $"有比賽，也有差事。你有 {PlayerCareer.Current.Money} 枚";
             public override string MineVerb => "談談";
             public override void UseMine() => Talk();
         }

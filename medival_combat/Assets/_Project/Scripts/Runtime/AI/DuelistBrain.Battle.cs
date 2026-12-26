@@ -357,7 +357,7 @@ namespace MedievalCombat.AI
                 }
                 else
                 {
-                    Head(to, hurry ? 0.9f : 0.6f, UnderOrders && left > GallopsBack, left + 1f);
+                    Head(to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && Squad != null && Squad.Gallops && left > 3f), left + 1f);
                 }
 
                 return;

@@ -11,6 +11,9 @@ namespace MedievalCombat.Arena
     /// </summary>
     public sealed partial class Colosseum
     {
+        /// <summary>The scene whose arena opens the roads as it wakes, or null: building it once is enough.</summary>
+        public static string OpensRoadsIn { get; set; }
+
         /// <summary>Lets riders in from the country, by all five gates, and builds it anew.</summary>
         public void OpenTheRoads()
         {

@@ -173,6 +173,12 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 800, Survival = 200,
             },
+            new Job
+            {
+                Id = "germanic_invasion", Title = "日耳曼人來了", Giver = Senator, Kind = JobKind.Invasion, Field = DuelField.Colosseum,
+                Brief = new[] { "三百名日耳曼騎兵正從五條路過來，城門關不住他們。", "殺掉一個，城外就再來一個。援軍不會到，我們只能撐，撐越久越好。", "你選一個地方守。撐滿五分鐘，元老院就付全額。" },
+                Completion = 300, Survival = 100,
+            },
         };
 
         private static Job Lesson(int number, string id, string title, int pays, string brief) => new Job

@@ -149,7 +149,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>No duel, no opponent, and nobody of the town out in the street.</summary>
-        private static void ClearTheField()
+        internal static void ClearTheField()
         {
             foreach (DuelMatch duel in FindObjectsByType<DuelMatch>())
             {
