@@ -84,6 +84,8 @@ namespace MedievalCombat.Invasions
         private Held _need;
         private Vector3 _home;
         private Reinforcements _more;
+        /// <summary>Where the archers over the gates stand.</summary>
+        private readonly List<Vector3> _gateArchers = new List<Vector3>();
         private float _nextLook = float.PositiveInfinity; // until they are all there
         private int _made;
 
@@ -125,7 +127,7 @@ namespace MedievalCombat.Invasions
                 // Told to go for the enemy they do not run out through a gate to him, but come back up when there is nobody left.
                 _his.Waits = post.Place;
                 _his.WayTo = enemy => IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
-                gameObject.AddComponent<WallArchers>().Take(_his, levy, () => _men);
+                gameObject.AddComponent<WallArchers>().Take(_his, levy, _gateArchers);
             }
 
             foreach (Post one in Posts.All)
@@ -192,6 +194,7 @@ namespace MedievalCombat.Invasions
             {
                 if (_levy.Ground.TryPlace(at, false, out Vector3 stand, 0.8f))
                 {
+                    _gateArchers.Add(stand);
                     Put(new Reinforcements.Part
                     {
                         Home = archers, Held = held, Station = new Station { Place = stand, Facing = facing, Rooted = true },

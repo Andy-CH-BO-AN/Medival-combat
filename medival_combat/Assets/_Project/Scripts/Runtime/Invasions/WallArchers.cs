@@ -10,12 +10,14 @@ namespace MedievalCombat.Invasions
     /// <summary>
     /// The player's squad when he holds the wall. As long as it is up on the walk each of them stands at a gap in the
     /// battlements and shoots down from there: about the place they have been told to hold, or about the player when
-    /// they follow him; told to go for the enemy they stay where they are, for from up there they get at him best.
+    /// they follow him; told to go for the enemy they stay as long as they see him from up there.
     /// Anywhere else they are archers like all others.
     /// </summary>
     public sealed class WallArchers : MonoBehaviour
     {
         private const float LooksEvery = 0.5f;
+        /// <summary>After so long without anybody to shoot at they come down, if told to go for the enemy, and do not turn back before that (s).</summary>
+        private const float NobodyFor = 8f, StaysDown = 6f;
         /// <summary>So far along the wall they spread at most (m), and leave this much room for the player.</summary>
         private const float Spread = 40f, HisRoom = 1.3f;
         /// <summary>No more gaps than this are theirs: the nearest.</summary>
@@ -24,18 +26,18 @@ namespace MedievalCombat.Invasions
         private const float GoesFrom = 35f;
         /// <summary>He has to go this far for them to come after him (m).</summary>
         private const float ComesAfter = 7f;
-        /// <summary>A gap is somebody else's when he has his place this near to it (m).</summary>
+        /// <summary>A gap is a gate archer's when he has his place this near to it (m).</summary>
         private const float Theirs = 1f;
 
         private readonly List<(Vector3 at, Vector3 facing)> _gaps = new List<(Vector3, Vector3)>();
         private Squad _squad;
         private Levy _levy;
-        private Func<IReadOnlyList<MeleeCombatant>> _garrison;
+        private List<Vector3> _theirs;
         private Vector3? _about;
-        private float _nextLook;
+        private float _nextLook, _downSince = float.NegativeInfinity;
 
-        /// <param name="garrison">Everybody who may have a place up there already.</param>
-        public void Take(Squad squad, Levy levy, Func<IReadOnlyList<MeleeCombatant>> garrison) => (_squad, _levy, _garrison) = (squad, levy, garrison);
+        /// <param name="theirs">The places of a gate's own archers, whether anybody stands there just now or not.</param>
+        public void Take(Squad squad, Levy levy, List<Vector3> theirs) => (_squad, _levy, _theirs) = (squad, levy, theirs);
 
         private void Update()
         {
@@ -78,13 +80,57 @@ namespace MedievalCombat.Invasions
                 return null;
             }
 
-            Vector3 at = _squad.Order switch
+            if (_squad.Order != SquadOrder.None)
             {
-                SquadOrder.Hold => _squad.Post,
-                SquadOrder.Follow => _levy.Player.transform.position,
-                _ => _about ?? _squad.Leader.transform.position,
-            };
-            return Colosseum.IsOnTheWalk(at) ? at : (Vector3?)null;
+                _downSince = float.NegativeInfinity;
+                Vector3 at = _squad.Order == SquadOrder.Hold ? _squad.Post : _levy.Player.transform.position;
+                return Colosseum.IsOnTheWalk(at) ? at : (Vector3?)null;
+            }
+
+            // Told to go for the enemy: from the wall, as long as they see any; then down to those who are in the city.
+            if (_about != null)
+            {
+                if (SeesNobody() && IsAnybodyInTheCity())
+                {
+                    _downSince = Time.time;
+                    return null;
+                }
+
+                return _about;
+            }
+
+            if ((Time.time < _downSince + StaysDown || _squad.Target != null) || !Colosseum.IsOnTheWalk(_squad.Leader.transform.position))
+            {
+                return null;
+            }
+
+            return _squad.Waits is Vector3 post && Colosseum.IsOnTheWalk(post) ? post : _squad.Leader.transform.position;
+        }
+
+        private bool SeesNobody()
+        {
+            foreach (DuelistBrain man in _squad.Members)
+            {
+                if (man != null && !man.Self.IsDead && man.SeesNobodyFor < NobodyFor)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool IsAnybodyInTheCity()
+        {
+            foreach (Squad other in _levy.Host.Squads)
+            {
+                if (other.Side != _squad.Side && other.Standing > 0 && _squad.WayTo(other) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void FindGaps(Vector3 about)
@@ -92,25 +138,11 @@ namespace MedievalCombat.Invasions
             _gaps.Clear();
             foreach ((Vector3 at, Vector3 facing) in Colosseum.GapsNear(about, Spread))
             {
-                if (_gaps.Count < Most && (at - about).sqrMagnitude > HisRoom * HisRoom && !IsTheirs(at) && _levy.Ground.TryPlace(at, false, out Vector3 stand, 0.8f))
+                if (_gaps.Count < Most && (at - about).sqrMagnitude > HisRoom * HisRoom && !_theirs.Exists(t => (t - at).sqrMagnitude < Theirs * Theirs) && _levy.Ground.TryPlace(at, false, out Vector3 stand, 0.8f))
                 {
                     _gaps.Add((stand, facing));
                 }
             }
-        }
-
-        private bool IsTheirs(Vector3 at)
-        {
-            foreach (MeleeCombatant man in _garrison())
-            {
-                if (man != null && !man.IsDead && man.TryGetComponent(out DuelistBrain brain) && brain.Squad != _squad && brain.Station != null
-                    && (brain.Station.Place - at).sqrMagnitude < Theirs * Theirs)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>The nearest to the middle that nobody has.</summary>

@@ -83,7 +83,7 @@ namespace MedievalCombat.Tests
 
         /// <summary>The riders have to come within a bow's shot first: some 20 s.</summary>
         [UnityTest]
-        public IEnumerator OnTheWall_HisSquadAreArchers_WhoShootFromTheBattlements_AndStillDoAsHeSays()
+        public IEnumerator OnTheWall_HisSquadShootFromTheBattlements()
         {
             yield return LoadInvasion("wall", 12, defended: true);
             TestClock.Fast();
@@ -93,9 +93,19 @@ namespace MedievalCombat.Tests
             Squad his = invasion.Garrison.His;
             Assert.That(his.Members.Select(m => m.Self.HasBow), Is.All.True);
             yield return Until(() => his.Members.All(m => m.AtStation), 15f, "each at a gap in the battlements");
-            Assert.That(invasion.Garrison.Orders.Count(PlayerOrders.Group.Mine).free, Is.EqualTo(his.Members.Count), "they are his to order about");
             yield return Until(() => his.Members.Any(m => m != null && m.Self.IsDrawing), 40f, "they shoot");
+        }
 
+        [UnityTest]
+        public IEnumerator FromTheirGapsOnTheWall_HisSquadComeDownWhenTheyAreToldTo()
+        {
+            yield return LoadInvasion("wall", 5, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 90f, "they are drawn up");
+            Squad his = invasion.Garrison.His;
+            yield return Until(() => his.Members.All(m => m.AtStation), 15f, "each at a gap in the battlements");
+            Assert.That(invasion.Garrison.Orders.Count(PlayerOrders.Group.Mine).free, Is.EqualTo(his.Members.Count), "they are his to order about");
             Vector3 street = invasion.Plan.Post.Before;
             invasion.Player.GetComponent<FirstPersonMotor>().Teleport(street, 0f);
             Assert.That(invasion.Garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True);

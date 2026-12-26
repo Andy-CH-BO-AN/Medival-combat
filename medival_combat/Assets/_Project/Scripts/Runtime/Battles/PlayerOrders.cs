@@ -109,7 +109,18 @@ namespace MedievalCombat.Battles
 
         // ------------------------------------------------------------------ who
 
-        private static bool IsArchers(Squad squad) => squad.Members.Count(m => m != null && m.Self.HasBow) * 2 > squad.Members.Count;
+        private static bool IsArchers(Squad squad)
+        {
+            int standing = 0, bows = 0;
+            foreach (DuelistBrain man in squad.Members)
+            {
+                bool stands = man != null && !man.Self.IsDead;
+                standing += stands ? 1 : 0;
+                bows += stands && man.Self.HasBow ? 1 : 0;
+            }
+
+            return bows * 2 > standing;
+        }
 
         /// <summary>The squads of this group that still have anybody.</summary>
         public List<Squad> Of(Group group)
