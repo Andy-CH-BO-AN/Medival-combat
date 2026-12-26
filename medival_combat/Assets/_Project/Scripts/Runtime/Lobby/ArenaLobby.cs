@@ -141,7 +141,8 @@ namespace MedievalCombat.Lobby
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
             _work = gameObject.AddComponent<RomanWork>();
-            _work.Begin(() => _outOfSight == true, () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+            _work.Begin(() => _outOfSight == true, () => _colosseum != null && _colosseum.City != null && _colosseum.City.Outside,
+                () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
             foreach (Gate gate in _gates)
             {
                 if (gate.Title == MainGate)

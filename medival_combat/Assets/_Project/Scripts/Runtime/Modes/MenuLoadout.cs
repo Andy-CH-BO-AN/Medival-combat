@@ -1,3 +1,4 @@
+using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -64,15 +65,16 @@ namespace MedievalCombat.Modes
                 }
             }
 
+            bool strolls = Duty.Job == null && !TryGetComponent(out TrainingYard _); // the dummies are for trying things out
             if (Duty.Job == null && player != null)
             {
                 var fighter = player.GetComponent<MeleeCombatant>();
-                gameObject.AddComponent<SparePractice>().Keep(() => fighter);
+                gameObject.AddComponent<SparePractice>().Keep(() => fighter, () => strolls);
             }
 
             if (weapons != null && player != null)
             {
-                PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts));
+                PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts), strolls);
             }
 
             if (mounts != null && player != null)

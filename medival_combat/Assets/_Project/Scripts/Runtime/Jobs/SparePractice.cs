@@ -15,6 +15,8 @@ namespace MedievalCombat.Jobs
 
         private readonly Score _score = new Score();
         private Func<MeleeCombatant> _who;
+        private Func<bool> _strolls;
+        private bool _strolled;
         private Tally _tally;
         private MeleeCombatant _player;
         private float _seen, _changedAt, _toldAt = float.NegativeInfinity;
@@ -22,9 +24,10 @@ namespace MedievalCombat.Jobs
         private GUIStyle _line;
 
         /// <param name="player">He may be another man after he has changed his body.</param>
-        public void Keep(Func<MeleeCombatant> player)
+        /// <param name="strolls">He is out in the streets, where what he has learnt always counts.</param>
+        public void Keep(Func<MeleeCombatant> player, Func<bool> strolls)
         {
-            _who = player;
+            (_who, _strolls) = (player, strolls);
             _tally = gameObject.AddComponent<Tally>();
             Follow();
         }
@@ -36,6 +39,14 @@ namespace MedievalCombat.Jobs
             {
                 _player = now;
                 _tally.Keep(_score, now, Counts);
+                _strolled = false;
+            }
+
+            bool strolls = _strolls();
+            if (strolls != _strolled && now != null)
+            {
+                _strolled = strolls;
+                PlayerKit.Train(now, strolls);
             }
         }
 
@@ -88,7 +99,7 @@ namespace MedievalCombat.Jobs
             if (learnt != null && _player != null)
             {
                 (_learnt, _toldAt) = (learnt, Time.time);
-                PlayerKit.Train(_player);
+                PlayerKit.Train(_player, _strolled);
             }
         }
 

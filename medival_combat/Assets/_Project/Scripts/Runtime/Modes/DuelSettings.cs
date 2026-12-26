@@ -132,7 +132,6 @@ namespace MedievalCombat.Modes
             set => SaveInt(FieldKey, (int)value);
         }
 
-        /// <summary>The scene of the duel on the field picked.</summary>
         /// <summary>In the arena too the player fights with the skills he has learnt on his jobs. His opponent has none.</summary>
         public static bool UseSkills
         {
@@ -140,6 +139,7 @@ namespace MedievalCombat.Modes
             set => SaveInt(SkillsKey, value ? 1 : 0);
         }
 
+        /// <summary>The scene of the duel on the field picked.</summary>
         public static string Scene => SceneOf(Field);
 
         public static string SceneOf(DuelField field) => field switch

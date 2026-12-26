@@ -98,6 +98,8 @@ namespace MedievalCombat.Tests
                 PlayerCareer.OnDuty = false;
                 PlayerKit.Train(man);
                 Assert.That(man.Health.Max, Is.EqualTo(120f).Within(0.1f), "in the arena he is a man like any other");
+                PlayerKit.Train(man, strolls: true);
+                Assert.That(man.Health.Max, Is.EqualTo(120f * 2.45f).Within(0.1f), "in the streets it counts without a job");
             }
             finally
             {

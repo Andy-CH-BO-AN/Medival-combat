@@ -30,11 +30,12 @@ namespace MedievalCombat.Jobs
         /// <summary>Who tells him the way, in the city and on the sand.</summary>
         public Wayfinder Guide => _guide;
 
+        /// <param name="isOutside">He has come out of the colosseum, whatever he still sees of it.</param>
         /// <param name="cityStands">All of the city is built.</param>
-        public void Begin(Func<bool> isInTheCity, Func<bool> cityStands, Func<MeleeCombatant> player, Giver.Page show, Action close)
+        public void Begin(Func<bool> isInTheCity, Func<bool> isOutside, Func<bool> cityStands, Func<MeleeCombatant> player, Giver.Page show, Action close)
         {
             (_isInTheCity, _cityStands, _show, _close) = (isInTheCity, cityStands, show, close);
-            gameObject.AddComponent<SparePractice>().Keep(player);
+            gameObject.AddComponent<SparePractice>().Keep(player, isOutside);
             _guide = new GameObject("Guide").AddComponent<Wayfinder>();
             _guide.Begin(player);
         }
