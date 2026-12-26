@@ -42,6 +42,8 @@ namespace MedievalCombat.AI
         private const float LanceFootman = 0.3f;
         /// <summary>His mount stops this far before a wall of shields, from its nose to the man (m).</summary>
         private const float BeforeShields = 1.6f;
+        /// <summary>The same where he presses on: near enough for a spear or a sword to reach over them.</summary>
+        private const float InThePress = 0.75f;
         /// <summary>Behind his own he waits so long before he looks for a way round them (s).</summary>
         private const float WaitsHisTurn = 5f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
@@ -132,6 +134,12 @@ namespace MedievalCombat.AI
             LookRound();
             if (_self.HasBow && _errand is { PushesOn: true })
             {
+                if (_errand.TryLead(Mine.transform.position, out Vector3 next))
+                {
+                    RideTheRoad(next);
+                    return;
+                }
+
                 GoTo(_errand.Before, Mine.transform.forward, _thoughtFor, hurry: true); // he shoots as he goes: circling he would block the gate
                 return;
             }
@@ -237,7 +245,11 @@ namespace MedievalCombat.AI
         {
             (_pass, _breakingOff, _tailing) = (Pass.Charge, false, 0f);
             float turn = Mathf.Clamp(bearing / 25f, -1f, 1f);
-            if (Testudo.Withstands(opponent.transform, Mine) && distance < Mine.Definition.Length * 0.5f + BeforeShields)
+            if (distance > ComesToBlows && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
+            {
+                RideTheRoad(next);
+            }
+            else if (Testudo.Withstands(opponent.transform, Mine) && distance < Mine.Definition.Length * 0.5f + (Mine.Shoves ? InThePress : BeforeShields))
             {
                 Mine.Motor.Steer(0f, turn, false);
                 _stuckFor = 0f;
@@ -402,7 +414,8 @@ namespace MedievalCombat.AI
             motor.Steer(motor.Speed > noFaster + 1f ? -1f : drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full); // letting it run out takes far too long
 
             // Held up against something: back off and try the other side.
-            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + _thoughtFor : 0f;
+            bool presses = Mine.Shoves && (Mine.Leans || (motor.HeldBy != null && motor.HeldBy.GetComponentInParent<Mount>() != null)); // he does not back out of it
+            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f && !presses ? _stuckFor + _thoughtFor : 0f;
             if (_stuckFor > 1.2f)
             {
                 _stuckFor = 0f;

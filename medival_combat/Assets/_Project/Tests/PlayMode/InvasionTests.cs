@@ -183,6 +183,29 @@ namespace MedievalCombat.Tests
             yield return Until(() => here.Where(m => !m.IsDead).All(m => m.OnLadder == null && D(m.transform.position) < RomanCityLayout.WallD - 3f), 90f, "down into the city, or in by the gate");
         }
 
+        /// <summary>The ram needs a minute and a half until the doors give, and only then do they set out: over the bridge, two abreast.</summary>
+        [UnityTest]
+        public IEnumerator WhenTheWesternGateBreaks_ThoseDrawnUpBehindTheBridgeRideOverItAtOnce()
+        {
+            yield return LoadInvasion("temple", 300, defended: false, climbers: 100);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            invasion.Player.Health.SetMax(1000000f);
+            Vector3 gate = Posts.All[1].Place, other = Posts.All[0].Place;
+            MeleeCombatant[] western = invasion.Horde.Men.Where(m => m.Ride != null && (m.transform.position - gate).sqrMagnitude < (m.transform.position - other).sqrMagnitude).ToArray();
+            Assert.That(western.Length, Is.EqualTo(150));
+            yield return Until(() => !invasion.Horde.IsShut(1), 150f, "the doors give");
+            float bridgeEnds = InvasionRoads.NarrowOf(1).from;
+            int Over() => western.Count(m => D(m.transform.position) < RomanCityLayout.WallD || InvasionRoads.Along(1, m.transform.position) < bridgeEnds);
+            float end = Time.time + 40f;
+            while (Over() < 75)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"only {Over()} of 150 are over the bridge, see {Horde.FilePath}");
+                yield return null;
+            }
+        }
+
         /// <summary>The ram needs the better part of a minute to the gate, and over the bridge they ride behind it.</summary>
         [UnityTest]
         public IEnumerator UntilTheGateBreaks_TheRidersStandDrawnUpBeforeIt_AndLetTheRamThrough()

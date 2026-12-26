@@ -20,6 +20,15 @@ namespace MedievalCombat.AI
         public bool MeetsShields;
         /// <summary>He only wants to get away: he strikes at nobody who is not at him.</summary>
         public bool Leaves;
+        /// <summary>In the saddle he looks no further round for somebody than this (m); 0: as far as he sees.</summary>
+        public float Sight;
+
+        /// <summary>He rides along a road with others before and behind him: the next point of his lane from here. False: straight to where he wants to go.</summary>
+        public virtual bool TryLead(Vector3 at, out Vector3 next)
+        {
+            next = Before;
+            return false;
+        }
     }
 
     /// <summary>The duelist on an <see cref="Errand"/>.</summary>
@@ -91,7 +100,7 @@ namespace MedievalCombat.AI
                 return true;
             }
 
-            if (Mine == null || _errand == null)
+            if (Mine == null || _errand == null || _errand.PushesOn)
             {
                 return false;
             }
@@ -239,6 +248,70 @@ namespace MedievalCombat.AI
             return _errand != null && Mine != null && NavGround.Current != null
                 ? (_self.HasBow ? Blocked(Eye, Chest(one) - Eye) : !NavGround.Current.IsStraight(at, to, true, out _))
                 : (to - at).sqrMagnitude > ComesToHim * ComesToHim || OnAnotherFloor(one);
+        }
+
+        /// <summary>Beside whoever rides this far to the side of him he goes by (m), and behind the one before him he leaves so much from nose to tail (m).</summary>
+        private const float Lane = 1.1f, LeavesBetween = 1.2f;
+        /// <summary>Waiting behind one of his own on the road.</summary>
+        private bool _queues;
+
+        /// <summary>In his lane, a horse's length behind the one before him and as fast as that lets him; at full gallop where it is free.</summary>
+        private void RideTheRoad(Vector3 next)
+        {
+            Transform mount = Mine.transform;
+            float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = float.PositiveInfinity;
+            Crowd.Near(mount.position, length + 4f + speed, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one == _self || one.Ride == null || !Sides.AreFriends(_self, one))
+                {
+                    continue;
+                }
+
+                Transform other = one.Ride.transform;
+                Vector3 to = Flat(other.position - mount.position);
+                float ahead = Vector3.Dot(to, mount.forward);
+                if (ahead <= 0.3f || Mathf.Abs(Vector3.Dot(to, mount.right)) > Lane || Vector3.Dot(other.forward, mount.forward) < -0.3f)
+                {
+                    continue;
+                }
+
+                float free = ahead - (length + one.Ride.Definition.Length) * 0.5f - LeavesBetween;
+                most = Mathf.Min(most, Mathf.Max(0f, Vector3.Dot(one.Ride.Velocity, mount.forward) + free * 1.5f));
+            }
+
+            _queues = most < 1f;
+            if (_queues)
+            {
+                Mine.Motor.Steer(speed > 1f ? -1f : 0f, 0f, false);
+                _stuckFor = 0f; // he does not back into those behind him
+                return;
+            }
+
+            Vector3 way = Flat(next - mount.position);
+            Head(way, 1f, true, noFaster: Mathf.Min(most, SpeedToTurnTo(way, way.magnitude)));
+        }
+
+        /// <summary>What keeps him from getting on, for whoever wants to know; empty: nothing.</summary>
+        internal string HeldUpBy
+        {
+            get
+            {
+                if (Mine == null)
+                {
+                    return "on foot";
+                }
+
+                if (Mathf.Abs(Mine.Motor.Speed) > 1f)
+                {
+                    return string.Empty;
+                }
+
+                Collider by = Mine.Motor.HeldBy;
+                return _queues ? "a friend before him" : Mine.Leans ? "a man" : by == null ? Mine.Motor.HeldByWater ? "water" : Mine.Motor.WantsOn ? string.Empty : "he stands"
+                    : by.GetComponentInParent<MedievalCombat.Mounts.Mount>() is { } mount ? mount.Rider != null ? "a horse" : "a loose horse"
+                    : by is CharacterController ? Testudo.Withstands(by.transform, Mine) ? "shields" : "a man" : "a wall";
+            }
         }
 
         /// <summary>Among his own he waits for nobody: if one of them stands in his way he goes round him, on the side where he is not.</summary>
