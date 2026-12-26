@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using MedievalCombat.App;
+using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
+using UnityEngine;
+
+namespace MedievalCombat.Career
+{
+    /// <summary>What can be owned.</summary>
+    public enum Goods
+    {
+        Soldier,
+        Weapon,
+        Shield,
+        Mount,
+    }
+
+    /// <summary>
+    /// The player as a sellsword: his money, the soldiers he can go as, his arms and mounts, and what he takes
+    /// along. Saved after every change. In the arena none of this counts: there everything is free, see
+    /// <see cref="OnDuty"/> and <see cref="Modes.PlayerKit"/>.
+    /// </summary>
+    public sealed class PlayerCareer
+    {
+        private static PlayerCareer s_current;
+
+        private readonly CareerFile _file;
+        private readonly CareerData _data;
+
+        public PlayerCareer(CareerFile file)
+        {
+            _file = file;
+            _data = file.Load();
+        }
+
+        /// <summary>The player's own, read when it is first asked for. Tests put another in its place, and null back.</summary>
+        public static PlayerCareer Current
+        {
+            get => s_current ??= new PlayerCareer(CareerFile.Own);
+            set => s_current = value;
+        }
+
+        /// <summary>He is out on a job: he fights with what he owns, until he is back in the arena.</summary>
+        public static bool OnDuty { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnDomainLoad() // statics survive when domain reload is off
+        {
+            s_current = null;
+            OnDuty = false;
+        }
+
+        public int Money => _data.money;
+
+        public bool Rides => !string.IsNullOrEmpty(_data.mount);
+
+        public void Earn(int money)
+        {
+            if (money > 0)
+            {
+                _data.money = (int)Math.Min(int.MaxValue, (long)_data.money + money);
+                _file.Save(_data);
+            }
+        }
+
+        public bool HasDone(string job) => _data.done.Contains(job);
+
+        public int Level(Skill skill) => Skills.LevelAt(Points(skill));
+
+        public int Points(Skill skill) => _data.practice != null && (int)skill < _data.practice.Length ? _data.practice[(int)skill] : 0;
+
+        /// <summary>What a job brought him, and that it is done (null: it is not).</summary>
+        /// <param name="practice">Points in each skill, by its number.</param>
+        public void Settle(int money, string done, IReadOnlyList<float> practice)
+        {
+            if (_data.practice == null || _data.practice.Length != Skills.Count)
+            {
+                Array.Resize(ref _data.practice, Skills.Count);
+            }
+
+            for (int i = 0; i < Skills.Count; i++)
+            {
+                _data.practice[i] = (int)Math.Min(1000000f, _data.practice[i] + Math.Max(0f, practice[i]));
+            }
+
+            if (done != null && !_data.done.Contains(done))
+            {
+                _data.done.Add(done);
+            }
+
+            _data.money = (int)Math.Min(int.MaxValue, (long)_data.money + Math.Max(0, money));
+            _file.Save(_data);
+        }
+
+        /// <summary>The captain's messenger has told him about the town; he comes running only once.</summary>
+        public bool WasCalled
+        {
+            get => _data.called;
+            set
+            {
+                if (_data.called != value)
+                {
+                    _data.called = value;
+                    _file.Save(_data);
+                }
+            }
+        }
+
+        /// <summary>The messenger has told him about the senator; that he does only once too.</summary>
+        public bool WasCalledToRome
+        {
+            get => _data.calledToRome;
+            set
+            {
+                if (_data.calledToRome != value)
+                {
+                    _data.calledToRome = value;
+                    _file.Save(_data);
+                }
+            }
+        }
+
+        /// <param name="id">As the catalog or roster names it: a weapon by its ItemId, so both grips of a spear are one thing.</param>
+        public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && Owned(kind).Contains(id);
+
+        /// <summary>Pays for it and has it. False, and nothing paid, when he has it already or not the money.</summary>
+        public bool TryBuy(Goods kind, string id, int price)
+        {
+            if (string.IsNullOrEmpty(id) || price < 0 || Owns(kind, id) || _data.money < price)
+            {
+                return false;
+            }
+
+            _data.money -= price;
+            Owned(kind).Add(id);
+            _file.Save(_data);
+            return true;
+        }
+
+        /// <summary>
+        /// Goes as this soldier, with these arms and this mount, from now on. False, and all stays as it was,
+        /// when something of it is not his.
+        /// </summary>
+        /// <param name="second">The weapon to change to, an index into the catalog; −1 for none.</param>
+        public bool TryTake(FighterPick pick, int second, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts)
+        {
+            pick = pick.Checked(soldiers, weapons, mounts);
+            if (!Owns(Goods.Soldier, soldiers.Id(pick.Look))
+                || !Owns(Goods.Weapon, weapons.ItemId(pick.Weapon))
+                || (second >= 0 && !Owns(Goods.Weapon, weapons.ItemId(second)))
+                || (pick.Shield > 0 && !Owns(Goods.Shield, weapons.ShieldId(pick.Shield)))
+                || (pick.Mount > 0 && !Owns(Goods.Mount, mounts.Id(pick.Mount))))
+            {
+                return false;
+            }
+
+            _data.soldier = soldiers.Id(pick.Look);
+            _data.weapon = weapons.Id(pick.Weapon);
+            _data.secondWeapon = second >= 0 && weapons.ItemId(second) != weapons.ItemId(pick.Weapon) ? weapons.Id(second) : "";
+            _data.shield = pick.Shield > 0 ? weapons.ShieldId(pick.Shield) : "";
+            _data.mount = pick.Mount > 0 ? mounts.Id(pick.Mount) : "";
+            _file.Save(_data);
+            return true;
+        }
+
+        /// <summary>
+        /// What he takes along, by number. What is not in the lists any more he goes without; for his body and
+        /// his weapon he has the first ones. A list that is not at hand (null) leaves its number at 0.
+        /// </summary>
+        public FighterPick Pick(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts) => new FighterPick
+        {
+            Look = soldiers == null ? 0 : Known(soldiers.Find(_data.soldier), soldiers.Find(CareerData.FirstSoldier)),
+            Weapon = weapons == null ? 0 : Known(weapons.Find(_data.weapon), weapons.Find(CareerData.FirstWeapon)),
+            Shield = weapons == null ? 0 : weapons.FindShield(_data.shield),
+            Mount = mounts == null ? 0 : mounts.Find(_data.mount),
+        };
+
+        /// <summary>The weapon he can change to, an index into the catalog; −1 for none.</summary>
+        public int Second(WeaponCatalog weapons) => weapons.Find(_data.secondWeapon);
+
+        /// <summary>The weapons he can change between: the one in his hand and the second one, if he has any.</summary>
+        public WeaponDefinition[] Carried(WeaponCatalog weapons)
+        {
+            WeaponDefinition first = weapons.Get(Pick(null, weapons, null).Weapon);
+            int second = Second(weapons);
+            return second < 0 ? new[] { first } : new[] { first, weapons.Get(second) };
+        }
+
+        private static int Known(int index, int otherwise) => index >= 0 ? index : Mathf.Max(0, otherwise);
+
+        private List<string> Owned(Goods kind) => kind switch
+        {
+            Goods.Soldier => _data.soldiers,
+            Goods.Weapon => _data.weapons,
+            Goods.Shield => _data.shields,
+            _ => _data.mounts,
+        };
+    }
+}

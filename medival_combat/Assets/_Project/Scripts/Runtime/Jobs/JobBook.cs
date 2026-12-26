@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using MedievalCombat.Career;
+using MedievalCombat.Modes;
+using UnityEngine;
+
+namespace MedievalCombat.Jobs
+{
+    /// <summary>Every job there is, in the order they are offered. None waits for another: who is stuck on one can take the next.</summary>
+    public static class JobBook
+    {
+        public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan", Senator = "senator";
+
+        public static readonly Job[] All =
+        {
+            new Job
+            {
+                Id = "bounty_bandit", Easy = true, Title = "懸賞：荒道劫匪", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
+                Brief = new[] { "城外草地上有個劫匪，專搶落單的商人。", "他只有一個人，拿一把單手劍。去把他解決掉。" },
+                Foe = new Foe("Soldier_Bandit", "W_ArmingSword"),
+            },
+            new Job
+            {
+                Id = "bounty_raider", Easy = true, Title = "懸賞：峽灣掠襲者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
+                Brief = new[] { "一個北方來的掠襲者在草地紮營，手斧配盾。", "斧頭會勾開你的盾牌，別一直舉著。" },
+                Foe = new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), Completion = 90,
+            },
+            new Job
+            {
+                Id = "bounty_warden", Title = "懸賞：暗影守望者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.MedievalTown,
+                Brief = new[] { "有個拿長劍的逃兵混進城裡，沒人打得過他。", "你在廣場上跟他了結，我會把人清開。" },
+                Foe = new Foe("Soldier_ShadowWarden", "W_Longsword"), Completion = 150, Survival = 40,
+            },
+            new Job
+            {
+                Id = "defend_town", Easy = true, Title = "守護小鎮", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
+                Raiders = 12, Guards = 8, Gates = new[] { 0, 1 },
+                Brief = new[] { "探子說有一幫強盜今天要來，大約十二個人，從南邊兩道門進來。", "我大部分的人在外面，城裡連我只有八個。鐘一響就跟我們一起守。", "守衛全倒下，小鎮就沒了；殺到他們逃跑，或撐過六分鐘就算贏。" },
+                Completion = 120, Survival = 40,
+            },
+            new Job
+            {
+                Id = "defend_town_2", Title = "守護小鎮：大舉來襲", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
+                Raiders = 28, Guards = 14, Gates = new[] { 0, 1, 2, 3 },
+                Brief = new[] { "上次逃掉的人找來了幫手，四道門都會有人。", "我這次留了十四個人，還是一個要打兩個。" },
+                Completion = 260, Survival = 80,
+            },
+
+            new Job
+            {
+                Id = "patrol_town", Easy = true, Title = "巡邏：南邊的田和樹林", Giver = Captain, Kind = JobKind.Patrol, Field = DuelField.MedievalTown,
+                Raiders = 4, Party = new[] { new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand") },
+                Stops = new[] { new Vector2(30f, -40f), new Vector2(46f, -88f), new Vector2(5f, -74f), new Vector2(-70f, -99f), new Vector2(-46f, -62f) },
+                Brief = new[] { "農夫說田邊有人在晃。你走一圈，每個地方都看過才算數。", "我跟一個長矛手陪你去。我猜會有三四個人躲在哪裡等我們。" },
+                Completion = 70, Survival = 30,
+            },
+            new Job
+            {
+                Id = "camp_town", Title = "強盜營地", Giver = Captain, Kind = JobKind.Camp, Field = DuelField.MedievalTown,
+                Raiders = 12, Foe = new Foe("Soldier_IronbloodWarlord", "W_Longsword"),
+                Party = new[]
+                {
+                    new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand"), new Foe("Soldier_RomanInfantry", "W_ArmingSword", "S_Shield"),
+                    new Foe("Soldier_RomanSoldierA", "W_ArmingSword", "S_Shield"), new Foe("Soldier_RomanSoldierB", "W_Bow"),
+                },
+                Brief = new[] { "西南邊樹林深處，小溪邊的空地，他們就住在那裡。連頭子大概十三個。", "我帶四個人跟你去。頭子在大帳篷前面，他一死，剩下的撐不了多久。", "入口旁邊有個瞭望台，上面有弓手，靠近時小心。" },
+                Completion = 200, Survival = 70,
+            },
+
+            Lesson(0, "sword", "新兵訓練：刀劍", 60, "去訓練場把木樁砍倒。百夫長會教你怎麼揮。"),
+            Lesson(1, "bow", "新兵訓練：弓箭", 60, "去訓練場射中一個靶。弓在架上，借你用。"),
+            Lesson(2, "lance", "新兵訓練：騎槍", 80, "騎上馬，放平長槍撞倒一個草人。馬和長槍都借你。"),
+            Lesson(3, "mounted_bow", "新兵訓練：騎射", 80, "在馬上射中一個靶。能做到的人不多。"),
+            Lesson(4, "ring", "新兵訓練：繩圈對打", 100, "到繩圈打贏一個教官。你是新兵，他們會讓著你一點。"),
+
+            new Job
+            {
+                Id = "viking_bounty", Title = "懸賞：霜海劫掠者", Giver = Jarl, Kind = JobKind.Duel, Field = DuelField.VikingTown,
+                Brief = new[] { "這人欠了我三條船，還敢回來。", "他用雙手矛，會跟你保持距離。貼上去打。" },
+                Foe = new Foe("Soldier_VikingSoldierB", "W_Spear_TwoHand"), Completion = 90,
+            },
+            new Job
+            {
+                Id = "viking_champion", Title = "懸賞：英靈殿鬥士", Giver = Jarl, Kind = JobKind.Duel, Field = DuelField.VikingTown,
+                Brief = new[] { "他說整個峽灣沒人打得過他的大斧。", "我不喜歡聽人吹牛。" },
+                Foe = new Foe("Soldier_VikingChampion", "W_GreatAxe"), Completion = 220, Survival = 60,
+            },
+            new Job
+            {
+                Id = "defend_viking", Title = "守護維京城鎮", Giver = Jarl, Kind = JobKind.Defence, Field = DuelField.VikingTown,
+                Raiders = 24, Guards = 14, Gates = new[] { 0, 1 },
+                Brief = new[] { "林子裡有煙，不是我們的人生的火。大約二十四個。", "船都出海了，我手上只有十四個人。跟我守住寨門。" },
+                Completion = 220, Survival = 70,
+            },
+
+            new Job
+            {
+                Id = "patrol_viking", Title = "巡邏：寨牆外的雪地", Giver = Jarl, Kind = JobKind.Patrol, Field = DuelField.VikingTown,
+                Raiders = 5, Party = new[] { new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield") },
+                Stops = new[] { new Vector2(-122f, -5f), new Vector2(-138f, -32f), new Vector2(-137f, 36f), new Vector2(-60f, 113f), new Vector2(-28f, 106f) },
+                Brief = new[] { "昨晚雪地上有腳印，不是我們的人。從西門出去，繞到北門回來。", "我跟你走。他們要是在等我們，那更好。" },
+                Completion = 100, Survival = 40,
+            },
+            new Job
+            {
+                Id = "camp_viking", Title = "雪地裡的強盜營地", Giver = Jarl, Kind = JobKind.Camp, Field = DuelField.VikingTown,
+                Raiders = 15, Foe = new Foe("Soldier_DragonOathguard", "W_GreatAxe"),
+                Party = new[]
+                {
+                    new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), new Foe("Soldier_VikingSoldierB", "W_Spear_TwoHand"),
+                    new Foe("Soldier_VikingInfantry", "W_ArmingSword", "S_DragonShield"), new Foe("Soldier_VikingInfantry", "W_Bow"),
+                },
+                Brief = new[] { "煙是從西北邊的樹林來的，結冰的小溪旁邊。連頭子十六個。", "我帶四個人。順著雪地上的路走進去，先殺頭子。" },
+                Completion = 280, Survival = 90,
+            },
+
+            new Job
+            {
+                Id = "fortress_bounty", Title = "懸賞：無面鐵衛", Giver = Castellan, Kind = JobKind.Duel, Field = DuelField.Fortress,
+                Brief = new[] { "一個不肯報名字的人在城裡向我的騎士挑戰，已經倒了三個。", "他從頭到腳都是鐵。找縫隙，或者砸他。" },
+                Foe = new Foe("Soldier_MaskedRoman", "W_ArmingSword", "S_EagleShield"), Completion = 160, Survival = 40,
+            },
+            new Job
+            {
+                Id = "fortress_rider", Title = "懸賞：拜占庭鐵騎", Giver = Castellan, Kind = JobKind.Duel, Field = DuelField.Grassland,
+                Brief = new[] { "有個騎士在草地上攔路，騎著重裝馬，拿軍旗槍。", "沒有馬也能打：等他衝過來閃開，砍馬腿。" },
+                Foe = new Foe("Soldier_ByzantineCataphract", "W_BannerLance", "", "ArmouredHorse"), Completion = 300, Survival = 80,
+            },
+            new Job
+            {
+                Id = "siege_defend", Title = "守城", Giver = Castellan, Kind = JobKind.Battle, Field = DuelField.Fortress,
+                Mine = 25, Theirs = 50, Civilians = 20,
+                Brief = new[] { "五十個人已經過了河，帶著衝車和雲梯。", "牆上連你二十五個。別讓他們殺光裡面的平民。", "你倒下後戰鬥會繼續，守住了照樣有錢。" },
+                Completion = 300, Survival = 100,
+            },
+            new Job
+            {
+                Id = "field_battle", Title = "草地會戰", Giver = Captain, Kind = JobKind.Battle, Field = DuelField.Grassland,
+                Mine = 15, Theirs = 15, Bandits = true,
+                Brief = new[] { "強盜的老巢找到了，他們也出來了，人數跟我們一樣。", "在草地上一次解決。" },
+                Completion = 180, Survival = 60,
+            },
+            new Job
+            {
+                Id = "siege_attack", Title = "攻城", Giver = Jarl, Kind = JobKind.Battle, Field = DuelField.Fortress,
+                Mine = 50, Theirs = 25, Civilians = 10, Attacks = true,
+                Brief = new[] { "南方的堡壘占了我們的牧場。船一回來就出發，五十個人。", "過護城河、破城門，把堡壘拿下來。殺平民沒有錢。" },
+                Completion = 350, Survival = 120,
+            },
+
+            new Job
+            {
+                Id = "tournament", Title = "角鬥士錦標賽", Giver = Senator, Kind = JobKind.Duel, Field = DuelField.Colosseum,
+                Brief = new[] { "三場，一場接一場，中間治傷。輸一場就結束。", "先是劍盾，再來是長槍，最後是我的人。全贏才有獎金。" },
+                Rounds = new[]
+                {
+                    new Foe("Soldier_RomanInfantry", "W_Gladius", "S_EagleShield"),
+                    new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand"),
+                    new Foe("Soldier_RomanCenturion", "W_Gladius", "S_LaurelShield"),
+                },
+                Completion = 300, Survival = 60,
+            },
+            new Job
+            {
+                Id = "tournament_heroes", Title = "英雄錦標賽", Giver = Senator, Kind = JobKind.Duel, Field = DuelField.Colosseum,
+                Brief = new[] { "上次的觀眾還在喊你的名字。這次對手都是成名的人。", "四場，輸一場就結束。全贏的獎金很高。" },
+                Rounds = new[]
+                {
+                    new Foe("Soldier_VikingChampion", "W_GreatAxe"),
+                    new Foe("Soldier_ShadowWarden", "W_Longsword"),
+                    new Foe("Soldier_DragonOathguard", "W_Longsword"),
+                    new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", "S_DragonShield"),
+                },
+                Completion = 800, Survival = 200,
+            },
+        };
+
+        private static Job Lesson(int number, string id, string title, int pays, string brief) => new Job
+        {
+            Id = "lesson_" + id, Title = title, Giver = Drill, Kind = JobKind.Lesson, Lesson = number, Once = true, Easy = true,
+            Brief = new[] { brief }, Completion = pays, Survival = 0,
+        };
+
+        public static Job Find(string id) => Array.Find(All, job => job.Id == id);
+
+        /// <summary>What this person has for him: everything, but no drill twice.</summary>
+        public static List<Job> From(string giver, PlayerCareer career)
+        {
+            var jobs = new List<Job>();
+            foreach (Job job in All)
+            {
+                if (job.Giver == giver && !(job.Once && career.HasDone(job.Id)))
+                {
+                    jobs.Add(job);
+                }
+            }
+
+            return jobs;
+        }
+    }
+}

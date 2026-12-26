@@ -100,6 +100,8 @@ namespace MedievalCombat.Arena
         private int _built;
         private float _nextLook, _nextShout, _nextRoar, _blowUntil;
 
+        /// <summary>Somebody asks for the way through the city: the ground is worked out though the player is still on the sand.</summary>
+        public bool WaysAreAskedFor { get; set; }
         /// <summary>The city is after him.</summary>
         public bool IsRoused { get; private set; }
         /// <summary>For every kind of citizen there is somebody waiting to step in.</summary>
@@ -163,7 +165,7 @@ namespace MedievalCombat.Arena
             Vector3 at = _space.InverseTransformPoint(_player.transform.position);
             C.Locate(at.x, at.z, out _, out float d);
             bool near = d > -8f || IsRoused; // on his way out, or up into the stands
-            if (near && _ground == null && !_preparing)
+            if ((near || WaysAreAskedFor) && _ground == null && !_preparing)
             {
                 StartCoroutine(LearnTheGround());
             }

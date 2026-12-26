@@ -16,6 +16,8 @@ namespace MedievalCombat.Battles
         public int Attackers, Defenders, Civilians;
         /// <summary>The player is one of those who storm it.</summary>
         public bool PlayerAttacks;
+        /// <summary>The other side are bandits: one chief, and the rest with a sword or a bow.</summary>
+        public bool AgainstBandits;
         /// <summary>How much of each <see cref="TroopKind"/> there is on each side.</summary>
         public int[] MyShares, TheirShares;
         public FighterPick Player;

@@ -74,6 +74,12 @@ namespace MedievalCombat.Combat
             set => knockdownAt = Mathf.Max(0f, value);
         }
 
+        /// <summary>How much harder than anybody else he has to be hit for the same reaction. A kick or a bash asks for none of it.</summary>
+        public float Steadiness { get; set; } = 1f;
+
+        /// <summary>A blow of this force does no more than make him flinch.</summary>
+        public bool IsLight(in HitInfo hit) => hit.Force < flinchBelow * Steadiness;
+
         public float StaggerSeconds => staggerSeconds;
         public float DownSeconds => downSeconds;
         public float GetUpSeconds => getUpSeconds;
@@ -151,7 +157,7 @@ namespace MedievalCombat.Combat
             }
 
             bool reeling = Time.time < _staggerUntil + comboGrace;
-            Apply(HitReactionRules.Classify(hit.Force, false, reeling, flinchBelow, knockdownAt), hit);
+            Apply(HitReactionRules.Classify(hit.Force, false, reeling, flinchBelow * Steadiness, knockdownAt * Steadiness), hit);
         }
 
         private void OnDied(Health health, HitInfo hit)

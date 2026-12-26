@@ -219,6 +219,12 @@ namespace MedievalCombat.Battles
 
         private void DrawResult()
         {
+            if (_match.Settlement != null)
+            {
+                _match.Settlement.Draw();
+                return;
+            }
+
             const float left = 90f, width = 700f;
             MenuStyle.ShadeLeft(1150f);
             float y = MenuStyle.Height * 0.36f;

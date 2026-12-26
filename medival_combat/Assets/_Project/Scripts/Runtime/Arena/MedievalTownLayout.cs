@@ -31,8 +31,12 @@ namespace MedievalCombat.Arena
         public const float BridgeZ = 6.3f;
 
         // ---- World terrain extent ----
-        public const float TerrainHalfSize = 240f;
-        public const float WorldWalkRadius = 150f;
+        /// <summary>One can go this far from here (m): well past the bandits' camp in the south-west, and round the town as far as its fields.</summary>
+        public const float WorldWalkRadius = 227f;
+        public static readonly Vector2 WorldMiddle = new Vector2(-30f, -70f);
+
+        /// <summary>How far it is to the edge of the world, metres; negative beyond it.</summary>
+        public static float Walkable(float x, float z) => WorldWalkRadius - Vector2.Distance(WorldMiddle, new Vector2(x, z));
 
         /// <summary>Gate openings along the palisade (angle in degrees, angular half-width in degrees).</summary>
         public readonly struct GateSpec
@@ -123,8 +127,10 @@ namespace MedievalCombat.Arena
             //   z =  50  → x ≈ 34
             //   z =  80  → x ≈ 4
             //   z = 140  → x ≈ -55
-            float t = (z - 5.5f) / 60f;
-            float baseX = 58.5f - 28f * t - 10.5f * t * t;
+            // From there on south it runs straight, clear of the bandits' camp.
+            const float straightFrom = -150f;
+            float t = (Mathf.Max(z, straightFrom) - 5.5f) / 60f;
+            float baseX = 58.5f - 28f * t - 10.5f * t * t - (28f + 21f * t) / 60f * Mathf.Min(0f, z - straightFrom);
             float meander = 4.2f * Mathf.Sin(z * 0.042f - 0.3f);
             return baseX + meander;
         }
@@ -196,7 +202,10 @@ namespace MedievalCombat.Arena
         /// apron, carved down to RiverBedY inside the river channel, and rising smoothly into gentle
         /// European hills beyond ~68 m from town centre.
         /// </summary>
-        public static float TerrainHeight(float x, float z)
+        public static float TerrainHeight(float x, float z) => CampSite.Medieval.Shape(x, z, Land(x, z));
+
+        /// <summary>The same without the bandits' camp.</summary>
+        private static float Land(float x, float z)
         {
             float radial = Mathf.Sqrt((x * x) / (56f * 56f) + (z * z) / (52f * 52f));
             // Keep the bridge approach and watermill pad level too.
@@ -282,16 +291,37 @@ namespace MedievalCombat.Arena
             new Road(4f, 8f, 5.5f, 15.5f, 3.4f), // to the churchyard
         };
 
+        /// <summary>Two of them go on through the woods to the edge of the world.</summary>
+        private static readonly Road[] FarRoads =
+        {
+            new Road(-98f, -128f, -150f, -152f, 3.8f),
+            new Road(-150f, -152f, -245f, -170f, 3.6f),
+            new Road(108f, -118f, 152f, -156f, 3.8f),
+            new Road(152f, -156f, 205f, -186f, 3.6f),
+            new Road(168f, 14f, 215f, 10f, 3.8f),
+        };
+
         private const float RingRx = 38.5f, RingRz = 34.5f, RingHalfWidth = 1.85f;
 
         /// <summary>How far (x, z) is outside the nearest road, lane or the market square, metres; negative on it.</summary>
-        public static float RoadGap(float x, float z)
+        public static float RoadGap(float x, float z) => Mathf.Min(Mathf.Min(TownRoadGap(x, z), FarRoadGap(x, z)), CampSite.Medieval.TrackGap(x, z));
+
+        /// <summary>The same without the roads far out and the tracks of the bandits' camp.</summary>
+        private static float TownRoadGap(float x, float z)
         {
             var p = new Vector2(x, z);
             float square = (Mathf.Sqrt(Sq(x / (MarketHalfX + 3.2f)) + Sq(z / (MarketHalfZ + 3f))) - 1f) * MarketHalfZ;
             float ring = Mathf.Abs(Mathf.Sqrt(Sq(x / RingRx) + Sq(z / RingRz)) - 1f) * RingRz - RingHalfWidth;
-            float gap = Mathf.Min(square, ring);
-            foreach (Road road in Roads)
+            return Mathf.Min(Mathf.Min(square, ring), Gap(Roads, p));
+        }
+
+        /// <summary>The same for the roads that go on far out in the woods.</summary>
+        public static float FarRoadGap(float x, float z) => Gap(FarRoads, new Vector2(x, z));
+
+        private static float Gap(Road[] roads, Vector2 p)
+        {
+            float gap = float.PositiveInfinity;
+            foreach (Road road in roads)
             {
                 // Out in the country a road bends a little between its ends.
                 Vector2 along = road.To - road.From;
@@ -304,7 +334,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>True when (x, z) is on a packed-dirt road, lane or the market square.</summary>
-        public static bool IsDirtRoad(float x, float z) => RoadGap(x, z) < 0.4f;
+        public static bool IsDirtRoad(float x, float z) => TownRoadGap(x, z) < 0.4f;
 
         // ---- Patrols ----
         // Closed rounds, walked and ridden straight from point to point: nothing solid may stand in between.

@@ -61,6 +61,7 @@ while (_contacts.Count == 0)
 
 - 測試可以用任何順序跑，也可以單獨跑。
 - `TearDown` 還原所有動過的東西，測試中途失敗也要還原：生出來的物件、`event` 訂閱、`TestClock`、`GamePause.Reset()`、載入的場景，以及任何會寫進 `PlayerPrefs` 的設定，例如 `DuelSettings`、`EffectSettings`、`WeatherSettings`、`SoundSettings`、`CueSettings`、`FirstTimeHints` 和 `PlayerInputReader` 的滑鼠靈敏度。
+- 用到 `PlayerCareer` 的測試把 `PlayerCareer.Current` 換成暫存資料夾裡的檔案，`TearDown` 設回 `null`，並把 `OnDuty` 設回 `false`。不可以動到玩家自己的存檔。在城裡打人也會存技能，所以 `OwnCareerIsSafe` 讓整輪測試的「玩家自己的存檔」都改到暫存資料夾。
 - 坐騎的設定由 `EverybodyOnFoot` 在開始前統一設成步行。要有坐騎的測試自己選，並在 `TearDown` 還原。
 - 隨機要固定：`DuelistBrain.Seed` 給固定值，弓的晃動用 `SwayScale = 0f` 關掉。
 - 用 `transform` 搬動碰撞體後，馬上要打射線的話先呼叫 `Physics.SyncTransforms()`。
@@ -109,7 +110,8 @@ while (_contacts.Count == 0)
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
-| 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
+| 傭兵：練滿後的血量、存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度 | `CareerTests`、`JobTests` |
+| 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人、從沙地問路到元老（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
 | 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 

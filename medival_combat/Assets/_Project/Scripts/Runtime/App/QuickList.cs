@@ -10,14 +10,25 @@ using UnityEngine;
 namespace MedievalCombat.App
 {
     /// <summary>
-    /// Everything that can be picked by hand in the arena, as one list for whoever knows what they
-    /// want or cannot walk there: Tab (the gamepad's View) opens it, left and right change a row,
-    /// Enter on a row spreads out all there is to choose, Esc goes back. It opens on 開打, so Tab and
-    /// Enter is a fight.
+    /// Everything that can be picked by hand in the arena, for whoever knows what they want or cannot
+    /// walk there: Tab (the gamepad's View) opens a short page of what there is to do, and the rest lies
+    /// behind it. Left and right change a row, Enter on a row spreads out all there is to choose, Esc
+    /// goes back. On the sand it opens on 開打, so Tab and Enter is a fight.
     /// </summary>
     public sealed class QuickList : MonoBehaviour
     {
         private const float Left = 90f, ListWidth = 640f, GridWidth = 1080f, ShadeWidth = 1150f;
+
+        private enum Page
+        {
+            /// <summary>The few big things to do; every other page is behind one of them.</summary>
+            Home,
+            /// <summary>Who fights whom, with what and where.</summary>
+            Duel,
+            Battle,
+            /// <summary>Places to go to at once.</summary>
+            Away,
+        }
 
         private readonly MenuInput _input = new MenuInput();
         private Picks _picks;
@@ -25,20 +36,25 @@ namespace MedievalCombat.App
         private Action _train;
         private Action _goToBattle;
         private Action<string> _visit;
-        private MenuList _list;
+        private Action _work;
+        private Action _way;
+        private Func<bool> _inTheCity;
+        private MenuList _home;
+        private MenuList _duel;
+        private MenuList _away;
         private MenuList _battle;
-        private bool _inBattle;
+        private Page _page;
         private bool _battleIsSiege;
         private MenuList _army; // the page of one side's army, or null
         private bool _armyIsMine;
-        private Action _battleBack; // opened at the battle page: back leads there, not to the list
+        private Action _battleBack; // opened at the battle page: back leads there, not to the first page
         private MenuList _grid;
         private string _gridName;
         private Func<int, SoldierCard?> _gridCard;
 
         public bool IsOpen { get; private set; }
-        /// <summary>The list on show: the rows, or the choices of one of them.</summary>
-        public MenuList List => _grid ?? (!_inBattle ? _list : _army ?? _battle);
+        /// <summary>The list on show: the rows of the page, or the choices of one of them.</summary>
+        public MenuList List => _grid ?? _page switch { Page.Duel => _duel, Page.Battle => _army ?? _battle, Page.Away => _away, _ => _home };
 
         /// <summary>Raised as it opens and shuts.</summary>
         public event Action<bool> Shown;
@@ -47,20 +63,27 @@ namespace MedievalCombat.App
         /// <param name="battle">Starts the battle of squads picked on its own page.</param>
         /// <param name="train">Goes to the training ground.</param>
         /// <param name="visit">Goes to this scene to look round.</param>
-        public void Configure(Picks picks, Action fight, Action battle, Action train, Action<string> visit)
+        /// <param name="work">Goes to the town where a sellsword finds work.</param>
+        /// <param name="way">Asks for the way to somebody or to a gate.</param>
+        /// <param name="inTheCity">He walks about in the city: then the way comes before the fight.</param>
+        public void Configure(Picks picks, Action fight, Action battle, Action train, Action<string> visit, Action work, Action way, Func<bool> inTheCity)
         {
             _picks = picks;
             _fight = fight;
             _goToBattle = battle;
             _train = train;
             _visit = visit;
+            _work = work;
+            _way = way;
+            _inTheCity = inTheCity;
+            BuildHomePage();
             BuildBattlePage();
-            _list = new MenuList().Add(MenuRow.Do("開打", () => Leave(_fight)))
-                .Add(MenuRow.Do("會戰", () => ShowBattle(true)));
+            _duel = new MenuList { RowHeight = 48f }.Add(MenuRow.Do("開打", () => Leave(_fight)));
             Row("武器", MyWeapon, apart: true);
             Row("盾牌", MyShield);
             Row("坐騎", MyMount);
             Row("角色", MyLook);
+            _duel.Add(MenuRow.Switch("我的技能", () => DuelSettings.UseSkills, on => DuelSettings.UseSkills = on));
             Row("對手", TheirLook, apart: true);
             Row("對手武器", TheirWeapon);
             Row("對手盾牌", TheirShield);
@@ -68,13 +91,40 @@ namespace MedievalCombat.App
             Row("難度", Difficulty);
             Row("場地", Field, apart: true);
             Row("天氣", Weather, oneAtATime: true);
-            _list.Add(MenuRow.Do("訓練場", () => Leave(_train), apart: true))
+            _duel.Add(MenuRow.Do("回上一頁", () => Show(Page.Home), apart: true));
+
+            _away = new MenuList().Add(MenuRow.Do("接活賺錢", () => Leave(_work)))
+                .Add(MenuRow.Do("訓練場", () => Leave(_train)))
                 .Add(MenuRow.Do("逛中古城鎮", () => Leave(() => _visit(GameScenes.TownExplore))))
                 .Add(MenuRow.Do("逛維京城鎮", () => Leave(() => _visit(GameScenes.ExploreVikingTown))))
-                .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))));
+                .Add(MenuRow.Do("逛中古堡壘", () => Leave(() => _visit(GameScenes.ExploreFortress))))
+                .Add(MenuRow.Do("回上一頁", () => Show(Page.Home), apart: true));
         }
 
-        /// <summary>The battle of squads: you go as you are picked on the first page.</summary>
+        /// <summary>What he most likely wants comes first: on the sand the fight, in the city the way.</summary>
+        private void BuildHomePage()
+        {
+            MenuRow fight = MenuRow.Do("開打", () => Leave(_fight)), way = MenuRow.Do("找路", () => Leave(_way));
+            bool lost = _inTheCity();
+            _home = new MenuList().Add(lost ? way : fight);
+            if (lost)
+            {
+                _home.Add(fight);
+            }
+
+            _home.Add(MenuRow.Do("換裝備和對手", () => Show(Page.Duel))).Add(MenuRow.Do("會戰", () => Show(Page.Battle)));
+            if (!lost)
+            {
+                _home.Add(way);
+            }
+
+            _home.Add(MenuRow.Do("直接出發", () => Show(Page.Away)));
+        }
+
+        /// <summary>The fight behind 開打, in a line.</summary>
+        private string FightNote() => $"對 {_picks.TheirName}，{DuelSettings.Label(DuelSettings.Difficulty)}，{DuelSettings.Label(DuelSettings.Field)}";
+
+        /// <summary>The battle of squads: you go as you are picked on the page of the duel.</summary>
         private void BuildBattlePage()
         {
             _battleIsSiege = BattleSettings.IsSiege(BattleSettings.Field);
@@ -159,9 +209,9 @@ namespace MedievalCombat.App
             }
         }
 
-        private void ShowBattle(bool show)
+        private void Show(Page page)
         {
-            _inBattle = show;
+            _page = page;
             _army = null;
             List.Select(0);
         }
@@ -190,7 +240,7 @@ namespace MedievalCombat.App
         }
 
         private void Row(string label, Func<Choice> choice, bool apart = false, bool oneAtATime = false) =>
-            Row(_list, label, choice, apart, oneAtATime);
+            Row(_duel, label, choice, apart, oneAtATime);
 
         private void Row(MenuList list, string label, Func<Choice> choice, bool apart = false, bool oneAtATime = false)
         {
@@ -382,7 +432,7 @@ namespace MedievalCombat.App
 
         private void Open(Action battleBack)
         {
-            if (IsOpen || _list == null)
+            if (IsOpen || _home == null)
             {
                 return;
             }
@@ -391,8 +441,8 @@ namespace MedievalCombat.App
             _input.Reset();
             _grid = null;
             _battleBack = battleBack;
-            _list.Select(0);
-            ShowBattle(battleBack != null);
+            BuildHomePage();
+            Show(battleBack != null ? Page.Battle : Page.Home);
             IsOpen = true;
             Shown?.Invoke(true);
         }
@@ -424,7 +474,7 @@ namespace MedievalCombat.App
             }
             else
             {
-                ShowBattle(false);
+                Show(Page.Home);
             }
         }
 
@@ -448,13 +498,17 @@ namespace MedievalCombat.App
             {
                 _grid = null;
             }
-            else if (_inBattle && _army != null)
+            else if (_page == Page.Battle && _army != null)
             {
                 _army = null;
             }
-            else if (_inBattle)
+            else if (_page == Page.Battle)
             {
                 LeaveBattlePage();
+            }
+            else if (_page != Page.Home)
+            {
+                Show(Page.Home);
             }
             else
             {
@@ -485,18 +539,23 @@ namespace MedievalCombat.App
                 return;
             }
 
-            if (_inBattle)
+            if (_page != Page.Duel)
             {
                 MenuList page = List;
-                string name = _army == null ? "會戰" : _armyIsMine ? "我方軍隊" : "敵方軍隊";
+                (string name, string note) = _page switch
+                {
+                    Page.Home => ("要做什麼？", FightNote()),
+                    Page.Away => ("直接出發", "馬上就到，不用走路。"),
+                    _ => _army == null ? ("會戰", BattleNote()) : (_armyIsMine ? "我方軍隊" : "敵方軍隊", ArmyNote(_armyIsMine)),
+                };
                 float y = Mathf.Max(140f, (MenuStyle.Height - page.Height) * 0.5f);
                 MenuStyle.Word(new Rect(Left + 22f, y - 104f, ListWidth, 80f), name, MenuStyle.Name);
-                MenuStyle.Word(new Rect(Left + 22f, y + page.Height + 16f, ShadeWidth - Left, 40f), _army == null ? BattleNote() : ArmyNote(_armyIsMine), MenuStyle.Row, MenuStyle.Gold);
+                MenuStyle.Word(new Rect(Left + 22f, y + page.Height + 16f, ShadeWidth - Left, 40f), note, MenuStyle.Row, MenuStyle.Gold);
                 page.Draw(Left, y, ListWidth); // last: a click may turn the page
                 return;
             }
 
-            _list.Draw(Left, Mathf.Max(20f, (MenuStyle.Height - _list.Height) * 0.5f), ListWidth);
+            _duel.Draw(Left, Mathf.Max(20f, (MenuStyle.Height - _duel.Height) * 0.5f), ListWidth);
         }
     }
 }

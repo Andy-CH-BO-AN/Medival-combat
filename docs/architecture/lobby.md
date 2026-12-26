@@ -15,8 +15,9 @@
 | `Torches` | 難度（一支簡單、兩支普通、三支困難） |
 | `Sundial` | 天氣 |
 | `Gong` | 砍鑼或看著按 E：單挑；看著按 F：會戰 |
-| `Gate` | 走進閘門跳出會戰／單挑／逛街（草地沒有逛街） |
-| `QuickList` | Tab 快速清單 |
+| `Gate` | 走進閘門跳出會戰／單挑／接活／逛街（草地沒有後兩項） |
+| `Messenger` | 傳令兵；第一次跑來找玩家，之後站在中古城鎮閘門旁，E 去接活；做完隊長第一個任務後再跑來一次，E 帶路去找元老，見 [career.md](career.md) |
+| `QuickList` | Tab 快速清單。第一頁只有「開打」「換裝備和對手」「會戰」「找路」「直接出發」，其他都在後面的頁；在羅馬城裡「找路」排第一 |
 | `CityReadout` | F3 看每格時間，F4 開關城的省效能做比較，見 [roman-city.md](roman-city.md) |
 | `Picks` / `FighterPick` | 所有選法匯到同一處，檢查能不能這樣配，再寫進 `DuelSettings` |
 

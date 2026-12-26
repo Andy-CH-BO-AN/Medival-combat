@@ -1,0 +1,72 @@
+# 傭兵
+
+`Scripts/Runtime/Career/` 管擁有什麼和存檔，`Scripts/Runtime/Jobs/` 管任務、報酬和商店。玩家用自己的角色和裝備接任務賺錢，用錢買武器、角色和坐騎。
+
+## 流程
+
+1. 競技場裡傳令兵（`Lobby/Messenger`）第一次會跑來找玩家，之後站在中古城鎮的閘門旁。看著他按 E、有逛街的閘門的「接活」、快速清單「直接出發」裡的「接活賺錢」都呼叫 `ArenaLobby.Work`，它用 `Duty.Begin` 把 `OnDuty` 設成 `true` 再進城。
+2. 城裡的 `MenuLoadout` 看到 `OnDuty` 就加上 `SellswordTown`，由它放出給任務的人（`Giver`）、商店（`Shop`、`Ware`）、Tab 的問路頁（`Wayfinder`，裡面再進 `GearList` 裝備頁）。**場景檔不用改**，逛街時城鎮跟以前一樣。
+3. 接下任務是 `Duty.Accept`：載入任務的場景，放一個 `JobRun` 進去。它用 `Tally` 記玩家造成的傷害和殺敵，分出勝負時用 `Settlement.Of` 結算，每個任務只付一次。單挑和會戰的結果頁改畫 `Settlement`；其他任務用 `SettlementScreen`。守護小鎮見 [raids.md](raids.md) 的「當成任務」。
+4. 「繼續」是 `Duty.GoHome`，重新載入接任務的城鎮，所以城鎮會恢復原狀。中途放棄沒有報酬，也不會失去東西。
+
+## 任務和報酬
+
+- 任務都在 `JobBook`，給任務的人和商店都在 `TownBook`，價錢都在 `Prices`。三張表都用資產名字，`JobTests` 檢查名字都存在。任務的 `Id` 寫進存檔，不能改。
+- 任務沒有先後，一開始就全部列出來；只有新兵訓練做過就不再出現（`Once`）。
+- 難度跟競技場的設定走。`Job.Easy` 的任務（隊長的前兩個懸賞、第一次守護小鎮、城外巡邏，加上新兵訓練）敵人一律用簡單，自己人不變：敵人的 AI 用 `Duty.Difficulty`，不要直接讀 `DuelSettings.Difficulty`。
+- `Payslip`：每 10 點傷害 1 枚、每殺一人 15 枚、完成獎勵、活著回來的獎勵（要打中過人）。失敗時只有前兩項。
+- 傷害算**實際扣掉的血**（`Health.LastLoss`），致命一擊的 `HitInfo.Damage` 是無限大，不能直接用。敵人騎著的坐騎受傷也算傷害，殺掉坐騎不算殺敵。
+- 新兵訓練是 `JobKind.Lesson`：`TrainingLessons.Assigned` 指定一門課，`Learned` 說學會了。接活時訓練場的武器只是借用，`Picks` 不寫回任何存檔。
+- 會戰、守城、攻城是 `JobKind.Battle`：`Duty.Accept` 照任務做一份 `BattlePlan`，不讀也不改會戰選單的設定。殺堡壘裡的平民沒有錢。
+- 強盜營地（`CampRun`）和巡邏（`PatrolRun`）都是 `Expedition`：在逛街的城鎮場景外面打，玩家用 `Duty` 的位置直接站在出發點。給任務的人和 `Job.Party` 跟著玩家（`Squad.Obey(Follow)`），一開打就自己打。強盜的外觀和武器用 `RaidSettings`。玩家倒下後看同伴打，三分鐘內沒分出勝負算失敗。
+  - 營地：站位是 `CampSite.Posts`，第一個是頭子（`Job.Foe`），瞭望台上多一個弓手。平常只管靠近的人（瞭望台用 `Station.Only`），一有人動手就全部過來。城外騎馬巡邏的守衛會先移走，免得他們先打起來。頭子死了而且剩四分之一以下就贏，其他人逃走。
+  - 巡邏：`Job.Stops` 第一個是起點，走完全部而且埋伏的人都死了才算完成。埋伏在中間哪一站是隨機的。
+- 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
+- 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
+- 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，也要避開騎馬巡邏的路線（`MedievalTownLayout.RidingRound`）
+- 競技場問路：`RomanWork` 的 `Wayfinder` 一直都在，閘門由 `ArenaLobby` 加進去，羅馬城的人在城蓋好後、第一次有人問路時放上。玩家選了目標才算整座城的路（`RomanMob.WaysAreAskedFor`），開場不會多花時間。
+- 問路：`Wayfinder` 記著每個給任務的人和商店（`Add`），選了就 `Lead`，用 `NavGround` 找路，`Trail` 把腳印一次鋪好貼在地上。腳印鋪好就不動，走到哪亮到哪是 `Trail.shader` 決定的。走偏 4.5 公尺或對方移動才重新找路，離 3 公尺內算到了。
+  - 兩個小鎮的 `NavGround` 由 `TownRaids` 準備，羅馬城由 `RomanMob` 準備；堡壘沒有人準備，所以 `Wayfinder.Learn` 自己做。羅馬城的商店比 `NavGround` 晚出現，用 `NavMeshObstacle` 挖掉。
+  - 從來沒按過 Tab 的玩家，畫面上方會一直提示；按過以後只在剛進城時提示 10 秒。「重新顯示提示」會一起重來。
+- 換武器馬上生效；換角色或坐騎會重新載入場景，人站回原地。被攻擊時先記著，沒事了才換。
+- 接活時城鎮不會自己發生襲擊（`TownRaids`）。
+
+## 技能
+
+`Career/Skills`：單手、雙手、弓、盾、騎馬，各 30 級，總點數 `30 × (級−1)²`。單手和雙手每級傷害 +5%，5 級和 10 級各多一項小好處。格擋時機和打頭的規則不變，對手也不跟著變強。
+
+- 練法：打掉敵人多少血就得多少點，算在當時的握法上；騎在馬上打也算騎馬；用盾擋下敵人一擊 25 點；上完一門新兵訓練 150 點。`Tally` 記在 `Score.Practice`，結算時才存檔，放棄任務就沒有。
+- 體魄：`Skills.Body`，等於最高的一項技能，不另外存。血量每級 +5%、耐力 +3.5%、受擊門檻 +4.5%，20 級起輕傷不打斷動作。
+- 擋不住：敵人格擋玩家的刀時，耐力花費乘上 `Practice.Press`（跟傷害同樣的倍率）。箭不算。
+- 血量和耐力放在 `Health.Growth`、`Stamina.Growth`，跟角色本身的 `SetMax` 分開，先換角色或先套技能都一樣。
+- 效果：`Skills.At` 做出一份 `Practice`，`PlayerKit.Arm` 放到玩家的 `MeleeCombatant.Practice` 上，身體的部分由 `PlayerKit.Train` 套到 `Health`、`Stamina`、`HitReactions.Steadiness`。其他人都是 `Practice.None`。騎上坐騎時一起交給 `MountMotor`。
+- 任務裡和逛街時一定算技能。逛街由 `MenuLoadout` 決定（訓練場不算），羅馬城由 `SparePractice` 看玩家走出競技場沒有（`RomanCityView.Outside`），走回沙地就恢復；羅馬人還在追他時（`RomanMob.IsRoused`）到打完為止都算。
+- 競技場的決鬥和會戰預設不算技能。快速清單「換裝備和對手」裡的「我的技能」可以打開（`DuelSettings.UseSkills`），只影響玩家。競技場不會得到點數。
+- 沒接任務時打營地的強盜、來襲的強盜、城鎮居民和羅馬城路人（`SparePractice`）得到一半的點數，沒有錢。4 秒沒打鬥或離開場景就存檔，逛街和接活閒逛都算。漲了的技能馬上有作用；裝備照樣是競技場規則，全部免費。
+
+## 兩套規則
+
+| | 競技場 | 任務中 |
+| --- | --- | --- |
+| `PlayerCareer.OnDuty` | `false` | `true` |
+| 裝備從哪來 | `DuelSettings`，全部免費 | `PlayerCareer`，只有買過的 |
+| 滾輪換武器 | 場景給的全部武器 | 身上帶的兩把 |
+
+- `PlayerKit`（`Modes/`）決定用哪一邊。`DuelMatch`、`MenuLoadout` 都問它；會戰的裝備在 `BattlePlan.Player`，由準備計畫的人用 `PlayerKit.Pick` 填，上場時用 `PlayerKit.Arm`。
+- `ArenaLobby` 一開始就呼叫 `Duty.End` 把 `OnDuty` 設回 `false`，所以從競技場出去的每一場都是競技場的規則。
+- 兩邊的選擇分開存，互不影響。
+
+## 擁有和攜帶
+
+`PlayerCareer`：`Earn` 賺錢、`TryBuy` 買、`Owns` 有沒有、`TryTake` 換上（只能用有的）、`Pick` 現在帶什麼。每次改變都馬上存檔。角色的盔甲和能力值跟著角色走，見 [hits.md](hits.md)。
+
+## 存檔
+
+`CareerFile` 存成 `persistentDataPath/career.json`，內容是 `CareerData`。
+
+- **用資產的名字記東西**，例如 `W_ArmingSword`、`Soldier_NordicWarrior`，不用清單裡的編號，所以清單可以重排。武器、盾、坐騎 prefab、士兵 prefab **不能改名**，改了玩家就會失去那樣東西。
+- 同一把矛的兩種握法是同一樣東西：買賣用 `WeaponCatalog.ItemId`，記得怎麼握用 `Id`。
+- 先寫到 `.new` 再換掉舊檔，前一份留成 `.bak`。讀不出來的檔案移到 `.unreadable`，改用備份。
+- 加新欄位不用動 `CareerData.Latest`，舊檔讀進來就是預設值。改變舊欄位的意思時才加一，並在 `CareerFile` 轉換。
+
+測試：`CareerTests`、`JobTests`，入口在 `ArenaLobbyTests`。

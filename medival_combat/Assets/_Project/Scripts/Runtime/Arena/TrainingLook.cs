@@ -9,8 +9,8 @@ using UnityEngine.InputSystem;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// On the training ground, looking at the milestone, a distance stone, a weapon, a shield or one of
-    /// those who teach shows its name. E takes a weapon or shield, asks a master to teach his drill, or
+    /// Outside the arena, looking at a <see cref="Spot"/> shows its name: on the training ground the milestone,
+    /// a distance stone, a weapon, a shield or one of those who teach; on a job, merchants and who gives jobs. E takes a weapon or shield, asks a master to teach his drill, or
     /// sends an instructor into the ring. A mount is still got on and off by holding E.
     /// </summary>
     public sealed class TrainingLook : MonoBehaviour
@@ -25,6 +25,9 @@ namespace MedievalCombat.Arena
         private Spot _focus;
         private float _pressedAt = float.NegativeInfinity;
 
+        /// <summary>A page is open over it: nothing is looked at.</summary>
+        public bool Held { get; set; }
+
         private void Awake()
         {
             if (InputSystem.actions != null)
@@ -36,7 +39,7 @@ namespace MedievalCombat.Arena
 
         private void Update()
         {
-            if (GamePause.IsPaused)
+            if (GamePause.IsPaused || Held)
             {
                 _focus = null;
                 return;
@@ -64,14 +67,38 @@ namespace MedievalCombat.Arena
                 _targets.Add(new Gaze.Target(spot.Point, spot.Size, spot.Reach));
             }
 
-            int looked = Gaze.Pick(eye.position, eye.forward, _targets, _focus != null ? _spots.IndexOf(_focus) : -1);
-            _focus = looked >= 0 ? _spots[looked] : null;
+            Spot before = _focus;
+            _focus = null;
+            while (_focus == null)
+            {
+                int looked = Gaze.Pick(eye.position, eye.forward, _targets, before != null ? _spots.IndexOf(before) : -1);
+                if (looked < 0)
+                {
+                    break;
+                }
+
+                if (!_spots[looked].NeedsSight || Sees(eye.position, _spots[looked]))
+                {
+                    _focus = _spots[looked];
+                }
+                else
+                {
+                    _spots.RemoveAt(looked); // hidden: perhaps the one beside it
+                    _targets.RemoveAt(looked);
+                }
+            }
 
             if (_focus != null && _focus.MineVerb != null && UsePressed())
             {
                 _focus.UseMine();
             }
         }
+
+        private bool Sees(Vector3 from, Spot spot) =>
+            !Physics.Linecast(from, spot.Point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            || hit.transform.IsChildOf(spot.transform) || hit.transform.IsChildOf(_motor.transform)
+            || (_fighter != null && _fighter.Ride != null && hit.transform.IsChildOf(_fighter.Ride.transform))
+            || Vector3.Distance(hit.point, spot.Point) < 0.7f; // the rack it hangs on
 
         /// <summary>E: at once on foot; in the saddle as it is let go, since holding it gets him off.</summary>
         private bool UsePressed()
@@ -93,7 +120,7 @@ namespace MedievalCombat.Arena
 
         private void OnGUI()
         {
-            if (GamePause.IsPaused || _focus == null)
+            if (GamePause.IsPaused || Held || _focus == null)
             {
                 return;
             }

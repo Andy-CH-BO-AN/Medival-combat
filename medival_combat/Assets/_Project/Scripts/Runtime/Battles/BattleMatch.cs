@@ -77,6 +77,10 @@ namespace MedievalCombat.Battles
         public float SinceState => Time.time - _stateSince;
         public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, CountdownSeconds - SinceState) : 0f;
         public bool ShowingResult => Current == State.Over && SinceState >= ResultDelay;
+        /// <summary>On a job: what it paid, shown in place of the plain result. Set when it is decided.</summary>
+        public Jobs.Settlement Settlement { get; set; }
+        /// <summary>Raised once, when it is decided: the player's side has won (true) or lost.</summary>
+        public event System.Action<bool> Decided;
         /// <summary>What there is to do once it is decided; null before.</summary>
         public MenuList Result { get; private set; }
 
@@ -255,6 +259,11 @@ namespace MedievalCombat.Battles
             int number = _plan.Men(mine) - (mine ? 1 : 0);
             int room = BattleSettings.MostRiders(_plan.Field, _plan.Storms(mine)) - (mine && playerRides ? 1 : 0);
             List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, lances: _siege != null);
+            if (!mine && _plan.AgainstBandits)
+            {
+                Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
+            }
+
             Vector3 towards = Towards(mine);
             if (_siege != null && _plan.Storms(mine))
             {
@@ -346,7 +355,7 @@ namespace MedievalCombat.Battles
             taken.Add(place);
             _player.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
             _player.Side = Sides.First;
-            _plan.Weapons.Arm(_player, _plan.Player.Weapon, _plan.Player.Shield);
+            PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
             if (rides)
             {
                 _plan.Mounts.GiveMount(_player, _plan.Player.Mount);
@@ -406,6 +415,7 @@ namespace MedievalCombat.Battles
             {
                 Won = won;
                 Enter(State.Over);
+                Decided?.Invoke(won);
             }
             else if (Current == State.Fighting && !_civilians.Contains(man))
             {
@@ -505,7 +515,7 @@ namespace MedievalCombat.Battles
                 _reader.ManageCursor = false;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
-                Result = new MenuList()
+                Result = Settlement != null ? Settlement.Answers : new MenuList()
                     .Add(MenuRow.Do("再戰", Again))
                     .Add(MenuRow.Do("回到場上", GameScenes.ToMainMenu));
                 _input.Reset();
@@ -520,7 +530,7 @@ namespace MedievalCombat.Battles
             _input.Read();
             if (_input.Back || MenuInput.StartPressed)
             {
-                GameScenes.ToMainMenu();
+                (Settlement != null ? Settlement.Go : GameScenes.ToMainMenu)();
             }
             else
             {

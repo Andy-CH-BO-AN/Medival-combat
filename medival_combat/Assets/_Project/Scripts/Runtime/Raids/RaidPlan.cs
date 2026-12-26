@@ -23,6 +23,8 @@ namespace MedievalCombat.Raids
         public Vector3 Middle;
         public Vector3 Bell;
         public Entrance[] Entrances;
+        /// <summary>Where bandits live, far outside.</summary>
+        public CampSite Camp;
         /// <summary>Places to hide, the best first, and the way one looks there.</summary>
         public List<(Vector3 at, Vector3 facing)> Refuges;
 
@@ -65,8 +67,9 @@ namespace MedievalCombat.Raids
 
             return new RaidPlan
             {
-                Ground = new Bounds(new Vector3(0f, 5f, 0f), new Vector3(300f, 60f, 300f)),
+                Ground = new Bounds(new Vector3(-30f, 5f, -70f), new Vector3(456f, 60f, 456f)),
                 Middle = Vector3.zero,
+                Camp = CampSite.Medieval,
                 Bell = church + turned * new Vector3(-6.85f, 9f, 0f),
                 Entrances = entrances.ToArray(),
                 Refuges = refuges,
@@ -105,8 +108,9 @@ namespace MedievalCombat.Raids
 
             return new RaidPlan
             {
-                Ground = new Bounds(new Vector3(-20f, 5f, 20f), new Vector3(300f, 60f, 300f)),
+                Ground = new Bounds(new Vector3(-86f, 25f, 64f), new Vector3(432f, 100f, 388f)),
                 Middle = At(Vector2.zero),
+                Camp = CampSite.Viking,
                 Bell = hall.Position + Vector3.up * (floor + 9f),
                 Entrances = entrances.ToArray(),
                 Refuges = refuges,

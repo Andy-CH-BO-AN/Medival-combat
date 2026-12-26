@@ -26,6 +26,8 @@
 - **訓練／逛街** `MenuLoadout`：把開場選好的角色、武器、盾、坐騎套到玩家身上。
 - **開場** `ArenaLobby`：見 [lobby.md](lobby.md)。
 
+玩家帶什麼進場一律問 `PlayerKit`，不要直接讀 `DuelSettings.Player…`，見 [career.md](career.md)。
+
 選擇記在 `DuelSettings`、`Picks`、`BattleSettings`（`PlayerPrefs`）。測試結束要還原，見 Tests 的 `AGENTS.md`。
 
 切場景走 `GameScenes.Load`（會 `GamePause.Reset`）。回開場用 `GameScenes.ToMainMenu`（眨眼過場 `Blink`）。

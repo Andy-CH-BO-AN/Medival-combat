@@ -204,6 +204,13 @@ namespace MedievalCombat.Arena
                     Vector3 du = points[Mathf.Min(nu, i + 1), j] - points[Mathf.Max(0, i - 1), j];
                     Vector3 dv = points[i, Mathf.Min(nv, j + 1)] - points[i, Mathf.Max(0, j - 1)];
                     Vector3 n = Vector3.Cross(dv, du).normalized;
+                    if (n == Vector3.zero)
+                    {
+                        // Drawn together into a point, such as the top of a stone: as next to it.
+                        int beside = j == 0 ? 1 : nv - 1;
+                        n = Vector3.Cross(dv, points[Mathf.Min(nu, i + 1), beside] - points[Mathf.Max(0, i - 1), beside]).normalized;
+                    }
+
                     Vertex(points[i, j], flip ? -n : n, uvShift + new Vector2(along, down), color((float)i / nu, (float)j / nv));
                 }
             }

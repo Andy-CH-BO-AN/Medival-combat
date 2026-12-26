@@ -96,9 +96,47 @@ namespace MedievalCombat.Arena
 
                     float s = minS + (float)random.NextDouble() * (maxS - minS);
                     TownTreeMesh.Kind kind = random.NextDouble() < 0.55 ? TownTreeMesh.Kind.Oak : TownTreeMesh.Kind.TallOak;
-                    PlacePlant(new Vector3(tx, Ground(tx, tz), tz), s, kind, collide: tx * tx + tz * tz < Sq(L.WorldWalkRadius + 2f));
+                    if (Camp.IsClear(tx, tz) || L.FarRoadGap(tx, tz) < 0.6f)
+                    {
+                        continue; // after the chances are drawn: the other trees stay where they were
+                    }
+
+                    PlacePlant(new Vector3(tx, Ground(tx, tz), tz), s, kind, collide: L.Walkable(tx, tz) > -2f);
                 }
             }
         }
+
+        /// <summary>Where raiders gather and patrols stop, out in the woods: no tree within so many metres.</summary>
+        private static readonly (Vector2 at, float gap)[] KeptOpen =
+        {
+            (new Vector2(-82f, -112f), 9f), (new Vector2(-70f, -99f), 9f), (new Vector2(50f, -110f), 9f), (new Vector2(45f, -92f), 9f), (new Vector2(46f, -88f), 9f),
+            (new Vector2(5f, -74f), 9f), (new Vector2(140f, 16.5f), 9f), (new Vector2(122f, 17.5f), 9f),
+        };
+
+        /// <summary>The woods between the fields and the edge of the world, which hide the bandits' camp from the town.</summary>
+        private void BuildFarWoods() => OnItsOwn(47, 0, () =>
+        {
+            (float x, float z, float radius, int count)[] woods =
+            {
+                (-45f, -148f, 34f, 34), (10f, -205f, 42f, 24), (-150f, -112f, 38f, 24), (-185f, -35f, 45f, 22), (-190f, -215f, 50f, 34),
+                (-30f, -255f, 42f, 24), (-215f, -110f, 40f, 18), (105f, -170f, 45f, 20), (165f, -75f, 42f, 18), (-165f, 50f, 40f, 16), (-105f, -300f, 45f, 20),
+            };
+            foreach ((float wx, float wz, float radius, int count) in woods)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    float a = Next(0f, Mathf.PI * 2f), r = radius * Mathf.Sqrt(Next(0f, 1f)), x = wx + Mathf.Cos(a) * r, z = wz + Mathf.Sin(a) * r;
+                    if (L.RiverDistance(x, z) < L.RiverHalfWidth + 4f || L.RoadGap(x, z) < 1.5f || Camp.IsClear(x, z)
+                        || Camp.Distance(x, z) < CampSite.LevelTo + 5f || Array.Exists(KeptOpen, open => Vector2.Distance(open.at, new Vector2(x, z)) < open.gap))
+                    {
+                        continue;
+                    }
+
+                    bool bush = i % 6 == 5;
+                    PlacePlant(new Vector3(x, Ground(x, z), z), bush ? Next(0.9f, 1.4f) : Next(1.05f, 1.65f),
+                        bush ? TownTreeMesh.Kind.Bush : i % 2 == 0 ? TownTreeMesh.Kind.Oak : TownTreeMesh.Kind.TallOak, collide: !bush && L.Walkable(x, z) > -2f);
+                }
+            }
+        });
     }
 }

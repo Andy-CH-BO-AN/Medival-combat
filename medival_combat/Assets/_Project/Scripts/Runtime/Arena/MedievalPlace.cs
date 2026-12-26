@@ -86,6 +86,8 @@ namespace MedievalCombat.Arena
 
         /// <summary>From the middle to where the way is barred (m).</summary>
         protected abstract float WalkRadius { get; }
+        /// <summary>The middle of the land one can walk on.</summary>
+        protected virtual Vector2 WalkMiddle => Vector2.zero;
         /// <summary>Where dust hangs in the sun, round the middle.</summary>
         protected virtual Vector3 DustSpan => new Vector3(32f, 3.2f, 28f);
         public abstract IReadOnlyList<Light> BrazierLights { get; }
@@ -602,11 +604,12 @@ namespace MedievalCombat.Arena
         {
             const int pieces = 48;
             var ring = new MeshBuilder();
+            Vector3 middle = new Vector3(WalkMiddle.x, -4f, WalkMiddle.y);
             for (int i = 0; i < pieces; i++)
             {
                 float a0 = i * Mathf.PI * 2f / pieces, a1 = (i + 1) * Mathf.PI * 2f / pieces;
-                Vector3 p0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * WalkRadius + Vector3.down * 4f, p1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * WalkRadius + Vector3.down * 4f;
-                ring.Quad(p0, p1, p1 + Vector3.up * 44f, p0 + Vector3.up * 44f, -new Vector3(p0.x + p1.x, 0f, p0.z + p1.z).normalized);
+                Vector3 p0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * WalkRadius, p1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * WalkRadius;
+                ring.Quad(middle + p0, middle + p1, middle + p1 + Vector3.up * 44f, middle + p0 + Vector3.up * 44f, -new Vector3(p0.x + p1.x, 0f, p0.z + p1.z).normalized);
             }
 
             AddCollisionMesh("Boundary", ring, SurfaceKind.Dirt);

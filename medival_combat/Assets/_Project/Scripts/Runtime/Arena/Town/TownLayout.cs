@@ -11,7 +11,7 @@ namespace MedievalCombat.Arena
     public static class TownLayout
     {
         public const float SeaLevel = -3f;
-        public const float Size = 512f;
+        public const float Size = 768f;
         public const float HalfSize = Size * 0.5f;
         /// <summary>The market square: level, and free of buildings.</summary>
         public const float SquareRadius = 19f;
@@ -19,6 +19,9 @@ namespace MedievalCombat.Arena
         public const float RingRadius = 11f;
         public const float SeaBed = -10f;
         private const float WadeDepth = 0.55f;
+        /// <summary>The hills in the north-west where the bandits live: so far round here one can go (m), beside the land about the town.</summary>
+        public const float WoodsRadius = 115f;
+        public static readonly Vector2 Woods = new Vector2(-185f, 140f);
 
         public enum Roof
         {
@@ -124,12 +127,12 @@ namespace MedievalCombat.Arena
         // then far round behind the hills.
         private static readonly Vector2[] Land =
         {
-            new Vector2(-46f, -400f), new Vector2(-40f, -120f), new Vector2(-24f, -84f), new Vector2(-6f, -60f), new Vector2(20f, -50f),
+            new Vector2(-52.4f, -700f), new Vector2(-40f, -120f), new Vector2(-24f, -84f), new Vector2(-6f, -60f), new Vector2(20f, -50f),
             new Vector2(45f, -45f), new Vector2(75f, -37f), new Vector2(100f, -28f), new Vector2(122f, -38f), new Vector2(158f, -46f),
             new Vector2(196f, -30f), new Vector2(214f, 10f), new Vector2(200f, 58f), new Vector2(168f, 68f), new Vector2(136f, 56f),
             new Vector2(108f, 54f), new Vector2(88f, 62f), new Vector2(78f, 78f), new Vector2(66f, 92f), new Vector2(52f, 108f),
             new Vector2(66f, 132f), new Vector2(104f, 148f), new Vector2(146f, 162f), new Vector2(184f, 186f), new Vector2(206f, 228f),
-            new Vector2(204f, 400f), new Vector2(-400f, 400f), new Vector2(-400f, -400f),
+            new Vector2(200.5f, 700f), new Vector2(-700f, 700f), new Vector2(-700f, -700f),
         };
 
         /// <summary>The palisade, from the west shore round to the bay, with gates where the roads leave.</summary>
@@ -224,7 +227,10 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The ground's height; the building plots, the square and the roads are level.</summary>
-        public static float Height(float x, float z)
+        public static float Height(float x, float z) => CampSite.Viking.Shape(x, z, Hills(x, z));
+
+        /// <summary>The same without the bandits' camp.</summary>
+        private static float Hills(float x, float z)
         {
             float inland = Inland(x, z);
             float shore = inland < 0f
@@ -264,6 +270,21 @@ namespace MedievalCombat.Arena
         /// </summary>
         public static float Trodden(float x, float z, out float across)
         {
+            float town = TownRoads(x, z, out across), gap = CampSite.Viking.TrackGap(x, z);
+            float camp = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.9f, 1.8f, gap));
+            if (camp <= town)
+            {
+                return town;
+            }
+
+            // Feet have been everywhere there: down to the mud in places, elsewhere the snow is only trampled.
+            across = Mathf.Lerp(0.16f, 0.42f, Mathf.Max(CampSite.Viking.Mire(x, z), Noise(x, z, 3.7f, 9f)));
+            return camp;
+        }
+
+        /// <summary>The roads and the square of the town itself.</summary>
+        private static float TownRoads(float x, float z, out float across)
+        {
             var p = new Vector2(x, z);
             float best = float.PositiveInfinity;
             across = 0f;
@@ -295,6 +316,7 @@ namespace MedievalCombat.Arena
         public static float Walkable(float x, float z)
         {
             float within = 150f - new Vector2(x + 6f, z * 1.12f).magnitude;
+            within = Mathf.Max(within, WoodsRadius - Vector2.Distance(Woods, new Vector2(x, z)), 7f - CampSite.Viking.WayGap(x, z)); // up to the bandits' camp
             float wade = (Height(x, z) - (SeaLevel - WadeDepth)) * 4f;
             float free = Mathf.Min(within, wade);
             foreach (Pier pier in Piers)
@@ -322,7 +344,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            return Trodden(x, z, out _) < 0.15f;
+            return TownRoads(x, z, out _) < 0.15f;
         }
 
         public static float ToPalisade(float x, float z)

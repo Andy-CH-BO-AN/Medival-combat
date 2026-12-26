@@ -1,4 +1,8 @@
+using MedievalCombat.Arena;
+using MedievalCombat.Career;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 using UnityEngine;
 
@@ -6,7 +10,7 @@ namespace MedievalCombat.Modes
 {
     /// <summary>
     /// Outside the duel (the training ground, a walk through a town), dresses and arms the player as picked
-    /// before he came, so it can all be tried on the dummies.
+    /// before he came, so it can all be tried on the dummies; on a job, with what he owns (<see cref="PlayerKit"/>).
     /// </summary>
     public sealed class MenuLoadout : MonoBehaviour
     {
@@ -41,22 +45,42 @@ namespace MedievalCombat.Modes
             var player = FindAnyObjectByType<PlayerCombatInput>();
             if (soldiers != null)
             {
-                soldiers.Dress(player, DuelSettings.PlayerLook);
+                soldiers.Dress(player, PlayerKit.Pick(soldiers, weapons, mounts).Look);
             }
         }
 
         private void Start()
         {
             var player = FindAnyObjectByType<PlayerCombatInput>();
+            if (PlayerCareer.OnDuty && player != null)
+            {
+                if (Duty.TakePlace(out Vector3 at, out float yaw))
+                {
+                    player.GetComponent<FirstPersonMotor>().Teleport(at, yaw); // before he is given his mount
+                }
+
+                if (Duty.Job == null)
+                {
+                    gameObject.AddComponent<SellswordTown>();
+                }
+            }
+
+            bool strolls = Duty.Job == null && !TryGetComponent(out TrainingYard _); // the dummies are for trying things out
+            if (Duty.Job == null && player != null)
+            {
+                var fighter = player.GetComponent<MeleeCombatant>();
+                gameObject.AddComponent<SparePractice>().Keep(() => fighter, () => strolls);
+            }
+
             if (weapons != null && player != null)
             {
-                weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
+                PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts), strolls);
             }
 
             if (mounts != null && player != null)
             {
                 _player = player.GetComponent<MeleeCombatant>();
-                _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
+                _mount = mounts.GiveMount(_player, PlayerKit.Pick(soldiers, weapons, mounts).Mount);
                 if (player.TryGetComponent(out PlayerVitals vitals))
                 {
                     vitals.Respawned += OnRespawned;
@@ -76,7 +100,7 @@ namespace MedievalCombat.Modes
                 Destroy(_mount.gameObject);
             }
 
-            _mount = mounts.GiveMount(_player, DuelSettings.PlayerMount);
+            _mount = mounts.GiveMount(_player, PlayerKit.Pick(soldiers, weapons, mounts).Mount);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
@@ -12,18 +13,16 @@ namespace MedievalCombat.App
     /// </summary>
     public sealed class Picks
     {
+        /// <summary>To a sellsword the training ground only lends its arms: what he takes there is neither his nor remembered for the arena.</summary>
+        private readonly bool _lent;
+
         public Picks(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts)
         {
             Soldiers = soldiers;
             Weapons = weapons;
             Mounts = mounts;
-            Mine = new FighterPick
-            {
-                Look = DuelSettings.PlayerLook,
-                Weapon = DuelSettings.PlayerWeapon,
-                Shield = DuelSettings.PlayerShield,
-                Mount = DuelSettings.PlayerMount,
-            }.Checked(soldiers, weapons, mounts);
+            _lent = PlayerCareer.OnDuty;
+            Mine = PlayerKit.Pick(soldiers, weapons, mounts).Checked(soldiers, weapons, mounts);
             Theirs = new FighterPick
             {
                 Look = DuelSettings.OpponentLook,
@@ -50,21 +49,29 @@ namespace MedievalCombat.App
             pick.Look = Math.Max(0, pick.Look); // you always know who you are
             pick.RandomGear = false;
             Mine = pick.Checked(Soldiers, Weapons, Mounts);
-            DuelSettings.PlayerLook = Mine.Look;
-            DuelSettings.PlayerWeapon = Mine.Weapon;
-            DuelSettings.PlayerShield = Mine.Shield;
-            DuelSettings.PlayerMount = Mine.Mount;
+            if (!_lent)
+            {
+                DuelSettings.PlayerLook = Mine.Look;
+                DuelSettings.PlayerWeapon = Mine.Weapon;
+                DuelSettings.PlayerShield = Mine.Shield;
+                DuelSettings.PlayerMount = Mine.Mount;
+            }
+
             MineChanged?.Invoke();
         }
 
         public void SetTheirs(FighterPick pick)
         {
             Theirs = pick.Checked(Soldiers, Weapons, Mounts);
-            DuelSettings.OpponentLook = Theirs.Look;
-            DuelSettings.OpponentWeapon = Theirs.Weapon;
-            DuelSettings.OpponentShield = Theirs.Shield;
-            DuelSettings.OpponentRandom = Theirs.RandomGear;
-            DuelSettings.OpponentMount = Theirs.Mount;
+            if (!_lent)
+            {
+                DuelSettings.OpponentLook = Theirs.Look;
+                DuelSettings.OpponentWeapon = Theirs.Weapon;
+                DuelSettings.OpponentShield = Theirs.Shield;
+                DuelSettings.OpponentRandom = Theirs.RandomGear;
+                DuelSettings.OpponentMount = Theirs.Mount;
+            }
+
             TheirsChanged?.Invoke();
         }
 

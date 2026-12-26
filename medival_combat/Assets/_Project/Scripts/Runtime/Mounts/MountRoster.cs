@@ -26,6 +26,16 @@ namespace MedievalCombat.Mounts
         /// <summary>The prefab with this number, counted from 1; null for 0 (on foot) or one not in the list.</summary>
         public Mount Prefab(int number) => number >= 1 && number <= entries.Length ? entries[number - 1].prefab : null;
 
+        /// <summary>What saved games call the mount with this number: its prefab's name. Empty for 0 (on foot).</summary>
+        public string Id(int number)
+        {
+            Mount prefab = Prefab(number);
+            return prefab != null ? prefab.name : string.Empty;
+        }
+
+        /// <summary>The number of the mount with this <see cref="Id"/>, or 0.</summary>
+        public int Find(string id) => string.IsNullOrEmpty(id) ? 0 : Array.FindIndex(entries, entry => entry.prefab != null && entry.prefab.name == id) + 1;
+
         /// <summary>
         /// Puts this fighter in the saddle of a new mount, where he stands and facing the way he
         /// does. Null when the number says on foot.

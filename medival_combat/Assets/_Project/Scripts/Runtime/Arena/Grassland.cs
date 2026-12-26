@@ -55,6 +55,7 @@ namespace MedievalCombat.Arena
 
         private static readonly int FieldMapId = Shader.PropertyToID("_FieldMap");
         private static readonly int FieldMapScaleId = Shader.PropertyToID("_FieldMapScale");
+        private static readonly int FieldMapMiddleId = Shader.PropertyToID("_FieldMapMiddle");
 
         private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
         private Transform _generated;
@@ -181,6 +182,7 @@ namespace MedievalCombat.Arena
             Shader.SetGlobalTexture(FieldMapId, field);
             float scale = (N - 1f) / N / GrasslandLayout.Size;
             Shader.SetGlobalVector(FieldMapScaleId, new Vector4(scale, scale, 0.5f, GrasslandLayout.MaxHeight));
+            Shader.SetGlobalVector(FieldMapMiddleId, Vector4.zero);
 
             var data = Keep(new TerrainData { name = "Field", hideFlags = HideFlags.DontSave });
             data.heightmapResolution = N;

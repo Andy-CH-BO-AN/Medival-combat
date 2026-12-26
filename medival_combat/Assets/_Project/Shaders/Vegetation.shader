@@ -48,6 +48,7 @@ Shader "MedievalCombat/Vegetation"
         // r: height, g: grass (0-1), b: dryness. Set by the Grassland component.
         TEXTURE2D(_FieldMap);
         SAMPLER(sampler_FieldMap);
+        float4 _FieldMapMiddle; // xy: world xz of its middle
         float4 _FieldMapScale; // xy: world xz to uv scale, z: uv offset, w: metres of height 1
 
         struct Attributes
@@ -86,7 +87,7 @@ Shader "MedievalCombat/Vegetation"
             n = (half3)TransformObjectToWorldNormal(input.normalOS);
             half3 color = _BaseColor.rgb;
         #if defined(_FIELD_GRASS)
-            float2 uv = p.xz * _FieldMapScale.xy + _FieldMapScale.z;
+            float2 uv = (p.xz - _FieldMapMiddle.xy) * _FieldMapScale.xy + _FieldMapScale.z;
             float4 field = SAMPLE_TEXTURE2D_LOD(_FieldMap, sampler_FieldMap, uv, 0);
             float2 step = float2(_FieldMapScale.x, 0) * 1.6;
             float east = SAMPLE_TEXTURE2D_LOD(_FieldMap, sampler_FieldMap, uv + step.xy, 0).r;

@@ -80,7 +80,7 @@ namespace MedievalCombat.Combat
         private bool BearsOverhead(Vector3 from)
         {
             return ShieldOverhead && OnLadder != null && from.y > viewAnchor.position.y
-                && (_stamina == null || _stamina.TrySpendIfAffordable(shield.BlockStaminaCost * OverheadKickCost));
+                && (_stamina == null || _stamina.TrySpendIfAffordable(shield.BlockStaminaCost * Practice.ShieldCost * OverheadKickCost));
         }
     }
 }

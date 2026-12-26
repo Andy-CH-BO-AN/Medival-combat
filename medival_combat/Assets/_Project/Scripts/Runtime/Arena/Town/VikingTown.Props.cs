@@ -949,6 +949,12 @@ namespace MedievalCombat.Arena
             BoardWall(px => new Vector3(px, deck, edge), -edge, edge, _ => rail, Vector3.forward, level, float.NaN, bottom: -0.1f);
             Mesh(Part.Planks).Box(new Vector3(-edge, deck - 0.12f, -edge), new Vector3(edge, deck, edge), Tone(1f));
             RidgeCap(px => new Vector3(px, roof + 1.84f, 0f), w + 0.6f, level);
+            RaiseLadder(plan);
+        }
+
+        /// <summary>The rungs of a ladder, what stands in the way, and what makes it one to climb.</summary>
+        private void RaiseLadder(Ladder.Plan plan)
+        {
             for (int i = 0; i < plan.Rungs; i++)
             {
                 Vector3 rung = plan.Rung(i), half = Vector3.right * (Ladder.HalfWidth + 0.03f);

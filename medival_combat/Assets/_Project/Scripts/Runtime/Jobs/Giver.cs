@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using MedievalCombat.AI;
+using MedievalCombat.App;
+using MedievalCombat.Career;
+using MedievalCombat.Characters;
+using MedievalCombat.Combat;
+using MedievalCombat.Lobby;
+using UnityEngine;
+
+namespace MedievalCombat.Jobs
+{
+    /// <summary>Somebody who gives jobs: look at him and E talks to him. He is a man like any other, and can be killed.</summary>
+    public sealed class Giver : Spot
+    {
+        /// <summary>Who he is, and where he is to be found.</summary>
+        public sealed class Person
+        {
+            public string Id, Name, Scene;
+            /// <summary>What he says first, a line each.</summary>
+            public string[] Greeting;
+            public Foe Body;
+            public Vector3 At;
+            public float Yaw;
+        }
+
+        private Person _person;
+        private Action<Giver> _talk;
+        private MeleeCombatant _self;
+        private TownVillagerBrain _brain;
+
+        public Person Who => _person;
+
+        /// <summary>Puts him into a town as one of its guards: when it is attacked he fights for it.</summary>
+        /// <param name="town">The town's own object, whose people stand by each other.</param>
+        public static Giver Build(Person person, Transform town, Stock stock, Action<Giver> talk)
+        {
+            Quaternion facing = Quaternion.Euler(0f, person.Yaw, 0f);
+            if (!FreeSpot.Find(person.At, facing, new Vector3(0.4f, 0.8f, 0.4f), out Vector3 at))
+            {
+                Debug.LogWarning($"[Giver] no room for {person.Name}");
+            }
+
+            FighterPick pick = person.Body.Pick(stock.Soldiers, stock.Weapons, stock.Mounts);
+            var go = new GameObject(person.Name);
+            go.transform.SetParent(town, false);
+            go.transform.SetPositionAndRotation(at + Vector3.up * 0.03f, facing);
+            TownVillagerBrain brain = TownFighter.Build(go, stock.Soldiers.Prefabs[pick.Look], stock.Weapons.Get(pick.Weapon), stock.Weapons.Shield(pick.Shield));
+            brain.Configure(town, 0, 1, 7001);
+            brain.StandGuard();
+            var lod = go.AddComponent<LODGroup>();
+            lod.SetLODs(new[] { new LOD(0.01f, go.GetComponent<SoldierBody>().Model.GetComponentsInChildren<Renderer>()) });
+            lod.RecalculateBounds();
+            var giver = go.AddComponent<Giver>();
+            giver._person = person;
+            giver._talk = talk;
+            giver._self = go.GetComponent<MeleeCombatant>();
+            giver._brain = brain;
+            return giver;
+        }
+
+        /// <summary>He is alive, and has nothing against the player.</summary>
+        public bool Listens => _self != null && !_self.IsDead && _brain.enabled && !_brain.IsProvoked;
+
+        public override Vector3 Point => transform.position + Vector3.up * 1.4f;
+        public override float Size => 0.4f;
+        public override float Reach => 7f;
+        public override float NameHeight => 0.7f;
+        public override bool NeedsSight => true;
+        public override string Title => _person.Name;
+        public override string Trait => _self.IsDead ? "死了" : _brain.IsProvoked ? "他現在不想跟你說話" : "有工作給你";
+        public override string MineVerb => Listens ? "談談" : null;
+        public override void UseMine() => _talk(this);
+
+        // ------------------------------------------------------------------ talking
+
+        /// <summary>Shows a page: who speaks, what he says, and the answers.</summary>
+        public delegate void Page(string title, string[] says, MenuList answers);
+
+        /// <summary>All he has to offer.</summary>
+        public static void Offer(Person person, Page show, Action leave)
+        {
+            List<Job> jobs = JobBook.From(person.Id, PlayerCareer.Current);
+            var answers = new MenuList();
+            foreach (Job job in jobs)
+            {
+                Job one = job;
+                string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "";
+                answers.Add(MenuRow.Do($"{job.Title}　{job.Completion + job.Survival} 枚起{done}", () => Explain(person, one, show, leave)));
+            }
+
+            answers.Add(MenuRow.Do("先不用", leave, apart: true));
+            string[] says = jobs.Count > 0 ? person.Greeting : new[] { "目前沒有工作給你，過陣子再來。" };
+            for (int i = 0; i < jobs.Count; i++) // the one he has not done yet
+            {
+                if (!PlayerCareer.Current.HasDone(jobs[i].Id))
+                {
+                    answers.Select(i);
+                    break;
+                }
+            }
+
+            show(person.Name, says, answers);
+        }
+
+        private static void Explain(Person person, Job job, Page show, Action leave)
+        {
+            var says = new List<string>(job.Brief);
+            if (job.Kind == JobKind.Lesson)
+            {
+                says.Add($"學會了給 {job.Completion} 枚。");
+            }
+            else
+            {
+                says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
+                says.Add("就算失敗，傷害和殺敵的錢照給。");
+            }
+
+            show(job.Title, says.ToArray(), new MenuList()
+                .Add(MenuRow.Do("接下", () =>
+                {
+                    leave();
+                    Duty.Accept(job);
+                }))
+                .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
+        }
+    }
+}

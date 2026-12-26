@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+
+namespace MedievalCombat.Career
+{
+    /// <summary>
+    /// What a career comes to, as it is written to disk. Things are named by their assets (a soldier's prefab,
+    /// a weapon's definition), never by their place in a list, so lists may be put in another order; an asset
+    /// that somebody may own must therefore keep its name. A field added later keeps its default when an older
+    /// file is read; only when an old field changes its meaning does <see cref="Latest"/> go up.
+    /// </summary>
+    [Serializable]
+    public sealed class CareerData
+    {
+        public const int Latest = 1;
+
+        /// <summary>What everybody starts with: plain clothes and a sword.</summary>
+        public const string FirstSoldier = "Soldier_NordicWarrior", FirstWeapon = "W_ArmingSword";
+
+        /// <summary>0 in a file that is no career.</summary>
+        public int version;
+        public int money;
+
+        public List<string> soldiers = new List<string>();
+        public List<string> weapons = new List<string>();
+        public List<string> shields = new List<string>();
+        public List<string> mounts = new List<string>();
+
+        /// <summary>Who he goes as, and what he takes along; empty for nothing.</summary>
+        public string soldier = "";
+        public string weapon = "";
+        public string secondWeapon = "";
+        public string shield = "";
+        public string mount = "";
+
+        /// <summary>The jobs he has done at least once.</summary>
+        public List<string> done = new List<string>();
+        /// <summary>Points in each <see cref="Skill"/>, by its number.</summary>
+        public int[] practice = new int[Skills.Count];
+        /// <summary>The messenger has been to see him.</summary>
+        public bool called;
+        /// <summary>He has been told of the senator in the Roman city.</summary>
+        public bool calledToRome;
+
+        public static CareerData New() => new CareerData
+        {
+            version = Latest,
+            soldiers = { FirstSoldier },
+            weapons = { FirstWeapon },
+            soldier = FirstSoldier,
+            weapon = FirstWeapon,
+        };
+    }
+}

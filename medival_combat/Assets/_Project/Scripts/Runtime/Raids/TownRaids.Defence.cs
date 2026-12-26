@@ -68,6 +68,7 @@ namespace MedievalCombat.Raids
             var archers = new List<Townsman>();
             var lone = new List<Townsman>();
             Guards = 0;
+            _defenders.Clear();
             foreach (Townsman one in _people)
             {
                 if (one.Self.IsDead)
@@ -86,6 +87,7 @@ namespace MedievalCombat.Raids
                 }
 
                 Guards++;
+                _defenders.Add(one.Self);
                 one.OnDuty = true;
 
                 bool reaches = _ground.IsReachable(one.Self.transform.position, _plan.Entrances[0].Inside, one.Self.Ride != null);
@@ -195,6 +197,11 @@ namespace MedievalCombat.Raids
                     float least = float.PositiveInfinity;
                     foreach (Ladder ladder in Ladder.All)
                     {
+                        if (_plan.Camp.Holds(ladder.Foot))
+                        {
+                            continue; // the lookout of the bandits
+                        }
+
                         told.TryGetValue(ladder, out int others);
                         float cost = Flat(ladder.Foot - at).magnitude + others * 60f;
                         if (cost < least && _ground.IsReachable(at, ladder.Foot, false))
@@ -221,7 +228,7 @@ namespace MedievalCombat.Raids
         private void Arm(Townsman one, Squad squad, Station station)
         {
             one.Brain.enabled = false;
-            one.Fighter = Fighter(one.Self.gameObject);
+            one.Fighter = Fighter(one.Self.gameObject, raider: false);
             squad.Add(one.Fighter);
             one.Fighter.enabled = true;
             one.Fighter.Hold(station);

@@ -16,6 +16,24 @@ namespace MedievalCombat.Arena
         protected virtual int GroundCells => 300;
         protected virtual float TerrainHalfSize => 240f;
 
+        /// <summary>
+        /// Where the lines of the ground's grid run, rising, across from west to east or up from south to north:
+        /// finer in the town and at the river, coarser on the hills.
+        /// </summary>
+        protected virtual float[] GroundLines(bool northwards) => EvenLines();
+
+        protected float[] EvenLines()
+        {
+            var lines = new float[GroundCells + 1];
+            for (int i = 0; i < lines.Length; i++)
+            {
+                float s = -1f + 2f * i / GroundCells;
+                lines[i] = TerrainHalfSize * (0.46f * s + 0.54f * s * s * s);
+            }
+
+            return lines;
+        }
+
         /// <summary>The lie of the land. Called from several threads at once.</summary>
         protected abstract float TerrainHeight(float x, float z);
 
@@ -28,13 +46,16 @@ namespace MedievalCombat.Arena
         /// <summary>Smooth noise from 0 to 1 with features about <paramref name="size"/> metres across. Safe on any thread.</summary>
         protected static float Noise(float x, float z, float size) => MedievalTownLayout.Noise(x, z, size);
 
-        protected const int FieldMapSize = 640;
-        protected const float MeadowReach = 160f;
+        /// <summary>Grass grows this far (m, whole chunks) from <see cref="MeadowMiddle"/>.</summary>
+        protected virtual float MeadowReach => 160f;
+        protected virtual Vector2 MeadowMiddle => Vector2.zero;
+        private const int FieldMapPerChunk = 20;
         protected const float MeadowChunk = 10f;
         protected const float HighestGround = 40f;
 
         private static readonly int FieldMapId = Shader.PropertyToID("_FieldMap");
         private static readonly int FieldMapScaleId = Shader.PropertyToID("_FieldMapScale");
+        private static readonly int FieldMapMiddleId = Shader.PropertyToID("_FieldMapMiddle");
 
         protected readonly struct Footprint
         {
@@ -59,7 +80,7 @@ namespace MedievalCombat.Arena
         }
 
         protected readonly List<Footprint> _footprints = new List<Footprint>();
-        protected float[] _groundAt;
+        private float[] _groundX, _groundZ;
         protected float[,] _groundHeights;
 
         /// <summary>Notes where something stands, so grass keeps off and feet have worn the ground round it.</summary>
@@ -70,37 +91,29 @@ namespace MedievalCombat.Arena
         protected void SurveyGround()
         {
             _footprints.Clear();
-            int n = GroundCells + 1;
-            _groundAt = new float[n];
-            _groundHeights = new float[n, n];
-            for (int i = 0; i < n; i++)
+            (_groundX, _groundZ) = (GroundLines(false), GroundLines(true));
+            _groundHeights = new float[_groundX.Length, _groundZ.Length];
+            Parallel.For(0, _groundZ.Length, iz =>
             {
-                // Finer in the town and at the river, coarser on the hills.
-                float s = -1f + 2f * i / GroundCells;
-                _groundAt[i] = TerrainHalfSize * (0.46f * s + 0.54f * s * s * s);
-            }
-
-            Parallel.For(0, n, iz =>
-            {
-                for (int ix = 0; ix < n; ix++)
+                for (int ix = 0; ix < _groundX.Length; ix++)
                 {
-                    _groundHeights[ix, iz] = TerrainHeight(_groundAt[ix], _groundAt[iz]);
+                    _groundHeights[ix, iz] = TerrainHeight(_groundX[ix], _groundZ[iz]);
                 }
             });
         }
 
-        protected int GroundCell(float at)
+        private static int GroundCell(float[] lines, float at)
         {
-            int i = Array.BinarySearch(_groundAt, at);
-            return Mathf.Clamp(i >= 0 ? i : ~i - 1, 0, GroundCells - 1);
+            int i = Array.BinarySearch(lines, at);
+            return Mathf.Clamp(i >= 0 ? i : ~i - 1, 0, lines.Length - 2);
         }
 
         /// <summary>The height of the ground as it is drawn and walked on.</summary>
-        protected float Ground(float x, float z) => Ground(x, z, GroundCell(x), GroundCell(z));
+        protected float Ground(float x, float z) => Ground(x, z, GroundCell(_groundX, x), GroundCell(_groundZ, z));
 
-        protected float Ground(float x, float z, int ix, int iz)
+        private float Ground(float x, float z, int ix, int iz)
         {
-            float fx = Mathf.Clamp01((x - _groundAt[ix]) / (_groundAt[ix + 1] - _groundAt[ix])), fz = Mathf.Clamp01((z - _groundAt[iz]) / (_groundAt[iz + 1] - _groundAt[iz]));
+            float fx = Mathf.Clamp01((x - _groundX[ix]) / (_groundX[ix + 1] - _groundX[ix])), fz = Mathf.Clamp01((z - _groundZ[iz]) / (_groundZ[iz + 1] - _groundZ[iz]));
             float a = _groundHeights[ix, iz], b = _groundHeights[ix + 1, iz], c = _groundHeights[ix + 1, iz + 1], d = _groundHeights[ix, iz + 1];
             return fx > fz ? a + fx * (b - a) + fz * (c - b) : a + fz * (d - a) + fx * (c - d);
         }
@@ -113,27 +126,27 @@ namespace MedievalCombat.Arena
 
         protected void BuildGround()
         {
-            int n = GroundCells + 1;
-            var vertices = new Vector3[n * n];
-            var normals = new Vector3[n * n];
-            var colors = new Color32[n * n];
-            Parallel.For(0, n, iz =>
+            int n = _groundX.Length, rows = _groundZ.Length;
+            var vertices = new Vector3[n * rows];
+            var normals = new Vector3[n * rows];
+            var colors = new Color32[n * rows];
+            Parallel.For(0, rows, iz =>
             {
                 for (int ix = 0; ix < n; ix++)
                 {
-                    float x = _groundAt[ix], z = _groundAt[iz], y = _groundHeights[ix, iz];
-                    int x0 = Math.Max(0, ix - 1), x1 = Math.Min(n - 1, ix + 1), z0 = Math.Max(0, iz - 1), z1 = Math.Min(n - 1, iz + 1);
+                    float x = _groundX[ix], z = _groundZ[iz], y = _groundHeights[ix, iz];
+                    int x0 = Math.Max(0, ix - 1), x1 = Math.Min(n - 1, ix + 1), z0 = Math.Max(0, iz - 1), z1 = Math.Min(rows - 1, iz + 1);
                     vertices[iz * n + ix] = new Vector3(x, y, z);
-                    normals[iz * n + ix] = new Vector3((_groundHeights[x0, iz] - _groundHeights[x1, iz]) / (_groundAt[x1] - _groundAt[x0]), 1f,
-                        (_groundHeights[ix, z0] - _groundHeights[ix, z1]) / (_groundAt[z1] - _groundAt[z0])).normalized;
+                    normals[iz * n + ix] = new Vector3((_groundHeights[x0, iz] - _groundHeights[x1, iz]) / (_groundX[x1] - _groundX[x0]), 1f,
+                        (_groundHeights[ix, z0] - _groundHeights[ix, z1]) / (_groundZ[z1] - _groundZ[z0])).normalized;
                     colors[iz * n + ix] = Cover(x, z, y, out _);
                 }
             });
 
-            var triangles = new int[GroundCells * GroundCells * 6];
-            for (int iz = 0, t = 0; iz < GroundCells; iz++)
+            var triangles = new int[(n - 1) * (rows - 1) * 6];
+            for (int iz = 0, t = 0; iz < rows - 1; iz++)
             {
-                for (int ix = 0; ix < GroundCells; ix++)
+                for (int ix = 0; ix < n - 1; ix++)
                 {
                     int a = iz * n + ix, b = a + 1, d = a + n, c = d + 1;
                     triangles[t++] = a;
@@ -184,15 +197,19 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            const int n = FieldMapSize;
+            int side = Mathf.CeilToInt(MeadowReach * 2f / MeadowChunk), n = side * FieldMapPerChunk;
+            Vector2 corner = MeadowMiddle - Vector2.one * MeadowReach;
             var map = new ushort[n * n * 4];
-            var tallest = new float[Mathf.CeilToInt(MeadowReach * 2f / MeadowChunk), Mathf.CeilToInt(MeadowReach * 2f / MeadowChunk)];
-            var at = new float[n];
-            var cell = new int[n];
+            var tallest = new float[side, side];
+            var atX = new float[n];
+            var atZ = new float[n];
+            var cellX = new int[n];
+            var cellZ = new int[n];
             for (int i = 0; i < n; i++)
             {
-                at[i] = (i + 0.5f) / n * MeadowReach * 2f - MeadowReach;
-                cell[i] = GroundCell(at[i]);
+                float along = (i + 0.5f) / n * MeadowReach * 2f;
+                (atX[i], atZ[i]) = (corner.x + along, corner.y + along);
+                (cellX[i], cellZ[i]) = (GroundCell(_groundX, atX[i]), GroundCell(_groundZ, atZ[i]));
             }
 
             var grown = new float[n * n];
@@ -200,8 +217,8 @@ namespace MedievalCombat.Arena
             {
                 for (int i = 0; i < n; i++)
                 {
-                    float y = Ground(at[i], at[j], cell[i], cell[j]);
-                    Color cover = Cover(at[i], at[j], y, out float grass);
+                    float y = Ground(atX[i], atZ[j], cellX[i], cellZ[j]);
+                    Color cover = Cover(atX[i], atZ[j], y, out float grass);
                     int k = (j * n + i) * 4;
                     grown[j * n + i] = grass;
                     map[k] = (ushort)(Mathf.Clamp01(y / HighestGround) * ushort.MaxValue);
@@ -216,12 +233,11 @@ namespace MedievalCombat.Arena
             _fieldMap.Apply(false, true);
             ShareFieldMap();
 
-            int side = tallest.GetLength(0), perChunk = n / side;
             for (int j = 0; j < n; j++)
             {
                 for (int i = 0; i < n; i++)
                 {
-                    int cx = Mathf.Min(side - 1, i / perChunk), cz = Mathf.Min(side - 1, j / perChunk);
+                    int cx = i / FieldMapPerChunk, cz = j / FieldMapPerChunk;
                     tallest[cx, cz] = Mathf.Max(tallest[cx, cz], grown[j * n + i]);
                 }
             }
@@ -241,8 +257,8 @@ namespace MedievalCombat.Arena
             {
                 for (int i = 0; i < side; i++)
                 {
-                    float x = (i + 0.5f) * MeadowChunk - MeadowReach, z = (j + 0.5f) * MeadowChunk - MeadowReach;
-                    if (tallest[i, j] < 0.08f || x * x + z * z > MeadowReach * MeadowReach)
+                    float x = corner.x + (i + 0.5f) * MeadowChunk, z = corner.y + (j + 0.5f) * MeadowChunk;
+                    if (tallest[i, j] < 0.08f || Vector2.Distance(MeadowMiddle, new Vector2(x, z)) > MeadowReach)
                     {
                         continue;
                     }
@@ -269,6 +285,7 @@ namespace MedievalCombat.Arena
                 float scale = 0.5f / MeadowReach;
                 Shader.SetGlobalTexture(FieldMapId, _fieldMap);
                 Shader.SetGlobalVector(FieldMapScaleId, new Vector4(scale, scale, 0.5f, HighestGround));
+                Shader.SetGlobalVector(FieldMapMiddleId, MeadowMiddle);
             }
         }
 

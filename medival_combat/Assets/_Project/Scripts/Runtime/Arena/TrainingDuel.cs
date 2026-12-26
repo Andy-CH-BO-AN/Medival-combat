@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -119,7 +120,7 @@ namespace MedievalCombat.Arena
             _fighting = instructor;
             if (instructor.TryGetComponent(out DuelistBrain brain))
             {
-                brain.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+                brain.Profile = DuelSettings.Profile(Duty.Difficulty);
                 brain.Opponent = _player;
                 brain.enabled = true;
             }

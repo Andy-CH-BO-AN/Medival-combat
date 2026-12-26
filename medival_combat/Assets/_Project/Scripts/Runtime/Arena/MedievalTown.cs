@@ -73,7 +73,9 @@ namespace MedievalCombat.Arena
         public IReadOnlyList<Transform> Guards => _guards;
         public bool IsForDuels => forDuels;
         protected override float WalkRadius => L.WorldWalkRadius;
-        protected override float TerrainHalfSize => L.TerrainHalfSize;
+        protected override Vector2 WalkMiddle => L.WorldMiddle;
+        protected override float MeadowReach => L.WorldWalkRadius + 3f;
+        protected override Vector2 MeadowMiddle => L.WorldMiddle;
         protected override float TerrainHeight(float x, float z) => L.TerrainHeight(x, z);
         protected override float RoadGap(float x, float z) => L.RoadGap(x, z);
 
@@ -118,10 +120,14 @@ namespace MedievalCombat.Arena
             BuildBridgeAndWatermill();
             BuildFarmsAndPastures();
             BuildRiver();
+            BuildCamp();
+            BuildCampSign();
             BuildGround(); // after everything that stands on it
             BuildMeadow();
             BuildCrops();
             BuildTreesAndForests();
+            BuildFarWoods();
+            BuildCampWoods();
             var limits = _generated.gameObject.AddComponent<RidingLimits>();
             limits.Water(L.WaterSurfaceY);
             limits.CloseTowers();

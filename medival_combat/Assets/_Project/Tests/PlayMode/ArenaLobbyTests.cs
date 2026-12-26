@@ -5,9 +5,11 @@ using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
+using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
+using MedievalCombat.Jobs;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.UI;
@@ -29,7 +31,7 @@ namespace MedievalCombat.Tests
     public class ArenaLobbyTests
     {
         private const string Path = "Assets/_Project/Scenes/MainMenu.unity";
-        private const string HintsKey = "MedievalCombat.HintsSeen";
+        private const string HintsKey = "MedievalCombat.HintsSeen", AskedKey = "MedievalCombat.AskedTheWay";
 
         private FighterPick _mine, _theirs;
         private DuelField _field, _battleField;
@@ -37,11 +39,12 @@ namespace MedievalCombat.Tests
         private int[] _sizes;
         private int[][] _shares;
         private DuelDifficulty _difficulty;
-        private int _hintsSeen;
+        private int _hintsSeen, _askedTheWay;
         private ArenaLobby _lobby;
         /// <summary>The object the lobby is on as the scene file has it, switched off, to be copied for each test.</summary>
         private GameObject _pristine;
         private Transform _place;
+        private string _career;
         private readonly List<string> _went = new List<string>();
 
         [SetUp]
@@ -56,9 +59,12 @@ namespace MedievalCombat.Tests
             _shares = new[] { true, false }.Select(mine => BattleSettings.Shares(mine, DuelField.Grassland)).ToArray();
             _difficulty = DuelSettings.Difficulty;
             _hintsSeen = PlayerPrefs.GetInt(HintsKey, 0);
+            _askedTheWay = PlayerPrefs.GetInt(AskedKey, 0);
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
             DuelSettings.Field = DuelField.Colosseum;
             _went.Clear();
+            _career = System.IO.Path.Combine(Application.temporaryCachePath, "ArenaLobbyTests-" + System.Guid.NewGuid().ToString("N"));
+            PlayerCareer.Current = new PlayerCareer(new CareerFile(System.IO.Path.Combine(_career, "career.json"))) { WasCalled = true }; // nobody comes running
             TestClock.Fast(); // only the blink of the eyes keeps to the wall clock: see Redressed
         }
 
@@ -103,9 +109,17 @@ namespace MedievalCombat.Tests
             }
 
             BattleMatch.Prepare(null);
+            Duty.End();
+            PlayerCareer.Current = null; // the player's own is read again when it is needed
+            if (System.IO.Directory.Exists(_career))
+            {
+                System.IO.Directory.Delete(_career, true);
+            }
+
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
             PlayerPrefs.SetInt(HintsKey, _hintsSeen);
+            PlayerPrefs.SetInt(AskedKey, _askedTheWay);
         }
 
         [OneTimeTearDown]
@@ -597,6 +611,21 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator WorkAtTheMedievalGate_LeadsToTheTown_WithNothingButWhatHeOwns()
+        {
+            DuelSettings.PlayerMount = 1;
+            yield return Load();
+            Gate town = Gate(DuelSettings.Label(DuelField.MedievalTown));
+            WalkTo(town.transform.position + town.transform.forward * 1f);
+            yield return new WaitForSeconds(0.3f);
+            Choose("接活");
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(_went, Is.EqualTo(new[] { GameScenes.TownExplore }));
+            Assert.That(PlayerCareer.OnDuty, Is.True);
+            Assert.That(PlayerKit.Rides, Is.False, "the horse of the arena is not his");
+        }
+
+        [UnityTest]
         public IEnumerator FightingInATown_IsRememberedForTheNextFight()
         {
             yield return Load();
@@ -612,6 +641,7 @@ namespace MedievalCombat.Tests
         {
             yield return Load();
             _lobby.QuickList.Open();
+            Take("換裝備和對手");
             var seen = new HashSet<DuelField>();
             foreach (MenuRow row in _lobby.QuickList.List.Rows)
             {
@@ -868,6 +898,28 @@ namespace MedievalCombat.Tests
             Assert.That(colosseum.Folk.Count, Is.EqualTo(people - dead), "and the others are back at what they were at");
         }
 
+        /// <summary>The ground of the city is worked out by the clock on the wall, as above.</summary>
+        [UnityTest]
+        public IEnumerator FromTheSand_FootprintsLeadOutToTheSenator()
+        {
+            yield return Load();
+            Object.FindAnyObjectByType<Colosseum>().FinishCity();
+            _lobby.QuickList.Open();
+            Take("找路");
+            _lobby.Answers.Rows.First(row => row.Value().Contains(TownBook.Senator.Name)).Go();
+            Assert.That(_lobby.IsAsking, Is.False);
+            Wayfinder guide = _lobby.GetComponent<RomanWork>().Guide;
+            float learnt = Time.realtimeSinceStartup + 40f;
+            while (guide.Steps.Count == 0)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(learnt), "nobody knows the way");
+                yield return null;
+            }
+
+            Vector3 off = guide.Steps[^1] - TownBook.Senator.At;
+            Assert.That(new Vector2(off.x, off.z).magnitude, Is.LessThan(6f), "it ends before it is there");
+        }
+
         /// <summary>Those in the streets, but the horses.</summary>
         private static IEnumerable<Transform> People(Transform streets) =>
             streets.Cast<Transform>().Where(who => who.name == "Somebody" && who.gameObject.activeSelf && who.childCount == 0);
@@ -1009,6 +1061,15 @@ namespace MedievalCombat.Tests
             foreach (AudioSource loop in copy.GetComponents<AudioSource>())
             {
                 Object.DestroyImmediate(loop); // the crowd's and the weather's, made as they are first heard
+            }
+
+            // Put on by the lobby as it woke. A copy of them knows nobody, and every lobby puts on its own.
+            foreach (System.Type type in new[] { typeof(RomanWork), typeof(SparePractice), typeof(Tally) })
+            {
+                foreach (Component one in copy.GetComponents(type))
+                {
+                    Object.DestroyImmediate(one);
+                }
             }
 
             _place = InTheScene("Place");

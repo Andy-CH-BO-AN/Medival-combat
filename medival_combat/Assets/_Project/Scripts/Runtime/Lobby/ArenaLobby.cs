@@ -6,6 +6,7 @@ using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using Unity.Cinemachine;
@@ -56,11 +57,14 @@ namespace MedievalCombat.Lobby
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
         private const float TapSeconds = 0.38f;
 
+        private const string MainGate = "大門";
+
         private readonly List<Gate> _gates = new List<Gate>();
         private readonly List<Spot> _spots = new List<Spot>();
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
         private readonly MenuInput _askInput = new MenuInput();
         private string _question;
+        private string[] _says;
         private QuickList _quick;
         private PauseMenu _pause;
         private CombatAudio _audio;
@@ -83,6 +87,7 @@ namespace MedievalCombat.Lobby
         private bool _hasCalled; // a man, in this go of blows
         private float _struckLast;
         private readonly Collider[] _inTheWay = new Collider[16];
+        private RomanWork _work;
         private Colosseum _colosseum;
         private bool? _outOfSight = false; // he is out in the city, and nobody sees what stands on the sand; null: look again
 
@@ -109,6 +114,7 @@ namespace MedievalCombat.Lobby
         private void Awake()
         {
             GamePause.Reset();
+            Duty.End(); // here everything is free, and so in every fight one goes to from here
             Picks = new Picks(soldiers, weapons, mounts);
             Picks.TheirsChanged += MakeRoomForHim;
             Spawn(StartPlace, 0f, 0f);
@@ -117,6 +123,7 @@ namespace MedievalCombat.Lobby
             Armoury.Build(transform, Picks, materials);
             Challenger = Opponents.Build(transform, Picks, opponentPrefab, materials);
             BuildSundial();
+            gameObject.AddComponent<Messenger>().Await(_gates.Find(gate => gate.Title == DuelSettings.Label(DuelField.MedievalTown)), opponentPrefab, soldiers, weapons, () => _player, Work, () => _work.Lead(TownBook.Senator.Name));
             if (dummyPrefab != null)
             {
                 Instantiate(dummyPrefab, DummyPlace, Quaternion.LookRotation(StartPlace - DummyPlace), transform);
@@ -126,13 +133,27 @@ namespace MedievalCombat.Lobby
             _audio = GetComponent<CombatAudio>();
             gameObject.AddComponent<BodyLanguage>(); // he tries a blade here as he will hold it in the fight
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Battle, Train, Visit);
+            _quick.Configure(Picks, FightAgain, Battle, Train, Visit, Work, () => _work.Ask(), () => _outOfSight == true);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
             _colosseum = FindAnyObjectByType<Colosseum>();
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
+            _work = gameObject.AddComponent<RomanWork>();
+            _work.Begin(() => _outOfSight == true, () => Mob.IsRoused || (_colosseum != null && _colosseum.City != null && _colosseum.City.Outside),
+                () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+            foreach (Gate gate in _gates)
+            {
+                if (gate.Title == MainGate)
+                {
+                    continue; // nobody needs the way out of the game shown on the sand
+                }
+
+                Transform way = gate.transform; // +Z into the arena
+                _work.Guide.Add(new Wayfinder.Goal { What = "閘門", Name = gate.Title, At = () => way.position + way.forward * 2f, Last = true });
+            }
+
             gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 
@@ -173,7 +194,7 @@ namespace MedievalCombat.Lobby
         {
             AddField(0f, DuelField.Grassland);
             AddGate(180f, "訓練場", () => "練武場", Train);
-            AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
+            AddGate(270f, MainGate, () => "離開遊戲", AskToQuit);
             AddField(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddField(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
             AddField(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress);
@@ -182,7 +203,7 @@ namespace MedievalCombat.Lobby
         /// <summary>A field to fight on, and to look round in where there is a scene for that.</summary>
         private void AddField(float degrees, DuelField field, string walk = null)
         {
-            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
+            AddGate(degrees, DuelSettings.Label(field), () => walk != null ? "會戰、單挑、接活、逛街" : "會戰、單挑", () => AskWhatToDo(field, walk), "選擇");
         }
 
         private void AddGate(float degrees, string title, Func<string> says, Action enter, string verb = "過去")
@@ -473,9 +494,11 @@ namespace MedievalCombat.Lobby
             DressAsPicked();
             HoldWhatIsPicked();
             LeaveTheSand();
+            Mob.WaysAreAskedFor |= _work.Guide.Leading != null;
 
             if (IsAsking)
             {
+                _reader.Suppressed = _combat.Suppressed = true; // getting up from a fall would give them back
                 Answer();
                 return;
             }
@@ -592,7 +615,8 @@ namespace MedievalCombat.Lobby
 
         private bool Sees(Vector3 eye, Spot spot) =>
             !Physics.Linecast(eye, spot.Point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-            || hit.transform.IsChildOf(spot.transform) || IsHis(hit.transform);
+            || hit.transform.IsChildOf(spot.transform) || IsHis(hit.transform)
+            || Vector3.Distance(hit.point, spot.Point) < 0.7f; // the rack it hangs on
 
         /// <summary>A part of the player or his mount.</summary>
         private bool IsHis(Transform part) =>
@@ -643,6 +667,11 @@ namespace MedievalCombat.Lobby
         /// <summary>One of the towns, with nobody to fight.</summary>
         public void Visit(string scene) => Leave(() => scene);
 
+        /// <summary>To the town where the captain has work, with nothing but what he owns.</summary>
+        public void Work() => Work(GameScenes.TownExplore);
+
+        private void Work(string town) => Leave(() => Duty.Begin(town));
+
         private void Leave(Func<string> where, float after = 0f)
         {
             _goTo = where;
@@ -662,6 +691,7 @@ namespace MedievalCombat.Lobby
                 .Add(MenuRow.Do("單挑　" + Picks.TheirName, () => Go(() => Fight(field))));
             if (walk != null)
             {
+                answers.Add(MenuRow.Do("接活　用自己的裝備賺錢", () => Go(() => Work(walk))));
                 answers.Add(MenuRow.Do("逛街", () => Go(() => Visit(walk))));
             }
 
@@ -674,11 +704,13 @@ namespace MedievalCombat.Lobby
             where();
         }
 
-        private void Ask(string question, MenuList answers)
+        /// <param name="says">What is said about it, a line each; null: nothing.</param>
+        private void Ask(string question, MenuList answers, string[] says = null)
         {
             MenuInput.Take();
             _askInput.Reset();
             _question = question;
+            _says = says;
             Answers = answers;
             _pause.Allowed = false;
             Focus = _aimed = null;
@@ -738,10 +770,16 @@ namespace MedievalCombat.Lobby
             MenuStyle.Fit();
             if (IsAsking)
             {
-                MenuStyle.ShadeLeft(1000f);
-                float y = MenuStyle.Height * 0.4f;
-                MenuStyle.Word(new Rect(112f, y - 104f, 600f, 80f), _question, MenuStyle.Name);
-                Answers.Draw(90f, y, 500f);
+                MenuStyle.ShadeLeft(_says != null ? 1300f : 1000f);
+                float y = MenuStyle.Height * (_says != null ? 0.32f : 0.4f);
+                MenuStyle.Word(new Rect(112f, y - 104f, 900f, 80f), _question, MenuStyle.Name);
+                foreach (string line in _says ?? Array.Empty<string>())
+                {
+                    MenuStyle.Word(new Rect(114f, y, 1250f, 38f), line, MenuStyle.RowLabel, 0.9f);
+                    y += 38f;
+                }
+
+                Answers.Draw(90f, _says != null ? y + 28f : y, _says != null ? 760f : 500f);
                 return;
             }
 
@@ -752,6 +790,8 @@ namespace MedievalCombat.Lobby
 
             LobbyWords.Crosshair();
             LobbyWords.Keys();
+            _work.Guide.Say(_outOfSight == true); // on the sand the key is in the corner
+
             if (Focus != null)
             {
                 LobbyWords.Name(Focus);

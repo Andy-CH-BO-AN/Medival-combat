@@ -13,6 +13,33 @@ namespace MedievalCombat.Arena
     /// </summary>
     public sealed partial class MedievalTown
     {
+        /// <summary>As everywhere round the town; beyond that on to where one can see, and close by the bandits' camp and its brook.</summary>
+        protected override float[] GroundLines(bool northwards)
+        {
+            const float fineFrom = -300f, fineTo = -165f, fine = 1.6f, coarse = 4f;
+            var lines = new List<float>(EvenLines());
+            if (northwards)
+            {
+                lines.RemoveAll(z => z < fineTo);
+                while (lines[0] > fineFrom)
+                {
+                    lines.Insert(0, lines[0] - fine);
+                }
+            }
+
+            for (float end = northwards ? -390f : -345f; lines[0] > end;)
+            {
+                lines.Insert(0, lines[0] - coarse);
+            }
+
+            while (!northwards && lines[lines.Count - 1] < 295f)
+            {
+                lines.Add(lines[lines.Count - 1] + coarse);
+            }
+
+            return lines.ToArray();
+        }
+
         /// <summary>What covers the ground: r trodden, g dug, b wet, a dry; and how tall grass stands there.</summary>
         protected override Color Cover(float x, float z, float y, out float grass)
         {
@@ -20,6 +47,8 @@ namespace MedievalCombat.Arena
             bool inside = L.InsideTown(x, z);
             float bare = 1f - Step(-0.9f, 1.5f, gap);
             float worn = inside ? 0.16f + 0.42f * Step(0.5f, 0.85f, rough) : 0.12f * rough;
+            float camp = 1f - Step(CampSite.Radius - 3f, CampSite.Radius + 3f, Camp.Distance(x, z)), brook = camp > 0f || Camp.Distance(x, z) < 116f ? CampSite.StreamGap(Camp.Local(x, z)) : 90f;
+            worn = Mathf.Max(worn, camp * (0.22f + 0.45f * Step(0.4f, 0.8f, rough)));
             float soil = 0f, nearest = float.PositiveInfinity, beds = float.PositiveInfinity;
             foreach (Footprint f in _footprints)
             {
@@ -50,13 +79,16 @@ namespace MedievalCombat.Arena
             float bank = Step(-0.02f, -0.3f, y);
             float river = L.RiverDistance(x, z) - L.RiverHalfWidth - L.BankWidth;
             float mud = Mathf.Max(Step(-0.12f, -0.4f, y), 0.55f * Step(0.7f, 0.92f, L.Noise(x, z + 90f, 2.6f)) * (1f - Step(-1.6f, -0.2f, gap)));
-            bare = Mathf.Max(Mathf.Max(bare, worn), bank);
+            float shore = 1f - Step(0f, CampSite.StreamBank, brook);
+            mud = Mathf.Max(mud, Mathf.Max(shore, camp > 0f ? 0.85f * Camp.Mire(x, z) : 0f));
+            bare = Mathf.Max(Mathf.Max(bare, worn), Mathf.Max(bank, shore));
 
             float lush = 0.42f + 0.75f * rough + 0.25f * (fine - 0.5f);
             lush += 0.35f * (1f - Step(0f, 5f, river));                     // by the water
             lush *= inside ? 0.55f : 0.85f;                                 // trampled and grazed
             lush = Mathf.Max(lush, 0.75f * (1f - Step(0.05f, 0.55f, nearest)) * (0.4f + rough)); // nobody treads at a wall's foot
-            grass = lush * Step(0.1f, 1.9f + 1.4f * fine, gap) * (1f - Step(-0.03f, -0.16f, y)) * Step(-0.15f, 0.02f, nearest);
+            lush *= 1f - 0.45f * camp;
+            grass = lush * (1f - shore) * Step(0.1f, 1.9f + 1.4f * fine, gap) * (1f - Step(-0.03f, -0.16f, y)) * Step(-0.15f, 0.02f, nearest);
             if (inside)
             {
                 grass *= 1f - 0.8f * Step(0.45f, 0.75f, rough * 0.7f + fine * 0.3f);
@@ -73,11 +105,11 @@ namespace MedievalCombat.Arena
         {
             // The sheet runs on under the banks: the ground itself draws the shoreline.
             MeshBuilder water = Mesh(Part.Water);
-            const int pieces = 160, across = 4;
-            const float end = 180f, half = L.RiverHalfWidth + 4.8f;
+            const int pieces = 253, across = 4;
+            const float south = -389.25f, north = 180f, half = L.RiverHalfWidth + 4.8f;
             for (int i = 0; i < pieces; i++)
             {
-                float z0 = Mathf.Lerp(-end, end, i / (float)pieces), z1 = Mathf.Lerp(-end, end, (i + 1f) / pieces);
+                float z0 = Mathf.Lerp(south, north, i / (float)pieces), z1 = Mathf.Lerp(south, north, (i + 1f) / pieces);
                 Vector3 Across(float z)
                 {
                     Vector3 t = L.RiverTangent(z);

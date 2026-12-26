@@ -24,7 +24,7 @@ namespace MedievalCombat.Modes
     /// <summary>Where the duel is fought, the opponent difficulty and both fighters' bodies, weapons and shields picked before a fight, remembered between runs.</summary>
     public static class DuelSettings
     {
-        private const string PrefsKey = "settings.duel.difficulty";
+        private const string PrefsKey = "settings.duel.difficulty", SkillsKey = "settings.duel.skills";
         private const string FieldKey = "settings.duel.field";
         private const string PlayerWeaponKey = "settings.duel.playerWeapon";
         private const string OpponentWeaponKey = "settings.duel.opponentWeapon";
@@ -100,7 +100,7 @@ namespace MedievalCombat.Modes
         }
 
         /// <summary>Someone rides: the duel then takes the whole of the field.</summary>
-        public static bool AnyMounted => PlayerMount > 0 || OpponentMount > 0;
+        public static bool AnyMounted => PlayerKit.Rides || PlayerKit.TheyRide;
 
         private static void SaveInt(string key, int value)
         {
@@ -132,8 +132,17 @@ namespace MedievalCombat.Modes
             set => SaveInt(FieldKey, (int)value);
         }
 
+        /// <summary>In the arena too the player fights with the skills he has learnt on his jobs. His opponent has none.</summary>
+        public static bool UseSkills
+        {
+            get => PlayerPrefs.GetInt(SkillsKey, 0) != 0;
+            set => SaveInt(SkillsKey, value ? 1 : 0);
+        }
+
         /// <summary>The scene of the duel on the field picked.</summary>
-        public static string Scene => Field switch
+        public static string Scene => SceneOf(Field);
+
+        public static string SceneOf(DuelField field) => field switch
         {
             DuelField.Grassland => GameScenes.FieldDuel,
             DuelField.MedievalTown => GameScenes.DuelTown,

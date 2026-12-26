@@ -62,7 +62,7 @@ namespace MedievalCombat.Lobby
         }
 
         /// <summary>A soldier's body without anything in his hands; one nobody knows is all black.</summary>
-        private static GameObject Figure(SoldierRoster soldiers, int look, Transform parent, Material shadow, int number)
+        internal static GameObject Figure(SoldierRoster soldiers, int look, Transform parent, Material shadow, int number)
         {
             GameObject figure = Display.Copy(soldiers.Prefabs[Mathf.Max(0, look)], parent);
             foreach (Animator animator in figure.GetComponentsInChildren<Animator>())

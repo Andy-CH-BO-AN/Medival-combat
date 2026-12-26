@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using MedievalCombat.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,8 +10,8 @@ namespace MedievalCombat.Arena
     /// <summary>The land, the fjord, the mountains round it, and the wall that keeps walkers in.</summary>
     public sealed partial class VikingTown
     {
-        private const int GroundSamples = 513;
-        private const int SplatSamples = 1024;
+        private const int GroundSamples = 1025;
+        private const int SplatSamples = 2048;
         private const float TopOfTheHills = 90f;
         private const float WaterCell = 4f;
 
@@ -18,13 +19,13 @@ namespace MedievalCombat.Arena
         {
             const float step = L.Size / (GroundSamples - 1);
             var heights = new float[GroundSamples, GroundSamples];
-            for (int j = 0; j < GroundSamples; j++)
+            Parallel.For(0, GroundSamples, j =>
             {
                 for (int i = 0; i < GroundSamples; i++)
                 {
                     heights[j, i] = (L.Height(i * step - L.HalfSize, j * step - L.HalfSize) - L.SeaBed) / TopOfTheHills;
                 }
-            }
+            });
 
             TerrainData data = Keep(new TerrainData { name = "Town", hideFlags = HideFlags.DontSave });
             data.heightmapResolution = GroundSamples;
@@ -33,7 +34,7 @@ namespace MedievalCombat.Arena
             data.terrainLayers = layers;
             data.alphamapResolution = SplatSamples;
             data.baseMapResolution = 1024;
-            data.SetAlphamaps(0, 0, Splat(data));
+            data.SetAlphamaps(0, 0, Splat(heights));
 
             GameObject go = Child("Ground");
             go.transform.localPosition = new Vector3(-L.HalfSize, L.SeaBed, -L.HalfSize);
@@ -49,20 +50,30 @@ namespace MedievalCombat.Arena
             go.AddComponent<TerrainCollider>().terrainData = data;
         }
 
-        private static float[,,] Splat(TerrainData data)
+        /// <summary>What lies on it where. From the heights and not from the terrain itself, which only the main thread may ask.</summary>
+        private static float[,,] Splat(float[,] heights)
         {
+            float High(float u, float v)
+            {
+                float x = Mathf.Clamp01(u) * (GroundSamples - 1), z = Mathf.Clamp01(v) * (GroundSamples - 1);
+                int i = Mathf.Min((int)x, GroundSamples - 2), j = Mathf.Min((int)z, GroundSamples - 2);
+                return Mathf.Lerp(Mathf.Lerp(heights[j, i], heights[j, i + 1], x - i), Mathf.Lerp(heights[j + 1, i], heights[j + 1, i + 1], x - i), z - j) * TopOfTheHills;
+            }
+
             var splat = new float[SplatSamples, SplatSamples, 4];
-            for (int j = 0; j < SplatSamples; j++)
+            const float cell = 1f / (GroundSamples - 1);
+            Parallel.For(0, SplatSamples, j =>
             {
                 for (int i = 0; i < SplatSamples; i++)
                 {
                     float u = (i + 0.5f) / SplatSamples, v = (j + 0.5f) / SplatSamples;
                     float x = u * L.Size - L.HalfSize, z = v * L.Size - L.HalfSize;
-                    float height = data.GetInterpolatedHeight(u, v) + L.SeaBed, steep = 1f - data.GetInterpolatedNormal(u, v).y;
+                    float height = High(u, v) + L.SeaBed;
+                    float steep = 1f - new Vector3(High(u - cell, v) - High(u + cell, v), 2f * cell * L.Size, High(u, v - cell) - High(u, v + cell)).normalized.y;
                     float patches = L.Noise(x, z, 2.3f, 5f) - 0.5f, broad = L.Noise(x, z, 9f, 15f) - 0.5f;
 
                     float track = 0f;
-                    if (Mathf.Abs(x) < 170f && z > -100f && z < 140f)
+                    if (x > -290f && x < 170f && z > -100f && z < 235f)
                     {
                         track = L.Trodden(x, z, out float across);
                         // Wheels cut through to the mud, the ridge between them keeps its snow.
@@ -82,7 +93,7 @@ namespace MedievalCombat.Arena
                     splat[j, i, 1] = rest * track;
                     splat[j, i, 0] = rest * (1f - track);
                 }
-            }
+            });
 
             return splat;
         }
@@ -153,6 +164,7 @@ namespace MedievalCombat.Arena
                 float cut = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(u, 1f - u) * 9f));
                 float a = angle * 180f;
                 float near = 238f + 40f * L.Noise(a, 0f, 60f, 1f) + (angle < 1.2f ? 330f * Mathf.SmoothStep(1f, 0f, angle / 1.2f) : 0f);
+                near += 125f * Mathf.SmoothStep(1f, 0f, Mathf.Abs(angle - 2.5f) / 0.95f); // they stand back from the bandits' hills
                 float far = near + 560f;
                 float r = Mathf.Lerp(near, far, v);
                 float x = Mathf.Cos(angle) * r, z = Mathf.Sin(angle) * r;
@@ -175,20 +187,20 @@ namespace MedievalCombat.Arena
         /// </summary>
         private void BuildBounds()
         {
-            const float cell = 1f, reach = 168f;
-            int n = Mathf.RoundToInt(2f * reach / cell);
-            var free = new float[n + 1, n + 1];
-            for (int j = 0; j <= n; j++)
+            const float cell = 1f, west = -304f, south = -168f;
+            int n = Mathf.RoundToInt((168f - west) / cell), rows = Mathf.RoundToInt((260f - south) / cell);
+            var free = new float[n + 1, rows + 1];
+            Parallel.For(0, rows + 1, j =>
             {
                 for (int i = 0; i <= n; i++)
                 {
-                    free[i, j] = L.Walkable(i * cell - reach, j * cell - reach);
+                    free[i, j] = L.Walkable(i * cell + west, j * cell + south);
                 }
-            }
+            });
 
             var wall = new TownMesh();
             var cut = new List<Vector2>(4);
-            for (int j = 0; j < n; j++)
+            for (int j = 0; j < rows; j++)
             {
                 for (int i = 0; i < n; i++)
                 {
@@ -199,7 +211,7 @@ namespace MedievalCombat.Arena
                         continue;
                     }
 
-                    var corner = new Vector2(i * cell - reach, j * cell - reach);
+                    var corner = new Vector2(i * cell + west, j * cell + south);
                     cut.Clear();
                     Cross(a, b, corner, Vector2.right * cell, cut);
                     Cross(b, c, corner + Vector2.right * cell, Vector2.up * cell, cut);
@@ -207,7 +219,7 @@ namespace MedievalCombat.Arena
                     Cross(d, a, corner + Vector2.up * cell, Vector2.down * cell, cut);
                     for (int k = 0; k + 1 < cut.Count; k += 2)
                     {
-                        Fence(wall, cut[k], cut[k + 1], -8f, 60f);
+                        Fence(wall, cut[k], cut[k + 1], -8f, 80f);
                     }
                 }
             }

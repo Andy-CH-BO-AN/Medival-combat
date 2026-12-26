@@ -5,6 +5,7 @@ using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 using MedievalCombat.UI;
 using UnityEngine;
@@ -69,6 +70,9 @@ namespace MedievalCombat.Modes
         /// <summary>What there is to do once it is decided; null before.</summary>
         public MenuList Result => _result;
 
+        /// <summary>On a job: what it paid, shown in place of the plain result. Set when it is decided.</summary>
+        public Settlement Settlement { get; set; }
+
         /// <summary>Raised once, when a death decides the duel (argument: the player won).</summary>
         public event Action<bool> Decided;
 
@@ -99,8 +103,8 @@ namespace MedievalCombat.Modes
 
             if (soldiers != null) // before the bodies pair their bones, in Start
             {
-                soldiers.Dress(player, DuelSettings.PlayerLook);
-                soldiers.Dress(opponent, DuelSettings.OpponentLook);
+                soldiers.Dress(player, PlayerKit.Pick(soldiers, weapons, mounts).Look);
+                soldiers.Dress(opponent, PlayerKit.Theirs(soldiers, weapons, mounts).Look);
             }
         }
 
@@ -127,15 +131,16 @@ namespace MedievalCombat.Modes
 
             if (useMenuDifficulty)
             {
-                opponent.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+                opponent.Profile = DuelSettings.Profile(Duty.Difficulty);
             }
 
+            FighterPick mine = PlayerKit.Pick(soldiers, weapons, mounts), his = PlayerKit.Theirs(soldiers, weapons, mounts);
             if (weapons != null && weapons.Count > 0)
             {
-                weapons.Arm(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerWeapon, DuelSettings.PlayerShield);
-                int theirs = DuelSettings.OpponentWeapon;
-                int theirShield = DuelSettings.OpponentShield;
-                if (DuelSettings.OpponentRandom)
+                PlayerKit.Arm(_playerFighter, weapons, mine);
+                int theirs = his.Weapon;
+                int theirShield = his.Shield;
+                if (his.RandomGear)
                 {
                     weapons.PickRandom(new System.Random(), out theirs, out theirShield);
                 }
@@ -150,8 +155,13 @@ namespace MedievalCombat.Modes
                     StartApart();
                 }
 
-                mounts.GiveMount(player.GetComponent<MeleeCombatant>(), DuelSettings.PlayerMount);
-                mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), DuelSettings.OpponentMount);
+                mounts.GiveMount(_playerFighter, mine.Mount);
+                mounts.GiveMount(opponent.GetComponent<MeleeCombatant>(), his.Mount);
+            }
+
+            if (Duty.Job != null)
+            {
+                StartCoroutine(SendVillagersIn());
             }
 
             opponent.Opponent = player.GetComponent<MeleeCombatant>();
@@ -195,14 +205,19 @@ namespace MedievalCombat.Modes
             fighter.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg);
         }
 
-        private System.Collections.IEnumerator LearnTheGround(DuelField field)
+        /// <summary>Nobody stands about who could be struck and turn on them.</summary>
+        private static System.Collections.IEnumerator SendVillagersIn()
         {
             yield return null; // the place has been built
             foreach (TownVillagerBrain villager in FindObjectsByType<TownVillagerBrain>())
             {
-                villager.gameObject.SetActive(false); // ridden down, they would all join in
+                villager.gameObject.SetActive(false);
             }
+        }
 
+        private System.Collections.IEnumerator LearnTheGround(DuelField field)
+        {
+            yield return SendVillagersIn(); // ridden down, they would all join in
             _ground = NavGround.Build(BattleGround.Of(field));
         }
 
@@ -301,7 +316,7 @@ namespace MedievalCombat.Modes
         {
             if (_result == null)
             {
-                _result = new MenuList()
+                _result = Settlement != null ? Settlement.Answers : new MenuList()
                     .Add(MenuRow.Do("再戰", () => Blink.Into(gameObject.scene.name))) // the same field again
                     .Add(MenuRow.Do("回到場上", GameScenes.ToMainMenu));
                 _input.Reset();
@@ -313,14 +328,31 @@ namespace MedievalCombat.Modes
                 return; // he may still be hitting keys for the fight
             }
 
+            if (Blink.IsBusy)
+            {
+                return; // he has answered
+            }
+
             _input.Read();
             if (_input.Back || MenuInput.StartPressed)
             {
-                GameScenes.ToMainMenu();
+                Leave();
             }
             else
             {
                 _result.Handle(_input);
+            }
+        }
+
+        private void Leave()
+        {
+            if (Settlement != null)
+            {
+                Settlement.Go();
+            }
+            else
+            {
+                GameScenes.ToMainMenu();
             }
         }
 
@@ -363,7 +395,7 @@ namespace MedievalCombat.Modes
                 if (words)
                 {
                     _bar.normal.textColor = Color.white;
-                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(Duty.Difficulty)}", _bar);
                 }
             }
             else if (words && Current == State.Fighting && Time.time < _stateSince + 1f)
@@ -456,6 +488,12 @@ namespace MedievalCombat.Modes
 
         private void DrawResult()
         {
+            if (Settlement != null)
+            {
+                Settlement.Draw();
+                return;
+            }
+
             const float left = 90f, width = 700f;
             MenuStyle.ShadeLeft(1150f);
             float y = MenuStyle.Height * 0.36f;

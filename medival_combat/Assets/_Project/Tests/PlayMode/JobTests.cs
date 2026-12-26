@@ -1,0 +1,180 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using MedievalCombat.AI;
+using MedievalCombat.Arena;
+using MedievalCombat.Career;
+using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace MedievalCombat.Tests
+{
+    /// <summary>What a sellsword is paid for, and that jobs and shops name only what there is.</summary>
+    public class JobTests
+    {
+        private MountTestWorld _world;
+        private GameObject _tally;
+        private GameObject _guide;
+
+        [TearDown]
+        public void TearDown()
+        {
+            NavGround.Clear();
+            if (_guide != null)
+            {
+                Object.Destroy(_guide);
+            }
+
+            if (_tally != null)
+            {
+                Object.Destroy(_tally);
+            }
+
+            _world?.Clear();
+            _world = null;
+        }
+
+        /// <summary>A name that is not there would only show as a bare rack, or as another man to fight.</summary>
+        [Test]
+        public void EverythingNamedInTheBooks_IsInTheCatalogs()
+        {
+            var missing = new List<string>();
+            void Check(Goods kind, string id)
+            {
+                if (!string.IsNullOrEmpty(id) && (kind is Goods.Shield or Goods.Mount ? Outfit.Number(kind, id) < 1 : Outfit.Number(kind, id) < 0))
+                {
+                    missing.Add($"{kind} {id}");
+                }
+            }
+
+            void CheckMan(Foe man)
+            {
+                Check(Goods.Soldier, man.Look);
+                Check(Goods.Weapon, man.Weapon);
+                Check(Goods.Shield, man.Shield);
+                Check(Goods.Mount, man.Mount);
+            }
+
+            foreach (Shop shop in TownBook.Shops)
+            {
+                Check(Goods.Soldier, shop.Keeper);
+                foreach (string id in shop.Ids)
+                {
+                    Check(shop.KindOf(id), id);
+                }
+            }
+
+            foreach (Giver.Person person in TownBook.People)
+            {
+                CheckMan(person.Body);
+            }
+
+            foreach (Job job in JobBook.All)
+            {
+                foreach (Foe foe in (job.Rounds ?? new Foe[0]).Concat(job.Party ?? new Foe[0]).Append(job.Foe).Where(foe => foe != null))
+                {
+                    CheckMan(foe);
+                }
+
+                if (TownBook.People.All(person => person.Id != job.Giver))
+                {
+                    missing.Add("who gives " + job.Id);
+                }
+            }
+
+            Assert.That(missing, Is.Empty);
+        }
+
+        /// <summary>A blow that kills has no end of damage in it; only what the enemy had left is paid. His horse counts, but not as a kill.</summary>
+        [UnityTest]
+        public IEnumerator ADeadlyBlow_PaysForWhatTheEnemyHadLeft_AndSoDoesHisHorse_ButTheMissionOnlyWhenDone()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant player = _world.Fighter(Vector3.zero, 0f), enemy = _world.Fighter(new Vector3(0f, 0f, 6f), 180f, mount: 1), other = _world.Fighter(new Vector3(6f, 0f, 0f), 180f);
+            _tally = new GameObject("Tally");
+            var score = new Score();
+            _tally.AddComponent<Tally>().Keep(score, player, man => man == enemy);
+            yield return null;
+
+            Health horse = enemy.Ride.Health, man = enemy.Health;
+            float before = horse.Current;
+            horse.ApplyHit(Blow(player, 20f, false));
+            other.Health.ApplyHit(Blow(player, 30f, false));
+            Assert.That(score.Damage, Is.EqualTo(before - horse.Current).Within(0.01f), "the horse of an enemy, and no stranger");
+            float left = man.Current;
+            man.ApplyHit(Blow(player, float.PositiveInfinity, true));
+            Assert.That(score.Damage, Is.EqualTo(before - horse.Current + left).Within(0.01f));
+            Assert.That(score.Kills, Is.EqualTo(1));
+            Assert.That(score.Practice[(int)Skill.OneHanded], Is.EqualTo(score.Damage).Within(0.01f), "what he did with the sword he has learnt with it");
+
+            Job job = JobBook.All[0];
+            Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);
+            Assert.That(failed.Total, Is.EqualTo(done.Damage + done.Kills).And.GreaterThan(0), "who fails is paid for his blows");
+            Assert.That(done.Total - failed.Total, Is.EqualTo(job.Completion + job.Survival));
+        }
+
+        /// <summary>Straight through the wall is what he would have tried himself.</summary>
+        [UnityTest]
+        public IEnumerator TheFootprints_LeadRoundAWall_ToWhomHeAskedFor()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant player = _world.Fighter(Vector3.zero, 0f);
+            Bounds wall = _world.Box("Wall", new Vector3(0f, 1.5f, 6f), new Vector3(12f, 3f, 0.6f)).GetComponent<Collider>().bounds;
+            var goal = new Vector3(0f, 0f, 14f);
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(60f, 20f, 60f)));
+            _guide = new GameObject("Guide");
+            var guide = _guide.AddComponent<Wayfinder>();
+            guide.Begin(() => player);
+            guide.Lead(new Wayfinder.Goal { What = "", Name = "", At = () => goal });
+            for (float end = Time.time + 2f; guide.Steps.Count == 0;)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "no footprints");
+                yield return null;
+            }
+
+            Assert.That(guide.Steps.Any(step => wall.Contains(step + Vector3.up)), Is.False, "none in the wall");
+            Assert.That(guide.Steps.Any(step => Mathf.Abs(step.x) > 6f), Is.True, "they go round its end");
+            Assert.That(Vector3.Distance(guide.Steps[guide.Steps.Count - 1], goal), Is.LessThan(1.5f));
+        }
+
+        /// <summary>The land round both towns is hills: the camp has to be level, and one has to get there on foot.</summary>
+        [Test]
+        public void TheBanditsCamps_LieFarFromTheTowns_OnLevelGround_WithWaysToWalkThere()
+        {
+            foreach (bool viking in new[] { false, true })
+            {
+                CampSite camp = viking ? CampSite.Viking : CampSite.Medieval;
+                float High(Vector2 p) => viking ? TownLayout.Height(p.x, p.y) : MedievalTownLayout.TerrainHeight(p.x, p.y);
+                float Room(Vector2 p) => viking ? TownLayout.Walkable(p.x, p.y) : MedievalTownLayout.Walkable(p.x, p.y);
+                float nearest = viking ? TownLayout.Gates.Min(gate => Vector2.Distance(gate, camp.Centre))
+                    : MedievalTownLayout.Gates.Min(gate => camp.Distance(MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).x, MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).z));
+                Assert.That(nearest, Is.GreaterThan(150f), "far from every gate");
+                foreach ((Vector2 at, Vector2 _) in CampSite.Posts)
+                {
+                    Vector2 p = camp.World(at);
+                    Assert.That(High(p), Is.EqualTo(camp.Level).Within(0.1f), $"level at {at}, viking {viking}");
+                    Assert.That(Room(p), Is.GreaterThan(2f), $"within the walls of the world at {at}, viking {viking}");
+                }
+
+                foreach (Vector2[] way in camp.Ways)
+                {
+                    for (int i = 1; i < way.Length; i++)
+                    {
+                        for (float t = 0f; t < 1f; t += 0.05f)
+                        {
+                            Vector2 a = Vector2.Lerp(way[i - 1], way[i], t), b = Vector2.Lerp(way[i - 1], way[i], t + 0.05f);
+                            Assert.That(Mathf.Abs(High(a) - High(b)), Is.LessThan(0.6f * Vector2.Distance(a, b)), $"too steep at {a}, viking {viking}");
+                            Assert.That(Room(a), Is.GreaterThan(2f), $"no way at {a}, viking {viking}");
+                        }
+                    }
+                }
+            }
+        }
+
+        private static HitInfo Blow(MeleeCombatant by, float damage, bool lethal) =>
+            new HitInfo(BodyZone.Torso, damage, lethal, Vector3.up, Vector3.forward, 5f, by.gameObject, by.Weapon, AttackKind.Swing);
+    }
+}
