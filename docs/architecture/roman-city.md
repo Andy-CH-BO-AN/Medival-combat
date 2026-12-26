@@ -1,6 +1,6 @@
 # 競技場外的羅馬城
 
-開場時從兩條隧道走出去，是一座有城牆的羅馬城：廣場和市集、32 個街區、北邊的論壇、五座城門。城外的河、高架水道、農田只是風景，走出城門幾步就到界線。騎馬可以逛街，進不了屋裡、城牆走道和樓梯（`RidingLimits`）。單挑時出不去，走到看台最上面往窗外看，城才會蓋起來。
+開場時從兩條隧道走出去，是一座有城牆的羅馬城：廣場和市集、32 個街區、北邊的論壇、五座城門。城外的河、高架水道、農田只是風景，走出城門幾步就到界線（入侵時除外）。騎馬可以逛街，進不了屋裡、城牆走道和樓梯（`RidingLimits`）。單挑時出不去，走到看台最上面往窗外看，城才會蓋起來。
 
 配置全在 `RomanCityLayout`，用競技場的座標：角度，加上離沙地圍牆幾公尺（`ColosseumLayout.Point`）。街道從競技場往外放射，環路繞著它。
 
@@ -17,6 +17,7 @@
 | `.CityPeople` `RomanStreetFolk` | 誰站哪、誰走哪條路。遠處的人是錄好的頂點，沒有 Animator |
 | `RomanCloseUp` `RomanFigures` | 最近的 12 人換成完整模型和骨架；`RomanFigures` 讀錄好的檔案 |
 | `RomanMob` `RomanFighter` `RomanCitizens` | 打了路人之後的全城圍攻，見下面 |
+| `InvasionRoads` `.Invasion` | 入侵時騎兵從城外進來的五條路，見下面 |
 | `RomanCityView` | 決定什麼要畫、什麼要動 |
 
 畫 lot 的程式在另一條執行緒跑：只能碰 `MeshBuilder` 和數字，不能建 `Mesh`、`GameObject` 或讀場景。隨機一律用 `Next`、`Chance`、`Any`，結果才會每次一樣。
@@ -51,6 +52,15 @@
 - 男人拔短劍，衛兵用矛，角鬥士拿劍，女人和元老空手。`Resources/RomanCitizens.asset` 記誰用哪個骨架和武器，所以改它不用重建場景。
 
 F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
+
+## 讓騎兵從城外進來
+
+`Colosseum.OpenTheRoads()`（場景裡是 `roadsOpen`）給入侵用，平常不開：五座門外各多一條走得上去的帶子，長 200 公尺、寬 44 公尺，過河的橋上縮到 7 公尺多。
+
+- `InvasionRoads` 算帶子在哪：每 4 公尺一站，`From(門, 離門幾公尺)` 給位置和進城的方向，`Ground` 是整場要算路的範圍。
+- `Colosseum.Invasion` 把畫好的地形、路面和橋面同時放進碰撞，所以腳踩的就是看到的；兩邊和盡頭是看不見的牆，玩家也走得出去。帶子裡不種樹、不蓋農莊。
+- 只有地面和城外的 lot 另存一份，城裡的跟平常共用。
+- 路用 `NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true)`。`ducking` 讓騎兵過得了競技場隧道（口上只有 2.45 公尺高），`RiderPose` 在低的地方讓騎士趴到馬脖子上；第一人稱不趴。
 
 ## 接活
 

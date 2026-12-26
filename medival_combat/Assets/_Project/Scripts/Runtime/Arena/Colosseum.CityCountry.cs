@@ -116,9 +116,15 @@ namespace MedievalCombat.Arena
             For(Detail.Far, () => Plant(kind, variant, 2, at, turn, new Vector3(scale, tall, scale), tint));
         }
 
-        /// <summary>A tree that nobody gets near.</summary>
-        private void FarTree(Growth kind, Vector3 at, float scale) =>
-            Plant(kind, _luck.Next(TreeVariants), 2, at, Quaternion.Euler(0f, Next(0f, 360f), 0f), new Vector3(scale, scale * Next(0.9f, 1.15f), scale), Next(-0.14f, 0.14f));
+        /// <summary>A tree that nobody gets near; on the way of riders there is none.</summary>
+        private void FarTree(Growth kind, Vector3 at, float scale)
+        {
+            (int variant, float yaw, float tall, float tint) = (_luck.Next(TreeVariants), Next(0f, 360f), Next(0.9f, 1.15f), Next(-0.14f, 0.14f));
+            if (!OnTheRoads(at, 1.5f))
+            {
+                Plant(kind, variant, 2, at, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale * tall, scale), tint);
+            }
+        }
 
         private void Plant(Growth kind, int variant, int level, Vector3 at, Quaternion turn, Vector3 size, float tint)
         {
@@ -232,7 +238,7 @@ namespace MedievalCombat.Arena
                     int pieces = Mathf.Max(1, Mathf.CeilToInt((road[i + 1] - road[i]).magnitude / 9f));
                     for (int k = 0; k < pieces; k++)
                     {
-                        way.Add(Bend(road, i + k / (float)pieces));
+                        way.Add(C.Bend(road, i + k / (float)pieces));
                     }
                 }
 
@@ -241,20 +247,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>A place along a line of points, rounded where it bends.</summary>
-        private static Vector2 Bend(Vector2[] line, float at)
-        {
-            int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, line.Length - 2);
-            float t = at - i;
-            Vector2 a = line[Mathf.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Mathf.Min(line.Length - 1, i + 2)];
-            return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
-        }
-
         /// <summary>A strip over the land, its edges frayed into the grass.</summary>
         private void Ribbon(List<Vector2> way, float half, Func<int, Color> colour, float above)
         {
             TownMesh ground = Grown(Part.Grass);
             int first = ground.VertexCount;
+            Vector3[] now = new Vector3[4], before = new Vector3[4];
             for (int i = 0; i < way.Count; i++)
             {
                 Vector2 along = (way[Mathf.Min(way.Count - 1, i + 1)] - way[Mathf.Max(0, i - 1)]).normalized;
@@ -264,7 +262,8 @@ namespace MedievalCombat.Arena
                     float off = (k == 0 ? -1.6f : k == 1 ? -1f : k == 2 ? 1f : 1.6f) * half * (0.9f + 0.2f * Mathf.PerlinNoise(way[i].x * 0.13f, way[i].y * 0.13f + k * 7f));
                     Vector2 p = way[i] + side * off;
                     bool edge = k == 0 || k == 3;
-                    ground.Vertex(OnLand(p.x, p.y, edge ? -0.25f : above), Vector3.up, p, colour(i));
+                    now[k] = OnLand(p.x, p.y, edge ? -0.25f : above);
+                    ground.Vertex(now[k], Vector3.up, p, colour(i));
                 }
 
                 if (i > 0)
@@ -274,8 +273,15 @@ namespace MedievalCombat.Arena
                     {
                         ground.Triangle(b + k, b + k + 4, b + k + 5);
                         ground.Triangle(b + k, b + k + 5, b + k + 1);
+                        if (OnTheRoads(now[k], 4f))
+                        {
+                            _collision.Triangle(before[k], now[k], now[k + 1], Vector3.up);
+                            _collision.Triangle(before[k], now[k + 1], before[k + 1], Vector3.up);
+                        }
                     }
                 }
+
+                (now, before) = (before, now);
             }
         }
 
@@ -304,19 +310,7 @@ namespace MedievalCombat.Arena
             }
 
             // Where the western road crosses, a bridge of three arches.
-            Vector2[] road = C.Roads[1];
-            for (int i = 0; i < road.Length - 1; i++)
-            {
-                for (int k = 0; k < C.River.Length - 1; k++)
-                {
-                    if (Cross(road[i], road[i + 1], C.River[k], C.River[k + 1], out Vector2 at))
-                    {
-                        Bridge(at, (road[i + 1] - road[i]).normalized);
-                        k = C.River.Length;
-                        i = road.Length;
-                    }
-                }
-            }
+            Bridge(C.Crossing.at, C.Crossing.way);
 
             // Willows and reeds along the water.
             for (int i = 6; i < way.Count - 12; i++)
@@ -337,32 +331,17 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private static bool Cross(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out Vector2 at)
-        {
-            Vector2 r = b - a, s = d - c;
-            float by = r.x * s.y - r.y * s.x;
-            at = a;
-            if (Mathf.Abs(by) < 1e-4f)
-            {
-                return false;
-            }
-
-            Vector2 off = c - a;
-            float t = (off.x * s.y - off.y * s.x) / by, u = (off.x * r.y - off.y * r.x) / by;
-            at = a + r * t;
-            return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
-        }
-
         private void Bridge(Vector2 at, Vector2 way)
         {
-            const float length = 58f, half = 4.2f, deck = 2.6f;
+            const float length = C.BridgeLength, half = C.BridgeHalf, rise = 2.4f;
             var along = new Vector3(way.x, 0f, way.y);
             var side = new Vector3(along.z, 0f, -along.x);
             var foot = new Vector3(at.x, 0f, at.y) - along * (length * 0.5f);
             MeshBuilder stone = Mesh(Part.Facade), trim = Mesh(Part.Trim);
             stone.Tint = Tufa * 1.1f;
             var arches = new List<Hole> { new Hole(12f, 9f, -9f, -3.2f, 3.6f), new Hole(29f, 12f, -9f, -3.2f, 4.9f), new Hole(46f, 9f, -9f, -3.2f, 3.6f) };
-            float Top(float x) => deck - 2.4f * Mathf.Pow(Mathf.Abs(x / length * 2f - 1f), 2f) + 0.2f;
+            // An arch, and before each end a ramp that runs down into the land, however low that lies there.
+            float Top(float x) => x < 0f || x > length ? C.BridgeEnd - (x < 0f ? -x : x - length) * 0.2f : C.BridgeEnd + rise * (1f - Mathf.Pow(Mathf.Abs(x / length * 2f - 1f), 2f));
             foreach (float s in new[] { -1f, 1f })
             {
                 var face = new Bay(foot + side * (s * half), along, side * -s);
@@ -398,11 +377,28 @@ namespace MedievalCombat.Arena
             stone.Tint = Color.white;
             MeshBuilder road = Mesh(Part.Road);
             road.Tint = new Color(1.3f, 1.2f, 1.05f);
-            for (int i = 0; i < 12; i++)
+            const int ramp = 3;
+            for (int i = -ramp; i < 12 + ramp; i++)
             {
                 float x0 = length * i / 12f, x1 = length * (i + 1) / 12f;
                 Vector3 a = foot + along * x0 + Vector3.up * Top(x0), b = foot + along * x1 + Vector3.up * Top(x1);
                 road.Slab(a - side * half, a + side * half, b + side * half, b - side * half, Vector3.up, new Vector2(-half, x0), new Vector2(half, x0), new Vector2(half, x1), new Vector2(-half, x1));
+                if (i < 0 || i >= 12)
+                {
+                    stone.Tint = Tufa * 0.9f;
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        Vector3 p = a + side * (s * half), q = b + side * (s * half);
+                        stone.Quad(p + Vector3.down * 4f, q + Vector3.down * 4f, q, p, side * s);
+                    }
+
+                    stone.Tint = Color.white;
+                }
+
+                if (roadsOpen)
+                {
+                    _collision.Quad(a - side * half, a + side * half, b + side * half, b - side * half, Vector3.up);
+                }
             }
 
             road.Tint = Color.white;
@@ -494,9 +490,9 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ farms and woods
 
-        private static bool Clear(Vector2 p, float from)
+        private bool Clear(Vector2 p, float from)
         {
-            if (C.FromLine(C.River, p, out _) < C.RiverHalf + 6f + from)
+            if (OnTheRoads(new Vector3(p.x, 0f, p.y), 1f + from) || C.FromLine(C.River, p, out _) < C.RiverHalf + 6f + from)
             {
                 return false;
             }
@@ -523,7 +519,7 @@ namespace MedievalCombat.Arena
                 float a = (quarter + Next(0f, 1f)) * Mathf.PI * 0.5f, r = Next(225f, 540f);
                 var at = new Vector2(Mathf.Cos(a) * r * 1.05f, Mathf.Sin(a) * r);
                 float half = Next(17f, 34f);
-                bool free = Clear(at, half);
+                bool free = Clear(at, half) && !OnTheRoads(new Vector3(at.x, 0f, at.y), Mathf.Max(half * 1.35f, 32f)); // to the corners of a field, or a farm's barn
                 foreach ((Vector2 other, float size) in taken)
                 {
                     free &= (other - at).magnitude > half + size;

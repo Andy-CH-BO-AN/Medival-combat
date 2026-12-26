@@ -21,6 +21,9 @@ namespace MedievalCombat.AI
         /// <summary>Somebody pressed against a wall or a rail stands no further than this from the ground known (m).</summary>
         private const float Beside = 0.35f;
 
+        /// <summary>A rider upright in the saddle (m), and one who ducks (<see cref="Mounts.RiderPose"/>).</summary>
+        private const float Upright = 2.7f, Ducking = 2.1f;
+
         private readonly struct Kind
         {
             public readonly NavMeshBuildSettings Settings;
@@ -74,12 +77,12 @@ namespace MedievalCombat.AI
 
         private readonly bool _nobodyRides;
 
-        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f)
+        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false)
         {
             _bounds = bounds;
             _nobodyRides = onFootOnly;
             _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds, grain);
-            _riding = onFootOnly ? _foot : new Kind(0.8f, 2.7f, sources != null ? Without(sources, bounds, true) : null, bounds);
+            _riding = onFootOnly ? _foot : new Kind(0.8f, ducking ? Ducking : Upright, sources != null ? Without(sources, bounds, true) : null, bounds);
         }
 
         /// <summary>What there is for a mount, or for a man on foot: without the places closed to it.</summary>
@@ -182,12 +185,13 @@ namespace MedievalCombat.AI
 
         /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done.</summary>
         /// <param name="onFootOnly">Nobody will ask for a rider: half the work.</param>
-        /// <param name="grain">How fine it is looked at (m): coarser for a large place. 0: a third of a man's breadth.</param>
-        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f)
+        /// <param name="grain">How fine it is looked at for men on foot (m): coarser for a large place. 0: a third of a man's breadth.</param>
+        /// <param name="ducking">Riders also go where they have to duck: through a low tunnel.</param>
+        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false)
         {
             Clear();
             List<NavMeshBuildSource> sources = Sources(bounds);
-            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain);
+            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain, ducking);
             AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds);
             AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(Without(sources, bounds, true), bounds);
             while (!foot.isDone || !riding.isDone)
