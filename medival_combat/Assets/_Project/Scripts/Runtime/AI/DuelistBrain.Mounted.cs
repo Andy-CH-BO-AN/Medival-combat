@@ -162,9 +162,9 @@ namespace MedievalCombat.AI
                     _sideChosen = false;
                     _lanceDecided = false;
                     _self.LowerLance();
-                    if (_leansOutFor == opponent)
+                    if (_leansOutFor == opponent && _rodeAtHim)
                     {
-                        LeaveAlone(opponent); // once past one whom his horse does not get to, and on to the next
+                        LeaveAlone(opponent, RidesOnFor); // once past one whom his horse does not get to, and on to the next
                         _nextSearch = 0f;
                     }
 
@@ -202,6 +202,11 @@ namespace MedievalCombat.AI
             {
                 Head(Quaternion.AngleAxis(-_side * 8f, Vector3.up) * mount.forward, 1f, _room > OpenField);
                 return;
+            }
+
+            if (_leansOutFor == opponent && !_rodeAtHim && distance < IsThere && Mathf.Abs(bearing) < 60f)
+            {
+                (_rodeAtHim, _leansOutUntil) = (true, Time.time + LeansOutFor);
             }
 
             if (!_sideChosen && Mathf.Abs(bearing) < 45f)

@@ -31,8 +31,11 @@ namespace MedievalCombat.AI
         private const float ErrandSight = 30f;
         /// <summary>From the saddle he gets at somebody so far beside the ground his horse can stand on (m).</summary>
         private const float LeansOut = 2.2f;
-        /// <summary>He strikes at him as he rides by, and has done with him after so long at most (s).</summary>
-        private const float LeansOutFor = 6f;
+        /// <summary>He strikes at him as he rides by: he gives himself so long to get there, and once he is there so long to have done with him (s).</summary>
+        private const float GetsThereIn = 15f, LeansOutFor = 6f;
+        private const float IsThere = 10f;
+        /// <summary>Then he leaves him alone for so long and rides on (s).</summary>
+        private const float RidesOnFor = 8f;
         /// <summary>So many he looks at closely, the nearest first, until there is one he can get at.</summary>
         private const int LooksAt = 6;
         /// <summary>So much higher he leaves people alone (m).</summary>
@@ -41,11 +44,13 @@ namespace MedievalCombat.AI
         private const float KnowsTheWay = 2f;
 
         private const int WaysInAFrame = 3;
+        private static readonly List<(MeleeCombatant one, float cost, bool waits)> Nearest = new List<(MeleeCombatant one, float cost, bool waits)>();
         private static readonly List<MeleeCombatant> LookedAt = new List<MeleeCombatant>();
         private static int _waysIn = -1, _ways;
 
         private MeleeCombatant _knowsTheWayTo, _leansOutFor;
-        private float _knowsTheWayUntil, _looksAgainAt;
+        private float _knowsTheWayUntil, _looksAgainAt, _leansOutUntil;
+        private bool _rodeAtHim;
         private Errand _errand;
 
         /// <summary>Null: he goes with his squad.</summary>
@@ -98,7 +103,11 @@ namespace MedievalCombat.AI
 
             bool leans = ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
                 && Mathf.Abs(beside.y - to.y) < SameLevel && ground.IsStraight(at, beside, true, out _);
-            _leansOutFor = leans ? one : _leansOutFor;
+            if (leans && _leansOutFor != one)
+            {
+                (_leansOutFor, _leansOutUntil, _rodeAtHim) = (one, Time.time + GetsThereIn, false);
+            }
+
             return leans;
         }
 
@@ -140,19 +149,88 @@ namespace MedievalCombat.AI
             else
             {
                 (_knowsTheWayTo, _looksAgainAt) = (null, Time.time + KnowsTheWay);
-                LeaveAlone(one);
+                LeaveAlone(one, ForgetsHim);
             }
 
             return there;
         }
 
-        /// <summary>He leaves this one alone for a while, and takes the next.</summary>
-        private void LeaveAlone(MeleeCombatant one) => (_outOfReach, _outOfReachUntil, _leansOutFor) = (one, Time.time + ForgetsHim, null);
+        /// <summary>In the saddle: past those whom no horse gets to, to the nearest he can ride at. Everybody is weighed only once.</summary>
+        private MeleeCombatant FirstHeCanRideAt(Vector3 at, float sight, out MeleeCombatant hidden, out bool waits, out bool hiddenWaits)
+        {
+            (hidden, waits, hiddenWaits) = (null, false, false);
+            LookedAt.Clear();
+            for (float ring = Mathf.Min(sight, NearRing);; ring = sight)
+            {
+                bool all = ring >= sight;
+                Crowd.Near(at, ring, Around);
+                Nearest.Clear();
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one == null || one.IsDead || LookedAt.Contains(one) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at) || IsLeftAlone(one, at))
+                    {
+                        continue;
+                    }
+
+                    float cost = Cost(one, at, out bool his);
+                    int place = Nearest.Count;
+                    while (place > 0 && Nearest[place - 1].cost > cost)
+                    {
+                        place--;
+                    }
+
+                    if (place < LooksAt && (all || cost <= NearRing - KeepsTo)) // somebody outside the ring may cost less than the rest
+                    {
+                        Nearest.Insert(place, (one, cost, his));
+                        if (Nearest.Count > LooksAt)
+                        {
+                            Nearest.RemoveAt(LooksAt);
+                        }
+                    }
+                }
+
+                foreach ((MeleeCombatant one, _, bool his) in Nearest)
+                {
+                    if (LookedAt.Count >= LooksAt)
+                    {
+                        return null;
+                    }
+
+                    if (GetsAt(one, at))
+                    {
+                        waits = his;
+                        return one;
+                    }
+
+                    LookedAt.Add(one);
+                    (hidden, hiddenWaits) = hidden == null ? (one, his) : (hidden, hiddenWaits);
+                }
+
+                if (all)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>He leaves this one alone for so long (s), and takes the next.</summary>
+        private void LeaveAlone(MeleeCombatant one, float seconds)
+        {
+            _leftAlone.RemoveAll(left => left.one == one || Time.time >= left.until);
+            _leftAlone.Add((one, Time.time + seconds));
+            _leansOutFor = _leansOutFor == one ? null : _leansOutFor;
+        }
 
         /// <summary>He has left this one alone, and it is no use to look at him again yet: in the saddle, as long as he stays where no horse gets to.</summary>
         private bool IsLeftAlone(MeleeCombatant one, Vector3 at)
         {
-            if (one != _outOfReach || Time.time >= _outOfReachUntil)
+            bool left = false;
+            foreach ((MeleeCombatant other, float until) in _leftAlone)
+            {
+                left |= other == one && Time.time < until;
+            }
+
+            if (!left)
             {
                 return false;
             }

@@ -39,8 +39,7 @@ namespace MedievalCombat.AI
 
         private Vector3 _stepsAside;
         private float _nextStep, _nextBrandish;
-        private MeleeCombatant _outOfReach;
-        private float _outOfReachUntil;
+        private readonly List<(MeleeCombatant one, float until)> _leftAlone = new List<(MeleeCombatant one, float until)>();
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
@@ -224,6 +223,7 @@ namespace MedievalCombat.AI
                 Mine.Motor.Steer(-1f, 0f, false); // letting it run out takes far too long
             }
 
+            _leftAlone.Clear(); // on foot he gets at others
             Rider.Of(_self).TryDismount();
             return true;
         }
@@ -256,9 +256,9 @@ namespace MedievalCombat.AI
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
-            if (alive && _leansOutFor == opponent && Time.time > _pickedAt + LeansOutFor)
+            if (alive && Mine != null && _leansOutFor == opponent && Time.time > _leansOutUntil)
             {
-                LeaveAlone(opponent); // he does not ride up and down before him
+                LeaveAlone(opponent, RidesOnFor); // he does not ride up and down before him
                 alive = false;
             }
 
@@ -280,16 +280,20 @@ namespace MedievalCombat.AI
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
             // The nearest few are looked at closely: is there a wall between them and him?
-            bool ridesOn = _errand != null && Mine != null; // past those whom no horse gets to, to the first he can ride at
-            LookedAt.Clear();
-            for (int look = 0; look < (ridesOn ? LooksAt : 3) && best == null; look++)
+            bool ridesOn = _errand != null && Mine != null;
+            if (ridesOn)
+            {
+                best = FirstHeCanRideAt(at, sight, out hidden, out bestWaits, out hiddenWaits);
+            }
+
+            for (int look = 0; look < 3 && best == null && !ridesOn; look++)
             {
                 MeleeCombatant pick = null;
                 bool pickWaits = false;
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || IsLeftAlone(one, at) || (ridesOn && LookedAt.Contains(one)) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
+                    if (one == null || one == hidden || one == another || one.IsDead || IsLeftAlone(one, at) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
@@ -316,21 +320,15 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                bool up = pick.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(pick) : TowerOf(pick)) != null;
-                if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : HasAStraightWayTo(at, pick)))
+                if (GetsAt(pick, at))
                 {
                     best = pick;
                     bestWaits = pickWaits;
                 }
                 else if (hidden == null)
                 {
-                    LookedAt.Add(pick);
                     hidden = pick;
                     hiddenWaits = pickWaits;
-                }
-                else if (ridesOn)
-                {
-                    LookedAt.Add(pick);
                 }
                 else if (another == null && Station != null)
                 {
@@ -366,12 +364,20 @@ namespace MedievalCombat.AI
             if (_behindSomething && _errand == null && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
                 && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
             {
-                (_outOfReach, _outOfReachUntil) = (hidden, Time.time + ForgetsHim);
+                LeaveAlone(hidden, ForgetsHim);
                 _behindSomething = false;
                 hidden = null;
             }
 
             Engage(best != null ? best : hidden, best != null ? bestWaits : hiddenWaits);
+            _leansOutFor = _leansOutFor == opponent ? _leansOutFor : null;
+        }
+
+        /// <summary>He sees him, and nothing is between them.</summary>
+        private bool GetsAt(MeleeCombatant one, Vector3 at)
+        {
+            bool up = one.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(one) : TowerOf(one)) != null;
+            return NavGround.Current == null || ComesOverTheEdge(one) || (up ? !_self.HasBow || !Blocked(Eye, Chest(one) - Eye) : HasAStraightWayTo(at, one));
         }
 
         /// <summary>How little he wants to go for this one: mostly how far he is, and how many are at him already.</summary>

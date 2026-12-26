@@ -154,7 +154,8 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>The first stands at the back of a narrow court that no horse gets into, the other behind it in the open.</summary>
+        /// <summary>The first stands at the back of a narrow court that no horse gets into, the other behind it in the open.
+        /// He rides 28 m to the first, leaves him, and goes 30 m round the court to the next: that may take over 10 s.</summary>
         [UnityTest]
         public IEnumerator OnHisOwn_HeStaysInTheSaddle_AndLeavesOneWhomNoHorseGetsTo_ForTheNext()
         {
