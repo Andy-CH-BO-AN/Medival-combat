@@ -29,7 +29,7 @@ namespace MedievalCombat.Invasions
         private const int WallOfShields = 17, InABuilding = 6, BeforeATunnel = 25, Gladiators = 10, HisSquad = 10, Women = 12, PerFrame = 6;
         /// <summary>
         /// On the wall, on either flank of a gate: before which gaps in the battlements the archers stand, and before
-        /// which the others, on both sides of each ladder (<see cref="Escalade.Gaps"/>). These go no further from there than this (m).
+        /// which the others, on both sides of each of the three ladders nearest to the gate (<see cref="Escalade.Gaps"/>). These go no further from there than this (m).
         /// </summary>
         private static readonly float[] ArchersGaps = { 8f, 9f, 10f }, GuardsGaps = { 1f, 3f, 5f, 7f };
         private const float WallLeash = 12f;

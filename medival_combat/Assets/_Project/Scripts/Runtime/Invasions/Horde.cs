@@ -777,6 +777,11 @@ namespace MedievalCombat.Invasions
             {
                 goal.Before = goal.Place = BehindRam(road, InFront(band)); // ready to take the place of the next who falls, and to rush in
             }
+            else if (goal == band.Climb && FollowsTheRam(band))
+            {
+                int before = _bands.Count(b => b.Road == road && b.Kind == Kind.Stormers && b.Squad.Standing > 0) + _bands.TakeWhile(b => b != band).Count(b => b.Road == road && b.Squad.Standing > 0 && FollowsTheRam(b));
+                goal.Before = goal.Place = BehindRam(road, before);
+            }
             else if (goal == band.Climb)
             {
                 Vector3 top = road.Walls.Rally(band.Flank, InFront(band));

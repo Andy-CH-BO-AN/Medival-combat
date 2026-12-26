@@ -30,8 +30,8 @@ namespace MedievalCombat.Invasions
         private const float Lane = 13.4f, Straight = 11f, Turned = 17f;
         /// <summary>The men stand between that lane and the wall (as far out as the city's plan counts), the first band this far from the gate's tower and the next so far behind it (m).</summary>
         private const float MensLane = 162.5f, FirstBand = 122f, BandsApart = 12f;
-        /// <summary>From here others come for the fallen (m).</summary>
-        private const float ComeFrom = 165f;
+        /// <summary>From here others come for the fallen (m): behind the last of the first, and this side of those of the other gate.</summary>
+        private const float ComeFrom = 178f;
         /// <summary>Whoever has no hand at a ladder stays so far behind the last, one band behind the other (m).</summary>
         private const float KeepsBehind = 14f, BehindEachOther = 5f;
 

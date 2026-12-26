@@ -71,7 +71,9 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = transform.position;
-            if (Flat(there.Foot - at).sqrMagnitude > ChoosesFrom * ChoosesFrom)
+            float together = Mathf.Max(SamePlace, there.Shape.Together);
+            bool hasChosen = _wallLadder != null && Time.time < _nextChoice + ChoosesEvery && Flat(_wallLadder.Foot - there.Foot).sqrMagnitude < together * together;
+            if (!hasChosen && Flat(there.Foot - at).sqrMagnitude > ChoosesFrom * ChoosesFrom) // on his way to another one he may get further from this
             {
                 return false;
             }

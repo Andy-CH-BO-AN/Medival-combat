@@ -3,6 +3,7 @@ using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.Arena;
 using UnityEngine;
+using C = MedievalCombat.Arena.RomanCityLayout;
 
 namespace MedievalCombat.Invasions
 {
@@ -83,6 +84,14 @@ namespace MedievalCombat.Invasions
             }
         }
 
+        /// <summary>Of archers who have come up the road later: as long as the ram is on the bridge before them nobody gets past it, and they go behind the others.</summary>
+        private static bool FollowsTheRam(Band band)
+        {
+            Road road = band.Road;
+            float bridgeEnds = InvasionRoads.NarrowOf(road.Gate).from;
+            return band.Kind == Kind.Bowmen && road.Ram != null && !road.Doors.IsOpen && bridgeEnds > 0f && road.Ram.Out > bridgeEnds && InvasionRoads.MetresFrom(road.Gate, band.Squad.Centre) > road.Ram.Out;
+        }
+
         /// <summary>
         /// Of archers on foot: they shoot as long as anybody holds the wall and the gate is held. With nobody left up there they go up
         /// the ladders themselves, or in by the broken gate.
@@ -98,7 +107,7 @@ namespace MedievalCombat.Invasions
             Road road = band.Road;
             float since = Time.time - road.Doors.OpenedAt;
             bool isFree = road.Doors.IsOpen && !road.Grating.IsShut && (since >= ArchersWait || (since >= BowmenFollow && road.Shields == null));
-            band.Shoots = !_leaves && _charges && band.Storms && !isFree && road.BowPlaces.Count > 0 && (road.WallHeld || (!road.Doors.IsOpen && !road.Walls.IsUp(band.Flank)));
+            band.Shoots = !_leaves && _charges && band.Storms && !isFree && !FollowsTheRam(band) && road.BowPlaces.Count > 0 && (road.WallHeld || (!road.Doors.IsOpen && !road.Walls.IsUp(band.Flank)));
             foreach (DuelistBrain man in band.Squad.Members)
             {
                 if (man == null || man.Self.IsDead)
@@ -116,9 +125,15 @@ namespace MedievalCombat.Invasions
                     continue;
                 }
 
-                if (man.Self.OnLadder != null || Colosseum.IsOnTheWalk(man.transform.position))
+                C.Locate(man.transform.position.x, man.transform.position.z, out _, out float d);
+                if (man.Self.OnLadder != null || d < C.WallD + C.WallHalf)
                 {
-                    continue; // he is up already, and fights on there
+                    if (man.Station != null)
+                    {
+                        man.Hold(null);
+                    }
+
+                    continue; // he is up or in already, and fights on there
                 }
 
                 int has = man.Station != null ? road.BowPlaces.FindIndex(p => p == man.Station.Place) : -1;
