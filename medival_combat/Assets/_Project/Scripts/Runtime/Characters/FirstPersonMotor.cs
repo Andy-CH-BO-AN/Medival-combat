@@ -190,11 +190,11 @@ namespace MedievalCombat.Characters
             }
 
             bool grounded = _controller.isGrounded;
-            _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + dt;
+            _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + AtMost(dt, coyoteTime);
 
             UpdatePlanarVelocity(grounded, dt);
             UpdateVerticalVelocity(grounded, dt);
-            _timeSinceJumpRequested += dt; // after it was looked at: in a frame longer than the buffer it would be over before that
+            _timeSinceJumpRequested += AtMost(dt, jumpBufferTime);
 
             Vector3 shove = Vector3.zero;
             if (_knockback.sqrMagnitude > 1e-6f)
@@ -205,10 +205,13 @@ namespace MedievalCombat.Characters
             }
 
             // In the air he goes as far as at the mean of his speed before and after this step: as high in long frames as in short ones.
-            float rises = _timeSinceGrounded > 0f ? _verticalVelocity - gravity * dt * 0.5f : _verticalVelocity;
+            float rises = _timeSinceGrounded > 0f && (_controller.collisionFlags & CollisionFlags.Above) == 0 ? _verticalVelocity - gravity * dt * 0.5f : _verticalVelocity;
             _controller.Move((_planarVelocity + Vector3.up * rises) * dt + shove);
             WatchTheFall();
         }
+
+        /// <summary>However long a frame lasts, something that is good for so long (s) is still good in the frame after it.</summary>
+        private static float AtMost(float dt, float goodFor) => Mathf.Min(dt, Mathf.Max(goodFor, 0.001f));
 
         private void WatchTheFall()
         {

@@ -150,7 +150,7 @@ namespace MedievalCombat.Tests
                 peak = Mathf.Max(peak, _player.transform.position.y);
             }
 
-            Assert.That(peak - startY, Is.GreaterThan(0.6f));
+            Assert.That(peak - startY, Is.GreaterThan(0.6f), "well off the ground: at 60 frames a second it is 1.1 m");
         }
 
         [UnityTest]

@@ -271,6 +271,22 @@ namespace MedievalCombat.Tests
             Assert.That(mount.Motor.Speed, Is.GreaterThan(10f));
         }
 
+        /// <summary>A frame may be longer than the time a jump asked for stays good.</summary>
+        [UnityTest]
+        public IEnumerator WithFourFramesASecond_ItStillJumps()
+        {
+            Mount mount = _world.Mount(1, Vector3.zero);
+            yield return new WaitForSeconds(0.5f);
+            TestClock.Fast(4);
+            yield return null;
+            bool jumped = false;
+            mount.Motor.Jumped += () => jumped = true;
+            mount.Motor.RequestJump();
+            yield return null;
+            yield return null;
+            Assert.That(jumped, Is.True);
+        }
+
         // ------------------------------------------------------------------ the rider
 
         [UnityTest]
