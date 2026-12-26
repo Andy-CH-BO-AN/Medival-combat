@@ -137,7 +137,7 @@ namespace MedievalCombat.AI
             Vector3 to = ToOpponent();
             float distance = to.magnitude;
             float bearing = Vector3.SignedAngle(mount.forward, to, Vector3.up);
-            if (Squad != null && Squad.Presses)
+            if (PushesOn)
             {
                 PressOn(to, distance, bearing);
                 return;
@@ -222,6 +222,11 @@ namespace MedievalCombat.AI
                 Mine.Motor.Steer(0f, turn, false);
                 _stuckFor = 0f;
             }
+            else if (_errand is { MeetsShields: false })
+            {
+                Vector3 way = RoundHisOwn(to);
+                Head(way, Mathf.Abs(bearing) > 70f ? 0.7f : 1f, Mathf.Abs(bearing) < 30f);
+            }
             else if (BehindAFriend(to / Mathf.Max(0.01f, distance), WaitsHisTurn))
             {
                 Mine.Motor.Steer(0f, turn, false);
@@ -237,13 +242,13 @@ namespace MedievalCombat.AI
         /// <summary>Storming a place he does not turn round for one he has ridden past.</summary>
         private bool HasPassed(MeleeCombatant one, Vector3 at)
         {
-            if (Mine == null || !Squad.Presses)
+            if (Mine == null || !PushesOn)
             {
                 return false;
             }
 
             Vector3 to = Flat(one.transform.position - at);
-            return to.sqrMagnitude > OwnSkin * OwnSkin && Vector3.Angle(Mine.transform.forward, to) > 100f && Mine.Motor.Speed > ChargeSpeed * 0.5f;
+            return to.sqrMagnitude > OwnSkin * OwnSkin && Vector3.Angle(Mine.transform.forward, to) > 100f && (_errand != null || Mine.Motor.Speed > ChargeSpeed * 0.5f);
         }
 
         /// <summary>How much room there is where they fight: he rides out and circles no wider than that.</summary>
@@ -289,7 +294,7 @@ namespace MedievalCombat.AI
         /// <summary>In a squad that skirmishes: he rides on with the others and shoots from the saddle at whoever he sees, on the ground or up on a wall.</summary>
         private bool ShootsRiding(float dt)
         {
-            if (Mine == null || !_self.HasBow || Squad == null || !Squad.Skirmishes)
+            if (Mine == null || !_self.HasBow || Squad == null || !Squad.Skirmishes || _errand != null)
             {
                 return false;
             }

@@ -197,7 +197,7 @@ namespace MedievalCombat.AI
         /// <summary>How many riders it could form a wedge of.</summary>
         public int Riders => _members.FindAll(Rides).Count;
 
-        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.HasBow && man.Station == null;
+        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.HasBow && man.Station == null && !man.IsOnHisOwn;
 
         /// <summary>Its riders charge these together.</summary>
         /// <param name="once">One charge, and they do not gather again.</param>
@@ -293,6 +293,11 @@ namespace MedievalCombat.AI
             return Flat(at - _post).sqrMagnitude > leash * leash && Flat(at - _point).sqrMagnitude > leash * leash;
         }
 
+        /// <summary>Storming a place the point goes no further before the middle of its men than this (m).</summary>
+        private const float GoesBefore = 22f;
+        /// <summary>Each of them is on an errand of his own.</summary>
+        private bool _nobodyFollows;
+
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>Takes him in; his rank is the order of joining.</summary>
@@ -310,7 +315,7 @@ namespace MedievalCombat.AI
         {
             Standing = 0;
             Leader = null;
-            int riding = 0, fighting = 0, afoot = 0;
+            int riding = 0, fighting = 0, afoot = 0, alone = 0;
             DuelistBrain aloft = null;
             Vector3 sum = Vector3.zero;
             _astray = 0f;
@@ -323,6 +328,7 @@ namespace MedievalCombat.AI
 
                 Standing++;
                 riding += man.Self.Ride != null ? 1 : 0;
+                alone += man.IsOnHisOwn ? 1 : 0;
                 if (man.Aloft || man.HasOwnTask)
                 {
                     aloft ??= man; // the others go on without him
@@ -348,6 +354,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            _nobodyFollows = alone == Standing;
             Leader ??= aloft;
             Centre = afoot > 0 ? sum / afoot : Leader.transform.position;
             _astray /= Mathf.Max(1, afoot);
@@ -382,7 +389,7 @@ namespace MedievalCombat.AI
         /// <summary>Picks whom to go for, and the way there.</summary>
         internal void Plan(IReadOnlyList<Squad> all)
         {
-            if (Standing == 0 || Wedge != null)
+            if (Standing == 0 || Wedge != null || _nobodyFollows)
             {
                 return;
             }
@@ -505,7 +512,9 @@ namespace MedievalCombat.AI
             }
 
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow || Gallops ? 2f : 1f) * Patience; // further ahead of them, so that they run
-            if (Standing == 0 || (Engaged && !ordered && !GoesOn) || _astray > patience)
+            // Storming a place it waits for nobody, or its foremost would hold up everybody behind them in the gate; it only does not lose them.
+            bool waits = Presses ? Flat(_point - Centre).sqrMagnitude > GoesBefore * GoesBefore : _astray > patience;
+            if (Standing == 0 || _nobodyFollows || (Engaged && !ordered && !GoesOn) || waits)
             {
                 _movedAt = Engaged ? _movedAt : Time.time; // it waits for its men, who are to run
                 return;

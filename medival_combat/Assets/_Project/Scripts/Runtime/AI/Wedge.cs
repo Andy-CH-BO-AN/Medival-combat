@@ -224,7 +224,7 @@ namespace MedievalCombat.AI
 
         internal void Tick(float dt)
         {
-            _riders.RemoveAll(r => r == null || r.Self.IsDead || r.Self.Ride == null);
+            _riders.RemoveAll(r => r == null || r.Self.IsDead || r.Self.Ride == null || r.IsOnHisOwn);
             IsOver |= _riders.Count < (Lead != null ? LeastRiders - 1 : LeastRiders);
             if (IsOver || NeedsTarget)
             {

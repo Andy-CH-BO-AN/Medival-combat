@@ -96,6 +96,11 @@ namespace MedievalCombat.AI
         private bool BeyondHisPost(MeleeCombatant one)
         {
             Vector3 at = one.transform.position;
+            if (Station == null && _errand != null)
+            {
+                return IsNoAffairOfHisErrand(at);
+            }
+
             if (Station == null)
             {
                 // Under orders, or on guard behind a gate. An archer shoots as far as he can see: he does not go after them.

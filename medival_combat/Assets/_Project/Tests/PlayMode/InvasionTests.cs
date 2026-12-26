@@ -128,6 +128,36 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>They ride 134 m, those of the west over the bridge, and have to break the shields in the gate: that takes a good minute.</summary>
+        [UnityTest]
+        public IEnumerator ThroughTheOpenGate_TheyRideOnAndFight_AndNobodyStandsAboutBehindIt()
+        {
+            yield return LoadInvasion("temple", 150, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            Horde horde = invasion.Horde;
+            DuelistBrain[] first = horde.Men.Select(m => m.GetComponent<DuelistBrain>()).ToArray();
+            bool GotOn(DuelistBrain man)
+            {
+                Vector3 at = man.transform.position;
+                return man.Opponent != null || (D(at) < RomanCityLayout.WallD - 3f && Posts.All.Take(2).All(p => (p.Place - at).magnitude > 30f));
+            }
+
+            const int hemmedIn = 2; // one or the other may have been thrown, or have no room for his horse
+            float end = Time.time + 110f;
+            for (bool done = false; !done;)
+            {
+                DuelistBrain[] left = first.Where(m => m != null && !Man(m).IsDead).ToArray();
+                int on = left.Count(GotOn);
+                done = on >= left.Length * 0.8f;
+                Assert.That(horde.IdleInTheGate, Is.LessThanOrEqualTo(hemmedIn), $"so many have stood behind a gate for {Horde.StandsAbout} s with nobody to fight, see {Horde.FilePath}");
+                Assert.That(Time.time, Is.LessThan(end), $"only {on} of {left.Length} are in the city or fight, see {Horde.FilePath}");
+                yield return null;
+            }
+        }
+
         /// <summary>The ladders are carried 126 m and the ram is pushed 110 m, and then it needs a dozen blows: a minute and a half.</summary>
         [UnityTest]
         public IEnumerator TheMenOnFoot_ClimbTheWallAndRamTheGateAtOnce_AndComeInWhenItBreaks()
