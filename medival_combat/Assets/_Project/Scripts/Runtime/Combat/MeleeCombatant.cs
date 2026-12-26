@@ -2216,8 +2216,8 @@ namespace MedievalCombat.Combat
         {
             BodyZone zone = candidate.Zone.Zone;
             bool thrust = CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
-            float heart = Morale.Of(this); // his mount is faster by it already: that is not to count twice
-            float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust) / (Ride != null ? heart : 1f);
+            float heart = Morale.Of(this);
+            float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust);
             contactSpeed = Mathf.Max(0f, contactSpeed + ride);
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             speedFactor *= RideDamageFactor(ride);
