@@ -87,6 +87,8 @@ namespace MedievalCombat.Invasions
         public PlayerOrders Orders { get; private set; }
         /// <summary>Senators are left in the arena only, and everybody has fallen back to the sand.</summary>
         public bool StandsLast { get; private set; }
+        /// <summary>Raised when a place is given up.</summary>
+        public event System.Action<Held> LostOne;
 
         // ------------------------------------------------------------------ drawn up
 
@@ -323,7 +325,7 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            if (!StandsLast && _senators.Left > 0 && _senators.Refuges.All(r => r.IsLast || r.Left == 0))
+            if (!StandsLast && _senators.Left > 0 && _senators.Led == 0 && _senators.Refuges.All(r => r.IsLast || r.Left == 0))
             {
                 StandLast();
             }
@@ -347,6 +349,7 @@ namespace MedievalCombat.Invasions
         private void GiveUp(Held held)
         {
             held.Lost = true;
+            LostOne?.Invoke(held);
             FallBack(held.Men);
             if (held.Squads.Count > 1)
             {

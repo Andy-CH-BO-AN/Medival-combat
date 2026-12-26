@@ -13,6 +13,8 @@ namespace MedievalCombat.Arena
     public sealed partial class Colosseum
     {
         private const float WalkY = 7.2f, TowerHalf = 3.6f, TowerFront = -4.4f, TowerBack = 2.1f, TowerRoof = 11.1f, WallThick = 0.75f;
+        /// <summary>The outer face of a gate, and how far in from it the slot of its grating is.</summary>
+        private const float GateFront = -3.2f, SlotIn = 1.25f;
         private const float WallOut = -C.WallHalf, WallIn = C.WallHalf;
         private static readonly Color Tufa = new Color(0.80f, 0.70f, 0.58f), TufaDark = new Color(0.70f, 0.60f, 0.49f);
 
@@ -73,6 +75,29 @@ namespace MedievalCombat.Arena
 
         /// <summary>The part of a run between the towers at its ends, along it (m).</summary>
         private static (float x0, float x1) Between(Run run, float length) => (run.Gate >= 0 ? 0f : TowerHalf - 0.15f, run.StairsAtEnd ? length : length - TowerHalf + 0.15f);
+
+        /// <summary>A way through one of the city's gates: where its grating comes down, the way it looks (to the country), its width and the height of its crown (m).</summary>
+        public readonly struct GateWay
+        {
+            public readonly Vector3 Foot, Outward;
+            public readonly float Wide, High;
+
+            public GateWay(Vector3 foot, Vector3 outward, float wide, float high) => (Foot, Outward, Wide, High) = (foot, outward, wide, high);
+        }
+
+        /// <summary>The ways through a gate: one, or in the broad ones three.</summary>
+        public static IEnumerable<GateWay> WaysOf(int gate)
+        {
+            C.Street street = C.MainStreets[gate];
+            Bay bay = AtWall(street.Theta);
+            foreach (Hole hole in WaysThrough(street.Width * 0.5f + 0.4f))
+            {
+                yield return new GateWay(bay.At(hole.X, 0f, GateFront + SlotIn - 0.12f), -bay.Out, hole.Half * 2f, hole.Top); // before the one that hangs there
+            }
+        }
+
+        /// <summary>The drum in the chamber over a gate from which its grating hangs.</summary>
+        public static Vector3 WindlassOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, WalkY + 1.25f, GateFront + SlotIn);
 
         private static int MerlonsAlong(float metres) => Mathf.Max(1, Mathf.RoundToInt(metres / 2f));
 
@@ -362,27 +387,13 @@ namespace MedievalCombat.Arena
         {
             C.Street street = C.MainStreets[gate];
             Bay bay = AtWall(street.Theta);
-            float half = street.Width * 0.5f + 0.4f, front = -3.2f, back = 2.1f;
+            float half = street.Width * 0.5f + 0.4f, front = GateFront, back = 2.1f;
             foreach (float s in new[] { -1f, 1f })
             {
                 Tower(bay, s * (half + TowerHalf), gate * 7 + (s > 0f ? 3 : 0), TowerRoof + 1.3f);
             }
 
-            bool broad = half > 5f;
-            float wide = broad ? 5.4f : 5.0f, rise = wide * 0.5f;
-            var holes = new List<Hole>();
-            if (broad)
-            {
-                float side = (half + wide * 0.5f) * 0.5f + 0.05f, narrow = Mathf.Min(1.9f, half - wide * 0.5f - 0.9f);
-                holes.Add(new Hole(-side, narrow, 0f, 2.3f, narrow * 0.5f));
-                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
-                holes.Add(new Hole(side, narrow, 0f, 2.3f, narrow * 0.5f));
-            }
-            else
-            {
-                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
-            }
-
+            List<Hole> holes = WaysThrough(half);
             MeshBuilder stone = Mesh(Part.Facade), trim = Mesh(Part.Trim), brick = Mesh(Part.Brick);
             stone.Tint = Tufa * 1.06f;
             List<Hole> toCountry = Windows(half, true), toTown = Windows(half, false);
@@ -414,7 +425,7 @@ namespace MedievalCombat.Arena
             Hole main = holes[holes.Count / 2];
             // The grating hangs drawn up in its slot; its points show under the crown of the arch.
             var slot = new Bay(bay.At(0f, 0f, front), bay.Along, bay.Out);
-            Portcullis(slot, main.Arch, 1.25f, main.Top - 1.1f);
+            Portcullis(slot, main.Arch, SlotIn, main.Top - 1.1f);
             // The leaves stand open against the sides of the passage.
             foreach (float s in new[] { -1f, 1f })
             {
@@ -479,6 +490,27 @@ namespace MedievalCombat.Arena
             {
                 HangCloth(new Bay(bay.At(0f, 0f, back), -bay.Along, -bay.Out), s * (half + TowerHalf), 6.6f, -0.42f, 1.5f, 4.1f, 4, Madder);
             }
+        }
+
+        /// <summary>The ways through a gate of this half width: for carts in the middle, and beside it for people.</summary>
+        private static List<Hole> WaysThrough(float half)
+        {
+            bool broad = half > 5f;
+            float wide = broad ? 5.4f : 5.0f, rise = wide * 0.5f;
+            var holes = new List<Hole>();
+            if (broad)
+            {
+                float side = (half + wide * 0.5f) * 0.5f + 0.05f, narrow = Mathf.Min(1.9f, half - wide * 0.5f - 0.9f);
+                holes.Add(new Hole(-side, narrow, 0f, 2.3f, narrow * 0.5f));
+                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
+                holes.Add(new Hole(side, narrow, 0f, 2.3f, narrow * 0.5f));
+            }
+            else
+            {
+                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
+            }
+
+            return holes;
         }
 
         /// <summary>The windows of the chamber over a gate.</summary>

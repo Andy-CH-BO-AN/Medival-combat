@@ -64,6 +64,18 @@ namespace MedievalCombat.Tests
             Assert.That(invasion.Horde.Men.Select(m => D(m.transform.position)), Is.All.GreaterThan(RomanCityLayout.PlateauD), "out in the country");
             Assert.That(Vector3.Distance(invasion.Player.transform.position, invasion.Plan.Post.Place), Is.LessThan(1f), "the player is at his post, where no horse gets to");
 
+            // Behind every post there is linen, and over every gate a rope that he may cut once.
+            Assert.That(UnityEngine.Object.FindObjectsByType<BandagePlace>().Length, Is.EqualTo(Posts.All.Count));
+            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
+            Assert.That(ropes.Length, Is.EqualTo(RomanCityLayout.MainStreets.Length));
+            GateRope rope = ropes.First(r => r.Number != invasion.Plan.Post.Gate);
+            rope.UseMine();
+            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
+            Assert.That((rope.MineVerb, Physics.Raycast(rope.Gate.Place + new Vector3(0f, 1f, 0f) - 2f * Outward(rope.Number), Outward(rope.Number), 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
+            invasion.Player.Health.ApplyHit(new HitInfo(BodyZone.Torso, 60f, false, invasion.Player.transform.position, Vector3.back, 5f, null, null));
+            invasion.Player.Health.Mend(1000f);
+            Assert.That(invasion.Player.Health.Current, Is.EqualTo(invasion.Player.Health.Max));
+
             invasion.Player.Health.SetMax(100000f); // he only looks on
             yield return Until(() => invasion.Horde.Men.Count(m => D(m.transform.position) < RomanCityLayout.OuterD) >= 8, 45f, "most are in the streets");
             MeleeCombatant rider = invasion.Horde.Men[0];
@@ -97,6 +109,10 @@ namespace MedievalCombat.Tests
             Assert.That(garrison.Men.Count, Is.GreaterThan(130), "and the citizens");
 
             Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all senators have found room");
+            Refuge temple = invasion.Senators.Refuges.First(r => r.Name == "大神廟");
+            int senators = invasion.Senators.Left;
+            invasion.Senators.Lead(temple);
+            Assert.That((invasion.Senators.Led, temple.Left, invasion.Senators.Left), Is.EqualTo((Senators.AtOnce, temple.Quota - Senators.AtOnce, senators)), "some come along with him");
             Assert.That(garrison.His.Members.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True, garrison.Orders.Said);
             Assert.That(invasion.Host.Squads.Where(s => s.Order == SquadOrder.Follow), Is.EqualTo(new[] { garrison.His }), "nobody else is his to order about");
@@ -135,6 +151,8 @@ namespace MedievalCombat.Tests
 
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
         }
+
+        private static Vector3 Outward(int gate) => ColosseumLayout.Normal(RomanCityLayout.MainStreets[gate].Theta);
 
         private static float D(Vector3 at)
         {

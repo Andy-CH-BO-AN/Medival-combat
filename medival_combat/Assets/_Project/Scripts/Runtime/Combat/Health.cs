@@ -68,6 +68,15 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>His wounds are bound: he gets back so much, but no more than he has when he is whole.</summary>
+        public void Mend(float amount)
+        {
+            if (!IsDead)
+            {
+                Current = Mathf.Min(Max, Current + Mathf.Max(0f, amount));
+            }
+        }
+
         public void Revive()
         {
             Current = Max;
