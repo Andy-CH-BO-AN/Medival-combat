@@ -112,13 +112,56 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < count; i++)
             {
                 Run run = Runs[i % 2 == 0 ? after : before];
-                Vector3 a = L.Point(run.From, C.WallD), b = L.Point(run.To, C.WallD), along = (b - a).normalized;
-                (float x0, float x1) = Between(run, Vector3.Distance(a, b));
-                int merlons = MerlonsAlong(x1 - x0), gap = 1 + i / 2 * 2;
-                float x = Mathf.Lerp(x0, x1, (i % 2 == 0 ? gap : merlons - gap) / (float)merlons);
-                Vector3 outward = new Vector3(along.z, 0f, -along.x);
-                yield return (a + along * x + outward * (WallIn - 0.75f) + Vector3.up * WalkY, outward);
+                int gap = 1 + i / 2 * 2;
+                yield return Gap(run, i % 2 == 0 ? gap : Gaps(run) - gap);
             }
+        }
+
+        /// <summary>All such places so near to this one (m), the nearest first.</summary>
+        public static List<(Vector3 at, Vector3 facing)> GapsNear(Vector3 place, float within)
+        {
+            var near = new List<(Vector3 at, Vector3 facing)>();
+            foreach (Run run in Runs)
+            {
+                for (int gap = 1; gap < Gaps(run); gap++)
+                {
+                    (Vector3 at, Vector3 facing) one = Gap(run, gap);
+                    if ((one.at - place).sqrMagnitude < within * within)
+                    {
+                        near.Add(one);
+                    }
+                }
+            }
+
+            near.Sort((a, b) => (a.at - place).sqrMagnitude.CompareTo((b.at - place).sqrMagnitude));
+            return near;
+        }
+
+        /// <summary>He is up on the walk along the city's wall.</summary>
+        public static bool IsOnTheWalk(Vector3 at)
+        {
+            C.Locate(at.x, at.z, out _, out float d);
+            return Mathf.Abs(at.y - WalkY) < 1.2f && Mathf.Abs(d - C.WallD) < C.WallHalf + 1f;
+        }
+
+        private static int Gaps(Run run) => MerlonsAlong(Length(run, out float x0, out _, out _) - x0);
+
+        /// <returns>Where it ends, along it (m).</returns>
+        private static float Length(Run run, out float x0, out Vector3 a, out Vector3 along)
+        {
+            a = L.Point(run.From, C.WallD);
+            Vector3 b = L.Point(run.To, C.WallD);
+            along = (b - a).normalized;
+            float x1;
+            (x0, x1) = Between(run, Vector3.Distance(a, b));
+            return x1;
+        }
+
+        private static (Vector3 at, Vector3 facing) Gap(Run run, int gap)
+        {
+            float x1 = Length(run, out float x0, out Vector3 a, out Vector3 along), x = Mathf.Lerp(x0, x1, gap / (float)Gaps(run));
+            var outward = new Vector3(along.z, 0f, -along.x);
+            return (a + along * x + outward * (WallIn - 0.75f) + Vector3.up * WalkY, outward);
         }
 
         private static Bay AtWall(float theta) => new Bay(L.Point(theta, C.WallD), L.Tangent(theta), -L.Normal(theta));

@@ -66,7 +66,7 @@ namespace MedievalCombat.Invasions
 
             Vector3 wall = Colosseum.OnTheWall(0, 0.62f);
             C.Locate(wall.x, wall.z, out float at, out _);
-            all.Add(new Post("wall", "城牆", "東北門旁的走道，適合弓箭", 0, wall, L.Normal(at), L.Point(at, C.WallD - 6f)));
+            all.Add(new Post("wall", "城牆", "東北門旁的走道，你帶十個弓手", 0, wall, L.Normal(at), L.Point(at, C.WallD - 6f)));
 
             Vector3 temple = Colosseum.TempleFoot;
             all.Add(new Post("temple", "大神廟", "台階上只有一扇門", 1, temple + new Vector3(0f, Colosseum.TempleFloor, 11.5f), Vector3.back, temple + Vector3.back * 5f));

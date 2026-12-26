@@ -47,9 +47,11 @@ namespace MedievalCombat.Invasions
             }
 
             float since = _invasion.SinceState;
-            if (_invasion.Current == Invasion.State.Horn && since < TellSeconds)
+            if (_invasion.Current == Invasion.State.Horn && since < TellSeconds && !MenuInput.ListHeld)
             {
-                Say($"號角響了，日耳曼人快到了。守住{_invasion.Plan.Post.Name}", 56f, Mathf.Clamp01((TellSeconds - since) / FadeSeconds) * 0.95f);
+                float alpha = Mathf.Clamp01((TellSeconds - since) / FadeSeconds);
+                Say($"號角響了，日耳曼人快到了。守住{_invasion.Plan.Post.Name}", 56f, alpha * 0.95f);
+                Say(MenuInput.UsingPad ? "按住 View 看元老" : "按住 Tab 看小隊的命令和元老", 100f, alpha * 0.8f);
             }
             else if (MenuInput.ListHeld)
             {

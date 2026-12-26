@@ -81,6 +81,37 @@ namespace MedievalCombat.Tests
             Assert.That(held, Is.GreaterThan(5f));
         }
 
+        /// <summary>The riders have to come within a bow's shot first: some 20 s.</summary>
+        [UnityTest]
+        public IEnumerator OnTheWall_HisSquadShootFromTheBattlements()
+        {
+            yield return LoadInvasion("wall", 12, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 90f, "they are drawn up");
+            invasion.Player.Health.SetMax(100000f);
+            Squad his = invasion.Garrison.His;
+            Assert.That(his.Members.Select(m => m.Self.HasBow), Is.All.True);
+            yield return Until(() => his.Members.All(m => m.AtStation), 15f, "each at a gap in the battlements");
+            yield return Until(() => his.Members.Any(m => m != null && m.Self.IsDrawing), 40f, "they shoot");
+        }
+
+        [UnityTest]
+        public IEnumerator FromTheirGapsOnTheWall_HisSquadComeDownWhenTheyAreToldTo()
+        {
+            yield return LoadInvasion("wall", 5, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 90f, "they are drawn up");
+            Squad his = invasion.Garrison.His;
+            yield return Until(() => his.Members.All(m => m.AtStation), 15f, "each at a gap in the battlements");
+            Assert.That(invasion.Garrison.Orders.Count(PlayerOrders.Group.Mine).free, Is.EqualTo(his.Members.Count), "they are his to order about");
+            Vector3 street = invasion.Plan.Post.Before;
+            invasion.Player.GetComponent<FirstPersonMotor>().Teleport(street, 0f);
+            Assert.That(invasion.Garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True);
+            yield return Until(() => his.Members.All(m => m == null || m.Self.IsDead || m.Station == null), 3f, "they come down after him");
+        }
+
         /// <summary>He lies there for 15 s.</summary>
         [UnityTest]
         public IEnumerator WhenHeFalls_ItGoesOn_AndHeComesOutOfTheArena()
