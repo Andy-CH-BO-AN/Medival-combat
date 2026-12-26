@@ -68,6 +68,7 @@ namespace MedievalCombat.Invasions
         private Citizens _citizens;
         private Squad _gladiators, _his;
         private Held _need;
+        private Vector3 _home;
         private Senators _senators;
         private int _onTheSand;
         private float _nextLook = float.PositiveInfinity; // until they are all there
@@ -209,7 +210,7 @@ namespace MedievalCombat.Invasions
             }
 
             _gladiators = squad;
-            squad.Waits = door;
+            squad.Waits = _home = door;
             squad.WayTo = enemy => _need != null && Flat(enemy.Centre - _need.Rally).sqrMagnitude < Goes * Goes && IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
         }
 
@@ -297,6 +298,8 @@ namespace MedievalCombat.Invasions
         /// <summary>The player has fallen: his squad does as it sees fit.</summary>
         public void Leave()
         {
+            StopAllCoroutines();
+            _nextLook = float.PositiveInfinity; // no more horns
             if (Orders != null)
             {
                 Orders.Dismiss();
@@ -314,7 +317,7 @@ namespace MedievalCombat.Invasions
             _men.RemoveAll(m => m == null);
             foreach (Held held in _held)
             {
-                if (!held.Lost && held.Quota > 0 && held.Men.Standing <= held.Quota * TooFew && !held.IsTunnel && (held.Men.Standing == 0 || _horde.Near(held.Place, Near) > 0))
+                if (!held.Lost && held.Quota > 0 && held.Men.Standing <= held.Men.Members.Count * TooFew && !held.IsTunnel && (held.Men.Standing == 0 || _horde.Near(held.Place, Near) > 0))
                 {
                     Lose(held);
                 }
@@ -328,7 +331,7 @@ namespace MedievalCombat.Invasions
             if (!StandsLast && _gladiators != null && _gladiators.Standing > 0)
             {
                 _need = Worst();
-                _gladiators.Waits = _need?.Rally ?? _gladiators.Waits;
+                _gladiators.Waits = _need?.Rally ?? _home;
             }
         }
 
@@ -337,8 +340,13 @@ namespace MedievalCombat.Invasions
         /// <summary>A high horn from there, twice, and whoever is left runs for the sand. Of a gate the way up to its archers is free then.</summary>
         private void Lose(Held held)
         {
-            held.Lost = true;
             StartCoroutine(BlowTheRetreat(held.Place, 2));
+            GiveUp(held);
+        }
+
+        private void GiveUp(Held held)
+        {
+            held.Lost = true;
             FallBack(held.Men);
             if (held.Squads.Count > 1)
             {
@@ -355,8 +363,7 @@ namespace MedievalCombat.Invasions
             {
                 if (!held.Lost && !held.IsTunnel)
                 {
-                    held.Lost = true;
-                    FallBack(held.Men);
+                    GiveUp(held);
                 }
             }
 
@@ -367,8 +374,14 @@ namespace MedievalCombat.Invasions
             }
         }
 
+        /// <summary>They run for the sand and strike only at who is upon them; there they stand and fight.</summary>
         private void FallBack(Squad squad)
         {
+            if (squad.Standing == 0)
+            {
+                return;
+            }
+
             foreach (DuelistBrain man in squad.Members)
             {
                 if (man != null && !man.Self.IsDead && man.Station != null)
@@ -378,10 +391,13 @@ namespace MedievalCombat.Invasions
             }
 
             (squad.Formed, squad.Abreast) = (Forming.Loose, 0);
+            squad.OpenUp(rush: true);
             squad.Release();
-            // Before one tunnel and the other in turn, a few steps apart.
+            // Before one tunnel and the other in turn: three abreast, and as many behind them.
+            int place = _onTheSand / 2;
             float theta = L.ExitTunnelDegrees[_onTheSand % 2] * Mathf.Deg2Rad;
-            squad.Waits = L.Point(theta, 0f) * 0.55f + L.Tangent(theta) * ((_onTheSand / 2 % 3 - 1) * 4.5f);
+            squad.Waits = L.Point(theta, 0f) * (0.6f - 0.25f * (place / 3 % 3)) + L.Tangent(theta) * ((place % 3 - 1) * 8f);
+            squad.Ignores = at => !IsOnTheSand(at);
             squad.WayTo = enemy => IsOnTheSand(enemy.Centre) ? enemy.Centre : (Vector3?)null;
             _onTheSand++;
         }

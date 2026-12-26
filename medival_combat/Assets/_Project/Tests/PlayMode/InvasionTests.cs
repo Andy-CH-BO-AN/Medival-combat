@@ -105,14 +105,13 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(120));
 
-            // With next to nobody left at a gate the rest fall back, and its archers are on their own.
+            // A gate where nobody is left is lost.
             Garrison.Held gate = gates[invasion.Plan.Post.Gate];
-            foreach (MeleeCombatant man in gate.Squads[0].Members.Skip(1).Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
+            foreach (MeleeCombatant man in gate.Squads[0].Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
             {
                 Fell(man);
             }
 
-            Fell(gate.Squads[0].Members[0].GetComponent<MeleeCombatant>());
             yield return Until(() => gate.Lost, 3f, "it is given up");
             Assert.That(gates.Count(g => g.Lost), Is.EqualTo(1));
 
@@ -124,9 +123,8 @@ namespace MedievalCombat.Tests
 
             yield return Until(() => garrison.StandsLast, 3f, "the last stand");
             Assert.That(garrison.Places.Where(p => !p.Lost).Count(), Is.EqualTo(ColosseumLayout.ExitTunnelDegrees.Length), "only the tunnels are held");
-            Vector3 waits = gates.First(g => g != gate).Squads[0].Waits.Value;
-            RomanCityLayout.Locate(waits.x, waits.z, out _, out float inside);
-            Assert.That(inside, Is.LessThan(0f), "on the sand");
+            Squad runs = gates.First(g => g != gate).Squads[0];
+            yield return Until(() => D(runs.Centre) < RomanCityLayout.WallD - 20f, 15f, "they have left their gate for the arena");
 
             // Without senators there is nothing left to hold out for.
             foreach (MeleeCombatant senator in invasion.Senators.Refuges.Where(r => r.IsLast).SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
