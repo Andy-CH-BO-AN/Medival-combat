@@ -24,7 +24,10 @@ namespace MedievalCombat.Battles
         /// <summary>A stretch shorter than this is not worth a line (s).</summary>
         private const float ShortestLine = 3f;
 
-        private static readonly string[] PartNames = { "思考", "走動", "姿勢", "武器" };
+        private static readonly string[] PartNames = { "思考", "走動", "姿勢", "武器", "坐騎", "物理", "Update", "動畫", "LateUpdate", "畫面" };
+
+        private const string Heading = "time,field,mine,theirs,civilians,mine_left,theirs_left,thrift,frames,ms,ms_p95,ms_p99,main_ms,render_ms,gpu_ms,"
+            + "thoughts_ms,steps_ms,poses_ms,weapons_ms,mounts_ms,physics_ms,update_ms,animation_ms,late_ms,draw_ms,physics_steps";
 
         /// <summary>What is on show speaks of so many frames, the line in the file of all.</summary>
         private const int Shown = 600;
@@ -35,7 +38,7 @@ namespace MedievalCombat.Battles
         private Func<Heads> _count;
         private Thrift _thrift;
         private double _main, _render, _gpu;
-        private int _timed;
+        private int _timed, _steps;
         private float _from, _nextText;
         private string _text = string.Empty;
         private GUIStyle _style;
@@ -90,6 +93,7 @@ namespace MedievalCombat.Battles
                 _parts[i] = FrameCosts.Take((FrameCosts.Part)i); // of the frame before this one
             }
 
+            int steps = FrameCosts.TakeSteps();
             FrameTimingManager.CaptureFrameTimings();
             if (GamePause.IsPaused || Time.unscaledTime < _from)
             {
@@ -97,6 +101,7 @@ namespace MedievalCombat.Battles
             }
 
             _frames.Add(Time.unscaledDeltaTime * 1000f);
+            _steps += steps;
             for (int i = 0; i < _parts.Length; i++)
             {
                 _sums[i] += _parts[i];
@@ -120,6 +125,7 @@ namespace MedievalCombat.Battles
         private void Show(bool on)
         {
             IsOn = FrameCosts.On = on;
+            FrameLoop.Watch(on);
             if (!on)
             {
                 WriteDown();
@@ -133,7 +139,7 @@ namespace MedievalCombat.Battles
         {
             _frames.Clear();
             Array.Clear(_sums, 0, _sums.Length);
-            (_main, _render, _gpu, _timed) = (0.0, 0.0, 0.0, 0);
+            (_main, _render, _gpu, _timed, _steps) = (0.0, 0.0, 0.0, 0, 0);
             _from = Time.unscaledTime + Settles;
             _nextText = _from + RefreshEvery;
             _text = "量測中…";
@@ -144,6 +150,7 @@ namespace MedievalCombat.Battles
             if (IsOn)
             {
                 FrameCosts.On = false;
+                FrameLoop.Watch(false);
                 WriteDown();
                 Thrift.On = true;
             }
@@ -180,13 +187,13 @@ namespace MedievalCombat.Battles
             string parts = string.Empty;
             for (int i = 0; i < _sums.Length; i++)
             {
-                parts += $"{PartNames[i]} {Each(_sums[i], _frames.Count):0.0}　";
+                parts += (i == (int)FrameCosts.Part.Physics ? "\n" : string.Empty) + $"{PartNames[i]} {Each(_sums[i], _frames.Count):0.0}　";
             }
 
             Heads heads = _count();
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {p95:0.0}　99% {p99:0.0}\n"
                 + $"主執行緒 {Each(_main, _timed):0.0}　繪圖執行緒 {Each(_render, _timed):0.0}　GPU {Each(_gpu, _timed):0.0}\n"
-                + parts + "\n"
+                + parts + $"物理每格 {Each(_steps, _frames.Count):0.0} 次\n"
                 + $"站著 {heads.MineLeft}／{heads.TheirsLeft}／平民 {heads.CiviliansLeft}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
         }
 
@@ -213,12 +220,13 @@ namespace MedievalCombat.Battles
                 cells.Add(Number(Each(sum, _frames.Count)));
             }
 
+            cells.Add(Number(Each(_steps, _frames.Count)));
             string line = string.Join(",", cells);
             try
             {
-                if (!File.Exists(FilePath))
+                if (!HasHeading())
                 {
-                    File.WriteAllText(FilePath, "time,field,mine,theirs,civilians,mine_left,theirs_left,thrift,frames,ms,ms_p95,ms_p99,main_ms,render_ms,gpu_ms,thoughts_ms,steps_ms,poses_ms,weapons_ms\n");
+                    File.AppendAllText(FilePath, Heading + "\n");
                 }
 
                 File.AppendAllText(FilePath, line + "\n");
@@ -228,6 +236,21 @@ namespace MedievalCombat.Battles
             {
                 Debug.LogWarning($"Frame times not written: {problem.Message} ({line})");
             }
+        }
+
+        /// <summary>The last heading in the file is this one; one from an older build has fewer columns.</summary>
+        private static bool HasHeading()
+        {
+            string last = null;
+            if (File.Exists(FilePath))
+            {
+                foreach (string line in File.ReadLines(FilePath))
+                {
+                    last = line.StartsWith("time,", StringComparison.Ordinal) ? line : last;
+                }
+            }
+
+            return last == Heading;
         }
 
         private void OnGUI()
@@ -240,8 +263,8 @@ namespace MedievalCombat.Battles
             MenuStyle.Fit();
             _style ??= new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.UpperLeft };
             _style.normal.textColor = Color.white;
-            MenuStyle.Fill(new Rect(20f, 90f, 700f, 128f), new Color(0f, 0f, 0f, 0.6f));
-            GUI.Label(new Rect(32f, 96f, 680f, 120f), _text, _style);
+            MenuStyle.Fill(new Rect(20f, 90f, 860f, 158f), new Color(0f, 0f, 0f, 0.6f));
+            GUI.Label(new Rect(32f, 96f, 840f, 150f), _text, _style);
         }
     }
 }

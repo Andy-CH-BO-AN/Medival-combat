@@ -584,7 +584,13 @@ namespace MedievalCombat.Combat
         private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
             && !_mannequin.IsLimp && !_mannequin.IsGettingUp && _mannequin.CurrentLeanDegrees <= 0.01f && _combatant != null && !_combatant.IsDead
             && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.BodySwingWeight <= 0f
-            && _combatant.Ride == null && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
+            && SitsOrStands && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
+
+        /// <summary>Not getting on or off, and what he rides is alive.</summary>
+        private bool SitsOrStands => _combatant.Ride == null || (!_combatant.Ride.IsDead && _combatant.Ride.Rider != null && _combatant.Ride.Rider.Seated >= 1f);
+
+        /// <summary>He is not posed this frame.</summary>
+        public bool KeepsPose => _keepsPose;
 
         /// <returns>False: he keeps the pose he has this frame.</returns>
         private bool IsPosedNow()

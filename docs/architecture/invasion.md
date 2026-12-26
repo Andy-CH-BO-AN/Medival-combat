@@ -103,6 +103,13 @@
 
 ## 量效能
 
-開打後按 F3（Mac 上是 Fn+F3），F4 切換省效能，跟會戰同一個工具，寫進同一個 `frame-times.csv`，場地那欄是 `Invasion`。
+開打後按 F3（Mac 上是 Fn+F3），F4 切換省效能，跟會戰同一個工具，寫進同一個 `frame-times.csv`，場地那欄是 `Invasion`。衝鋒前和混戰各量一次，花的地方不一樣。
+
+300 騎時容易變貴的地方：
+
+- 坐騎往前看路時，`RidingLimits` 要問城裡每一間房。房間照 8 m 的格子分好，附近沒有就不打射線。
+- `Mount.MeetsOnlyFighters`：入侵時只有 `MeleeCombatant` 會被撞倒，所以旁邊都是騎兵的馬不用找前面每一個人的手腳。
+- 找地面和牆時跳過 `Limbs` 圖層（`MountGround.Solid`），每個站著的人有 11 塊。
+- 物理的 Broadphase 是 Automatic Box Pruning，整個專案共用。這座城又大又平，碰撞體很多。
 
 測試：`InvasionTests`；城外的路在 `ColosseumTests`。

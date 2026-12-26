@@ -272,7 +272,7 @@ namespace MedievalCombat.Feedback
 
         private void OnMountStep(MountSteps.Step step)
         {
-            if (!Ground(step.Point, out SurfaceKind surface))
+            if (!IsHeard(step.Point) || !Ground(step.Point, out SurfaceKind surface))
             {
                 return;
             }
@@ -676,7 +676,7 @@ namespace MedievalCombat.Feedback
                     continue;
                 }
 
-                if (Ground(position, out SurfaceKind surface))
+                if ((pair.Value.IsPlayer || IsHeard(position)) && Ground(position, out SurfaceKind surface))
                 {
                     Play(surface == SurfaceKind.Dirt ? SoundId.StepSand : SoundId.StepStone, position, 1f, 1f, pair.Value.IsPlayer);
                 }
@@ -737,6 +737,13 @@ namespace MedievalCombat.Feedback
             }
 
             return Mathf.Clamp01(1f - left / CueTuning.BreathFrom);
+        }
+
+        /// <summary>Near enough for a step to be heard. Asked before the ground is looked at: a cavalry has thousands of hoofs.</summary>
+        private bool IsHeard(Vector3 at)
+        {
+            Camera ear = Camera.main;
+            return ear == null || (ear.transform.position - at).sqrMagnitude < audibleDistance * audibleDistance;
         }
 
         /// <summary>The surface under <paramref name="feet"/>, ignoring fighters' own colliders.</summary>
