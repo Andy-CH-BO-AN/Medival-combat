@@ -180,7 +180,7 @@ namespace MedievalCombat.AI
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
-            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent))
+            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent) && !HasPassed(opponent, transform.position))
             {
                 return;
             }
@@ -374,9 +374,11 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                if ((left < 3f && _straight) || left < 0.1f || BehindAFriend(to / left))
+                bool presses = Squad != null && Squad.Presses;
+                if ((left < 3f && _straight) || left < 0.1f || (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left)))
                 {
                     StopRiding();
+                    _stuckFor = presses ? 0f : _stuckFor;
                 }
                 else
                 {

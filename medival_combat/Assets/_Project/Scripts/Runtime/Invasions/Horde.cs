@@ -55,7 +55,7 @@ namespace MedievalCombat.Invasions
         private const int AtOnce = 3;
         private const float FirstInLine = 18f, LinesApart = 11f, ForTwo = 16f, TwoAbreast = 8f;
         /// <summary>Whoever stands on the wall so near to the middle of a gate holds it (m). Nobody there, or somebody again, for so long (s): then it counts.</summary>
-        private const float HoldsTheWall = 52f, Settled = 2f;
+        private const float HoldsTheWall = 66f, Settled = 2f;
         /// <summary>A band goes this much further (m) rather than to where another is going already.</summary>
         private const float RatherAlone = 25f;
         /// <summary>Horses whose riders fight on foot before a gate run back so far from it (m), for so long at most (s).</summary>
@@ -496,7 +496,7 @@ namespace MedievalCombat.Invasions
             Vector3 from = band.Squad.Standing > 0 ? band.Squad.Centre : band.Gate.Place;
             Goal best = null;
             float least = float.PositiveInfinity;
-            foreach (Goal goal in _hunts.Where(h => h.Refuge.Left > 0).Append(_his))
+            foreach (Goal goal in _hunts.Where(h => h.Refuge.Left > 0).Append(_his).Where(g => IsWorthIt(g, band)))
             {
                 float cost = Vector3.Distance(from, goal.Before) + RatherAlone * _bands.Count(b => b != band && b.Goal == goal && b.Squad.Standing > 0);
                 if (goal != band.Goal && cost < least)
@@ -506,6 +506,14 @@ namespace MedievalCombat.Invasions
             }
 
             return best ?? _roams[_levy.Random.Next(_roams.Count)];
+        }
+
+        /// <summary>Not the player's post when that is the very gate this band has come through, unless he is there: they would only stand in the way of the others.</summary>
+        private bool IsWorthIt(Goal goal, Band band)
+        {
+            const float there = 25f;
+            Post post = _plan.Post;
+            return goal != _his || !post.IsGate || post.Gate != band.Road.Gate || (!_levy.Player.IsDead && (_levy.Player.transform.position - post.Place).sqrMagnitude < there * there);
         }
 
         /// <summary>Whoever is there is no business of this band, unless he comes at them: they have somewhere to go.</summary>
@@ -541,7 +549,7 @@ namespace MedievalCombat.Invasions
         {
             if (IsThrough(band))
             {
-                Send(band, band.Then ?? Next(band));
+                Send(band, band.Then != null && IsWorthIt(band.Then, band) ? band.Then : Next(band));
                 band.Then = null;
                 return;
             }
@@ -559,7 +567,7 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            (band.Squad.GetsOff, band.Squad.GetsOffToFight, band.Squad.Presses) = (band.Gate.Place, true, false);
+            (band.Squad.GetsOff, band.Squad.GetsOffToFight) = (band.Gate.Place, true); // those who are too far back still press on until they are near enough
             InvasionRoads.Stage stage = InvasionRoads.At(band.Road.Gate, RunsBack);
             foreach (DuelistBrain man in band.Squad.Members)
             {
@@ -875,9 +883,14 @@ namespace MedievalCombat.Invasions
                     var taken = _men.Where(m => m != null && !m.IsDead).Select(m => m.transform.position).ToList();
                     if (muster == road.Riders)
                     {
+                        if (!IsOutOfSight(InvasionRoads.From(road.Gate, LastRow).at))
+                        {
+                            continue; // as long as he stands out there
+                        }
+
                         muster.ShortSince = float.PositiveInfinity;
                         CameLater += count;
-                        yield return Raise(road, OnTheRoad(OutOfSight(road.Gate), LastRow, 0f), count, taken, 1);
+                        yield return Raise(road, OnTheRoad(road.Gate, LastRow, 0f), count, taken, 1);
                     }
                     else if (TryFindFlank(road, out int flank))
                     {
@@ -893,20 +906,6 @@ namespace MedievalCombat.Invasions
 
         /// <summary>He does not stand so near to it that he would see them come out of thin air.</summary>
         private bool IsOutOfSight(Vector3 at) => (at - _levy.Player.transform.position).sqrMagnitude > 90f * 90f;
-
-        /// <summary>This road, or the next where the player stands out on it.</summary>
-        private int OutOfSight(int gate)
-        {
-            for (int i = 0; i < _roads.Count; i++, gate = (gate + 1) % _roads.Count)
-            {
-                if (IsOutOfSight(InvasionRoads.From(gate, LastRow).at))
-                {
-                    break;
-                }
-            }
-
-            return gate;
-        }
 
         /// <summary>The flank with the fewer of them left where he does not see them come.</summary>
         private bool TryFindFlank(Road road, out int flank)
