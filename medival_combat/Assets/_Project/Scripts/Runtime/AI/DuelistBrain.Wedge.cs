@@ -187,7 +187,7 @@ namespace MedievalCombat.AI
                 float aside = Vector3.Angle(facing, to);
                 float cost = to.magnitude + aside * 0.4f;
                 cost += Crowd.BesiegersOf(one) * 4f; // each his own
-                if (!one.IsDead && aside < LanceAside && cost < least && Sides.AreEnemies(_self, one))
+                if (!one.IsDead && aside < LanceAside && cost < least && !OnAnotherFloor(one) && Sides.AreEnemies(_self, one))
                 {
                     least = cost;
                     best = one;

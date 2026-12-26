@@ -118,15 +118,6 @@ namespace MedievalCombat.Invasions
         /// <summary>Where they go when they are called back.</summary>
         public Vector3 Rest(int flank) => Beside(flank, CalledBack).at;
 
-        /// <summary>For horses that are in the way: close under the wall, away from the ladders' lane.</summary>
-        public static Vector3 UnderTheWall(int gate, int flank)
-        {
-            Vector3 tower = Colosseum.BesideGate(gate, flank, 0f).at;
-            C.Locate(tower.x, tower.z, out float theta, out _);
-            const float d = C.WallD + 4.5f, off = 70f;
-            return L.Point(C.Step(theta, Onwards(flank) * off, d), d);
-        }
-
         /// <summary>One of the ladders on that flank stands.</summary>
         public bool IsUp(int flank) => _ladders[flank].Exists(l => l.Stands != null);
 

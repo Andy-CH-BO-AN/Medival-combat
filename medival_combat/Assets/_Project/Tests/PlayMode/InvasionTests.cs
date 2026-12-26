@@ -104,6 +104,30 @@ namespace MedievalCombat.Tests
             yield return Until(() => his.Count(m => (m.transform.position - post.Before).magnitude < 20f) >= 3, 60f, "and on to the temple");
         }
 
+        /// <summary>
+        /// Band after band goes over the bridge two abreast: 15 bands some 3 s apart and 134 m to ride,
+        /// that takes a good minute.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AllTheRidersOfTheWesternRoad_GetOverTheBridge_AndThroughTheOpenGate()
+        {
+            yield return LoadInvasion("temple", 300, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            Vector3 gate = Posts.All[1].Place, other = Posts.All[0].Place;
+            MeleeCombatant[] western = invasion.Horde.Men.Where(m => (m.transform.position - gate).sqrMagnitude < (m.transform.position - other).sqrMagnitude).ToArray();
+            Assert.That(western.Length, Is.EqualTo(150));
+            int Outside() => western.Count(m => !m.IsDead && D(m.transform.position) > RomanCityLayout.WallD);
+            float end = Time.time + 110f;
+            while (Outside() > 7) // one or the other may have got off or been thrown
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"{Outside()} of 150 are still outside, {invasion.Horde.Stuck} bands do not get on");
+                yield return null;
+            }
+        }
+
         /// <summary>The ladders are carried 126 m: that alone takes three quarters of a minute.</summary>
         [UnityTest]
         public IEnumerator Climbers_ComeOverTheWallThatIsHeld_AndThroughTheGateWhenItIsNot()

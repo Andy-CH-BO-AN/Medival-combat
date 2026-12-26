@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using C = MedievalCombat.Arena.RomanCityLayout;
@@ -104,6 +105,37 @@ namespace MedievalCombat.Arena
 
         /// <summary>The stage so far from the gate (m).</summary>
         public static Stage At(int gate, float metres) => All[gate][Mathf.Clamp(Mathf.RoundToInt(metres / Pace), 0, All[gate].Length - 1)];
+
+        /// <summary>Narrower than this to either side it is no road for a column of ten (m).</summary>
+        private const float Broad = 10f;
+
+        public static bool IsNarrow(int gate, float metres) => At(gate, metres).Half < Broad;
+
+        /// <summary>Between these it is narrow (m from the gate): the bridge and its ends; both 0: nowhere.</summary>
+        public static (float from, float to) NarrowOf(int gate)
+        {
+            Stage[] road = All[gate];
+            int first = Array.FindIndex(road, s => s.Half < Broad), last = Array.FindLastIndex(road, s => s.Half < Broad);
+            return first < 0 ? (0f, 0f) : (first * Pace, last * Pace);
+        }
+
+        /// <summary>How far from the gate along the road the stage is that is nearest to this place (m).</summary>
+        public static float Along(int gate, Vector3 at)
+        {
+            Stage[] road = All[gate];
+            int best = 0;
+            float least = float.PositiveInfinity;
+            for (int i = 0; i < road.Length; i++)
+            {
+                float far = (road[i].At - new Vector2(at.x, at.z)).sqrMagnitude;
+                if (far < least)
+                {
+                    (least, best) = (far, i);
+                }
+            }
+
+            return best * Pace;
+        }
 
         /// <summary>The place so far from the gate (m), on the land, and the way towards the city from there.</summary>
         public static (Vector3 at, Vector3 inward) From(int gate, float metres)
