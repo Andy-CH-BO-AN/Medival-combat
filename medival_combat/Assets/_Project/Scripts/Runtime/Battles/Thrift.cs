@@ -28,8 +28,10 @@ namespace MedievalCombat.Battles
         private const float ShadowsTo = 45f, FineSkinTo = 30f, ComesBack = 4f;
         /// <summary>An enemy this near keeps him wide awake (m).</summary>
         private const float EnemyNear = 6f;
-        /// <summary>The same for a rider: at a gallop he is upon him before he is looked at again (m).</summary>
-        private const float RiderNear = 14f;
+        /// <summary>And so much further as a rider comes on before he is looked at again: at a man on foot, and at another rider (m/s).</summary>
+        private const float ComesOn = 10f, ComeTogether = 20f;
+        /// <summary>A mount that runs within hearing is posed at least as often as one afar: its hoofs are heard by where its feet are (m).</summary>
+        private const float Heard = 45f;
         /// <summary>Who stands and waits, with no enemy this near (m), thinks so much less often; and he feels for the ground after so long (s).</summary>
         private const float EnemyAbout = 20f, WaitingThinks = 2f, WaitingFeels = 0.2f;
         /// <summary>Everybody is looked at once in so many frames.</summary>
@@ -38,7 +40,7 @@ namespace MedievalCombat.Battles
         /// With frames longer than the first (s) physics steps so far apart, until they are shorter than the second: only
         /// the falling go by it, and catching up with several steps a frame makes the frame longer still.
         /// </summary>
-        private const float SlowFrame = 0.032f, QuickFrame = 0.024f, LongStep = 0.04f;
+        private const float SlowFrame = 0.04f, QuickFrame = 0.03f, LongStep = 1f / 30f;
 
         private sealed class Man
         {
@@ -271,7 +273,7 @@ namespace MedievalCombat.Battles
 
         private static void Spare(Mount mount, Looks looks, float far, float poseEvery)
         {
-            mount.Body.PoseEvery = poseEvery;
+            mount.Body.PoseEvery = far < Heard && Mathf.Abs(mount.Motor.Speed) > 0.1f ? Mathf.Min(poseEvery, PoseAfar) : poseEvery;
             mount.Motor.RestEvery = WaitingFeels;
             looks.From(far);
         }
@@ -284,7 +286,7 @@ namespace MedievalCombat.Battles
                 Looks mounts = ride != null ? LooksOf(ride) : null;
                 bool seen = man.Looks.AreSeen || (mounts != null && mounts.AreSeen);
                 float often = HowOften(far, seen);
-                man.Body.PoseEvery = often > 0f && IsEnemyWithin(man.Self, ride != null ? RiderNear : EnemyNear) ? 0f : often;
+                man.Body.PoseEvery = often > 0f && IsEnemyWithin(man.Self, EnemyNear + (ride != null ? ComeTogether : ComesOn) * Turns * Mathf.Min(_frame, 0.1f)) ? 0f : often;
                 if (ride != null)
                 {
                     Spare(ride, mounts, far, man.Body.PoseEvery);
