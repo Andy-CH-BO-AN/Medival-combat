@@ -96,7 +96,7 @@ namespace MedievalCombat.Jobs
                 Field = job.Field, Player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts),
                 MySize = job.Mine, TheirSize = job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
                 Attackers = job.Attacks ? job.Mine : job.Theirs, Defenders = job.Attacks ? job.Theirs : job.Mine,
-                Civilians = job.Civilians, PlayerAttacks = job.Attacks,
+                Civilians = job.Civilians, PlayerAttacks = job.Attacks, AgainstBandits = job.Bandits,
                 FighterPrefab = stock.FighterPrefab, Soldiers = stock.Soldiers, Weapons = stock.Weapons, Mounts = stock.Mounts,
             };
         }

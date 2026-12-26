@@ -136,7 +136,7 @@ namespace MedievalCombat.Jobs
             new Job
             {
                 Id = "field_battle", Title = "草地會戰", Giver = Captain, Kind = JobKind.Battle, Field = DuelField.Grassland,
-                Mine = 15, Theirs = 15,
+                Mine = 15, Theirs = 15, Bandits = true,
                 Brief = new[] { "強盜的老巢找到了，他們也出來了，人數跟我們一樣。", "在草地上一次解決。" },
                 Completion = 180, Survival = 60,
             },

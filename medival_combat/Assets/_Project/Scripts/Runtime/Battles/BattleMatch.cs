@@ -259,6 +259,11 @@ namespace MedievalCombat.Battles
             int number = _plan.Men(mine) - (mine ? 1 : 0);
             int room = BattleSettings.MostRiders(_plan.Field, _plan.Storms(mine)) - (mine && playerRides ? 1 : 0);
             List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, lances: _siege != null);
+            if (!mine && _plan.AgainstBandits)
+            {
+                Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
+            }
+
             Vector3 towards = Towards(mine);
             if (_siege != null && _plan.Storms(mine))
             {

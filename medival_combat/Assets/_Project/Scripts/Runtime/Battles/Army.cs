@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 
 namespace MedievalCombat.Battles
@@ -83,6 +84,25 @@ namespace MedievalCombat.Battles
             }
 
             return squads;
+        }
+
+        /// <summary>
+        /// The same squads as bandits come: the first man of the first squad is their chief and keeps what he
+        /// has; every other is a bandit with a plain sword, or a hunting bow, and no shield.
+        /// </summary>
+        public static void AsBandits(List<List<FighterPick>> squads, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts)
+        {
+            FighterPick sword = new Foe("Soldier_Bandit", "W_ArmingSword").Pick(soldiers, weapons, mounts);
+            FighterPick bow = new Foe("Soldier_Bandit", "W_HuntingBow").Pick(soldiers, weapons, mounts);
+            for (int s = 0; s < squads.Count; s++)
+            {
+                for (int i = s == 0 ? 1 : 0; i < squads[s].Count; i++)
+                {
+                    FighterPick man = weapons.Get(squads[s][i].Weapon).IsBow ? bow : sword;
+                    man.Mount = squads[s][i].Mount;
+                    squads[s][i] = man;
+                }
+            }
         }
 
         private static List<int> Bodies(SoldierRoster soldiers, SoldierTier from, SoldierTier to)

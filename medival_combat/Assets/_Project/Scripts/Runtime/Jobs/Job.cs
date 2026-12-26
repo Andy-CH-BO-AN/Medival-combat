@@ -73,6 +73,8 @@ namespace MedievalCombat.Jobs
         public bool Attacks;
         /// <summary>Of a battle: how much of each <see cref="Battles.TroopKind"/> there is on both sides.</summary>
         public int[] Shares = { 4, 3, 2, 1 };
+        /// <summary>Of a battle: the others are bandits, not an army.</summary>
+        public bool Bandits;
         /// <summary>Which drill (see <see cref="Arena.TrainingLessons"/>).</summary>
         public int Lesson;
         /// <summary>Done once, it is not offered again.</summary>
