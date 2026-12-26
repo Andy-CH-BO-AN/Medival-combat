@@ -13,7 +13,7 @@ namespace MedievalCombat.Arena
         /// <summary>So far from the gate it goes (m), and half as wide it is.</summary>
         public const float Length = 200f, Half = 22f;
         /// <summary>Half the way over the bridge, between its parapets.</summary>
-        private const float BridgeHalf = 3.7f;
+        private const float BridgeHalf = C.BridgeHalf - 0.5f;
         private const float Pace = 4f;
 
         /// <summary>A place on the road: the way from the gate out into the country, and half the width of the strip.</summary>
@@ -42,13 +42,12 @@ namespace MedievalCombat.Arena
                 const float fine = 0.004f;
                 float along = 0f;
                 Vector2 at = road[0];
-                for (float t = 0f; along <= Length && t < road.Length - 1; t += fine)
+                for (float t = 0f; stages.Count * Pace <= Length; t += fine)
                 {
                     Vector2 next = C.Bend(road, t + fine);
                     if (along >= stages.Count * Pace)
                     {
-                        float water = Mathf.SmoothStep(0f, 1f, (C.FromLine(C.River, at, out _) - 31f) / 17f);
-                        stages.Add(new Stage(at, (next - at).normalized, Mathf.Lerp(BridgeHalf, Half, water)));
+                        stages.Add(Survey(gate, at, (next - at).normalized));
                     }
 
                     along += (next - at).magnitude;
@@ -61,6 +60,20 @@ namespace MedievalCombat.Arena
             return all;
         }
 
+        /// <summary>On the western road the strip closes in on the bridge, and lies in its line.</summary>
+        private static Stage Survey(int gate, Vector2 at, Vector2 outward)
+        {
+            if (gate != 1)
+            {
+                return new Stage(at, outward, Half);
+            }
+
+            (Vector2 middle, Vector2 way) = C.Crossing;
+            float from = Vector2.Dot(at - middle, way);
+            float open = Mathf.SmoothStep(0f, 1f, (Mathf.Abs(from) - C.BridgeLength * 0.5f - 7f) / 20f);
+            return new Stage(Vector2.Lerp(middle + way * from, at, open), Vector2.Lerp(way, outward, open).normalized, Mathf.Lerp(BridgeHalf, Half, open));
+        }
+
         /// <summary>This place lies on one of the strips, or no farther beside it than this.</summary>
         public static bool Holds(Vector2 p, float beside = 0f)
         {
@@ -69,7 +82,8 @@ namespace MedievalCombat.Arena
                 for (int i = 0; i < road.Length - 1; i++)
                 {
                     Vector2 way = road[i + 1].At - road[i].At, off = p - road[i].At;
-                    if (off.sqrMagnitude > 50f * 50f)
+                    float far = Half + beside + Pace;
+                    if (off.sqrMagnitude > far * far)
                     {
                         continue;
                     }

@@ -12,8 +12,8 @@ namespace MedievalCombat.Mounts
         private SoldierBody _body;
         private MeleeCombatant _fighter;
 
-        /// <summary>He looks up this often (s), and this far ahead (s).</summary>
-        private const float LooksEvery = 0.12f, LooksAhead = 0.3f;
+        /// <summary>He looks up this often (s), this far ahead (s), and as much further as his head then comes forward (m).</summary>
+        private const float LooksEvery = 0.12f, LooksAhead = 0.45f, HeadForward = 0.7f;
         /// <summary>With so much over his hips (m) he need not bend, and with so little he bends as far as he can (degrees).</summary>
         private const float Free = 1.15f, Low = 0.85f, DeepestBow = 55f;
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
@@ -46,7 +46,8 @@ namespace MedievalCombat.Mounts
             {
                 _nextLook = Time.time + LooksEvery * Random.Range(0.8f, 1.2f); // not all of them in one frame
                 Vector3 hips = mount.QuietSaddle + Vector3.up * mount.Definition.HipHeight;
-                float room = Mathf.Min(Above(hips), Above(hips + mount.Velocity * LooksAhead));
+                Vector3 ahead = mount.Velocity * LooksAhead + mount.transform.forward * HeadForward;
+                float room = Mathf.Min(Above(hips), Mathf.Min(Above(hips + ahead * 0.5f), Above(hips + ahead)));
                 _wantedBow = Mathf.InverseLerp(Free, Low, room) * DeepestBow;
             }
 
