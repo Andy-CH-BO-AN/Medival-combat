@@ -135,6 +135,7 @@ namespace MedievalCombat.Invasions
             GateRope.HangAll(transform, _horde, _player, props);
             var smoke = gameObject.AddComponent<LostPlaces>().Take(city);
             _garrison.LostOne += held => smoke.Burn(held.Place);
+            _garrison.TookBack += held => smoke.PutOut(held.Place);
             yield return null;
             yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
             var thrift = gameObject.AddComponent<Thrift>();
@@ -142,7 +143,7 @@ namespace MedievalCombat.Invasions
             if (_plan.Defended)
             {
                 Citizens citizens = gameObject.AddComponent<Citizens>().Take(levy, city);
-                yield return _garrison.DrawUp(levy, _horde, citizens, _senators);
+                yield return _garrison.DrawUp(levy, _horde, citizens);
                 yield return _senators.Hide(levy, citizens, this);
                 _senators.AllDied += Finish;
             }

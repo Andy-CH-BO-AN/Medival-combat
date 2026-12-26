@@ -1,11 +1,16 @@
+using System.Collections.Generic;
 using MedievalCombat.Arena;
 using UnityEngine;
 
 namespace MedievalCombat.Invasions
 {
-    /// <summary>Black smoke over every place that has been given up, to be seen from all over the city.</summary>
+    /// <summary>Black smoke over every place that has been given up, to be seen from all over the city, until it is taken back.</summary>
     public sealed class LostPlaces : MonoBehaviour
     {
+        /// <summary>What still hangs over a place after its fire is out (s).</summary>
+        private const float Clears = 18f;
+
+        private readonly Dictionary<Vector3, ParticleSystem> _smoke = new Dictionary<Vector3, ParticleSystem>();
         private Material _haze;
 
         public LostPlaces Take(Colosseum city)
@@ -16,7 +21,7 @@ namespace MedievalCombat.Invasions
 
         public void Burn(Vector3 place)
         {
-            if (_haze == null)
+            if (_haze == null || _smoke.ContainsKey(place))
             {
                 return;
             }
@@ -66,6 +71,16 @@ namespace MedievalCombat.Invasions
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             system.Play();
+            _smoke[place] = system;
+        }
+
+        public void PutOut(Vector3 place)
+        {
+            if (_smoke.Remove(place, out ParticleSystem smoke))
+            {
+                smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                Destroy(smoke.gameObject, Clears);
+            }
         }
     }
 }

@@ -16,6 +16,8 @@ namespace MedievalCombat.Jobs
         public const int PerKill = 15;
         /// <summary>For each senator alive, every minute.</summary>
         public const int PerSenator = 2;
+        /// <summary>For them no more than this: as much as for all thirty in twenty minutes. Else it would pay to sit still behind the others.</summary>
+        public const int MostForSenators = 1200;
 
         public readonly int Damage, Kills, Senators, Completion, Survival;
 
@@ -32,7 +34,7 @@ namespace MedievalCombat.Jobs
 
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
-            Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill, score.Senators * PerSenator,
+            Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
             done ? job.Completion : 0, done && alive && score.Damage > 0f ? job.Survival : 0);
     }
 

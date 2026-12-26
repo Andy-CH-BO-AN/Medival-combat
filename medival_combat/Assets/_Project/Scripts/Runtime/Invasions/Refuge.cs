@@ -16,7 +16,7 @@ namespace MedievalCombat.Invasions
         /// <summary>The nearest place before it that a rider gets to; from there on they go on foot.</summary>
         public readonly Vector3 Before;
         public readonly int Quota;
-        /// <summary>In the arena itself: when nobody is left anywhere else, all fall back there.</summary>
+        /// <summary>In the arena itself, where those are taken whom the player leads away.</summary>
         public readonly bool IsLast;
 
         private Refuge(string name, int quota, Vector3 place, Vector3 facing, Vector3 before, bool last = false) =>

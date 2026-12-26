@@ -25,6 +25,9 @@ namespace MedievalCombat.Invasions
             return new Foe(number == 0 ? "Soldier_RomanCenturion" : Looks[rng.Next(Looks.Length)], weapon, shield);
         }
 
+        /// <summary>The picked men before the arena, all of them alike: in plate and a mask of iron, with a spear and an eagle on the shield.</summary>
+        public static readonly Foe Picked = new Foe("Soldier_MaskedRoman", "W_Spear_OneHand", "S_EagleShield");
+
         public static Foe Archer(Random rng) => new Foe(Looks[rng.Next(Looks.Length)], "W_HuntingBow");
 
         /// <summary>One of each look and each kind of arms.</summary>
@@ -41,6 +44,7 @@ namespace MedievalCombat.Invasions
                 yield return new Foe(look, "W_HuntingBow");
             }
 
+            yield return Picked;
             yield return new Foe(Looks[0], GladiatorsWeapon, GladiatorsShield);
             yield return new Foe(Looks[0], Fists);
         }
