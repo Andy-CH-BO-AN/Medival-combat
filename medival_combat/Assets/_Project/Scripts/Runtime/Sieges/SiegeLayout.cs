@@ -100,6 +100,19 @@ namespace MedievalCombat.Sieges
             return (gate.At(-36f - squad / gates.Count * 9f), gate.Outwards);
         }
 
+        /// <summary>
+        /// Where one of the elite stands in the court before the door of the keep: in two ranks to either side of
+        /// the way from its gate to the door, which is left free for the civilians.
+        /// </summary>
+        public static (Vector3 at, Vector3 facing) KeepGuard(int number)
+        {
+            const float wayHalf = 1.8f, apart = 1.2f;
+            FortressLayout.Plot court = FortressLayout.Forecourt;
+            int pair = number / 2;
+            float aside = (wayHalf + pair / 2 * apart + pair % 2 * apart * 0.5f) * (number % 2 == 0 ? -1f : 1f); // the second rank looks between the first
+            return (court.ToWorld(aside, 0f, pair % 2 == 0 ? -2.2f : -0.9f), court.Rotation * Vector3.back);
+        }
+
         /// <summary>A place everybody of a side can walk to while the gates are shut.</summary>
         public static Vector3 Anchor(bool attacking) => attacking ? FortressLayout.MainGate.Out(FirstSquad) : Vector3.zero;
 

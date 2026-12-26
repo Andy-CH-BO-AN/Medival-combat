@@ -30,6 +30,8 @@ namespace MedievalCombat.Battles
         public static readonly int[] AttackerNumbers = { 25, 50, 100, 150, 230, 300 }, DefenderNumbers = { 10, 25, 50, 100, 150 }, CivilianNumbers = { 10, 20, 30, 50 };
         /// <summary>The siege as it is meant to be: what is picked in the menu until something else is, and what the jobs are. So many storm every place there is.</summary>
         public const int FullAttackers = 230, FullDefenders = 100, FullCivilians = 30;
+        /// <summary>The elite before the door of the keep, over and above those who hold the fortress.</summary>
+        public const int KeepGuards = 10;
         /// <summary>None, few, some, many.</summary>
         public const int MostShare = 3;
         /// <summary>There is room for no more riders than this a side in the colosseum.</summary>

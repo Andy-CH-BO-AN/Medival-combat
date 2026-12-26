@@ -45,6 +45,7 @@ namespace MedievalCombat.Battles
         private readonly List<MeleeCombatant>[] _men = { new List<MeleeCombatant>(), new List<MeleeCombatant>() };
         private readonly int[] _standing = new int[2];
         private readonly List<MeleeCombatant> _civilians = new List<MeleeCombatant>();
+        private readonly List<DuelistBrain> _keepGuards = new List<DuelistBrain>();
         private readonly MenuInput _input = new MenuInput();
         private readonly FightSignals _signals = new FightSignals();
         private BattlePlan _plan;
@@ -216,6 +217,7 @@ namespace MedievalCombat.Battles
 
             if (_siege != null)
             {
+                PostKeepGuards(ground, rng, taken[_plan.PlayerAttacks ? 1 : 0]);
                 yield return GatherCivilians(ground, fortress, rng, taken[_plan.PlayerAttacks ? 1 : 0]);
             }
 
@@ -233,6 +235,7 @@ namespace MedievalCombat.Battles
             if (_siege != null)
             {
                 _siege.Take(_host, _plan.PlayerAttacks ? Sides.First : Sides.Second, _player);
+                _siege.GuardTheKeep(_host, _plan.PlayerAttacks ? Sides.Second : Sides.First, _keepGuards);
                 gameObject.AddComponent<Civilians>().Take(_host, _plan.PlayerAttacks ? Sides.Second : Sides.First,
                     _civilians.ConvertAll(c => c.GetComponent<DuelistBrain>()), Men(_plan.PlayerAttacks));
                 _strays.Watch(ground, _host, SiegeLayout.Anchor(false), SiegeLayout.Anchor(true));
@@ -306,6 +309,23 @@ namespace MedievalCombat.Battles
             int most = Mathf.Max(_plan.Men(true), _plan.Men(false));
             brain.ThinkEvery = most > 50 ? 0.1f : most > 10 ? 0.05f : 0f;
             return brain;
+        }
+
+        /// <summary>The elite in the court before the door of the keep. They belong to those who hold the fortress.</summary>
+        private void PostKeepGuards(NavGround ground, System.Random rng, List<Vector3> taken)
+        {
+            bool mine = !_plan.PlayerAttacks;
+            List<FighterPick> picks = Army.Elite(_plan.KeepGuards, _plan.Soldiers, _plan.Weapons, rng);
+            for (int i = 0; i < picks.Count; i++)
+            {
+                (Vector3 at, Vector3 facing) = SiegeLayout.KeepGuard(i);
+                Vector3 place = ground.TryPlace(at, false, out Vector3 near, 1f) ? near : at;
+                taken.Add(place);
+                MeleeCombatant man = picks[i].Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform,
+                    place + Vector3.up * 0.05f, Quaternion.LookRotation(facing), _plan.Mounts);
+                _keepGuards.Add(Brief(man, mine ? Sides.First : Sides.Second, DuelSettings.Difficulty, rng));
+                _men[mine ? 0 : 1].Add(man);
+            }
         }
 
         /// <summary>Before the door of the keep, each with a sword put in his hand.</summary>

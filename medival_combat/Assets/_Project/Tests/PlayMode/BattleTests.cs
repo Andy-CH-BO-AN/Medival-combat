@@ -49,11 +49,11 @@ namespace MedievalCombat.Tests
         private static T Load<T>(string path) where T : Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
         /// <summary>Swordsmen only, and the same ones every time.</summary>
-        private IEnumerator LoadBattle(DuelField field, int size, int civilians = 0, bool attacks = false, int[] shares = null)
+        private IEnumerator LoadBattle(DuelField field, int size, int civilians = 0, bool attacks = false, int[] shares = null, int[] theirs = null, int keepGuards = 0)
         {
             var plan = new BattlePlan
             {
-                Field = field, MySize = size, TheirSize = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, MyShares = shares ?? new[] { 1, 0, 0, 0 }, TheirShares = new[] { 1, 0, 0, 0 }, Seed = 1,
+                Field = field, MySize = size, TheirSize = size, Attackers = size, Defenders = size, Civilians = civilians, PlayerAttacks = attacks, MyShares = shares ?? new[] { 1, 0, 0, 0 }, TheirShares = theirs ?? new[] { 1, 0, 0, 0 }, KeepGuards = keepGuards, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             };
@@ -252,7 +252,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator WithLaddersUpElsewhere_TheRamGoesOn_AndTheRidersWaitForTheGateToCharge()
         {
-            yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 });
+            yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 }, theirs: new[] { 4, 0, 1, 0 });
             TestClock.Fast();
             BattleMatch match = BattleMatch.Active;
             yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
@@ -267,6 +267,7 @@ namespace MedievalCombat.Tests
             CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
             yield return new WaitForSeconds(22f);
             Assert.That(gate.IsOpen, Is.False, "too soon to tell");
+            Assert.That(match.Men(false).Where(m => m.HasBow).Any(m => m.IsDead || m.GetComponent<DuelistBrain>().Station == null), Is.True, "their archers stay at their posts and do not attack");
             Assert.That(match.Siege.Rams.First().Crew, Is.GreaterThan(0), "they left the ram for the ladders");
             Assert.That(guards.Members.Where(m => m.Station == null && !m.GetComponent<MeleeCombatant>().IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
             Assert.That(riders.Sum(r => r.LancesLevelled), Is.Zero, "they did not wait");
@@ -277,6 +278,23 @@ namespace MedievalCombat.Tests
             }
 
             yield return Until(() => riders.Count(r => r.LancesLevelled > 0) > 1, 45f);
+        }
+
+        /// <summary>So many archers that every post is taken: those on the roof of the keep used to be too far from the fight.</summary>
+        [UnityTest]
+        public IEnumerator NoArcherStandsOnTheKeep_AndTenOfTheEliteGuardItsDoor()
+        {
+            yield return LoadBattle(DuelField.Fortress, 50, shares: new[] { 0, 0, 1, 0 }, keepGuards: 10);
+            BattleMatch match = BattleMatch.Active;
+            yield return Until(() => match.Current == BattleMatch.State.Countdown, 10f);
+            Vector3[] posted = match.Men(true).Where(m => m.HasBow && m.GetComponent<DuelistBrain>()?.Station != null).Select(m => m.GetComponent<DuelistBrain>().Station.Place).ToArray();
+            Assert.That(posted, Is.Not.Empty, "nobody has a post");
+            Assert.That(posted.Any(p => FortressLayout.Keep.Holds(p)), Is.False, "somebody is on the keep");
+            Assert.That(posted.Min(p => p.y), Is.GreaterThan(FortressLayout.WallTop - 0.5f), "all are up on the walls and towers");
+
+            Assert.That(match.Standing(true), Is.EqualTo(60), "the elite come on top of those who hold it");
+            IEnumerable<SoldierTier> guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).Select(m => m.GetComponentInChildren<SoldierStats>().Body.tier);
+            Assert.That(guards, Is.EqualTo(Enumerable.Repeat(SoldierTier.Elite, 10)));
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>

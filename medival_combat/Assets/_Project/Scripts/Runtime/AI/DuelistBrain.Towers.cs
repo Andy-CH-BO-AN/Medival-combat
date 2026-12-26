@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
@@ -374,42 +375,49 @@ namespace MedievalCombat.AI
             }
         }
 
-        /// <summary>Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has.</summary>
+        /// <summary>So many he looks at closely each time; whoever cannot be hit is passed over, and the next time he goes on with those further off.</summary>
+        private const int LooksAtOnce = 8;
+
+        /// <summary>Whom he could not hit since he last had somebody to shoot at, or had looked at everyone.</summary>
+        private readonly HashSet<MeleeCombatant> _passedOver = new HashSet<MeleeCombatant>();
+
+        /// <summary>
+        /// Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has. Null: none of
+        /// those he has got round to yet; asked again he goes on until he has tried everyone in range, and then begins anew.
+        /// </summary>
         /// <param name="deck">Null: from where he stands.</param>
         private MeleeCombatant BestBelow(Ladder deck)
         {
             Crowd.Near(transform.position, BowSight * 1.4f, Around);
-            MeleeCombatant best = null;
-            float least = float.PositiveInfinity;
-            for (int look = 0; look < 4; look++)
+            Around.RemoveAll(one => one == null || one.IsDead || !Sides.AreEnemies(_self, one) || _passedOver.Contains(one)
+                || (Station?.Only != null && IsPostedOn(deck) && !Station.Only(one.transform.position)));
+            for (int look = 0; look < LooksAtOnce; look++)
             {
-                best = null;
-                float next = float.PositiveInfinity;
+                MeleeCombatant best = null;
+                float least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one.IsDead || !Sides.AreEnemies(_self, one)
-                        || (Station?.Only != null && IsPostedOn(deck) && !Station.Only(one.transform.position)))
-                    {
-                        continue;
-                    }
-
                     float cost = Flat(one.transform.position - transform.position).magnitude - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f);
-                    if (cost < next && (look == 0 || cost > least))
+                    if (cost < least)
                     {
-                        next = cost;
+                        least = cost;
                         best = one;
                     }
                 }
 
                 if (best == null || Sees(deck, best))
                 {
+                    _passedOver.Clear(); // the next time from the nearest on again
                     return best;
                 }
 
-                least = next; // on to the one after him
+                _passedOver.Add(best);
+                Around.Remove(best);
             }
 
-            return null;
+            // Nobody better so far: he does not let go of the one he is aiming at.
+            bool keeps = opponent != null && !opponent.IsDead && Flat(opponent.transform.position - transform.position).magnitude < BowSight * 1.4f && Sees(deck, opponent);
+            return keeps ? opponent : null;
         }
 
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
