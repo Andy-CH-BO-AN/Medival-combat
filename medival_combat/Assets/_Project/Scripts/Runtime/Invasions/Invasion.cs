@@ -135,7 +135,7 @@ namespace MedievalCombat.Invasions
             if (_plan.Defended)
             {
                 Citizens citizens = gameObject.AddComponent<Citizens>().Take(levy, city);
-                yield return _garrison.DrawUp(levy, _horde, citizens);
+                yield return _garrison.DrawUp(levy, _horde, citizens, _senators);
                 yield return _senators.Hide(levy, citizens, this);
                 _senators.AllDied += Finish;
             }

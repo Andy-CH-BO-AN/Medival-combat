@@ -49,6 +49,11 @@ namespace MedievalCombat.Invasions
             {
                 Say(_invasion.Current == Invasion.State.Horn ? $"還有 {Mathf.CeilToInt(_invasion.Plan.Warning - since)} 秒" : $"撐了 {Clock(_invasion.Held)}", 56f, 0.95f);
                 Say("元老　" + string.Join("　", _invasion.Senators.Refuges.Select(r => $"{r.Name} {r.Left}")), 100f, 0.8f);
+                string lost = string.Join("　", _invasion.Garrison.Places.Where(p => p.Lost).Select(p => p.Name));
+                if (lost.Length > 0)
+                {
+                    Say("失守　" + lost, 140f, 0.8f);
+                }
             }
         }
 
