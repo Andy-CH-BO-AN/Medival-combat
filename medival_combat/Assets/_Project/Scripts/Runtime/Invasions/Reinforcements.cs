@@ -46,10 +46,10 @@ namespace MedievalCombat.Invasions
             public float Due = float.PositiveInfinity;
 
             /// <summary>His place is on the wall, not with those who take the place back.</summary>
-            public bool IsArcher => Held != null && Home != Held.Men;
+            public bool IsOnTheWall => Held != null && Home != Held.Men;
             public bool IsLost => Held != null && Held.Lost;
             /// <summary>Nobody is left of his squad, and it need not be told first that its place is lost: whoever comes is the squad, wherever he is.</summary>
-            public bool StartsAnew => Home.Standing == 0 && !IsArcher && (Held == null || Held.Lost || Held.IsLastLine);
+            public bool StartsAnew => Home.Standing == 0 && !IsOnTheWall && (Held == null || Held.Lost || Held.IsLastLine);
         }
 
         /// <summary>Some who are on their way.</summary>
@@ -139,7 +139,7 @@ namespace MedievalCombat.Invasions
             _coming = true;
             int left = Wave;
             // Those who have been missed the longest first.
-            foreach (IGrouping<Squad, Part> wanted in _parts.Where(p => Time.time >= p.Due && !(p.IsArcher && p.IsLost)).OrderBy(p => p.Due).GroupBy(p => p.Home).ToList())
+            foreach (IGrouping<Squad, Part> wanted in _parts.Where(p => Time.time >= p.Due && !(p.IsOnTheWall && p.IsLost)).OrderBy(p => p.Due).GroupBy(p => p.Home).ToList())
             {
                 List<Part> parts = wanted.Take(Mathf.Min(left, ColumnMost)).ToList();
                 if (parts.Count == 0 || (parts.Count < ColumnLeast && Time.time < parts[0].Due + WaitsAtMost))
@@ -164,7 +164,7 @@ namespace MedievalCombat.Invasions
             Squad home = parts[0].Home;
             Garrison.Held held = parts[0].Held;
             // With their squad at once where it gathers on the sand, or where nobody is left of it.
-            bool straight = parts[0].StartsAnew || !parts[0].IsArcher && held != null && held.Lost && !held.Strikes;
+            bool straight = parts[0].StartsAnew || !parts[0].IsOnTheWall && held != null && held.Lost && !held.Strikes;
             Squad squad = straight ? home : _levy.Host.Raise(Sides.First);
             if (!straight)
             {
@@ -247,7 +247,7 @@ namespace MedievalCombat.Invasions
             Vector3 to = Where(first), off = to - column.Squad.Centre;
             column.Squad.Waits = to;
             bool there = Flat(off).magnitude < (column.Squad.Engaged ? ThereInAFight : There) && Mathf.Abs(off.y) < SameFloor;
-            if (first.IsArcher ? !there || first.IsLost : !there && !first.StartsAnew)
+            if (first.IsOnTheWall ? !there || first.IsLost : !there && !first.StartsAnew)
             {
                 return false;
             }
@@ -262,9 +262,9 @@ namespace MedievalCombat.Invasions
             return true;
         }
 
-        /// <summary>Archers go to the foot of their wall, or wait on the sand while the gate is lost; everybody else to where his squad is.</summary>
+        /// <summary>Those of the wall go to its foot, or wait on the sand while the gate is lost; everybody else to where his squad is.</summary>
         private static Vector3 Where(Part part) =>
-            part.IsArcher ? part.IsLost ? part.Held.OnTheSand : part.Held.Rally : part.Home.Standing > 0 ? part.Home.Centre : part.Held?.Rally ?? part.Home.Centre;
+            part.IsOnTheWall ? part.IsLost ? part.Held.OnTheSand : part.Held.Rally : part.Home.Standing > 0 ? part.Home.Centre : part.Held?.Rally ?? part.Home.Centre;
 
         private static void TakesOver(Part part) => part.Man.Hold(part.IsLost ? null : part.Station);
 

@@ -211,6 +211,12 @@ namespace MedievalCombat.Tests
                     Assert.That(NavGround.Current.IsReachable(land.point, goal, riding: true), Is.True, $"from gate {gate} to {goal}");
                 }
             }
+
+            for (int gate = InvasionRoads.All.Count; gate < RomanCityLayout.MainStreets.Length; gate++)
+            {
+                float theta = RomanCityLayout.MainStreets[gate].Theta;
+                Assert.That(Physics.Raycast(ColosseumLayout.Point(theta, RomanCityLayout.WallD + 8f, 1f), -ColosseumLayout.Normal(theta), 14f), Is.True, $"gate {gate} is shut");
+            }
         }
 
         [UnityTest]

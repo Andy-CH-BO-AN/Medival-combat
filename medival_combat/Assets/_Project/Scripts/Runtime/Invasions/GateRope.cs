@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -28,9 +29,11 @@ namespace MedievalCombat.Invasions
         public FallingGate Gate => _gate;
         public int Number { get; private set; }
 
-        public static void HangAll(Transform parent, Horde horde, MeleeCombatant player, PropMaterials materials)
+        /// <returns>The gratings, one for each gate that is attacked. The other gates are shut for good.</returns>
+        public static List<FallingGate> HangAll(Transform parent, Horde horde, MeleeCombatant player, PropMaterials materials)
         {
-            for (int gate = 0; gate < RomanCityLayout.MainStreets.Length; gate++)
+            var gratings = new List<FallingGate>();
+            for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
                 var rope = new GameObject("Gate Rope " + gate).AddComponent<GateRope>();
                 rope.transform.SetParent(parent, false);
@@ -39,7 +42,10 @@ namespace MedievalCombat.Invasions
                 rope._ends.SetActive(false);
                 (rope.Number, rope._horde, rope._player) = (gate, horde, player);
                 rope._gate = FallingGate.Hang(gate, parent, materials.Wood, materials.Iron);
+                gratings.Add(rope._gate);
             }
+
+            return gratings;
         }
 
         /// <summary>From the drum so far down (m).</summary>

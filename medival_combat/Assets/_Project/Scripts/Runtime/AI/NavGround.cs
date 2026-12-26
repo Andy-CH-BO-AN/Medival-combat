@@ -137,6 +137,15 @@ namespace MedievalCombat.AI
             Link(from, to, cost);
         }
 
+        /// <summary>No way leads up there from here any more (<see cref="AddClimb"/>).</summary>
+        public void RemoveClimb(Vector3 from, Vector3 to)
+        {
+            if (_climbs.RemoveAll(c => c.from == from && c.to == to) > 0)
+            {
+                LinkAgain();
+            }
+        }
+
         private void Link(Vector3 from, Vector3 to, float cost)
         {
             if (TryPlace(from, false, out Vector3 start, 1.5f) && TryPlace(to, false, out Vector3 end, 1.5f))
