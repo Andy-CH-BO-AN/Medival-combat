@@ -74,7 +74,7 @@ namespace MedievalCombat.Invasions
         private void Lay(PropMaterials materials)
         {
             // A low bench with a bowl and a jar on it, and rags that have been used beside it.
-            var wood = new MeshBuilder { Tint = new Color(0.52f, 0.42f, 0.31f) };
+            var wood = new MeshBuilder { Vary = new System.Random(13), Tint = new Color(0.52f, 0.42f, 0.31f) };
             wood.Box(new Vector3(0f, 0.43f, 0f), new Vector3(1.05f, 0.06f, 0.34f));
             foreach (float x in new[] { -0.43f, 0.43f })
             {
@@ -83,22 +83,22 @@ namespace MedievalCombat.Invasions
 
             GameObject bench = Props.Piece(transform, "Bench", wood, materials.Wood);
             Props.Solid(bench, new Vector3(0f, 0.24f, 0f), new Vector3(1.05f, 0.48f, 0.34f), SurfaceKind.Wood);
-            var bronze = new MeshBuilder();
+            var bronze = new MeshBuilder { Vary = new System.Random(26) };
             bronze.Cylinder(new Vector3(0.3f, 0.46f, 0f), Vector3.up, 0.08f, 0.14f, 0.08f, 12);
             Props.Piece(transform, "Bowl", bronze, materials.Bronze);
-            var jar = new MeshBuilder { Tint = new Color(0.62f, 0.40f, 0.28f) };
+            var jar = new MeshBuilder { Vary = new System.Random(39), Tint = new Color(0.62f, 0.40f, 0.28f) };
             jar.Cylinder(new Vector3(0.44f, 0f, 0.26f), Vector3.up, 0.09f, 0.15f, 0.26f, 12);
             jar.Cylinder(new Vector3(0.44f, 0.26f, 0.26f), Vector3.up, 0.15f, 0.06f, 0.14f, 12);
             Props.Piece(transform, "Jar", jar, materials.Stone);
 
-            var used = new MeshBuilder { Tint = new Color(0.45f, 0.17f, 0.13f) };
+            var used = new MeshBuilder { Vary = new System.Random(52), Tint = new Color(0.45f, 0.17f, 0.13f) };
             foreach ((float x, float z, float turn) in new[] { (-0.62f, 0.12f, 20f), (-0.5f, 0.3f, 75f), (-0.15f, 0.34f, 130f) })
             {
                 used.Box(new Vector3(x, 0.02f, z), new Vector3(0.26f, 0.035f, 0.09f), Quaternion.Euler(0f, turn, 0f));
             }
 
             Props.Piece(transform, "Rags", used, materials.Cloth);
-            var linen = new MeshBuilder { Tint = new Color(0.86f, 0.82f, 0.72f) };
+            var linen = new MeshBuilder { Vary = new System.Random(65), Tint = new Color(0.86f, 0.82f, 0.72f) };
             foreach ((float x, float y, float z) in new[] { (-0.34f, 0.51f, -0.06f), (-0.2f, 0.51f, 0.05f), (-0.27f, 0.6f, 0f) })
             {
                 linen.Cylinder(new Vector3(x, y, z - 0.09f), Vector3.forward, 0.055f, 0.055f, 0.18f, 10);

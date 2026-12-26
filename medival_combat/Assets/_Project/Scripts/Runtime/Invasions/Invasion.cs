@@ -8,7 +8,6 @@ using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
-using MedievalCombat.Jobs;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.Sieges;
@@ -131,7 +130,7 @@ namespace MedievalCombat.Invasions
             var city = FindAnyObjectByType<Colosseum>();
             city.FinishCity();
             PlacePlayer();
-            PropMaterials props = Stock.Found.Materials;
+            PropMaterials props = city.Stuff;
             BandagePlace.BuildAll(transform, _player, props);
             GateRope.HangAll(transform, _horde, _player, props);
             var smoke = gameObject.AddComponent<LostPlaces>().Take(city);
@@ -148,7 +147,7 @@ namespace MedievalCombat.Invasions
                 _senators.AllDied += Finish;
             }
 
-            yield return _horde.DrawUp(levy, _senators.Refuges);
+            yield return _horde.DrawUp(levy, _senators.Refuges, gameObject.AddComponent<GermanDress>().Take(props));
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);

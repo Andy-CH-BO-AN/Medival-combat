@@ -95,7 +95,7 @@ namespace MedievalCombat.Arena
 
         private static MeshBuilder Bars(float wide)
         {
-            var wood = new MeshBuilder { Tint = new Color(0.40f, 0.32f, 0.24f) };
+            var wood = new MeshBuilder { Vary = new System.Random(13), Tint = new Color(0.40f, 0.32f, 0.24f) };
             foreach (float x in Uprights(wide))
             {
                 wood.Box(new Vector3(x, Spike + Row * 0.5f, 0f), new Vector3(Bar, Row, Bar));
@@ -107,7 +107,7 @@ namespace MedievalCombat.Arena
 
         private static MeshBuilder Studs(float wide)
         {
-            var iron = new MeshBuilder();
+            var iron = new MeshBuilder { Vary = new System.Random(26) };
             foreach (float x in Uprights(wide))
             {
                 iron.Box(new Vector3(x, Spike + 0.12f, Bar * 0.5f + 0.008f), new Vector3(0.035f, 0.035f, 0.02f));
@@ -118,7 +118,7 @@ namespace MedievalCombat.Arena
 
         private static MeshBuilder Spikes(float wide)
         {
-            var iron = new MeshBuilder();
+            var iron = new MeshBuilder { Vary = new System.Random(39) };
             foreach (float x in Uprights(wide))
             {
                 iron.Pyramid(new Vector3(x, Spike, 0f), Bar, Bar, Spike, Quaternion.Euler(180f, 0f, 0f));

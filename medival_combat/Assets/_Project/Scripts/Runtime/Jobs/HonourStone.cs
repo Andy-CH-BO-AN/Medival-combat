@@ -38,7 +38,7 @@ namespace MedievalCombat.Jobs
 
         private void Cut(PropMaterials materials)
         {
-            var slab = new MeshBuilder { Tint = new Color(0.93f, 0.90f, 0.84f) };
+            var slab = new MeshBuilder { Vary = new System.Random(13), Tint = new Color(0.93f, 0.90f, 0.84f) };
             slab.Box(new Vector3(0f, Foot * 0.5f, 0f), new Vector3(Wide + 0.34f, Foot, Deep + 0.34f));
             slab.Box(new Vector3(0f, Foot + 0.04f, 0f), new Vector3(Wide + 0.18f, 0.08f, Deep + 0.18f));
             slab.Box(new Vector3(0f, Foot + Tall * 0.5f, 0f), new Vector3(Wide, Tall, Deep));
