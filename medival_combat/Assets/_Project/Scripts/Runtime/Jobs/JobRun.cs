@@ -60,6 +60,11 @@ namespace MedievalCombat.Jobs
             {
                 gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second);
                 _invasion.Decided += OnInvasionOver;
+                if (pause != null)
+                {
+                    pause.LeaveBy("結束任務，領報酬", EndTheInvasion, studio: false);
+                }
+
                 return;
             }
 
@@ -126,14 +131,26 @@ namespace MedievalCombat.Jobs
         /// <summary>He has held out long enough to be paid in full (s).</summary>
         private const float LongEnough = 300f;
 
+        /// <summary>He goes when he likes, and is paid for what he has done. Before they are drawn up there is nothing to be paid for.</summary>
+        private void EndTheInvasion()
+        {
+            if (_invasion.Current == Invasion.State.DrawingUp)
+            {
+                Duty.GoHome();
+                return;
+            }
+
+            _invasion.GiveUp();
+        }
+
         private void OnInvasionOver()
         {
             bool done = _invasion.Held >= LongEnough;
             int left = _invasion.Senators.Left;
             Duty.Score.Senators = _invasion.Senators.Score;
             bool best = PlayerCareer.Current.Remember(_invasion.Plan.Post.Id, Mathf.FloorToInt(_invasion.Held), Duty.Score.Senators, Duty.Score.Kills);
-            string says = left > 0 ? $"你在{_invasion.Plan.Post.Name}倒下時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
-            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, !_invasion.Player.IsDead, $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
+            string says = left > 0 ? $"你離開時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
+            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, left == 0 && !_invasion.Player.IsDead, $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
                 says + (!done ? "。撐滿五分鐘才算完成" : best ? "。這是你守這裡最久的一次" : "")));
         }
 

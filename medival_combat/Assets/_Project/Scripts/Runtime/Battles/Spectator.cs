@@ -20,6 +20,8 @@ namespace MedievalCombat.Battles
         private Func<IReadOnlyList<MeleeCombatant>> _comrades;
         private Func<bool> _isOver;
         private Camera _camera;
+        private CinemachineBrain _brain;
+        private readonly List<CombatHud> _huds = new List<CombatHud>();
         private float _yaw, _pitch = 12f;
         private float _fellAt = float.PositiveInfinity;
         private Vector3 _at;
@@ -44,20 +46,47 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            if (_camera.TryGetComponent(out CinemachineBrain brain))
+            if (_camera.TryGetComponent(out _brain))
             {
-                brain.enabled = false; // the camera is his own now
+                _brain.enabled = false; // the camera is his own now
             }
 
             foreach (CombatHud hud in FindObjectsByType<CombatHud>())
             {
-                hud.enabled = false;
+                if (hud.enabled)
+                {
+                    hud.enabled = false;
+                    _huds.Add(hud);
+                }
             }
 
             _yaw = _camera.transform.eulerAngles.y;
             _at = from;
+            Watched = null;
+            _fellAt = float.PositiveInfinity;
             enabled = true;
             Next(1, nearest: true);
+        }
+
+        /// <summary>He is on his feet again and sees with his own eyes.</summary>
+        public void Stop()
+        {
+            enabled = false;
+            Watched = null;
+            if (_brain != null)
+            {
+                _brain.enabled = true;
+            }
+
+            foreach (CombatHud hud in _huds)
+            {
+                if (hud != null)
+                {
+                    hud.enabled = true;
+                }
+            }
+
+            _huds.Clear();
         }
 
         private void Next(int way, bool nearest = false)

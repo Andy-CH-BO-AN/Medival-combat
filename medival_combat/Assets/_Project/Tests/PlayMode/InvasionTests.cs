@@ -18,7 +18,7 @@ using Refuge = MedievalCombat.Invasions.Refuge;
 namespace MedievalCombat.Tests
 {
 #if UNITY_EDITOR
-    /// <summary>The Germans in the Roman city, from the horn to the player's fall. That the roads lead there is in <see cref="ColosseumTests"/>.</summary>
+    /// <summary>The Germans in the Roman city, from the horn to the end. That the roads lead there is in <see cref="ColosseumTests"/>.</summary>
     public class InvasionTests
     {
         private Scene _scene;
@@ -53,7 +53,7 @@ namespace MedievalCombat.Tests
 
         /// <summary>They ride 134 m to the gate, and one who comes later 180 m: that alone takes 25 s.</summary>
         [UnityTest]
-        public IEnumerator Riders_ComeThroughTheGates_AreMadeUpFor_AndTheClockStopsWithThePlayer()
+        public IEnumerator Riders_ComeThroughTheGates_AreMadeUpFor_AndTheClockStopsWhenHeGivesUp()
         {
             yield return LoadInvasion("wall", 12, defended: false);
             TestClock.Fast();
@@ -74,11 +74,29 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Horde.Men.Any(m => !m.IsDead && m.Ride == null && m.transform.position.y > 6f), 60f, "they got off and came up on the wall");
 
             invasion.Decided += () => decided = true;
-            Fell(invasion.Player);
             float held = invasion.Held;
+            invasion.GiveUp();
             yield return new WaitForSeconds(0.2f);
             Assert.That((decided, invasion.Held), Is.EqualTo((true, held)));
             Assert.That(held, Is.GreaterThan(5f));
+        }
+
+        /// <summary>He lies there for 15 s.</summary>
+        [UnityTest]
+        public IEnumerator WhenHeFalls_ItGoesOn_AndHeComesOutOfTheArena()
+        {
+            yield return LoadInvasion("wall", 5, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they charge");
+            MeleeCombatant player = invasion.Player;
+            Fell(player);
+            yield return Until(() => !player.IsDead, Reinforcements.ReadyAfter + 2f, "he is back");
+            yield return null;
+            Assert.That(invasion.Current, Is.EqualTo(Invasion.State.Fighting));
+            Assert.That(D(player.transform.position), Is.LessThan(3f), "at the edge of the sand");
+            Assert.That(player.Health.Current, Is.EqualTo(player.Health.Max));
+            Assert.That(player.GetComponent<PlayerCombatInput>().Suppressed, Is.False, "his arms are his own again");
         }
 
         /// <summary>Two riders to a road. It takes some 20 s: they start 134 m before the gates, and only there is it seen that the walls hold.</summary>

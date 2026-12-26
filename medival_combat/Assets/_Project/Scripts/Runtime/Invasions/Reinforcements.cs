@@ -18,8 +18,9 @@ namespace MedievalCombat.Invasions
     /// </summary>
     public sealed class Reinforcements : MonoBehaviour
     {
-        /// <summary>So long after a man has fallen another is ready (s); every so often some come out, no more than so many at once.</summary>
-        private const float ReadyAfter = 15f, WaveEvery = 6f;
+        /// <summary>So long after a man has fallen another is ready, and the player on his feet again (s); every so often some come out, no more than so many at once.</summary>
+        public const float ReadyAfter = 15f;
+        private const float WaveEvery = 6f;
         private const int Wave = 12;
         /// <summary>So many go together at most, and nobody sets out with fewer than that, unless he has waited for so long (s).</summary>
         private const int ColumnMost = 10, ColumnLeast = 4;
@@ -216,9 +217,16 @@ namespace MedievalCombat.Invasions
             return false;
         }
 
-        private bool IsSeen(Vector3 at)
+        /// <summary>By him, or through the view he has of somebody else while he lies there.</summary>
+        private static bool IsSeen(Vector3 at)
         {
-            Transform eye = _levy.Player.ViewAnchor != null ? _levy.Player.ViewAnchor : _levy.Player.transform;
+            Camera view = Camera.main;
+            if (view == null)
+            {
+                return false;
+            }
+
+            Transform eye = view.transform;
             RomanCityLayout.Locate(eye.position.x, eye.position.z, out _, out float d);
             Vector3 off = Flat(at - eye.position);
             return d < L.OuterD && (off.magnitude < NearHim || Vector3.Angle(Flat(eye.forward), off) < InSight);

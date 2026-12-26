@@ -377,7 +377,7 @@ namespace MedievalCombat.Invasions
             _nextLook = Time.time + LooksEvery;
         }
 
-        /// <summary>The player has fallen: his squad does as it sees fit.</summary>
+        /// <summary>It is over: his squad does as it sees fit.</summary>
         public void Leave()
         {
             StopAllCoroutines();
