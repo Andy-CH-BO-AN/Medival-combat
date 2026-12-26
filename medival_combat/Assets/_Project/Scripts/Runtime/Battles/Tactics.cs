@@ -195,9 +195,10 @@ namespace MedievalCombat.Battles
             {
                 // Of those who come on foot it breaks out and meets them, but not with riders about.
                 bool footNear = !ridersCome && IsFootNear(squad, FootNear);
-                if (footNear || Time.time > look.ThreatenedAt + Quiet)
+                bool longEnough = squad.ClosedFor > squad.ClosedAtMost;
+                if (footNear || longEnough || Time.time > look.ThreatenedAt + Quiet)
                 {
-                    squad.OpenUp(rush: footNear);
+                    squad.OpenUp(rush: footNear || longEnough);
                 }
             }
 

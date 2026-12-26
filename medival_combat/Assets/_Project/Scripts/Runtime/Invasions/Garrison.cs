@@ -19,9 +19,10 @@ namespace MedievalCombat.Invasions
     /// Those who hold the city beside the player: at each of the two gates that are attacked a shield wall in the passage,
     /// and archers and swordsmen on the wall above, where the ladders come; a few men in every great building, twenty-five picked men before each of the arena's two tunnels, the gladiators, who
     /// run to where it goes worst, the citizens who have taken up swords, and the player's own squad, which does as he
-    /// says: archers if he holds the wall (<see cref="WallArchers"/>). For every soldier and gladiator who falls another comes out of the arena (<see cref="Reinforcements"/>).
-    /// A place where too few are left is given up; its men gather on the sand, and once they are enough again they go
-    /// out and take it back. The women make for the houses at the plaza when the horn is blown.
+    /// says: archers if he holds the wall (<see cref="WallArchers"/>). For every soldier and gladiator who falls another comes out of the arena and goes for the nearest enemy (<see cref="Reinforcements"/>): places are not filled again.
+    /// Nobody waits for the fight to come to him: as soon as an enemy is in the city not far from them the men of a building,
+    /// and the citizens, go for him, and from him to the next. Only the picked men, the shield walls and those on the wall
+    /// keep to their places. A place that the enemy has to himself is lost, until there are more of theirs than of his again. The women make for the houses at the plaza when the horn is blown.
     /// </summary>
     public sealed class Garrison : MonoBehaviour
     {
@@ -43,15 +44,18 @@ namespace MedievalCombat.Invasions
         /// <summary>The gladiators look where they are needed this often (s): where so many of them are this near (m).</summary>
         private const float LooksEvery = 2f, Near = 22f;
         private const int Trouble = 3;
-        /// <summary>With no more than this part of them left, and an enemy there, a place is given up.</summary>
-        private const float TooFew = 0.25f;
-        /// <summary>When this part of them is on the sand again they go out to take it back. It is theirs when they are this near to it (m), and no more than so many enemies are on the same floor: those up on the wall are the affair of who stands there.</summary>
-        private const float Enough = 0.8f, Back = 14f, SameFloor = 3f;
-        private const int Stragglers = 2;
-        /// <summary>On the sand they go for whoever is on it too, or in a tunnel's mouth (m from its edge).</summary>
-        private const float Edge = 3f;
-        /// <summary>Where they are sent they go for whoever is this near to the place (m).</summary>
-        private const float Goes = 26f;
+        /// <summary>Who counts at a place is this near to it (m), and on the same floor: those up on the wall are the affair of who stands there. With three enemies there and none of their own for so long it is lost (s); with no more enemies than so many, and so many of their own, it is theirs again.</summary>
+        private const float Back = 14f, SameFloor = 3f, TakenFor = 3f;
+        private const int Stragglers = 2, Holders = 3;
+        /// <summary>An enemy in the city this near to them (m), and they go for him: those of a building, and citizens.</summary>
+        private const float Helps = 50f, CitizensHelp = 35f;
+        /// <summary>The picked men go for whoever is this near to their place (m), and stay behind their shields no longer than this (s).</summary>
+        private const float PickedLeash = 25f, ClosedAtMost = 10f;
+        /// <summary>The shield wall in a gate is pushed in when riders have pressed against it for so long, added up (s): five of them some twenty seconds.</summary>
+        private const float Endures = 100f;
+        /// <summary>With nobody left in the city they stand ready behind the gate where it goes worst: so far in from the wall, and squad behind squad (m).</summary>
+        private const float ReadyFrom = 16f, ReadyApart = 5f;
+        private const int ReadyRows = 5;
 
         /// <summary>A place that is held, and by whom.</summary>
         public sealed class Held
@@ -67,16 +71,14 @@ namespace MedievalCombat.Invasions
             internal int Abreast;
             /// <summary>Before one of the two tunnels: it is never given up, whoever falls.</summary>
             public bool IsLastLine { get; internal set; }
-            /// <summary>Too few were left, and they have fallen back.</summary>
+            /// <summary>The enemy has it to himself.</summary>
             public bool Lost { get; internal set; }
-            /// <summary>It is lost, and they are on their way to take it back.</summary>
-            public bool Strikes { get; internal set; }
-            /// <summary>Those who fall back when it is lost: all but those on the wall.</summary>
+            /// <summary>Its men have left it to fight, and do not come back to it.</summary>
+            public bool Out { get; internal set; }
+            /// <summary>Since when only enemies have been there (s).</summary>
+            internal float TakenSince = float.PositiveInfinity;
+            /// <summary>All but those on the wall.</summary>
             internal Squad Men => Squads[0];
-            /// <summary>How many of those there should be.</summary>
-            internal int MensQuota;
-            /// <summary>Where they gather when it is lost.</summary>
-            internal Vector3 OnTheSand;
 
             public Held(string name, Vector3 place, Vector3 facing) => (Name, Place, Facing, Rally) = (name, place, facing, place);
 
@@ -90,7 +92,9 @@ namespace MedievalCombat.Invasions
         private Citizens _citizens;
         private Squad _gladiators, _his;
         private Held _need;
-        private Vector3 _home;
+        /// <summary>Who goes from one enemy to the next; and the citizens who still stand at their corners.</summary>
+        private readonly List<Squad> _hunting = new List<Squad>(), _knots = new List<Squad>();
+        private readonly List<Held> _lost = new List<Held>();
         private Reinforcements _more;
         /// <summary>Gaps in the battlements that are not for the player's archers: where the gates' own stand, and where ladders come up.</summary>
         private readonly List<Vector3> _takenGaps = new List<Vector3>();
@@ -118,7 +122,7 @@ namespace MedievalCombat.Invasions
         public IEnumerator DrawUp(Levy levy, Horde horde, Citizens citizens)
         {
             (_levy, _horde, _citizens) = (levy, horde, citizens);
-            _more = gameObject.AddComponent<Reinforcements>().Take(levy, horde, _men.Add);
+            _more = gameObject.AddComponent<Reinforcements>().Take(levy, horde, _men.Add, Hunt);
             var taken = new List<Vector3>();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
@@ -126,11 +130,12 @@ namespace MedievalCombat.Invasions
             }
 
             _his = levy.Host.Raise(Sides.First);
+            _more.TakeHis(_his);
             Post post = levy.Plan.Post;
             taken.Add(post.Place);
             taken.AddRange(_takenGaps);
             bool onTheWall = post.Id == "wall";
-            yield return Fill(_his, null, levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
+            yield return Fill(_his, levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
             if (onTheWall)
             {
                 // Told to go for the enemy they do not run out through a gate to him, but come back up when there is nobody left.
@@ -177,10 +182,7 @@ namespace MedievalCombat.Invasions
 
         private Held Take(string name, Vector3 place, Vector3 facing)
         {
-            // Before one tunnel and the other in turn: three abreast, and as many behind them.
-            int number = _held.Count / 2;
-            float theta = L.ExitTunnelDegrees[_held.Count % 2] * Mathf.Deg2Rad;
-            var held = new Held(name, place, facing) { OnTheSand = L.Point(theta, 0f) * (0.6f - 0.25f * (number / 3)) + L.Tangent(theta) * ((number % 3 - 1) * 8f) };
+            var held = new Held(name, place, facing);
             _held.Add(held);
             return held;
         }
@@ -193,9 +195,8 @@ namespace MedievalCombat.Invasions
             (held.Rally, held.Abreast) = (L.Point(theta, C.WallD - 8f), 6);
             Squad wall = _levy.Host.Raise(Sides.First);
             held.Squads.Add(wall);
-            yield return Fill(wall, held, _levy.Places(place - outward * 1f, outward, WallOfShields, 1.1f), outward, 0f);
-            HoldTheDoors(gate, wall, held);
-            held.MensQuota = wall.Members.Count;
+            yield return Fill(wall, _levy.Places(place - outward * 1f, outward, WallOfShields, 1.1f), outward, 0f);
+            HoldTheDoors(gate, wall);
             Set(held);
 
             Squad above = _levy.Host.Raise(Sides.First);
@@ -204,12 +205,12 @@ namespace MedievalCombat.Invasions
             {
                 foreach (float gap in ArchersGaps)
                 {
-                    PostOnTheWall(above, held, Colosseum.BesideGate(gate, flank, gap), true);
+                    PostOnTheWall(above, Colosseum.BesideGate(gate, flank, gap), true);
                 }
 
                 foreach (float gap in GuardsGaps)
                 {
-                    PostOnTheWall(above, held, Colosseum.BesideGate(gate, flank, gap), false);
+                    PostOnTheWall(above, Colosseum.BesideGate(gate, flank, gap), false);
                 }
 
                 foreach (float gap in Escalade.Gaps)
@@ -224,8 +225,8 @@ namespace MedievalCombat.Invasions
             held.Quota = wall.Members.Count + above.Members.Count;
         }
 
-        /// <summary>Two men in each of the narrow ways beside the great one. They belong to the shield wall and fall back with it, but do not stand in it.</summary>
-        private void HoldTheDoors(int gate, Squad wall, Held held)
+        /// <summary>Two men in each of the narrow ways beside the great one. They belong to the shield wall, but do not stand in it.</summary>
+        private void HoldTheDoors(int gate, Squad wall)
         {
             float widest = Colosseum.WaysOf(gate).Max(w => w.Wide);
             foreach (Colosseum.GateWay way in Colosseum.WaysOf(gate).Where(w => w.Wide < widest - 1f))
@@ -235,18 +236,18 @@ namespace MedievalCombat.Invasions
                 {
                     if (_levy.Ground.TryPlace(way.Foot - way.Outward * BehindTheSlot + beside * side, false, out Vector3 stand, 0.5f))
                     {
-                        Post(wall, held, new Station { Place = stand, Facing = way.Outward, Leash = DoorLeash, Rooted = true }, OneOfThem);
+                        Post(wall, new Station { Place = stand, Facing = way.Outward, Leash = DoorLeash, Rooted = true }, OneOfThem);
                     }
                 }
             }
         }
 
-        private void PostOnTheWall(Squad squad, Held held, (Vector3 at, Vector3 facing) gap, bool shoots)
+        private void PostOnTheWall(Squad squad, (Vector3 at, Vector3 facing) gap, bool shoots)
         {
             if (_levy.Ground.TryPlace(gap.at, false, out Vector3 stand, 0.8f))
             {
                 _takenGaps.Add(stand);
-                Post(squad, held, new Station { Place = stand, Facing = gap.facing, Leash = WallLeash, Rooted = shoots }, shoots ? () => Romans.Archer(_levy.Random) : (System.Func<Jobs.Foe>)OneOfThem);
+                Post(squad, new Station { Place = stand, Facing = gap.facing, Leash = WallLeash, Rooted = shoots }, shoots ? () => Romans.Archer(_levy.Random) : (System.Func<Jobs.Foe>)OneOfThem);
             }
         }
 
@@ -254,10 +255,8 @@ namespace MedievalCombat.Invasions
         private Jobs.Foe OneOfThem() => Romans.Soldier(_levy.Random.Next(1, 100), _levy.Random);
 
         /// <summary>One man who has his own place in what is held.</summary>
-        private void Post(Squad squad, Held held, Station station, System.Func<Jobs.Foe> who) => Put(new Reinforcements.Part
-        {
-            Home = squad, Held = held, Station = station, Stand = (where, way, with) => _levy.Stand(who(), with, where, way, transform),
-        }, station.Place, station.Facing);
+        private void Post(Squad squad, Station station, System.Func<Jobs.Foe> who) =>
+            Put(squad, station, (where, way, with) => _levy.Stand(who(), with, where, way, transform), station.Place, station.Facing);
 
         /// <summary>A few men who keep to a building.</summary>
         private IEnumerator HoldPlace(string name, Vector3 place, Vector3 facing, List<Vector3> taken)
@@ -266,8 +265,8 @@ namespace MedievalCombat.Invasions
             Squad squad = _levy.Host.Raise(Sides.First);
             held.Squads.Add(squad);
             Set(held);
-            yield return Fill(squad, held, _levy.Places(place, facing, InABuilding, 1.4f, taken), facing, GuardsLeash);
-            held.Quota = held.MensQuota = squad.Members.Count;
+            yield return Fill(squad, _levy.Places(place, facing, InABuilding, 1.4f, taken), facing, GuardsLeash);
+            held.Quota = squad.Members.Count;
         }
 
         /// <summary>The picked men: in open ranks, and behind their shields as soon as riders come at them.</summary>
@@ -277,17 +276,18 @@ namespace MedievalCombat.Invasions
             held.IsLastLine = true;
             Squad squad = _levy.Host.Raise(Sides.First);
             held.Squads.Add(squad);
-            squad.KnowsTheCharge = true;
-            yield return Fill(squad, held, _levy.Places(place, facing, BeforeATunnel, 1.7f, taken), facing, 0f, _ => Romans.Picked);
+            (squad.KnowsTheCharge, squad.ClosedAtMost, squad.Leash) = (true, ClosedAtMost, PickedLeash);
+            yield return Fill(squad, _levy.Places(place, facing, BeforeATunnel, 1.7f, taken), facing, 0f, _ => Romans.Picked);
             squad.Obey(SquadOrder.Hold, place, facing);
-            held.Quota = held.MensQuota = squad.Members.Count;
+            held.Quota = squad.Members.Count;
         }
 
         /// <summary>What the men of a gate or a building do as long as it is theirs.</summary>
         private static void Set(Held held)
         {
             Squad men = held.Men;
-            (men.Ignores, men.WayTo, men.Waits) = (null, _ => null, held.Rally);
+            (men.Ignores, men.WayTo, men.Waits, men.Restless) = (null, _ => null, held.Rally, false);
+            men.Endures = Endures;
             men.Abreast = held.Abreast;
             men.Formed = held.Abreast > 0 ? Forming.Close : Forming.AsItSees;
             if (held.Abreast > 0)
@@ -296,20 +296,16 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <param name="held">What they hold; null: they go with their squad.</param>
         /// <param name="leash">He has his own place there and goes no further from it (m); 0: he goes with his squad.</param>
         /// <param name="who">Who the one with this number is; null: a common soldier.</param>
-        private IEnumerator Fill(Squad squad, Held held, List<Vector3> places, Vector3 facing, float leash, System.Func<int, Jobs.Foe> who = null)
+        private IEnumerator Fill(Squad squad, List<Vector3> places, Vector3 facing, float leash, System.Func<int, Jobs.Foe> who = null)
         {
             who ??= number => Romans.Soldier(number, _levy.Random);
             for (int i = 0; i < places.Count; i++)
             {
                 int number = i;
-                Put(new Reinforcements.Part
-                {
-                    Home = squad, Held = held, Station = leash > 0f ? new Station { Place = places[i], Facing = facing, Leash = leash } : null,
-                    Stand = (where, way, with) => _levy.Stand(who(number), with, where, way, transform),
-                }, places[i], facing);
+                Put(squad, leash > 0f ? new Station { Place = places[i], Facing = facing, Leash = leash } : null,
+                    (where, way, with) => _levy.Stand(who(number), with, where, way, transform), places[i], facing);
                 if (++_made % PerFrame == 0)
                 {
                     yield return null;
@@ -317,21 +313,22 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>The first who has this part, where he belongs.</summary>
-        private void Put(Reinforcements.Part part, Vector3 place, Vector3 facing)
+        /// <summary>One of them, where he belongs at first. When he falls another like him comes out of the arena.</summary>
+        /// <param name="station">His own place; null: he goes with his squad.</param>
+        private void Put(Squad squad, Station station, System.Func<Vector3, Vector3, Squad, DuelistBrain> stand, Vector3 place, Vector3 facing)
         {
-            DuelistBrain man = part.Stand(place, facing, part.Home);
+            DuelistBrain man = stand(place, facing, squad);
             if (man == null)
             {
                 return;
             }
 
-            if (part.Station != null)
+            if (station != null)
             {
-                man.Hold(part.Station);
+                man.Hold(station);
             }
 
-            _more.Give(part, man);
+            _more.Give(new Reinforcements.Part { IsHis = squad == _his, Stand = stand }, man);
             _men.Add(man.Self);
         }
 
@@ -348,23 +345,72 @@ namespace MedievalCombat.Invasions
             Squad squad = _levy.Host.Raise(Sides.First);
             foreach (Vector3 place in _levy.Places(door, facing, Gladiators, 1.6f))
             {
-                Put(new Reinforcements.Part
-                {
-                    Home = squad, Stand = (where, way, with) => _citizens.Stand(Look.Fighter, Romans.GladiatorsWeapon, Romans.GladiatorsShield, with, where, way, transform),
-                }, place, facing);
+                Put(squad, null, (where, way, with) => _citizens.Stand(Look.Fighter, Romans.GladiatorsWeapon, Romans.GladiatorsShield, with, where, way, transform), place, facing);
                 yield return null;
             }
 
             _gladiators = squad;
-            squad.Waits = _home = door;
-            squad.WayTo = enemy => _need != null && Flat(enemy.Centre - _need.Rally).sqrMagnitude < Goes * Goes && IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+            Hunt(squad);
+            squad.Waits = door;
         }
 
         /// <summary>On the city's side of its wall: nobody runs out through the shields in a gate.</summary>
-        private static bool IsWithin(Vector3 at)
+        internal static bool IsWithin(Vector3 at)
         {
+            // Mostly this much is enough to tell: whoever is within this ellipse is within the wall, which bulges out a little more.
+            float x = at.x / (L.ArenaA + C.WallD - 3f), z = at.z / (L.ArenaB + C.WallD - 3f);
+            if (x * x + z * z < 1f)
+            {
+                return true;
+            }
+
             C.Locate(at.x, at.z, out _, out float d);
             return d < C.WallD - 3f;
+        }
+
+        /// <summary>He is in the city, or in a gate that nobody holds any more.</summary>
+        private bool IsTheirs(Vector3 at)
+        {
+            if (IsWithin(at))
+            {
+                return true;
+            }
+
+            foreach (Held held in _held)
+            {
+                if (held.Abreast > 0 && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>From now on they go for one enemy after the other wherever in the city he is, and stand ready behind a gate when there is none.</summary>
+        private void Hunt(Squad squad)
+        {
+            (squad.Formed, squad.Abreast) = (Forming.AsItSees, 0);
+            squad.OpenUp(rush: true);
+            squad.Release();
+            squad.Restless = true;
+            squad.Ignores = at => !IsTheirs(at);
+            squad.WayTo = enemy => IsTheirs(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+            if (!_hunting.Contains(squad))
+            {
+                _hunting.Add(squad);
+            }
+        }
+
+        private static void LeaveTheirPlaces(Squad squad)
+        {
+            foreach (DuelistBrain man in squad.Members)
+            {
+                if (man != null && !man.Self.IsDead && man.Station != null)
+                {
+                    man.Hold(null);
+                }
+            }
         }
 
         /// <summary>The middle of the side of a block that looks at the plaza, so much further in (m).</summary>
@@ -392,6 +438,8 @@ namespace MedievalCombat.Invasions
                     Settle(_citizens.Stand(Look.Man, Romans.Sword, "", squad, place, facing, transform), place, facing, CitizensLeash);
                     yield return null;
                 }
+
+                _knots.Add(squad);
             }
 
             // The women are on the plaza still, and run into the houses there.
@@ -474,102 +522,148 @@ namespace MedievalCombat.Invasions
                     continue;
                 }
 
-                bool tooFew = held.Men.Standing <= held.MensQuota * TooFew && (held.Men.Standing == 0 || _horde.Near(held.Place, Near) > 0);
-                if (!held.Lost)
+                int foes = _horde.Near(held.Place, Back, SameFloor), ours = OursNear(held.Place);
+                held.TakenSince = foes >= Trouble && ours == 0 ? Mathf.Min(held.TakenSince, Time.time) : float.PositiveInfinity;
+                if (held.Lost)
                 {
-                    if (tooFew)
+                    if (foes <= Stragglers && ours >= Holders)
                     {
-                        Lose(held);
+                        TakeBack(held);
                     }
                 }
-                else if (!held.Strikes)
+                else if (Time.time >= held.TakenSince + TakenFor)
                 {
-                    if (!held.Men.Engaged && held.Men.Members.Count(m => m != null && !m.Self.IsDead && IsOnTheSand(m.transform.position)) >= held.MensQuota * Enough)
-                    {
-                        StrikeOut(held);
-                    }
+                    Lose(held);
                 }
-                else if (held.Men.Standing <= held.MensQuota * TooFew)
+                else if (!held.Out && (held.Abreast > 0 ? held.Men.BrokeAt > 0f : held.Men.Standing > 0 && IsAnybodyNear(held.Men, Helps)))
                 {
-                    held.Strikes = false;
-                    FallBack(held);
-                }
-                else if (Flat(held.Men.Centre - held.Rally).sqrMagnitude < Back * Back && _horde.Near(held.Place, Back, SameFloor) <= Stragglers)
-                {
-                    TakeBack(held);
+                    LetGo(held);
                 }
             }
 
-            if (_gladiators != null && _gladiators.Standing > 0)
+            for (int i = _knots.Count - 1; i >= 0; i--)
             {
-                _need = Worst() ?? _held.Find(h => h.Strikes);
-                _gladiators.Waits = _need?.Rally ?? _home;
+                if (_knots[i].Standing == 0 || IsAnybodyNear(_knots[i], CitizensHelp))
+                {
+                    LeaveTheirPlaces(_knots[i]);
+                    Hunt(_knots[i]);
+                    _knots.RemoveAt(i);
+                }
+            }
+
+            for (int i = _hunting.Count - 1; i >= 0; i--)
+            {
+                if (_hunting[i].Standing == 0)
+                {
+                    _levy.Host.Dismiss(_hunting[i]);
+                    _hunting.RemoveAt(i);
+                }
+            }
+
+            _lost.Clear();
+            _lost.AddRange(_held.Where(h => h.Lost));
+            _need = Worst();
+            for (int i = 0; i < _hunting.Count; i++)
+            {
+                _hunting[i].Waits = Ready(i);
             }
         }
 
-        // ------------------------------------------------------------------ falling back, and out again
+        /// <summary>One of them is in the city so near to these (m).</summary>
+        private bool IsAnybodyNear(Squad squad, float within)
+        {
+            foreach (MeleeCombatant one in _horde.Men)
+            {
+                if (one != null && !one.IsDead && Flat(one.transform.position - squad.Centre).sqrMagnitude < within * within && IsTheirs(one.transform.position))
+                {
+                    return true;
+                }
+            }
 
-        /// <summary>A high horn from there, twice, and whoever is left runs for the sand. Of a gate the way up to those on its wall is free then.</summary>
+            return false;
+        }
+
+        /// <summary>How many of their own are at a place, the player among them.</summary>
+        private int OursNear(Vector3 place)
+        {
+            int near = 0;
+            foreach (MeleeCombatant one in _men)
+            {
+                near += IsAt(one, place) ? 1 : 0;
+            }
+
+            return near + (IsAt(_levy.Player, place) ? 1 : 0);
+        }
+
+        private static bool IsAt(MeleeCombatant one, Vector3 place) =>
+            one != null && !one.IsDead && Flat(one.transform.position - place).sqrMagnitude < Back * Back && Mathf.Abs(one.transform.position.y - place.y) < SameFloor;
+
+        /// <summary>At a place that is lost, or else behind the gate where most of the enemy are, each squad in another row across the street.</summary>
+        private Vector3 Ready(int number)
+        {
+            int gate = 0;
+            float most = float.NegativeInfinity;
+            for (int i = 0; i < InvasionRoads.Gates && i < _held.Count; i++)
+            {
+                float worth = _horde.Near(_held[i].Place, Near);
+                if (worth > most)
+                {
+                    (most, gate) = (worth, i);
+                }
+            }
+
+            if (_need != null && _hunting[number] == _gladiators)
+            {
+                return _need.Rally;
+            }
+
+            if (number < _lost.Count)
+            {
+                return _lost[number].Rally; // the smoke goes out when they are there
+            }
+
+            // Every third squad behind the other gate: it may go worse there in a moment.
+            gate = number % 3 == 2 ? (gate + 1) % InvasionRoads.Gates : gate;
+            return L.Point(C.MainStreets[gate].Theta, C.WallD - ReadyFrom - number % ReadyRows * ReadyApart);
+        }
+
+        // ------------------------------------------------------------------ lost, and won again
+
+        /// <summary>They have come near enough: its men leave their places and go for them.</summary>
+        private void LetGo(Held held)
+        {
+            held.Out = true;
+            if (held.Men.Standing > 0)
+            {
+                LeaveTheirPlaces(held.Men);
+                Hunt(held.Men);
+            }
+        }
+
+        /// <summary>A high horn from there, twice. Of a gate the way up to those on its wall is free then.</summary>
         private void Lose(Held held)
         {
             held.Lost = true;
             StartCoroutine(BlowTheHorn(held.Place, 2));
             LostOne?.Invoke(held);
-            FallBack(held);
+            LetGo(held);
             if (held.Squads.Count > 1)
             {
                 _horde.GoUpTo(held.Squads[1], held.Rally);
             }
         }
 
-        /// <summary>They are enough again: out of the arena and through the streets, for whoever is where they were.</summary>
-        private void StrikeOut(Held held)
-        {
-            held.Strikes = true;
-            Squad men = held.Men;
-            (men.Ignores, men.Waits) = (null, held.Rally);
-            men.WayTo = enemy => Flat(enemy.Centre - held.Rally).sqrMagnitude < Goes * Goes && IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
-        }
-
-        /// <summary>The same horn once: they stand there again as they did at first.</summary>
+        /// <summary>The same horn once.</summary>
         private void TakeBack(Held held)
         {
-            (held.Lost, held.Strikes) = (false, false);
+            held.Lost = false;
             StartCoroutine(BlowTheHorn(held.Place, 1));
-            Set(held);
-            _more.Settle(held);
             if (held.Squads.Count > 1)
             {
                 _horde.LeaveBe(held.Squads[1]);
             }
 
             TookBack?.Invoke(held);
-        }
-
-        /// <summary>They run for the sand and strike only at who is upon them; there they stand and fight.</summary>
-        private void FallBack(Held held)
-        {
-            Squad squad = held.Men;
-            foreach (DuelistBrain man in squad.Members)
-            {
-                if (man != null && !man.Self.IsDead && man.Station != null)
-                {
-                    man.Hold(null);
-                }
-            }
-
-            (squad.Formed, squad.Abreast) = (Forming.Loose, 0);
-            squad.OpenUp(rush: true);
-            squad.Release();
-            squad.Waits = held.OnTheSand;
-            squad.Ignores = at => !IsOnTheSand(at);
-            squad.WayTo = enemy => IsOnTheSand(enemy.Centre) ? enemy.Centre : (Vector3?)null;
-        }
-
-        private static bool IsOnTheSand(Vector3 at)
-        {
-            C.Locate(at.x, at.z, out _, out float d);
-            return d < Edge && at.y < 1f;
         }
 
         private static IEnumerator BlowTheHorn(Vector3 from, int times)
@@ -581,7 +675,7 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>Of the places that are not lost yet the one that has the most enemies to every man left; where they are already, they rather stay.</summary>
+        /// <summary>Of the places that are not lost yet the one that has the most enemies to every man there; where they are already, they rather stay.</summary>
         private Held Worst()
         {
             Held worst = null;
@@ -593,9 +687,9 @@ namespace MedievalCombat.Invasions
                     continue;
                 }
 
-                int foes = _horde.Near(held.Place, Near), left = held.Standing;
+                int foes = _horde.Near(held.Place, Near), left = OursNear(held.Place);
                 float need = foes / (float)Mathf.Max(1, left) * (held == _need ? 1.5f : 1f);
-                if (left > 0 && foes >= Trouble && need > most)
+                if (foes >= Trouble && need > most)
                 {
                     (most, worst) = (need, held);
                 }

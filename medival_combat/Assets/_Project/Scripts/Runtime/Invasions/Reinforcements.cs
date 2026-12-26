@@ -11,69 +11,58 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// For whoever of the garrison falls another comes out of the arena, through the gates in the wall round the sand.
-    /// Those who are wanted at the same place go there together and fight their way through; once there each takes
-    /// over from the man he comes for. For a place that is lost they gather on the sand instead, until its men go out
-    /// to take it back (<see cref="Garrison"/>).
+    /// For whoever of the garrison falls another comes out of the arena, through the gates in the wall round the sand,
+    /// a few at a time. They take nobody's place: they go for the nearest enemy, and from him to the next
+    /// (<see cref="Garrison"/>). Only the player's own go to where his squad is.
     /// </summary>
     public sealed class Reinforcements : MonoBehaviour
     {
         /// <summary>So long after a man has fallen another is ready, and the player on his feet again (s); every so often some come out, no more than so many at once.</summary>
         public const float ReadyAfter = 15f;
-        private const float WaveEvery = 6f;
-        private const int Wave = 12;
+        private const float WaveEvery = 5f;
+        private const int Wave = 14;
         /// <summary>So many go together at most, and nobody sets out with fewer than that, unless he has waited for so long (s).</summary>
-        private const int ColumnMost = 10, ColumnLeast = 4;
-        private const float WaitsAtMost = 10f;
-        /// <summary>They are where they were sent this near to it (m), or in the middle of a fight this near, and on the same floor.</summary>
-        private const float There = 12f, ThereInAFight = 6f, SameFloor = 2.5f;
+        private const int GroupMost = 8, GroupLeast = 4;
+        private const float WaitsAtMost = 5f;
+        /// <summary>His own are with his squad this near to it (m).</summary>
+        private const float There = 12f;
         /// <summary>They do not come out of a gate with an enemy this near to it, nor where the player would see them appear: so near to him, or so far to either side of where he looks (m, degrees).</summary>
         private const float ClearOf = 10f, NearHim = 6f, InSight = 55f;
         private const float Apart = 1.1f, LooksEvery = 1f;
 
-        /// <summary>One man's part in the garrison; when he falls, it is somebody else's.</summary>
+        /// <summary>One man of the garrison; when he falls there is to be another like him.</summary>
         internal sealed class Part
         {
-            public Squad Home;
-            /// <summary>Which place he helps to hold; null: he goes with his squad.</summary>
-            public Garrison.Held Held;
-            /// <summary>His own place there; null: he stands in the ranks.</summary>
-            public Station Station;
-            /// <summary>Makes somebody for it, there, looking that way, in this squad; null when he cannot be made.</summary>
+            /// <summary>He is one of the player's own.</summary>
+            public bool IsHis;
+            /// <summary>Makes somebody like him, there, looking that way, in this squad; null when he cannot be made.</summary>
             public Func<Vector3, Vector3, Squad, DuelistBrain> Stand;
-            public DuelistBrain Man;
-            /// <summary>From then on another may take it.</summary>
+            /// <summary>From then on another may come for him.</summary>
             public float Due = float.PositiveInfinity;
-
-            /// <summary>His place is on the wall, not with those who take the place back.</summary>
-            public bool IsOnTheWall => Held != null && Home != Held.Men;
-            public bool IsLost => Held != null && Held.Lost;
-            /// <summary>Nobody is left of his squad, and it need not be told first that its place is lost: whoever comes is the squad, wherever he is.</summary>
-            public bool StartsAnew => Home.Standing == 0 && !IsOnTheWall && (Held == null || Held.Lost || Held.IsLastLine);
-        }
-
-        /// <summary>Some who are on their way.</summary>
-        private sealed class Column
-        {
-            public Squad Squad;
-            public List<Part> Parts;
         }
 
         private readonly List<Part> _parts = new List<Part>();
-        private readonly List<Column> _columns = new List<Column>();
+        /// <summary>His own who are on their way to him.</summary>
+        private readonly List<Squad> _toHim = new List<Squad>();
         private Levy _levy;
         private Horde _horde;
+        private Squad _his;
         private Action<MeleeCombatant> _joined;
+        private Action<Squad> _hunt;
         private float _nextLook, _nextWave = float.PositiveInfinity;
         private int _passage;
         private bool _coming;
 
         /// <param name="joined">Has to know of each who comes.</param>
-        internal Reinforcements Take(Levy levy, Horde horde, Action<MeleeCombatant> joined)
+        /// <param name="hunt">Sends a squad for the enemies in the city.</param>
+        internal Reinforcements Take(Levy levy, Horde horde, Action<MeleeCombatant> joined, Action<Squad> hunt)
         {
-            (_levy, _horde, _joined) = (levy, horde, joined);
+            (_levy, _horde, _joined, _hunt) = (levy, horde, joined, hunt);
             return this;
         }
+
+        /// <summary>The player's own squad.</summary>
+        internal void TakeHis(Squad his) => _his = his;
 
         /// <summary>This man has it from now on.</summary>
         internal void Give(Part part, DuelistBrain man)
@@ -83,7 +72,7 @@ namespace MedievalCombat.Invasions
                 _parts.Add(part);
             }
 
-            (part.Man, part.Due) = (man, float.PositiveInfinity);
+            part.Due = float.PositiveInfinity;
             man.Self.Health.Died += (_, _) => part.Due = Time.time + ReadyAfter;
         }
 
@@ -96,18 +85,6 @@ namespace MedievalCombat.Invasions
             _nextWave = float.PositiveInfinity;
         }
 
-        /// <summary>The place is theirs again: each who is with the squad goes to his own spot.</summary>
-        internal void Settle(Garrison.Held held)
-        {
-            foreach (Part part in _parts)
-            {
-                if (part.Home == held.Men && part.Man != null && !part.Man.Self.IsDead && part.Man.Squad == part.Home)
-                {
-                    part.Man.Hold(part.Station);
-                }
-            }
-        }
-
         private void Update()
         {
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
@@ -117,12 +94,12 @@ namespace MedievalCombat.Invasions
             }
 
             _nextLook = Time.time + LooksEvery;
-            for (int i = _columns.Count - 1; i >= 0; i--)
+            for (int i = _toHim.Count - 1; i >= 0; i--)
             {
-                if (Lead(_columns[i]))
+                if (IsWithHim(_toHim[i]))
                 {
-                    _levy.Host.Dismiss(_columns[i].Squad);
-                    _columns.RemoveAt(i);
+                    _levy.Host.Dismiss(_toHim[i]);
+                    _toHim.RemoveAt(i);
                 }
             }
 
@@ -138,12 +115,11 @@ namespace MedievalCombat.Invasions
         private IEnumerator Send()
         {
             _coming = true;
-            int left = Wave;
             // Those who have been missed the longest first.
-            foreach (IGrouping<Squad, Part> wanted in _parts.Where(p => Time.time >= p.Due && !(p.IsOnTheWall && p.IsLost)).OrderBy(p => p.Due).GroupBy(p => p.Home).ToList())
+            List<Part> due = _parts.Where(p => Time.time >= p.Due).OrderBy(p => p.Due).Take(Wave).ToList();
+            foreach (List<Part> group in Groups(due.Where(p => p.IsHis)).Concat(Groups(due.Where(p => !p.IsHis))).ToList())
             {
-                List<Part> parts = wanted.Take(Mathf.Min(left, ColumnMost)).ToList();
-                if (parts.Count == 0 || (parts.Count < ColumnLeast && Time.time < parts[0].Due + WaitsAtMost))
+                if (group.Count < GroupLeast && Time.time < group[0].Due + WaitsAtMost)
                 {
                     continue;
                 }
@@ -153,51 +129,50 @@ namespace MedievalCombat.Invasions
                     break; // the enemy is at all of them, or he sees them
                 }
 
-                left -= parts.Count;
-                yield return ComeOut(parts, at, inward);
+                yield return ComeOut(group, at, inward);
             }
 
             _coming = false;
         }
 
-        private IEnumerator ComeOut(List<Part> parts, Vector3 at, Vector3 inward)
+        private static IEnumerable<List<Part>> Groups(IEnumerable<Part> parts)
         {
-            Squad home = parts[0].Home;
-            Garrison.Held held = parts[0].Held;
-            // With their squad at once where it gathers on the sand, or where nobody is left of it.
-            bool straight = parts[0].StartsAnew || !parts[0].IsOnTheWall && held != null && held.Lost && !held.Strikes;
-            Squad squad = straight ? home : _levy.Host.Raise(Sides.First);
-            if (!straight)
+            List<Part> all = parts.ToList();
+            for (int i = 0; i < all.Count; i += GroupMost)
             {
-                (squad.WayTo, squad.Waits) = (_ => null, at); // until all of them are there
+                yield return all.GetRange(i, Mathf.Min(GroupMost, all.Count - i));
             }
+        }
 
-            var came = new List<Part>();
-            List<Vector3> places = _levy.Places(at, inward, parts.Count, Apart);
+        private IEnumerator ComeOut(List<Part> group, Vector3 at, Vector3 inward)
+        {
+            Squad squad = _levy.Host.Raise(Sides.First);
+            squad.WayTo = _ => null;
+            squad.Waits = at; // until all of them are there
+            List<Vector3> places = _levy.Places(at, inward, group.Count, Apart);
             for (int i = 0; i < places.Count; i++)
             {
-                DuelistBrain man = parts[i].Stand(places[i], inward, squad);
+                DuelistBrain man = group[i].Stand(places[i], inward, squad);
                 if (man == null)
                 {
-                    parts[i].Due = float.PositiveInfinity; // there is nothing to make him of
+                    group[i].Due = float.PositiveInfinity; // there is nothing to make him of
                     continue;
                 }
 
                 man.enabled = true;
-                Give(parts[i], man);
-                came.Add(parts[i]);
+                Give(group[i], man);
                 _joined(man.Self);
-                if (straight)
-                {
-                    TakesOver(parts[i]);
-                }
-
                 yield return null;
             }
 
-            if (!straight)
+            if (group[0].IsHis)
             {
-                _columns.Add(new Column { Squad = squad, Parts = came });
+                squad.Ignores = there => !Garrison.IsWithin(there);
+                _toHim.Add(squad);
+            }
+            else
+            {
+                _hunt(squad);
             }
         }
 
@@ -233,41 +208,26 @@ namespace MedievalCombat.Invasions
             return d < L.OuterD && (off.magnitude < NearHim || Vector3.Angle(Flat(eye.forward), off) < InSight);
         }
 
-        // ------------------------------------------------------------------ on the way
+        // ------------------------------------------------------------------ to the player
 
-        /// <returns>True: there is no such column any more.</returns>
-        private bool Lead(Column column)
+        /// <returns>True: they are with his squad now, or none of them is left.</returns>
+        private bool IsWithHim(Squad squad)
         {
-            column.Parts.RemoveAll(p => p.Man == null || p.Man.Self.IsDead || p.Man.Squad != column.Squad);
-            if (column.Parts.Count == 0)
-            {
-                return true;
-            }
-
-            Part first = column.Parts[0];
-            Vector3 to = Where(first), off = to - column.Squad.Centre;
-            column.Squad.Waits = to;
-            bool there = Flat(off).magnitude < (column.Squad.Engaged ? ThereInAFight : There) && Mathf.Abs(off.y) < SameFloor;
-            if (first.IsOnTheWall ? !there || first.IsLost : !there && !first.StartsAnew)
+            Vector3 to = _his.Standing > 0 ? _his.Centre : _his.Order != SquadOrder.None ? _his.Post : _his.Waits ?? _his.Post;
+            squad.Waits = to;
+            if (squad.Standing > 0 && _his.Standing > 0 && Flat(to - squad.Centre).sqrMagnitude > There * There)
             {
                 return false;
             }
 
-            foreach (Part part in column.Parts)
+            foreach (DuelistBrain man in squad.Members.Where(m => m != null && !m.Self.IsDead).ToList())
             {
-                column.Squad.Remove(part.Man);
-                part.Home.Add(part.Man);
-                TakesOver(part);
+                squad.Remove(man);
+                _his.Add(man);
             }
 
             return true;
         }
-
-        /// <summary>Those of the wall go to its foot, or wait on the sand while the gate is lost; everybody else to where his squad is.</summary>
-        private static Vector3 Where(Part part) =>
-            part.IsOnTheWall ? part.IsLost ? part.Held.OnTheSand : part.Held.Rally : part.Home.Standing > 0 ? part.Home.Centre : part.Held?.Rally ?? part.Home.Centre;
-
-        private static void TakesOver(Part part) => part.Man.Hold(part.IsLost ? null : part.Station);
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }
