@@ -23,7 +23,8 @@ namespace MedievalCombat.Jobs
         {
             Id = JobBook.Drill, Name = "老教官", Scene = GameScenes.TownExplore,
             Greeting = new[] { "手還生？去訓練場練一練，練會了我照樣付錢。", "場上的武器和馬都借你用，但不能帶走。" },
-            Body = new Foe("Soldier_RomanCenturion", "W_Gladius"), At = new Vector3(-19.8f, 0f, -19.4f), Yaw = 160f,
+            // On the left of the same way, across from the captain: clear of the bush by the farm, which nothing solid gives away, and of the rider's round.
+            Body = new Foe("Soldier_RomanCenturion", "W_Gladius"), At = new Vector3(-16f, 0f, -17.6f), Yaw = 185f,
         };
 
         public static readonly Giver.Person Jarl = new Giver.Person
@@ -72,8 +73,8 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                // By the barn.
-                Name = "馬販", Scene = GameScenes.TownExplore, At = new Vector3(0.5f, 0f, -24f), Yaw = 180f, Kind = Goods.Mount,
+                // Before the barn, along the way from the gate to the market; the rider's round passes in front.
+                Name = "馬販", Scene = GameScenes.TownExplore, At = new Vector3(-4f, 0f, -18f), Yaw = 315f, Kind = Goods.Mount,
                 Ids = new[] { "Horse", "Corgi", "OrangeCat" },
             },
             new Shop
@@ -96,7 +97,8 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = FortressLayout.Smithy.ToWorld(0f, 0f, -5.4f), Yaw = 160f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
+                // By the yard, on the way in from the main gate: before his own smithy the back of the stable hides him.
+                Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(19f, 0f, -4.5f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
                 Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "S_EagleShield" },
             },
             new Shop
