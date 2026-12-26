@@ -49,6 +49,7 @@ namespace MedievalCombat.Mounts
         private Mount _lastMount;
 
         public Mount Current { get; private set; }
+        internal MeleeCombatant Fighter => _fighter;
         internal Beat Beat => _fighter.Beat;
         public bool IsRiding => _step == Step.Riding;
         /// <summary>In the saddle or on the way there or back.</summary>

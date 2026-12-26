@@ -119,6 +119,7 @@ namespace MedievalCombat.Invasions
             _plan = plan;
             Mount.MeetsOnlyFighters = true;
             GamePause.Reset();
+            Morale.Reset();
             BattleMatch.ClearTheField();
             _host = gameObject.AddComponent<Host>();
             _horde = gameObject.AddComponent<Horde>();
@@ -170,6 +171,7 @@ namespace MedievalCombat.Invasions
             }
 
             yield return _horde.DrawUp(levy, _senators.Refuges, gratings, doors, gameObject.AddComponent<GermanDress>().Take(props), props);
+            _horde.ChiefFell += TakeHeart;
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);
@@ -224,6 +226,41 @@ namespace MedievalCombat.Invasions
             if (Time.time >= _returnsAt)
             {
                 ComeBack();
+            }
+        }
+
+        // ------------------------------------------------------------------ a chief of theirs falls
+
+        /// <summary>The Germans fight on, but for a while the defenders have the upper hand: all of them are faster and strike harder, and the picked men go out too.</summary>
+        private void TakeHeart()
+        {
+            if (Current == State.Over)
+            {
+                return;
+            }
+
+            Morale.Raise(Sides.First, _plan.Heartened);
+            _garrison.Sally(_plan.Heartened);
+            StartCoroutine(Cheer());
+        }
+
+        /// <summary>A horn from the arena, a roar from there, and then those who stand near him.</summary>
+        private IEnumerator Cheer()
+        {
+            const float near = 45f, apart = 0.3f, afterTheHorn = 0.8f;
+            const int voices = 4;
+            Vector3 him = _player.transform.position, there = new Vector3(-him.x, 0f, -him.z).normalized; // the arena is in the middle
+            SiegeSounds.Play(SoundId.Horn, Vector3.up * 25f, 1f, CueTuning.HornOfOurs, matters: true);
+            yield return new WaitForSeconds(afterTheHorn);
+            SiegeSounds.Play(SoundId.MobRoar, him + Vector3.up * 2f + there * 8f, 0.9f, CueTuning.Cheer, matters: true);
+            foreach (MeleeCombatant one in _garrison.Men.Where(m => m != null && !m.IsDead && (m.transform.position - him).sqrMagnitude < near * near)
+                .OrderBy(m => (m.transform.position - him).sqrMagnitude).Take(voices).ToList())
+            {
+                yield return new WaitForSeconds(apart);
+                if (one != null && !one.IsDead)
+                {
+                    SiegeSounds.Play(SoundId.Shout, one.transform.position + Vector3.up * 1.7f, 1f, CueTuning.Cheer);
+                }
             }
         }
 
@@ -358,6 +395,7 @@ namespace MedievalCombat.Invasions
                 Active = null;
                 Mount.MeetsOnlyFighters = false;
                 NavGround.Clear();
+                Morale.Reset();
             }
         }
     }

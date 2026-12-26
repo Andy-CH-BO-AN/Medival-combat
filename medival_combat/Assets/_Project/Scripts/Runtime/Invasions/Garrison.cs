@@ -22,7 +22,7 @@ namespace MedievalCombat.Invasions
     /// says: archers if he holds the wall (<see cref="WallArchers"/>). For every soldier and gladiator who falls another comes out of the arena and goes for the nearest enemy (<see cref="Reinforcements"/>): places are not filled again.
     /// Nobody waits for the fight to come to him: as soon as an enemy is in the city not far from them the men of a building,
     /// and the citizens, go for him, and from him to the next. Only the picked men, the shield walls and those on the wall
-    /// keep to their places. A place that the enemy has to himself is lost, until there are more of theirs than of his again. The women make for the houses at the plaza when the horn is blown.
+    /// keep to their places; when a chief of the enemy has fallen the picked men go out for a while too (<see cref="Sally"/>). A place that the enemy has to himself is lost, until there are more of theirs than of his again. The women make for the houses at the plaza when the horn is blown.
     /// </summary>
     public sealed class Garrison : MonoBehaviour
     {
@@ -99,6 +99,8 @@ namespace MedievalCombat.Invasions
         /// <summary>Gaps in the battlements that are not for the player's archers: where the gates' own stand, and where ladders come up.</summary>
         private readonly List<Vector3> _takenGaps = new List<Vector3>();
         private float _nextLook = float.PositiveInfinity; // until they are all there
+        /// <summary>The picked men are out of their places until then (s).</summary>
+        private float _backAt = float.PositiveInfinity;
         private int _made;
 
         public IReadOnlyList<Held> Places => _held;
@@ -516,6 +518,11 @@ namespace MedievalCombat.Invasions
 
             _nextLook = Time.time + LooksEvery;
             _men.RemoveAll(m => m == null);
+            if (Time.time >= _backAt)
+            {
+                CallBack();
+            }
+
             for (int i = 0; i < _held.Count; i++)
             {
                 Held held = _held[i];
@@ -639,6 +646,35 @@ namespace MedievalCombat.Invasions
             {
                 LeaveTheirPlaces(held.Men);
                 Hunt(held.Men);
+            }
+        }
+
+        /// <summary>For so long (s) the picked men too go for one enemy after the other, and then back to their places before the tunnels. Told again meanwhile, that long begins anew.</summary>
+        public void Sally(float seconds)
+        {
+            _backAt = Time.time + seconds;
+            foreach (Held held in _held)
+            {
+                if (held.IsLastLine && held.Men.Standing > 0 && !_hunting.Contains(held.Men))
+                {
+                    held.Men.KnowsTheCharge = false; // they do not wait behind their shields now
+                    Hunt(held.Men);
+                }
+            }
+        }
+
+        /// <summary>They walk back; whoever comes at them on the way they fight first.</summary>
+        private void CallBack()
+        {
+            _backAt = float.PositiveInfinity;
+            foreach (Held held in _held)
+            {
+                if (held.IsLastLine && _hunting.Remove(held.Men))
+                {
+                    Squad men = held.Men;
+                    (men.Ignores, men.WayTo, men.Waits, men.Restless, men.KnowsTheCharge) = (null, null, null, false, true);
+                    men.Obey(SquadOrder.Hold, held.Place, held.Facing);
+                }
             }
         }
 

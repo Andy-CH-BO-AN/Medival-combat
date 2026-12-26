@@ -207,7 +207,8 @@ namespace MedievalCombat.Mounts
             float target, rate;
             if (_drive > 0.05f)
             {
-                target = (_full ? definition.TopSpeed * Practice.TopSpeed : definition.CruiseSpeed) * _drive;
+                target = (_full ? definition.TopSpeed * Practice.TopSpeed : definition.CruiseSpeed) * _drive
+                    * (_mount != null && _mount.Rider != null ? Morale.Of(_mount.Rider.Fighter) : 1f);
                 rate = Speed < target ? definition.Acceleration * Practice.Spur : definition.Easing;
             }
             else if (_drive < -0.05f)

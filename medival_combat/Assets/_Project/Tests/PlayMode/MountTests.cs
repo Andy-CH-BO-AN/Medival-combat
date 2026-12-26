@@ -45,6 +45,7 @@ namespace MedievalCombat.Tests
         public IEnumerator TearDown()
         {
             TestClock.Restore();
+            Morale.Reset();
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
             PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
             PlayerPrefs.SetInt(HintsKey, _hints);
@@ -184,6 +185,36 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(at, mount.transform.position), Is.InRange(3f, 14f), "metres to pull up from a gallop");
             yield return MountTestWorld.Drive(mount, 1.5f, drive: -1f);
             Assert.That(mount.Motor.Speed, Is.InRange(-2.5f, -0.5f), "then backwards at a walk");
+        }
+
+        [UnityTest]
+        public IEnumerator InHighSpirits_HeRunsAndRidesATenthFaster_AndThenAsBefore()
+        {
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1), runner = _world.Fighter(new Vector3(8f, 0f, 0f), 0f);
+            rider.Side = runner.Side = Sides.First;
+            var legs = runner.GetComponent<FirstPersonMotor>();
+            IEnumerator Go(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Time.deltaTime)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, false);
+                    legs.SetMoveInput(Vector2.up, true);
+                    yield return null;
+                }
+            }
+
+            float Runs() => new Vector2(legs.Velocity.x, legs.Velocity.z).magnitude;
+            yield return Go(2.5f);
+            float ran = Runs(), rode = rider.Ride.Motor.Speed;
+            Assert.That(ran, Is.GreaterThan(2f));
+            Assert.That(rode, Is.GreaterThan(2f));
+            Morale.Raise(Sides.First, 1.5f);
+            yield return Go(1.4f);
+            Assert.That(Runs() / ran, Is.EqualTo(Morale.High).Within(0.02f), "on foot");
+            Assert.That(rider.Ride.Motor.Speed / rode, Is.EqualTo(Morale.High).Within(0.02f), "his horse");
+            yield return Go(1.5f);
+            Assert.That(Runs(), Is.EqualTo(ran).Within(0.05f), "on foot he is as fast as before");
+            Assert.That(rider.Ride.Motor.Speed, Is.EqualTo(rode).Within(0.05f), "and so is his horse");
         }
 
         [UnityTest]
