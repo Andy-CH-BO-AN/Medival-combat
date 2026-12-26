@@ -332,6 +332,12 @@ namespace MedievalCombat.AI
 
             if (Standing == 0)
             {
+                if (Shell != null)
+                {
+                    BrokeAt = Time.time; // the last of them fell at once
+                    OpenUp();
+                }
+
                 return;
             }
 
@@ -494,6 +500,7 @@ namespace MedievalCombat.AI
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow || Gallops ? 2f : 1f) * Patience; // further ahead of them, so that they run
             if (Standing == 0 || (Engaged && !ordered && !Presses) || _astray > patience)
             {
+                _movedAt = Engaged ? _movedAt : Time.time; // it waits for its men, who are to run
                 return;
             }
 

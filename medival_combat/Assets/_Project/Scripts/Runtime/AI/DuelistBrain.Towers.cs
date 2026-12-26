@@ -391,7 +391,7 @@ namespace MedievalCombat.AI
             Vector3 at = transform.position;
             Crowd.Near(at, BowSight * 1.4f, Around);
             Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
-            float least = _lookedAtUpTo;
+            float least = float.NegativeInfinity;
             for (int look = 0; look < LooksAtOnce; look++)
             {
                 MeleeCombatant best = null;
@@ -432,7 +432,7 @@ namespace MedievalCombat.AI
                     return best;
                 }
 
-                least = next; // on to the one after him
+                least = look == 0 ? Mathf.Max(next, _lookedAtUpTo) : next; // on to the one after him, or after those he has looked at before
             }
 
             _lookedAtUpTo = least;

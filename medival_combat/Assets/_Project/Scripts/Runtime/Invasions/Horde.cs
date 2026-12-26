@@ -32,8 +32,8 @@ namespace MedievalCombat.Invasions
         /// <summary>So many have to be missing on a road, or for so long (s), before more come up it.</summary>
         private const int Enough = 6;
         private const float LongEnough = 12f;
-        /// <summary>A band is where it wanted to be this near to it (m), and looks about there for so long (s).</summary>
-        private const float There = 14f, LooksAbout = 1.5f;
+        /// <summary>A band is where it wanted to be this near to it (m), and looks about there for so long (s); among houses, or while they still get off, longer.</summary>
+        private const float There = 14f, LooksAbout = 1.5f, LooksThrough = 6f;
         /// <summary>Nearer than this to its goal it no longer gallops (m).</summary>
         private const float Reins = 30f;
         /// <summary>Horses without a rider that may be about for the player to catch.</summary>
@@ -816,7 +816,7 @@ namespace MedievalCombat.Invasions
             {
                 band.ThereSince = Time.time;
             }
-            else if (Time.time > band.ThereSince + LooksAbout)
+            else if (Time.time > band.ThereSince + (band.Goal.OnFoot ? LooksThrough : LooksAbout))
             {
                 Send(band, Next(band));
             }

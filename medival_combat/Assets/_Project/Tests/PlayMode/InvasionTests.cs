@@ -220,31 +220,27 @@ namespace MedievalCombat.Tests
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
         }
 
-        /// <summary>They come 15 s after the others have fallen, and it is 130 m from the sand to the gate: that alone takes a minute.</summary>
+        /// <summary>They come 15 s after the others have fallen, when the first riders have come in by the open gate.</summary>
         [UnityTest]
-        public IEnumerator TheFallen_ComeOutOfTheArenaAgain_AndShutTheirGate()
+        public IEnumerator TheFallen_ComeOutOfTheArenaAgain_AndGoForTheNearestEnemy()
         {
             yield return LoadInvasion("wall", 12, defended: true);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
             invasion.Player.Health.SetMax(100000f);
-            Squad shields = invasion.Garrison.Places[invasion.Plan.Post.Gate].Squads[0];
+            Garrison garrison = invasion.Garrison;
+            var first = garrison.Men.ToList();
+            Squad shields = garrison.Places[invasion.Plan.Post.Gate].Squads[0];
             foreach (MeleeCombatant man in shields.Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
             {
                 Fell(man);
             }
 
-            yield return Until(() =>
-            {
-                foreach (MeleeCombatant rider in invasion.Horde.Men.Where(m => m != null && !m.IsDead && D(m.transform.position) < RomanCityLayout.WallD + 40f).ToArray())
-                {
-                    Fell(rider); // how well they fight is not asked here
-                }
-
-                return shields.Shell != null && shields.Shell.Width > 2.5f;
-            }, 150f, "others have come and closed up in the gate");
-            Assert.That(Vector3.Distance(shields.Centre, invasion.Garrison.Places[invasion.Plan.Post.Gate].Place), Is.LessThan(8f));
+            MeleeCombatant[] came = Array.Empty<MeleeCombatant>();
+            yield return Until(() => (came = garrison.Men.Where(m => m != null && !m.IsDead && !first.Contains(m)).ToArray()).Length >= 6, 40f, "others come");
+            Assert.That(came.Select(m => D(m.transform.position)), Is.All.LessThan(30f), "out of the arena");
+            yield return Until(() => came.Count(m => m != null && !m.IsDead && m.GetComponent<DuelistBrain>().Opponent != null) >= 3, 60f, "they are at the enemy");
         }
 
         /// <summary>The way in is free, so that they are in the streets after some 25 s; then half a minute of fighting.</summary>
