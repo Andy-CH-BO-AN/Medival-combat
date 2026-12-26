@@ -139,6 +139,11 @@ namespace MedievalCombat.AI
                 Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
                 Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
                 bool hurry = (place - transform.position).sqrMagnitude > 9f;
+                if (Mine != null && Squad.Restless)
+                {
+                    Brandish(0.3f); // as they ride up and down
+                }
+
                 if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
                 {
                     (place, hurry) = (AboutHisPlace(place), Astray > 9f);

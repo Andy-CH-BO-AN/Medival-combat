@@ -147,7 +147,13 @@ namespace MedievalCombat.Invasions
             PlacePlayer();
             PropMaterials props = city.Stuff;
             BandagePlace.BuildAll(transform, _player, props);
-            List<FallingGate> gratings = GateRope.HangAll(transform, _horde, _player, props);
+            var doors = new List<CityDoors>();
+            for (int gate = 0; gate < InvasionRoads.Gates; gate++)
+            {
+                doors.Add(CityDoors.Hang(gate, transform, props));
+            }
+
+            List<FallingGate> gratings = GateRope.HangAll(transform, _horde, _player, props, doors);
             var smoke = gameObject.AddComponent<LostPlaces>().Take(city);
             _garrison.LostOne += held => smoke.Burn(held.Place);
             _garrison.TookBack += held => smoke.PutOut(held.Place);
@@ -163,7 +169,7 @@ namespace MedievalCombat.Invasions
                 _senators.AllDied += Finish;
             }
 
-            yield return _horde.DrawUp(levy, _senators.Refuges, gratings, gameObject.AddComponent<GermanDress>().Take(props), props);
+            yield return _horde.DrawUp(levy, _senators.Refuges, gratings, doors, gameObject.AddComponent<GermanDress>().Take(props), props);
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);

@@ -32,6 +32,8 @@ namespace MedievalCombat.AI
         public const int LeastRiders = 3, MostRiders = 15;
         /// <summary>From one rider to the one beside him, and from rank to rank (m).</summary>
         private const float Beside = 2.6f, Behind = 3.2f;
+        /// <summary>The same in a column, for a way too narrow for a wedge (m): the first three near enough to each other to break a shield wall together (<see cref="Testudo"/>).</summary>
+        private const float InFile = 2f, RankApart = 3.3f;
         /// <summary>They keep so much further behind somebody who leads, and pass him so far to the side (m): a mount before his stops it.</summary>
         private const float ClearOfLead = 1.5f, RoundLead = 5f;
         /// <summary>How fast they ride until all are in their places (m/s), for so long at most (s), and how near each has to be to his (m).</summary>
@@ -55,12 +57,14 @@ namespace MedievalCombat.AI
 
         private readonly List<DuelistBrain> _riders = new List<DuelistBrain>();
         private readonly bool _once;
+        private readonly int _abreast;
         private float _since;
 
         /// <param name="once">One charge, and then everybody fights for himself.</param>
-        internal Wedge(IEnumerable<DuelistBrain> riders, bool once)
+        /// <param name="abreast">In a column so many abreast; 0: in a wedge.</param>
+        internal Wedge(IEnumerable<DuelistBrain> riders, bool once, int abreast = 0)
         {
-            _once = once;
+            (_once, _abreast) = (once, abreast);
             _riders.AddRange(riders);
             _riders.Sort((a, b) => b.Self.Weapon.Couchable.CompareTo(a.Self.Weapon.Couchable)); // if they are too many, lances rather than swords
             if (_riders.Count > MostRiders)
@@ -100,12 +104,16 @@ namespace MedievalCombat.AI
             return new Vector3((place - first - rank * 0.5f) * Beside, 0f, -rank * Behind);
         }
 
+        /// <summary>The same for these: in a wedge or in a column.</summary>
+        private Vector3 Seat(int place) =>
+            _abreast > 0 ? new Vector3((place % _abreast - (_abreast - 1) * 0.5f) * InFile, 0f, -(place / _abreast) * RankApart) : Shape(place);
+
         /// <summary>His place; -1: he is not one of them.</summary>
         public int PlaceOf(DuelistBrain man) => _riders.IndexOf(man);
 
         /// <summary>Behind somebody who leads the tip is his.</summary>
         public Vector3 At(int place) => Lead == null
-            ? Point + Quaternion.LookRotation(Facing) * Shape(place)
+            ? Point + Quaternion.LookRotation(Facing) * Seat(place)
             : Point + Quaternion.LookRotation(Facing) * (Shape(place + 1) + Vector3.back * ClearOfLead);
 
         /// <summary>Where he rides to get to his place: he who is before the one who leads goes round him, not across his way.</summary>
@@ -156,14 +164,14 @@ namespace MedievalCombat.AI
             float Ahead(DuelistBrain man) => Vector3.Dot(man.transform.position, Facing) + (man.Self.Weapon.Couchable ? 1000f : 0f);
             _riders.Sort((a, b) => Ahead(b).CompareTo(Ahead(a)));
             int inFront = Lead != null ? 1 : 0;
-            for (int first = 0, rank = inFront; first < _riders.Count; first += ++rank)
+            for (int first = 0, wide = _abreast > 0 ? _abreast : inFront + 1; first < _riders.Count; first += wide, wide += _abreast > 0 ? 0 : 1)
             {
-                _riders.Sort(first, Mathf.Min(rank + 1, _riders.Count - first), Comparer<DuelistBrain>.Create((a, b) =>
+                _riders.Sort(first, Mathf.Min(wide, _riders.Count - first), Comparer<DuelistBrain>.Create((a, b) =>
                     Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right))));
             }
         }
 
-        private static float DepthOf(int riders) => -Shape(riders - 1).z;
+        private float DepthOf(int riders) => -Seat(riders - 1).z;
 
         private void Go(Phase phase) => (Now, _since) = (phase, Time.time);
 

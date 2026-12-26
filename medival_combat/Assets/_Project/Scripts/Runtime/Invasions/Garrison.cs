@@ -376,9 +376,10 @@ namespace MedievalCombat.Invasions
                 return true;
             }
 
-            foreach (Held held in _held)
+            for (int i = 0; i < _held.Count; i++)
             {
-                if (held.Abreast > 0 && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
+                Held held = _held[i]; // the gates come first
+                if (held.Abreast > 0 && !_horde.IsShut(i) && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
                 {
                     return true;
                 }

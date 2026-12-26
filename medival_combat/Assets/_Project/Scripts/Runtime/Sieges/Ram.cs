@@ -145,7 +145,11 @@ namespace MedievalCombat.Sieges
             _beat = 0f;
             _swing = Mathf.MoveTowards(_swing, 0f, dt);
             Hang();
-            GoAnotherWay(_aside);
+            if (Out < _asideAt) // else it had not got there yet, and stays where it is
+            {
+                GoAnotherWay(_aside);
+            }
+
             bool there = DrawBackTo(_asideAt, BackSpeed, dt);
             Turn(_parts.Wheels, Fortress.RamWheel, dt);
             StandOn(0.9f, Fortress.RamLength - 0.9f);

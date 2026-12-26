@@ -14,6 +14,9 @@ namespace MedievalCombat.Invasions
         public FighterPick Player;
         /// <summary>Riders about at any time, and men on foot with ladders: whoever falls is made up for from outside. Half of each go for either gate.</summary>
         public int Riders = 300, Climbers = 100;
+        /// <summary>Of the riders: those in armour on armoured horses, who are the first through a broken gate, and those with bows.</summary>
+        public int Heavies => Riders / 15;
+        public int HorseArchers => Riders / 6;
         /// <summary>Others hold the city with him; false: he is alone in it.</summary>
         public bool Defended = true;
         /// <summary>From the horn until they come (s).</summary>

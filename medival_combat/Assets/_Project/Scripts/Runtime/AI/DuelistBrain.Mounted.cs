@@ -286,6 +286,39 @@ namespace MedievalCombat.AI
             Head(heading, 1f, distance < at * 0.5f || Closing > 8f);
         }
 
+        /// <summary>In a squad that skirmishes: he rides on with the others and shoots from the saddle at whoever he sees, on the ground or up on a wall.</summary>
+        private bool ShootsRiding(float dt)
+        {
+            if (Mine == null || !_self.HasBow || Squad == null || !Squad.Skirmishes)
+            {
+                return false;
+            }
+
+            if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
+            {
+                _nextSearch = Time.time + Mathf.Lerp(0.5f, 0.9f, Roll());
+                Engage(BestBelow(null));
+            }
+
+            (_behindSomething, _pass, _breakingOff) = (false, Pass.Charge, false);
+            LowerBlock();
+            Vector3 place = Squad.PlaceOf(this);
+            Astray = Flat(place - transform.position).magnitude;
+            GoTo(place, Squad.Facing, dt, hurry: true);
+            if (opponent == null)
+            {
+                _self.CancelDraw();
+                LookAhead(dt);
+                return true;
+            }
+
+            _fighting = true;
+            WatchOpponent(dt);
+            Face(_self.Beat.DeltaTime);
+            Shoot();
+            return true;
+        }
+
         /// <summary>
         /// Rides this way, or as near to it as is clear: a wall or tree on the way is seen from as
         /// far off as he needs to turn away from it. What is beyond <paramref name="noFurther"/> is not in his way.

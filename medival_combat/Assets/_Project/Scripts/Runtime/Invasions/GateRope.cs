@@ -20,6 +20,7 @@ namespace MedievalCombat.Invasions
         private const int Enough = 3;
 
         private FallingGate _gate;
+        private CityDoors _doors;
         private Horde _horde;
         private MeleeCombatant _player;
         private GameObject _whole, _ends;
@@ -30,7 +31,8 @@ namespace MedievalCombat.Invasions
         public int Number { get; private set; }
 
         /// <returns>The gratings, one for each gate that is attacked. The other gates are shut for good.</returns>
-        public static List<FallingGate> HangAll(Transform parent, Horde horde, MeleeCombatant player, PropMaterials materials)
+        /// <param name="doors">The doors of each of these gates, before its grating.</param>
+        public static List<FallingGate> HangAll(Transform parent, Horde horde, MeleeCombatant player, PropMaterials materials, IReadOnlyList<CityDoors> doors)
         {
             var gratings = new List<FallingGate>();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
@@ -41,6 +43,7 @@ namespace MedievalCombat.Invasions
                 (rope._whole, rope._ends) = (rope.Ropes("Ropes", materials.Wood, Colosseum.DrumHigh), rope.Ropes("Cut ends", materials.Wood, 0.32f));
                 rope._ends.SetActive(false);
                 (rope.Number, rope._horde, rope._player) = (gate, horde, player);
+                rope._doors = doors[gate];
                 rope._gate = FallingGate.Hang(gate, parent, materials.Wood, materials.Iron);
                 gratings.Add(rope._gate);
             }
@@ -112,12 +115,17 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
+            if (!_doors.IsOpen)
+            {
+                _shutAt = Time.time; // nobody gets at it yet
+            }
+
             if (Time.time < _nextHeave)
             {
                 return;
             }
 
-            bool tries = Outside() >= Enough;
+            bool tries = _doors.IsOpen && Outside() >= Enough;
             _nextHeave = Time.time + (tries ? HeavesEvery : 1f);
             if (!tries)
             {
