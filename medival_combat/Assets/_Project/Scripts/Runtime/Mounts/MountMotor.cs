@@ -96,7 +96,19 @@ namespace MedievalCombat.Mounts
             Speed = TurnRate = _vertical = 0f;
         }
 
-        private void Update() => Simulate(Time.deltaTime);
+        /// <summary>Standing still, it feels for the ground under it this often (s); 0: every frame. Others still bump into it.</summary>
+        public float RestEvery { get; set; }
+
+        private float _nextFeel;
+
+        private bool StandsStill => IsGrounded && Speed == 0f && TurnRate == 0f && Mathf.Abs(_drive) <= 0.05f && _turnInput == 0f
+            && _slide == Vector3.zero && _jumpAsked > JumpBuffer;
+
+        private void Update()
+        {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
+            Simulate(Time.deltaTime);
+        }
 
         private void Simulate(float dt)
         {
@@ -113,6 +125,16 @@ namespace MedievalCombat.Mounts
             }
 
             _jumpAsked += dt;
+            if (RestEvery > 0f)
+            {
+                if (StandsStill && Time.time < _nextFeel)
+                {
+                    return;
+                }
+
+                _nextFeel = Time.time + RestEvery;
+            }
+
             Turn(dt);
             if (IsGrounded)
             {
@@ -211,7 +233,7 @@ namespace MedievalCombat.Mounts
             const float radius = 0.25f;
             Vector3 from = transform.position + Vector3.up * (definition.Height * 0.55f);
             int count = Physics.SphereCastNonAlloc(from, radius, transform.forward * way, Hits, half + look - radius,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                MountGround.Solid, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = Hits[i];

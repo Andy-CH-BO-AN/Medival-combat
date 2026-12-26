@@ -18,6 +18,7 @@ namespace MedievalCombat.Mounts
         private const float Free = 1.15f, Low = 0.85f, DeepestBow = 55f;
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
         private float _nextLook, _wantedBow, _bow;
+        private float _kept; // so long he has kept his pose (s)
 
         private void Awake()
         {
@@ -28,9 +29,17 @@ namespace MedievalCombat.Mounts
 
         private void LateUpdate()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             Mount mount = _rider.Current;
             if (mount == null || _rider.Seated <= 0f)
             {
+                _kept = 0f;
+                return;
+            }
+
+            if (_body.KeepsPose)
+            {
+                _kept += Time.deltaTime; // his bones are as he sat last, and go along with him
                 return;
             }
 
@@ -51,13 +60,14 @@ namespace MedievalCombat.Mounts
                 _wantedBow = Mathf.InverseLerp(Free, Low, room) * DeepestBow;
             }
 
-            _bow = Mathf.MoveTowards(_bow, _wantedBow, 220f * Time.deltaTime);
+            _bow = Mathf.MoveTowards(_bow, _wantedBow, 220f * (Time.deltaTime + _kept));
+            _kept = 0f;
         }
 
         private static float Above(Vector3 hips)
         {
             float room = Free;
-            int count = Physics.RaycastNonAlloc(hips, Vector3.up, Hits, Free, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(hips, Vector3.up, Hits, Free, MountGround.Solid, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 if (Hits[i].distance < room && MeleeCombatant.IsEnvironment(Hits[i].collider)) // not his own head

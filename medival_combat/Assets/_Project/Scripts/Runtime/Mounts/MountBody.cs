@@ -1,3 +1,4 @@
+using MedievalCombat.Combat;
 using UnityEngine;
 
 namespace MedievalCombat.Mounts
@@ -31,6 +32,22 @@ namespace MedievalCombat.Mounts
         private float _lean;
         private float _sink;
         private bool _dead;
+
+        /// <summary>A blow, a jump or a landing is shown to its end (s).</summary>
+        private const float ShowsFor = 1.2f;
+
+        private float _unposed;  // since it was last posed (s)
+        private float _busyUntil;
+        private bool _off, _catchesUp;
+
+        /// <summary>
+        /// It is posed this often (s) as long as it only stands or runs; 0: every frame. For those who are seen from
+        /// far away or not at all (see <see cref="SoldierBody.PoseEvery"/>).
+        /// </summary>
+        public float PoseEvery { get; set; }
+
+        /// <summary>It keeps the pose it has this frame.</summary>
+        public bool KeepsPose => _off;
 
         public Animator Animator => animator;
         public Transform Tilt => tilt;
@@ -84,13 +101,48 @@ namespace MedievalCombat.Mounts
         {
             if (!_dead && animator != null)
             {
+                _busyUntil = Time.time + ShowsFor;
+                _unposed = 0f;
+                Rest(false);
                 animator.CrossFadeInFixedTime(state, fade, 0);
+            }
+        }
+
+        /// <summary>Switched off, the animator leaves the bones as they are.</summary>
+        private void Rest(bool rests)
+        {
+            if (rests != _off)
+            {
+                _off = rests;
+                animator.enabled = !rests;
             }
         }
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             float dt = Time.deltaTime;
+            if (animator != null)
+            {
+                _unposed += dt;
+                Rest(PoseEvery > 0f && _unposed < PoseEvery && !_dead && _motor.IsGrounded && Time.time >= _busyUntil && !TreadmillSpeed.HasValue);
+                if (_off)
+                {
+                    return;
+                }
+
+                // In this one frame it makes up for those it was off.
+                bool behind = dt > 0f && _unposed > dt;
+                if (behind || _catchesUp)
+                {
+                    animator.speed = behind ? _unposed / dt : 1f;
+                    _catchesUp = behind;
+                }
+
+                dt = dt > 0f ? _unposed : 0f;
+                _unposed = 0f;
+            }
+
             float speed = TreadmillSpeed ?? _motor.Speed;
             if (animator != null)
             {

@@ -113,6 +113,28 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Seen from afar the two are posed only four times a second, each on its own.</summary>
+        [UnityTest]
+        public IEnumerator SparedAtAGallop_HeStaysInTheSaddle()
+        {
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1);
+            Mount mount = rider.Ride;
+            SoldierBody body = rider.GetComponent<SoldierBody>();
+            yield return MountTestWorld.Drive(mount, 2f);
+            Transform hips = body.Model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 seat = mount.transform.InverseTransformPoint(hips.position);
+            body.PoseEvery = mount.Body.PoseEvery = 0.25f;
+            bool heRests = false, itRests = false;
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
+            {
+                yield return MountTestWorld.Drive(mount, 0.001f);
+                (heRests, itRests) = (heRests || body.KeepsPose, itRests || mount.Body.KeepsPose);
+                Assert.That(Vector3.Distance(mount.transform.InverseTransformPoint(hips.position), seat), Is.LessThan(0.35f), "his hips are out of the saddle");
+            }
+
+            Assert.That(heRests && itRests, Is.True, "they are posed every frame all the same");
+        }
+
         [UnityTest]
         public IEnumerator ItGathersSpeed_PullsUp_AndGoesSlowlyBack()
         {

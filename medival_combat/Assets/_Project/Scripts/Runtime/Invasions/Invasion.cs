@@ -117,6 +117,7 @@ namespace MedievalCombat.Invasions
         {
             Active = this;
             _plan = plan;
+            Mount.MeetsOnlyFighters = true;
             GamePause.Reset();
             BattleMatch.ClearTheField();
             _host = gameObject.AddComponent<Host>();
@@ -348,6 +349,7 @@ namespace MedievalCombat.Invasions
             if (Active == this)
             {
                 Active = null;
+                Mount.MeetsOnlyFighters = false;
                 NavGround.Clear();
             }
         }

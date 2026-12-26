@@ -16,6 +16,16 @@ namespace MedievalCombat.Mounts
         private const float Moment = 1.5f;
 
         private static readonly Collider[] Ahead = new Collider[96];
+        private static readonly List<MeleeCombatant> Fighters = new List<MeleeCombatant>();
+
+        /// <summary>
+        /// Everybody who can be ridden down here is a <see cref="MeleeCombatant"/>, no straw man among them: with
+        /// hundreds of riders most have only each other about them, and need not look at every limb of it.
+        /// </summary>
+        public static bool MeetsOnlyFighters { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnDomainLoad() => MeetsOnlyFighters = false;
 
         private readonly Dictionary<Health, float> _trampled = new Dictionary<Health, float>();
         private readonly List<Health> _passed = new List<Health>();
@@ -57,11 +67,26 @@ namespace MedievalCombat.Mounts
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             LetPassed();
-            if (!IsDead && Motor.Speed >= Definition.TrampleFrom)
+            if (!IsDead && Motor.Speed >= Definition.TrampleFrom && (!MeetsOnlyFighters || IsAnybodyOnFootNear()))
             {
                 Trample();
             }
+        }
+
+        private bool IsAnybodyOnFootNear()
+        {
+            AI.Crowd.Near(transform.position, Definition.Length * 0.5f + TrampleAhead + Moment * 2f, Fighters);
+            foreach (MeleeCombatant one in Fighters)
+            {
+                if (one.Ride == null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Trample()

@@ -600,6 +600,7 @@ namespace MedievalCombat.Combat
                 if (!kinematic)
                 {
                     bone.isKinematic = false;
+                    bone.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                     bone.interpolation = RigidbodyInterpolation.Interpolate;
                     bone.angularDamping = LimpAngularDamping;
                     bone.maxDepenetrationVelocity = LimpSeparationSpeed;
@@ -616,6 +617,7 @@ namespace MedievalCombat.Combat
                     // Posed through the transform while kinematic: interpolation would fight it.
                     bone.interpolation = RigidbodyInterpolation.None;
                     bone.isKinematic = true;
+                    bone.collisionDetectionMode = CollisionDetectionMode.Discrete; // it is put where it goes, nothing has to look ahead for it
                 }
             }
         }

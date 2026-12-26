@@ -298,6 +298,7 @@ namespace MedievalCombat.Mounts
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             if (Current == null)
             {
                 if (_lastMount != null && !(_reactions != null && _reactions.IsDown))

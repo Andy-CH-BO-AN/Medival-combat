@@ -56,7 +56,9 @@
 
 - 28 m 外每秒擺 15 次姿勢，55 m 外 8 次，鏡頭外（8 m 以上）4 次。`SoldierBody.PoseEvery`，中間保留上一次的姿勢；揮刀、格擋、受擊、爬梯、推器械時一律每幀算。
 - 45 m 外不投影，30 m 外皮膚只跟兩根骨頭。
-- 站著等、20 m 內沒有敵人、又遠或看不到的人，思考次數減半。站著的人腳下探地放慢。
+- 站著等、20 m 內沒有敵人、又遠或看不到的人，思考次數減半。站著的人和坐騎腳下探地放慢。
+- 坐騎跟騎手一起省（`MountBody.PoseEvery`、影子、皮膚），沒有騎手的馬自己算距離，玩家的坐騎從來不省。騎手旁邊 14 m 內有敵人才算全速，因為馬跑得快。
+- 一格超過 32 ms 時，物理一步從 0.02 秒放長到 0.04 秒，回到 24 ms 以下才還原。只有倒下的人和掉落的武器靠它，不放長的話，慢的一格要補算好幾步，會越來越慢。
 
 新增每個人每幀都要跑的東西時，想一下能不能跟著 `SoldierBody.IsSpared` 一起停。
 
@@ -64,6 +66,11 @@
 
 ## 量每格時間
 
-會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間，以及思考、走動、姿勢、武器各佔多少；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，Mac 上是 `~/Library/Application Support/DefaultCompany/medival_combat/`。數字來自 `FrameCosts`，正式版也有。
+會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間和花在哪裡；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，打包後在 Mac 上是 `~/Library/Application Support/com.Unity-Technologies.URP-Blank/`（用的是 bundle id，不要改，`career.json` 存檔也在那裡）。正式版也有。
+
+欄位有兩組，不能全部加起來：
+
+- 引擎的階段，依序是 `physics_ms`（一格裡所有步加起來，次數在 `physics_steps`）、`update_ms`、`animation_ms`、`late_ms`、`draw_ms`。`FrameLoop` 量的時候才插進 player loop。`ms` 減掉這五個是還沒量到的。
+- 我們的程式：`thoughts_ms`、`steps_ms`、`poses_ms`、`weapons_ms`、`mounts_ms`（`FrameCosts`），都包含在 `update_ms` 和 `late_ms` 裡面。
 
 測試：`BattleTests`、`SquadTests`、陣形在 `FormationTests`；會戰選單在 `ArenaLobbyTests`。
