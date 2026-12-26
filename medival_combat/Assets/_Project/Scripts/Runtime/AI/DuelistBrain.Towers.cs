@@ -24,6 +24,8 @@ namespace MedievalCombat.AI
         private static readonly Vector2 TryAgain = new Vector2(2f, 4.5f);
         /// <summary>Two are on one level when neither stands higher than this above the other (m).</summary>
         private const float SameLevel = 1.5f;
+        /// <summary>From the rail he sees nobody who is so much further down than off.</summary>
+        private const float TooSteep = 0.55f;
 
         /// <summary>From this far off a man behind the rail shows over it (m), and nearer than that he soon does not.</summary>
         private const float ShootsUpFrom = 19f, HiddenWithin = 15f;
@@ -382,22 +384,34 @@ namespace MedievalCombat.AI
         private readonly HashSet<MeleeCombatant> _passedOver = new HashSet<MeleeCombatant>();
 
         /// <summary>
-        /// Who can be hit from the rail: the nearest, sooner one with a bow, sooner the one he has. Null: none of
-        /// those he has got round to yet; asked again he goes on until he has tried everyone in range, and then begins anew.
+        /// Who can be hit from the rail: the nearest, sooner one with a bow, on a ladder or at work on an engine, sooner the
+        /// one he has. Of those right under the wall and of those behind his back a battlement mostly hides everybody: they
+        /// come last. Null: none of those he has got round to yet; asked again he goes on until he has tried everyone in
+        /// range, and then begins anew.
         /// </summary>
         /// <param name="deck">Null: from where he stands.</param>
         private MeleeCombatant BestBelow(Ladder deck)
         {
-            Crowd.Near(transform.position, BowSight * 1.4f, Around);
+            Vector3 at = transform.position;
+            Crowd.Near(at, BowSight * 1.4f, Around);
             Around.RemoveAll(one => one == null || one.IsDead || !Sides.AreEnemies(_self, one) || _passedOver.Contains(one)
                 || (Station?.Only != null && IsPostedOn(deck) && !Station.Only(one.transform.position)));
+            Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
             for (int look = 0; look < LooksAtOnce; look++)
             {
                 MeleeCombatant best = null;
                 float least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    float cost = Flat(one.transform.position - transform.position).magnitude - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f);
+                    Vector3 to = one.transform.position - at;
+                    float far = Flat(to).magnitude;
+                    float cost = far - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f) - (one.AtWork != null || one.OnLadder != null ? 10f : 0f)
+                        + ((one.GetHashCode() ^ Seed) & 7); // not all of them at the same man
+                    if (outwards is Vector3 way)
+                    {
+                        cost += (to.y < -3f && -to.y > far * TooSteep ? 60f : 0f) + (Vector3.Dot(to, way) < 0f ? 60f : 0f);
+                    }
+
                     if (cost < least)
                     {
                         least = cost;
@@ -405,7 +419,7 @@ namespace MedievalCombat.AI
                     }
                 }
 
-                if (best == null || Sees(deck, best))
+                if (best == null || CanHit(best))
                 {
                     _passedOver.Clear(); // the next time from the nearest on again
                     return best;
@@ -416,16 +430,28 @@ namespace MedievalCombat.AI
             }
 
             // Nobody better so far: he does not let go of the one he is aiming at.
-            bool keeps = opponent != null && !opponent.IsDead && Flat(opponent.transform.position - transform.position).magnitude < BowSight * 1.4f && Sees(deck, opponent);
+            bool keeps = opponent != null && !opponent.IsDead && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f && CanHit(opponent);
             return keeps ? opponent : null;
+
+            bool CanHit(MeleeCombatant one) => Sees(deck, one) && !(Mine != null && IsAmongHisOwn(one));
         }
 
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
             Vector3 eye = deck != null ? deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight : Eye;
-            return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
+            return !Blocked(eye, (Mine != null ? Chest(one) : one.transform.position + Vector3.up * aimHeight) - eye);
         }
+
+        /// <summary>Friends of his are at this one, or on the ladder that leads up to him: from below he would shoot them in the back.</summary>
+        private bool IsAmongHisOwn(MeleeCombatant one)
+        {
+            const float near = 3.5f;
+            Crowd.Near(one.transform.position, near, AtHim);
+            return AtHim.Exists(other => other != null && other != _self && !other.IsDead && Sides.AreFriends(_self, other) && Mathf.Abs(other.transform.position.y - one.transform.position.y) < near);
+        }
+
+        private static readonly List<MeleeCombatant> AtHim = new List<MeleeCombatant>();
 
         private float EyeHeight => _self.ViewAnchor != null ? _self.ViewAnchor.position.y - transform.position.y : 1.6f;
 
@@ -434,7 +460,7 @@ namespace MedievalCombat.AI
             _fighting = true;
             _friendInWay = false;
             WatchOpponent(dt);
-            Face(Time.deltaTime);
+            Face(_self.Beat.DeltaTime);
             Vector3 place = deck.AtTheRail(opponent.transform.position, _self);
             Vector3 to = Flat(place - transform.position);
             _motor.SpeedScale = _self.MoveScale;

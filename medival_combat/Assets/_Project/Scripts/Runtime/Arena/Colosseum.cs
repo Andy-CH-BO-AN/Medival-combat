@@ -89,6 +89,8 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool crowd = true;
         [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
         [SerializeField] private bool gatesOpen;
+        [Tooltip("Riders can come in from the country, along the roads to the city's five gates. With the gates open only.")]
+        [SerializeField] private bool roadsOpen;
 
         /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
         public const float FortressGate = 318f;
@@ -177,7 +179,15 @@ namespace MedievalCombat.Arena
             Rebuild();
         }
 
-        private void OnEnable() => Rebuild();
+        private void OnEnable()
+        {
+            if (Application.isPlaying && OpensRoadsIn == gameObject.scene.name)
+            {
+                (gatesOpen, roadsOpen) = (true, true);
+            }
+
+            Rebuild();
+        }
 
         private void OnDisable() => Clear();
 
@@ -722,6 +732,15 @@ namespace MedievalCombat.Arena
                 system.Play();
             }
         }
+
+        /// <summary>What it is built of itself, for things put into it later: weathered, and with a tone of their own for every piece (<see cref="MeshBuilder.Vary"/>).</summary>
+        public Lobby.PropMaterials Stuff => new Lobby.PropMaterials
+        {
+            Wood = MaterialFor(Part.Wood), Bronze = MaterialFor(Part.Bronze), Iron = MaterialFor(Part.Iron), Stone = MaterialFor(Part.Trim), Cloth = MaterialFor(Part.ClothLight),
+        };
+
+        /// <summary>Soft and round: for dust, and for smoke.</summary>
+        internal Material Haze => dustMaterial;
 
         private static bool NearAny(float theta, float degrees, float within)
         {

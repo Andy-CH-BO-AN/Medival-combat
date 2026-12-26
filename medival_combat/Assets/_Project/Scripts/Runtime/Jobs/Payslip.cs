@@ -14,22 +14,27 @@ namespace MedievalCombat.Jobs
         /// <summary>Hit points for one coin; coins for a kill.</summary>
         public const float DamagePerCoin = 10f;
         public const int PerKill = 15;
+        /// <summary>For each senator alive, every minute.</summary>
+        public const int PerSenator = 2;
+        /// <summary>For them no more than this: as much as for all thirty in twenty minutes. Else it would pay to sit still behind the others.</summary>
+        public const int MostForSenators = 1200;
 
-        public readonly int Damage, Kills, Completion, Survival;
+        public readonly int Damage, Kills, Senators, Completion, Survival;
 
-        private Payslip(int damage, int kills, int completion, int survival)
+        private Payslip(int damage, int kills, int senators, int completion, int survival)
         {
             Damage = damage;
             Kills = kills;
+            Senators = senators;
             Completion = completion;
             Survival = survival;
         }
 
-        public int Total => Damage + Kills + Completion + Survival;
+        public int Total => Damage + Kills + Senators + Completion + Survival;
 
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
-            Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill,
+            Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
             done ? job.Completion : 0, done && alive && score.Damage > 0f ? job.Survival : 0);
     }
 
@@ -41,6 +46,8 @@ namespace MedievalCombat.Jobs
         /// <summary>As it was when it was decided; he may still strike at those who run.</summary>
         private readonly float _damage;
         private readonly int _kills;
+        /// <summary>Points for the senators; null: it was not about them.</summary>
+        private readonly int? _senators;
         private readonly Payslip _pay;
         private readonly int _money;
         private string _learnt;
@@ -53,6 +60,7 @@ namespace MedievalCombat.Jobs
             _good = good;
             _damage = score.Damage;
             _kills = score.Kills;
+            _senators = Duty.Job?.Kind == JobKind.Invasion ? score.Senators : (int?)null;
             _pay = pay;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));
@@ -121,6 +129,11 @@ namespace MedievalCombat.Jobs
             y += 150f;
             Line($"造成傷害　{Mathf.FloorToInt(_damage)}", _pay.Damage);
             Line($"殺敵　{_kills} 人", _pay.Kills);
+            if (_senators.HasValue)
+            {
+                Line($"元老　{_senators.Value} 分", _pay.Senators);
+            }
+
             Line("完成任務", _pay.Completion);
             Line("活著回來", _pay.Survival);
             y += 12f;

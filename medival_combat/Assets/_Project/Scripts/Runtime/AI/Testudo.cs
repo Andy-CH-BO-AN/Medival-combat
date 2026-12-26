@@ -42,6 +42,14 @@ namespace MedievalCombat.AI
         /// <summary>Who rides at it the way it looks itself, to within this (degrees), comes from behind.</summary>
         private const float FromBehind = 60f;
 
+        /// <summary>Riders who come up against it from the front, no further before it than this and no further beside it than that (m), wear it down.</summary>
+        private const float PressedFrom = 4.5f, PressedBeside = 1.5f;
+
+        /// <summary>The shock of a horse that comes at it faster than this (m/s) wears it as much as pressing against it for so long (s): that of a common one at full gallop (kg m/s), a heavier one more.</summary>
+        private const float ShockFrom = 5f, ShockIsWorth = 8f, CommonGallop = 6000f;
+        private readonly HashSet<Mount> _shocks = new HashSet<Mount>();
+
+        private static readonly List<MeleeCombatant> Pressing = new List<MeleeCombatant>();
         private static readonly List<Mount> Rush = new List<Mount>();
 
         private sealed class Place
@@ -58,6 +66,7 @@ namespace MedievalCombat.AI
         private readonly List<CharacterController> _bodies = new List<CharacterController>();
         private readonly int _files;
         private Vector3 _point, _facing, _velocity;
+        private float _pressed; // by how many riders, and how long (s)
         private float _spin; // radians per second, to the right positive
         private int _guestWants = -1;
         private float _guestSince;
@@ -65,11 +74,12 @@ namespace MedievalCombat.AI
 
         /// <param name="men">Those who close up now; others come later through <see cref="Take"/>.</param>
         /// <param name="middle">Its middle is to be there.</param>
-        public Testudo(Squad squad, IReadOnlyList<DuelistBrain> men, Vector3 middle, Vector3 facing)
+        /// <param name="files">So many abreast; 0: by how many they are.</param>
+        public Testudo(Squad squad, IReadOnlyList<DuelistBrain> men, Vector3 middle, Vector3 facing, int files = 0)
         {
             _squad = squad;
             _facing = facing;
-            _files = men.Count <= 6 ? 3 : men.Count <= 12 ? 4 : 5;
+            _files = files > 0 ? files : men.Count <= 6 ? 3 : men.Count <= 12 ? 4 : 5;
             foreach (DuelistBrain man in InOrder(men, men.Count))
             {
                 _places.Add(new Place { Man = man });
@@ -85,6 +95,8 @@ namespace MedievalCombat.AI
         public MeleeCombatant Guest { get; set; }
         /// <summary>It has got two gaps too soon after each other, or has too few shields left.</summary>
         public bool IsBroken { get; private set; }
+        /// <summary>How long riders have pressed against it, added up (s); <see cref="Squad.Endures"/> is as much as it bears.</summary>
+        public float Pressed => _pressed;
         /// <summary>From its front rank to its last (m).</summary>
         public float Depth => (Rows - 1) * Behind;
         public float Width => (_files - 1) * Beside;
@@ -215,9 +227,37 @@ namespace MedievalCombat.AI
                 place.WasDown = man.IsDown;
             }
 
+            WearDown();
             Welcome();
             CloseUp();
             IsBroken |= shields < FewestShields;
+        }
+
+        /// <summary>However well they stand, the weight of horses pushes them back step by step.</summary>
+        private void WearDown()
+        {
+            if (float.IsPositiveInfinity(_squad.Endures))
+            {
+                return;
+            }
+
+            Vector3 aside = Vector3.Cross(Vector3.up, _facing);
+            Crowd.Near(_point, PressedFrom + Width * 0.5f + PressedBeside, Pressing);
+            foreach (MeleeCombatant one in Pressing)
+            {
+                Vector3 off = one.transform.position - _point;
+                float before = Vector3.Dot(off, _facing);
+                if (one.Ride != null && one.Side != _squad.Side && before > 0f && before < PressedFrom && Mathf.Abs(Vector3.Dot(off, aside)) < Width * 0.5f + PressedBeside)
+                {
+                    _pressed += Time.deltaTime;
+                    if (one.Ride.Motor.Speed > ShockFrom && _shocks.Add(one.Ride))
+                    {
+                        _pressed += ShockIsWorth * MomentumOf(one.Ride) / CommonGallop;
+                    }
+                }
+            }
+
+            IsBroken |= _pressed > _squad.Endures;
         }
 
         private void Gap(int place, bool there)

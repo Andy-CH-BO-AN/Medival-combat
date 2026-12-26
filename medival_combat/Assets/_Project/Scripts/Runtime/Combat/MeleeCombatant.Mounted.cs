@@ -19,12 +19,15 @@ namespace MedievalCombat.Combat
         private const float RideDamagePerSpeed = 0.06f;
         private const float LeastRideFactor = 0.5f, MostRideFactor = 1.8f;
 
+        /// <summary>From so many on, the colliders are brought up to date no oftener than they must.</summary>
+        private const int ManyMen = 80;
+
         private static int s_synced = -1;
 
         private float _saddleTurnGoal;
         private Vector3 _anchorBefore;
         private int _anchorFrame = -1;
-        private Vector3 _carried;      // how far his mount (or a mount coming at him) took the blade since the last frame
+        private Vector3 _carried;      // how far his mount (or a mount coming at him) took the blade since he last moved on
 
         /// <summary>The mount he is on, or null on foot. Set by his <see cref="Rider"/>.</summary>
         public Mount Ride { get; internal set; }
@@ -62,7 +65,7 @@ namespace MedievalCombat.Combat
             SaddleTurn = Ride == null ? 0f : Mathf.MoveTowards(SaddleTurn, cutting ? _saddleTurnGoal : 0f, SaddleTurnSpeed * dt);
 
             Vector3 anchor = viewAnchor.position;
-            _carried = _anchorFrame == Time.frameCount - 1 && Ride != null ? Vector3.ClampMagnitude(anchor - _anchorBefore, 2f) : Vector3.zero;
+            _carried = _anchorFrame == Beat.Before && Ride != null ? Vector3.ClampMagnitude(anchor - _anchorBefore, 2f) : Vector3.zero;
             _anchorBefore = anchor;
             _anchorFrame = Time.frameCount;
             if (CurrentPhase != Phase.Release || Mount.All.Count == 0)
@@ -98,9 +101,37 @@ namespace MedievalCombat.Combat
             int now = Time.frameCount * 2 + (afterRiders ? 1 : 0);
             if (Mount.All.Count > 0 && s_synced < now)
             {
-                s_synced = now;
-                Physics.SyncTransforms();
+                Sync(now);
             }
+        }
+
+        /// <summary>
+        /// The same for who only has to know who is about, not where his hand is: with hundreds of them it is dear,
+        /// and where they were at the end of the last frame will do.
+        /// </summary>
+        internal static void SyncRoughly()
+        {
+            if (Active.Count < ManyMen || s_synced < Time.frameCount * 2 - 1)
+            {
+                SyncBodies();
+            }
+        }
+
+        /// <summary>The colliders where everybody is drawn; in a crowd, where he was when the weapons moved this frame.</summary>
+        internal static void SyncForArrows()
+        {
+            int now = Time.frameCount * 2 + 1;
+            if (Active.Count < ManyMen || s_synced < now)
+            {
+                Sync(now);
+            }
+        }
+
+        private static void Sync(int now)
+        {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Syncs);
+            s_synced = now;
+            Physics.SyncTransforms();
         }
 
         /// <summary>Steps enough that nothing slips between two of them while he is carried along.</summary>
@@ -125,7 +156,7 @@ namespace MedievalCombat.Combat
         /// <summary>What the mounts' speed adds to this blow (m/s): 0 when nobody rides.</summary>
         private float RideSpeed(Health owner, Vector3 point, Vector3 travelWorld, bool thrust)
         {
-            Vector3 mine = Ride != null ? Ride.Velocity : Vector3.zero;
+            Vector3 mine = Ride != null ? Ride.Velocity / Morale.Of(this) : Vector3.zero; // the blow is harder by that already
             Vector3 theirs = Vector3.zero;
             if (owner.TryGetComponent(out Mount mount))
             {

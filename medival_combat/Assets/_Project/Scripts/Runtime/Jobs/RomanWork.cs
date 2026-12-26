@@ -108,6 +108,13 @@ namespace MedievalCombat.Jobs
             }
         }
 
+        /// <summary>The city's own stone, where there is one.</summary>
+        private static PropMaterials Stuff()
+        {
+            var city = FindAnyObjectByType<Arena.Colosseum>();
+            return city != null ? city.Stuff : Stock.Found.Materials;
+        }
+
         private void Build()
         {
             _place = new GameObject("Sellsword"); // not under the arena's things: those are not drawn out here
@@ -118,13 +125,6 @@ namespace MedievalCombat.Jobs
                 {
                     stands.Add((shop, shop.Build(_place.transform, Stock.Found)));
                 }
-            }
-
-            // The ground has been worked out before they stood there: they are cut out of it.
-            foreach (BoxCollider solid in _place.GetComponentsInChildren<BoxCollider>())
-            {
-                var inTheWay = solid.gameObject.AddComponent<NavMeshObstacle>();
-                (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, solid.center, solid.size, true);
             }
 
             foreach (Giver.Person person in TownBook.People)
@@ -147,6 +147,14 @@ namespace MedievalCombat.Jobs
                 man.Talk = () => Giver.Offer(person, _show, _close);
                 Opponents.Figure(Stock.Found.Soldiers, Stock.Found.Soldiers.Find(person.Body.Look), man.transform, null, 0);
                 _guide.Add(person, man.transform, () => true);
+                HonourStone.Build(_place.transform, at + facing * new Vector3(-1.7f, 0f, -0.3f), facing, Stuff(), _show, _close);
+            }
+
+            // The ground has been worked out before they stood there: they are cut out of it.
+            foreach (BoxCollider solid in _place.GetComponentsInChildren<BoxCollider>())
+            {
+                var inTheWay = solid.gameObject.AddComponent<NavMeshObstacle>();
+                (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, solid.center, solid.size, true);
             }
 
             foreach ((Shop shop, Transform stand) in stands)
@@ -167,7 +175,7 @@ namespace MedievalCombat.Jobs
             public override float NameHeight => 0.7f;
             public override bool NeedsSight => true;
             public override string Title => Who.Name;
-            public override string Trait => $"有比賽給你。你有 {PlayerCareer.Current.Money} 枚";
+            public override string Trait => $"有比賽，也有差事。你有 {PlayerCareer.Current.Money} 枚";
             public override string MineVerb => "談談";
             public override void UseMine() => Talk();
         }

@@ -14,8 +14,20 @@ namespace MedievalCombat.Mounts
 
         /// <summary>Further than anybody and the mount come together between two looks at where they are (m).</summary>
         private const float Moment = 1.5f;
+        /// <summary>No limb reaches further than this from where he stands (m).</summary>
+        private const float Bulky = 0.9f;
 
         private static readonly Collider[] Ahead = new Collider[96];
+        private static readonly List<MeleeCombatant> Fighters = new List<MeleeCombatant>();
+
+        /// <summary>
+        /// Everybody who can be ridden down here is a <see cref="MeleeCombatant"/>, no straw man among them: with
+        /// hundreds of riders most have only each other about them, and need not look at every limb of it.
+        /// </summary>
+        public static bool MeetsOnlyFighters { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOnDomainLoad() => MeetsOnlyFighters = false;
 
         private readonly Dictionary<Health, float> _trampled = new Dictionary<Health, float>();
         private readonly List<Health> _passed = new List<Health>();
@@ -57,17 +69,47 @@ namespace MedievalCombat.Mounts
 
         private void Update()
         {
+            if (!Beat.IsOn)
+            {
+                return;
+            }
+
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             LetPassed();
-            if (!IsDead && Motor.Speed >= Definition.TrampleFrom)
+            PushThrough();
+            // Bringing every body's colliders up to date is dear with hundreds of them, and so is looking at each
+            // limb there: only when, going by where they stand, somebody is about to be ridden into.
+            if (!IsDead && Motor.Speed >= Definition.TrampleFrom && (MeetsOnlyFighters ? IsAnybodyOnFootNear() : IsAnybodyAhead()))
             {
                 Trample();
             }
         }
 
-        private void Trample()
+        /// <summary>The same as <see cref="IsAnybodyAhead"/> by the ground plan alone.</summary>
+        private bool IsAnybodyOnFootNear()
         {
-            // Bringing every body's colliders up to date is dear with hundreds of them: only when, going by
-            // where they were a moment ago, somebody is about to be ridden into.
+            float half = Definition.Length * 0.5f + TrampleAhead + Stride + Bulky, beside = Definition.Width * 0.5f + TrampleBeside + Bulky;
+            AI.Crowd.Near(transform.position, half + beside, Fighters);
+            foreach (MeleeCombatant one in Fighters)
+            {
+                if (one.Ride != null)
+                {
+                    continue;
+                }
+
+                Vector3 to = one.transform.position - transform.position;
+                float along = Vector3.Dot(to, transform.forward);
+                if (along > -Bulky && along < half && Mathf.Abs(Vector3.Dot(to, transform.right)) < beside && Mathf.Abs(to.y) < Definition.Height + 1f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsAnybodyAhead()
+        {
             int count = LookAhead(Moment);
             bool any = count == Ahead.Length; // more than can be told: look properly
             for (int i = 0; i < count && !any; i++)
@@ -75,13 +117,13 @@ namespace MedievalCombat.Mounts
                 any = CanBeRunDown(Ahead[i], out _, out _);
             }
 
-            if (!any)
-            {
-                return;
-            }
+            return any;
+        }
 
-            MeleeCombatant.SyncBodies();
-            count = LookAhead(0f);
+        private void Trample()
+        {
+            MeleeCombatant.SyncRoughly();
+            int count = LookAhead(0f);
             for (int i = 0; i < count; i++)
             {
                 if (!CanBeRunDown(Ahead[i], out Health who, out HitZone zone))
@@ -102,11 +144,14 @@ namespace MedievalCombat.Mounts
             }
         }
 
+        /// <summary>Moving on only now and then, it must catch now whom it would run into before it looks again (m).</summary>
+        private float Stride => Beat.Every > 1 ? Mathf.Max(0f, Motor.Speed) * Beat.DeltaTime : 0f;
+
         /// <summary>Everything in its way, and <paramref name="further"/> (m) to every side of that.</summary>
         private int LookAhead(float further)
         {
             float half = Definition.Length * 0.5f;
-            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead) * 0.5f);
+            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead + Stride) * 0.5f);
             Vector3 middle = transform.position + transform.forward * size.z + Vector3.up * (size.y + 0.1f);
             return Physics.OverlapBoxNonAlloc(middle, size + Vector3.one * further, Ahead, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         }
@@ -129,9 +174,7 @@ namespace MedievalCombat.Mounts
         /// <summary>One of the rider's own: he jumps aside, and the mount goes by without touching him.</summary>
         private void MakeWay(Health who)
         {
-            _trampled[who] = Time.time;
-            _passed.Add(who);
-            LetThrough(who, true);
+            Pass(who);
             if (who.TryGetComponent(out Characters.FirstPersonMotor motor))
             {
                 float side = Mathf.Sign(Vector3.Dot(who.transform.position - transform.position, transform.right));
@@ -154,8 +197,7 @@ namespace MedievalCombat.Mounts
             Vector3 point = who.transform.position + Vector3.up * 1.1f;
             var hit = new HitInfo(BodyZone.Torso, Definition.TrampleDamage(Motor.Speed), false, point, way, Motor.Speed,
                 Rider != null ? Rider.gameObject : gameObject, null, AttackKind.Trample);
-            LetThrough(who, true);
-            _passed.Add(who);
+            Pass(who);
             who.ApplyHit(hit);
             if (reactions != null && !who.IsDead && !reactions.IsDown)
             {

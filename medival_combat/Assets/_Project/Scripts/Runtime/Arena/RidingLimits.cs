@@ -40,7 +40,11 @@ namespace MedievalCombat.Arena
 
         private static readonly List<RidingLimits> All = new List<RidingLimits>();
 
+        /// <summary>The boxes are looked up by the square of the ground plan they reach into (m): a city closes every room of it.</summary>
+        private const float Square = 8f;
+
         private readonly List<Closed> _closed = new List<Closed>();
+        private readonly Dictionary<Vector2Int, List<Closed>> _squares = new Dictionary<Vector2Int, List<Closed>>();
         private float _lowest = float.NegativeInfinity;
 
         /// <summary>There is water, its surface at this height.</summary>
@@ -53,7 +57,43 @@ namespace MedievalCombat.Arena
         public bool DitchBarsAll { get; set; }
 
         /// <summary>Nobody rides in this box, wherever its floor is.</summary>
-        public void Close(Vector3 centre, Quaternion turned, Vector3 size) => _closed.Add(new Closed(centre, turned, size));
+        public void Close(Vector3 centre, Quaternion turned, Vector3 size)
+        {
+            var box = new Closed(centre, turned, size);
+            _closed.Add(box);
+            Vector3 x = turned * new Vector3(size.x * 0.5f, 0f, 0f), y = turned * new Vector3(0f, size.y * 0.5f, 0f), z = turned * new Vector3(0f, 0f, size.z * 0.5f);
+            var reach = new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), 0f, Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z));
+            Vector2Int from = SquareOf(centre - reach), to = SquareOf(centre + reach);
+            for (int i = from.x; i <= to.x; i++)
+            {
+                for (int k = from.y; k <= to.y; k++)
+                {
+                    var key = new Vector2Int(i, k);
+                    if (!_squares.TryGetValue(key, out List<Closed> here))
+                    {
+                        _squares[key] = here = new List<Closed>();
+                    }
+
+                    here.Add(box);
+                }
+            }
+        }
+
+        private static Vector2Int SquareOf(Vector3 at) => new Vector2Int(Mathf.FloorToInt(at.x / Square), Mathf.FloorToInt(at.z / Square));
+
+        /// <summary>There may be something closed above or below this spot; if not, nobody need look for its ground.</summary>
+        private static bool MayBar(Vector3 at)
+        {
+            foreach (RidingLimits place in All)
+            {
+                if (place._lowest > float.NegativeInfinity || place._squares.ContainsKey(SquareOf(at)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>Nor in between the legs of the towers here.</summary>
         public void CloseTowers()
@@ -82,7 +122,12 @@ namespace MedievalCombat.Arena
                     return false;
                 }
 
-                foreach (Closed box in place._closed)
+                if (!place._squares.TryGetValue(SquareOf(ground), out List<Closed> here))
+                {
+                    continue;
+                }
+
+                foreach (Closed box in here)
                 {
                     if (box.Holds(ground))
                     {
@@ -105,7 +150,7 @@ namespace MedievalCombat.Arena
             for (float d = Pace; d < far + Pace; d += Pace)
             {
                 Vector3 at = from + way * Mathf.Min(d, far);
-                if (MountGround.Below(at, out Vector3 ground, 1.5f, 8f) && !Allows(ground))
+                if (MayBar(at) && MountGround.Below(at, out Vector3 ground, 1.5f, 8f) && !Allows(ground))
                 {
                     return d - Pace;
                 }

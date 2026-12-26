@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.AI
@@ -16,6 +17,8 @@ namespace MedievalCombat.AI
     {
         /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
         private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
+        /// <summary>Who sees further looks this far about him first (m); and his opponent may be so much further off than another before he turns to that one (m).</summary>
+        private const float NearRing = 14f, KeepsTo = 1.5f;
         /// <summary>How near his friends may come to him before he makes room (m).</summary>
         private const float ElbowRoom = 1.1f;
         /// <summary>An archer in a battle walks closer than this (m).</summary>
@@ -24,6 +27,19 @@ namespace MedievalCombat.AI
         private const float RiderKeeps = 8f;
         /// <summary>One who stands more than this above or below him is on another floor (m), and he sooner goes for one on his own who is so much further away (m).</summary>
         private const float OutOfReach = 2.4f, StairsAreWorth = 15f;
+
+        /// <summary>So near to a place that no horse gets to he gets off (m).</summary>
+        private const float GetsOffWithin = 24f;
+        /// <summary>With nobody to fight he goes about his place, so far from it (m).</summary>
+        private const float StepsOnFoot = 1.8f;
+        /// <summary>Whom he cannot get to he forgets for so long (s).</summary>
+        private const float ForgetsHim = 4f;
+        /// <summary>Unless he comes this near by himself (m).</summary>
+        private const float ComesToHim = 6f;
+
+        private Vector3 _stepsAside;
+        private float _nextStep, _nextBrandish;
+        private readonly List<(MeleeCombatant one, float until)> _leftAlone = new List<(MeleeCombatant one, float until)>();
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
@@ -38,6 +54,8 @@ namespace MedievalCombat.AI
         private bool _waits;            // others are on the ladder to him already
         private bool _behindSomething;  // the one he picked cannot be walked to straight
         private bool _friendInWay;
+        /// <summary>He holds his shield over his head because his squad waits under arrows.</summary>
+        private bool _shelters;
         private Vector3 _strayedFrom;
         private float _strayedAt;
         private float _queuedAt;
@@ -102,6 +120,11 @@ namespace MedievalCombat.AI
         /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
         private bool FindsAFight(float dt)
         {
+            if (Mine != null)
+            {
+                Mine.Shoves = _errand is { PushesOn: true };
+            }
+
             if (BreaksOff())
             {
                 Engage(null);
@@ -112,11 +135,44 @@ namespace MedievalCombat.AI
                 Search();
             }
 
+            if (GetsOff())
+            {
+                return false;
+            }
+
+            bool shelters = opponent == null && Mine == null && Station == null && _errand == null && !Aloft && Squad.UnderShields && _self.ShieldActive;
+            if (shelters || _shelters)
+            {
+                _self.HoldShieldOverhead(shelters);
+                _shelters = shelters;
+            }
+
             if (opponent == null)
             {
-                Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
-                Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
-                GoTo(place, Station != null ? Station.Facing : Squad.Facing, dt, hurry: (place - transform.position).sqrMagnitude > 9f);
+                Vector3 place = Station != null ? Station.Place : _errand != null ? (Mine != null ? _errand.Before : _errand.Place) : Squad.PlaceOf(this);
+                Astray = Aloft || _errand != null ? 0f : Flat(place - transform.position).magnitude;
+                bool hurry = (place - transform.position).sqrMagnitude > 9f;
+                if (_errand != null)
+                {
+                    hurry = true;
+                }
+                else if (Station == null && Squad.Restless && Mine != null)
+                {
+                    Brandish(Squad.Halts ? 0.4f : 0f); // a horse stands in its rank: it cannot shift about without upsetting the others
+                }
+                else if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
+                {
+                    (place, hurry) = (AboutHisPlace(place), Astray > 9f);
+                }
+
+                if (Mine != null && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
+                {
+                    RideTheRoad(next);
+                    return false;
+                }
+
+                _queues = false;
+                GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
 
@@ -126,6 +182,75 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            return true;
+        }
+
+        /// <summary>A few steps this way or that from his place, somewhere else every few seconds; now and then he shakes his weapon.</summary>
+        private Vector3 AboutHisPlace(Vector3 place)
+        {
+            if (Time.time >= _nextStep)
+            {
+                _nextStep = Time.time + Mathf.Lerp(1.5f, 4f, Roll());
+                if (_shelters)
+                {
+                    return place + (_stepsAside = Vector3.zero); // close together, and nobody lets his shield down
+                }
+
+                float way = Roll() * Mathf.PI * 2f;
+                _stepsAside = new Vector3(Mathf.Cos(way), 0f, Mathf.Sin(way)) * (Mathf.Lerp(0.4f, 1f, Roll()) * StepsOnFoot);
+                Brandish(0.5f);
+                if (NavGround.Current != null && !NavGround.Current.IsStraight(place, place + _stepsAside, false, out Vector3 until))
+                {
+                    _stepsAside = Flat(until - place); // into no wall and off no bridge
+                }
+            }
+
+            return place + _stepsAside;
+        }
+
+        /// <summary>He swings his weapon over his head, at nobody: with this chance, and not again for a while.</summary>
+        private void Brandish(float chance)
+        {
+            if (Time.time < _nextBrandish)
+            {
+                return;
+            }
+
+            _nextBrandish = Time.time + Mathf.Lerp(2f, 5f, Roll());
+            if (Roll() < chance && !_self.HasBow && _self.CurrentPhase == MeleeCombatant.Phase.Idle)
+            {
+                _self.TryStartAttack(SwingDirection.Up);
+            }
+        }
+
+        /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
+        private bool GetsOff()
+        {
+            if (Mine == null)
+            {
+                return false;
+            }
+
+            if (_errand is { PushesOn: true })
+            {
+                return false; // his horse would stand in everybody's way
+            }
+
+            Vector3? there = _errand == null ? Squad.GetsOff : _errand.OnFoot ? _errand.Before : (Vector3?)null;
+            if (!(there is Vector3 goal) || (opponent != null && !_behindSomething)
+                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
+            {
+                return false;
+            }
+
+            StopRiding();
+            if (Mine.Motor.Speed > 1f)
+            {
+                Mine.Motor.Steer(-1f, 0f, false); // letting it run out takes far too long
+            }
+
+            _leftAlone.Clear(); // on foot he gets at others
+            Rider.Of(_self).TryDismount();
             return true;
         }
 
@@ -157,31 +282,44 @@ namespace MedievalCombat.AI
         private void Search()
         {
             bool alive = opponent != null && !opponent.IsDead;
-            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent))
+            if (alive && Mine != null && _leansOutFor == opponent && Time.time > _leansOutUntil)
+            {
+                LeaveAlone(opponent, RidesOnFor); // he does not ride up and down before him
+                alive = false;
+            }
+
+            if (alive && Mine != null && _pass == Pass.Charge && Time.time < _pickedAt + RiderKeeps && Distance < RidingSight && !BeyondHisPost(opponent) && !HasPassed(opponent, transform.position))
             {
                 return;
             }
 
-            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : FootSight;
+            float sight = Mine != null ? _errand is { Sight: > 0f } ? _errand.Sight : RidingSight : _self.HasBow ? BowSight : _errand != null ? ErrandSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
             if (Squad.Engaged && Mine == null)
             {
                 sight *= 2f;
             }
 
             Vector3 at = transform.position;
-            Crowd.Near(at, sight, Around);
+            bool all = sight <= NearRing; // whoever is this near costs less than anybody further off: mostly nobody need go through those
+            Crowd.Near(at, all ? sight : NearRing, Around);
             MeleeCombatant best = null, hidden = null, another = null;
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
             // The nearest few are looked at closely: is there a wall between them and him?
-            for (int look = 0; look < 3 && best == null; look++)
+            bool ridesOn = _errand != null && Mine != null;
+            if (ridesOn)
+            {
+                best = FirstHeCanRideAt(at, sight, out hidden, out bestWaits, out hiddenWaits);
+            }
+
+            for (int look = 0; look < 3 && best == null && !ridesOn; look++)
             {
                 MeleeCombatant pick = null;
                 bool pickWaits = false;
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
+                    if (one == null || one == hidden || one == another || one.IsDead || IsLeftAlone(one, at) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
@@ -195,13 +333,20 @@ namespace MedievalCombat.AI
                     }
                 }
 
+                if (!all && least > NearRing - KeepsTo)
+                {
+                    all = true;
+                    Crowd.Near(at, sight, Around);
+                    look--; // the same again among all he sees
+                    continue;
+                }
+
                 if (pick == null)
                 {
                     break;
                 }
 
-                bool up = pick.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(pick) : TowerOf(pick)) != null;
-                if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
+                if (GetsAt(pick, at))
                 {
                     best = pick;
                     bestWaits = pickWaits;
@@ -229,20 +374,36 @@ namespace MedievalCombat.AI
                 hidden = null; // he does not leave his post for one he does not see
             }
 
-            if (_behindSomething && !sentForHim && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
-            {
-                _behindSomething = false;
-                hidden = null; // on the other side of a house: the squad will come to him
-            }
-
-            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones.
-            if (_behindSomething && OnAnotherFloor(hidden) && TowerOf(hidden) == null && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
+            if (_behindSomething && _errand != null && ((Mine != null && _errand.PushesOn) || !FindsAWayTo(hidden, at)))
             {
                 _behindSomething = false;
                 hidden = null;
             }
 
+            if (_behindSomething && _errand == null && !sentForHim && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
+            {
+                _behindSomething = false;
+                hidden = null; // on the other side of a house: the squad will come to him
+            }
+
+            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones. Nor does he sit in the saddle before a house.
+            if (_behindSomething && _errand == null && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
+                && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
+            {
+                LeaveAlone(hidden, ForgetsHim);
+                _behindSomething = false;
+                hidden = null;
+            }
+
             Engage(best != null ? best : hidden, best != null ? bestWaits : hiddenWaits);
+            _leansOutFor = _leansOutFor == opponent ? _leansOutFor : null;
+        }
+
+        /// <summary>He sees him, and nothing is between them.</summary>
+        private bool GetsAt(MeleeCombatant one, Vector3 at)
+        {
+            bool up = one.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(one) : TowerOf(one)) != null;
+            return NavGround.Current == null || ComesOverTheEdge(one) || (up ? !_self.HasBow || !Blocked(Eye, Chest(one) - Eye) : HasAStraightWayTo(at, one));
         }
 
         /// <summary>How little he wants to go for this one: mostly how far he is, and how many are at him already.</summary>
@@ -255,7 +416,7 @@ namespace MedievalCombat.AI
             waits = false;
             if (one == opponent)
             {
-                cost -= 1.5f;
+                cost -= KeepsTo;
             }
 
             Ladder tower = one.transform.position.y - at.y > SameLevel ? TowerOf(one) : null;
@@ -327,7 +488,7 @@ namespace MedievalCombat.AI
                 }
 
                 float near = riding ? 2.5f : 0.6f;
-                while (_way.Count > 0 && Flat(_way[0] - at).sqrMagnitude < near * near)
+                while (_way.Count > 0 && (Flat(_way[0] - at).sqrMagnitude < near * near || (riding && HasRiddenPast(at))))
                 {
                     _way.RemoveAt(0);
                 }
@@ -351,13 +512,22 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                if ((left < 3f && _straight) || left < 0.1f || BehindAFriend(to / left))
+                bool presses = PushesOn, halts = Station != null || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
+                if (left < 3f && _straight && halts)
+                {
+                    _self.LowerLance();
+                    StandInPlace(facing);
+                }
+                else if ((left < 3f && _straight) || left < 0.1f || (!alone && (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left))))
                 {
                     StopRiding();
+                    _stuckFor = presses ? 0f : _stuckFor;
                 }
                 else
                 {
-                    Head(to, hurry ? 0.9f : 0.6f, UnderOrders && left > GallopsBack, left + 1f);
+                    Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
+                        // to where he is to stand he comes so that he can stop there
+                        Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }
 
                 return;
@@ -376,6 +546,15 @@ namespace MedievalCombat.AI
 
             Vector3 step = transform.InverseTransformDirection(to / left);
             Walk(new Vector2(step.x, step.z) * Mathf.Clamp(left, 0.35f, 1f), hurry && Mathf.Abs(yaw) < 30f);
+        }
+
+        /// <summary>He has ridden past the next point on his way, close by it: he does not turn round for it.</summary>
+        private bool HasRiddenPast(Vector3 at)
+        {
+            const float closeBy = 9f;
+            Vector3 to = Flat(_way[0] - at);
+            return _way.Count > 1 && to.sqrMagnitude < closeBy * closeBy && Vector3.Dot(to, Flat(_way[1] - _way[0])) < 0f
+                && (NavGround.Current == null || NavGround.Current.IsStraight(at, _way[1], true, out _)); // round a sharp corner the way leads back before he has got to it
         }
 
         /// <summary>The way he asked for, when it is his turn.</summary>
@@ -458,7 +637,7 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>The mount of one of his own is close in front, going the same way: he waits his turn (at a gate).</summary>
-        private bool BehindAFriend(Vector3 way)
+        private bool BehindAFriend(Vector3 way, float patience = 2f)
         {
             Vector3 at = Mine.transform.position;
             float near = Mine.Definition.Length + 0.8f;
@@ -474,7 +653,7 @@ namespace MedievalCombat.AI
                 if (Vector3.Angle(way, to) < 40f && Vector3.Angle(one.Ride.transform.forward, way) < 90f)
                 {
                     // Not for ever: the other may have got where he wants to be.
-                    return Time.time < _queuedAt + 2f;
+                    return Time.time < _queuedAt + patience;
                 }
             }
 
@@ -490,7 +669,8 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            const float far = 8f, beside = 0.45f;
+            const float far = 8f, beside = 0.45f, tall = 2.1f;
+            float rises = way.y / Mathf.Max(0.1f, Flat(way).magnitude);
             way = Flat(way);
             float distance = Mathf.Min(way.magnitude, far);
             way.Normalize();
@@ -504,7 +684,8 @@ namespace MedievalCombat.AI
 
                 Vector3 to = Flat(one.transform.position - eye);
                 float along = Vector3.Dot(to, way);
-                if (along > 0.3f && along < distance && (to - way * along).sqrMagnitude < beside * beside)
+                if (along > 0.3f && along < distance && (to - way * along).sqrMagnitude < beside * beside
+                    && (one.Ride != null || eye.y + rises * along < one.transform.position.y + tall)) // at somebody up on a wall he shoots over their heads
                 {
                     return true;
                 }

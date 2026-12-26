@@ -150,7 +150,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>No duel, no opponent, and nobody of the town out in the street.</summary>
-        private static void ClearTheField()
+        internal static void ClearTheField()
         {
             foreach (DuelMatch duel in FindObjectsByType<DuelMatch>())
             {
@@ -232,6 +232,7 @@ namespace MedievalCombat.Battles
             Count();
             _orders = gameObject.AddComponent<PlayerOrders>();
             _orders.Take(_host, _player, gameObject.AddComponent<Tactics>().Take(_host, _plan.Field, _siege, _player)); // before the civilians get squads of their own: nobody orders them about
+            gameObject.AddComponent<OrdersHud>().Show(_orders, () => ShowingResult);
             if (_siege != null)
             {
                 _siege.Take(_host, _plan.PlayerAttacks ? Sides.First : Sides.Second, _player);

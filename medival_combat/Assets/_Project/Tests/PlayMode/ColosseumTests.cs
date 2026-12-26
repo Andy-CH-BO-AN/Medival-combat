@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
@@ -186,6 +187,39 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator Roads_BringRidersFromTheCountryToThePlazaAndTheSand()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            colosseum.OpenTheRoads();
+            colosseum.FinishCity();
+            yield return null; // the old colliders are gone
+            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
+            for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
+            {
+                (Vector3 start, _) = InvasionRoads.From(gate, InvasionRoads.Length - 10f);
+                Assert.That(Physics.Raycast(start + Vector3.up * 5f, Vector3.down, out RaycastHit land, 10f), Is.True, $"the country before gate {gate} bears him");
+                Assert.That(land.point.y, Is.EqualTo(start.y).Within(1f));
+                foreach (Vector3 goal in new[] { ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 46f), Vector3.zero })
+                {
+                    Assert.That(NavGround.Current.IsReachable(land.point, goal, riding: true), Is.True, $"from gate {gate} to {goal}");
+                }
+            }
+
+            for (int gate = InvasionRoads.All.Count; gate < RomanCityLayout.MainStreets.Length; gate++)
+            {
+                float theta = RomanCityLayout.MainStreets[gate].Theta;
+                Assert.That(Physics.Raycast(ColosseumLayout.Point(theta, RomanCityLayout.WallD + 8f, 1f), -ColosseumLayout.Normal(theta), 14f), Is.True, $"gate {gate} is shut");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Public_AroundThePlayerArePeopleAndGoBackIntoTheCrowd()
         {
 #if UNITY_EDITOR
@@ -221,6 +255,7 @@ namespace MedievalCombat.Tests
         public IEnumerator UnloadScene()
         {
             FarSight.Close();
+            NavGround.Clear();
             Scene scene = SceneManager.GetSceneByPath(DuelPath);
             if (scene.isLoaded)
             {

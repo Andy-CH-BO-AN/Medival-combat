@@ -357,10 +357,14 @@ namespace MedievalCombat.Combat
         /// <summary>It keeps the pose it has for now.</summary>
         public bool Rests { get; set; }
 
+        /// <summary>A drawn body puts every bone of it where its own are, later this frame: standing, it need not be posed first.</summary>
+        internal bool IsLed { get; set; }
+
         private float _rested;
 
         private void LateUpdate()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Bodies);
             if (_bones == null || IsLimp)
             {
                 return;
@@ -392,6 +396,12 @@ namespace MedievalCombat.Combat
                     StoodUp?.Invoke(this);
                 }
 
+                return;
+            }
+
+            Pace(dt);
+            if (IsLed)
+            {
                 return;
             }
 
@@ -456,11 +466,8 @@ namespace MedievalCombat.Combat
         /// <summary>Normalised walk cycle (0..1 amount) for how fast the root moved since last frame.</summary>
         public float GaitAmount => Mathf.Clamp01(_gaitVelocity.magnitude / fullSwingSpeed);
 
-        /// <summary>
-        /// Swings the legs (and the free left arm) about the axis across the direction of travel,
-        /// so walking forwards, backwards and sideways all step; knees bend on the forward swing.
-        /// </summary>
-        private void Walk(float dt)
+        /// <summary>How fast the root has moved since last time.</summary>
+        private void Pace(float dt)
         {
             Vector3 moved = transform.position - _lastRootPosition;
             _lastRootPosition = transform.position;
@@ -482,6 +489,19 @@ namespace MedievalCombat.Combat
             }
 
             _gaitVelocity = Vector3.Lerp(_gaitVelocity, transform.InverseTransformDirection(velocity), 1f - Mathf.Exp(-12f * dt));
+        }
+
+        /// <summary>
+        /// Swings the legs (and the free left arm) about the axis across the direction of travel,
+        /// so walking forwards, backwards and sideways all step; knees bend on the forward swing.
+        /// </summary>
+        private void Walk(float dt)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+
             float speed = _gaitVelocity.magnitude;
             float amount = Mathf.Clamp01(speed / fullSwingSpeed);
             if (amount < 0.02f)
@@ -600,6 +620,7 @@ namespace MedievalCombat.Combat
                 if (!kinematic)
                 {
                     bone.isKinematic = false;
+                    bone.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                     bone.interpolation = RigidbodyInterpolation.Interpolate;
                     bone.angularDamping = LimpAngularDamping;
                     bone.maxDepenetrationVelocity = LimpSeparationSpeed;
@@ -616,6 +637,7 @@ namespace MedievalCombat.Combat
                     // Posed through the transform while kinematic: interpolation would fight it.
                     bone.interpolation = RigidbodyInterpolation.None;
                     bone.isKinematic = true;
+                    bone.collisionDetectionMode = CollisionDetectionMode.Discrete; // it is put where it goes, nothing has to look ahead for it
                 }
             }
         }

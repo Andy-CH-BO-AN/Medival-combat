@@ -5,6 +5,7 @@ using MedievalCombat.App;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Lobby;
 using UnityEngine;
 
@@ -86,7 +87,7 @@ namespace MedievalCombat.Jobs
             {
                 Job one = job;
                 string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "";
-                answers.Add(MenuRow.Do($"{job.Title}　{job.Completion + job.Survival} 枚起{done}", () => Explain(person, one, show, leave)));
+                answers.Add(MenuRow.Do($"{job.Title}　{(job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival)} 枚起{done}", () => Explain(person, one, show, leave)));
             }
 
             answers.Add(MenuRow.Do("先不用", leave, apart: true));
@@ -112,17 +113,64 @@ namespace MedievalCombat.Jobs
             }
             else
             {
-                says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
+                says.Add($"完成 {job.Completion} 枚{(job.Kind == JobKind.Invasion ? "" : $"，活著回來再加 {job.Survival} 枚")}；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
+                if (job.Kind == JobKind.Invasion)
+                {
+                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚，一場最多 {Payslip.MostForSenators} 枚。撐滿之後，要是元老全死時你還站著，再加 {job.Survival} 枚。想早點走，按 Esc 選「結束任務，領報酬」。");
+                }
+
                 says.Add("就算失敗，傷害和殺敵的錢照給。");
             }
 
             show(job.Title, says.ToArray(), new MenuList()
                 .Add(MenuRow.Do("接下", () =>
                 {
+                    if (job.Kind == JobKind.Invasion)
+                    {
+                        ChoosePost(person, job, false, show, leave);
+                        return;
+                    }
+
                     leave();
                     Duty.Accept(job);
                 }))
                 .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
+        }
+
+        /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
+        private static void ChoosePost(Person person, Job job, bool gates, Page show, Action leave)
+        {
+            var answers = new MenuList();
+            if (!gates)
+            {
+                answers.Add(MenuRow.Do("城門　站在路中間，正面擋住他們", () => ChoosePost(person, job, true, show, leave)));
+            }
+
+            foreach (Post post in Posts.All)
+            {
+                Post one = post;
+                if (one.IsGate == gates)
+                {
+                    answers.Add(MenuRow.Do($"{one.Name}　{one.Says}", () =>
+                    {
+                        leave();
+                        Duty.Accept(job, one);
+                    }));
+                }
+            }
+
+            answers.Add(MenuRow.Do("再想想", () =>
+            {
+                if (gates)
+                {
+                    ChoosePost(person, job, false, show, leave);
+                }
+                else
+                {
+                    Explain(person, job, show, leave);
+                }
+            }, apart: true));
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們只攻東北門和西北門，兩邊一樣多人。" }, answers);
         }
     }
 }

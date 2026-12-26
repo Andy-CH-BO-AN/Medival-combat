@@ -40,10 +40,19 @@ namespace MedievalCombat.AI
         private const float PassRider = 1.55f, PassFootman = 0.95f;
         /// <summary>With a lance he rides nearly at a man on foot: who steps aside is still within the point's reach (m).</summary>
         private const float LanceFootman = 0.3f;
+        /// <summary>His mount stops this far before a wall of shields, from its nose to the man (m).</summary>
+        private const float BeforeShields = 1.6f;
+        /// <summary>The same where he presses on: near enough for a spear or a sword to reach over them.</summary>
+        private const float InThePress = 0.75f;
+        /// <summary>Behind his own he waits so long before he looks for a way round them (s).</summary>
+        private const float WaitsHisTurn = 5f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
         private const float Swerve = 0.7f;
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
         private const float ChargeSpeed = 4f;
+
+        /// <summary>This near to his man he goes round nobody any more (m).</summary>
+        private const float ComesToBlows = 4.5f;
 
         private static readonly float[] Ways = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 115f, -115f, 150f, -150f };
 
@@ -123,6 +132,18 @@ namespace MedievalCombat.AI
         private void Ride()
         {
             LookRound();
+            if (_self.HasBow && _errand is { PushesOn: true })
+            {
+                if (_errand.TryLead(Mine.transform.position, out Vector3 next))
+                {
+                    RideTheRoad(next);
+                    return;
+                }
+
+                GoTo(_errand.Before, Mine.transform.forward, _thoughtFor, hurry: true); // he shoots as he goes: circling he would block the gate
+                return;
+            }
+
             if (_self.HasBow)
             {
                 Circle();
@@ -133,6 +154,12 @@ namespace MedievalCombat.AI
             Vector3 to = ToOpponent();
             float distance = to.magnitude;
             float bearing = Vector3.SignedAngle(mount.forward, to, Vector3.up);
+            if (PushesOn)
+            {
+                PressOn(to, distance, bearing);
+                return;
+            }
+
             switch (_pass)
             {
                 // Past him, or he is on this one's tail: away first, then round. One who has just
@@ -143,6 +170,12 @@ namespace MedievalCombat.AI
                     _sideChosen = false;
                     _lanceDecided = false;
                     _self.LowerLance();
+                    if (_leansOutFor == opponent && _rodeAtHim)
+                    {
+                        LeaveAlone(opponent, RidesOnFor); // once past one whom his horse does not get to, and on to the next
+                        _nextSearch = 0f;
+                    }
+
                     break;
                 case Pass.RideOut when distance > Mathf.Clamp(_room, RideOutAtLeast, RideOutTo) || Time.time > _passUntil:
                     _pass = Pass.Charge;
@@ -179,6 +212,11 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (_leansOutFor == opponent && !_rodeAtHim && distance < IsThere && Mathf.Abs(bearing) < 60f)
+            {
+                (_rodeAtHim, _leansOutUntil) = (true, Time.time + LeansOutFor);
+            }
+
             if (!_sideChosen && Mathf.Abs(bearing) < 45f)
             {
                 _sideChosen = true;
@@ -197,6 +235,53 @@ namespace MedievalCombat.AI
             float off = Mathf.Abs(Vector3.SignedAngle(mount.forward, meet, Vector3.up));
             // Turning round he slows down, to turn short; then flat out.
             Head(meet, off > 70f ? 0.7f : 1f, off < 30f);
+        }
+
+        /// <summary>
+        /// He storms a place with the others: straight at whoever holds it, and over him. Before a wall of shields
+        /// he stays and strikes, behind his own he waits until there is room; he does not turn away from it.
+        /// </summary>
+        private void PressOn(Vector3 to, float distance, float bearing)
+        {
+            (_pass, _breakingOff, _tailing) = (Pass.Charge, false, 0f);
+            _queues = false;
+            float turn = Mathf.Clamp(bearing / 25f, -1f, 1f);
+            if (distance > ComesToBlows && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
+            {
+                RideTheRoad(next);
+            }
+            else if (Testudo.Withstands(opponent.transform, Mine) && distance < Mine.Definition.Length * 0.5f + (Mine.Shoves ? InThePress : BeforeShields))
+            {
+                Mine.Motor.Steer(0f, turn, false);
+                _stuckFor = 0f;
+            }
+            else if (_errand is { MeetsShields: false })
+            {
+                Vector3 way = distance > ComesToBlows ? RoundHisOwn(to, distance) : to;
+                Head(way, Mathf.Abs(bearing) > 70f ? 0.7f : 1f, Mathf.Abs(bearing) < 30f);
+            }
+            else if (BehindAFriend(to / Mathf.Max(0.01f, distance), WaitsHisTurn))
+            {
+                Mine.Motor.Steer(0f, turn, false);
+                _stuckFor = 0f;
+                Brandish(0.6f); // there is no room for him yet
+            }
+            else
+            {
+                Head(to, Mathf.Abs(bearing) > 70f ? 0.7f : 1f, Mathf.Abs(bearing) < 30f);
+            }
+        }
+
+        /// <summary>Storming a place he does not turn round for one he has ridden past.</summary>
+        private bool HasPassed(MeleeCombatant one, Vector3 at)
+        {
+            if (Mine == null || !PushesOn)
+            {
+                return false;
+            }
+
+            Vector3 to = Flat(one.transform.position - at);
+            return to.sqrMagnitude > OwnSkin * OwnSkin && Vector3.Angle(Mine.transform.forward, to) > 100f && (_errand != null || Mine.Motor.Speed > ChargeSpeed * 0.5f);
         }
 
         /// <summary>How much room there is where they fight: he rides out and circles no wider than that.</summary>
@@ -239,11 +324,45 @@ namespace MedievalCombat.AI
             Head(heading, 1f, distance < at * 0.5f || Closing > 8f);
         }
 
+        /// <summary>In a squad that skirmishes: he rides on with the others and shoots from the saddle at whoever he sees, on the ground or up on a wall.</summary>
+        private bool ShootsRiding(float dt)
+        {
+            if (Mine == null || !_self.HasBow || Squad == null || !Squad.Skirmishes || _errand != null)
+            {
+                return false;
+            }
+
+            if ((opponent != null && opponent.IsDead) || Time.time >= _nextSearch) // with nobody in sight not all of them every time either
+            {
+                _nextSearch = Time.time + Mathf.Lerp(0.5f, 0.9f, Roll());
+                Engage(BestBelow(null));
+            }
+
+            (_behindSomething, _pass, _breakingOff) = (false, Pass.Charge, false);
+            LowerBlock();
+            Vector3 place = Squad.PlaceOf(this);
+            Astray = Flat(place - transform.position).magnitude;
+            GoTo(place, Squad.Facing, dt, hurry: true);
+            if (opponent == null)
+            {
+                _self.CancelDraw();
+                LookAhead(dt);
+                return true;
+            }
+
+            _fighting = true;
+            WatchOpponent(dt);
+            Face(_self.Beat.DeltaTime);
+            Shoot();
+            return true;
+        }
+
         /// <summary>
         /// Rides this way, or as near to it as is clear: a wall or tree on the way is seen from as
         /// far off as he needs to turn away from it. What is beyond <paramref name="noFurther"/> is not in his way.
         /// </summary>
-        private void Head(Vector3 way, float drive, bool full, float noFurther = float.PositiveInfinity)
+        /// <param name="noFaster">He reins in when he goes faster than this (m/s).</param>
+        private void Head(Vector3 way, float drive, bool full, float noFurther = float.PositiveInfinity, float noFaster = float.PositiveInfinity)
         {
             MountMotor motor = Mine.Motor;
             Transform mount = Mine.transform;
@@ -288,15 +407,60 @@ namespace MedievalCombat.AI
             }
 
             full &= ahead >= Mathf.Min(look, GallopRoom);
-            motor.Steer(drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full);
+            if (noFaster < float.PositiveInfinity)
+            {
+                (drive, full) = AsFastAs(noFaster, drive, full);
+            }
+
+            motor.Steer(motor.Speed > noFaster + 1f ? -1f : drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full); // letting it run out takes far too long
 
             // Held up against something: back off and try the other side.
-            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + _thoughtFor : 0f;
+            bool presses = Mine.Shoves && (Mine.Leans || (motor.HeldBy != null && motor.HeldBy.GetComponentInParent<Mount>() is { Rider: null })); // he does not back out of it
+            _stuckFor = Mathf.Abs(motor.Speed) < 0.8f && !presses ? _stuckFor + _thoughtFor : 0f;
             if (_stuckFor > 1.2f)
             {
                 _stuckFor = 0f;
                 _backUntil = Time.time + 1f;
             }
+        }
+
+        /// <summary>How hard he drives it so that it goes no faster than this (m/s).</summary>
+        private (float drive, bool full) AsFastAs(float most, float drive, bool full)
+        {
+            float cruise = Mine.Definition.CruiseSpeed, top = Mine.Definition.TopSpeed;
+            if ((full ? top : cruise) * drive <= most)
+            {
+                return (drive, full);
+            }
+
+            return most > cruise ? (most / top, true) : (most / cruise, false);
+        }
+
+        /// <summary>
+        /// How fast he may ride to get to a place (m/s): the further round to his side it lies, and the nearer, the tighter
+        /// the circle that leads through it, and at a gallop a mount turns in a wide one. Any faster and he would ride round and round it.
+        /// </summary>
+        private float SpeedToTurnTo(Vector3 to, float far)
+        {
+            const float well = 0.75f, atLeast = 1.6f;
+            float off = Mathf.Min(90f, Vector3.Angle(Mine.transform.forward, to)) * Mathf.Deg2Rad;
+            float circle = far / (2f * Mathf.Max(0.02f, Mathf.Sin(off)));
+            float turns = Mathf.Min(Mine.Definition.TurnSpeed * Mathf.Deg2Rad * circle, Mathf.Sqrt(Mine.Definition.Grip * circle));
+            return Mathf.Max(atLeast, well * turns);
+        }
+
+        /// <summary>In his place: the horse stands, and turns on the spot to where the others look.</summary>
+        private void StandInPlace(Vector3 facing)
+        {
+            if (Mathf.Abs(Mine.Motor.Speed) > 1f)
+            {
+                Mine.Motor.Steer(Mine.Motor.Speed > 0f ? -1f : 0f, 0f, false);
+                return;
+            }
+
+            float turn = Vector3.SignedAngle(Mine.transform.forward, Flat(facing), Vector3.up);
+            Mine.Motor.Steer(0f, Mathf.Abs(turn) > 12f ? Mathf.Clamp(turn / 25f, -1f, 1f) : 0f, false);
+            _stuckFor = 0f;
         }
 
         private static float ClearFor(Vector3 from, Vector3 way, float far)

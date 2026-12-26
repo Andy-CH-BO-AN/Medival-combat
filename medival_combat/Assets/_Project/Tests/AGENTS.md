@@ -101,6 +101,7 @@ while (_contacts.Count == 0)
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
 | 陣形：龜甲陣擋箭、補位、散陣、擋馬；錐形陣衝鋒和集合 | `FormationTests` |
 | 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
+| 日耳曼人入侵羅馬城：騎兵進城、補人、計時、守軍和你的小隊、元老 | `InvasionTests`；城外的路在 `ColosseumTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
 | 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |

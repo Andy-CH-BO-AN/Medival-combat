@@ -174,6 +174,12 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 800, Survival = 200,
             },
+            new Job
+            {
+                Id = "germanic_invasion", Title = "日耳曼人來了", Giver = Senator, Kind = JobKind.Invasion, Field = DuelField.Colosseum,
+                Brief = new[] { "四百名日耳曼人來到東北門和西北門外。一半推著衝撞車、帶著弓箭來撞門，一半扛著雲梯要爬城牆。五座門都關上了，那兩座撐不了多久。", "三十位元老躲進了會堂、大神廟、浴場和皇帝包廂。他們全死了，這座城就沒了。", "殺掉一個，城外就再來一個。我們倒下的人會從競技場再出來，你也一樣。選一個地方守，撐滿五分鐘就算完成。" },
+                Completion = 300, Survival = 100,
+            },
         };
 
         private static Job Lesson(int number, string id, string title, int pays, string brief) => new Job

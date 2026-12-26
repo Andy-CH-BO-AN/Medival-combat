@@ -49,6 +49,8 @@ namespace MedievalCombat.Mounts
         private Mount _lastMount;
 
         public Mount Current { get; private set; }
+        internal MeleeCombatant Fighter => _fighter;
+        internal Beat Beat => _fighter.Beat;
         public bool IsRiding => _step == Step.Riding;
         /// <summary>In the saddle or on the way there or back.</summary>
         public bool IsMounted => Current != null;
@@ -298,6 +300,12 @@ namespace MedievalCombat.Mounts
 
         private void Update()
         {
+            if (!Beat.IsOn)
+            {
+                return;
+            }
+
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             if (Current == null)
             {
                 if (_lastMount != null && !(_reactions != null && _reactions.IsDown))
@@ -317,7 +325,7 @@ namespace MedievalCombat.Mounts
             float twist = Mathf.Clamp(Twist + Current.Motor.LastTurn, -LookLimit, LookLimit);
             transform.rotation = Quaternion.Euler(0f, Current.transform.eulerAngles.y + twist, 0f);
 
-            _stepTime += Time.deltaTime;
+            _stepTime += Beat.DeltaTime;
             Vector3 seat = SeatedRoot(Current);
             switch (_step)
             {

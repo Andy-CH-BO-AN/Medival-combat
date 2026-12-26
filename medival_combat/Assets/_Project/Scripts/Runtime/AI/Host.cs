@@ -30,6 +30,9 @@ namespace MedievalCombat.AI
             return squad;
         }
 
+        /// <summary>Nobody of it is left, and it is not counted any more.</summary>
+        public void Dismiss(Squad squad) => _squads.Remove(squad);
+
         /// <summary>Puts these into squads of about ten, in the order given.</summary>
         public void Enlist(int side, IReadOnlyList<MeleeCombatant> men, int size = 10)
         {
@@ -65,7 +68,7 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
-            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Thoughts);
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
             float dt = Time.deltaTime;
             foreach (Squad squad in _squads)
             {
@@ -80,7 +83,8 @@ namespace MedievalCombat.AI
                 _squads[_next].Plan(_squads);
             }
 
-            for (int i = 0; i < waysPerFrame && _asking.Count > 0; i++)
+            int ways = Mathf.Clamp(_asking.Count / 8, waysPerFrame, waysPerFrame * 3); // more when many go about on their own
+            for (int i = 0; i < ways && _asking.Count > 0; i++)
             {
                 DuelistBrain man = _asking.Dequeue();
                 if (man != null)

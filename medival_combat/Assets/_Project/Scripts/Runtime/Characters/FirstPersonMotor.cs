@@ -37,6 +37,7 @@ namespace MedievalCombat.Characters
         private const float SlideOff = 2.5f;
 
         private CharacterController _controller;
+        private MeleeCombatant _fighter;
         private Vector2 _moveInput;
         private bool _sprintHeld;
         private float _pitch;
@@ -61,6 +62,8 @@ namespace MedievalCombat.Characters
         public float BodyScale { get; set; } = 1f;
         /// <summary>Carried by something (a mount): only the view turns, whatever carries it does the moving.</summary>
         public bool IsCarried { get; private set; }
+        /// <summary>How fast he is being shoved, whatever his own legs do (m/s).</summary>
+        public float Shoved => _knockback.magnitude;
         public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
         public float WalkSpeed => walkSpeed;
         public float SprintSpeed => sprintSpeed;
@@ -69,6 +72,8 @@ namespace MedievalCombat.Characters
 
         /// <summary>Back on the ground after a jump or a fall: how far below the highest point of it (m).</summary>
         public event Action<float> Landed;
+
+        private void Start() => TryGetComponent(out _fighter); // he may be put together piece by piece
 
         private void Awake()
         {
@@ -157,10 +162,18 @@ namespace MedievalCombat.Characters
         private bool StandsStill => _moveInput == Vector2.zero && _planarVelocity.sqrMagnitude < 1e-6f && _knockback.sqrMagnitude < 1e-6f
             && _controller.isGrounded && _verticalVelocity <= 0f && _timeSinceJumpRequested > jumpBufferTime;
 
+        /// <summary>How often he moves on, when not every frame.</summary>
+        internal Beat Beat { get; set; }
+
         private void Update()
         {
+            if (Beat != null && !Beat.IsOn)
+            {
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Steps);
-            Simulate(Time.deltaTime);
+            Simulate(Beat != null ? Beat.DeltaTime : Time.deltaTime);
         }
 
         private void Simulate(float dt)
@@ -182,11 +195,11 @@ namespace MedievalCombat.Characters
             }
 
             bool grounded = _controller.isGrounded;
-            _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + dt;
-            _timeSinceJumpRequested += dt;
+            _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + AtMost(dt, coyoteTime);
 
             UpdatePlanarVelocity(grounded, dt);
             UpdateVerticalVelocity(grounded, dt);
+            _timeSinceJumpRequested += AtMost(dt, jumpBufferTime);
 
             Vector3 shove = Vector3.zero;
             if (_knockback.sqrMagnitude > 1e-6f)
@@ -196,9 +209,14 @@ namespace MedievalCombat.Characters
                 _knockback *= Mathf.Exp(-_knockbackDamping * dt);
             }
 
-            _controller.Move((_planarVelocity + Vector3.up * _verticalVelocity) * dt + shove);
+            // In the air he goes as far as at the mean of his speed before and after this step: as high in long frames as in short ones.
+            float rises = _timeSinceGrounded > 0f && (_controller.collisionFlags & CollisionFlags.Above) == 0 ? _verticalVelocity - gravity * dt * 0.5f : _verticalVelocity;
+            _controller.Move((_planarVelocity + Vector3.up * rises) * dt + shove);
             WatchTheFall();
         }
+
+        /// <summary>However long a frame lasts, something that is good for so long (s) is still good in the frame after it.</summary>
+        private static float AtMost(float dt, float goodFor) => Mathf.Min(dt, Mathf.Max(goodFor, 0.001f));
 
         private void WatchTheFall()
         {
@@ -236,7 +254,7 @@ namespace MedievalCombat.Characters
             bool movingForward = _moveInput.y > SprintForwardThreshold;
             IsSprinting = _sprintHeld && movingForward && grounded && SpeedScale >= 1f;
 
-            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale * BodyScale;
+            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale * BodyScale * Morale.Of(_fighter);
             if (_moveInput.y < 0f)
             {
                 speed *= Mathf.Lerp(1f, backpedalMultiplier, -_moveInput.y);

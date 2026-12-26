@@ -260,10 +260,10 @@ namespace MedievalCombat.Arena
             }
 
             return true;
-
-            // Without colours of its own a mesh is drawn as white, which the shader takes for twice as bright.
-            static Material Tinted(Material of, Color dye) => new Material(of) { hideFlags = HideFlags.DontSave, color = new Color(dye.r * 0.5f, dye.g * 0.5f, dye.b * 0.5f, 1f).gamma };
         }
+
+        /// <summary>Without colours of its own a mesh is drawn as white, which the shader takes for twice as bright.</summary>
+        internal static Material Tinted(Material of, Color dye) => new Material(of) { hideFlags = HideFlags.DontSave, color = new Color(dye.r * 0.5f, dye.g * 0.5f, dye.b * 0.5f, 1f).gamma };
 
         private void OnDestroy()
         {

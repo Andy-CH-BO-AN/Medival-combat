@@ -8,3 +8,4 @@
 - `DragonShield.obj`: the original 2,785 triangles, UVs and normals, scaled uniformly to 0.80 m tall, face towards +Z, with the hand grip at the origin.
 - Textures: the KTX2 (ETC1S) maps were decoded to PNG with `basisu` and written as `DragonShield_BaseColor.png`, `DragonShield_Normal.png` (OpenGL convention) and `DragonShield_MetallicSmoothness.png` (R = metal, from glTF B; A = 1 − roughness, from glTF G).
 - No skin and no animation. Converted with the scripts in `.ai/skills/import-glb-assets/scripts/`.
+- `Resources/Germans/Shield*.jpg` and `ShieldBare_MetallicSmoothness.png`: its face painted anew with plain worn patterns, without the dragon (own work).

@@ -51,6 +51,18 @@ namespace MedievalCombat.Tests
 
         private PlayerCareer Open() => new PlayerCareer(new CareerFile(_path));
 
+        [Test]
+        public void TheBestAtAPost_IsKeptForEachNumberOnItsOwn()
+        {
+            PlayerCareer career = Open();
+            Assert.That(career.BestAt("wall"), Is.Null);
+            Assert.That(career.Remember("wall", 200, 60, 4), Is.True);
+            Assert.That(career.Remember("wall", 150, 80, 9), Is.False, "not as long as before");
+            career.Remember("temple", 30, 0, 1);
+            HeldPost best = Open().BestAt("wall");
+            Assert.That((best.seconds, best.senators, best.kills), Is.EqualTo((200, 80, 9)));
+        }
+
         /// <summary>Saved by name: whoever sorts the weapons anew takes nobody's sword away.</summary>
         [Test]
         public void WhatHeBoughtAndTook_IsThereTheNextTime_EvenWhenTheWeaponsAreListedInAnotherOrder()

@@ -60,6 +60,7 @@ namespace MedievalCombat.Tests
 
             _spawned.Clear();
             _hits.Clear();
+            Morale.Reset();
             TestClock.Restore();
         }
 
@@ -74,6 +75,20 @@ namespace MedievalCombat.Tests
             Assert.That(_dummyHealth.IsDead, Is.False);
             Assert.That(_dummyHealth.Current, Is.EqualTo(_dummyHealth.Max - _hits[0].Damage).Within(1e-3f));
             AssertDamageMatchesRules(_hits[0]);
+        }
+
+        /// <summary>Two dummies would not stand quite alike: the same is struck twice.</summary>
+        [UnityTest]
+        public IEnumerator InHighSpirits_HeStrikesATenthHarder()
+        {
+            _attacker.Side = Sides.First;
+            yield return Swing(eyeHeight: 1.42f, SwingDirection.Left);
+            Morale.Raise(Sides.First, 5f);
+            yield return Swing(eyeHeight: 1.42f, SwingDirection.Left);
+
+            Assert.That(_hits.Count, Is.EqualTo(2));
+            Assert.That(_hits[1].Zone, Is.EqualTo(_hits[0].Zone));
+            Assert.That(_hits[1].Damage / _hits[0].Damage, Is.EqualTo(Morale.High).Within(0.03f), "the two swings are not quite the same");
         }
 
         [UnityTest]

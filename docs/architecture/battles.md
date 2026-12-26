@@ -18,7 +18,7 @@
 
 ## 玩家下令
 
-`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1 到 5 的命令，畫面在 `BattleHud.DrawOrders`。它只告訴 `Squad` 該站哪裡：
+`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1 到 5 的命令，畫面在 `OrdersHud`。它只告訴 `Squad` 該站哪裡：
 
 - `Squad.Obey(order, place, facing)`：跟隨每 0.3 秒給一次新位置，守住只給一次。`Release()` 回到自己判斷。`HoldsFire` 只管弓手。
 - 有命令的小隊，隊伍的點不因為有人在打就停下。`IsOutOfBounds` 之外的敵人不理（步兵 12 m、騎兵 25 m，3 m 內一律自衛）。跟隨時隊伍的點走得比較前面，人才會用跑的。
@@ -36,7 +36,7 @@
 | 場地 | 龜甲陣、錐形陣 |
 | --- | --- |
 | 草地 | 自己判斷，也聽命令 |
-| 競技場 | 只聽命令；錐形陣衝一次就散開打 |
+| 競技場、入侵 | 只聽命令；錐形陣衝一次就散開打 |
 | 城鎮 | 不結 |
 | 堡壘 | 只有攻方步兵在城外，由 `Siege` 決定，見 [siege.md](siege.md) |
 
@@ -52,18 +52,31 @@
 
 ## 人多時省著算
 
-`Thrift` 決定誰可以少算，6 m 內有敵人的人永遠全速：
+`Thrift` 決定誰可以少算。看得到、55 m 內、6 m 內有敵人的人永遠全速（格子慢時看得更遠，因為每 6 格才看每個人一次）：
 
 - 28 m 外每秒擺 15 次姿勢，55 m 外 8 次，鏡頭外（8 m 以上）4 次。`SoldierBody.PoseEvery`，中間保留上一次的姿勢；揮刀、格擋、受擊、爬梯、推器械時一律每幀算。
+- 看不到、12 m 以外的人，每 2 或 3 格才動一次，一次補足中間的時間，打鬥中也一樣（一格短於 18 ms 時不省）。思考、走路、武器、姿勢和坐騎都看同一個 `MeleeCombatant.Beat`，騎著的馬跟騎手同拍，所以身體不會散開。鏡頭一轉到他，下一格就恢復。
+- 「看不到」包含被牆、房子擋住的人：25 m 外的人每次輪到時從鏡頭打三條線（他和左右兩側），三條都被場景擋住才算。
 - 45 m 外不投影，30 m 外皮膚只跟兩根骨頭。
-- 站著等、20 m 內沒有敵人、又遠或看不到的人，思考次數減半。站著的人腳下探地放慢。
+- 站著等、20 m 內沒有敵人、又遠或看不到的人，思考次數減半。站著的人和坐騎腳下探地放慢。
+- 坐騎跟騎手一起省（`MountBody.PoseEvery`、影子、皮膚），沒有騎手的馬自己算距離，玩家的坐騎從來不省。45 m 內在跑的馬每秒至少擺 15 次，蹄聲是看腳的位置發的。
+- 馬每秒看 15 次前面有沒有牆、腳下的坡，中間照上次看到的扣掉走過的距離。
+- 80 人以上時，一格裡碰撞體只在武器要打人之前對齊一次（`MeleeCombatant.SyncRoughly`、`SyncForArrows`）；馬撞人先用腳下的位置判斷。
+- 一格超過 40 ms 時，物理一步從 0.02 秒放長到 1/30 秒，回到 30 ms 以下才還原。只有倒下的人和掉落的武器靠它，不放長的話，慢的一格要補算好幾步，會越來越慢。
 
-新增每個人每幀都要跑的東西時，想一下能不能跟著 `SoldierBody.IsSpared` 一起停。
+新增每個人每幀都要跑的東西時，想一下能不能跟著 `SoldierBody.IsSpared` 一起停。會讓人往前走一步的東西（用到 `deltaTime` 的）要看 `Beat.IsOn` 和 `Beat.DeltaTime`，不能直接用 `Time.deltaTime`，不然他會比別的部分快或慢。
 
 拉弓拉近時，畫面裡的人算近 2.5 倍（`FarSight`，見 [archery.md](archery.md)），所以遠處被瞄準的人也是每格擺姿勢。
 
 ## 量每格時間
 
-會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間，以及思考、走動、姿勢、武器各佔多少；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，Mac 上是 `~/Library/Application Support/DefaultCompany/medival_combat/`。數字來自 `FrameCosts`，正式版也有。
+會戰裡按 F3（Mac 上通常是 Fn+F3）顯示每格時間和花在哪裡；F4 開關 `Thrift` 做比較，收起來後會自動開回去。每一段（按 F3、F4 或打完為止，3 秒以上）寫一行到 `Application.persistentDataPath` 的 `frame-times.csv`，打包後在 Mac 上是 `~/Library/Application Support/com.Unity-Technologies.URP-Blank/`（用的是 bundle id，不要改，`career.json` 存檔也在那裡）。正式版也有。
+
+欄位有兩組，不能全部加起來：
+
+- 引擎的階段，依序是 `physics_ms`（一格裡所有步加起來，次數在 `physics_steps`）、`update_ms`、`animation_ms`、`late_ms`、`draw_ms`。`FrameLoop` 量的時候才插進 player loop。`ms` 減掉這五個是還沒量到的。
+- 我們的程式：`thoughts_ms`、`steps_ms`、`poses_ms`、`weapons_ms`、`mounts_ms`、`bodies_ms`（被打的碰撞體）、`squads_ms`（小隊、入侵的指揮）、`marks_ms`（傷口、聲音、腳印）（`FrameCosts`），都包含在 `update_ms` 和 `late_ms` 裡面。`syncs_ms` 是一格中間對齊碰撞體，已經算在觸發它的武器或坐騎裡。
+
+接著三欄是平均人數：`spared` 少擺姿勢，`seldom` 不是每格都動，`hidden` 是其中被牆擋住的。最後的 `stuck` 是那一刻走不動的小隊數，只有入侵會算。
 
 測試：`BattleTests`、`SquadTests`、陣形在 `FormationTests`；會戰選單在 `ArenaLobbyTests`。

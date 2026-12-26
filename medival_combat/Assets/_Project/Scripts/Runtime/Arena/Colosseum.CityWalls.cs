@@ -13,6 +13,8 @@ namespace MedievalCombat.Arena
     public sealed partial class Colosseum
     {
         private const float WalkY = 7.2f, TowerHalf = 3.6f, TowerFront = -4.4f, TowerBack = 2.1f, TowerRoof = 11.1f, WallThick = 0.75f;
+        /// <summary>The outer face of a gate, and how far in from it the slot of its grating is.</summary>
+        private const float GateFront = -3.2f, SlotIn = 1.25f;
         private const float WallOut = -C.WallHalf, WallIn = C.WallHalf;
         private static readonly Color Tufa = new Color(0.80f, 0.70f, 0.58f), TufaDark = new Color(0.70f, 0.60f, 0.49f);
 
@@ -71,6 +73,114 @@ namespace MedievalCombat.Arena
 
         public static int WallRuns => Runs.Count;
 
+        /// <summary>The part of a run between the towers at its ends, along it (m).</summary>
+        private static (float x0, float x1) Between(Run run, float length) => (run.Gate >= 0 ? 0f : TowerHalf - 0.15f, run.StairsAtEnd ? length : length - TowerHalf + 0.15f);
+
+        /// <summary>A way through one of the city's gates: where its grating comes down, the way it looks (to the country), its width and the height of its crown (m).</summary>
+        public readonly struct GateWay
+        {
+            public readonly Vector3 Foot, Outward;
+            public readonly float Wide, High;
+
+            public GateWay(Vector3 foot, Vector3 outward, float wide, float high) => (Foot, Outward, Wide, High) = (foot, outward, wide, high);
+        }
+
+        /// <summary>The ways through a gate: one, or in the broad ones three.</summary>
+        public static IEnumerable<GateWay> WaysOf(int gate) => WaysOf(gate, SlotIn - 0.12f); // before the grating that hangs there
+
+        /// <summary>The doors of a gate that is attacked hang so far in from its outer face (m).</summary>
+        public const float DoorsIn = 0.42f;
+
+        /// <summary>The same ways, where these doors hang.</summary>
+        public static IEnumerable<GateWay> DoorwaysOf(int gate) => WaysOf(gate, DoorsIn);
+
+        /// <summary>The middle of a gate, on the ground at its outer face.</summary>
+        public static Vector3 FaceOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, 0f, GateFront);
+
+        private static IEnumerable<GateWay> WaysOf(int gate, float inwards)
+        {
+            C.Street street = C.MainStreets[gate];
+            Bay bay = AtWall(street.Theta);
+            foreach (Hole hole in WaysThrough(street.Width * 0.5f + 0.4f))
+            {
+                yield return new GateWay(bay.At(hole.X, 0f, GateFront + inwards), -bay.Out, hole.Half * 2f, hole.Top);
+            }
+        }
+
+        /// <summary>The ropes of a grating run down so far to the side of the middle of its drum (m), before it, from as high as it is.</summary>
+        public static readonly float[] RopesAt = { -0.9f, -0.75f, 0.75f, 0.9f };
+        public const float RopesBefore = 0.15f, DrumHigh = 1.25f;
+
+        /// <summary>The drum in the chamber over a gate from which its grating hangs.</summary>
+        public static Vector3 WindlassOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, WalkY + DrumHigh, GateFront + SlotIn);
+
+        private static int MerlonsAlong(float metres) => Mathf.Max(1, Mathf.RoundToInt(metres / 2f));
+
+        /// <summary>
+        /// A place on the walk beside a gate, and the way one looks from there to the country: before the gap in the
+        /// battlements with this number, counted from the gate's tower; with a half between two of them, behind a merlon.
+        /// </summary>
+        /// <param name="flank">0: on the side of the greater angles; 1: on the other.</param>
+        public static (Vector3 at, Vector3 facing) BesideGate(int gate, int flank, float gap)
+        {
+            int after = Runs.FindIndex(r => r.Gate == gate);
+            Run run = Runs[flank == 0 ? after : (after + Runs.Count - 1) % Runs.Count];
+            return Gap(run, flank == 0 ? gap : Gaps(run) - gap);
+        }
+
+        /// <summary>From where one stands at a gap out to the wall's outer face, on the ground (m).</summary>
+        public static Vector3 FootOfTheWall((Vector3 at, Vector3 facing) gap) => gap.at + gap.facing * (C.WallHalf - (WallIn - 0.75f)) + Vector3.down * WalkY;
+
+        /// <summary>A ladder set against this wall, in the space of <see cref="Climbing.Ladder"/>: the wall's outer face at z = 0.</summary>
+        public static Climbing.Ladder.Plan WallLadder => new Climbing.Ladder.Plan { Deck = WalkY + 0.95f, Walk = WalkY, Breastwork = 0.5f, Foot = 2.1f, Together = 26f };
+
+        /// <summary>All such places so near to this one (m), the nearest first.</summary>
+        public static List<(Vector3 at, Vector3 facing)> GapsNear(Vector3 place, float within)
+        {
+            var near = new List<(Vector3 at, Vector3 facing)>();
+            foreach (Run run in Runs)
+            {
+                for (int gap = 1; gap < Gaps(run); gap++)
+                {
+                    (Vector3 at, Vector3 facing) one = Gap(run, gap);
+                    if ((one.at - place).sqrMagnitude < within * within)
+                    {
+                        near.Add(one);
+                    }
+                }
+            }
+
+            near.Sort((a, b) => (a.at - place).sqrMagnitude.CompareTo((b.at - place).sqrMagnitude));
+            return near;
+        }
+
+        /// <summary>He is up on the walk along the city's wall.</summary>
+        public static bool IsOnTheWalk(Vector3 at)
+        {
+            C.Locate(at.x, at.z, out _, out float d);
+            return Mathf.Abs(at.y - WalkY) < 1.2f && Mathf.Abs(d - C.WallD) < C.WallHalf + 1f;
+        }
+
+        private static int Gaps(Run run) => MerlonsAlong(Length(run, out float x0, out _, out _) - x0);
+
+        /// <returns>Where it ends, along it (m).</returns>
+        private static float Length(Run run, out float x0, out Vector3 a, out Vector3 along)
+        {
+            a = L.Point(run.From, C.WallD);
+            Vector3 b = L.Point(run.To, C.WallD);
+            along = (b - a).normalized;
+            float x1;
+            (x0, x1) = Between(run, Vector3.Distance(a, b));
+            return x1;
+        }
+
+        private static (Vector3 at, Vector3 facing) Gap(Run run, float gap)
+        {
+            float x1 = Length(run, out float x0, out Vector3 a, out Vector3 along), x = Mathf.Lerp(x0, x1, gap / (float)Gaps(run));
+            var outward = new Vector3(along.z, 0f, -along.x);
+            return (a + along * x + outward * (WallIn - 0.75f) + Vector3.up * WalkY, outward);
+        }
+
         private static Bay AtWall(float theta) => new Bay(L.Point(theta, C.WallD), L.Tangent(theta), -L.Normal(theta));
 
         private void BuildCityWall(int stretch)
@@ -97,7 +207,7 @@ namespace MedievalCombat.Arena
             Vector3 along = (b - a).normalized;
             var bay = new Bay(a, along, new Vector3(-along.z, 0f, along.x));
             float length = Vector3.Distance(a, b);
-            float x0 = run.Gate >= 0 ? 0f : TowerHalf - 0.15f, x1 = run.StairsAtEnd ? length : length - TowerHalf + 0.15f;
+            (float x0, float x1) = Between(run, length);
             MeshBuilder wall = Mesh(Part.Facade), trim = Mesh(Part.Trim);
             wall.Tint = Tufa;
             void Face(MeshBuilder m, float y0, float d0, float y1, float d1, Vector3 n)
@@ -155,7 +265,9 @@ namespace MedievalCombat.Arena
             wall.Tint = trim.Tint = Color.white;
 
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY * 0.5f - 0.5f, 0f), new Vector3(x1 - x0, WalkY + 1f, C.WallHalf * 2f), bay.FacingOut);
-            _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
+            // One sees and shoots between the merlons, but nobody climbs out there.
+            _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.45f, WallOut + 0.25f), new Vector3(x1 - x0, 0.9f, 0.5f), bay.FacingOut);
+            _unseen.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
             _collision.Quad(bay.At(x0, -1f, WallOut - 0.75f), bay.At(x1, -1f, WallOut - 0.75f), bay.At(x1, 1.6f, WallOut), bay.At(x0, 1.6f, WallOut), -bay.Out);
             Stop(bay, x0, x1, WalkY, WalkY + 1.03f, 0.35f, gap, WallIn - 0.35f);
             _lot.OnFoot.Add(new RomanCityView.Box(bay.At((x0 + x1) * 0.5f, WalkY + 1f, 0f), bay.FacingOut, new Vector3(x1 - x0, 2.6f, C.WallHalf * 2f + 0.2f)));
@@ -173,13 +285,14 @@ namespace MedievalCombat.Arena
         private void Merlons(Bay bay, float x0, float x1, float y, float depth)
         {
             MeshBuilder wall = Mesh(Part.Facade), cap = Mesh(Part.Trim);
-            int count = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / 2f));
+            int count = MerlonsAlong(x1 - x0);
             wall.Tint = Tufa;
             cap.Tint = Tufa * 1.05f;
             for (int i = 0; i < count; i++)
             {
                 float x = Mathf.Lerp(x0, x1, (i + 0.5f) / count);
                 wall.Box(bay.At(x, y + 0.42f, depth), new Vector3(1.12f, 0.84f, 0.5f), bay.FacingOut);
+                _collision.Box(bay.At(x, y + 0.42f, depth), new Vector3(1.12f, 0.84f, 0.5f), bay.FacingOut);
                 cap.Box(bay.At(x, y + 0.88f, depth), new Vector3(1.24f, 0.1f, 0.6f), bay.FacingOut);
             }
 
@@ -338,27 +451,13 @@ namespace MedievalCombat.Arena
         {
             C.Street street = C.MainStreets[gate];
             Bay bay = AtWall(street.Theta);
-            float half = street.Width * 0.5f + 0.4f, front = -3.2f, back = 2.1f;
+            float half = street.Width * 0.5f + 0.4f, front = GateFront, back = 2.1f;
             foreach (float s in new[] { -1f, 1f })
             {
                 Tower(bay, s * (half + TowerHalf), gate * 7 + (s > 0f ? 3 : 0), TowerRoof + 1.3f);
             }
 
-            bool broad = half > 5f;
-            float wide = broad ? 5.4f : 5.0f, rise = wide * 0.5f;
-            var holes = new List<Hole>();
-            if (broad)
-            {
-                float side = (half + wide * 0.5f) * 0.5f + 0.05f, narrow = Mathf.Min(1.9f, half - wide * 0.5f - 0.9f);
-                holes.Add(new Hole(-side, narrow, 0f, 2.3f, narrow * 0.5f));
-                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
-                holes.Add(new Hole(side, narrow, 0f, 2.3f, narrow * 0.5f));
-            }
-            else
-            {
-                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
-            }
-
+            List<Hole> holes = WaysThrough(half);
             MeshBuilder stone = Mesh(Part.Facade), trim = Mesh(Part.Trim), brick = Mesh(Part.Brick);
             stone.Tint = Tufa * 1.06f;
             List<Hole> toCountry = Windows(half, true), toTown = Windows(half, false);
@@ -388,11 +487,20 @@ namespace MedievalCombat.Arena
             }
 
             Hole main = holes[holes.Count / 2];
+            bool shut = roadsOpen && gate >= InvasionRoads.Gates;
             // The grating hangs drawn up in its slot; its points show under the crown of the arch.
             var slot = new Bay(bay.At(0f, 0f, front), bay.Along, bay.Out);
-            Portcullis(slot, main.Arch, 1.25f, main.Top - 1.1f);
-            // The leaves stand open against the sides of the passage.
-            foreach (float s in new[] { -1f, 1f })
+            Portcullis(slot, main.Arch, SlotIn, shut ? 0.02f : main.Top - 1.1f);
+            if (shut)
+            {
+                foreach (Hole hole in holes)
+                {
+                    ShutLeaves(bay, hole, front + 2f);
+                }
+            }
+
+            // The leaves stand open against the sides of the passage; in an invasion doors hang there that a ram can break (CityDoors).
+            foreach (float s in roadsOpen ? new float[0] : new[] { -1f, 1f })
             {
                 MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron);
                 wood.Tint = OldOak * 0.85f;
@@ -449,12 +557,54 @@ namespace MedievalCombat.Arena
             }
 
             stone.Tint = Color.white;
-            For(Detail.Inside, () => Windlass(bay, front));
+            For(Detail.Inside, () => Windlass(bay, front, ropes: !roadsOpen || shut)); // elsewhere they are there to be cut
             _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, (front + back) * 0.5f), bay.FacingOut, new Vector3(half * 2f, 4f, back - front)));
             foreach (float s in new[] { -1f, 1f })
             {
                 HangCloth(new Bay(bay.At(0f, 0f, back), -bay.Along, -bay.Out), s * (half + TowerHalf), 6.6f, -0.42f, 1.5f, 4.1f, 4, Madder);
             }
+        }
+
+        /// <summary>Both leaves of a way through a gate shut and barred: nobody gets in or out.</summary>
+        private void ShutLeaves(Bay bay, Hole hole, float depth)
+        {
+            MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron);
+            float leaf = hole.Half - 0.02f; // they reach up behind the crown of the arch, where nobody sees them
+            foreach (float s in new[] { -1f, 1f })
+            {
+                wood.Tint = OldOak * (s > 0f ? 0.85f : 0.8f);
+                wood.Box(bay.At(hole.X + s * (leaf * 0.5f + 0.01f), hole.Top * 0.5f, depth), new Vector3(leaf, hole.Top, 0.12f), bay.FacingOut);
+                for (float y = 0.7f; y < hole.Spring; y += 1.2f)
+                {
+                    iron.Box(bay.At(hole.X + s * (leaf * 0.5f + 0.01f), y, depth - 0.07f), new Vector3(leaf * 0.94f, 0.13f, 0.03f), bay.FacingOut);
+                }
+            }
+
+            wood.Tint = OldOak;
+            wood.Box(bay.At(hole.X, 1.5f, depth + 0.16f), new Vector3(hole.Half * 2f, 0.22f, 0.2f), bay.FacingOut); // the bar, on the town's side
+            wood.Tint = Color.white;
+            _collision.Box(bay.At(hole.X, hole.Top * 0.5f, depth + 0.05f), new Vector3(hole.Half * 2f, hole.Top, 0.4f), bay.FacingOut);
+        }
+
+        /// <summary>The ways through a gate of this half width: for carts in the middle, and beside it for people.</summary>
+        private static List<Hole> WaysThrough(float half)
+        {
+            bool broad = half > 5f;
+            float wide = broad ? 5.4f : 5.0f, rise = wide * 0.5f;
+            var holes = new List<Hole>();
+            if (broad)
+            {
+                float side = (half + wide * 0.5f) * 0.5f + 0.05f, narrow = Mathf.Min(1.9f, half - wide * 0.5f - 0.9f);
+                holes.Add(new Hole(-side, narrow, 0f, 2.3f, narrow * 0.5f));
+                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
+                holes.Add(new Hole(side, narrow, 0f, 2.3f, narrow * 0.5f));
+            }
+            else
+            {
+                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
+            }
+
+            return holes;
         }
 
         /// <summary>The windows of the chamber over a gate.</summary>
@@ -471,7 +621,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The drum and ropes that lift the grating, and shields on the walls.</summary>
-        private void Windlass(Bay bay, float front)
+        private void Windlass(Bay bay, float front, bool ropes)
         {
             MeshBuilder wood = Mesh(Part.Wood);
             wood.Tint = OldOak;
@@ -490,9 +640,13 @@ namespace MedievalCombat.Arena
 
             wood.Cylinder(bay.At(-1.75f, WalkY + 1.25f, front + 1.25f), bay.Along, 0.17f, 0.17f, 3.5f, 9);
             wood.Tint = Hemp;
-            foreach (float x in new[] { -0.9f, -0.75f, 0.75f, 0.9f })
+            foreach (float x in RopesAt)
             {
-                wood.Cylinder(bay.At(x, WalkY, front + 1.1f), Vector3.up, 0.03f, 0.03f, 1.25f, 5, caps: false);
+                if (ropes)
+                {
+                    wood.Cylinder(bay.At(x, WalkY, front + 1.1f), Vector3.up, 0.03f, 0.03f, 1.25f, 5, caps: false);
+                }
+
                 wood.Cylinder(bay.At(x - 0.08f, WalkY + 1.25f, front + 1.25f), bay.Along, 0.2f, 0.2f, 0.16f, 9);
             }
 

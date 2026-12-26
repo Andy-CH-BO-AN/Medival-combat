@@ -11,8 +11,8 @@ namespace MedievalCombat.Battles
     /// <summary>
     /// When the squads of either side close up under their shields, and when they open up again. In the open they
     /// do so by themselves, under arrows or before a charge, but never more than half of those who could at once;
-    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order,
-    /// and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
+    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order
+    /// (but for those who know a charge when they see one, <see cref="Squad.KnowsTheCharge"/>), and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
     /// they look for archers and men in loose order, and leave a front of spears or shields alone if they can.
     /// </summary>
     [DefaultExecutionOrder(-24)] // after the orders and the siege, before the squads move on
@@ -58,6 +58,7 @@ namespace MedievalCombat.Battles
         private Host _host;
         private Siege _siege;
         private Room _room;
+        private System.Func<Squad, bool> _where;
         private float _nextLook;
 
         public Tactics Take(Host host, DuelField field, Siege siege, MeleeCombatant player)
@@ -77,8 +78,15 @@ namespace MedievalCombat.Battles
             return this;
         }
 
+        /// <summary>For the squads there are now, which close up only when they are told to, and where <paramref name="where"/> lets them.</summary>
+        public Tactics Take(Host host, MeleeCombatant player, System.Func<Squad, bool> where)
+        {
+            _where = where;
+            return Take(host, DuelField.Colosseum, null, player);
+        }
+
         /// <summary>There is room here for this squad to close up, if it is told to.</summary>
-        public bool Allows(Squad squad) => _siege != null ? _siege.MayCloseUp(squad) : _room != Room.None;
+        public bool Allows(Squad squad) => _siege != null ? _siege.MayCloseUp(squad) : _room != Room.None && (_where == null || _where(squad));
 
         /// <summary>So many more shields it would need, or riders.</summary>
         public static int Missing(Squad squad) => squad.Riding ? Wedge.LeastRiders - squad.Riders : Testudo.LeastShields - squad.Shields;
@@ -102,6 +110,17 @@ namespace MedievalCombat.Battles
                 if (look.Squad.Standing > 0 && (look.Squad.Riding || look.Squad.Wedge != null) && _siege == null)
                 {
                     Ride(look.Squad);
+                }
+            }
+
+            if (_room == Room.OnOrder)
+            {
+                foreach (Look look in _looks)
+                {
+                    if (look.Squad.KnowsTheCharge && look.Squad.Standing > 0 && Missing(look.Squad) <= 0 && IsMetByShields(look) && Allows(look.Squad))
+                    {
+                        look.Squad.CloseUp(look.Riders >= Charge ? look.RidersFrom : look.Squad.Facing);
+                    }
                 }
             }
 
@@ -167,24 +186,25 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            bool ridersCome = look.Riders >= Charge;
+            bool ridersCome = look.Riders >= Charge, turns = ridersCome && squad.Abreast == 0; // one that fills a passage looks the way it was told
             if (squad.Formed == Forming.Close || (_siege != null && _siege.WantsClosed(squad)))
             {
-                squad.CloseUp(ridersCome ? look.RidersFrom : squad.Facing);
+                squad.CloseUp(turns ? look.RidersFrom : squad.Facing);
             }
             else if (squad.Shell != null)
             {
                 // Of those who come on foot it breaks out and meets them, but not with riders about.
                 bool footNear = !ridersCome && IsFootNear(squad, FootNear);
-                if (footNear || Time.time > look.ThreatenedAt + Quiet)
+                bool longEnough = squad.ClosedFor > squad.ClosedAtMost;
+                if (footNear || longEnough || Time.time > look.ThreatenedAt + Quiet)
                 {
-                    squad.OpenUp(rush: footNear);
+                    squad.OpenUp(rush: footNear || longEnough);
                 }
             }
 
             if (squad.Shell != null)
             {
-                squad.Braces = ridersCome ? look.RidersFrom : (Vector3?)null;
+                squad.Braces = turns ? look.RidersFrom : (Vector3?)null;
             }
         }
 
@@ -203,8 +223,7 @@ namespace MedievalCombat.Battles
 
                 able++;
                 closed += squad.Shell != null ? 1 : 0;
-                if (squad.Shell == null && squad.Formed == Forming.AsItSees && squad.Order != SquadOrder.Follow && look.Threat > (worst?.Threat ?? 0)
-                    && look.ThreatenedAt == Time.time && !squad.Engaged && !IsFootNear(squad, FootAbout))
+                if (squad.Order != SquadOrder.Follow && look.Threat > (worst?.Threat ?? 0) && IsMetByShields(look))
                 {
                     worst = look;
                 }
@@ -215,6 +234,10 @@ namespace MedievalCombat.Battles
                 worst.Squad.CloseUp(worst.Riders >= Charge ? worst.RidersFrom : worst.Squad.Facing);
             }
         }
+
+        /// <summary>Arrows or riders are upon them just now, and nobody on foot who would get in between them.</summary>
+        private static bool IsMetByShields(Look look) =>
+            look.Squad.Shell == null && look.Squad.Formed == Forming.AsItSees && look.ThreatenedAt == Time.time && !look.Squad.Engaged && !IsFootNear(look.Squad, FootAbout);
 
         // ------------------------------------------------------------------ riders
 
