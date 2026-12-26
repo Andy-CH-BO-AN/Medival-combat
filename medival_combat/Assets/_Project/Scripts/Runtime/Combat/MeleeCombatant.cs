@@ -1510,7 +1510,7 @@ namespace MedievalCombat.Combat
 
                 bool guarded = defender != null && defender.CurrentPhase == Phase.Block && defender.IsInBlockCone(viewAnchor.position);
                 var hit = new HitInfo(zone.Zone, guarded ? 0f : damage * Strength * Morale.Of(this), false, point, push, 4f, gameObject, weapon,
-                    CurrentAttack, strength: Strength);
+                    CurrentAttack, strength: Strength * Morale.Of(this));
                 if (guarded)
                 {
                     defender.EndBlock();
@@ -2216,7 +2216,8 @@ namespace MedievalCombat.Combat
         {
             BodyZone zone = candidate.Zone.Zone;
             bool thrust = CurrentAttack is AttackKind.Thrust or AttackKind.Lance;
-            float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust);
+            float heart = Morale.Of(this); // his mount is faster by it already: that is not to count twice
+            float ride = RideSpeed(owner, candidate.Point, travelWorld, thrust) / (Ride != null ? heart : 1f);
             contactSpeed = Mathf.Max(0f, contactSpeed + ride);
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             speedFactor *= RideDamageFactor(ride);
@@ -2230,9 +2231,9 @@ namespace MedievalCombat.Combat
             float damage = lethal
                 ? float.PositiveInfinity
                 : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor * strength
-                    * (crushed ? crushThroughDamageScale : 1f) * Morale.Of(this);
+                    * (crushed ? crushThroughDamageScale : 1f) * heart;
             var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
-                contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour, strength);
+                contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour, strength * heart);
 
             _hitThisSwing.Add(owner);
             if (PartnerOf(owner) is { } partner)

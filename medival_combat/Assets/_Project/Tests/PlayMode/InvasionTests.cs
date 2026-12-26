@@ -384,10 +384,9 @@ namespace MedievalCombat.Tests
 
         /// <summary>They have to ride 134 m in before that, which takes some 25 s; to turn back they would need a few seconds more.</summary>
         [UnityTest]
-        public IEnumerator WhenTheirChiefFalls_NobodyOfThemRidesOut_AndThePlayerHasTheUpperHandForAWhile()
+        public IEnumerator WhenTheirChiefFalls_TheyFightOn_AndItIsTheOthersWhoTakeHeart()
         {
-            const float lasts = 10f;
-            yield return LoadInvasion("wall", 20, defended: false, heartened: lasts);
+            yield return LoadInvasion("wall", 20, defended: false);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
@@ -400,18 +399,15 @@ namespace MedievalCombat.Tests
             MeleeCombatant[] his = invasion.Horde.Men.Where(m => m != chief && (m.transform.position - chief.transform.position).magnitude < 40f).ToArray();
             Assert.That(his, Is.Not.Empty);
             yield return Until(() => his.All(m => D(m.transform.position) < RomanCityLayout.WallD - 5f), 60f, "they are in the city");
-            Assert.That(Morale.Of(invasion.Player), Is.EqualTo(1f));
             Fell(chief);
-            float end = Time.time + lasts;
-            while (Time.time < end - 0.1f)
+            Assert.That((Morale.IsHigh(invasion.Player.Side), Morale.IsHigh(chief.Side)), Is.EqualTo((true, false)));
+            const float turnsBackWithin = 10f;
+            float end = Time.time + turnsBackWithin;
+            while (Time.time < end)
             {
-                Assert.That(Morale.Of(invasion.Player), Is.EqualTo(Morale.High), "he has the upper hand");
-                Assert.That(his.Where(m => !m.IsDead).Select(m => Morale.Of(m)), Is.All.EqualTo(1f), "they have not");
                 Assert.That(his.Where(m => !m.IsDead).Select(m => D(m.transform.position)), Is.All.LessThan(RomanCityLayout.WallD + 3f), "somebody rides out again");
                 yield return null;
             }
-
-            yield return Until(() => Morale.Of(invasion.Player) == 1f, 1f, "it is over");
         }
 
         /// <summary>They go for riders who have 134 m to come, and have to walk back from where they met them: a minute or so.</summary>

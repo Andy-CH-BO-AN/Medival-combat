@@ -20,8 +20,9 @@ namespace MedievalCombat.Combat
 
         public static bool IsHigh(int side) => side != Sides.None && side == _side && Time.time < _until;
 
-        /// <summary>What his speed and his damage are multiplied by.</summary>
-        public static float Of(MeleeCombatant man) => man != null && IsHigh(man.Side) ? High : 1f;
+        /// <summary>What their speed and their damage are multiplied by.</summary>
+        public static float Of(int side) => IsHigh(side) ? High : 1f;
+        public static float Of(MeleeCombatant man) => man != null ? Of(man.Side) : 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Reset() => (_side, _until) = (Sides.None, 0f);

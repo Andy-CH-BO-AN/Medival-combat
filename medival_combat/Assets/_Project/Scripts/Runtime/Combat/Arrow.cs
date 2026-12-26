@@ -197,10 +197,10 @@ namespace MedievalCombat.Combat
 
             float speed = Velocity.magnitude;
             HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along);
-            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) : 1f;
+            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) * Morale.Of(Shooter) : 1f;
             float damage = verdict.Lethal
                 ? float.PositiveInfinity
-                : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice * Morale.Of(Shooter);
+                : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;
             var hit = new HitInfo(zone.Zone, damage, verdict.Lethal, point, along, speed,
                 Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot, armour: verdict.Armour, strength: practice);
             if (verdict.Armour == ArmourMaterial.Plate)
