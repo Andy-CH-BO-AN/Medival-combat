@@ -132,7 +132,6 @@ namespace MedievalCombat.Invasions
             }
 
             _his = levy.Host.Raise(Sides.First);
-            _his.Endures = Endures; // told to close up in a gate they hold it no longer than others would
             _more.TakeHis(_his);
             Post post = levy.Plan.Post;
             taken.Add(post.Place);
@@ -357,7 +356,7 @@ namespace MedievalCombat.Invasions
             squad.Waits = door;
         }
 
-        /// <summary>On the city's side of its wall. Nobody goes for an enemy who is not: once the shields in a gate have given way its men fight in the street behind it, and do not stop the passage.</summary>
+        /// <summary>On the city's side of its wall: nobody runs out through the shields in a gate.</summary>
         internal static bool IsWithin(Vector3 at)
         {
             // Mostly this much is enough to tell: whoever is within this ellipse is within the wall, which bulges out a little more.
@@ -371,6 +370,26 @@ namespace MedievalCombat.Invasions
             return d < C.WallD - 3f;
         }
 
+        /// <summary>He is in the city, or in a gate that nobody holds any more.</summary>
+        private bool IsTheirs(Vector3 at)
+        {
+            if (IsWithin(at))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < _held.Count; i++)
+            {
+                Held held = _held[i]; // the gates come first
+                if (held.Abreast > 0 && !_horde.IsShut(i) && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>From now on they go for one enemy after the other wherever in the city he is, and stand ready behind a gate when there is none.</summary>
         private void Hunt(Squad squad)
         {
@@ -378,8 +397,8 @@ namespace MedievalCombat.Invasions
             squad.OpenUp(rush: true);
             squad.Release();
             squad.Restless = true;
-            squad.Ignores = at => !IsWithin(at);
-            squad.WayTo = enemy => IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+            squad.Ignores = at => !IsTheirs(at);
+            squad.WayTo = enemy => IsTheirs(enemy.Centre) ? enemy.Centre : (Vector3?)null;
             if (!_hunting.Contains(squad))
             {
                 _hunting.Add(squad);
@@ -564,7 +583,7 @@ namespace MedievalCombat.Invasions
         {
             foreach (MeleeCombatant one in _horde.Men)
             {
-                if (one != null && !one.IsDead && Flat(one.transform.position - squad.Centre).sqrMagnitude < within * within && IsWithin(one.transform.position))
+                if (one != null && !one.IsDead && Flat(one.transform.position - squad.Centre).sqrMagnitude < within * within && IsTheirs(one.transform.position))
                 {
                     return true;
                 }
