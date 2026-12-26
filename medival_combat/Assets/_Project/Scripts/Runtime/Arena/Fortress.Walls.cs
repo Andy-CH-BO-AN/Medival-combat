@@ -140,6 +140,20 @@ namespace MedievalCombat.Arena
             return here;
         }
 
+        /// <summary>
+        /// A place on the wall-walk behind every gap between the merlons, all round the fortress, and the way it
+        /// looks: from there an archer sees out between them.
+        /// </summary>
+        public IEnumerable<(Vector3 at, Vector3 facing, int side, float along)> CrenelPosts()
+        {
+            const float behind = 0.95f; // as near to the breastwork as a man gets
+            foreach ((int s, float along) in _crenels)
+            {
+                L.Side side = L.Sides[s];
+                yield return (side.At(along, -behind, L.WallTop), side.Rotation * Vector3.forward, s, along);
+            }
+        }
+
         /// <summary>The boarded walk on posts inside the wall, with a rail, and the stairs up to it.</summary>
         private void Walk(int index, L.Side side, L.Gate? gate)
         {

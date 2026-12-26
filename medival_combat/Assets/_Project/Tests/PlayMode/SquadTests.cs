@@ -99,6 +99,47 @@ namespace MedievalCombat.Tests
             Assert.That(new[] { Hurt(cut[1]), Hurt(shot[1]), Hurt(ridden[1]) }, Is.All.True, "an enemy was not hurt (blade, arrow, horse)");
         }
 
+        /// <summary>More of them behind the wall than he looks at in one go: he used to give up after the nearest four.</summary>
+        [UnityTest]
+        public IEnumerator AnArcherAtHisPost_WhoCannotHitTheNearest_ShootsAtOneFurtherOff()
+        {
+            MeleeCombatant archer = Fighter(Sides.First, Vector3.zero, 0f, "W_Bow");
+            _world.Box("Wall", new Vector3(0f, 2f, 10f), new Vector3(16f, 4f, 1f));
+            var enemies = new List<MeleeCombatant>();
+            for (int i = 0; i < 10; i++)
+            {
+                enemies.Add(Fighter(Sides.Second, new Vector3((i % 5 - 2) * 1.5f, 0f, 12f + i / 5 * 2f), 180f));
+            }
+
+            MeleeCombatant inSight = Fighter(Sides.Second, new Vector3(28f, 0f, 20f), 180f);
+            enemies.Add(inSight);
+            yield return null;
+            yield return null;
+            NavGround.Build(new Bounds(new Vector3(0f, 2f, 0f), new Vector3(100f, 20f, 100f)));
+            var host = new GameObject("Host").AddComponent<Host>();
+            _host = host.gameObject;
+            host.Enlist(Sides.First, new[] { archer });
+            host.Enlist(Sides.Second, enemies);
+            var brain = archer.GetComponent<DuelistBrain>();
+            brain.Seed = 7;
+            brain.Hold(new Station { Place = archer.transform.position, Facing = Vector3.forward, Rooted = true });
+            bool shot = false;
+            archer.ShotFired += arrow =>
+            {
+                shot = true;
+                _made.Add(arrow.gameObject);
+            };
+            brain.enabled = true;
+            float end = Time.time + 6f;
+            while (!shot)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he shot at nobody");
+                yield return null;
+            }
+
+            Assert.That(brain.Opponent, Is.EqualTo(inSight));
+        }
+
         /// <summary>The arrow leaves for what the line of sight meets; a friend in it does not count.</summary>
         [UnityTest]
         public IEnumerator AFriendInFront_DoesNotChangeWhereTheArrowIsAimed()
