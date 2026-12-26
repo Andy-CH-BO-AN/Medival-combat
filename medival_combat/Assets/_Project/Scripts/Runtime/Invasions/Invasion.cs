@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
@@ -16,9 +17,9 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// The Germans ride into the Roman city by all five gates, and nothing stops them for good: whoever falls is
-    /// made up for from outside. What counts is how long the player holds. It takes the place of the duel in the
+    /// made up for from outside. What counts is how long the player holds, and how many senators live meanwhile. It takes the place of the duel in the
     /// arena's scene: <see cref="Prepare"/> before that is loaded.
-    /// Drawing up → the horn → fighting → over, when the player falls.
+    /// Drawing up → the horn → fighting → over, when the player falls or the last senator.
     /// </summary>
     [DefaultExecutionOrder(-30)] // before the squads
     public sealed class Invasion : MonoBehaviour
@@ -37,6 +38,7 @@ namespace MedievalCombat.Invasions
         private Host _host;
         private Horde _horde;
         private Garrison _garrison;
+        private Senators _senators;
         private MeleeCombatant _player;
         private PlayerCombatInput _combatInput;
         private PlayerInputReader _reader;
@@ -51,6 +53,7 @@ namespace MedievalCombat.Invasions
         public MeleeCombatant Player => _player;
         public Horde Horde => _horde;
         public Garrison Garrison => _garrison;
+        public Senators Senators => _senators;
         public Host Host => _host;
         public float SinceState => Time.time - _since;
         /// <summary>How long he has held out since they came (s); it stops when he falls.</summary>
@@ -104,6 +107,7 @@ namespace MedievalCombat.Invasions
             _host = gameObject.AddComponent<Host>();
             _horde = gameObject.AddComponent<Horde>();
             _garrison = gameObject.AddComponent<Garrison>();
+            _senators = gameObject.AddComponent<Senators>();
             gameObject.AddComponent<InvasionHud>();
             _combatInput = FindAnyObjectByType<PlayerCombatInput>();
             _player = _combatInput.GetComponent<MeleeCombatant>();
@@ -130,15 +134,19 @@ namespace MedievalCombat.Invasions
             var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>());
             if (_plan.Defended)
             {
-                yield return _garrison.DrawUp(levy, _horde, city);
+                Citizens citizens = gameObject.AddComponent<Citizens>().Take(levy, city);
+                yield return _garrison.DrawUp(levy, _horde, citizens);
+                yield return _senators.Hide(levy, citizens, this);
+                _senators.AllDied += Finish;
             }
 
-            yield return _horde.DrawUp(levy);
+            yield return _horde.DrawUp(levy, _senators.Refuges);
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);
             Enter(State.Horn);
             _garrison.Rouse();
+            _senators.Rouse();
             foreach (Vector3 far in _horde.Roads)
             {
                 SiegeSounds.Play(SoundId.Horn, far, 1f, CueTuning.HornOfTheirs, matters: true);
@@ -174,7 +182,9 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        private void OnPlayerDied(Health health, HitInfo hit)
+        private void OnPlayerDied(Health health, HitInfo hit) => Finish();
+
+        private void Finish()
         {
             if (Current == State.Over)
             {
@@ -189,12 +199,17 @@ namespace MedievalCombat.Invasions
             }
 
             _garrison.Leave();
+            if (!_player.IsDead)
+            {
+                _horde.Leave();
+            }
+
             Decided?.Invoke();
         }
 
         private FrameReadout.Heads Count() => new FrameReadout.Heads
         {
-            Place = "Invasion", Mine = _garrison.Raised + 1, Theirs = _plan.Riders, MineLeft = _garrison.Standing + (_player.IsDead ? 0 : 1), TheirsLeft = _horde.Standing, Over = Current == State.Over,
+            Place = "Invasion", Mine = _garrison.Raised + 1, Theirs = _plan.Riders, MineLeft = _garrison.Standing + (_player.IsDead ? 0 : 1), TheirsLeft = _horde.Standing, Civilians = _senators.Refuges.Sum(r => r.Quota), CiviliansLeft = _senators.Left, Over = Current == State.Over,
         };
 
         private void HoldPlayer(bool held)

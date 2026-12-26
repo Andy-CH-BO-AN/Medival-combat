@@ -147,6 +147,7 @@ namespace MedievalCombat.Jobs
                 man.Talk = () => Giver.Offer(person, _show, _close);
                 Opponents.Figure(Stock.Found.Soldiers, Stock.Found.Soldiers.Find(person.Body.Look), man.transform, null, 0);
                 _guide.Add(person, man.transform, () => true);
+                HonourStone.Build(_place.transform, at + facing * new Vector3(-1.7f, 0f, -0.3f), facing, Stock.Found.Materials, _show, _close);
             }
 
             foreach ((Shop shop, Transform stand) in stands)

@@ -70,9 +70,9 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ drawn up
 
-        public IEnumerator DrawUp(Levy levy, Horde horde, Colosseum colosseum)
+        public IEnumerator DrawUp(Levy levy, Horde horde, Citizens citizens)
         {
-            (_levy, _horde) = (levy, horde);
+            (_levy, _horde, _citizens) = (levy, horde, citizens);
             var taken = new List<Vector3>();
             for (int gate = 0; gate < C.MainStreets.Length; gate++)
             {
@@ -93,12 +93,8 @@ namespace MedievalCombat.Invasions
 
             float west = L.ExitTunnelDegrees[1] * Mathf.Deg2Rad;
             yield return HoldPlace("arena", L.Point(west, L.OuterD - 3f), L.Normal(west), taken);
-            _citizens = gameObject.AddComponent<Citizens>();
-            if (_citizens.Take(levy, colosseum))
-            {
-                yield return CallTheGladiators();
-                yield return CallTheCitizens();
-            }
+            yield return CallTheGladiators();
+            yield return CallTheCitizens();
 
             // Whom he orders about are his own; there is room to close up for anybody here.
             var tactics = gameObject.AddComponent<Tactics>().Take(levy.Host, levy.Player, squad => squad.Side == Sides.First);

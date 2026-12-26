@@ -20,19 +20,19 @@ namespace MedievalCombat.Invasions
         private Transform _asleep;
         private Levy _levy;
 
-        /// <returns>False: what they are made of is not there, and nobody of them comes.</returns>
-        public bool Take(Levy levy, Colosseum colosseum)
+        /// <summary>Where what they are made of is not there, nobody of them comes.</summary>
+        public Citizens Take(Levy levy, Colosseum colosseum)
         {
             _levy = levy;
             if (RomanCitizens.Found == null || !colosseum.TryDress(out _skins, out _dyes))
             {
-                return false;
+                return this;
             }
 
             _asleep = new GameObject("Patterns") { hideFlags = HideFlags.DontSave }.transform;
             _asleep.gameObject.SetActive(false);
             _asleep.SetParent(transform, false);
-            return true;
+            return this;
         }
 
         private void OnDestroy()
@@ -49,6 +49,11 @@ namespace MedievalCombat.Invasions
         /// <returns>Null when this body cannot be made.</returns>
         public DuelistBrain Stand(Look look, string weapon, string shield, Squad squad, Vector3 place, Vector3 facing, Transform under)
         {
+            if (_asleep == null)
+            {
+                return null;
+            }
+
             if (!_patterns.TryGetValue(look, out GameObject pattern))
             {
                 _patterns[look] = pattern = RomanFighter.Pattern(look, RomanCitizens.Found, _asleep);

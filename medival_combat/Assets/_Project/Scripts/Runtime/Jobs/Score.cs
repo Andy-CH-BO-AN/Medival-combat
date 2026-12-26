@@ -13,6 +13,8 @@ namespace MedievalCombat.Jobs
         public float Damage;
         /// <summary>Enemies who fell by his hand. A mount is none.</summary>
         public int Kills;
+        /// <summary>Of an invasion: for every minute he held out, as many as there were senators alive.</summary>
+        public int Senators;
         /// <summary>What he has practised, by the number of the <see cref="Skill"/>.</summary>
         public readonly float[] Practice = new float[Skills.Count];
     }

@@ -103,6 +103,16 @@ namespace MedievalCombat.Tests
             yield return Until(() => gates.All(g => g.Squads[0].Shell != null && g.Squads[0].Shell.Width > 3f), 15f, "a shield wall across every gate");
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(120));
+
+            // Without senators there is nothing left to hold out for.
+            Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(new[] { 8, 6, 6, 10 }));
+            foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
+            {
+                Assert.That(invasion.Current, Is.EqualTo(Invasion.State.Fighting));
+                Fell(senator);
+            }
+
+            Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
         }
 
         private static float D(Vector3 at)
