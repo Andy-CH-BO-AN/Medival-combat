@@ -99,15 +99,28 @@ namespace MedievalCombat.Mounts
         /// <summary>Standing still, it feels for the ground under it this often (s); 0: every frame. Others still bump into it.</summary>
         public float RestEvery { get; set; }
 
-        private float _nextFeel;
+        /// <summary>It looks out for walls and shut ground this often (s), and in between goes by what it saw; 0: every frame.</summary>
+        public float LooksEvery { get; set; }
+
+        private float _nextFeel, _nextLook;
+        /// <summary>What it saw ahead when it last looked: how much room to a wall and to ground it does not go on (m), how squarely it runs at the wall, and which way it went.</summary>
+        private float _wallIn, _dryFor, _squarely = 1f, _lookedAlong;
+        private float _wallRuns; // a mount ahead: how fast it runs on the same way, or less than nothing towards this one (m/s)
 
         private bool StandsStill => IsGrounded && Speed == 0f && TurnRate == 0f && Mathf.Abs(_drive) <= 0.05f && _turnInput == 0f
             && _slide == Vector3.zero && _jumpAsked > JumpBuffer;
 
         private void Update()
         {
+            Beat beat = _mount != null ? _mount.Beat : null;
+            if (beat != null && !beat.IsOn)
+            {
+                LastTurn = 0f;
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
-            Simulate(Time.deltaTime);
+            Simulate(beat != null ? beat.DeltaTime : Time.deltaTime);
         }
 
         private void Simulate(float dt)
@@ -220,14 +233,40 @@ namespace MedievalCombat.Mounts
             }
 
             float way = Mathf.Sign(Speed);
+            if (Time.time >= _nextLook || way != _lookedAlong)
+            {
+                _nextLook = Time.time + LooksEvery;
+                _lookedAlong = way;
+                LookAhead(way);
+            }
+
+            if (_dryFor < float.PositiveInfinity)
+            {
+                Slow(Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, _dryFor)));
+            }
+
+            if (_wallIn < float.PositiveInfinity)
+            {
+                Slow(Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, _wallIn)) / _squarely);
+            }
+
+            // It has come so much nearer when it next goes by this.
+            _dryFor -= Mathf.Abs(Speed) * dt;
+            _wallIn -= Mathf.Max(0f, Mathf.Abs(Speed) - _wallRuns) * dt;
+        }
+
+        private void Slow(float most) => Speed = Mathf.Clamp(Speed, -most, most);
+
+        private void LookAhead(float way)
+        {
             float half = definition.Length * 0.5f;
-            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + ShyOfShields;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + ShyOfShields + Mathf.Abs(Speed) * LooksEvery;
+            _dryFor = _wallIn = float.PositiveInfinity;
             // Water and the like stop it as a wall does.
             float dry = Arena.RidingLimits.Clear(transform.position, transform.forward * way, half + look);
             if (dry < half + look)
             {
-                float most = Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, dry - half));
-                Speed = Mathf.Clamp(Speed, -most, most);
+                _dryFor = dry - half;
             }
 
             const float radius = 0.25f;
@@ -237,16 +276,27 @@ namespace MedievalCombat.Mounts
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = Hits[i];
-                if (hit.distance <= 0f || hit.normal.y > WallNormal || !IsWall(hit.collider))
+                if (hit.distance <= 0f || hit.normal.y > WallNormal)
+                {
+                    continue;
+                }
+
+                // Along a wall rather than at it: only what goes into it is held.
+                float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
+                // Whose body it is takes a while to tell: not when something nearer holds it back already.
+                float least = Mathf.Max(0f, hit.distance + radius - half - ShyOfShields);
+                if (Mathf.Sqrt(least) / into >= Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely || !IsWall(hit.collider))
                 {
                     continue;
                 }
 
                 float gap = Mathf.Max(0f, hit.distance + radius - half - (hit.collider is CharacterController && AI.Testudo.Withstands(hit.transform, _mount) ? ShyOfShields : StandOff));
-                // Along a wall rather than at it: only what goes into it is held.
-                float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
-                float most = Mathf.Sqrt(2f * RefusalBraking * gap) / into;
-                Speed = Mathf.Clamp(Speed, -most, most);
+                if (Mathf.Sqrt(gap) / into < Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely)
+                {
+                    (_wallIn, _squarely) = (gap, into);
+                    MountMotor other = hit.collider.GetComponentInParent<MountMotor>();
+                    _wallRuns = other != null ? Vector3.Dot(other.Velocity, transform.forward * way) : 0f;
+                }
             }
         }
 

@@ -135,6 +135,34 @@ namespace MedievalCombat.Tests
             Assert.That(heRests && itRests, Is.True, "they are posed every frame all the same");
         }
 
+        /// <summary>As those out of sight do in a battle, next to one who moves on every frame.</summary>
+        [UnityTest]
+        public IEnumerator MovingOnEveryThirdFrame_HeRidesAsFar_AndStaysInTheSaddle()
+        {
+            MeleeCombatant[] riders = { _world.Fighter(Vector3.zero, 0f, mount: 1), _world.Fighter(new Vector3(8f, 0f, 0f), 0f, mount: 1) };
+            riders[1].Beat.Every = 3;
+            Transform hips = riders[1].GetComponent<SoldierBody>().Model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 seat = Vector3.zero;
+            float most = 0f;
+            for (float t = 0f; t < 3f; t += Time.deltaTime)
+            {
+                foreach (MeleeCombatant rider in riders)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, true);
+                }
+
+                yield return null;
+                Vector3 now = riders[1].Ride.transform.InverseTransformPoint(hips.position);
+                seat = t < 0.5f ? now : seat; // he sits by then
+                most = Mathf.Max(most, Vector3.Distance(now, seat));
+            }
+
+            float far = riders[0].Ride.transform.position.z, his = riders[1].Ride.transform.position.z;
+            Assert.That(far, Is.GreaterThan(10f), "nobody rode anywhere");
+            Assert.That(his, Is.EqualTo(far).Within(1.5f), "he falls behind or runs ahead"); // two frames at a gallop, and what it loses gathering speed
+            Assert.That(most, Is.LessThan(0.35f), "his hips are out of the saddle");
+        }
+
         [UnityTest]
         public IEnumerator ItGathersSpeed_PullsUp_AndGoesSlowlyBack()
         {

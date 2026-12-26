@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
@@ -12,7 +13,10 @@ namespace MedievalCombat.Battles
     /// <summary>
     /// Spares work on those of a battle whom nobody looks at closely: far away or out of sight they are posed only
     /// now and then, without a shadow and with coarser skin; who stands and waits thinks and feels for the ground
-    /// less often. Whoever has an enemy near is never spared, so it changes what a battle costs and not how it goes.
+    /// less often. Whoever is seen with an enemy near is not spared unless he is far off, so it changes what a battle
+    /// costs and hardly how it goes.
+    /// Those out of sight, behind the camera or behind a wall, move on only every second or third frame, fighting or
+    /// not, by all the time that has gone by (see <see cref="Beat"/>).
     /// Their mounts are spared along with them, and those that run loose. The dead throw no shadow from afar either. Whoever a drawn bow is aimed at through the closed-in view counts as
     /// so much nearer (<see cref="FarSight"/>). While the frames are long the physics takes fewer and longer steps.
     /// </summary>
@@ -36,11 +40,24 @@ namespace MedievalCombat.Battles
         private const float EnemyAbout = 20f, WaitingThinks = 2f, WaitingFeels = 0.2f;
         /// <summary>Everybody is looked at once in so many frames.</summary>
         private const int Turns = 6;
+        /// <summary>The dead who have come to rest are posed every so many frames.</summary>
+        private const int LiesStill = 4;
         /// <summary>
         /// With frames longer than the first (s) physics steps so far apart, until they are shorter than the second: only
         /// the falling go by it, and catching up with several steps a frame makes the frame longer still.
         /// </summary>
         private const float SlowFrame = 0.04f, QuickFrame = 0.03f, LongStep = 1f / 30f;
+
+        /// <summary>Out of sight and further off than this he moves on every second frame, or every third while they are shorter than so much (s); never while they are quick.</summary>
+        private const float OutOfTouch = 12f, SeldomBelow = 0.05f, EveryFrameBelow = 1f / 55f;
+        /// <summary>From here on it is worth asking whether a wall hides him (m).</summary>
+        private const float WallsFrom = 25f;
+        /// <summary>He counts as hidden when a man this much to either side of him would be too (m), and as far as he comes in a moment (s).</summary>
+        private const float Beside = 1f, ComesForth = 0.25f, AboveHim = 2.8f;
+        /// <summary>Whoever is spared is posed at most every so many frames afar and far off, also while they are long.</summary>
+        private const float FramesAfar = 1.6f, FramesFarOff = 3.5f;
+        /// <summary>A mount looks out for walls and feels for the slope so often (s).</summary>
+        private const float MountLooks = 1f / 15f, MountFeels = 1f / 15f;
 
         private sealed class Man
         {
@@ -49,7 +66,10 @@ namespace MedievalCombat.Battles
             public DuelistBrain Brain;
             public FirstPersonMotor Motor;
             public Looks Looks;
+            public Mannequin Limbs;
             public float Thinks;
+            /// <summary>The camera does not have him in its picture; or it has, but a wall is in between.</summary>
+            public bool OutOfSight, Hidden;
         }
 
         /// <summary>What is seen of a man or a mount.</summary>
@@ -134,30 +154,34 @@ namespace MedievalCombat.Battles
         }
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
+        private static readonly RaycastHit[] Hits = new RaycastHit[64];
 
         private readonly List<Man> _men = new List<Man>();
         private readonly Dictionary<Mount, Looks> _mounts = new Dictionary<Mount, Looks>();
         private readonly List<Mount> _gone = new List<Mount>();
         private float _frame, _usualStep;
+        private Vector3 _eye, _eyeGoes; // where the camera is, and how far it moves until everybody has been looked at again
         private int _turn;
         private bool _wasOn = true;
 
         /// <summary>Off: everybody costs what he costs, to compare.</summary>
         public static bool On { get; set; } = true;
 
-        /// <summary>How many are posed only now and then just now.</summary>
-        public int Spared
+        /// <summary>How many are posed only now and then just now, how many do not move on every frame, and how many of these a wall hides.</summary>
+        public (int spared, int seldom, int hidden) Count()
         {
-            get
+            (int spared, int seldom, int hidden) = (0, 0, 0);
+            foreach (Man man in _men)
             {
-                int n = 0;
-                foreach (Man man in _men)
+                if (man.Self != null)
                 {
-                    n += man.Body != null && man.Body.IsSpared ? 1 : 0;
+                    spared += man.Body.IsSpared ? 1 : 0;
+                    seldom += man.Self.Beat.Every > 1 ? 1 : 0;
+                    hidden += man.Self.Beat.Every > 1 && man.Hidden ? 1 : 0;
                 }
-
-                return n;
             }
+
+            return (spared, seldom, hidden);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -171,14 +195,27 @@ namespace MedievalCombat.Battles
                 _men.Add(new Man
                 {
                     Self = one, Body = one.GetComponent<SoldierBody>(), Brain = brain, Motor = one.GetComponent<FirstPersonMotor>(),
-                    Looks = new Looks(one), Thinks = brain.ThinkEvery,
+                    Looks = new Looks(one), Limbs = one.GetComponent<Mannequin>(), Thinks = brain.ThinkEvery,
                 });
             }
         }
 
         private void Awake() => _usualStep = Time.fixedDeltaTime;
 
-        private void OnDisable() => Time.fixedDeltaTime = _usualStep;
+        private void OnDisable()
+        {
+            Time.fixedDeltaTime = _usualStep;
+            LeaveAllAlone();
+        }
+
+        private void LeaveAllAlone()
+        {
+            _men.ForEach(LeaveAlone);
+            foreach (KeyValuePair<Mount, Looks> one in _mounts)
+            {
+                LeaveAlone(one.Key, one.Value);
+            }
+        }
 
         private void Update()
         {
@@ -194,11 +231,7 @@ namespace MedievalCombat.Battles
             {
                 if (_wasOn)
                 {
-                    _men.ForEach(LeaveAlone);
-                    foreach (KeyValuePair<Mount, Looks> one in _mounts)
-                    {
-                        LeaveAlone(one.Key, one.Value);
-                    }
+                    LeaveAllAlone();
                 }
 
                 _wasOn = false;
@@ -208,6 +241,16 @@ namespace MedievalCombat.Battles
             _wasOn = true;
             _turn = (_turn + 1) % Turns;
             Vector3 eye = view.transform.position, gaze = view.transform.forward;
+            _eyeGoes = Time.deltaTime > 0f ? Vector3.ClampMagnitude((eye - _eye) * Turns, 6f) : Vector3.zero;
+            _eye = eye;
+            foreach (Man man in _men)
+            {
+                if (man.OutOfSight && man.Self != null && (man.Looks.AreSeen || (man.Self.Ride != null && LooksOf(man.Self.Ride).AreSeen)))
+                {
+                    LookAt(man, eye, gaze); // the camera has turned to him: at once
+                }
+            }
+
             for (int i = _men.Count - 1 - _turn; i >= 0; i -= Turns)
             {
                 Man man = _men[i];
@@ -218,7 +261,7 @@ namespace MedievalCombat.Battles
                     continue;
                 }
 
-                LookAt(man, FarSight.Seems(man.Self.transform.position - eye, gaze));
+                LookAt(man, eye, gaze);
             }
 
             LookAtLooseMounts(eye, gaze);
@@ -233,7 +276,9 @@ namespace MedievalCombat.Battles
                 if (mount.Rider == null)
                 {
                     float far = FarSight.Seems(mount.transform.position - eye, gaze);
-                    Spare(mount, LooksOf(mount), far, HowOften(far, LooksOf(mount).AreSeen));
+                    bool seen = LooksOf(mount).AreSeen && !(far > WallsFrom && IsHidden(eye, mount.transform.position, mount.Velocity));
+                    Spare(mount, LooksOf(mount), far, HowOften(far, seen));
+                    mount.Beat.Every = Seldom(far, seen, mount);
                 }
                 else if (_mounts.TryGetValue(mount, out Looks looks) && !mount.Rider.TryGetComponent(out DuelistBrain _))
                 {
@@ -269,24 +314,72 @@ namespace MedievalCombat.Battles
             return looks;
         }
 
-        private static float HowOften(float far, bool seen) => !seen && far > Close ? PoseUnseen : far > FarOff ? PoseFarOff : far > Afar ? PoseAfar : 0f;
+        private float HowOften(float far, bool seen) => !seen && far > Close ? PoseUnseen
+            : far > FarOff ? Mathf.Max(PoseFarOff, FramesFarOff * _frame) : far > Afar ? Mathf.Max(PoseAfar, FramesAfar * _frame) : 0f;
+
+        /// <summary>Every so many frames he moves on; a mount that is heard running at least every second one.</summary>
+        private int Seldom(float far, bool seen, Mount ride) => seen || far < OutOfTouch || _frame < EveryFrameBelow ? 1
+            : _frame < SeldomBelow && !(ride != null && IsHeard(ride, far)) ? 3 : 2;
+
+        private static bool IsHeard(Mount mount, float far) => far < Heard && Mathf.Abs(mount.Motor.Speed) > 0.1f;
+
+        /// <summary>A wall, a house or a hill stands between the camera and all of this man or mount, and some way to both sides, and still will when the camera has moved on a little.</summary>
+        private bool IsHidden(Vector3 eye, Vector3 at, Vector3 velocity)
+        {
+            Vector3 head = at + Vector3.up * AboveHim;
+            Vector3 side = Vector3.Cross(Vector3.up, head - eye).normalized;
+            side *= Beside + Mathf.Abs(Vector3.Dot(velocity, side)) * ComesForth;
+            return IsBarred(eye, head) && IsBarred(eye, head + side) && IsBarred(eye, head - side) && IsBarred(eye + _eyeGoes, head);
+        }
+
+        private static bool IsBarred(Vector3 eye, Vector3 to)
+        {
+            Vector3 way = to - eye;
+            int count = Physics.RaycastNonAlloc(eye, way, Hits, way.magnitude, MountGround.Solid, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider met = Hits[i].collider;
+                if (!(met is CharacterController) && met.attachedRigidbody == null && MeleeCombatant.IsEnvironment(met) && !met.TryGetComponent(out SeeThrough _))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private static void Spare(Mount mount, Looks looks, float far, float poseEvery)
         {
-            mount.Body.PoseEvery = far < Heard && Mathf.Abs(mount.Motor.Speed) > 0.1f ? Mathf.Min(poseEvery, PoseAfar) : poseEvery;
+            mount.Body.PoseEvery = IsHeard(mount, far) ? Mathf.Min(poseEvery, PoseAfar) : poseEvery;
+            mount.Body.FeelsEvery = MountFeels;
             mount.Motor.RestEvery = WaitingFeels;
+            mount.Motor.LooksEvery = MountLooks;
             looks.From(far);
         }
 
-        private void LookAt(Man man, float far)
+        private void LookAt(Man man, Vector3 eye, Vector3 gaze)
         {
+            Vector3 at = man.Self.transform.position;
+            float far = FarSight.Seems(at - eye, gaze);
+            Mount ride = man.Self.Ride;
+            Looks mounts = ride != null ? LooksOf(ride) : null;
+            bool drawn = man.Looks.AreSeen || (mounts != null && mounts.AreSeen);
+            man.Hidden = drawn && far > WallsFrom && IsHidden(eye, at, ride != null ? ride.Velocity : man.Motor.Velocity);
+            man.OutOfSight = !drawn;
+            bool seen = drawn && !man.Hidden;
+            // Whoever lies still looks the same however seldom he is posed.
+            bool still = man.Self.IsDead && man.Limbs != null && man.Limbs.IsLimp && man.Limbs.Pelvis.IsSleeping();
+            man.Self.Beat.Every = still ? LiesStill : Seldom(far, seen, ride);
             if (!man.Self.IsDead)
             {
-                Mount ride = man.Self.Ride;
-                Looks mounts = ride != null ? LooksOf(ride) : null;
-                bool seen = man.Looks.AreSeen || (mounts != null && mounts.AreSeen);
                 float often = HowOften(far, seen);
-                man.Body.PoseEvery = often > 0f && IsEnemyWithin(man.Self, EnemyNear + (ride != null ? ComeTogether : ComesOn) * Turns * Mathf.Min(_frame, 0.1f)) ? 0f : often;
+                if (often > 0f && IsEnemyWithin(man.Self, EnemyNear + (ride != null ? ComeTogether : ComesOn) * Turns * Mathf.Min(_frame, 0.1f)))
+                {
+                    // Between two blows he may, where nobody can tell.
+                    often = far > (seen ? FarOff : OutOfTouch) ? Mathf.Min(often, PoseFarOff) : 0f;
+                }
+
+                man.Body.PoseEvery = often;
                 if (ride != null)
                 {
                     Spare(ride, mounts, far, man.Body.PoseEvery);
@@ -325,6 +418,8 @@ namespace MedievalCombat.Battles
                 return;
             }
 
+            man.Self.Beat.Every = 1;
+            man.OutOfSight = man.Hidden = false;
             man.Body.PoseEvery = 0f;
             man.Brain.ThinkEvery = man.Thinks;
             man.Motor.RestEvery = 0f;
@@ -339,7 +434,8 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            mount.Body.PoseEvery = mount.Motor.RestEvery = 0f;
+            mount.Beat.Every = 1;
+            mount.Body.PoseEvery = mount.Body.FeelsEvery = mount.Motor.RestEvery = mount.Motor.LooksEvery = 0f;
             looks.Shade(true);
             looks.Smooth(true);
         }

@@ -73,6 +73,7 @@ namespace MedievalCombat.Arena
 
             grating.Solid = Props.Solid(grating.Root.gameObject, Vector3.up * (way.High * 0.5f), new Vector3(way.Wide, way.High, 0.2f), SurfaceKind.Wood);
             grating.Solid.enabled = false;
+            grating.Solid.gameObject.AddComponent<SeeThrough>();
             _gratings.Add(grating);
         }
 

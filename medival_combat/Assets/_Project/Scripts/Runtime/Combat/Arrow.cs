@@ -96,7 +96,7 @@ namespace MedievalCombat.Combat
             if (s_synced != Time.frameCount)
             {
                 s_synced = Time.frameCount;
-                Physics.SyncTransforms(); // strike the bodies where they are drawn this frame; all arrows fly after them
+                MeleeCombatant.SyncForArrows(); // strike the bodies where they are drawn this frame; all arrows fly after them
             }
 
             while (dt > 1e-6f && IsFlying)

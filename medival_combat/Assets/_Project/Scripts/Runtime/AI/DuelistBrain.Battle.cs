@@ -17,6 +17,8 @@ namespace MedievalCombat.AI
     {
         /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
         private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
+        /// <summary>Who sees further looks this far about him first (m); and his opponent may be so much further off than another before he turns to that one (m).</summary>
+        private const float NearRing = 14f, KeepsTo = 1.5f;
         /// <summary>How near his friends may come to him before he makes room (m).</summary>
         private const float ElbowRoom = 1.1f;
         /// <summary>An archer in a battle walks closer than this (m).</summary>
@@ -192,7 +194,8 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = transform.position;
-            Crowd.Near(at, sight, Around);
+            bool all = sight <= NearRing; // whoever is this near costs less than anybody further off: mostly nobody need go through those
+            Crowd.Near(at, all ? sight : NearRing, Around);
             MeleeCombatant best = null, hidden = null, another = null;
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
@@ -216,6 +219,14 @@ namespace MedievalCombat.AI
                         pick = one;
                         pickWaits = waits;
                     }
+                }
+
+                if (!all && least > NearRing - KeepsTo)
+                {
+                    all = true;
+                    Crowd.Near(at, sight, Around);
+                    look--; // the same again among all he sees
+                    continue;
                 }
 
                 if (pick == null)
@@ -278,7 +289,7 @@ namespace MedievalCombat.AI
             waits = false;
             if (one == opponent)
             {
-                cost -= 1.5f;
+                cost -= KeepsTo;
             }
 
             Ladder tower = one.transform.position.y - at.y > SameLevel ? TowerOf(one) : null;

@@ -448,6 +448,7 @@ namespace MedievalCombat.Feedback
 
         private void LateUpdate()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Marks);
             Camera view = Camera.main;
             if (view == null || _canvases.Count == 0)
             {

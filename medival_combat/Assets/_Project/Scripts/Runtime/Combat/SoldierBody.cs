@@ -597,7 +597,8 @@ namespace MedievalCombat.Combat
         {
             _unposed += Time.deltaTime;
             IsSpared = PoseEvery > 0f && _bound && _animated && IsCalm;
-            _keepsPose = IsSpared && _unposed < PoseEvery;
+            bool on = _combatant == null || _combatant.Beat.IsOn;
+            _keepsPose = on ? IsSpared && _unposed < PoseEvery : _bound && _animated;
             if (_animated && _animator.enabled == _keepsPose)
             {
                 _animator.enabled = !_keepsPose; // off it leaves his bones as they are
@@ -611,6 +612,7 @@ namespace MedievalCombat.Combat
             if (_mannequin != null)
             {
                 _mannequin.Rests = _keepsPose;
+                _mannequin.IsLed = _bound && _animated && !firstPerson && _animWeight >= 1f; // and it is put where he is, in LateUpdate
             }
 
             if (_keepsPose)
@@ -703,7 +705,7 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            float step = Mathf.Min(dt, Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
+            float step = Mathf.Min(dt, _combatant != null ? _combatant.Beat.DeltaTime : Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
             _upperWeight = Mathf.MoveTowards(_upperWeight, upper, step);
             float upperWeight = _upperWeight;
             float wholeWeight = 0f;
