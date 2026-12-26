@@ -2057,8 +2057,17 @@ namespace MedievalCombat.Combat
                 {
                     if (IsEnvironment(other))
                     {
-                        ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out Vector3 envPoint,
-                            out float envDistance, out _, out _);
+                        Vector3 envPoint;
+                        float envDistance;
+                        if (HasClosestPoint(other))
+                        {
+                            ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out envPoint, out envDistance, out _, out _);
+                        }
+                        else
+                        {
+                            MeshContact(other, baseWorld, tipWorld, travelWorld, out envPoint, out envDistance);
+                        }
+
                         if (envDistance < environmentDistance)
                         {
                             environment = other;
@@ -2209,6 +2218,46 @@ namespace MedievalCombat.Combat
                     radiusFromPivot = Mathf.Lerp(startRadius, endRadius, u);
                     alongBlade = Mathf.Lerp(weapon.BladeStart, weapon.BladeEnd, u);
                 }
+            }
+        }
+
+        /// <summary>Unity finds the nearest point only on these; for any other it logs an error and gives back the point it was asked about.</summary>
+        private static bool HasClosestPoint(Collider other) =>
+            other is BoxCollider or SphereCollider or CapsuleCollider or MeshCollider { convex: true };
+
+        /// <summary>
+        /// <see cref="ClosestContact"/> for walls and ground of any shape, felt for with rays: where the blade
+        /// runs into it, seen from the grip; else what lies nearest before or behind the edge along its way; else the tip.
+        /// </summary>
+        private void MeshContact(Collider other, Vector3 baseWorld, Vector3 tipWorld, Vector3 travelWorld, out Vector3 point, out float distance)
+        {
+            Vector3 blade = tipWorld - baseWorld;
+            float length = blade.magnitude;
+            if (length > 1e-4f && other.Raycast(new Ray(baseWorld, blade), out RaycastHit hit, length))
+            {
+                point = hit.point;
+                distance = 0f;
+                return;
+            }
+
+            point = tipWorld;
+            distance = float.PositiveInfinity;
+            float back = 2f * weapon.BladeRadius;
+            int samples = Mathf.Max(MinContactSamples, Mathf.CeilToInt(length / ContactSampleSpacing) + 1);
+            for (int s = 0; s < samples; s++)
+            {
+                Vector3 onBlade = Vector3.Lerp(baseWorld, tipWorld, s / (float)(samples - 1));
+                if (other.Raycast(new Ray(onBlade - travelWorld * back, travelWorld), out hit, 2f * back)
+                    && (hit.point - onBlade).sqrMagnitude < distance)
+                {
+                    distance = (hit.point - onBlade).sqrMagnitude;
+                    point = hit.point;
+                }
+            }
+
+            if (float.IsPositiveInfinity(distance))
+            {
+                distance = weapon.BladeRadius * weapon.BladeRadius; // it does touch, only not where it was felt for
             }
         }
 
