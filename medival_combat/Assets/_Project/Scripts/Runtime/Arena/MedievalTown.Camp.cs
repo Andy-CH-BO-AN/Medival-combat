@@ -6,12 +6,25 @@ namespace MedievalCombat.Arena
     {
         private static CampSite Camp => CampSite.Medieval;
 
-        /// <summary>The bandits' camp far out in the woods to the south. What stands elsewhere does not change with it.</summary>
+        /// <summary>The bandits' camp far out in the woods to the south-west. What stands elsewhere does not change with it.</summary>
         private void BuildCamp() => OnItsOwn(41, 0, () =>
         {
             BuildCampStream();
             At(Camp.Position, Camp.Rotation);
-            var tools = new CampTools
+            Furnish("Camp", Vector3.zero, 175f, () => new CampBuilder(Tools(), closedToTheWest: false).Build());
+            AtTown();
+        });
+
+        private void BuildCampSign() => OnItsOwn(45, 0, () =>
+        {
+            Vector2 at = Camp.Sign.At;
+            At(new Vector3(at.x, Ground(at.x, at.y), at.y), Quaternion.Euler(0f, Camp.Sign.Yaw, 0f));
+            CampSign.Build(Tools());
+            AtTown();
+        });
+
+        private CampTools Tools() =>
+            new CampTools
             {
                 Mesh = stuff => Fine(stuff switch
                 {
@@ -46,9 +59,6 @@ namespace MedievalCombat.Arena
                 Canvas = new Color(0.72f, 0.72f, 0.7f),
                 Blanket = new Color(0.44f, 0.33f, 0.25f),
             };
-            Furnish("Camp", Vector3.zero, 175f, () => new CampBuilder(tools, closedToTheWest: false).Build());
-            AtTown();
-        });
 
         private void BuildCampStream()
         {
@@ -85,15 +95,14 @@ namespace MedievalCombat.Arena
             {
                 float a = i * 2.39996f, r = Mathf.Lerp(CampSite.Radius + 5f, 62f, Mathf.Pow((i + 0.5f) / 90f, 0.8f)) + Next(-2.5f, 2.5f);
                 Vector2 at = Camp.Centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-                // Not over the ploughed land and the guards' ride to the north, nor on a road, nor where raiders gather by it.
-                if (at.y > -86f || Vector2.Distance(at, new Vector2(49f, -103f)) < 13f || Camp.IsClear(at.x, at.y) || MedievalTownLayout.RoadGap(at.x, at.y) < 2f || MedievalTownLayout.RiverDistance(at.x, at.y) < 14f)
+                if (Camp.IsClear(at.x, at.y) || MedievalTownLayout.RoadGap(at.x, at.y) < 2f || MedievalTownLayout.RiverDistance(at.x, at.y) < 14f)
                 {
                     continue;
                 }
 
                 var foot = new Vector3(at.x, Ground(at.x, at.y), at.y);
                 bool bush = i % 5 == 4;
-                PlacePlant(foot, bush ? Next(0.9f, 1.4f) : Next(1f, 1.55f), bush ? TownTreeMesh.Kind.Bush : i % 2 == 0 ? TownTreeMesh.Kind.Oak : TownTreeMesh.Kind.TallOak, collide: at.magnitude < MedievalTownLayout.WorldWalkRadius + 2f);
+                PlacePlant(foot, bush ? Next(0.9f, 1.4f) : Next(1f, 1.55f), bush ? TownTreeMesh.Kind.Bush : i % 2 == 0 ? TownTreeMesh.Kind.Oak : TownTreeMesh.Kind.TallOak, collide: MedievalTownLayout.Walkable(at.x, at.y) > -2f);
             }
         });
     }

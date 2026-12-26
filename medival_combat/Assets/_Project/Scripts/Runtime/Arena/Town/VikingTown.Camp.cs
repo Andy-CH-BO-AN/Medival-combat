@@ -16,7 +16,29 @@ namespace MedievalCombat.Arena
             Random common = _random;
             _random = new Random(seed + 41); // the town does not change with it
             At(Camp.Position, Camp.Rotation);
-            var tools = new CampTools
+            new CampBuilder(Tools(), closedToTheWest: true).Build();
+            Vector2 sign = Camp.Sign.At;
+            At(new Vector3(sign.x, L.Height(sign.x, sign.y), sign.y), Quaternion.Euler(0f, Camp.Sign.Yaw, 0f));
+            CampSign.Build(Tools());
+            BuildFrozenBrook();
+
+            var grove = NewGrove();
+            foreach (Vector2 p in CampBuilder.Trees)
+            {
+                Vector2 at = Camp.World(p);
+                var foot = new Vector3(at.x, L.Height(at.x, at.y) - 0.25f, at.y);
+                float height = Next(8f, 12f);
+                grove.Add(foot, height, Next(0f, 360f));
+                _place = Matrix4x4.Translate(foot);
+                Solid().Log(Vector3.zero, Vector3.up * 5f, height * 0.017f, height * 0.013f, 6, Plain);
+            }
+
+            ShowGrove("Camp's grove", grove, _generated);
+            _random = common;
+        }
+
+        private CampTools Tools() =>
+            new CampTools
             {
                 Mesh = stuff => Mesh(stuff switch
                 {
@@ -61,23 +83,6 @@ namespace MedievalCombat.Arena
                 Canvas = new Color(0.86f, 0.77f, 0.62f),
                 Blanket = new Color(0.42f, 0.27f, 0.17f),
             };
-            new CampBuilder(tools, closedToTheWest: true).Build();
-            BuildFrozenBrook();
-
-            var grove = NewGrove();
-            foreach (Vector2 p in CampBuilder.Trees)
-            {
-                Vector2 at = Camp.World(p);
-                var foot = new Vector3(at.x, L.Height(at.x, at.y) - 0.25f, at.y);
-                float height = Next(8f, 12f);
-                grove.Add(foot, height, Next(0f, 360f));
-                _place = Matrix4x4.Translate(foot);
-                Solid().Log(Vector3.zero, Vector3.up * 5f, height * 0.017f, height * 0.013f, 6, Plain);
-            }
-
-            ShowGrove("Camp's grove", grove, _generated);
-            _random = common;
-        }
 
         private void BuildFrozenBrook()
         {

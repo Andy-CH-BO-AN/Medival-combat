@@ -17,17 +17,17 @@ namespace MedievalCombat.Arena
         public const float StreamHalf = 1.9f, StreamBank = 2.2f, StreamDepth = 0.85f, WaterBelow = 0.36f;
         private const float WayHalf = 1.8f;
 
-        public static readonly CampSite Medieval = new CampSite(new Vector2(4f, -118f), 180f, 1.4f,
-            new[] { new Vector2(3.5f, -85f), new Vector2(8f, -64f), new Vector2(16f, -52f), new Vector2(26f, -39f) },
-            new[] { new Vector2(39f, -121.5f), new Vector2(58f, -112f), new Vector2(80f, -93f) });
+        public static readonly CampSite Medieval = new CampSite(new Vector2(-95f, -205f), 180f, 8f, (new Vector2(-31.4f, -42.6f), -100f),
+            new[] { new Vector2(-95.5f, -172f), new Vector2(-84f, -146f), new Vector2(-98f, -128f) },
+            new[] { new Vector2(-60f, -208.5f), new Vector2(-30f, -196f), new Vector2(0f, -165f), new Vector2(34f, -128f), new Vector2(58f, -104f), new Vector2(72f, -86f) });
 
-        public static readonly CampSite Viking = new CampSite(new Vector2(-122f, 124f), -90f, 5f,
-            new[] { new Vector2(-89f, 124.5f), new Vector2(-72f, 118f), new Vector2(-55f, 113f), new Vector2(-32f, 118f) });
+        public static readonly CampSite Viking = new CampSite(new Vector2(-235f, 178f), -90f, 30f, (new Vector2(-24.6f, 107.5f), 36f),
+            new[] { new Vector2(-202f, 178.5f), new Vector2(-180f, 172f), new Vector2(-171f, 146f), new Vector2(-150f, 137f), new Vector2(-126f, 130f), new Vector2(-123f, 114f), new Vector2(-106f, 119f), new Vector2(-89f, 120f), new Vector2(-72f, 118f), new Vector2(-55f, 113f), new Vector2(-32f, 118f) });
 
         /// <summary>From the hills behind it round its corner and back.</summary>
         public static readonly Vector2[] Stream =
         {
-            new Vector2(4f, 62f), new Vector2(1f, 42f), new Vector2(4.5f, 28f), new Vector2(9.5f, 23f), new Vector2(15.5f, 18.5f), new Vector2(19.5f, 13f),
+            new Vector2(3f, 88f), new Vector2(4f, 62f), new Vector2(1f, 42f), new Vector2(4.5f, 28f), new Vector2(9.5f, 23f), new Vector2(15.5f, 18.5f), new Vector2(19.5f, 13f),
             new Vector2(22.5f, 8f), new Vector2(25.5f, 3.5f), new Vector2(30f, 1f), new Vector2(38f, 3f), new Vector2(48f, 13f), new Vector2(58f, 32f), new Vector2(66f, 60f),
         };
 
@@ -60,12 +60,14 @@ namespace MedievalCombat.Arena
         public float Yaw { get; }
         /// <summary>How high the camp lies.</summary>
         public float Level { get; }
+        /// <summary>Outside the gate on the way there a sign warns of it; its back looks this way (degrees). See <see cref="CampSign"/>.</summary>
+        public (Vector2 At, float Yaw) Sign { get; }
         /// <summary>The tracks through the country that lead to it, from the camp outwards; the first one from the way in.</summary>
         public Vector2[][] Ways { get; }
 
-        private CampSite(Vector2 centre, float yaw, float level, params Vector2[][] ways)
+        private CampSite(Vector2 centre, float yaw, float level, (Vector2 at, float yaw) sign, params Vector2[][] ways)
         {
-            (Centre, Yaw, Level, Ways) = (centre, yaw, level, ways);
+            (Centre, Yaw, Level, Sign, Ways) = (centre, yaw, level, sign, ways);
             (_cos, _sin) = (Mathf.Cos(yaw * Mathf.Deg2Rad), Mathf.Sin(yaw * Mathf.Deg2Rad));
         }
 
@@ -122,14 +124,15 @@ namespace MedievalCombat.Arena
         /// </summary>
         public float TrackGap(float x, float z)
         {
+            // They bend and widen as feet and wheels have it.
+            float wander = (MedievalTownLayout.Noise(x, z, 4.5f) - 0.5f) * 0.9f;
             if (Distance(x, z) > Reach)
             {
-                return float.PositiveInfinity;
+                return WayGap(x, z) + wander;
             }
 
             Vector2 p = Local(x, z);
-            // They bend and widen as feet and wheels have it.
-            float wander = (MedievalTownLayout.Noise(x, z, 4.5f) - 0.5f) * 0.9f, stray = (MedievalTownLayout.Noise(x + 40f, z, 2.6f) - 0.5f) * 1.1f;
+            float stray = (MedievalTownLayout.Noise(x + 40f, z, 2.6f) - 0.5f) * 1.1f;
             float gap = p.magnitude < Radius ? p.magnitude - 4.6f - 7.5f * MedievalTownLayout.Noise(x, z + 60f, 6.5f) : float.PositiveInfinity;
             foreach ((Vector2 from, Vector2 to, float half) in Tracks)
             {
@@ -169,9 +172,9 @@ namespace MedievalCombat.Arena
             return gap - WayHalf;
         }
 
-        /// <summary>No tree and no boulder of the woods here: the clearing, the stream and the ways.</summary>
+        /// <summary>No tree and no boulder of the woods here: the clearing, the stream, the ways and the sign.</summary>
         public bool IsClear(float x, float z, float gap = 2f) =>
-            Distance(x, z) < Reach && (Distance(x, z) < Radius + 2f + gap || StreamGap(Local(x, z)) < 1.2f || WayGap(x, z) < gap);
+            WayGap(x, z) < gap || Vector2.Distance(Sign.At, new Vector2(x, z)) < gap || (Distance(x, z) < Reach && (Distance(x, z) < Radius + 2f + gap || StreamGap(Local(x, z)) < 1.2f));
 
         /// <summary>Among what belongs to the camp.</summary>
         public bool Holds(Vector3 at) => Distance(at.x, at.z) < LevelTo + 6f;

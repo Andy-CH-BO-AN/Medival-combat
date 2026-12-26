@@ -13,6 +13,33 @@ namespace MedievalCombat.Arena
     /// </summary>
     public sealed partial class MedievalTown
     {
+        /// <summary>As everywhere round the town; beyond that on to where one can see, and close by the bandits' camp and its brook.</summary>
+        protected override float[] GroundLines(bool northwards)
+        {
+            const float fineFrom = -300f, fineTo = -165f, fine = 1.6f, coarse = 4f;
+            var lines = new List<float>(EvenLines());
+            if (northwards)
+            {
+                lines.RemoveAll(z => z < fineTo);
+                while (lines[0] > fineFrom)
+                {
+                    lines.Insert(0, lines[0] - fine);
+                }
+            }
+
+            for (float end = northwards ? -390f : -345f; lines[0] > end;)
+            {
+                lines.Insert(0, lines[0] - coarse);
+            }
+
+            while (!northwards && lines[lines.Count - 1] < 295f)
+            {
+                lines.Add(lines[lines.Count - 1] + coarse);
+            }
+
+            return lines.ToArray();
+        }
+
         /// <summary>What covers the ground: r trodden, g dug, b wet, a dry; and how tall grass stands there.</summary>
         protected override Color Cover(float x, float z, float y, out float grass)
         {
@@ -20,7 +47,7 @@ namespace MedievalCombat.Arena
             bool inside = L.InsideTown(x, z);
             float bare = 1f - Step(-0.9f, 1.5f, gap);
             float worn = inside ? 0.16f + 0.42f * Step(0.5f, 0.85f, rough) : 0.12f * rough;
-            float camp = 1f - Step(CampSite.Radius - 3f, CampSite.Radius + 3f, Camp.Distance(x, z)), brook = camp > 0f || Camp.Distance(x, z) < 90f ? CampSite.StreamGap(Camp.Local(x, z)) : 90f;
+            float camp = 1f - Step(CampSite.Radius - 3f, CampSite.Radius + 3f, Camp.Distance(x, z)), brook = camp > 0f || Camp.Distance(x, z) < 116f ? CampSite.StreamGap(Camp.Local(x, z)) : 90f;
             worn = Mathf.Max(worn, camp * (0.22f + 0.45f * Step(0.4f, 0.8f, rough)));
             float soil = 0f, nearest = float.PositiveInfinity, beds = float.PositiveInfinity;
             foreach (Footprint f in _footprints)
@@ -78,11 +105,11 @@ namespace MedievalCombat.Arena
         {
             // The sheet runs on under the banks: the ground itself draws the shoreline.
             MeshBuilder water = Mesh(Part.Water);
-            const int pieces = 160, across = 4;
-            const float end = 180f, half = L.RiverHalfWidth + 4.8f;
+            const int pieces = 253, across = 4;
+            const float south = -389.25f, north = 180f, half = L.RiverHalfWidth + 4.8f;
             for (int i = 0; i < pieces; i++)
             {
-                float z0 = Mathf.Lerp(-end, end, i / (float)pieces), z1 = Mathf.Lerp(-end, end, (i + 1f) / pieces);
+                float z0 = Mathf.Lerp(south, north, i / (float)pieces), z1 = Mathf.Lerp(south, north, (i + 1f) / pieces);
                 Vector3 Across(float z)
                 {
                     Vector3 t = L.RiverTangent(z);

@@ -116,10 +116,10 @@ namespace MedievalCombat.Tests
             {
                 CampSite camp = viking ? CampSite.Viking : CampSite.Medieval;
                 float High(Vector2 p) => viking ? TownLayout.Height(p.x, p.y) : MedievalTownLayout.TerrainHeight(p.x, p.y);
-                float Room(Vector2 p) => viking ? TownLayout.Walkable(p.x, p.y) : MedievalTownLayout.WorldWalkRadius - p.magnitude;
+                float Room(Vector2 p) => viking ? TownLayout.Walkable(p.x, p.y) : MedievalTownLayout.Walkable(p.x, p.y);
                 float nearest = viking ? TownLayout.Gates.Min(gate => Vector2.Distance(gate, camp.Centre))
                     : MedievalTownLayout.Gates.Min(gate => camp.Distance(MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).x, MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad).z));
-                Assert.That(nearest, Is.GreaterThan(70f), "far from every gate");
+                Assert.That(nearest, Is.GreaterThan(150f), "far from every gate");
                 foreach ((Vector2 at, Vector2 _) in CampSite.Posts)
                 {
                     Vector2 p = camp.World(at);

@@ -67,7 +67,7 @@ namespace MedievalCombat.Raids
 
             return new RaidPlan
             {
-                Ground = new Bounds(new Vector3(0f, 5f, 0f), new Vector3(300f, 60f, 300f)),
+                Ground = new Bounds(new Vector3(-54f, 5f, -74f), new Vector3(408f, 60f, 448f)),
                 Middle = Vector3.zero,
                 Camp = CampSite.Medieval,
                 Bell = church + turned * new Vector3(-6.85f, 9f, 0f),
@@ -108,7 +108,7 @@ namespace MedievalCombat.Raids
 
             return new RaidPlan
             {
-                Ground = new Bounds(new Vector3(-20f, 5f, 20f), new Vector3(300f, 60f, 300f)),
+                Ground = new Bounds(new Vector3(-86f, 25f, 64f), new Vector3(432f, 100f, 388f)),
                 Middle = At(Vector2.zero),
                 Camp = CampSite.Viking,
                 Bell = hall.Position + Vector3.up * (floor + 9f),

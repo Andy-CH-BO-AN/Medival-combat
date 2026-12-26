@@ -63,7 +63,7 @@ namespace MedievalCombat.Jobs
                     new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand"), new Foe("Soldier_RomanInfantry", "W_ArmingSword", "S_Shield"),
                     new Foe("Soldier_RomanSoldierA", "W_ArmingSword", "S_Shield"), new Foe("Soldier_RomanSoldierB", "W_Bow"),
                 },
-                Brief = new[] { "南邊樹林裡，河邊的空地，他們就住在那裡。連頭子大概十三個。", "我帶四個人跟你去。頭子在大帳篷前面，他一死，剩下的撐不了多久。", "入口旁邊有個瞭望台，上面有弓手，靠近時小心。" },
+                Brief = new[] { "西南邊樹林深處，小溪邊的空地，他們就住在那裡。連頭子大概十三個。", "我帶四個人跟你去。頭子在大帳篷前面，他一死，剩下的撐不了多久。", "入口旁邊有個瞭望台，上面有弓手，靠近時小心。" },
                 Completion = 200, Survival = 70, After = "defend_town",
             },
 

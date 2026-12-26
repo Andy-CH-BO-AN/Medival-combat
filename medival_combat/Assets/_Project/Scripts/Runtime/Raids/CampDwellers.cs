@@ -20,7 +20,7 @@ namespace MedievalCombat.Raids
     {
         private const int Fewest = 8, Most = 10;
         /// <summary>They come out when he is this near, and are gone when he is that far (m).</summary>
-        private const float Near = 75f, Gone = 105f; // the towns themselves lie further off
+        private const float Near = 100f, Gone = 130f; // the towns themselves lie further off
         /// <summary>From here on, and this long after the last blow, he may leave and find others (m, s).</summary>
         private const float Left = 60f, Quiet = 20f;
         /// <summary>Whom each goes for: near his post; further when he has been hit (m, for so many s).</summary>

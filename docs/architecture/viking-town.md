@@ -18,4 +18,4 @@
 
 ## 強盜營地
 
-在西北邊的樹林裡，小溪結冰。`VikingTown.Camp` 給它維京的材質、布的兩面和雪，`Northern` 讓頭子住交叉木板的尖頂大帳、到處鋪毛皮；配置跟中古城鎮共用，見 [medieval-town.md](medieval-town.md) 的「強盜營地」。`BuildWoods` 和 `BuildRocks` 會避開營地，但**照樣抽掉那些亂數**，其他樹才不會移位。
+在西北邊的山裡，離城門 200 公尺以上，小溪結冰。`VikingTown.Camp` 給它維京的材質、布的兩面和雪，`Northern` 讓頭子住交叉木板的尖頂大帳、到處鋪毛皮；配置跟中古城鎮共用，見 [medieval-town.md](medieval-town.md) 的「強盜營地」。`BuildWoods` 和 `BuildRocks` 會避開營地，但**照樣抽掉那些亂數**，其他樹才不會移位。

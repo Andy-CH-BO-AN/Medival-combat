@@ -3,6 +3,7 @@ using MedievalCombat.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
 using L = MedievalCombat.Arena.TownLayout;
+using Random = System.Random;
 
 namespace MedievalCombat.Arena
 {
@@ -58,42 +59,65 @@ namespace MedievalCombat.Arena
             TreeCount = 0;
             var groves = new Dictionary<(int, int), SpruceGrove>();
             SpruceGrove felled = NewGrove();
-            for (float gz = -L.HalfSize + 5f; gz < L.HalfSize - 5f; gz += TreeSpacing)
+            const float old = 256f, seen = 45f, hinted = 75f;
+            for (float gz = -old + 5f; gz < old - 5f; gz += TreeSpacing)
             {
-                for (float gx = -L.HalfSize + 5f; gx < L.HalfSize - 5f; gx += TreeSpacing)
+                for (float gx = -old + 5f; gx < old - 5f; gx += TreeSpacing)
                 {
-                    float x = gx + Next(-0.45f, 0.45f) * TreeSpacing, z = gz + Next(-0.45f, 0.45f) * TreeSpacing, dice = Next(0f, 1f), tall = Next(0.7f, 1.2f);
-                    float wild = L.Wild(x, z), glade = L.Noise(x, z, 24f, 90f);
-                    // Dense in the hills, a few old trees among the houses.
-                    float chance = wild > 0.06f ? Mathf.Clamp01(0.25f + wild * 1.4f) * Mathf.InverseLerp(0.2f, 0.5f, glade) : 0.075f;
-                    if (dice > chance || L.Inland(x, z) < 8f || !L.Free(x, z, 3.2f) || L.ToPalisade(x, z) < 3.5f)
-                    {
-                        continue;
-                    }
-
-                    (int, int) key = (Mathf.FloorToInt(x / WoodsCell), Mathf.FloorToInt(z / WoodsCell));
-                    if (!groves.TryGetValue(key, out SpruceGrove grove))
-                    {
-                        grove = NewGrove();
-                        groves[key] = grove;
-                    }
-
-                    float height = (wild > 0.06f ? 13.5f : 9.5f) * tall;
-                    if (Camp.IsClear(x, z, 3f))
-                    {
-                        felled.Add(Vector3.zero, height, Next(0f, 360f)); // for the chances it takes: every other tree stays as it was
-                        continue;
-                    }
-
-                    grove.Add(new Vector3(x, L.Height(x, z) - 0.25f, z), height, Next(0f, 360f));
-                    if (L.Walkable(x, z) > -2f)
-                    {
-                        _place = Matrix4x4.Translate(new Vector3(x, L.Height(x, z) - 0.3f, z));
-                        Solid().Log(Vector3.zero, Vector3.up * 5f, height * 0.017f, height * 0.013f, 6, Plain);
-                    }
-
-                    TreeCount++;
+                    Stand(gx, gz, 1f);
                 }
+            }
+
+            // Beyond, only as far as one sees from where the bandits live, and with chances of their own.
+            Random common = _random;
+            _random = new Random(seed + 47);
+            for (float gz = -20f; gz < L.HalfSize - 5f; gz += TreeSpacing)
+            {
+                for (float gx = -L.HalfSize + 5f; gx < 0f; gx += TreeSpacing)
+                {
+                    float off = Vector2.Distance(L.Woods, new Vector2(gx, gz)) - L.WoodsRadius;
+                    if ((gx < -old + 5f || gz > old - 5f) && off < hinted)
+                    {
+                        Stand(gx, gz, off < seen ? 1f : 0.4f);
+                    }
+                }
+            }
+
+            _random = common;
+
+            void Stand(float gx, float gz, float share)
+            {
+                float x = gx + Next(-0.45f, 0.45f) * TreeSpacing, z = gz + Next(-0.45f, 0.45f) * TreeSpacing, dice = Next(0f, 1f), tall = Next(0.7f, 1.2f);
+                float wild = L.Wild(x, z), glade = L.Noise(x, z, 24f, 90f);
+                // Dense in the hills, a few old trees among the houses.
+                float chance = wild > 0.06f ? Mathf.Clamp01(0.25f + wild * 1.4f) * Mathf.InverseLerp(0.2f, 0.5f, glade) * share : 0.075f;
+                if (dice > chance || L.Inland(x, z) < 8f || !L.Free(x, z, 3.2f) || L.ToPalisade(x, z) < 3.5f)
+                {
+                    return;
+                }
+
+                (int, int) key = (Mathf.FloorToInt(x / WoodsCell), Mathf.FloorToInt(z / WoodsCell));
+                if (!groves.TryGetValue(key, out SpruceGrove grove))
+                {
+                    grove = NewGrove();
+                    groves[key] = grove;
+                }
+
+                float height = (wild > 0.06f ? 13.5f : 9.5f) * tall;
+                if (Camp.IsClear(x, z, 3f))
+                {
+                    felled.Add(Vector3.zero, height, Next(0f, 360f)); // for the chances it takes: every other tree stays as it was
+                    return;
+                }
+
+                grove.Add(new Vector3(x, L.Height(x, z) - 0.25f, z), height, Next(0f, 360f));
+                if (L.Walkable(x, z) > -2f)
+                {
+                    _place = Matrix4x4.Translate(new Vector3(x, L.Height(x, z) - 0.3f, z));
+                    Solid().Log(Vector3.zero, Vector3.up * 5f, height * 0.017f, height * 0.013f, 6, Plain);
+                }
+
+                TreeCount++;
             }
 
             Transform root = Child("Woods").transform;
