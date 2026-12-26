@@ -1,35 +1,72 @@
 using System;
 using System.Collections.Generic;
-using MedievalCombat.App;
-using MedievalCombat.Characters;
-using MedievalCombat.Combat;
 using MedievalCombat.Jobs;
-using MedievalCombat.Mounts;
 
 namespace MedievalCombat.Invasions
 {
-    /// <summary>What the riders from the north look like and carry.</summary>
+    /// <summary>
+    /// What the riders from the north look like and carry: a few bodies, the same clothes dyed in several ways, old
+    /// painted shields, plain ash spears, and horses of every colour (<see cref="GermanDress"/> puts it on them).
+    /// </summary>
     public static class Germans
     {
-        private static readonly string[] Looks = { "Soldier_VikingSoldierA", "Soldier_VikingSoldierB", "Soldier_VikingInfantry" };
+        /// <summary>A man of theirs, and the names of his clothes, of the paint on his shield and of his horse's coat; null: as they are.</summary>
+        public readonly struct Look
+        {
+            public readonly Foe Man;
+            public readonly string Clothes, Paint;
+            public readonly int Coat;
+
+            public Look(Foe man, string clothes, string paint, int coat) => (Man, Clothes, Paint, Coat) = (man, clothes, paint, coat);
+        }
+
+        /// <summary>Mail and helmets are for the few.</summary>
+        private static readonly (string body, string clothes)[] Bodies =
+        {
+            ("Soldier_NordicWarrior", "Undyed"), ("Soldier_VikingSoldierA", "Checked"), ("Soldier_NordicWarrior", "Green"), ("Soldier_VikingSoldierA", "Ochre"), ("Soldier_NordicWarrior", "Madder"),
+            ("Soldier_VikingInfantry", "Mail"),
+        };
+
+        private const string Shield = "S_DragonShield";
 
         /// <summary>Most have a spear, or an axe behind a round shield.</summary>
         private static readonly (string weapon, string shield)[] Arms =
         {
-            ("W_Spear_TwoHand", ""), ("W_Spear_OneHand", "S_BerserkerShield"), ("W_HandAxe", "S_BerserkerShield"), ("W_Spear_TwoHand", ""), ("W_ArmingSword", "S_DragonShield"),
+            ("W_Spear_TwoHand", ""), ("W_Spear_OneHand", Shield), ("W_HandAxe", Shield), ("W_Spear_OneHand", Shield), ("W_ArmingSword", Shield),
         };
 
-        public static FighterPick Rider(SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng) =>
-            Man(rng.Next(Looks.Length), rng.Next(Arms.Length)).Pick(soldiers, weapons, mounts);
+        public static readonly string[] Paints = { "ShieldRays", "ShieldHalves", "ShieldQuarters", "ShieldRing" };
 
-        private static Foe Man(int look, int arms) => new Foe(Looks[look], Arms[arms].weapon, Arms[arms].shield, "Horse");
+        public static Look Rider(Random rng)
+        {
+            (string body, string clothes) = Bodies[rng.Next(Bodies.Length)];
+            (string weapon, string shield) = Arms[rng.Next(Arms.Length)];
+            return new Look(new Foe(body, weapon, shield, "Horse"), clothes, Paints[rng.Next(Paints.Length)], rng.Next(GermanDress.Coats));
+        }
 
-        /// <summary>One of each look and each kind of arms.</summary>
+        /// <summary>He who leads a road's men, under his banner (<see cref="Banner"/>), on a black horse.</summary>
+        public static Look Chief => new Look(new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", "", "Horse"), null, null, GermanDress.Black);
+
+        /// <summary>One of each body and each kind of arms.</summary>
         public static IEnumerable<Foe> Each()
         {
-            for (int i = 0; i < Math.Max(Looks.Length, Arms.Length); i++)
+            for (int i = 0; i < Math.Max(Bodies.Length, Arms.Length); i++)
             {
-                yield return Man(i % Looks.Length, i % Arms.Length);
+                yield return new Foe(Bodies[i % Bodies.Length].body, Arms[i % Arms.Length].weapon, Arms[i % Arms.Length].shield, "Horse");
+            }
+
+            yield return Chief.Man;
+        }
+
+        /// <summary>The names of all their clothes.</summary>
+        public static IEnumerable<string> Clothes
+        {
+            get
+            {
+                foreach ((string _, string clothes) in Bodies)
+                {
+                    yield return clothes;
+                }
             }
         }
     }

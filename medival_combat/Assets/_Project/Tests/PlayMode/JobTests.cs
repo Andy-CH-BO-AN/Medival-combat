@@ -78,6 +78,8 @@ namespace MedievalCombat.Tests
                 CheckMan(man);
             }
 
+            missing.AddRange(Germans.Clothes.Concat(Germans.Paints).Append(GermanDress.BareShield).Where(picture => Resources.Load<Texture2D>("Germans/" + picture) == null));
+
             foreach (Job job in JobBook.All)
             {
                 foreach (Foe foe in (job.Rounds ?? new Foe[0]).Concat(job.Party ?? new Foe[0]).Append(job.Foe).Where(foe => foe != null))

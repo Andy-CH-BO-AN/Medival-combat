@@ -66,7 +66,7 @@ namespace MedievalCombat.Tests
 
             invasion.Player.Health.SetMax(100000f); // he only looks on
             yield return Until(() => invasion.Horde.Men.Count(m => D(m.transform.position) < RomanCityLayout.OuterD) >= 8, 45f, "most are in the streets");
-            MeleeCombatant rider = invasion.Horde.Men[0];
+            MeleeCombatant rider = invasion.Horde.Men.First(m => !invasion.Horde.Chiefs.Contains(m));
             Fell(rider);
             Assert.That(invasion.Horde.Standing, Is.EqualTo(11));
             yield return Until(() => invasion.Horde.Standing == 12, 20f, "another came for him");
@@ -138,6 +138,27 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
+        }
+
+        /// <summary>They have to ride 134 m in before that, and out again: some 40 s.</summary>
+        [UnityTest]
+        public IEnumerator WhenTheirChiefFalls_ThoseOfHisRoadRideBackOut()
+        {
+            yield return LoadInvasion("wall", 20, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            invasion.Player.Health.SetMax(100000f);
+            MeleeCombatant[] chiefs = invasion.Horde.Chiefs.ToArray();
+            Assert.That(chiefs.Length, Is.EqualTo(RomanCityLayout.MainStreets.Length), "one to a road");
+            Assert.That(chiefs.Select(c => c.GetComponentInChildren<Banner>()), Is.All.Not.Null);
+            int road = invasion.Plan.Post.Gate;
+            MeleeCombatant chief = chiefs.OrderBy(c => (c.transform.position - InvasionRoads.From(road, 134f).at).sqrMagnitude).Last(); // far from the player, who might draw them
+            MeleeCombatant[] his = invasion.Horde.Men.Where(m => m != chief && (m.transform.position - chief.transform.position).magnitude < 40f).ToArray();
+            Assert.That(his, Is.Not.Empty);
+            yield return Until(() => his.All(m => D(m.transform.position) < RomanCityLayout.WallD - 5f), 60f, "they are in the city");
+            Fell(chief);
+            yield return Until(() => his.All(m => D(m.transform.position) > RomanCityLayout.WallD + 5f), Horde.StayAway, "they have ridden out again");
         }
 
         /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>

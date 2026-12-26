@@ -45,7 +45,7 @@ namespace MedievalCombat.Invasions
         /// <summary>From the drum so far down (m).</summary>
         private GameObject Ropes(string name, Material material, float down)
         {
-            var ropes = new MeshBuilder { Tint = new Color(0.62f, 0.52f, 0.36f) };
+            var ropes = new MeshBuilder { Vary = new System.Random(13), Tint = new Color(0.62f, 0.52f, 0.36f) };
             foreach (float x in Colosseum.RopesAt)
             {
                 ropes.Cylinder(new Vector3(x, -down, Colosseum.RopesBefore), Vector3.up, 0.03f, 0.03f, down, 5);

@@ -733,6 +733,12 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>What it is built of itself, for things put into it later: weathered, and with a tone of their own for every piece (<see cref="MeshBuilder.Vary"/>).</summary>
+        public Lobby.PropMaterials Stuff => new Lobby.PropMaterials
+        {
+            Wood = MaterialFor(Part.Wood), Bronze = MaterialFor(Part.Bronze), Iron = MaterialFor(Part.Iron), Stone = MaterialFor(Part.Trim), Cloth = MaterialFor(Part.ClothLight),
+        };
+
         /// <summary>Soft and round: for dust, and for smoke.</summary>
         internal Material Haze => dustMaterial;
 
