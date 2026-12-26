@@ -16,7 +16,7 @@ namespace MedievalCombat.Jobs
         private readonly Score _score = new Score();
         private Func<MeleeCombatant> _who;
         private Func<bool> _strolls;
-        private bool _strolled;
+        private bool _strolled, _wantsSkills;
         private Tally _tally;
         private MeleeCombatant _player;
         private float _seen, _changedAt, _toldAt = float.NegativeInfinity;
@@ -35,17 +35,17 @@ namespace MedievalCombat.Jobs
         private void Follow()
         {
             MeleeCombatant now = _who();
-            if (now != _player)
+            bool isNew = now != _player;
+            if (isNew)
             {
                 _player = now;
                 _tally.Keep(_score, now, Counts);
-                _strolled = false;
             }
 
-            bool strolls = _strolls();
-            if (strolls != _strolled && now != null)
+            bool strolls = _strolls(), wants = DuelSettings.UseSkills;
+            if ((isNew || strolls != _strolled || wants != _wantsSkills) && now != null)
             {
-                _strolled = strolls;
+                (_strolled, _wantsSkills) = (strolls, wants);
                 PlayerKit.Train(now, strolls);
             }
         }

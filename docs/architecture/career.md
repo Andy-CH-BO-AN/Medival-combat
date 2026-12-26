@@ -40,7 +40,7 @@
 - 擋不住：敵人格擋玩家的刀時，耐力花費乘上 `Practice.Press`（跟傷害同樣的倍率）。箭不算。
 - 血量和耐力放在 `Health.Growth`、`Stamina.Growth`，跟角色本身的 `SetMax` 分開，先換角色或先套技能都一樣。
 - 效果：`Skills.At` 做出一份 `Practice`，`PlayerKit.Arm` 放到玩家的 `MeleeCombatant.Practice` 上，身體的部分由 `PlayerKit.Train` 套到 `Health`、`Stamina`、`HitReactions.Steadiness`。其他人都是 `Practice.None`。騎上坐騎時一起交給 `MountMotor`。
-- 任務裡和逛街時一定算技能。逛街由 `MenuLoadout` 決定（訓練場不算），羅馬城由 `SparePractice` 看玩家走出競技場沒有（`RomanCityView.Outside`），走回沙地就恢復。
+- 任務裡和逛街時一定算技能。逛街由 `MenuLoadout` 決定（訓練場不算），羅馬城由 `SparePractice` 看玩家走出競技場沒有（`RomanCityView.Outside`），走回沙地就恢復；羅馬人還在追他時（`RomanMob.IsRoused`）到打完為止都算。
 - 競技場的決鬥和會戰預設不算技能。快速清單「換裝備和對手」裡的「我的技能」可以打開（`DuelSettings.UseSkills`），只影響玩家。競技場不會得到點數。
 - 沒接任務時打營地的強盜、來襲的強盜、城鎮居民和羅馬城路人（`SparePractice`）得到一半的點數，沒有錢。4 秒沒打鬥或離開場景就存檔，逛街和接活閒逛都算。漲了的技能馬上有作用；裝備照樣是競技場規則，全部免費。
 

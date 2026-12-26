@@ -85,6 +85,8 @@ namespace MedievalCombat.Tests
             career.Settle(0, null, new float[] { 0f, 0f, 30f * 29f * 29f, 0f, 0f });
             PlayerCareer.Current = career;
             PlayerCareer.OnDuty = true;
+            bool usedSkills = DuelSettings.UseSkills;
+            DuelSettings.UseSkills = false;
             var world = new MountTestWorld();
             try
             {
@@ -103,6 +105,7 @@ namespace MedievalCombat.Tests
             }
             finally
             {
+                DuelSettings.UseSkills = usedSkills;
                 world.Clear();
             }
         }

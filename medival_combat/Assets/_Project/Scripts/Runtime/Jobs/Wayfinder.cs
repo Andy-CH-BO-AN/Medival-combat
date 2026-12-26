@@ -34,6 +34,8 @@ namespace MedievalCombat.Jobs
 
         private static string _goOn; // the name of whom he was led to when the scene was loaded anew
 
+        private string _awaited; // whom he is to be led to as soon as that one can be asked for
+
         private readonly List<Goal> _goals = new List<Goal>();
         private readonly List<Vector3> _way = new List<Vector3>();
         private Func<MeleeCombatant> _player;
@@ -46,6 +48,8 @@ namespace MedievalCombat.Jobs
 
         /// <summary>To whom he is being led; null: to nobody.</summary>
         public Goal Leading { get; private set; }
+        /// <summary>He wants to go to somebody who is not there yet.</summary>
+        public bool IsAwaiting => _awaited != null;
         /// <summary>Where the footprints lie, the first one nearest to where he was.</summary>
         public IReadOnlyList<Vector3> Steps => _trail != null ? _trail.Steps : Array.Empty<Vector3>();
         /// <summary>Somebody can be asked for.</summary>
@@ -70,7 +74,7 @@ namespace MedievalCombat.Jobs
         private IEnumerator LearnTheGround(Bounds bounds)
         {
             _learning = true;
-            yield return NavGround.Prepare(bounds, onFootOnly: true);
+            yield return NavGround.Prepare(bounds);
             _learning = false;
             _own = NavGround.Current;
         }
@@ -123,7 +127,7 @@ namespace MedievalCombat.Jobs
         public void Add(Goal goal)
         {
             _goals.Add(goal);
-            if (goal.Name == _goOn)
+            if (goal.Name == _goOn || goal.Name == _awaited)
             {
                 Lead(goal);
             }
@@ -134,23 +138,31 @@ namespace MedievalCombat.Jobs
 
         public void Lead(Goal goal)
         {
-            _goOn = null;
+            _goOn = _awaited = null;
             Leading = goal;
             _laid = false;
             _nextLook = 0f;
         }
 
-        /// <summary>To whoever is called this, if there is such a one.</summary>
+        /// <summary>To whoever is called this; if there is no such one yet, as soon as there is, unless he thinks better of it.</summary>
         public void Lead(string name)
         {
             Goal goal = _goals.Find(one => one.Name == name);
             if (goal != null)
             {
                 Lead(goal);
+                return;
             }
+
+            Stop();
+            _awaited = name;
         }
 
-        public void Stop() => Leading = null;
+        public void Stop()
+        {
+            Leading = null;
+            _awaited = null;
+        }
 
         /// <summary>He has just come: he is told of the key for a while.</summary>
         public void Remind() => _since = Time.time;
@@ -183,7 +195,7 @@ namespace MedievalCombat.Jobs
                 }));
             }
 
-            if (Leading != null)
+            if (Leading != null || IsAwaiting)
             {
                 answers.Add(MenuRow.Do("不用帶路了", () =>
                 {
@@ -273,7 +285,8 @@ namespace MedievalCombat.Jobs
 
             float shown = Time.time - _since;
             bool known = PlayerPrefs.GetInt(KnownKey, 0) != 0;
-            string says = Leading != null ? (_laid || _trail.IsSeen ? null : "正在打聽怎麼走…")
+            bool led = Leading != null || IsAwaiting;
+            string says = led ? ((Leading != null && _laid) || _trail.IsSeen ? null : "正在打聽怎麼走…")
                 : tellsOfTheKey && (!known || shown < Reminds) ? $"按 {(MenuInput.UsingPad ? "View" : "Tab")} 問路：找工作、買武器、買坐騎、雇人" : null;
             if (says == null)
             {
@@ -285,7 +298,7 @@ namespace MedievalCombat.Jobs
                 _style = new GUIStyle(MenuStyle.RowOn) { fontSize = 34, alignment = TextAnchor.MiddleCenter };
             }
 
-            float alpha = Leading != null ? 0.85f : Mathf.Clamp01((shown - 1f) / 0.6f) * (known ? Mathf.Clamp01(Reminds - shown) : 1f);
+            float alpha = led ? 0.85f : Mathf.Clamp01((shown - 1f) / 0.6f) * (known ? Mathf.Clamp01(Reminds - shown) : 1f);
             MenuStyle.Word(new Rect(0f, MenuStyle.Height * 0.16f, MenuStyle.Width, 52f), says, _style, MenuStyle.Gold, alpha);
         }
     }

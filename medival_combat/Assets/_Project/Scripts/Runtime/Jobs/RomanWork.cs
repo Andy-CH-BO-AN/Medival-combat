@@ -25,12 +25,11 @@ namespace MedievalCombat.Jobs
         private Wayfinder _guide;
         private float _next;
         private bool _wasThere;
-        private string _wanted; // whom he is to be led to as soon as they are there
 
         /// <summary>Who tells him the way, in the city and on the sand.</summary>
         public Wayfinder Guide => _guide;
 
-        /// <param name="isOutside">He has come out of the colosseum, whatever he still sees of it.</param>
+        /// <param name="isOutside">He has come out of the colosseum, whatever he still sees of it, or its people are after him.</param>
         /// <param name="cityStands">All of the city is built.</param>
         public void Begin(Func<bool> isInTheCity, Func<bool> isOutside, Func<bool> cityStands, Func<MeleeCombatant> player, Giver.Page show, Action close)
         {
@@ -50,8 +49,8 @@ namespace MedievalCombat.Jobs
         /// <summary>Leads him to this one in the city.</summary>
         public void Lead(string name)
         {
-            _wanted = name;
-            _next = 0f;
+            BuildAhead();
+            _guide.Lead(name); // while they are not there yet, he waits for them
         }
 
         /// <summary>Before he is out there himself; not while the city is still going up, for they need room in it.</summary>
@@ -71,14 +70,9 @@ namespace MedievalCombat.Jobs
             }
 
             _next = Time.time + LookEvery;
-            if (_wanted != null)
+            if (_guide.IsAwaiting)
             {
-                BuildAhead();
-                if (_place != null)
-                {
-                    _guide.Lead(_wanted);
-                    _wanted = null;
-                }
+                BuildAhead(); // which leads him on
             }
 
             bool there = _isInTheCity();
@@ -97,6 +91,20 @@ namespace MedievalCombat.Jobs
             if (_place != null && _place.activeSelf != needed)
             {
                 _place.SetActive(needed);
+            }
+        }
+
+        /// <summary>They are not under this one, and would stay behind without it.</summary>
+        private void OnDestroy()
+        {
+            if (_guide != null)
+            {
+                Destroy(_guide.gameObject);
+            }
+
+            if (_place != null)
+            {
+                Destroy(_place);
             }
         }
 

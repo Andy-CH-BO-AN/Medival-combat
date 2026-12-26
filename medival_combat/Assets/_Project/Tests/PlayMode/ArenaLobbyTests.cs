@@ -31,7 +31,7 @@ namespace MedievalCombat.Tests
     public class ArenaLobbyTests
     {
         private const string Path = "Assets/_Project/Scenes/MainMenu.unity";
-        private const string HintsKey = "MedievalCombat.HintsSeen";
+        private const string HintsKey = "MedievalCombat.HintsSeen", AskedKey = "MedievalCombat.AskedTheWay";
 
         private FighterPick _mine, _theirs;
         private DuelField _field, _battleField;
@@ -39,7 +39,7 @@ namespace MedievalCombat.Tests
         private int[] _sizes;
         private int[][] _shares;
         private DuelDifficulty _difficulty;
-        private int _hintsSeen;
+        private int _hintsSeen, _askedTheWay;
         private ArenaLobby _lobby;
         /// <summary>The object the lobby is on as the scene file has it, switched off, to be copied for each test.</summary>
         private GameObject _pristine;
@@ -59,6 +59,7 @@ namespace MedievalCombat.Tests
             _shares = new[] { true, false }.Select(mine => BattleSettings.Shares(mine, DuelField.Grassland)).ToArray();
             _difficulty = DuelSettings.Difficulty;
             _hintsSeen = PlayerPrefs.GetInt(HintsKey, 0);
+            _askedTheWay = PlayerPrefs.GetInt(AskedKey, 0);
             Remember(new FighterPick(), new FighterPick { Look = FighterPick.Random });
             DuelSettings.Field = DuelField.Colosseum;
             _went.Clear();
@@ -118,6 +119,7 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = _field;
             DuelSettings.Difficulty = _difficulty;
             PlayerPrefs.SetInt(HintsKey, _hintsSeen);
+            PlayerPrefs.SetInt(AskedKey, _askedTheWay);
         }
 
         [OneTimeTearDown]
@@ -906,7 +908,7 @@ namespace MedievalCombat.Tests
             Take("找路");
             _lobby.Answers.Rows.First(row => row.Value().Contains(TownBook.Senator.Name)).Go();
             Assert.That(_lobby.IsAsking, Is.False);
-            Wayfinder guide = Object.FindAnyObjectByType<Wayfinder>();
+            Wayfinder guide = _lobby.GetComponent<RomanWork>().Guide;
             float learnt = Time.realtimeSinceStartup + 40f;
             while (guide.Steps.Count == 0)
             {
@@ -1059,6 +1061,15 @@ namespace MedievalCombat.Tests
             foreach (AudioSource loop in copy.GetComponents<AudioSource>())
             {
                 Object.DestroyImmediate(loop); // the crowd's and the weather's, made as they are first heard
+            }
+
+            // Put on by the lobby as it woke. A copy of them knows nobody, and every lobby puts on its own.
+            foreach (System.Type type in new[] { typeof(RomanWork), typeof(SparePractice), typeof(Tally) })
+            {
+                foreach (Component one in copy.GetComponents(type))
+                {
+                    Object.DestroyImmediate(one);
+                }
             }
 
             _place = InTheScene("Place");
