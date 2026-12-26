@@ -733,6 +733,9 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>Soft and round: for dust, and for smoke.</summary>
+        internal Material Haze => dustMaterial;
+
         private static bool NearAny(float theta, float degrees, float within)
         {
             float delta = Mathf.Abs(Mathf.DeltaAngle(theta * Mathf.Rad2Deg, degrees));

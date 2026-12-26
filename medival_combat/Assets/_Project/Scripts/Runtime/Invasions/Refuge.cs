@@ -24,7 +24,9 @@ namespace MedievalCombat.Invasions
 
         /// <summary>Those who hide here; null: nobody has been put here.</summary>
         public Squad Senators { get; internal set; }
-        public int Left { get; internal set; }
+        /// <summary>Who of them is there now: some may have been led away, or here.</summary>
+        internal readonly List<DuelistBrain> There = new List<DuelistBrain>();
+        public int Left => There.Count;
 
         /// <summary>The four of them, empty.</summary>
         public static List<Refuge> All()

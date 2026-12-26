@@ -97,6 +97,10 @@ namespace MedievalCombat.Tests
             Assert.That(garrison.Men.Count, Is.GreaterThan(130), "and the citizens");
 
             Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all senators have found room");
+            Refuge temple = invasion.Senators.Refuges.First(r => r.Name == "大神廟");
+            int senators = invasion.Senators.Left;
+            invasion.Senators.Lead(temple);
+            Assert.That((invasion.Senators.Led, temple.Left, invasion.Senators.Left), Is.EqualTo((Senators.AtOnce, temple.Quota - Senators.AtOnce, senators)), "some come along with him");
             Assert.That(garrison.His.Members.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True, garrison.Orders.Said);
             Assert.That(invasion.Host.Squads.Where(s => s.Order == SquadOrder.Follow), Is.EqualTo(new[] { garrison.His }), "nobody else is his to order about");
@@ -136,11 +140,62 @@ namespace MedievalCombat.Tests
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
         }
 
+        /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>
+        [UnityTest]
+        public IEnumerator BehindHisPost_HeBindsHisWoundsOnce_WhileNothingStrikesHim()
+        {
+            yield return LoadInvasion("wall", 5, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            BandagePlace[] all = UnityEngine.Object.FindObjectsByType<BandagePlace>();
+            Assert.That(all.Length, Is.EqualTo(Posts.All.Count), "one behind every post");
+            MeleeCombatant player = invasion.Player;
+            BandagePlace place = all.OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).First();
+            Assert.That(place.MineVerb, Is.Null, "he is not hurt");
+            for (int i = 0; i < 6; i++)
+            {
+                Hurt(player, 6f); // none of them throws him down
+            }
+
+            float hurt = player.Health.Current;
+            place.IsHeld = () => true;
+            place.UseMine();
+            yield return new WaitForSeconds(BandagePlace.Seconds * 0.5f);
+            Hurt(player, 1f);
+            yield return new WaitForSeconds(BandagePlace.Seconds);
+            Assert.That(player.Health.Current, Is.LessThan(hurt), "a blow has ended it");
+            place.UseMine();
+            yield return Until(() => player.Health.Current > hurt, BandagePlace.Seconds + 1f, "bound");
+            yield return null;
+            Assert.That(place.enabled, Is.False, "the linen is used up");
+        }
+
+        [UnityTest]
+        public IEnumerator CuttingTheRope_ShutsTheGate_Once()
+        {
+            yield return LoadInvasion("wall", 5, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
+            Assert.That(ropes.Length, Is.EqualTo(RomanCityLayout.MainStreets.Length));
+            GateRope rope = ropes[0];
+            Vector3 outward = ColosseumLayout.Normal(RomanCityLayout.MainStreets[rope.Number].Theta), within = rope.Gate.Place + Vector3.up - outward * 2f;
+            Assert.That(Physics.Raycast(within, outward, 4f), Is.False, "it stands open");
+            rope.UseMine();
+            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
+            Assert.That((rope.MineVerb, Physics.Raycast(within, outward, 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
+        }
+
         private static float D(Vector3 at)
         {
             RomanCityLayout.Locate(at.x, at.z, out _, out float d);
             return d;
         }
+
+        private static void Hurt(MeleeCombatant man, float by) =>
+            man.Health.ApplyHit(new HitInfo(BodyZone.Torso, by, false, man.transform.position + Vector3.up, Vector3.back, 1f, null, null));
 
         private static void Fell(MeleeCombatant man) =>
             man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 1000000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));

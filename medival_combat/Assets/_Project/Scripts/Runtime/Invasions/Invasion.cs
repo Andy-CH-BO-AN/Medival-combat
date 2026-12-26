@@ -8,6 +8,8 @@ using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
+using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
 using MedievalCombat.Sieges;
 using UnityEngine;
@@ -43,6 +45,7 @@ namespace MedievalCombat.Invasions
         private PlayerCombatInput _combatInput;
         private PlayerInputReader _reader;
         private PauseMenu _pauseMenu;
+        private TrainingLook _look;
         private float _since, _held;
 
         /// <summary>The invasion that goes on in this scene; null where there is none.</summary>
@@ -128,6 +131,11 @@ namespace MedievalCombat.Invasions
             var city = FindAnyObjectByType<Colosseum>();
             city.FinishCity();
             PlacePlayer();
+            PropMaterials props = Stock.Found.Materials;
+            BandagePlace.BuildAll(transform, _player, props);
+            GateRope.HangAll(transform, _horde, _player, props);
+            var smoke = gameObject.AddComponent<LostPlaces>().Take(city);
+            _garrison.LostOne += held => smoke.Burn(held.Place);
             yield return null;
             yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
             var thrift = gameObject.AddComponent<Thrift>();
@@ -144,6 +152,7 @@ namespace MedievalCombat.Invasions
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);
+            _look = gameObject.AddComponent<TrainingLook>();
             Enter(State.Horn);
             _garrison.Rouse();
             _senators.Rouse();
@@ -189,6 +198,11 @@ namespace MedievalCombat.Invasions
             if (Current == State.Over)
             {
                 return;
+            }
+
+            if (_look != null)
+            {
+                _look.Held = true;
             }
 
             _held = Held;

@@ -21,6 +21,8 @@ namespace MedievalCombat.Combat
         public event Action<Health, HitInfo> Damaged;
         public event Action<Health, HitInfo> Died;
         public event Action<Health> Revived;
+        /// <summary>His wounds have been bound.</summary>
+        public event Action<Health> Mended;
 
         /// <summary>Anybody's blow, fall or trampling, once it has taken effect.</summary>
         public static event Action<Health, HitInfo> AnyDamaged;
@@ -65,6 +67,16 @@ namespace MedievalCombat.Combat
             if (IsDead)
             {
                 Died?.Invoke(this, hit);
+            }
+        }
+
+        /// <summary>His wounds are bound: he gets back so much, but no more than he has when he is whole.</summary>
+        public void Mend(float amount)
+        {
+            if (!IsDead)
+            {
+                Current = Mathf.Min(Max, Current + Mathf.Max(0f, amount));
+                Mended?.Invoke(this);
             }
         }
 

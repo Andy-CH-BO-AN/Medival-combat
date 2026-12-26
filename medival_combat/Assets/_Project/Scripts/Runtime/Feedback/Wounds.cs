@@ -287,6 +287,7 @@ namespace MedievalCombat.Feedback
                 }
 
                 health.Revived += OnRevived;
+                health.Mended += OnMended;
             }
 
             if (canvas.Parts.Length > 0)
@@ -355,6 +356,18 @@ namespace MedievalCombat.Feedback
             }
         }
 
+        /// <summary>The marks of the levels that he is above again are bound up.</summary>
+        private void OnMended(Health health)
+        {
+            if (_canvases.TryGetValue(health.gameObject, out Canvas canvas))
+            {
+                while (canvas.Levels > 0 && health.Current >= health.Max * CueTuning.WoundLevels[canvas.Levels - 1])
+                {
+                    canvas.Wounds[--canvas.Levels] = default;
+                }
+            }
+        }
+
         private void OnRevived(Health health)
         {
             if (_canvases.TryGetValue(health.gameObject, out Canvas canvas))
@@ -380,6 +393,7 @@ namespace MedievalCombat.Feedback
             if (canvas.Health != null)
             {
                 canvas.Health.Revived -= OnRevived;
+                canvas.Health.Mended -= OnMended;
             }
 
             if (canvas.Worn)
