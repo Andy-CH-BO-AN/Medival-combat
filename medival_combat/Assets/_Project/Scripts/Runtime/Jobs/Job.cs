@@ -81,8 +81,6 @@ namespace MedievalCombat.Jobs
         public bool Easy;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
-        /// <summary>This one has to be done first; null: none.</summary>
-        public string After;
 
         /// <summary>The scene it is done in.</summary>
         public string Scene => Kind switch

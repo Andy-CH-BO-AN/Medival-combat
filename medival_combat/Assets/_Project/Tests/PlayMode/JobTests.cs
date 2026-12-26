@@ -71,9 +71,9 @@ namespace MedievalCombat.Tests
                     CheckMan(foe);
                 }
 
-                if (TownBook.People.All(person => person.Id != job.Giver) || (job.After != null && JobBook.Find(job.After) == null))
+                if (TownBook.People.All(person => person.Id != job.Giver))
                 {
-                    missing.Add("who gives, or what comes before, " + job.Id);
+                    missing.Add("who gives " + job.Id);
                 }
             }
 
