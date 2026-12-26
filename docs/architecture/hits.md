@@ -41,6 +41,8 @@
 | 擊倒 | ≥ 45，或踉蹌未穩又中刀 | ragdoll 約 1.4 秒，再爬起 |
 | 死亡 | 打頭或血量歸零 | ragdoll 倒下 |
 
+練過體魄的玩家，20 和 45 這兩個門檻會乘上 `HitReactions.Steadiness`；踢擊和盾擊直接指定反應，不受影響。
+
 受力方向是刀的行進方向加上遠離攻擊者。玩家由 `PlayerVitals` 處理視角。訓練場可以重生；單挑和會戰不重生。
 
 測試：`ArmourTests`、`SoldierStatsTests`、`HitReactionTests`、`MeleeAttackTests`。

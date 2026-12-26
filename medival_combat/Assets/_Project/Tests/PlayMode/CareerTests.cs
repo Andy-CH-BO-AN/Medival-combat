@@ -77,6 +77,34 @@ namespace MedievalCombat.Tests
             Assert.That(later.Carried(_reordered), Is.EqualTo(new[] { _weapons.Get(spear), _weapons.Get(sword) }));
         }
 
+        /// <summary>Growth and body are kept apart: it must not matter which of them comes first, nor how often.</summary>
+        [Test]
+        public void AtTheTop_HeLastsAsLongAsHeShould_AlsoInAnotherBody()
+        {
+            PlayerCareer career = Open();
+            career.Settle(0, null, new float[] { 0f, 0f, 30f * 29f * 29f, 0f, 0f });
+            PlayerCareer.Current = career;
+            PlayerCareer.OnDuty = true;
+            var world = new MountTestWorld();
+            try
+            {
+                MeleeCombatant man = world.Fighter(Vector3.zero, 0f);
+                man.Health.SetMax(100f);
+                PlayerKit.Train(man);
+                man.Health.SetMax(120f);
+                PlayerKit.Train(man);
+                Assert.That(man.Health.Max, Is.EqualTo(120f * 2.45f).Within(0.1f), "his bow alone has made all of him stronger");
+                Assert.That(man.Health.Current, Is.EqualTo(man.Health.Max).Within(0.1f));
+                PlayerCareer.OnDuty = false;
+                PlayerKit.Train(man);
+                Assert.That(man.Health.Max, Is.EqualTo(120f).Within(0.1f), "in the arena he is a man like any other");
+            }
+            finally
+            {
+                world.Clear();
+            }
+        }
+
         [Test]
         public void ABrokenFile_IsSetAside_AndTheOneBeforeItIsUsed()
         {

@@ -20,8 +20,8 @@ namespace MedievalCombat.Jobs
 
         public static string[] SkillLines()
         {
-            var lines = new string[Skills.Count];
-            for (int i = 0; i < lines.Length; i++)
+            var lines = new string[Skills.Count + 1];
+            for (int i = 0; i < Skills.Count; i++)
             {
                 var skill = (Skill)i;
                 int level = PlayerCareer.Current.Level(skill), points = PlayerCareer.Current.Points(skill);
@@ -29,6 +29,8 @@ namespace MedievalCombat.Jobs
                 lines[i] = $"{Skills.Name(skill)}　{level} 級{next}　{Skills.Effect(skill, level)}";
             }
 
+            int body = Skills.Body(PlayerCareer.Current.Level);
+            lines[Skills.Count] = $"體魄　{body} 級（跟最高的技能一樣）　{Skills.BodyEffect(body)}";
             return lines;
         }
 

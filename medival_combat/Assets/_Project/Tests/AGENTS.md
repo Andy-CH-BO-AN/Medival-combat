@@ -110,7 +110,7 @@ while (_contacts.Count == 0)
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
-| 傭兵：存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度 | `CareerTests`、`JobTests` |
+| 傭兵：練滿後的血量、存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度 | `CareerTests`、`JobTests` |
 | 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人、從沙地問路到元老（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
 | 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |

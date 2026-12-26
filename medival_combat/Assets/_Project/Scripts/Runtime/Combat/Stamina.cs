@@ -15,24 +15,38 @@ namespace MedievalCombat.Combat
 
         private float _lastSpendTime = float.NegativeInfinity;
 
-        public float Max => maxStamina;
+        private float _growth = 1f;
+
+        public float Max => maxStamina * _growth;
         public float Current { get; private set; }
 
-        private void Awake() => Current = maxStamina;
+        private void Awake() => Current = Max;
 
         /// <summary>Another body with more or less breath. The share that is left stays.</summary>
         public void SetMax(float max)
         {
-            float share = maxStamina > 0f ? Current / maxStamina : 1f;
+            float share = Current / Max;
             maxStamina = Mathf.Max(1f, max);
-            Current = maxStamina * share;
+            Current = Max * share;
+        }
+
+        /// <summary>Times the breath his body has by nature: what he has gained by practice. The share that is left stays.</summary>
+        public float Growth
+        {
+            get => _growth;
+            set
+            {
+                float share = Current / Max;
+                _growth = Mathf.Max(0.01f, value);
+                Current = Max * share;
+            }
         }
 
         private void Update()
         {
             if (Time.time - _lastSpendTime >= regenDelay)
             {
-                Current = Mathf.Min(maxStamina, Current + regenPerSecond * RegenScale * Time.deltaTime);
+                Current = Mathf.Min(Max, Current + regenPerSecond * RegenScale * Time.deltaTime);
             }
         }
 
@@ -66,8 +80,8 @@ namespace MedievalCombat.Combat
             return true;
         }
 
-        public void SetCurrent(float value) => Current = Mathf.Clamp(value, 0f, maxStamina);
+        public void SetCurrent(float value) => Current = Mathf.Clamp(value, 0f, Max);
 
-        public void Refill() => Current = maxStamina;
+        public void Refill() => Current = Max;
     }
 }

@@ -1,7 +1,7 @@
 namespace MedievalCombat.Combat
 {
     /// <summary>
-    /// What a man has learnt, as small changes to what his body and his weapons do: all 1 for whoever has learnt
+    /// What a man has learnt, as changes to what his body and his weapons do: all 1 for whoever has learnt
     /// nothing, and that is everybody but the player (see <see cref="Career.Skills"/>).
     /// </summary>
     public sealed class Practice
@@ -18,6 +18,14 @@ namespace MedievalCombat.Combat
         public float Sway = 1f, DrawnWalk = 1f;
         /// <summary>How fast his mount gathers speed, and its top speed.</summary>
         public float Spur = 1f, TopSpeed = 1f;
+
+        // His body: how much life and breath there is in it, and how much harder a blow has to be to rock it.
+        public float Health = 1f, Stamina = 1f, Steady = 1f;
+        /// <summary>A light wound breaks off neither his blow nor his guard.</summary>
+        public bool Unshaken;
+
+        /// <summary>How much more breath it takes to stop a blow of his with this weapon.</summary>
+        public float Press(WeaponDefinition weapon) => weapon == null || weapon.IsBow ? 1f : weapon.IsTwoHanded ? TwoHanded : OneHanded;
 
         /// <summary>For a blow with this weapon; a lance is driven by the mount alone.</summary>
         public float Damage(WeaponDefinition weapon, AttackKind kind, bool riding)

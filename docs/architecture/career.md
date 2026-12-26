@@ -33,10 +33,13 @@
 
 ## 技能
 
-`Career/Skills`：單手、雙手、弓、盾、騎馬，各 10 級。每級約 1%，5 級和 10 級各多一項小好處。格擋時機和打頭的規則不變。
+`Career/Skills`：單手、雙手、弓、盾、騎馬，各 30 級，總點數 `30 × (級−1)²`。單手和雙手每級傷害 +5%，5 級和 10 級各多一項小好處。格擋時機和打頭的規則不變，對手也不跟著變強。
 
 - 練法：打掉敵人多少血就得多少點，算在當時的握法上；騎在馬上打也算騎馬；用盾擋下敵人一擊 25 點；上完一門新兵訓練 150 點。`Tally` 記在 `Score.Practice`，結算時才存檔，放棄任務就沒有。
-- 效果：`Skills.At` 做出一份 `Practice`，`PlayerKit.Arm` 放到玩家的 `MeleeCombatant.Practice` 上。其他人都是 `Practice.None`。騎上坐騎時一起交給 `MountMotor`。
+- 體魄：`Skills.Body`，等於最高的一項技能，不另外存。血量每級 +5%、耐力 +3.5%、受擊門檻 +4.5%，20 級起輕傷不打斷動作。
+- 擋不住：敵人格擋玩家的刀時，耐力花費乘上 `Practice.Press`（跟傷害同樣的倍率）。箭不算。
+- 血量和耐力放在 `Health.Growth`、`Stamina.Growth`，跟角色本身的 `SetMax` 分開，先換角色或先套技能都一樣。
+- 效果：`Skills.At` 做出一份 `Practice`，`PlayerKit.Arm` 放到玩家的 `MeleeCombatant.Practice` 上，身體的部分由 `PlayerKit.Train` 套到 `Health`、`Stamina`、`HitReactions.Steadiness`。其他人都是 `Practice.None`。騎上坐騎時一起交給 `MountMotor`。
 - 競技場預設不算技能。快速清單「換裝備和對手」裡的「我的技能」可以打開（`DuelSettings.UseSkills`），只影響玩家。競技場不會得到點數。
 - 沒接任務時打營地的強盜、來襲的強盜、城鎮居民和羅馬城路人（`SparePractice`）得到一半的點數，沒有錢。4 秒沒打鬥或離開場景就存檔，逛街和接活閒逛都算。逛街時照樣是競技場規則，漲了的技能要打開「我的技能」才有作用。
 
