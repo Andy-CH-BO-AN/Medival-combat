@@ -89,6 +89,7 @@ namespace MedievalCombat.UI
             PlayerPrefs.DeleteKey(SeenKey);
             PlayerPrefs.Save();
             MedievalCombat.Arena.TrainingLessons.Forget();
+            Jobs.Wayfinder.Forget();
             _forgotten++;
         }
 

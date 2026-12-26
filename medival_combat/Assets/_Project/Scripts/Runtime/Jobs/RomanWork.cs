@@ -4,6 +4,7 @@ using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Lobby;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace MedievalCombat.Jobs
 {
@@ -18,15 +19,21 @@ namespace MedievalCombat.Jobs
         private const float LookEvery = 0.5f;
 
         private Func<bool> _isInTheCity;
+        private Func<MeleeCombatant> _player;
         private Giver.Page _show;
         private Action _close;
         private GameObject _place;
+        private Wayfinder _guide;
         private float _next;
+
+        /// <summary>Who tells him the way while he is in the city; else null.</summary>
+        public Wayfinder Guide => _guide != null && _guide.isActiveAndEnabled ? _guide : null;
 
         public void Begin(Func<bool> isInTheCity, Func<MeleeCombatant> player, Giver.Page show, Action close)
         {
             (_isInTheCity, _show, _close) = (isInTheCity, show, close);
             gameObject.AddComponent<SparePractice>().Keep(player);
+            _player = player;
         }
 
         private void Update()
@@ -51,12 +58,22 @@ namespace MedievalCombat.Jobs
         private void Build()
         {
             _place = new GameObject("Sellsword"); // not under the arena's things: those are not drawn out here
+            _guide = _place.AddComponent<Wayfinder>();
+            _guide.Begin(_player);
+            var stands = new System.Collections.Generic.List<(Shop shop, Transform stand)>();
             foreach (Shop shop in TownBook.Shops)
             {
                 if (shop.Scene == GameScenes.MainMenu)
                 {
-                    shop.Build(_place.transform, Stock.Found);
+                    stands.Add((shop, shop.Build(_place.transform, Stock.Found)));
                 }
+            }
+
+            // The ground has been worked out before they stood there: they are cut out of it.
+            foreach (BoxCollider solid in _place.GetComponentsInChildren<BoxCollider>())
+            {
+                var inTheWay = solid.gameObject.AddComponent<NavMeshObstacle>();
+                (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, solid.center, solid.size, true);
             }
 
             foreach (Giver.Person person in TownBook.People)
@@ -78,6 +95,12 @@ namespace MedievalCombat.Jobs
                 man.Who = person;
                 man.Talk = () => Giver.Offer(person, _show, _close);
                 Opponents.Figure(Stock.Found.Soldiers, Stock.Found.Soldiers.Find(person.Body.Look), man.transform, null, 0);
+                _guide.Add(person, man.transform, () => true);
+            }
+
+            foreach ((Shop shop, Transform stand) in stands)
+            {
+                _guide.Add(shop, stand);
             }
         }
 

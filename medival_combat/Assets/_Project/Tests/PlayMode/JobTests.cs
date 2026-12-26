@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
@@ -16,10 +17,17 @@ namespace MedievalCombat.Tests
     {
         private MountTestWorld _world;
         private GameObject _tally;
+        private GameObject _guide;
 
         [TearDown]
         public void TearDown()
         {
+            NavGround.Clear();
+            if (_guide != null)
+            {
+                Object.Destroy(_guide);
+            }
+
             if (_tally != null)
             {
                 Object.Destroy(_tally);
@@ -106,6 +114,30 @@ namespace MedievalCombat.Tests
             Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);
             Assert.That(failed.Total, Is.EqualTo(done.Damage + done.Kills).And.GreaterThan(0), "who fails is paid for his blows");
             Assert.That(done.Total - failed.Total, Is.EqualTo(job.Completion + job.Survival));
+        }
+
+        /// <summary>Straight through the wall is what he would have tried himself.</summary>
+        [UnityTest]
+        public IEnumerator TheFootprints_LeadRoundAWall_ToWhomHeAskedFor()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant player = _world.Fighter(Vector3.zero, 0f);
+            Bounds wall = _world.Box("Wall", new Vector3(0f, 1.5f, 6f), new Vector3(12f, 3f, 0.6f)).GetComponent<Collider>().bounds;
+            var goal = new Vector3(0f, 0f, 14f);
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(60f, 20f, 60f)));
+            _guide = new GameObject("Guide");
+            var guide = _guide.AddComponent<Wayfinder>();
+            guide.Begin(() => player);
+            guide.Lead(new Wayfinder.Goal { What = "", Name = "", At = () => goal });
+            for (float end = Time.time + 2f; guide.Steps.Count == 0;)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "no footprints");
+                yield return null;
+            }
+
+            Assert.That(guide.Steps.Any(step => wall.Contains(step + Vector3.up)), Is.False, "none in the wall");
+            Assert.That(guide.Steps.Any(step => Mathf.Abs(step.x) > 6f), Is.True, "they go round its end");
+            Assert.That(Vector3.Distance(guide.Steps[guide.Steps.Count - 1], goal), Is.LessThan(1.5f));
         }
 
         /// <summary>The land round both towns is hills: the camp has to be level, and one has to get there on foot.</summary>

@@ -60,7 +60,7 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>He is alive, and has nothing against the player.</summary>
-        private bool Listens => _self != null && !_self.IsDead && _brain.enabled && !_brain.IsProvoked;
+        public bool Listens => _self != null && !_self.IsDead && _brain.enabled && !_brain.IsProvoked;
 
         public override Vector3 Point => transform.position + Vector3.up * 1.4f;
         public override float Size => 0.4f;

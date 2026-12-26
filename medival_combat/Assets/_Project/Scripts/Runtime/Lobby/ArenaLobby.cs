@@ -85,6 +85,7 @@ namespace MedievalCombat.Lobby
         private bool _hasCalled; // a man, in this go of blows
         private float _struckLast;
         private readonly Collider[] _inTheWay = new Collider[16];
+        private RomanWork _work;
         private Colosseum _colosseum;
         private bool? _outOfSight = false; // he is out in the city, and nobody sees what stands on the sand; null: look again
 
@@ -137,7 +138,8 @@ namespace MedievalCombat.Lobby
             _colosseum = FindAnyObjectByType<Colosseum>();
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
-            gameObject.AddComponent<RomanWork>().Begin(() => _outOfSight == true, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+            _work = gameObject.AddComponent<RomanWork>();
+            _work.Begin(() => _outOfSight == true, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
             gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 
@@ -511,7 +513,14 @@ namespace MedievalCombat.Lobby
             }
             else if (MenuInput.ListPressed)
             {
-                _quick.Open();
+                if (_work.Guide != null)
+                {
+                    _work.Guide.Ask((title, says, answers) => Ask(title, answers, says), StayHere, MenuRow.Do("快速清單", () => Go(_quick.Open), apart: true));
+                }
+                else
+                {
+                    _quick.Open();
+                }
             }
             else if (Focus != null && Focus.MineVerb != null && use)
             {
@@ -773,6 +782,11 @@ namespace MedievalCombat.Lobby
 
             LobbyWords.Crosshair();
             LobbyWords.Keys();
+            if (_work.Guide != null)
+            {
+                _work.Guide.Say();
+            }
+
             if (Focus != null)
             {
                 LobbyWords.Name(Focus);

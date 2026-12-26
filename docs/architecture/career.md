@@ -5,7 +5,7 @@
 ## 流程
 
 1. 競技場裡傳令兵（`Lobby/Messenger`）第一次會跑來找玩家，之後站在中古城鎮的閘門旁。看著他按 E、有逛街的閘門的「接活」、快速清單的「接活賺錢」都呼叫 `ArenaLobby.Work`，它用 `Duty.Begin` 把 `OnDuty` 設成 `true` 再進城。
-2. 城裡的 `MenuLoadout` 看到 `OnDuty` 就加上 `SellswordTown`，由它放出給任務的人（`Giver`）、商店（`Shop`、`Ware`）、Tab 裝備頁（`GearList`）。**場景檔不用改**，逛街時城鎮跟以前一樣。
+2. 城裡的 `MenuLoadout` 看到 `OnDuty` 就加上 `SellswordTown`，由它放出給任務的人（`Giver`）、商店（`Shop`、`Ware`）、Tab 的問路頁（`Wayfinder`，裡面再進 `GearList` 裝備頁）。**場景檔不用改**，逛街時城鎮跟以前一樣。
 3. 接下任務是 `Duty.Accept`：載入任務的場景，放一個 `JobRun` 進去。它用 `Tally` 記玩家造成的傷害和殺敵，分出勝負時用 `Settlement.Of` 結算，每個任務只付一次。單挑和會戰的結果頁改畫 `Settlement`；其他任務用 `SettlementScreen`。守護小鎮見 [raids.md](raids.md) 的「當成任務」。
 4. 「繼續」是 `Duty.GoHome`，重新載入接任務的城鎮，所以城鎮會恢復原狀。中途放棄沒有報酬，也不會失去東西。
 
@@ -24,6 +24,9 @@
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
 - 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。
+- 問路：`Wayfinder` 記著每個給任務的人和商店（`Add`），選了就 `Lead`，用 `NavGround` 找路，`Trail` 把腳印一次鋪好貼在地上。腳印鋪好就不動，走到哪亮到哪是 `Trail.shader` 決定的。走偏 4.5 公尺或對方移動才重新找路，離 3 公尺內算到了。
+  - 兩個小鎮的 `NavGround` 由 `TownRaids` 準備，羅馬城由 `RomanMob` 準備；堡壘沒有人準備，所以 `Wayfinder.Learn` 自己做。羅馬城的商店比 `NavGround` 晚出現，用 `NavMeshObstacle` 挖掉。
+  - 從來沒按過 Tab 的玩家，畫面上方會一直提示；按過以後只在剛進城時提示 10 秒。「重新顯示提示」會一起重來。
 - 換武器馬上生效；換角色或坐騎會重新載入場景，人站回原地。被攻擊時先記著，沒事了才換。
 - 接活時城鎮不會自己發生襲擊（`TownRaids`）。
 

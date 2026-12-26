@@ -31,6 +31,9 @@ namespace MedievalCombat.Jobs
 
         private float Depth => Kind == Goods.Mount ? 2.6f : 0.9f;
 
+        /// <summary>Where a customer stands to see all of it, in the shop's own space.</summary>
+        public Vector3 Front => new Vector3(0f, 0f, Depth * 0.5f + 1.3f);
+
         private static float Room(Goods kind) => kind switch { Goods.Soldier => 0.95f, Goods.Mount => 2f, Goods.Shield => 0.85f, _ => 0.5f };
 
         public Goods KindOf(string id) => Kind == Goods.Weapon && id.StartsWith("S_") ? Goods.Shield : Kind;

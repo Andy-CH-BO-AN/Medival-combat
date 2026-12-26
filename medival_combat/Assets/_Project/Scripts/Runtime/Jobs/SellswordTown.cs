@@ -2,6 +2,7 @@ using System.Collections;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -30,6 +31,7 @@ namespace MedievalCombat.Jobs
         private TownRaids _raids;
         private string _title;
         private string[] _says;
+        private Wayfinder _guide;
         private GearList _gear;
         private GUIStyle _corner;
         private int _worn, _ridden;
@@ -65,29 +67,38 @@ namespace MedievalCombat.Jobs
         {
             Transform town = FindTown();
             var holder = new GameObject("Sellsword").transform;
+            _guide = gameObject.AddComponent<Wayfinder>();
+            _guide.Begin(() => _player);
+            var stands = new System.Collections.Generic.List<(Shop shop, Transform stand)>();
             foreach (Shop shop in TownBook.Shops)
             {
                 if (shop.Scene == scene)
                 {
-                    shop.Build(holder, Stock.Found);
+                    stands.Add((shop, shop.Build(holder, Stock.Found)));
                 }
-            }
-
-            if (town == null)
-            {
-                return;
             }
 
             var givers = new System.Collections.Generic.List<Giver>();
             foreach (Giver.Person person in TownBook.People)
             {
-                if (person.Scene == scene)
+                if (town != null && person.Scene == scene)
                 {
-                    givers.Add(Giver.Build(person, town, Stock.Found, Talk));
+                    Giver giver = Giver.Build(person, town, Stock.Found, Talk);
+                    givers.Add(giver);
+                    _guide.Add(person, giver.transform, () => giver.Listens);
                 }
             }
 
             Givers = givers.ToArray();
+            foreach ((Shop shop, Transform stand) in stands)
+            {
+                _guide.Add(shop, stand);
+            }
+
+            if (_raids == null || !_raids.enabled) // else those who fall upon a town know the ground
+            {
+                _guide.Learn(BattleGround.Of(DuelField.Fortress));
+            }
         }
 
         /// <summary>The object whose people stand by each other.</summary>
@@ -123,6 +134,8 @@ namespace MedievalCombat.Jobs
                 ChangeClothes();
             }
         }
+
+        private void AskTheWay() => _guide.Ask(Show, Close, MenuRow.Do("裝備和技能", OpenGear, apart: true));
 
         private void OpenGear()
         {
@@ -179,6 +192,11 @@ namespace MedievalCombat.Jobs
             }
 
             (_worn, _ridden) = (now.Look, now.Mount);
+            if (_guide != null)
+            {
+                _guide.GoOnAfterwards();
+            }
+
             Blink.Into(gameObject.scene.name);
         }
 
@@ -222,7 +240,10 @@ namespace MedievalCombat.Jobs
             }
             else if (MenuInput.ListPressed && MenuInput.Free && !GamePause.IsPaused && !_player.IsDead && !IsInTrouble)
             {
-                OpenGear();
+                if (_guide != null)
+                {
+                    AskTheWay();
+                }
             }
             else if (Time.time >= _nextLook)
             {
@@ -261,8 +282,12 @@ namespace MedievalCombat.Jobs
             }
 
             _corner ??= new GUIStyle(MenuStyle.Row) { fontSize = 22 };
-            string keys = MenuInput.UsingPad ? "View 裝備　　Start 設定" : "Tab 裝備　　Esc 設定";
+            string keys = MenuInput.UsingPad ? "View 問路、裝備　　Start 設定" : "Tab 問路、裝備　　Esc 設定";
             MenuStyle.Word(new Rect(36f, MenuStyle.Height - 56f, 900f, 34f), $"{PlayerCareer.Current.Money} 枚　　{keys}", _corner, 0.6f);
+            if (_guide != null && !_player.IsDead)
+            {
+                _guide.Say();
+            }
         }
     }
 }
