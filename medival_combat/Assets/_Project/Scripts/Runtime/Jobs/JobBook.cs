@@ -15,13 +15,13 @@ namespace MedievalCombat.Jobs
         {
             new Job
             {
-                Id = "bounty_bandit", Title = "懸賞：荒道劫匪", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
+                Id = "bounty_bandit", Easy = true, Title = "懸賞：荒道劫匪", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
                 Brief = new[] { "城外草地上有個劫匪，專搶落單的商人。", "他只有一個人，拿一把單手劍。去把他解決掉。" },
                 Foe = new Foe("Soldier_Bandit", "W_ArmingSword"),
             },
             new Job
             {
-                Id = "bounty_raider", Title = "懸賞：峽灣掠襲者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
+                Id = "bounty_raider", Easy = true, Title = "懸賞：峽灣掠襲者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
                 Brief = new[] { "一個北方來的掠襲者在草地紮營，手斧配盾。", "斧頭會勾開你的盾牌，別一直舉著。" },
                 Foe = new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), Completion = 90, After = "bounty_bandit",
             },
@@ -33,7 +33,7 @@ namespace MedievalCombat.Jobs
             },
             new Job
             {
-                Id = "defend_town", Title = "守護小鎮", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
+                Id = "defend_town", Easy = true, Title = "守護小鎮", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
                 Raiders = 12, Guards = 8, Gates = new[] { 0, 1 },
                 Brief = new[] { "探子說有一幫強盜今天要來，大約十二個人，從南邊兩道門進來。", "我大部分的人在外面，城裡連我只有八個。鐘一響就跟我們一起守。", "守衛全倒下，小鎮就沒了；殺到他們逃跑，或撐過六分鐘就算贏。" },
                 Completion = 120, Survival = 40, After = "bounty_bandit",
@@ -48,7 +48,7 @@ namespace MedievalCombat.Jobs
 
             new Job
             {
-                Id = "patrol_town", Title = "巡邏：南邊的田和樹林", Giver = Captain, Kind = JobKind.Patrol, Field = DuelField.MedievalTown,
+                Id = "patrol_town", Easy = true, Title = "巡邏：南邊的田和樹林", Giver = Captain, Kind = JobKind.Patrol, Field = DuelField.MedievalTown,
                 Raiders = 4, Party = new[] { new Foe("Soldier_RomanSoldierB", "W_Spear_TwoHand") },
                 Stops = new[] { new Vector2(30f, -40f), new Vector2(46f, -88f), new Vector2(5f, -74f), new Vector2(-70f, -99f), new Vector2(-46f, -62f) },
                 Brief = new[] { "農夫說田邊有人在晃。你走一圈，每個地方都看過才算數。", "我跟一個長矛手陪你去。我猜會有三四個人躲在哪裡等我們。" },
@@ -71,7 +71,7 @@ namespace MedievalCombat.Jobs
             Lesson(1, "bow", "新兵訓練：弓箭", 60, "去訓練場射中一個靶。弓在架上，借你用。"),
             Lesson(2, "lance", "新兵訓練：騎槍", 80, "騎上馬，放平長槍撞倒一個草人。馬和長槍都借你。"),
             Lesson(3, "mounted_bow", "新兵訓練：騎射", 80, "在馬上射中一個靶。能做到的人不多。"),
-            Lesson(4, "ring", "新兵訓練：繩圈對打", 100, "到繩圈打贏一個教官。他們不會手下留情。"),
+            Lesson(4, "ring", "新兵訓練：繩圈對打", 100, "到繩圈打贏一個教官。你是新兵，他們會讓著你一點。"),
 
             new Job
             {
@@ -177,7 +177,7 @@ namespace MedievalCombat.Jobs
 
         private static Job Lesson(int number, string id, string title, int pays, string brief) => new Job
         {
-            Id = "lesson_" + id, Title = title, Giver = Drill, Kind = JobKind.Lesson, Lesson = number, Once = true,
+            Id = "lesson_" + id, Title = title, Giver = Drill, Kind = JobKind.Lesson, Lesson = number, Once = true, Easy = true,
             Brief = new[] { brief }, Completion = pays, Survival = 0,
         };
 

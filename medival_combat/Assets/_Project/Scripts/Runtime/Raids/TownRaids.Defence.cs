@@ -228,7 +228,7 @@ namespace MedievalCombat.Raids
         private void Arm(Townsman one, Squad squad, Station station)
         {
             one.Brain.enabled = false;
-            one.Fighter = Fighter(one.Self.gameObject);
+            one.Fighter = Fighter(one.Self.gameObject, raider: false);
             squad.Add(one.Fighter);
             one.Fighter.enabled = true;
             one.Fighter.Hold(station);

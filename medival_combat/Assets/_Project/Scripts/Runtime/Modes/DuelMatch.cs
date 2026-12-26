@@ -131,7 +131,7 @@ namespace MedievalCombat.Modes
 
             if (useMenuDifficulty)
             {
-                opponent.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+                opponent.Profile = DuelSettings.Profile(Duty.Difficulty);
             }
 
             FighterPick mine = PlayerKit.Pick(soldiers, weapons, mounts), his = PlayerKit.Theirs(soldiers, weapons, mounts);
@@ -395,7 +395,7 @@ namespace MedievalCombat.Modes
                 if (words)
                 {
                     _bar.normal.textColor = Color.white;
-                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(DuelSettings.Difficulty)}", _bar);
+                    GUI.Label(new Rect(0f, MenuStyle.Height * 0.28f + 80f, w, 30f), $"對手：{DuelSettings.Label(Duty.Difficulty)}", _bar);
                 }
             }
             else if (words && Current == State.Fighting && Time.time < _stateSince + 1f)

@@ -26,6 +26,8 @@ namespace MedievalCombat.Jobs
         /// <summary>Whom he meets in this round; null where he meets more than one.</summary>
         public static Foe Foe => Job == null ? null : Job.Rounds != null ? Job.Rounds[Round] : Job.Foe;
         public static bool IsLastRound => Job?.Rounds == null || Round >= Job.Rounds.Length - 1;
+        /// <summary>How well his enemies fight; those on his side always fight as picked in the arena.</summary>
+        public static DuelDifficulty Difficulty => Job != null && Job.Easy ? DuelDifficulty.Easy : DuelSettings.Difficulty;
         /// <summary>What he has done on it so far.</summary>
         public static Score Score { get; private set; } = new Score();
 

@@ -12,6 +12,7 @@
 ## 任務和報酬
 
 - 任務都在 `JobBook`，給任務的人和商店都在 `TownBook`，價錢都在 `Prices`。三張表都用資產名字，`JobTests` 檢查名字都存在。任務的 `Id` 寫進存檔，不能改。
+- 難度跟競技場的設定走。`Job.Easy` 的任務（隊長的前兩個懸賞、第一次守護小鎮、城外巡邏，加上新兵訓練）敵人一律用簡單，自己人不變：敵人的 AI 用 `Duty.Difficulty`，不要直接讀 `DuelSettings.Difficulty`。
 - `Payslip`：每 10 點傷害 1 枚、每殺一人 15 枚、完成獎勵、活著回來的獎勵（要打中過人）。失敗時只有前兩項。
 - 傷害算**實際扣掉的血**（`Health.LastLoss`），致命一擊的 `HitInfo.Damage` 是無限大，不能直接用。敵人騎著的坐騎受傷也算傷害，殺掉坐騎不算殺敵。
 - 新兵訓練是 `JobKind.Lesson`：`TrainingLessons.Assigned` 指定一門課，`Learned` 說學會了。接活時訓練場的武器只是借用，`Picks` 不寫回任何存檔。

@@ -2,6 +2,7 @@ using MedievalCombat.AI;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -41,7 +42,7 @@ namespace MedievalCombat.Raids
             var brain = man.gameObject.AddComponent<DuelistBrain>();
             brain.Host = host;
             brain.Seed = rng.Next(1, int.MaxValue);
-            brain.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+            brain.Profile = DuelSettings.Profile(man.Side == Sides.Raiders ? Duty.Difficulty : DuelSettings.Difficulty);
             brain.ThinkEvery = 0.1f;
             squad.Add(brain);
             return brain;

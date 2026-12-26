@@ -77,6 +77,8 @@ namespace MedievalCombat.Jobs
         public int Lesson;
         /// <summary>Done once, it is not offered again.</summary>
         public bool Once;
+        /// <summary>One of the first a beginner gets: whoever he meets on it fights as on the easy setting, whatever is picked.</summary>
+        public bool Easy;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
         /// <summary>This one has to be done first; null: none.</summary>

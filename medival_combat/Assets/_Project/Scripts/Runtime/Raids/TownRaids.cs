@@ -371,11 +371,11 @@ namespace MedievalCombat.Raids
                 TownFighter.Mount(man, settings.horse, _camp, place, facing);
             }
 
-            return Fighter(go);
+            return Fighter(go, raider: true);
         }
 
         /// <summary>The brain he fights a battle with.</summary>
-        private DuelistBrain Fighter(GameObject man)
+        private DuelistBrain Fighter(GameObject man, bool raider)
         {
             if (!man.TryGetComponent(out DuelistBrain brain))
             {
@@ -384,7 +384,7 @@ namespace MedievalCombat.Raids
 
             brain.Host = _host;
             brain.Seed = _rng.Next(1, int.MaxValue);
-            brain.Profile = DuelSettings.Profile(DuelSettings.Difficulty);
+            brain.Profile = DuelSettings.Profile(raider ? Jobs.Duty.Difficulty : DuelSettings.Difficulty);
             brain.ThinkEvery = 0.1f;
             return brain;
         }
