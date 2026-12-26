@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using UnityEngine;
 using L = MedievalCombat.Arena.FortressLayout;
@@ -12,7 +13,7 @@ namespace MedievalCombat.Arena
     /// and furnished rooms, three barracks to walk into, and what a garrison lives from.
     /// </summary>
     [ExecuteAlways]
-    public sealed partial class Fortress : MedievalPlace
+    public sealed partial class Fortress : MedievalPlace, IScaledWall
     {
         [Serializable]
         public struct Arms

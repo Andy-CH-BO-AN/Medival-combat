@@ -5,11 +5,13 @@ using C = MedievalCombat.Arena.RomanCityLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The country outside the five gates that riders come over when the Roman city is invaded: a broad strip
+    /// The country outside the two gates that riders come over when the Roman city is invaded: a broad strip
     /// along each gate road, as wide as a column of ten, narrow only where the western road crosses the river.
     /// </summary>
     public static class InvasionRoads
     {
+        /// <summary>So many gates are attacked, the first of <see cref="RomanCityLayout.MainStreets"/>: the north-eastern and the north-western. The others are shut.</summary>
+        public const int Gates = 2;
         /// <summary>So far from the gate it goes (m), and half as wide it is.</summary>
         public const float Length = 200f, Half = 22f;
         /// <summary>Half the way over the bridge, between its parapets.</summary>
@@ -29,13 +31,13 @@ namespace MedievalCombat.Arena
         }
 
         private static List<Stage[]> _all;
-        /// <summary>One for each of <see cref="RomanCityLayout.MainStreets"/>, a stage every four metres, the first at the gate.</summary>
+        /// <summary>One for each gate that is attacked, a stage every four metres, the first at the gate.</summary>
         public static IReadOnlyList<Stage[]> All => _all ??= Survey();
 
         private static List<Stage[]> Survey()
         {
             var all = new List<Stage[]>();
-            for (int gate = 0; gate < C.MainStreets.Length; gate++)
+            for (int gate = 0; gate < Gates; gate++)
             {
                 Vector2[] road = C.Roads[gate];
                 var stages = new List<Stage>();
@@ -100,10 +102,13 @@ namespace MedievalCombat.Arena
             return false;
         }
 
+        /// <summary>The stage so far from the gate (m).</summary>
+        public static Stage At(int gate, float metres) => All[gate][Mathf.Clamp(Mathf.RoundToInt(metres / Pace), 0, All[gate].Length - 1)];
+
         /// <summary>The place so far from the gate (m), on the land, and the way towards the city from there.</summary>
         public static (Vector3 at, Vector3 inward) From(int gate, float metres)
         {
-            Stage stage = All[gate][Mathf.Clamp(Mathf.RoundToInt(metres / Pace), 0, All[gate].Length - 1)];
+            Stage stage = At(gate, metres);
             return (new Vector3(stage.At.x, C.Height(stage.At.x, stage.At.y), stage.At.y), new Vector3(-stage.Outward.x, 0f, -stage.Outward.y));
         }
 

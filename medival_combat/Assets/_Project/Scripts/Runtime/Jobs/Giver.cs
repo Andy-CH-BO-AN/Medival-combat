@@ -137,7 +137,7 @@ namespace MedievalCombat.Jobs
                 .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
         }
 
-        /// <summary>Which place in the city he wants to hold; the five gates are on a page of their own.</summary>
+        /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
         private static void ChoosePost(Person person, Job job, bool gates, Page show, Action leave)
         {
             var answers = new MenuList();
@@ -170,7 +170,7 @@ namespace MedievalCombat.Jobs
                     Explain(person, job, show, leave);
                 }
             }, apart: true));
-            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們最多的人會往你守的方向來。" }, answers);
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們只攻東北門和西北門，兩邊一樣多人。" }, answers);
         }
     }
 }

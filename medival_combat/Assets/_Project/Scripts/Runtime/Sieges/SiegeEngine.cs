@@ -16,7 +16,7 @@ namespace MedievalCombat.Sieges
     public abstract class SiegeEngine : MonoBehaviour
     {
         /// <summary>With every place taken it goes this fast (m/s).</summary>
-        private const float FullSpeed = 1.15f;
+        protected virtual float FullSpeed => 1.15f;
         /// <summary>What a single man gets out of it, of that.</summary>
         private const float OneMan = 0.3f;
         /// <summary>How fast it comes up to speed and stops (m/s²).</summary>
@@ -37,8 +37,8 @@ namespace MedievalCombat.Sieges
 
         private readonly List<Hand> _crew = new List<Hand>();
         private Handhold[] _holds;
-        private FortressLayout.Side _side;
-        private float _along;
+        private Func<float, Vector3> _way;
+        private Func<Vector3, float> _land;
         private float _creaksAt;
         private float _foreAt, _aftAt;
         private bool _stood;
@@ -47,7 +47,10 @@ namespace MedievalCombat.Sieges
         public float Out { get; private set; }
         /// <summary>How fast it goes towards the wall now (m/s).</summary>
         public float Speed { get; private set; }
-        public Vector3 Forward => -(_side.Rotation * Vector3.forward);
+        /// <summary>Straight at the wall.</summary>
+        public Vector3 Forward { get; private set; }
+        /// <summary>The way it goes now, on the level.</summary>
+        protected virtual Vector3 Heading => Forward;
         /// <summary>It is waiting for hands.</summary>
         public abstract bool NeedsCrew { get; }
         public int Places => _holds.Length;
@@ -59,9 +62,15 @@ namespace MedievalCombat.Sieges
         /// <summary>How much of a full crew is at it, 0..1.</summary>
         protected float Strength => Hands == 0 ? (GoesByItself ? OneMan : 0f) : Mathf.Lerp(OneMan, 1f, Hands / (float)Places);
 
-        protected void Set(FortressLayout.Side side, float along, float front, Handhold[] holds)
+        protected void Set(FortressLayout.Side side, float along, float front, Handhold[] holds) =>
+            Set(outwards => side.At(along, outwards), at => FortressLayout.TerrainHeight(at.x, at.z), -(side.Rotation * Vector3.forward), front, holds);
+
+        /// <param name="way">Where it comes along: the place on it so far from the wall's outer face (m), on the level of the wall's foot.</param>
+        /// <param name="land">How high the bare ground lies there; what has been laid over it is found.</param>
+        /// <param name="forward">Straight at the wall.</param>
+        protected void Set(Func<float, Vector3> way, Func<Vector3, float> land, Vector3 forward, float front, Handhold[] holds)
         {
-            (_side, _along, Out, _holds) = (side, along, front, holds);
+            (_way, _land, Forward, Out, _holds) = (way, land, forward, front, holds);
         }
 
         /// <summary>Where the man at this place stands, seen from the engine.</summary>
@@ -100,8 +109,8 @@ namespace MedievalCombat.Sieges
         private void Follow(Hand hand)
         {
             hand.Post.Place = transform.TransformPoint(Stand(hand.Place));
-            hand.Post.Facing = Forward;
-            hand.Post.Velocity = Forward * Speed;
+            hand.Post.Facing = Heading;
+            hand.Post.Velocity = Heading * Speed;
         }
 
         private void CountHands()
@@ -210,8 +219,8 @@ namespace MedievalCombat.Sieges
         /// <summary>The ground, or what has been laid over it, this far from the wall in its way.</summary>
         protected Vector3 GroundAt(float outwards)
         {
-            Vector3 at = _side.At(_along, outwards);
-            float from = Mathf.Max(FortressLayout.TerrainHeight(at.x, at.z), 0f) + 1.2f;
+            Vector3 at = _way(outwards);
+            float from = Mathf.Max(_land(at), 0f) + 1.2f;
             int count = Physics.RaycastNonAlloc(new Vector3(at.x, from, at.z), Vector3.down, Hits, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             at.y = from - 1.2f;
             float nearest = float.PositiveInfinity;
@@ -228,7 +237,10 @@ namespace MedievalCombat.Sieges
             return at;
         }
 
-        protected Vector3 At(float outwards, float up) => _side.At(_along, outwards, up);
+        /// <summary>The place on its way so far from the wall's outer face (m).</summary>
+        public Vector3 Place(float outwards) => _way(outwards);
+
+        protected Vector3 At(float outwards, float up) => _way(outwards) + Vector3.up * up;
 
         /// <summary>It stays where it is now for good, and is something to stand on and to walk round.</summary>
         /// <param name="then">Called once the ground is being worked out again with it in it.</param>

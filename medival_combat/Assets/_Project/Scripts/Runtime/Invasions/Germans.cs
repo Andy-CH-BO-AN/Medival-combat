@@ -29,7 +29,7 @@ namespace MedievalCombat.Invasions
 
         private const string Shield = "S_DragonShield";
 
-        /// <summary>Most have a spear, or an axe behind a round shield.</summary>
+        /// <summary>Most have a spear, or an axe behind a round shield. Only the first has no shield.</summary>
         private static readonly (string weapon, string shield)[] Arms =
         {
             ("W_Spear_TwoHand", ""), ("W_Spear_OneHand", Shield), ("W_HandAxe", Shield), ("W_Spear_OneHand", Shield), ("W_ArmingSword", Shield),
@@ -42,6 +42,14 @@ namespace MedievalCombat.Invasions
             (string body, string clothes) = Bodies[rng.Next(Bodies.Length)];
             (string weapon, string shield) = Arms[rng.Next(Arms.Length)];
             return new Look(new Foe(body, weapon, shield, "Horse"), clothes, Paints[rng.Next(Paints.Length)], rng.Next(GermanDress.Coats));
+        }
+
+        /// <summary>One of those who come on foot and climb the wall: they all have a shield to hold over their heads.</summary>
+        public static Look Climber(Random rng)
+        {
+            (string body, string clothes) = Bodies[rng.Next(Bodies.Length)];
+            (string weapon, string shield) = Arms[rng.Next(1, Arms.Length)];
+            return new Look(new Foe(body, weapon, shield), clothes, Paints[rng.Next(Paints.Length)], 0);
         }
 
         /// <summary>He who leads a road's men, under his banner (<see cref="Banner"/>), on a black horse.</summary>
