@@ -16,9 +16,11 @@ namespace MedievalCombat.Invasions
         /// <summary>The nearest place before it that a rider gets to; from there on they go on foot.</summary>
         public readonly Vector3 Before;
         public readonly int Quota;
+        /// <summary>In the arena itself: when nobody is left anywhere else, all fall back there.</summary>
+        public readonly bool IsLast;
 
-        private Refuge(string name, int quota, Vector3 place, Vector3 facing, Vector3 before) =>
-            (Name, Quota, Place, Facing, Before) = (name, quota, place, facing.normalized, before);
+        private Refuge(string name, int quota, Vector3 place, Vector3 facing, Vector3 before, bool last = false) =>
+            (Name, Quota, Place, Facing, Before, IsLast) = (name, quota, place, facing.normalized, before, last);
 
         /// <summary>Those who hide here; null: nobody has been put here.</summary>
         public Squad Senators { get; internal set; }
@@ -36,7 +38,7 @@ namespace MedievalCombat.Invasions
                 new Refuge("會堂", 8, new Vector3(Colosseum.BasilicaMiddle.x, basilica.Place.y, Colosseum.BasilicaMiddle.z), basilica.Facing, basilica.Before),
                 new Refuge("大神廟", 6, temple.Place - temple.Facing * 14f, temple.Facing, temple.Before),
                 new Refuge("浴場", 6, baths.Place - baths.Facing * 4.6f, baths.Facing, baths.Before),
-                new Refuge("皇帝包廂", 10, box, Vector3.back, new Vector3(tunnel.x, 0f, tunnel.z) * 0.86f),
+                new Refuge("皇帝包廂", 10, box, Vector3.back, new Vector3(tunnel.x, 0f, tunnel.z) * 0.86f, last: true),
             };
         }
     }

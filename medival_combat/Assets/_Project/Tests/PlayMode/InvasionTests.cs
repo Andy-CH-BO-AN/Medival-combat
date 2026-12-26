@@ -96,6 +96,7 @@ namespace MedievalCombat.Tests
             Assert.That(garrison.Reserve?.Members.Count, Is.EqualTo(10), "the gladiators");
             Assert.That(garrison.Men.Count, Is.GreaterThan(130), "and the citizens");
 
+            Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all senators have found room");
             Assert.That(garrison.His.Members.Count, Is.GreaterThanOrEqualTo(8));
             Assert.That(garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True, garrison.Orders.Said);
             Assert.That(invasion.Host.Squads.Where(s => s.Order == SquadOrder.Follow), Is.EqualTo(new[] { garrison.His }), "nobody else is his to order about");
@@ -104,9 +105,29 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(120));
 
+            // A gate where nobody is left is lost.
+            Garrison.Held gate = gates[invasion.Plan.Post.Gate];
+            foreach (MeleeCombatant man in gate.Squads[0].Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
+            {
+                Fell(man);
+            }
+
+            yield return Until(() => gate.Lost, 3f, "it is given up");
+            Assert.That(gates.Count(g => g.Lost), Is.EqualTo(1));
+
+            // When senators are left in the arena only, everybody comes to the sand.
+            foreach (MeleeCombatant senator in invasion.Senators.Refuges.Where(r => !r.IsLast).SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
+            {
+                Fell(senator);
+            }
+
+            yield return Until(() => garrison.StandsLast, 3f, "the last stand");
+            Assert.That(garrison.Places.Where(p => !p.Lost).Count(), Is.EqualTo(ColosseumLayout.ExitTunnelDegrees.Length), "only the tunnels are held");
+            Squad runs = gates.First(g => g != gate).Squads[0];
+            yield return Until(() => D(runs.Centre) < RomanCityLayout.WallD - 20f, 15f, "they have left their gate for the arena");
+
             // Without senators there is nothing left to hold out for.
-            Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all of them have found room");
-            foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
+            foreach (MeleeCombatant senator in invasion.Senators.Refuges.Where(r => r.IsLast).SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
             {
                 Assert.That(invasion.Current, Is.EqualTo(Invasion.State.Fighting));
                 Fell(senator);

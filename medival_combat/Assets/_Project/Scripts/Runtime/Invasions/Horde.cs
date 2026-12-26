@@ -54,6 +54,8 @@ namespace MedievalCombat.Invasions
             public bool OnFoot;
             /// <summary>The senators who hide there; null: none.</summary>
             public Refuge Refuge;
+            /// <summary>Whom they want there; the place is where he stands.</summary>
+            public Squad Prey;
         }
 
         private readonly List<Road> _roads = new List<Road>();
@@ -62,7 +64,7 @@ namespace MedievalCombat.Invasions
         private Levy _levy;
         private InvasionPlan _plan;
         private Goal _his;
-        private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>();
+        private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>(), _climbs = new List<Goal>();
         private bool _charges, _coming, _leaves;
         private float _nextLook;
         private int _made;
@@ -247,6 +249,12 @@ namespace MedievalCombat.Invasions
         /// <summary>Mostly where senators are left, the more the likelier; sometimes to the player, or just about.</summary>
         private Goal Next()
         {
+            Goal climb = _climbs.Find(c => c.Prey.Standing > 0);
+            if (climb != null && _levy.Random.NextDouble() < 0.2)
+            {
+                return climb;
+            }
+
             int left = _hunts.Sum(h => h.Refuge.Left);
             double dice = _levy.Random.NextDouble();
             if (left == 0 || dice > 0.65)
@@ -267,6 +275,9 @@ namespace MedievalCombat.Invasions
             return _his;
         }
 
+        /// <summary>The way up to these is free now: some of them get off here and go for them.</summary>
+        public void GoUpTo(Squad prey, Vector3 before) => _climbs.Add(new Goal { Before = before, Place = before, OnFoot = true, Prey = prey });
+
         private static void Send(Band band, Goal goal)
         {
             (band.Goal, band.ThereSince) = (goal, float.PositiveInfinity);
@@ -276,6 +287,11 @@ namespace MedievalCombat.Invasions
         /// <summary>On to where it wants to go, and once it has found nothing there to the next place.</summary>
         private void Lead(Band band)
         {
+            if (band.Goal.Prey?.Leader != null)
+            {
+                band.Goal.Place = band.Goal.Prey.Leader.transform.position;
+            }
+
             bool rides = band.Squad.Riding || band.Squad.Standing == 0; // on foot they go all the way
             Vector3 goal = rides ? band.Goal.Before : band.Goal.Place, off = goal - band.Squad.Centre;
             bool upThere = Mathf.Abs(off.y) < 2f;
