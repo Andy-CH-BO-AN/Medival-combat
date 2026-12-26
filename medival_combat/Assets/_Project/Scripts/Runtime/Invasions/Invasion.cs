@@ -70,6 +70,8 @@ namespace MedievalCombat.Invasions
         public float Held => Current == State.Fighting ? SinceState : _held;
         /// <summary>The player lies there and will come out of the arena again; how much longer that takes (s).</summary>
         public bool IsAwaited => !float.IsPositiveInfinity(_returnsAt);
+        /// <summary>Meanwhile he watches the others.</summary>
+        public bool IsWatching => _spectator.enabled;
         public float ReturnsIn => Mathf.Max(0f, _returnsAt - Time.time);
         /// <summary>Raised once, when it is over.</summary>
         public event Action Decided;
@@ -231,20 +233,23 @@ namespace MedievalCombat.Invasions
             _senators.LoseLeader();
         }
 
-        /// <summary>His own squad, and when nobody is left of it all the others.</summary>
+        /// <summary>His own squad, and when nobody is left of it all others who hold a place.</summary>
         private IReadOnlyList<MeleeCombatant> Comrades()
         {
-            List<MeleeCombatant> his = _garrison.His.Members.Where(m => m != null && !m.Self.IsDead).Select(m => m.Self).ToList();
-            return his.Count > 0 ? his : _garrison.Men;
+            List<MeleeCombatant> his = Alive(_garrison.His);
+            return his.Count > 0 ? his : _garrison.Places.SelectMany(p => p.Squads).Append(_garrison.Reserve).SelectMany(Alive).ToList();
         }
+
+        private static List<MeleeCombatant> Alive(Squad squad) =>
+            squad == null ? new List<MeleeCombatant>() : squad.Members.Where(m => m != null && !m.Self.IsDead).Select(m => m.Self).ToList();
 
         /// <summary>He stands in one of the gates round the sand, whole again and with what he had in his hands; who holds a gate of the city gets another horse.</summary>
         private void ComeBack()
         {
             (_returnsAt, _watchesFrom) = (float.PositiveInfinity, float.PositiveInfinity);
-            (Vector3 at, Vector3 inward) = Colosseum.Passages().OrderBy(p => Crowded(p.at)).First();
             bool rides = _plan.Post.IsGate && _plan.Player.Mount > 0;
-            at += inward * (rides ? OutOfTheGate : 0f);
+            (Vector3 at, Vector3 inward) = Colosseum.Passages().Select(p => (at: p.at + p.inward * (rides ? OutOfTheGate : 0f), p.inward))
+                .OrderBy(p => Crowded(p.at, rides ? 4f : 2.5f)).First();
             Vector3 place = NavGround.Current.TryPlace(at, rides, out Vector3 found, 2f) ? found : at;
             if (_spectator.enabled)
             {
@@ -269,10 +274,10 @@ namespace MedievalCombat.Invasions
         /// <summary>On horseback he starts this far before the gate, on the sand (m).</summary>
         private const float OutOfTheGate = 4f;
 
-        /// <summary>Enemies who would be upon him at once count most, and then who stands in the way.</summary>
-        private int Crowded(Vector3 at)
+        /// <summary>Enemies who would be upon him at once count most, and then who stands in the way, so near (m).</summary>
+        private int Crowded(Vector3 at, float inTheWay)
         {
-            const float upon = 12f, inTheWay = 2.5f;
+            const float upon = 12f;
             int crowded = _horde.Near(at, upon) * 100;
             foreach (MeleeCombatant one in _garrison.Men)
             {
@@ -318,6 +323,10 @@ namespace MedievalCombat.Invasions
             if (_senators.Left == 0)
             {
                 _horde.Leave();
+            }
+            else
+            {
+                _player.Side = Sides.Townsfolk; // he goes: nobody looks for him any more while he reads what he is paid
             }
 
             Decided?.Invoke();

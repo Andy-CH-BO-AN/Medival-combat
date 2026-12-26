@@ -217,9 +217,16 @@ namespace MedievalCombat.Invasions
             return false;
         }
 
-        private bool IsSeen(Vector3 at)
+        /// <summary>By him, or through the view he has of somebody else while he lies there.</summary>
+        private static bool IsSeen(Vector3 at)
         {
-            Transform eye = _levy.Player.ViewAnchor != null ? _levy.Player.ViewAnchor : _levy.Player.transform;
+            Camera view = Camera.main;
+            if (view == null)
+            {
+                return false;
+            }
+
+            Transform eye = view.transform;
             RomanCityLayout.Locate(eye.position.x, eye.position.z, out _, out float d);
             Vector3 off = Flat(at - eye.position);
             return d < L.OuterD && (off.magnitude < NearHim || Vector3.Angle(Flat(eye.forward), off) < InSight);

@@ -42,7 +42,8 @@ namespace MedievalCombat.Invasions
 
             if (_invasion.IsAwaited)
             {
-                Say($"你倒下了，{Mathf.CeilToInt(_invasion.ReturnsIn)} 秒後從競技場再出來　　A、D 換人看", MenuStyle.Height - 80f, 0.7f);
+                string others = !_invasion.IsWatching ? string.Empty : MenuInput.UsingPad ? "　　肩鍵換人看" : "　　A、D 換人看";
+                Say($"你倒下了，{Mathf.CeilToInt(_invasion.ReturnsIn)} 秒後從競技場再出來" + others, MenuStyle.Height - 80f, 0.7f);
             }
 
             float since = _invasion.SinceState;
