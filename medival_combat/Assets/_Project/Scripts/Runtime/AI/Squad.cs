@@ -83,6 +83,10 @@ namespace MedievalCombat.AI
         public Func<Squad, Vector3?> WayTo { get; set; }
         /// <summary>Where it waits while there is nobody it could get at; null: where it is.</summary>
         public Vector3? Waits { get; set; }
+        /// <summary>Where its men look while they wait there; null: the way they came.</summary>
+        public Vector3? WaitsFacing { get; set; }
+        /// <summary>In open ranks no more than so many abreast: over a bridge, or in a narrow place.</summary>
+        public int FilesAtMost { get; set; } = 6;
         /// <summary>On horseback it goes there as fast as it can, not at a canter.</summary>
         public bool Gallops { get; set; }
         /// <summary>No horse gets to where it is sent: its riders get off near this place. Null: they stay in the saddle.</summary>
@@ -97,10 +101,6 @@ namespace MedievalCombat.AI
         public bool Skirmishes { get; set; }
         /// <summary>It does not halt because some of them have somebody to fight.</summary>
         private bool GoesOn => Presses || Skirmishes;
-        /// <summary>In open ranks no more than so many abreast.</summary>
-        public int FilesAtMost { get; set; } = 6;
-        /// <summary>Where they are to get off they do so to fight there, even with somebody before them whom they could ride at.</summary>
-        public bool GetsOffToFight { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
 
@@ -201,9 +201,9 @@ namespace MedievalCombat.AI
 
         /// <summary>Its riders charge these together.</summary>
         /// <param name="once">One charge, and they do not gather again.</param>
-        /// <param name="abreast">Not in a wedge but in a column so many abreast, to get through a gate; 0: in a wedge.</param>
+        /// <param name="closesUpAt">So far before them (m) they close up behind the tip two by two, to get through a gate; infinite: from the start, on a narrow way.</param>
         /// <returns>False: there are too few of them, or they have just given it up.</returns>
-        public bool ChargeInWedge(Squad target, bool once, int abreast = 0)
+        public bool ChargeInWedge(Squad target, bool once, float closesUpAt = 0f)
         {
             if (Riders < Wedge.LeastRiders || Time.time < _mayCloseUp)
             {
@@ -212,7 +212,7 @@ namespace MedievalCombat.AI
 
             if (Wedge == null || Wedge.Lead != null)
             {
-                Wedge = new Wedge(_members.FindAll(Rides), once, abreast);
+                Wedge = new Wedge(_members.FindAll(Rides), once, closesUpAt);
             }
 
             Wedge.Take(target);

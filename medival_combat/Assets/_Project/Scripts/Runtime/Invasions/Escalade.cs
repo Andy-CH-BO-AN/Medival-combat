@@ -118,28 +118,15 @@ namespace MedievalCombat.Invasions
         /// <summary>Where they go when they are called back.</summary>
         public Vector3 Rest(int flank) => Beside(flank, CalledBack).at;
 
-        /// <summary>
-        /// The mounted archers' round beside the ladders, along the wall within a bow's shot of whoever holds it: so far
-        /// along it from the near end (m), and so far out from the middle of the round.
-        /// </summary>
-        public Vector3 ArchersRound(int flank, float along, float outwards)
+        /// <summary>Where a band of mounted archers stands beside the ladders, within a bow's shot of whoever holds the wall and inside the men's lane, the next beyond the one before it; and the way to the wall from there.</summary>
+        public (Vector3 at, Vector3 facing) ArchersPlace(int flank, int band)
         {
+            const float first = 40f, next = 18f, d = C.WallD + 8f;
             Vector3 tower = Colosseum.BesideGate(_gate, flank, 0f).at;
             C.Locate(tower.x, tower.z, out float theta, out _);
-            return L.Point(C.Step(theta, Onwards(flank) * (RoundFrom + along), RoundOut), RoundOut + outwards);
-        }
-
-        /// <summary>That round begins so far from the gate's tower (m), its middle lies so far out as the city's plan counts, it is so long and half as broad.</summary>
-        private const float RoundFrom = 31f, RoundOut = 166.5f;
-        public const float RoundLong = 36f, RoundHalf = 5.5f;
-
-        /// <summary>For horses that are in the way: close under the wall, away from the ladders' lane.</summary>
-        public static Vector3 UnderTheWall(int gate, int flank)
-        {
-            Vector3 tower = Colosseum.BesideGate(gate, flank, 0f).at;
-            C.Locate(tower.x, tower.z, out float theta, out _);
-            const float d = C.WallD + 4.5f, off = 70f;
-            return L.Point(C.Step(theta, Onwards(flank) * off, d), d);
+            theta = C.Step(theta, Onwards(flank) * (first + band * next), d);
+            Vector3 at = L.Point(theta, d);
+            return (at, (L.Point(theta, C.WallD) - at).normalized);
         }
 
         /// <summary>One of the ladders on that flank stands.</summary>

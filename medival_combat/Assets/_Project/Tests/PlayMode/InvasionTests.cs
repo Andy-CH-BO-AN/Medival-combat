@@ -104,6 +104,30 @@ namespace MedievalCombat.Tests
             yield return Until(() => his.Count(m => (m.transform.position - post.Before).magnitude < 20f) >= 3, 60f, "and on to the temple");
         }
 
+        /// <summary>
+        /// Band after band goes over the bridge two abreast: 15 bands some 3 s apart and 134 m to ride,
+        /// that takes a good minute.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AllTheRidersOfTheWesternRoad_GetOverTheBridge_AndThroughTheOpenGate()
+        {
+            yield return LoadInvasion("temple", 300, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            Vector3 gate = Posts.All[1].Place, other = Posts.All[0].Place;
+            MeleeCombatant[] western = invasion.Horde.Men.Where(m => (m.transform.position - gate).sqrMagnitude < (m.transform.position - other).sqrMagnitude).ToArray();
+            Assert.That(western.Length, Is.EqualTo(150));
+            int Outside() => western.Count(m => !m.IsDead && D(m.transform.position) > RomanCityLayout.WallD);
+            float end = Time.time + 110f;
+            while (Outside() > 7) // one or the other may have got off or been thrown
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"{Outside()} of 150 are still outside, {invasion.Horde.Stuck} bands do not get on");
+                yield return null;
+            }
+        }
+
         /// <summary>The ladders are carried 126 m and the ram is pushed 110 m, and then it needs a dozen blows: a minute and a half.</summary>
         [UnityTest]
         public IEnumerator TheMenOnFoot_ClimbTheWallAndRamTheGateAtOnce_AndComeInWhenItBreaks()
@@ -127,35 +151,29 @@ namespace MedievalCombat.Tests
             yield return Until(() => here.Where(m => !m.IsDead).All(m => m.OnLadder == null && D(m.transform.position) < RomanCityLayout.WallD - 3f), 90f, "down into the city, or in by the gate");
         }
 
-        /// <summary>The ram needs more than a minute; this looks on for half of that.</summary>
+        /// <summary>The ram needs the better part of a minute to the gate, and over the bridge they ride behind it.</summary>
         [UnityTest]
-        public IEnumerator UntilTheGateBreaks_TheRidersKeepRiding_OutsideABowsShot()
+        public IEnumerator UntilTheGateBreaks_TheRidersStandDrawnUpBeforeIt_AndLetTheRamThrough()
         {
             yield return LoadInvasion("temple", 60, defended: false, climbers: 40);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "the horn has been blown");
-            MeleeCombatant[] riders = invasion.Horde.Men.Where(m => m.Ride != null && !m.HasBow).ToArray();
-            var since = riders.ToDictionary(m => m, m => (at: m.transform.position, from: Time.time));
-            for (float end = Time.time + 35f; Time.time < end;)
+            Horde horde = invasion.Horde;
+            MeleeCombatant[] riders = horde.Men.Where(m => m.Ride != null && !m.HasBow).ToArray();
+            yield return Until(() => horde.RamOf(0).Out < 12f && horde.RamOf(1).Out < 12f, 90f, "both rams have come to their gates");
+            bool Stands(MeleeCombatant m)
             {
-                foreach (MeleeCombatant man in riders)
-                {
-                    Vector3 at = man.transform.position;
-                    Assert.That(D(at), Is.GreaterThan(RomanCityLayout.WallD + 50f), "none is before the gate");
-                    if ((since[man].at - at).sqrMagnitude > 1f)
-                    {
-                        since[man] = (at, Time.time);
-                    }
-
-                    Assert.That(Time.time - since[man].from, Is.LessThan(6f), $"{man.name} stands about at {at}");
-                }
-
-                yield return null;
+                Vector3 to = Posts.All.Take(2).Select(p => p.Place - m.transform.position).OrderBy(v => v.sqrMagnitude).First();
+                to.y = 0f;
+                return m.IsDead || m.Ride == null || (Mathf.Abs(m.Ride.Motor.Speed) < 1f && to.magnitude > 50f && to.magnitude < 150f && Vector3.Angle(m.Ride.transform.forward, to) < 45f);
             }
+
+            yield return Until(() => riders.Count(Stands) >= riders.Length * 9 / 10, 30f, "they stand on the road and look at the gate");
+            Assert.That(horde.IsShut(0) || horde.IsShut(1), Is.True, "all that before the gates are broken");
         }
 
-        /// <summary>From where they ride about it is more than 100 m to the gate, and it is a while until all have set out: some 40 s.</summary>
+        /// <summary>The archers stand in front until the ladders are up, which takes most of a minute.</summary>
         [UnityTest]
         public IEnumerator WhenTheGateBreaks_ThoseInArmourAreTheFirstThrough()
         {
@@ -164,9 +182,11 @@ namespace MedievalCombat.Tests
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "the horn has been blown");
             Horde horde = invasion.Horde;
-            yield return Until(() => horde.RamOf(0).Out < 90f, 30f, "the ram is on its way, and the others ride about");
-            horde.DoorsOf(0).Strike(CityDoors.Strength);
             Vector3 gate = Posts.All[0].Place;
+            MeleeCombatant[] archers = horde.Men.Where(m => m.Ride != null && m.HasBow && (m.transform.position - gate).sqrMagnitude < (m.transform.position - Posts.All[1].Place).sqrMagnitude).ToArray();
+            yield return Until(() => archers.All(m => m.IsDead || D(m.transform.position) < RomanCityLayout.WallD + 20f), 90f, "the archers are at the wall");
+            Assert.That(horde.IsShut(0), Is.True);
+            horde.DoorsOf(0).Strike(CityDoors.Strength);
             bool IsThrough(MeleeCombatant m) => m.Ride != null && D(m.transform.position) < RomanCityLayout.WallD - 4f && (m.transform.position - gate).magnitude < 40f;
             yield return Until(() => horde.Men.Any(IsThrough), 25f, "they are through");
             Assert.That(horde.Men.First(IsThrough).Ride.Definition.name, Is.EqualTo("ArmouredHorse"));

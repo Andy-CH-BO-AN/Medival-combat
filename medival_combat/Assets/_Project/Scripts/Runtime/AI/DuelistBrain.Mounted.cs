@@ -323,7 +323,8 @@ namespace MedievalCombat.AI
         /// Rides this way, or as near to it as is clear: a wall or tree on the way is seen from as
         /// far off as he needs to turn away from it. What is beyond <paramref name="noFurther"/> is not in his way.
         /// </summary>
-        private void Head(Vector3 way, float drive, bool full, float noFurther = float.PositiveInfinity)
+        /// <param name="noFaster">He reins in when he goes faster than this (m/s).</param>
+        private void Head(Vector3 way, float drive, bool full, float noFurther = float.PositiveInfinity, float noFaster = float.PositiveInfinity)
         {
             MountMotor motor = Mine.Motor;
             Transform mount = Mine.transform;
@@ -368,7 +369,12 @@ namespace MedievalCombat.AI
             }
 
             full &= ahead >= Mathf.Min(look, GallopRoom);
-            motor.Steer(drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full);
+            if (noFaster < float.PositiveInfinity)
+            {
+                (drive, full) = AsFastAs(noFaster, drive, full);
+            }
+
+            motor.Steer(motor.Speed > noFaster + 1f ? -1f : drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full); // letting it run out takes far too long
 
             // Held up against something: back off and try the other side.
             _stuckFor = Mathf.Abs(motor.Speed) < 0.8f ? _stuckFor + _thoughtFor : 0f;
@@ -377,6 +383,45 @@ namespace MedievalCombat.AI
                 _stuckFor = 0f;
                 _backUntil = Time.time + 1f;
             }
+        }
+
+        /// <summary>How hard he drives it so that it goes no faster than this (m/s).</summary>
+        private (float drive, bool full) AsFastAs(float most, float drive, bool full)
+        {
+            float cruise = Mine.Definition.CruiseSpeed, top = Mine.Definition.TopSpeed;
+            if ((full ? top : cruise) * drive <= most)
+            {
+                return (drive, full);
+            }
+
+            return most > cruise ? (most / top, true) : (most / cruise, false);
+        }
+
+        /// <summary>
+        /// How fast he may ride to get to a place (m/s): the further round to his side it lies, and the nearer, the tighter
+        /// the circle that leads through it, and at a gallop a mount turns in a wide one. Any faster and he would ride round and round it.
+        /// </summary>
+        private float SpeedToTurnTo(Vector3 to, float far)
+        {
+            const float well = 0.75f, atLeast = 1.6f;
+            float off = Mathf.Min(90f, Vector3.Angle(Mine.transform.forward, to)) * Mathf.Deg2Rad;
+            float circle = far / (2f * Mathf.Max(0.02f, Mathf.Sin(off)));
+            float turns = Mathf.Min(Mine.Definition.TurnSpeed * Mathf.Deg2Rad * circle, Mathf.Sqrt(Mine.Definition.Grip * circle));
+            return Mathf.Max(atLeast, well * turns);
+        }
+
+        /// <summary>In his place: the horse stands, and turns on the spot to where the others look.</summary>
+        private void StandInPlace(Vector3 facing)
+        {
+            if (Mathf.Abs(Mine.Motor.Speed) > 1f)
+            {
+                Mine.Motor.Steer(Mine.Motor.Speed > 0f ? -1f : 0f, 0f, false);
+                return;
+            }
+
+            float turn = Vector3.SignedAngle(Mine.transform.forward, Flat(facing), Vector3.up);
+            Mine.Motor.Steer(0f, Mathf.Abs(turn) > 12f ? Mathf.Clamp(turn / 25f, -1f, 1f) : 0f, false);
+            _stuckFor = 0f;
         }
 
         private static float ClearFor(Vector3 from, Vector3 way, float far)

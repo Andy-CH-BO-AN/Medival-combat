@@ -45,6 +45,10 @@ namespace MedievalCombat.AI
         /// <summary>Riders who come up against it from the front, no further before it than this and no further beside it than that (m), wear it down.</summary>
         private const float PressedFrom = 4.5f, PressedBeside = 1.5f;
 
+        /// <summary>The shock of a horse that comes at it faster than this (m/s) wears it as much as pressing against it for so long (s): that of a common one at full gallop (kg m/s), a heavier one more.</summary>
+        private const float ShockFrom = 5f, ShockIsWorth = 8f, CommonGallop = 6000f;
+        private readonly HashSet<Mount> _shocks = new HashSet<Mount>();
+
         private static readonly List<MeleeCombatant> Pressing = new List<MeleeCombatant>();
         private static readonly List<Mount> Rush = new List<Mount>();
 
@@ -244,6 +248,10 @@ namespace MedievalCombat.AI
                 if (one.Ride != null && one.Side != _squad.Side && before > 0f && before < PressedFrom && Mathf.Abs(Vector3.Dot(off, aside)) < Width * 0.5f + PressedBeside)
                 {
                     _pressed += Time.deltaTime;
+                    if (one.Ride.Motor.Speed > ShockFrom && _shocks.Add(one.Ride))
+                    {
+                        _pressed += ShockIsWorth * MomentumOf(one.Ride) / CommonGallop;
+                    }
                 }
             }
 

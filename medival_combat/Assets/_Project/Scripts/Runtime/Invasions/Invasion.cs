@@ -342,7 +342,7 @@ namespace MedievalCombat.Invasions
 
         private FrameReadout.Heads Count() => new FrameReadout.Heads
         {
-            Place = "Invasion", Mine = _garrison.Raised + 1, Theirs = _plan.Riders + _plan.Climbers, MineLeft = _garrison.Standing + (_player.IsDead ? 0 : 1), TheirsLeft = _horde.Standing, Civilians = _senators.Refuges.Sum(r => r.Quota), CiviliansLeft = _senators.Left, Over = Current == State.Over,
+            Place = "Invasion", Mine = _garrison.Raised + 1, Theirs = _plan.Riders + _plan.Climbers, MineLeft = _garrison.Standing + (_player.IsDead ? 0 : 1), TheirsLeft = _horde.Standing, Civilians = _senators.Refuges.Sum(r => r.Quota), CiviliansLeft = _senators.Left, Over = Current == State.Over, Stuck = _horde.Stuck,
         };
 
         private void HoldPlayer(bool held)

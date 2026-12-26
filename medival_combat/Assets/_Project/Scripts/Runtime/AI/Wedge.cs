@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -32,8 +33,8 @@ namespace MedievalCombat.AI
         public const int LeastRiders = 3, MostRiders = 15;
         /// <summary>From one rider to the one beside him, and from rank to rank (m).</summary>
         private const float Beside = 2.6f, Behind = 3.2f;
-        /// <summary>The same in a column, for a way too narrow for a wedge (m): the first three near enough to each other to break a shield wall together (<see cref="Testudo"/>).</summary>
-        private const float InFile = 2f, RankApart = 3.3f;
+        /// <summary>The same behind the tip in a file, for a gate or a bridge that is too narrow for a wedge (m): the first three near enough to each other to break a shield wall together (<see cref="Testudo"/>).</summary>
+        private const float InFile = 2f, FileBehind = 3.3f;
         /// <summary>They keep so much further behind somebody who leads, and pass him so far to the side (m): a mount before his stops it.</summary>
         private const float ClearOfLead = 1.5f, RoundLead = 5f;
         /// <summary>How fast they ride until all are in their places (m/s), for so long at most (s), and how near each has to be to his (m).</summary>
@@ -57,14 +58,15 @@ namespace MedievalCombat.AI
 
         private readonly List<DuelistBrain> _riders = new List<DuelistBrain>();
         private readonly bool _once;
-        private readonly int _abreast;
+        private readonly float _closesUpAt;
+        private bool _file;
         private float _since;
 
         /// <param name="once">One charge, and then everybody fights for himself.</param>
-        /// <param name="abreast">In a column so many abreast; 0: in a wedge.</param>
-        internal Wedge(IEnumerable<DuelistBrain> riders, bool once, int abreast = 0)
+        /// <param name="closesUpAt">So far before their target (m) they close up: one at the tip, and behind him two by two.</param>
+        internal Wedge(IEnumerable<DuelistBrain> riders, bool once, float closesUpAt = 0f)
         {
-            (_once, _abreast) = (once, abreast);
+            (_once, _closesUpAt, _file) = (once, closesUpAt, float.IsPositiveInfinity(closesUpAt));
             _riders.AddRange(riders);
             _riders.Sort((a, b) => b.Self.Weapon.Couchable.CompareTo(a.Self.Weapon.Couchable)); // if they are too many, lances rather than swords
             if (_riders.Count > MostRiders)
@@ -104,9 +106,9 @@ namespace MedievalCombat.AI
             return new Vector3((place - first - rank * 0.5f) * Beside, 0f, -rank * Behind);
         }
 
-        /// <summary>The same for these: in a wedge or in a column.</summary>
+        /// <summary>The same for these: in a wedge or in a file.</summary>
         private Vector3 Seat(int place) =>
-            _abreast > 0 ? new Vector3((place % _abreast - (_abreast - 1) * 0.5f) * InFile, 0f, -(place / _abreast) * RankApart) : Shape(place);
+            !_file ? Shape(place) : place == 0 ? Vector3.zero : new Vector3(place % 2 == 1 ? -0.5f * InFile : 0.5f * InFile, 0f, -(place + 1) / 2 * FileBehind);
 
         /// <summary>His place; -1: he is not one of them.</summary>
         public int PlaceOf(DuelistBrain man) => _riders.IndexOf(man);
@@ -145,7 +147,8 @@ namespace MedievalCombat.AI
             Facing = To(target.Centre).normalized;
             FindPlaces();
             Point = Middle + Facing * (DepthOf(_riders.Count) * 0.5f);
-            Speed = Mathf.Min(ClosingSpeed, Slowest);
+            // A file closes up on the move: reined in, it would hold up those who come after it.
+            Speed = Mathf.Min(_file ? Mathf.Max(ClosingSpeed, _riders.Count > 0 ? _riders.Average(r => r.Self.Ride.Motor.Speed) : 0f) : ClosingSpeed, Slowest);
             Go(Phase.Closing);
         }
 
@@ -164,7 +167,7 @@ namespace MedievalCombat.AI
             float Ahead(DuelistBrain man) => Vector3.Dot(man.transform.position, Facing) + (man.Self.Weapon.Couchable ? 1000f : 0f);
             _riders.Sort((a, b) => Ahead(b).CompareTo(Ahead(a)));
             int inFront = Lead != null ? 1 : 0;
-            for (int first = 0, wide = _abreast > 0 ? _abreast : inFront + 1; first < _riders.Count; first += wide, wide += _abreast > 0 ? 0 : 1)
+            for (int first = 0, wide = inFront + 1; first < _riders.Count; first += wide, wide = _file ? 2 : wide + 1)
             {
                 _riders.Sort(first, Mathf.Min(wide, _riders.Count - first), Comparer<DuelistBrain>.Create((a, b) =>
                     Vector3.Dot(a.transform.position, right).CompareTo(Vector3.Dot(b.transform.position, right))));
@@ -275,6 +278,12 @@ namespace MedievalCombat.AI
             if (left > TurnsUntil)
             {
                 Facing = Vector3.RotateTowards(Facing, to / left, Turning * Mathf.Deg2Rad * dt, 0f);
+            }
+
+            if (!_file && left < _closesUpAt)
+            {
+                _file = true;
+                FindPlaces();
             }
 
             float astray = Astray;

@@ -31,7 +31,7 @@ namespace MedievalCombat.AI
         /// <summary>So near to a place that no horse gets to he gets off (m).</summary>
         private const float GetsOffWithin = 24f;
         /// <summary>With nobody to fight he goes about his place, so far from it (m).</summary>
-        private const float StepsRiding = 5f, StepsOnFoot = 1.8f;
+        private const float StepsOnFoot = 1.8f;
         /// <summary>Whom he cannot get to he forgets for so long (s).</summary>
         private const float ForgetsHim = 4f;
         /// <summary>Unless he comes this near by himself (m).</summary>
@@ -139,17 +139,16 @@ namespace MedievalCombat.AI
                 Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
                 Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
                 bool hurry = (place - transform.position).sqrMagnitude > 9f;
-                if (Mine != null && Squad.Restless)
+                if (Station == null && Squad.Restless && Mine != null)
                 {
-                    Brandish(0.3f); // as they ride up and down
+                    Brandish(Squad.Halts ? 0.4f : 0f); // a horse stands in its rank: it cannot shift about without upsetting the others
                 }
-
-                if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
+                else if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
                 {
                     (place, hurry) = (AboutHisPlace(place), Astray > 9f);
                 }
 
-                GoTo(place, Station != null ? Station.Facing : Squad.Facing, dt, hurry);
+                GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
 
@@ -165,14 +164,13 @@ namespace MedievalCombat.AI
         /// <summary>A few steps this way or that from his place, somewhere else every few seconds; now and then he shakes his weapon.</summary>
         private Vector3 AboutHisPlace(Vector3 place)
         {
-            bool riding = Mine != null;
             if (Time.time >= _nextStep)
             {
                 _nextStep = Time.time + Mathf.Lerp(1.5f, 4f, Roll());
                 float way = Roll() * Mathf.PI * 2f;
-                _stepsAside = new Vector3(Mathf.Cos(way), 0f, Mathf.Sin(way)) * (Mathf.Lerp(0.4f, 1f, Roll()) * (riding ? StepsRiding : StepsOnFoot));
+                _stepsAside = new Vector3(Mathf.Cos(way), 0f, Mathf.Sin(way)) * (Mathf.Lerp(0.4f, 1f, Roll()) * StepsOnFoot);
                 Brandish(0.5f);
-                if (NavGround.Current != null && !NavGround.Current.IsStraight(place, place + _stepsAside, riding, out Vector3 until))
+                if (NavGround.Current != null && !NavGround.Current.IsStraight(place, place + _stepsAside, false, out Vector3 until))
                 {
                     _stepsAside = Flat(until - place); // into no wall and off no bridge
                 }
@@ -199,7 +197,7 @@ namespace MedievalCombat.AI
         /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
         private bool GetsOff()
         {
-            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething && !Squad.GetsOffToFight)
+            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething)
                 || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
             {
                 return false;
@@ -419,7 +417,7 @@ namespace MedievalCombat.AI
                 }
 
                 float near = riding ? 2.5f : 0.6f;
-                while (_way.Count > 0 && Flat(_way[0] - at).sqrMagnitude < near * near)
+                while (_way.Count > 0 && (Flat(_way[0] - at).sqrMagnitude < near * near || (riding && HasRiddenPast(at))))
                 {
                     _way.RemoveAt(0);
                 }
@@ -443,15 +441,22 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                bool presses = Squad != null && Squad.Presses;
-                if ((left < 3f && _straight) || left < 0.1f || (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left)))
+                bool presses = Squad != null && Squad.Presses, halts = Station != null || (Squad != null && Squad.Halts);
+                if (left < 3f && _straight && halts)
+                {
+                    _self.LowerLance();
+                    StandInPlace(facing);
+                }
+                else if ((left < 3f && _straight) || left < 0.1f || (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left)))
                 {
                     StopRiding();
                     _stuckFor = presses ? 0f : _stuckFor;
                 }
                 else
                 {
-                    Head(to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && Squad != null && Squad.Gallops && left > 3f), left + 1f);
+                    Head(to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && Squad != null && Squad.Gallops && left > 3f), left + 1f,
+                        // to where he is to stand he comes so that he can stop there
+                        Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }
 
                 return;
@@ -470,6 +475,15 @@ namespace MedievalCombat.AI
 
             Vector3 step = transform.InverseTransformDirection(to / left);
             Walk(new Vector2(step.x, step.z) * Mathf.Clamp(left, 0.35f, 1f), hurry && Mathf.Abs(yaw) < 30f);
+        }
+
+        /// <summary>He has ridden past the next point on his way, close by it: he does not turn round for it.</summary>
+        private bool HasRiddenPast(Vector3 at)
+        {
+            const float closeBy = 9f;
+            Vector3 to = Flat(_way[0] - at);
+            return _way.Count > 1 && to.sqrMagnitude < closeBy * closeBy && Vector3.Dot(to, Flat(_way[1] - _way[0])) < 0f
+                && (NavGround.Current == null || NavGround.Current.IsStraight(at, _way[1], true, out _)); // round a sharp corner the way leads back before he has got to it
         }
 
         /// <summary>The way he asked for, when it is his turn.</summary>

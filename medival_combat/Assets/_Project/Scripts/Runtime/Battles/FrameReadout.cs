@@ -27,7 +27,7 @@ namespace MedievalCombat.Battles
         private static readonly string[] PartNames = { "思考", "走動", "姿勢", "武器", "坐騎", "身體", "對齊", "小隊", "痕跡", "物理", "Update", "動畫", "LateUpdate", "畫面" };
 
         private const string Heading = "time,field,mine,theirs,civilians,mine_left,theirs_left,thrift,frames,ms,ms_p95,ms_p99,main_ms,render_ms,gpu_ms,"
-            + "thoughts_ms,steps_ms,poses_ms,weapons_ms,mounts_ms,bodies_ms,syncs_ms,squads_ms,marks_ms,physics_ms,update_ms,animation_ms,late_ms,draw_ms,physics_steps,spared,seldom,hidden";
+            + "thoughts_ms,steps_ms,poses_ms,weapons_ms,mounts_ms,bodies_ms,syncs_ms,squads_ms,marks_ms,physics_ms,update_ms,animation_ms,late_ms,draw_ms,physics_steps,spared,seldom,hidden,stuck";
 
         /// <summary>What is on show speaks of so many frames, the line in the file of all.</summary>
         private const int Shown = 600;
@@ -54,6 +54,8 @@ namespace MedievalCombat.Battles
             public string Place;
             public int Mine, Theirs, Civilians, MineLeft, TheirsLeft, CiviliansLeft;
             public bool Over;
+            /// <summary>Squads who have made no headway for a while though they are to go somewhere.</summary>
+            public int Stuck;
         }
 
         public void Watch(BattleMatch match, Thrift thrift) => Watch(() => new Heads
@@ -198,7 +200,7 @@ namespace MedievalCombat.Battles
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {p95:0.0}　99% {p99:0.0}\n"
                 + $"主執行緒 {Each(_main, _timed):0.0}　繪圖執行緒 {Each(_render, _timed):0.0}　GPU {Each(_gpu, _timed):0.0}\n"
                 + parts + $"物理每格 {Each(_steps, _frames.Count):0.0} 次\n"
-                + $"站著 {heads.MineLeft}／{heads.TheirsLeft}／平民 {heads.CiviliansLeft}　少擺姿勢 {spared} 人、少算 {seldom} 人，其中牆後 {hidden} 人（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
+                + $"站著 {heads.MineLeft}／{heads.TheirsLeft}／平民 {heads.CiviliansLeft}　少擺姿勢 {spared} 人、少算 {seldom} 人，其中牆後 {hidden} 人　卡住 {heads.Stuck} 隊（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
         }
 
         /// <summary>One line for this stretch, under a heading when the file is new.</summary>
@@ -228,6 +230,7 @@ namespace MedievalCombat.Battles
             cells.Add(Number(Each(_spared, _counted)));
             cells.Add(Number(Each(_seldom, _counted)));
             cells.Add(Number(Each(_hidden, _counted)));
+            cells.Add(heads.Stuck.ToString());
             string line = string.Join(",", cells);
             try
             {

@@ -77,6 +77,6 @@
 - 引擎的階段，依序是 `physics_ms`（一格裡所有步加起來，次數在 `physics_steps`）、`update_ms`、`animation_ms`、`late_ms`、`draw_ms`。`FrameLoop` 量的時候才插進 player loop。`ms` 減掉這五個是還沒量到的。
 - 我們的程式：`thoughts_ms`、`steps_ms`、`poses_ms`、`weapons_ms`、`mounts_ms`、`bodies_ms`（被打的碰撞體）、`squads_ms`（小隊、入侵的指揮）、`marks_ms`（傷口、聲音、腳印）（`FrameCosts`），都包含在 `update_ms` 和 `late_ms` 裡面。`syncs_ms` 是一格中間對齊碰撞體，已經算在觸發它的武器或坐騎裡。
 
-最後三欄是平均人數：`spared` 少擺姿勢，`seldom` 不是每格都動，`hidden` 是其中被牆擋住的。
+接著三欄是平均人數：`spared` 少擺姿勢，`seldom` 不是每格都動，`hidden` 是其中被牆擋住的。最後的 `stuck` 是那一刻走不動的小隊數，只有入侵會算。
 
 測試：`BattleTests`、`SquadTests`、陣形在 `FormationTests`；會戰選單在 `ArenaLobbyTests`。
