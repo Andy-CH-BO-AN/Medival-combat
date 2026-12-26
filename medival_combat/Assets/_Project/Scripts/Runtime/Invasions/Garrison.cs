@@ -51,8 +51,8 @@ namespace MedievalCombat.Invasions
         private const float Helps = 50f, CitizensHelp = 35f;
         /// <summary>The picked men go for whoever is this near to their place (m), and stay behind their shields no longer than this (s).</summary>
         private const float PickedLeash = 25f, ClosedAtMost = 10f;
-        /// <summary>The shield wall in a gate is pushed in when riders have pressed against it for so long, added up (s): five of them some twenty seconds.</summary>
-        private const float Endures = 100f;
+        /// <summary>The shield wall in a gate is pushed in when riders have pressed against it for so long, added up (s); the shock of each who gallops into it counts as much as eight.</summary>
+        private const float Endures = 45f;
         /// <summary>With nobody left in the city they stand ready behind the gate where it goes worst: so far in from the wall, and squad behind squad (m).</summary>
         private const float ReadyFrom = 16f, ReadyApart = 5f;
         private const int ReadyRows = 5;

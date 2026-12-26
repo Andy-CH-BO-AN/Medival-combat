@@ -83,6 +83,10 @@ namespace MedievalCombat.AI
         public Func<Squad, Vector3?> WayTo { get; set; }
         /// <summary>Where it waits while there is nobody it could get at; null: where it is.</summary>
         public Vector3? Waits { get; set; }
+        /// <summary>Where its men look while they wait there; null: the way they came.</summary>
+        public Vector3? WaitsFacing { get; set; }
+        /// <summary>In open ranks no more than so many abreast: over a bridge, or in a narrow place.</summary>
+        public int FilesAtMost { get; set; } = 6;
         /// <summary>On horseback it goes there as fast as it can, not at a canter.</summary>
         public bool Gallops { get; set; }
         /// <summary>No horse gets to where it is sent: its riders get off near this place. Null: they stay in the saddle.</summary>
@@ -93,8 +97,6 @@ namespace MedievalCombat.AI
         public Func<Vector3, bool> Ignores { get; set; }
         /// <summary>Its riders make for one place together: the squad does not halt because some of them fight, and nobody rides out again for another charge or looks for a way round his own. Behind them he waits his turn.</summary>
         public bool Presses { get; set; }
-        /// <summary>Where they are to get off they do so to fight there, even with somebody before them whom they could ride at.</summary>
-        public bool GetsOffToFight { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
 
@@ -195,8 +197,9 @@ namespace MedievalCombat.AI
 
         /// <summary>Its riders charge these together.</summary>
         /// <param name="once">One charge, and they do not gather again.</param>
+        /// <param name="file">Behind the tip only two by two, to get through a gate.</param>
         /// <returns>False: there are too few of them, or they have just given it up.</returns>
-        public bool ChargeInWedge(Squad target, bool once)
+        public bool ChargeInWedge(Squad target, bool once, bool file = false)
         {
             if (Riders < Wedge.LeastRiders || Time.time < _mayCloseUp)
             {
@@ -205,7 +208,7 @@ namespace MedievalCombat.AI
 
             if (Wedge == null || Wedge.Lead != null)
             {
-                Wedge = new Wedge(_members.FindAll(Rides), once);
+                Wedge = new Wedge(_members.FindAll(Rides), once, file);
             }
 
             Wedge.Take(target);
@@ -575,7 +578,7 @@ namespace MedievalCombat.AI
             Shell.MoveTo(_point, Facing, dt);
         }
 
-        private int Files => Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(_members.Count * 2f)), 1, 6);
+        private int Files => Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(_members.Count * 2f)), 1, FilesAtMost);
         private float Spacing => Riding ? RidingSpacing : FootSpacing;
         /// <summary>The room it takes up in its ranks, from side to side and from front to back (m).</summary>
         public float Width => Shell != null ? Shell.Width + FootSpacing : Files * Spacing;
