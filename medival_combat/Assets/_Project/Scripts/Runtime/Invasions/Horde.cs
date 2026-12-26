@@ -157,6 +157,11 @@ namespace MedievalCombat.Invasions
             {
                 SetOff(squad);
             }
+
+            if (_leaves)
+            {
+                SendAway(band); // the last of them were just coming up when it was over
+            }
         }
 
         // ------------------------------------------------------------------ the charge
@@ -299,17 +304,26 @@ namespace MedievalCombat.Invasions
             _leaves = true;
             foreach (Band band in _bands)
             {
-                Vector3 away = InvasionRoads.From(0, LastRow).at;
-                foreach (Road road in _roads)
-                {
-                    Vector3 end = InvasionRoads.From(road.Gate, LastRow).at;
-                    away = (end - band.Squad.Centre).sqrMagnitude < (away - band.Squad.Centre).sqrMagnitude ? end : away;
-                }
-
-                Send(band, new Goal { Before = away, Place = away });
-                band.Squad.Ignores = _ => true;
-                Lead(band);
+                SendAway(band);
             }
+        }
+
+        private void SendAway(Band band)
+        {
+            Vector3 from = band.Squad.Standing > 0 ? band.Squad.Centre : _levy.Player.transform.position, away = from;
+            float least = float.PositiveInfinity;
+            foreach (Road road in _roads)
+            {
+                Vector3 end = InvasionRoads.From(road.Gate, LastRow).at;
+                if ((end - from).sqrMagnitude < least)
+                {
+                    (least, away) = ((end - from).sqrMagnitude, end);
+                }
+            }
+
+            Send(band, new Goal { Before = away, Place = away });
+            band.Squad.Ignores = _ => true;
+            Lead(band);
         }
 
         /// <summary>One band at a time comes up a road on which enough have fallen.</summary>
@@ -318,6 +332,11 @@ namespace MedievalCombat.Invasions
             _coming = true;
             foreach (Road road in _roads)
             {
+                if (_leaves)
+                {
+                    break;
+                }
+
                 int missing = road.Quota - road.Standing;
                 road.ShortSince = missing <= 0 ? float.PositiveInfinity : Mathf.Min(road.ShortSince, Time.time);
                 if (missing < Enough && Time.time < road.ShortSince + LongEnough)

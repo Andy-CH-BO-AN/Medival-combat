@@ -192,6 +192,7 @@ namespace MedievalCombat.Invasions
             }
 
             _held = Held;
+            _senators.Credit(_held);
             Enter(State.Over);
             if (_pauseMenu != null)
             {

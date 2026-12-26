@@ -2,7 +2,7 @@
 
 元老的任務「日耳曼人來了」（`JobKind.Invasion`）。玩家選一個守點，300 名騎兵從五條路衝進城，倒一個補一個，沒有終點，比的是撐多久、保住多少元老。計畫在 issue #147。
 
-場景用競技場的 `Duel_Colosseum`，不用另外建：`Invasion.Prepare(plan)` 之後載入它，競技場醒來時就把城外的路打開（`Colosseum.OpensRoadsIn`），`Invasion` 取代單挑。街上沒有路人，也沒有 `RomanMob`。
+場景用競技場的 `Duel_Colosseum`，不用另外建：`Invasion.Prepare(plan)` 之後載入它，競技場醒來時就把城外的路打開（`Colosseum.OpensRoadsIn`），`Invasion` 取代單挑。街上沒有路人，也沒有 `RomanMob`；看台是空的，也沒有觀眾的聲音（`Colosseum.HasPublic`）。
 
 ## 誰負責什麼
 

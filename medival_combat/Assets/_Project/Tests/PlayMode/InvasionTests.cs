@@ -105,7 +105,7 @@ namespace MedievalCombat.Tests
             Assert.That(garrison.Standing, Is.GreaterThan(120));
 
             // Without senators there is nothing left to hold out for.
-            Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(new[] { 8, 6, 6, 10 }));
+            Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all of them have found room");
             foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
             {
                 Assert.That(invasion.Current, Is.EqualTo(Invasion.State.Fighting));

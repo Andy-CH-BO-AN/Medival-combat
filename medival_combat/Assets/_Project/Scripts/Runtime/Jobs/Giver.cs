@@ -87,7 +87,7 @@ namespace MedievalCombat.Jobs
             {
                 Job one = job;
                 string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "";
-                answers.Add(MenuRow.Do($"{job.Title}　{job.Completion + job.Survival} 枚起{done}", () => Explain(person, one, show, leave)));
+                answers.Add(MenuRow.Do($"{job.Title}　{(job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival)} 枚起{done}", () => Explain(person, one, show, leave)));
             }
 
             answers.Add(MenuRow.Do("先不用", leave, apart: true));
@@ -113,10 +113,10 @@ namespace MedievalCombat.Jobs
             }
             else
             {
-                says.Add($"完成 {job.Completion} 枚{(job.Survival > 0 ? $"，活著回來再加 {job.Survival} 枚" : "")}；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
+                says.Add($"完成 {job.Completion} 枚{(job.Kind == JobKind.Invasion ? "" : $"，活著回來再加 {job.Survival} 枚")}；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
                 if (job.Kind == JobKind.Invasion)
                 {
-                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚。");
+                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚。撐滿之後，要是元老全死時你還站著，再加 {job.Survival} 枚。");
                 }
 
                 says.Add("就算失敗，傷害和殺敵的錢照給。");

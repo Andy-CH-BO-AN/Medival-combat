@@ -120,13 +120,6 @@ namespace MedievalCombat.Jobs
                 }
             }
 
-            // The ground has been worked out before they stood there: they are cut out of it.
-            foreach (BoxCollider solid in _place.GetComponentsInChildren<BoxCollider>())
-            {
-                var inTheWay = solid.gameObject.AddComponent<NavMeshObstacle>();
-                (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, solid.center, solid.size, true);
-            }
-
             foreach (Giver.Person person in TownBook.People)
             {
                 if (person.Scene != GameScenes.MainMenu)
@@ -148,6 +141,13 @@ namespace MedievalCombat.Jobs
                 Opponents.Figure(Stock.Found.Soldiers, Stock.Found.Soldiers.Find(person.Body.Look), man.transform, null, 0);
                 _guide.Add(person, man.transform, () => true);
                 HonourStone.Build(_place.transform, at + facing * new Vector3(-1.7f, 0f, -0.3f), facing, Stock.Found.Materials, _show, _close);
+            }
+
+            // The ground has been worked out before they stood there: they are cut out of it.
+            foreach (BoxCollider solid in _place.GetComponentsInChildren<BoxCollider>())
+            {
+                var inTheWay = solid.gameObject.AddComponent<NavMeshObstacle>();
+                (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, solid.center, solid.size, true);
             }
 
             foreach ((Shop shop, Transform stand) in stands)

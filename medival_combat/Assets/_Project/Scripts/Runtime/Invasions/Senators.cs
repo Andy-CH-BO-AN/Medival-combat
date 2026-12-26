@@ -74,6 +74,15 @@ namespace MedievalCombat.Invasions
             }
         }
 
+        /// <summary>He has held out so long (s): any full minute that has not been counted yet counts now.</summary>
+        public void Credit(float held)
+        {
+            for (; held >= (_minutes + 1) * Minute; _minutes++)
+            {
+                Score += Left;
+            }
+        }
+
         private void OnDied(Refuge refuge)
         {
             refuge.Left--;
@@ -92,10 +101,9 @@ namespace MedievalCombat.Invasions
             }
 
             _next = Time.time + LookEvery;
-            if (_invasion.Current == Invasion.State.Fighting && _invasion.Held >= (_minutes + 1) * Minute)
+            if (_invasion.Current == Invasion.State.Fighting)
             {
-                _minutes++;
-                Score += Left;
+                Credit(_invasion.Held);
             }
 
             foreach (Refuge refuge in _refuges)
