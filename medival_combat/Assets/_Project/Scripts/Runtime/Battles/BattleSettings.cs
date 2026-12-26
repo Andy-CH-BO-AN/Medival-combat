@@ -28,6 +28,8 @@ namespace MedievalCombat.Battles
         public const int SmoothUpTo = 25;
         /// <summary>The storming of the fortress: men on each side, you among them, and those who live there.</summary>
         public static readonly int[] AttackerNumbers = { 25, 50, 100, 150, 230, 300 }, DefenderNumbers = { 10, 25, 50, 100, 150 }, CivilianNumbers = { 10, 20, 30, 50 };
+        /// <summary>The siege as it is meant to be: what is picked in the menu until something else is, and what the jobs are. So many storm every place there is.</summary>
+        public const int FullAttackers = 230, FullDefenders = 100, FullCivilians = 30;
         /// <summary>None, few, some, many.</summary>
         public const int MostShare = 3;
         /// <summary>There is room for no more riders than this a side in the colosseum.</summary>
@@ -95,19 +97,19 @@ namespace MedievalCombat.Battles
 
         public static int Attackers
         {
-            get => OneOf(AttackerNumbers, AttackersKey, 230);
+            get => OneOf(AttackerNumbers, AttackersKey, FullAttackers);
             set => Save(AttackersKey, value);
         }
 
         public static int Defenders
         {
-            get => OneOf(DefenderNumbers, DefendersKey, 100);
+            get => OneOf(DefenderNumbers, DefendersKey, FullDefenders);
             set => Save(DefendersKey, value);
         }
 
         public static int Civilians
         {
-            get => OneOf(CivilianNumbers, CiviliansKey, 30);
+            get => OneOf(CivilianNumbers, CiviliansKey, FullCivilians);
             set => Save(CiviliansKey, value);
         }
 

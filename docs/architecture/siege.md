@@ -27,7 +27,7 @@
 - `Civilians`：平民從城堡門口跑進七個房間（`Fortress.Rooms`），站在離門最遠的角落。敵人進了房間，或有人被打，那一間的人就拿單手劍打回去；5 秒沒事再退回角落。做法是 `Station.Only`：打的時候只認這個房間裡的人，躲著的時候 `Leash` 是 0。
 - 每個房間是一隊，攻方小隊會像找守軍一樣去找他們，所以最後一個也找得到。
 - 敵人踏進城堡主樓時敲鐘。
-- 人數在 `BattlePlan.Attackers`／`Defenders`／`Civilians`，預設 230／100／30。玩家永遠是 `Sides.First`，`BattlePlan.PlayerAttacks` 決定哪邊攻。
+- 人數在 `BattlePlan.Attackers`／`Defenders`／`Civilians`，預設 230／100／30（`BattleSettings.Full…`），傭兵的守城、攻城任務也用這組人數。玩家永遠是 `Sides.First`，`BattlePlan.PlayerAttacks` 決定哪邊攻。
 - 攻方只剩玩家一人時，沒有人能推器械，守軍會自己開門出來找他（`Siege.ComeOut`）。
 
 ## 器械
