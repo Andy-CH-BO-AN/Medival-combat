@@ -53,7 +53,7 @@ namespace MedievalCombat.Arena
                 var bay = new Bay(deg * Mathf.Deg2Rad, 0f);
                 float outer = L.OuterD;
                 ArchLine low = new Opening(deg, true).Arch, high = new ArchLine(hw * 2f, 0f, 1.95f, 1.3f);
-                Portcullis(bay, low, 0.5f, low.Crown - 0.3f);
+                Portcullis(bay, low, 0.5f, low.Crown - (roadsOpen ? 0.08f : 0.3f)); // drawn up all the way for riders
 
                 // Floor (visual + collider): the stone runs out a little onto the sand and the apron.
                 paving.Tint = Color.white * 0.6f;

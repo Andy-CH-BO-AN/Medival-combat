@@ -89,6 +89,8 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool crowd = true;
         [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
         [SerializeField] private bool gatesOpen;
+        [Tooltip("Riders can come in from the country, along the roads to the city's five gates. With the gates open only.")]
+        [SerializeField] private bool roadsOpen;
 
         /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
         public const float FortressGate = 318f;

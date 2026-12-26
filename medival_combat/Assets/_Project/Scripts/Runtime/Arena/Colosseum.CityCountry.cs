@@ -232,7 +232,7 @@ namespace MedievalCombat.Arena
                     int pieces = Mathf.Max(1, Mathf.CeilToInt((road[i + 1] - road[i]).magnitude / 9f));
                     for (int k = 0; k < pieces; k++)
                     {
-                        way.Add(Bend(road, i + k / (float)pieces));
+                        way.Add(C.Bend(road, i + k / (float)pieces));
                     }
                 }
 
@@ -241,20 +241,12 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>A place along a line of points, rounded where it bends.</summary>
-        private static Vector2 Bend(Vector2[] line, float at)
-        {
-            int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, line.Length - 2);
-            float t = at - i;
-            Vector2 a = line[Mathf.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Mathf.Min(line.Length - 1, i + 2)];
-            return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
-        }
-
         /// <summary>A strip over the land, its edges frayed into the grass.</summary>
         private void Ribbon(List<Vector2> way, float half, Func<int, Color> colour, float above)
         {
             TownMesh ground = Grown(Part.Grass);
             int first = ground.VertexCount;
+            Vector3[] now = new Vector3[4], before = new Vector3[4];
             for (int i = 0; i < way.Count; i++)
             {
                 Vector2 along = (way[Mathf.Min(way.Count - 1, i + 1)] - way[Mathf.Max(0, i - 1)]).normalized;
@@ -264,7 +256,8 @@ namespace MedievalCombat.Arena
                     float off = (k == 0 ? -1.6f : k == 1 ? -1f : k == 2 ? 1f : 1.6f) * half * (0.9f + 0.2f * Mathf.PerlinNoise(way[i].x * 0.13f, way[i].y * 0.13f + k * 7f));
                     Vector2 p = way[i] + side * off;
                     bool edge = k == 0 || k == 3;
-                    ground.Vertex(OnLand(p.x, p.y, edge ? -0.25f : above), Vector3.up, p, colour(i));
+                    now[k] = OnLand(p.x, p.y, edge ? -0.25f : above);
+                    ground.Vertex(now[k], Vector3.up, p, colour(i));
                 }
 
                 if (i > 0)
@@ -274,8 +267,15 @@ namespace MedievalCombat.Arena
                     {
                         ground.Triangle(b + k, b + k + 4, b + k + 5);
                         ground.Triangle(b + k, b + k + 5, b + k + 1);
+                        if (OnTheRoads(now[k], 4f))
+                        {
+                            _collision.Triangle(before[k], now[k], now[k + 1], Vector3.up);
+                            _collision.Triangle(before[k], now[k + 1], before[k + 1], Vector3.up);
+                        }
                     }
                 }
+
+                (now, before) = (before, now);
             }
         }
 
@@ -329,7 +329,7 @@ namespace MedievalCombat.Arena
                 foreach (float s in new[] { -1f, 1f })
                 {
                     Vector2 along = (way[i + 1] - way[i]).normalized, p = way[i] + new Vector2(along.y, -along.x) * (s * (C.RiverHalf + Next(5f, 13f))) + along * Next(-6f, 6f);
-                    if (Chance(0.6f))
+                    if (Chance(0.6f) && !OnTheRoads(new Vector3(p.x, 0f, p.y), 3f))
                     {
                         FarTree(Chance(0.5f) ? Growth.Fig : Growth.Bush, OnLand(p.x, p.y, -0.1f), Next(0.6f, 1.1f));
                     }
@@ -403,6 +403,10 @@ namespace MedievalCombat.Arena
                 float x0 = length * i / 12f, x1 = length * (i + 1) / 12f;
                 Vector3 a = foot + along * x0 + Vector3.up * Top(x0), b = foot + along * x1 + Vector3.up * Top(x1);
                 road.Slab(a - side * half, a + side * half, b + side * half, b - side * half, Vector3.up, new Vector2(-half, x0), new Vector2(half, x0), new Vector2(half, x1), new Vector2(-half, x1));
+                if (roadsOpen)
+                {
+                    _collision.Quad(a - side * half, a + side * half, b + side * half, b - side * half, Vector3.up);
+                }
             }
 
             road.Tint = Color.white;
@@ -494,9 +498,9 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ farms and woods
 
-        private static bool Clear(Vector2 p, float from)
+        private bool Clear(Vector2 p, float from)
         {
-            if (C.FromLine(C.River, p, out _) < C.RiverHalf + 6f + from)
+            if (OnTheRoads(new Vector3(p.x, 0f, p.y), 1f + from) || C.FromLine(C.River, p, out _) < C.RiverHalf + 6f + from)
             {
                 return false;
             }

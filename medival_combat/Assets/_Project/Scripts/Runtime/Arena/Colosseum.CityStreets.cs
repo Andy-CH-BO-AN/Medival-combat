@@ -44,8 +44,15 @@ namespace MedievalCombat.Arena
 
             Land();
 
-            // Nobody gets farther than a few steps out of the gates.
-            Sweep(_unseen, C.WalkD, -2f, C.WalkD, 40f, Vector2.left);
+            // Nobody gets farther than a few steps out of the gates, unless riders are to come in there.
+            if (roadsOpen)
+            {
+                FenceTheRoads();
+            }
+            else
+            {
+                Sweep(_unseen, C.WalkD, -2f, C.WalkD, 40f, Vector2.left);
+            }
         }
 
         /// <summary>A flat ring between two offsets, its texture lying in the world's own metres.</summary>
@@ -107,6 +114,7 @@ namespace MedievalCombat.Arena
                     int a = first + r * wide + i;
                     ground.Triangle(a, a + 1, a + wide + 1);
                     ground.Triangle(a, a + wide + 1, a + wide);
+                    BearRiders(points[r, i], points[r, i + 1], points[r + 1, i + 1], points[r + 1, i]);
                 }
             }
         }

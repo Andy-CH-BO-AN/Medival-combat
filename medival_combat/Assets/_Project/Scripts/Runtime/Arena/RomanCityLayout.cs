@@ -358,6 +358,15 @@ namespace MedievalCombat.Arena
             return best;
         }
 
+        /// <summary>A place along a line of points, rounded where it bends.</summary>
+        public static Vector2 Bend(Vector2[] line, float at)
+        {
+            int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, line.Length - 2);
+            float t = at - i;
+            Vector2 a = line[Mathf.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Mathf.Min(line.Length - 1, i + 2)];
+            return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
+        }
+
         /// <summary>The lie of the land: level under the town, a valley for the river, hills that rise to the horizon.</summary>
         public static float Height(float x, float z)
         {

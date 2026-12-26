@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using UnityEngine;
+using C = MedievalCombat.Arena.RomanCityLayout;
+
+namespace MedievalCombat.Arena
+{
+    /// <summary>
+    /// The country outside the five gates that riders come over when the Roman city is invaded: a broad strip
+    /// along each gate road, as wide as a column of ten, narrow only where the western road crosses the river.
+    /// </summary>
+    public static class InvasionRoads
+    {
+        /// <summary>So far from the gate it goes (m), and half as wide it is.</summary>
+        public const float Length = 200f, Half = 22f;
+        /// <summary>Half the way over the bridge, between its parapets.</summary>
+        private const float BridgeHalf = 3.7f;
+        private const float Pace = 4f;
+
+        /// <summary>A place on the road: the way from the gate out into the country, and half the width of the strip.</summary>
+        public readonly struct Stage
+        {
+            public readonly Vector2 At, Outward;
+            public readonly float Half;
+
+            public Stage(Vector2 at, Vector2 outward, float half) => (At, Outward, Half) = (at, outward, half);
+
+            /// <summary>Its edge on the right hand of whoever rides out, or on the left (-1).</summary>
+            public Vector2 Edge(float side) => At + new Vector2(Outward.y, -Outward.x) * (Half * side);
+        }
+
+        private static List<Stage[]> _all;
+        /// <summary>One for each of <see cref="RomanCityLayout.MainStreets"/>, a stage every four metres, the first at the gate.</summary>
+        public static IReadOnlyList<Stage[]> All => _all ??= Survey();
+
+        private static List<Stage[]> Survey()
+        {
+            var all = new List<Stage[]>();
+            for (int gate = 0; gate < C.MainStreets.Length; gate++)
+            {
+                Vector2[] road = C.Roads[gate];
+                var stages = new List<Stage>();
+                const float fine = 0.004f;
+                float along = 0f;
+                Vector2 at = road[0];
+                for (float t = 0f; along <= Length && t < road.Length - 1; t += fine)
+                {
+                    Vector2 next = C.Bend(road, t + fine);
+                    if (along >= stages.Count * Pace)
+                    {
+                        float water = Mathf.SmoothStep(0f, 1f, (C.FromLine(C.River, at, out _) - 31f) / 17f);
+                        stages.Add(new Stage(at, (next - at).normalized, Mathf.Lerp(BridgeHalf, Half, water)));
+                    }
+
+                    along += (next - at).magnitude;
+                    at = next;
+                }
+
+                all.Add(stages.ToArray());
+            }
+
+            return all;
+        }
+
+        /// <summary>This place lies on one of the strips, or no farther beside it than this.</summary>
+        public static bool Holds(Vector2 p, float beside = 0f)
+        {
+            foreach (Stage[] road in All)
+            {
+                for (int i = 0; i < road.Length - 1; i++)
+                {
+                    Vector2 way = road[i + 1].At - road[i].At, off = p - road[i].At;
+                    if (off.sqrMagnitude > 50f * 50f)
+                    {
+                        continue;
+                    }
+
+                    float t = Mathf.Clamp01(Vector2.Dot(off, way) / way.sqrMagnitude);
+                    float half = Mathf.Lerp(road[i].Half, road[i + 1].Half, t) + beside;
+                    if (half > 0f && (off - way * t).sqrMagnitude < half * half)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The place so far from the gate (m), on the land, and the way towards the city from there.</summary>
+        public static (Vector3 at, Vector3 inward) From(int gate, float metres)
+        {
+            Stage stage = All[gate][Mathf.Clamp(Mathf.RoundToInt(metres / Pace), 0, All[gate].Length - 1)];
+            return (new Vector3(stage.At.x, C.Height(stage.At.x, stage.At.y), stage.At.y), new Vector3(-stage.Outward.x, 0f, -stage.Outward.y));
+        }
+
+        /// <summary>The city with these strips: all the ground of an invasion.</summary>
+        public static Bounds Ground
+        {
+            get
+            {
+                float reach = C.WalkD + 3f;
+                var bounds = new Bounds(Vector3.zero, new Vector3(2f * (ColosseumLayout.ArenaA + reach), 0f, 2f * (ColosseumLayout.ArenaB + reach)));
+                foreach (Stage[] road in All)
+                {
+                    foreach (Stage stage in road)
+                    {
+                        bounds.Encapsulate(new Vector3(stage.At.x - Half, 0f, stage.At.y - Half));
+                        bounds.Encapsulate(new Vector3(stage.At.x + Half, 0f, stage.At.y + Half));
+                    }
+                }
+
+                bounds.center = new Vector3(bounds.center.x, 9f, bounds.center.z);
+                bounds.size = new Vector3(bounds.size.x, 46f, bounds.size.z);
+                return bounds;
+            }
+        }
+    }
+}

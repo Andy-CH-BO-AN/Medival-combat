@@ -12,6 +12,13 @@ namespace MedievalCombat.Mounts
         private SoldierBody _body;
         private MeleeCombatant _fighter;
 
+        /// <summary>He looks up this often (s), and this far ahead (s).</summary>
+        private const float LooksEvery = 0.12f, LooksAhead = 0.3f;
+        /// <summary>With so much over his hips (m) he need not bend, and with so little he bends as far as he can (degrees).</summary>
+        private const float Free = 1.15f, Low = 0.85f, DeepestBow = 55f;
+        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+        private float _nextLook, _wantedBow, _bow;
+
         private void Awake()
         {
             _rider = GetComponent<Rider>();
@@ -27,8 +34,38 @@ namespace MedievalCombat.Mounts
                 return;
             }
 
+            Duck(mount);
             MountDefinition d = mount.Definition;
-            _body.Sit(mount.Saddle, mount.QuietSaddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _fighter.SaddleTurn, _rider.Seated);
+            _body.Sit(mount.Saddle, mount.QuietSaddle, new Vector3(0f, d.HipHeight, d.HipForward), d.Foot, d.KneesOut, _rider.Twist, _fighter.SaddleTurn, _rider.Seated, _bow);
+        }
+
+        /// <summary>Under a low vault he bends down over the neck of his mount.</summary>
+        private void Duck(Mount mount)
+        {
+            if (Time.time >= _nextLook)
+            {
+                _nextLook = Time.time + LooksEvery * Random.Range(0.8f, 1.2f); // not all of them in one frame
+                Vector3 hips = mount.QuietSaddle + Vector3.up * mount.Definition.HipHeight;
+                float room = Mathf.Min(Above(hips), Above(hips + mount.Velocity * LooksAhead));
+                _wantedBow = Mathf.InverseLerp(Free, Low, room) * DeepestBow;
+            }
+
+            _bow = Mathf.MoveTowards(_bow, _wantedBow, 220f * Time.deltaTime);
+        }
+
+        private static float Above(Vector3 hips)
+        {
+            float room = Free;
+            int count = Physics.RaycastNonAlloc(hips, Vector3.up, Hits, Free, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (Hits[i].distance < room && MeleeCombatant.IsEnvironment(Hits[i].collider)) // not his own head
+                {
+                    room = Hits[i].distance;
+                }
+            }
+
+            return room;
         }
     }
 }
