@@ -5,8 +5,8 @@ using UnityEngine;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// Nothing is written while they fight. A line tells what is coming when the horn is blown, and how it stands
-    /// is shown for as long as Tab is held.
+    /// Nothing is written while they fight. A line tells what is coming when the horn is blown, and when he has fallen
+    /// how long it takes until he is back; how it stands is shown for as long as Tab is held.
     /// </summary>
     public sealed class InvasionHud : MonoBehaviour
     {
@@ -38,6 +38,11 @@ namespace MedievalCombat.Invasions
                 MenuStyle.Fill(new Rect(0f, 0f, MenuStyle.Width, MenuStyle.Height), Color.black);
                 Say("城外揚起了塵土……", MenuStyle.Height * 0.5f, 0.8f);
                 return;
+            }
+
+            if (_invasion.IsAwaited)
+            {
+                Say($"你倒下了，{Mathf.CeilToInt(_invasion.ReturnsIn)} 秒後從競技場再出來　　A、D 換人看", MenuStyle.Height - 80f, 0.7f);
             }
 
             float since = _invasion.SinceState;

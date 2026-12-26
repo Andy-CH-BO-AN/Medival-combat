@@ -27,7 +27,7 @@ namespace MedievalCombat.Invasions
         private const float Apart = 1.1f, Minute = 60f;
         /// <summary>So many go with him at once, one behind the other this far apart (m).</summary>
         public const int AtOnce = 5;
-        private const float InLine = 1.4f, Step = 0.5f;
+        private const float InLine = 1.4f, Step = 0.5f, Leap = 15f;
         private const int Longest = 160;
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
@@ -111,10 +111,25 @@ namespace MedievalCombat.Invasions
             }
         }
 
+        /// <summary>He who led them has fallen: they run on to the arena by themselves.</summary>
+        public void LoseLeader()
+        {
+            foreach (DuelistBrain one in _led.ToArray())
+            {
+                _led.Remove(one);
+                Settle(one, _refuges.Find(r => r.IsLast));
+            }
+        }
+
         /// <summary>They go where he has gone, each a little behind the one before him; once he has brought them into the arena they find the way up by themselves.</summary>
         private void Follow()
         {
             Transform him = _levy.Player.transform;
+            if (_trail.Count > 0 && (him.position - _trail[_trail.Count - 1]).sqrMagnitude > Leap * Leap)
+            {
+                _trail.Clear(); // he has not walked there: he fell, and has come out of the arena
+            }
+
             Vector3 last = _trail.Count > 0 ? _trail[_trail.Count - 1] : him.position + Vector3.down;
             while ((him.position - last).sqrMagnitude > Step * Step)
             {

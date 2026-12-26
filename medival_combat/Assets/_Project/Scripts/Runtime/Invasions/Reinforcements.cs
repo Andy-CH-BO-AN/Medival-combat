@@ -18,8 +18,9 @@ namespace MedievalCombat.Invasions
     /// </summary>
     public sealed class Reinforcements : MonoBehaviour
     {
-        /// <summary>So long after a man has fallen another is ready (s); every so often some come out, no more than so many at once.</summary>
-        private const float ReadyAfter = 15f, WaveEvery = 6f;
+        /// <summary>So long after a man has fallen another is ready, and the player on his feet again (s); every so often some come out, no more than so many at once.</summary>
+        public const float ReadyAfter = 15f;
+        private const float WaveEvery = 6f;
         private const int Wave = 12;
         /// <summary>So many go together at most, and nobody sets out with fewer than that, unless he has waited for so long (s).</summary>
         private const int ColumnMost = 10, ColumnLeast = 4;

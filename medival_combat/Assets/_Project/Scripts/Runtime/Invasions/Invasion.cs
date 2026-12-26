@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
@@ -10,6 +11,7 @@ using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Lobby;
 using MedievalCombat.Modes;
+using MedievalCombat.Mounts;
 using MedievalCombat.Sieges;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,9 +20,10 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// The Germans ride into the Roman city by all five gates, and nothing stops them for good: whoever falls is
-    /// made up for from outside. What counts is how long the player holds, and how many senators live meanwhile. It takes the place of the duel in the
+    /// made up for from outside. What counts is how long the player holds, and how many senators live meanwhile. When he falls he watches the others for a
+    /// while and then comes out of the arena again, as they do. It takes the place of the duel in the
     /// arena's scene: <see cref="Prepare"/> before that is loaded.
-    /// Drawing up → the horn → fighting → over, when the player falls or the last senator.
+    /// Drawing up → the horn → fighting → over, when the last senator falls or the player gives up.
     /// </summary>
     [DefaultExecutionOrder(-30)] // before the squads
     public sealed class Invasion : MonoBehaviour
@@ -45,7 +48,12 @@ namespace MedievalCombat.Invasions
         private PlayerInputReader _reader;
         private PauseMenu _pauseMenu;
         private TrainingLook _look;
+        private Spectator _spectator;
+        private Mount _mount;
         private float _since, _held;
+        /// <summary>When the player is on his feet again, and when he begins to watch the others.</summary>
+        private float _returnsAt = float.PositiveInfinity, _watchesFrom = float.PositiveInfinity;
+        private const float WatchesAfter = 3f;
 
         /// <summary>The invasion that goes on in this scene; null where there is none.</summary>
         public static Invasion Active { get; private set; }
@@ -58,8 +66,11 @@ namespace MedievalCombat.Invasions
         public Senators Senators => _senators;
         public Host Host => _host;
         public float SinceState => Time.time - _since;
-        /// <summary>How long he has held out since they came (s); it stops when he falls.</summary>
+        /// <summary>How long the city has held out since they came (s); it stops when it is over.</summary>
         public float Held => Current == State.Fighting ? SinceState : _held;
+        /// <summary>The player lies there and will come out of the arena again; how much longer that takes (s).</summary>
+        public bool IsAwaited => !float.IsPositiveInfinity(_returnsAt);
+        public float ReturnsIn => Mathf.Max(0f, _returnsAt - Time.time);
         /// <summary>Raised once, when it is over.</summary>
         public event Action Decided;
 
@@ -111,6 +122,7 @@ namespace MedievalCombat.Invasions
             _garrison = gameObject.AddComponent<Garrison>();
             _senators = gameObject.AddComponent<Senators>();
             gameObject.AddComponent<InvasionHud>();
+            _spectator = gameObject.AddComponent<Spectator>();
             _combatInput = FindAnyObjectByType<PlayerCombatInput>();
             _player = _combatInput.GetComponent<MeleeCombatant>();
             _reader = _combatInput.GetComponent<PlayerInputReader>();
@@ -123,7 +135,7 @@ namespace MedievalCombat.Invasions
         {
             if (_player.TryGetComponent(out PlayerVitals vitals))
             {
-                vitals.AutoRespawn = false;
+                vitals.AutoRespawn = false; // where he comes back is only known then
             }
 
             yield return null; // the arena has been built
@@ -170,7 +182,7 @@ namespace MedievalCombat.Invasions
             PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
             if (post.IsGate && _plan.Player.Mount > 0)
             {
-                _plan.Mounts.GiveMount(_player, _plan.Player.Mount); // anywhere else it would only stand in the way
+                _mount = _plan.Mounts.GiveMount(_player, _plan.Player.Mount); // anywhere else it would only stand in the way
             }
         }
 
@@ -189,9 +201,97 @@ namespace MedievalCombat.Invasions
                 Enter(State.Fighting);
                 _horde.Charge();
             }
+
+            if (Time.time >= _watchesFrom)
+            {
+                _watchesFrom = float.PositiveInfinity;
+                if (_garrison.Standing > 0)
+                {
+                    _spectator.Watch(Comrades, _player.transform.position, () => Current == State.Over);
+                }
+            }
+
+            if (Time.time >= _returnsAt)
+            {
+                ComeBack();
+            }
         }
 
-        private void OnPlayerDied(Health health, HitInfo hit) => Finish();
+        // ------------------------------------------------------------------ he falls, and comes back
+
+        private void OnPlayerDied(Health health, HitInfo hit)
+        {
+            if (Current == State.Over)
+            {
+                return;
+            }
+
+            (_returnsAt, _watchesFrom) = (Time.time + Reinforcements.ReadyAfter, Time.time + WatchesAfter);
+            _look.Held = true;
+            _senators.LoseLeader();
+        }
+
+        /// <summary>His own squad, and when nobody is left of it all the others.</summary>
+        private IReadOnlyList<MeleeCombatant> Comrades()
+        {
+            List<MeleeCombatant> his = _garrison.His.Members.Where(m => m != null && !m.Self.IsDead).Select(m => m.Self).ToList();
+            return his.Count > 0 ? his : _garrison.Men;
+        }
+
+        /// <summary>He stands in one of the gates round the sand, whole again and with what he had in his hands; who holds a gate of the city gets another horse.</summary>
+        private void ComeBack()
+        {
+            (_returnsAt, _watchesFrom) = (float.PositiveInfinity, float.PositiveInfinity);
+            (Vector3 at, Vector3 inward) = Colosseum.Passages().OrderBy(p => Crowded(p.at)).First();
+            bool rides = _plan.Post.IsGate && _plan.Player.Mount > 0;
+            at += inward * (rides ? OutOfTheGate : 0f);
+            Vector3 place = NavGround.Current.TryPlace(at, rides, out Vector3 found, 2f) ? found : at;
+            if (_spectator.enabled)
+            {
+                _spectator.Stop();
+            }
+
+            var vitals = _player.GetComponent<PlayerVitals>();
+            vitals.WakeAt(place + Vector3.up * 0.05f, Quaternion.LookRotation(inward).eulerAngles.y);
+            vitals.Respawn();
+            _look.Held = false;
+            if (rides)
+            {
+                if (_mount != null && !_mount.IsDead && _mount.Rider == null)
+                {
+                    Destroy(_mount.gameObject);
+                }
+
+                _mount = _plan.Mounts.GiveMount(_player, _plan.Player.Mount);
+            }
+        }
+
+        /// <summary>On horseback he starts this far before the gate, on the sand (m).</summary>
+        private const float OutOfTheGate = 4f;
+
+        /// <summary>Enemies who would be upon him at once count most, and then who stands in the way.</summary>
+        private int Crowded(Vector3 at)
+        {
+            const float upon = 12f, inTheWay = 2.5f;
+            int crowded = _horde.Near(at, upon) * 100;
+            foreach (MeleeCombatant one in _garrison.Men)
+            {
+                crowded += one != null && !one.IsDead && (one.transform.position - at).sqrMagnitude < inTheWay * inTheWay ? 1 : 0;
+            }
+
+            return crowded;
+        }
+
+        // ------------------------------------------------------------------ over
+
+        /// <summary>He has had enough, and is paid for as long as he has held out.</summary>
+        public void GiveUp()
+        {
+            if (Current == State.Horn || Current == State.Fighting)
+            {
+                Finish();
+            }
+        }
 
         private void Finish()
         {
@@ -205,6 +305,7 @@ namespace MedievalCombat.Invasions
                 _look.Held = true;
             }
 
+            (_returnsAt, _watchesFrom) = (float.PositiveInfinity, float.PositiveInfinity);
             _held = Held;
             _senators.Credit(_held);
             Enter(State.Over);
@@ -214,7 +315,7 @@ namespace MedievalCombat.Invasions
             }
 
             _garrison.Leave();
-            if (!_player.IsDead)
+            if (_senators.Left == 0)
             {
                 _horde.Leave();
             }
