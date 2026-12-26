@@ -205,6 +205,11 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (able && ShootsRiding(dt))
+            {
+                return;
+            }
+
             if (able && MindsTowers(dt))
             {
                 return;

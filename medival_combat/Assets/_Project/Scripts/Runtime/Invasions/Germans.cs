@@ -44,6 +44,17 @@ namespace MedievalCombat.Invasions
             return new Look(new Foe(body, weapon, shield, "Horse"), clothes, Paints[rng.Next(Paints.Length)], rng.Next(GermanDress.Coats));
         }
 
+        /// <summary>In mail and helmet, on a horse in scales: that one comes as it is, or its scales would take the colour of its coat.</summary>
+        public static Look Heavy(Random rng) =>
+            new Look(new Foe("Soldier_VikingInfantry", "W_Spear_OneHand", Shield, "ArmouredHorse"), "Mail", Paints[rng.Next(Paints.Length)], 0);
+
+        /// <summary>With a hunter's bow, and lightly dressed.</summary>
+        public static Look HorseArcher(Random rng)
+        {
+            (string body, string clothes) = Bodies[rng.Next(Bodies.Length - 1)];
+            return new Look(new Foe(body, "W_HuntingBow", "", "Horse"), clothes, null, rng.Next(GermanDress.Coats));
+        }
+
         /// <summary>One of those who come on foot and climb the wall: they all have a shield to hold over their heads.</summary>
         public static Look Climber(Random rng)
         {
@@ -63,6 +74,8 @@ namespace MedievalCombat.Invasions
                 yield return new Foe(Bodies[i % Bodies.Length].body, Arms[i % Arms.Length].weapon, Arms[i % Arms.Length].shield, "Horse");
             }
 
+            yield return Heavy(new Random(1)).Man;
+            yield return HorseArcher(new Random(1)).Man;
             yield return Chief.Man;
         }
 

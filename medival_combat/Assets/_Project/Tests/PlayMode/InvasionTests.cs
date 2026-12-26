@@ -128,9 +128,9 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>The ladders are carried 126 m: that alone takes three quarters of a minute.</summary>
+        /// <summary>The ladders are carried 126 m and the ram is pushed 110 m, and then it needs a dozen blows: a minute and a half.</summary>
         [UnityTest]
-        public IEnumerator Climbers_ComeOverTheWallThatIsHeld_AndThroughTheGateWhenItIsNot()
+        public IEnumerator TheMenOnFoot_ClimbTheWallAndRamTheGateAtOnce_AndComeInWhenItBreaks()
         {
             yield return LoadInvasion("wall", 0, defended: false, climbers: 40);
             TestClock.Fast();
@@ -138,19 +138,59 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they set out");
             invasion.Player.Health.SetMax(100000f);
             Horde horde = invasion.Horde;
-            MeleeCombatant[] first = horde.Men.ToArray();
+            Assert.That((horde.IsShut(0), horde.IsShut(1)), Is.EqualTo((true, true)));
             Vector3 gate = Posts.All[0].Place;
-            MeleeCombatant[] here = first.OrderBy(m => (m.transform.position - gate).sqrMagnitude).Take(20).ToArray(), there = first.Except(here).ToArray();
-            Assert.That((horde.IsWallHeld(0), horde.IsWallHeld(1)), Is.EqualTo((true, false)), "he stands by the first gate");
+            MeleeCombatant[] here = horde.Men.OrderBy(m => (m.transform.position - gate).sqrMagnitude).Take(20).ToArray();
 
             yield return Until(() => here.Count(m => !m.IsDead && Colosseum.IsOnTheWalk(m.transform.position)) >= 3, 120f, "they climb to him");
-            Assert.That(horde.WallsOf(0).Ladders.Count(l => l.Stands != null), Is.GreaterThan(0));
-            Assert.That(horde.WallsOf(1).Ladders.Any(l => l.Stands != null), Is.False, "nobody needs them there");
-            Assert.That(there.Count(m => D(m.transform.position) < RomanCityLayout.WallD - 3f), Is.GreaterThan(15), "those came in by the gate");
+            Assert.That(horde.RamOf(0).Out, Is.LessThan(60f), "meanwhile the ram has come up the road");
+            yield return Until(() => !horde.IsShut(0) && !horde.IsShut(1), 90f, "both gates are broken in");
+            Assert.That(horde.RamOf(0).Blows, Is.GreaterThanOrEqualTo(Mathf.FloorToInt(CityDoors.Strength)));
 
             invasion.Player.GetComponent<FirstPersonMotor>().Teleport(Vector3.up * 0.05f, 0f); // on the sand
-            yield return Until(() => !horde.IsWallHeld(0), 6f, "the wall is theirs");
             yield return Until(() => here.Where(m => !m.IsDead).All(m => m.OnLadder == null && D(m.transform.position) < RomanCityLayout.WallD - 3f), 90f, "down into the city, or in by the gate");
+        }
+
+        /// <summary>The ram needs the better part of a minute to the gate, and over the bridge they ride behind it.</summary>
+        [UnityTest]
+        public IEnumerator UntilTheGateBreaks_TheRidersStandDrawnUpBeforeIt_AndLetTheRamThrough()
+        {
+            yield return LoadInvasion("temple", 60, defended: false, climbers: 40);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "the horn has been blown");
+            Horde horde = invasion.Horde;
+            MeleeCombatant[] riders = horde.Men.Where(m => m.Ride != null && !m.HasBow).ToArray();
+            yield return Until(() => horde.RamOf(0).Out < 12f && horde.RamOf(1).Out < 12f, 90f, "both rams have come to their gates");
+            bool Stands(MeleeCombatant m)
+            {
+                Vector3 to = Posts.All.Take(2).Select(p => p.Place - m.transform.position).OrderBy(v => v.sqrMagnitude).First();
+                to.y = 0f;
+                return m.IsDead || m.Ride == null || (Mathf.Abs(m.Ride.Motor.Speed) < 1f && to.magnitude > 50f && to.magnitude < 150f && Vector3.Angle(m.Ride.transform.forward, to) < 45f);
+            }
+
+            yield return Until(() => riders.Count(Stands) >= riders.Length * 9 / 10, 30f, "they stand on the road and look at the gate");
+            Assert.That(horde.IsShut(0) || horde.IsShut(1), Is.True, "all that before the gates are broken");
+        }
+
+        /// <summary>The archers stand in front until the ladders are up, which takes most of a minute.</summary>
+        [UnityTest]
+        public IEnumerator WhenTheGateBreaks_ThoseInArmourAreTheFirstThrough()
+        {
+            yield return LoadInvasion("temple", 60, defended: false, climbers: 40);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "the horn has been blown");
+            Horde horde = invasion.Horde;
+            Vector3 gate = Posts.All[0].Place;
+            MeleeCombatant[] archers = horde.Men.Where(m => m.Ride != null && m.HasBow && (m.transform.position - gate).sqrMagnitude < (m.transform.position - Posts.All[1].Place).sqrMagnitude).ToArray();
+            yield return Until(() => archers.All(m => m.IsDead || D(m.transform.position) < RomanCityLayout.WallD + 20f), 90f, "the archers are at the wall");
+            Assert.That(horde.IsShut(0), Is.True);
+            horde.DoorsOf(0).Strike(CityDoors.Strength);
+            bool IsThrough(MeleeCombatant m) => m.Ride != null && D(m.transform.position) < RomanCityLayout.WallD - 4f && (m.transform.position - gate).magnitude < 40f;
+            yield return Until(() => horde.Men.Any(IsThrough), 25f, "they are through");
+            Assert.That(horde.Men.First(IsThrough).Ride.Definition.name, Is.EqualTo("ArmouredHorse"));
+            yield return Until(() => horde.Men.Count(IsThrough) >= 10, 25f, "and the others after them");
         }
 
         private static MeleeCombatant Man(DuelistBrain brain) => brain.GetComponent<MeleeCombatant>();

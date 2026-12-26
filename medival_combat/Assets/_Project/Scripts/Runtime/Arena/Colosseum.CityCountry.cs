@@ -333,7 +333,7 @@ namespace MedievalCombat.Arena
 
         private void Bridge(Vector2 at, Vector2 way)
         {
-            const float length = C.BridgeLength, half = C.BridgeHalf, rise = 2.4f;
+            const float length = C.BridgeLength, half = C.BridgeHalf, rise = C.BridgeRise;
             var along = new Vector3(way.x, 0f, way.y);
             var side = new Vector3(along.z, 0f, -along.x);
             var foot = new Vector3(at.x, 0f, at.y) - along * (length * 0.5f);

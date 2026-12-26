@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
@@ -426,7 +427,7 @@ namespace MedievalCombat.AI
                     return null;
                 }
 
-                if (Sees(deck, best))
+                if (Sees(deck, best) && !(Mine != null && IsAmongHisOwn(best)))
                 {
                     _lookedAtUpTo = float.NegativeInfinity;
                     return best;
@@ -443,8 +444,18 @@ namespace MedievalCombat.AI
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
             Vector3 eye = deck != null ? deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight : Eye;
-            return !Blocked(eye, one.transform.position + Vector3.up * aimHeight - eye);
+            return !Blocked(eye, (Mine != null ? Chest(one) : one.transform.position + Vector3.up * aimHeight) - eye);
         }
+
+        /// <summary>Friends of his are at this one, or on the ladder that leads up to him: from below he would shoot them in the back.</summary>
+        private bool IsAmongHisOwn(MeleeCombatant one)
+        {
+            const float near = 3.5f;
+            Crowd.Near(one.transform.position, near, AtHim);
+            return AtHim.Exists(other => other != null && other != _self && !other.IsDead && Sides.AreFriends(_self, other) && Mathf.Abs(other.transform.position.y - one.transform.position.y) < near);
+        }
+
+        private static readonly List<MeleeCombatant> AtHim = new List<MeleeCombatant>();
 
         private float EyeHeight => _self.ViewAnchor != null ? _self.ViewAnchor.position.y - transform.position.y : 1.6f;
 

@@ -376,9 +376,10 @@ namespace MedievalCombat.Invasions
                 return true;
             }
 
-            foreach (Held held in _held)
+            for (int i = 0; i < _held.Count; i++)
             {
-                if (held.Abreast > 0 && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
+                Held held = _held[i]; // the gates come first
+                if (held.Abreast > 0 && !_horde.IsShut(i) && held.Men.Shell == null && Flat(at - held.Place).sqrMagnitude < Back * Back && at.y < SameFloor)
                 {
                     return true;
                 }
@@ -515,14 +516,15 @@ namespace MedievalCombat.Invasions
 
             _nextLook = Time.time + LooksEvery;
             _men.RemoveAll(m => m == null);
-            foreach (Held held in _held)
+            for (int i = 0; i < _held.Count; i++)
             {
+                Held held = _held[i];
                 if (held.Quota == 0 || held.IsLastLine)
                 {
                     continue;
                 }
 
-                int foes = _horde.Near(held.Place, Back, SameFloor), ours = OursNear(held.Place);
+                int foes = _horde.Near(held.Place, Back, SameFloor, inside: held.Abreast > 0 && _horde.IsShut(i)), ours = OursNear(held.Place);
                 held.TakenSince = foes >= Trouble && ours == 0 ? Mathf.Min(held.TakenSince, Time.time) : float.PositiveInfinity;
                 if (held.Lost)
                 {

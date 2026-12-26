@@ -10,7 +10,7 @@ namespace MedievalCombat.Arena
     /// a ram, the outermost first, and once the doors fly open the way is free. In its own space the wall's
     /// outer face is at z = 0 and +Z points outwards.
     /// </summary>
-    public sealed class CastleGate : MonoBehaviour
+    public sealed class CastleGate : MonoBehaviour, IBattered
     {
         public enum Barrier
         {

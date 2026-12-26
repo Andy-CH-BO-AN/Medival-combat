@@ -17,9 +17,12 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// The Germans. The riders, drawn up in bands of ten on the roads to the two gates, all charge at once, each band for
-    /// the gate at the end of its road and whoever holds it. The men on foot come along the outside of the wall with
-    /// ladders and climb it beside the gate (<see cref="Escalade"/>); when nobody holds the wall any more they go in by the gate too.
+    /// The Germans. The men on foot begin: some push a ram (<see cref="Ram"/>) up the road and batter the doors of the gate
+    /// (<see cref="CityDoors"/>), while the others come along the outside of the wall with ladders and climb it beside the
+    /// gate (<see cref="Escalade"/>). Until the doors give the riders stand drawn up on the roads to the two gates, in
+    /// bands of ten, and over the bridge behind the ram; those with bows stand before the wall and shoot at whoever holds it. Then the
+    /// few in armour charge in first, whoever stands there, and all the others after them; the archers come last.
+    /// When nobody holds the wall any more the men on foot go in by the gate too.
     /// Once a band is in it goes for the nearest place where there is something for it, strikes down whom it meets on the
     /// way, and goes on from there to another. For every one who falls another comes the same way.
     /// The men of each road have a chief with a banner: when he falls they ride back out for a while.
@@ -29,6 +32,18 @@ namespace MedievalCombat.Invasions
         private const int BandSize = 10, PerFrame = 6;
         /// <summary>The foremost bands stand so far from their gate (m), beyond the bridge in the west, two abreast and so far apart.</summary>
         private const float FirstRow = 134f, Rows = 9.4f, Beside = 10.5f, LastRow = 184f;
+        /// <summary>Before them the men of the ram, and the ram itself, which goes so fast (m, m/s). On the bridge the riders stay so far behind it, and nobody gets past it before it is so far beyond (m).</summary>
+        private const float RamsMenFrom = 118f, RamFrom = 110f, RamPace = 2.4f, BehindIt = 18f, ClearOfTheBridge = 10f;
+        /// <summary>The ladders have got to the wall by then: the archers' place is where they are carried (s).</summary>
+        private const float LaddersAreUp = 50f;
+        /// <summary>When the doors have given the others follow those in armour so much later, and the archers so much (s); and them no shield wall in the gate holds up any longer than this (s).</summary>
+        private const float OthersFollow = 1.5f, ArchersFollow = 25f, ArchersWait = 120f;
+        /// <summary>From so far off others come to the ram for those who fell at it (m).</summary>
+        private const float HelpAtTheRam = 70f;
+        /// <summary>The number of the band at the ram, where others have that of the flank they climb on.</summary>
+        private const int AtTheRam = Escalade.Flanks;
+        /// <summary>Those of them who have no hand on it stay so far behind it; and whoever comes has to be able to get here, so far out of the gate (m).</summary>
+        private const float BehindTheRam = 8f, BeforeTheGate = 8f;
         /// <summary>So many have to be missing on a road, or for so long (s), before more come up it.</summary>
         private const int Enough = 6;
         private const float LongEnough = 12f;
@@ -51,12 +66,14 @@ namespace MedievalCombat.Invasions
         /// <summary>From here on the road leads straight at the gate, and a band closes up for its charge (m from it); nearer than that there is no room for one.</summary>
         private const float ChargesFrom = 75f, RoomToCharge = 24f;
         /// <summary>
-        /// While nobody gets through a gate the riders stand drawn up on the road, looking at it, the first rows out of a
-        /// bow's shot (m from the gate), and leave a lane between them. Where the road is too narrow for two bands they
-        /// stand one behind the other, two by two, so far apart (m). The nearest few press on to the gate.
+        /// While nobody gets through a gate the riders stand drawn up on the road, looking at it, the first of them so far
+        /// from it and row behind row (m), and leave a lane for the ram between them. Where the road is too narrow for two
+        /// bands they stand one behind the other, two by two, so far apart (m). Behind a grating the nearest few press on to it.
         /// </summary>
-        private const float DrawnUpFrom = 70f, InFiles = 22f;
-        private const int AtOnce = 3, TwoByTwo = 2;
+        private const float DrawnUpFrom = 70f, DrawnUpRows = 12f, InFiles = 22f;
+        private const int AtOnce = 3, TwoByTwo = 2, DrawnUpAbreast = 4;
+        /// <summary>On a broad road a band charges in a wedge, and closes up behind its tip so far before the gate (m).</summary>
+        private const float ClosesUpAt = 40f;
         /// <summary>Over the bridge they follow each other so far apart, from middle to middle (m).</summary>
         private const float Follows = 22f;
         /// <summary>A band that is to go somewhere and has not got this far (m) in so long (s) is stuck.</summary>
@@ -76,17 +93,21 @@ namespace MedievalCombat.Invasions
         private sealed class Road
         {
             public int Gate, Bands;
-            public readonly Muster Riders = new Muster(), Climbers = new Muster();
-            /// <summary>Where nobody comes on foot: null.</summary>
+            public readonly Muster Riders = new Muster(), Archers = new Muster(), Climbers = new Muster();
+            /// <summary>Where nobody comes on foot: null; and then the gate's doors stand open from the start.</summary>
             public Escalade Walls;
+            public Ram Ram;
+            public CityDoors Doors;
             public FallingGate Grating;
             /// <summary>Who stands on the wall beside the gate, and whether that is anybody, once it has settled.</summary>
             public readonly List<MeleeCombatant> Above = new List<MeleeCombatant>();
             public bool WallHeld;
             public float OtherwiseSince = float.PositiveInfinity;
+            /// <summary>Nobody gets through the gate.</summary>
+            public bool IsBarred => !Doors.IsOpen || Grating.IsShut;
             /// <summary>Their men on foot climb: the wall is held, or nobody gets through the gate.</summary>
-            public bool Climbs => WallHeld || Grating.IsShut;
-            public int Standing => Riders.Standing + Climbers.Standing;
+            public bool Climbs => WallHeld || IsBarred;
+            public int Standing => Riders.Standing + Archers.Standing + Climbers.Standing;
             public MeleeCombatant Chief;
             public float ChiefFrom = float.NegativeInfinity;
             /// <summary>Until then its men are out of the city.</summary>
@@ -96,15 +117,25 @@ namespace MedievalCombat.Invasions
             public bool LostEarly;
         }
 
+        private enum Kind
+        {
+            Common,
+            /// <summary>In armour, on armoured horses. Others come for them who are not.</summary>
+            Heavy,
+            Archers,
+            OnFoot,
+        }
+
         private sealed class Band
         {
+            public Kind Kind;
             public Squad Squad;
             public Goal Goal;
             public Road Road;
             public float ThereSince = float.PositiveInfinity;
             /// <summary>The gate they come through, and where they go from there if that is settled.</summary>
             public Goal Gate, Then;
-            /// <summary>Of men on foot: up on the wall, and on which flank of the gate; null: they are riders.</summary>
+            /// <summary>Of men on foot: up on the wall, and on which flank of the gate, or at the ram; null: they are riders. Archers shoot from before that flank.</summary>
             public Goal Climb;
             public int Flank;
             public bool IsOnFoot => Climb != null;
@@ -113,6 +144,8 @@ namespace MedievalCombat.Invasions
             /// <summary>Nobody gets through the gate yet: how many stand before it in the line, and whether it is drawn up on the road, for only the first few press on; less than 0: it is not in the line.</summary>
             public int Rank = -1;
             public bool InLine;
+            /// <summary>Of archers: they stand before the wall and shoot at whoever is on it.</summary>
+            public bool Shoots;
             /// <summary>It is to go over the bridge before this gate, or is on it, and which way; less than 0: over none.</summary>
             public int Crosses = -1;
             public bool Inwards;
@@ -147,6 +180,7 @@ namespace MedievalCombat.Invasions
         private Goal _his;
         private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>(), _climbs = new List<Goal>();
         private bool _charges, _coming, _leaves;
+        private float _chargedAt;
         private float _nextLook, _nextShout;
         private int _made;
 
@@ -179,10 +213,16 @@ namespace MedievalCombat.Invasions
         /// <summary>Of each road: whether anybody holds the wall beside its gate, and the ladders for it.</summary>
         public bool IsWallHeld(int gate) => _roads[gate].WallHeld;
         public Escalade WallsOf(int gate) => _roads[gate].Walls;
+        /// <summary>The ram before a gate; null: nobody comes on foot. And the gate's doors.</summary>
+        public Ram RamOf(int gate) => _roads[gate].Ram;
+        public CityDoors DoorsOf(int gate) => _roads[gate].Doors;
+        /// <summary>Its doors still hold.</summary>
+        public bool IsShut(int gate) => gate < _roads.Count && !_roads[gate].Doors.IsOpen;
 
         /// <param name="refuges">Where those hide whom they have come for.</param>
         /// <param name="gratings">Of each gate that is attacked.</param>
-        public IEnumerator DrawUp(Levy levy, IReadOnlyList<Refuge> refuges, IReadOnlyList<FallingGate> gratings, GermanDress dress, PropMaterials materials)
+        /// <param name="doors">The same. They are shut where there is a ram to break them.</param>
+        public IEnumerator DrawUp(Levy levy, IReadOnlyList<Refuge> refuges, IReadOnlyList<FallingGate> gratings, IReadOnlyList<CityDoors> doors, GermanDress dress, PropMaterials materials)
         {
             InvasionPlan plan = levy.Plan;
             (_levy, _plan, _dress) = (levy, plan, dress);
@@ -191,15 +231,24 @@ namespace MedievalCombat.Invasions
             var taken = new List<Vector3>();
             for (int gate = 0; gate < gates; gate++)
             {
-                var road = new Road { Gate = gate, Grating = gratings[gate] };
-                road.Riders.Quota = plan.Riders * (gate + 1) / gates - plan.Riders * gate / gates;
-                road.Climbers.Quota = plan.Climbers * (gate + 1) / gates - plan.Climbers * gate / gates;
+                int Share(int all) => all * (gate + 1) / gates - all * gate / gates;
+                var road = new Road { Gate = gate, Grating = gratings[gate], Doors = doors[gate] };
+                int heavies = Share(plan.Heavies);
+                road.Archers.Quota = Share(plan.HorseArchers);
+                road.Riders.Quota = Share(plan.Riders) - road.Archers.Quota;
+                road.Climbers.Quota = Share(plan.Climbers);
                 _roads.Add(road);
-                int bands = Bands(road.Riders);
-                for (int b = 0; b < bands; b++)
+                road.Doors.Broke += () => ComeIn(road);
+                // In front the archers, who have to get to the wall first, then those in armour.
+                int common = road.Riders.Quota - heavies;
+                var bands = new List<(Kind kind, int men)>();
+                bands.AddRange(Enumerable.Range(0, Bands(road.Archers.Quota)).Select(b => (Kind.Archers, OfBand(road.Archers.Quota, b))));
+                bands.AddRange(Enumerable.Range(0, Bands(heavies)).Select(b => (Kind.Heavy, OfBand(heavies, b))));
+                bands.AddRange(Enumerable.Range(0, Bands(common)).Select(b => (Kind.Common, OfBand(common, b))));
+                for (int b = 0; b < bands.Count; b++)
                 {
-                    bool alone = b == bands - 1 && b % 2 == 0;
-                    yield return Raise(road, OnTheRoad(gate, FirstRow + b / 2 * Rows, alone ? 0f : b % 2 == 0 ? -Beside : Beside), OfBand(road.Riders, b), taken, PerFrame);
+                    bool alone = b == bands.Count - 1 && b % 2 == 0;
+                    yield return Raise(road, OnTheRoad(gate, FirstRow + b / 2 * Rows, alone ? 0f : b % 2 == 0 ? -Beside : Beside), bands[b].men, taken, PerFrame, bands[b].kind);
                 }
 
                 if (road.Climbers.Quota == 0)
@@ -208,18 +257,54 @@ namespace MedievalCombat.Invasions
                 }
 
                 road.Walls = Escalade.Build(transform, gate, materials);
-                for (int b = 0; b < Bands(road.Climbers); b++)
+                int onFoot = Bands(road.Climbers.Quota);
+                for (int b = 0; b < onFoot; b++)
                 {
-                    int flank = b % Escalade.Flanks;
-                    yield return Raise(road, road.Walls.Muster(flank, b / Escalade.Flanks), OfBand(road.Climbers, b), taken, PerFrame, flank);
+                    // The last of them have the ram.
+                    bool rams = b > 0 && b == onFoot - 1;
+                    int flank = rams ? AtTheRam : b % Escalade.Flanks;
+                    yield return Raise(road, rams ? OnTheRoad(gate, RamsMenFrom, 0f) : road.Walls.Muster(flank, b / Escalade.Flanks), OfBand(road.Climbers.Quota, b), taken, PerFrame, Kind.OnFoot, flank);
+                    if (rams)
+                    {
+                        road.Ram = BuildRam(road, materials);
+                        road.Doors.Shut();
+                    }
                 }
             }
         }
 
-        private static int Bands(Muster men) => Mathf.CeilToInt(men.Quota / (float)BandSize);
+        private static int Bands(int men) => Mathf.CeilToInt(men / (float)BandSize);
 
-        /// <summary>How many of them are in the band with this number.</summary>
-        private static int OfBand(Muster men, int band) => men.Quota * (band + 1) / Bands(men) - men.Quota * band / Bands(men);
+        /// <summary>How many of so many are in the band with this number.</summary>
+        private static int OfBand(int men, int band) => men * (band + 1) / Bands(men) - men * band / Bands(men);
+
+        /// <summary>
+        /// Up the middle of the road, and the last of it straight at the great way of the gate. When that is broken it is
+        /// drawn back to the side of the road, on the right hand of whoever rides in.
+        /// </summary>
+        private Ram BuildRam(Road road, PropMaterials materials)
+        {
+            const float straight = 6f, bent = 22f, drawnBack = 15f, turns = 12f, aside = 9.5f; // more than its own length straight, so that no part of it leaps when it begins to go aside
+            Vector3 face = Colosseum.FaceOf(road.Gate), outward = road.Doors.Outward, right = Vector3.Cross(Vector3.up, -outward);
+            float begins = Flat(face - InvasionRoads.Middle(road.Gate, 0f)).magnitude; // the road is measured from within the gate
+            Vector3 Way(float o) => Vector3.Lerp(face + outward * o, InvasionRoads.Middle(road.Gate, o + begins), Mathf.SmoothStep(0f, 1f, (o - straight) / (bent - straight)));
+            Vector3 Aside(float o)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, (o - straight) / turns);
+                return face + outward * Mathf.Lerp(o, 0.8f * o, t) + right * (aside * t);
+            }
+
+            return Ram.Build(RamModel.Build(transform, materials), road.Doors, Way, LandAt, -outward, RamFrom, RamPace, Aside, drawnBack);
+        }
+
+        /// <summary>How high the road lies here; the bridge over the river is higher than the land under it.</summary>
+        private static float LandAt(Vector3 at)
+        {
+            (Vector2 middle, Vector2 way) = C.Crossing;
+            Vector2 off = new Vector2(at.x, at.z) - middle;
+            bool onTheBridge = Mathf.Abs(Vector2.Dot(off, way)) < C.BridgeLength * 0.5f && Mathf.Abs(off.x * way.y - off.y * way.x) < C.BridgeHalf;
+            return onTheBridge ? C.BridgeEnd + C.BridgeRise : C.Height(at.x, at.z);
+        }
 
         /// <summary>So far from the gate and so much to the side (m), and the way inwards from there.</summary>
         private static (Vector3 at, Vector3 inward) OnTheRoad(int gate, float metres, float aside)
@@ -245,13 +330,13 @@ namespace MedievalCombat.Invasions
         }
 
         /// <summary>A band of this road, set out there, looking that way.</summary>
-        /// <param name="flank">On foot, to climb the wall on that flank of the gate; less than 0: riders.</param>
-        private IEnumerator Raise(Road road, (Vector3 at, Vector3 inward) from, int count, List<Vector3> taken, int perFrame, int flank = -1)
+        /// <param name="flank">Of men on foot: they climb the wall on that flank of the gate, or have the ram.</param>
+        private IEnumerator Raise(Road road, (Vector3 at, Vector3 inward) from, int count, List<Vector3> taken, int perFrame, Kind kind, int flank = 0)
         {
             (Vector3 at, Vector3 inward) = from;
-            bool rides = flank < 0;
-            Muster muster = rides ? road.Riders : road.Climbers;
-            List<Vector3> places = BattleGround.Ranks(_levy.Ground, at, inward, Posts.All[road.Gate].Place, count, rides, taken);
+            bool rides = kind != Kind.OnFoot;
+            Muster muster = kind == Kind.Archers ? road.Archers : rides ? road.Riders : road.Climbers;
+            List<Vector3> places = BattleGround.Ranks(_levy.Ground, at, inward, InvasionRoads.From(road.Gate, BeforeTheGate).at, count, rides, taken); // the gate may be shut
             Squad squad = _levy.Host.Raise(Sides.Second);
             squad.WayTo = _ => null; // each fights whom he meets, but they go where they are sent
             squad.Waits = at; // until all of it is there
@@ -259,8 +344,9 @@ namespace MedievalCombat.Invasions
             muster.Standing += count;
             foreach (Vector3 place in places)
             {
-                bool leads = rides && road.Chief == null && Time.time >= road.ChiefFrom;
-                Germans.Look look = leads ? Germans.Chief : rides ? Germans.Rider(_levy.Random) : Germans.Climber(_levy.Random);
+                bool leads = kind == Kind.Common && road.Chief == null && Time.time >= road.ChiefFrom;
+                Germans.Look look = leads ? Germans.Chief : kind == Kind.Heavy ? Germans.Heavy(_levy.Random) : kind == Kind.Archers ? Germans.HorseArcher(_levy.Random)
+                    : rides ? Germans.Rider(_levy.Random) : Germans.Climber(_levy.Random);
                 MeleeCombatant man = look.Man.Pick(_plan.Soldiers, _plan.Weapons, _plan.Mounts)
                     .Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform, place + Vector3.up * 0.05f, Quaternion.LookRotation(inward), _plan.Mounts);
                 _dress.Put(man, look);
@@ -282,8 +368,14 @@ namespace MedievalCombat.Invasions
 
             // Every other band on the player's road goes for his post, once it is through the gate.
             Vector3 inside = Posts.All[road.Gate].Place;
-            var band = new Band { Squad = squad, Road = road, Gate = new Goal { Before = inside, Place = inside }, Climb = rides ? null : new Goal { Before = inside, Place = inside }, Flank = Mathf.Max(0, flank) };
-            band.Then = rides && road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0 ? _his : null;
+            if (kind == Kind.Archers)
+            {
+                int OnThis(int side) => _bands.Where(b => b.Kind == Kind.Archers && b.Road == road && b.Flank == side).Sum(b => b.Squad.Standing);
+                flank = OnThis(1) < OnThis(0) ? 1 : 0;
+            }
+
+            var band = new Band { Kind = kind, Squad = squad, Road = road, Gate = new Goal { Before = inside, Place = inside }, Climb = rides ? null : new Goal { Before = inside, Place = inside }, Flank = flank };
+            band.Then = kind == Kind.Common && road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0 ? _his : null;
             squad.Ignores = place => IsNoneOfTheirs(band, place);
             Send(band, band.Gate);
             _bands.Add(band);
@@ -301,12 +393,14 @@ namespace MedievalCombat.Invasions
         // ------------------------------------------------------------------ the charge
 
         /// <summary>How many of them are on their feet so near to a place (m), and no more than so much above or below it.</summary>
-        public int Near(Vector3 place, float within, float above = float.PositiveInfinity)
+        /// <param name="inside">Only those who are in the city.</param>
+        public int Near(Vector3 place, float within, float above = float.PositiveInfinity, bool inside = false)
         {
             int near = 0;
             foreach (MeleeCombatant man in _men)
             {
-                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within && Mathf.Abs(man.transform.position.y - place.y) < above ? 1 : 0;
+                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within && Mathf.Abs(man.transform.position.y - place.y) < above
+                    && (!inside || Garrison.IsWithin(man.transform.position)) ? 1 : 0;
             }
 
             return near;
@@ -329,7 +423,7 @@ namespace MedievalCombat.Invasions
 
         public void Charge()
         {
-            _charges = true;
+            (_charges, _chargedAt) = (true, Time.time);
             foreach (Road road in _roads)
             {
                 LookUp(road);
@@ -371,6 +465,14 @@ namespace MedievalCombat.Invasions
         {
             _nextShout = Time.time + ShoutsEvery * (0.6f + 0.8f * (float)_levy.Random.NextDouble());
             Vector3 him = _levy.Player.transform.position;
+            if (IsShut(_plan.Post.Gate) && _levy.Random.NextDouble() < 0.5)
+            {
+                // Those who wait out on the road for the gate to give: hundreds of them, far off.
+                Vector3 from = Flat(InvasionRoads.From(_plan.Post.Gate, FirstRow).at - him);
+                SiegeSounds.Play(SoundId.MobRoar, him + Vector3.up * 2f + from.normalized * 24f, 0.6f, CueTuning.WarRoar);
+                return;
+            }
+
             List<MeleeCombatant> near = _men.FindAll(m => m != null && !m.IsDead && (m.transform.position - him).sqrMagnitude < Heard * Heard);
             if (near.Count > 0)
             {
@@ -556,7 +658,71 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ at the gate
 
-        /// <summary>Through it they go on at once. At a wall of shields they charge band after band, one at the tip and the others two by two, for no more get through a gate abreast: with their weight and that of those behind them they push it in.</summary>
+        /// <summary>The doors have given: a great shout, and those in armour ride.</summary>
+        private void ComeIn(Road road)
+        {
+            Vector3 at = road.Doors.Place + Vector3.up * 2f;
+            SiegeSounds.Play(SoundId.WoodCrash, at, 1f, 0.75f, matters: true);
+            SiegeSounds.Play(SoundId.MobRoar, at + road.Doors.Outward * 6f, 1f, CueTuning.WarRoar, matters: true);
+            _nextLook = 0f;
+        }
+
+        /// <summary>It is its turn to go into the gate: once the doors have given, and those in armour a moment before the others.</summary>
+        private static bool MayGoIn(Band band)
+        {
+            Road road = band.Road;
+            return road.Doors.IsOpen && (road.Ram == null || band.Kind == Kind.Heavy || Time.time >= road.Doors.OpenedAt + OthersFollow);
+        }
+
+        /// <summary>
+        /// Of archers: once the ladders are at the wall they shoot from before it, as long as the gate holds and a good while after,
+        /// for they come in last. Those who are behind others on the road stay there.
+        /// </summary>
+        private bool ShootsAtTheWall(Band band)
+        {
+            Road road = band.Road;
+            if (band.Kind != Kind.Archers || band.Goal != band.Gate || road.Ram == null || !band.Squad.Riding)
+            {
+                return false;
+            }
+
+            float since = Time.time - road.Doors.OpenedAt;
+            bool goesIn = road.Doors.IsOpen && since >= ArchersFollow && (since >= ArchersWait || (!road.Grating.IsShut && ShieldsIn(band.Gate.Place) == null));
+            float bridgeEnds = InvasionRoads.NarrowOf(road.Gate).from;
+            bool isRamInTheWay = !road.Doors.IsOpen && bridgeEnds > 0f && road.Ram.Out > bridgeEnds - ClearOfTheBridge;
+            return !goesIn && (band.Shoots || ((Time.time > _chargedAt + LaddersAreUp || road.Walls.IsUp(band.Flank)) && band.Rank >= 0 && !isRamInTheWay
+                && !_bands.Exists(b => b.Road == road && b.Kind != Kind.Archers && b.InLine && b.Rank < band.Rank && b.Squad.Standing > 0)));
+        }
+
+        /// <summary>Whoever is free takes hold of the ram, those who came with it first.</summary>
+        private void ManTheRam(Road road)
+        {
+            if (road.Ram == null)
+            {
+                return;
+            }
+
+            road.Ram.Goes = !road.IsAway && !_leaves;
+            if (!road.Ram.Goes)
+            {
+                road.Ram.DismissCrew();
+            }
+
+            IEnumerable<DuelistBrain> OnFoot(bool its) => _bands.Where(b => b.Road == road && b.IsOnFoot && b.Storms && b.Flank == AtTheRam == its).SelectMany(b => b.Squad.Members);
+            while (road.Ram.NeedsCrew && road.Ram.Crew < road.Ram.Places)
+            {
+                Vector3 at = road.Ram.transform.position;
+                DuelistBrain next = Escalade.Nearest(at, OnFoot(its: true)) ?? Escalade.Nearest(at, OnFoot(its: false), HelpAtTheRam);
+                if (next == null)
+                {
+                    break;
+                }
+
+                road.Ram.TakeOn(next);
+            }
+        }
+
+        /// <summary>Through it they go on at once. At a wall of shields they charge band after band, in a wedge where the road is broad, and behind its tip two by two before the gate, for no more get through that abreast: with their weight and that of those behind them they push it in.</summary>
         private void Storm(Band band)
         {
             if (IsThrough(band))
@@ -564,6 +730,14 @@ namespace MedievalCombat.Invasions
                 Send(band, band.Then != null && IsWorthIt(band.Then, band) ? band.Then : Next(band));
                 band.Then = null;
                 return;
+            }
+
+            if (!band.IsOnFoot && !band.Squad.Riding && band.Squad.Standing > 0 && band.Road.Ram != null && !band.Road.Doors.IsOpen)
+            {
+                // Without their horses they go up the ladders with the others; whoever still has one gets off there.
+                band.Flank = band.Flank % Escalade.Flanks;
+                Vector3 there = band.Road.Walls.Rally(band.Flank);
+                band.Climb = new Goal { Before = there, Place = there, OnFoot = true };
             }
 
             if (band.IsOnFoot)
@@ -574,10 +748,10 @@ namespace MedievalCombat.Invasions
 
             Squad shields = ShieldsIn(band.Gate.Place);
             float left = InvasionRoads.Along(band.Road.Gate, band.Squad.Centre);
-            if (shields != null && !band.HasCharged && band.Squad.Riding && band.Squad.Wedge == null && !band.Road.Grating.IsShut && left < ChargesFrom && left > RoomToCharge
+            if (shields != null && !band.HasCharged && band.Squad.Riding && band.Squad.Wedge == null && !band.Road.Grating.IsShut && MayGoIn(band) && left < ChargesFrom && left > RoomToCharge
                 && !_bands.Exists(b => b != band && b.Road == band.Road && b.Storms && b.HasCharged && b.Squad.Riding && b.Squad.Wedge == null && Flat(b.Squad.Centre - band.Gate.Place).sqrMagnitude < RoomToCharge * RoomToCharge))
             {
-                band.HasCharged = band.Squad.ChargeInWedge(shields, once: true, file: true); // else it would run into the backs of those who are at it: it presses on as it is
+                band.HasCharged = band.Squad.ChargeInWedge(shields, once: true, InvasionRoads.NarrowOf(band.Road.Gate).to > 0f ? float.PositiveInfinity : ClosesUpAt); // else it would run into the backs of those who are at it: it presses on as it is
             }
         }
 
@@ -594,13 +768,18 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            Goal goal = road.Climbs && road.Walls != null ? band.Climb : band.Gate;
+            bool rams = band.Flank == AtTheRam;
+            Goal goal = (rams ? !road.Doors.IsOpen : road.Climbs) && road.Walls != null ? band.Climb : band.Gate;
             if (band.Goal != goal)
             {
                 Send(band, goal);
             }
 
-            if (goal == band.Climb)
+            if (goal == band.Climb && rams)
+            {
+                goal.Before = goal.Place = road.Ram.Place(road.Ram.Out + BehindTheRam); // ready to take the place of the next who falls
+            }
+            else if (goal == band.Climb)
             {
                 Vector3 top = road.Walls.Rally(band.Flank);
                 goal.Before = goal.Place = road.Walls.IsUp(band.Flank) ? FarthestAbove(road, band.Flank, top) : top;
@@ -667,64 +846,82 @@ namespace MedievalCombat.Invasions
 
         private void SetLadders(Road road)
         {
+            ManTheRam(road);
             if (road.Walls != null)
             {
                 road.Walls.Climb(road.Climbs && !road.IsAway && !_leaves, flank => _bands.Where(b => b.Road == road && b.IsOnFoot && b.Flank == flank && b.Storms).SelectMany(b => b.Squad.Members));
             }
         }
 
-        /// <summary>Nobody gets through the gate: only the nearest go right up to it, and the others stand drawn up.</summary>
+        /// <summary>Nobody gets through the gate: they stand drawn up on the road, and only the nearest go right up to a grating.</summary>
         /// <param name="place">Where it goes: into the gate, or to its place on the road.</param>
         private bool HasRoom(Band band, out Vector3 place)
         {
             place = band.Gate.Place;
-            if (!band.Road.Grating.IsShut)
+            bool goes = MayGoIn(band);
+            if (goes && !band.Road.Grating.IsShut)
             {
                 return true;
             }
 
             LineUp(band.Road);
-            if (band.Rank < AtOnce)
+            int press = goes ? AtOnce : 0;
+            if (band.Rank < press)
             {
                 return true;
             }
 
-            DrawUp(band, out place);
+            DrawUp(band, band.Rank - press, out place);
             return false;
         }
 
-        /// <summary>Whoever is nearer to the gate stands further in front, and when one of them is gone those behind it move up: so nobody rides back through the others.</summary>
+        /// <summary>Whoever is nearer to the gate stands further in front, but the archers first and then those in armour as long as the doors hold; and when one of them is gone those behind it move up: so nobody rides back through the others.</summary>
         private void LineUp(Road road)
         {
             const float behindThem = 10000f;
             int rank = 0;
-            foreach (Band band in _bands.Where(b => b.Road == road && !b.IsOnFoot && b.Storms && b.Squad.Riding && b.Squad.Standing > 0)
-                .OrderBy(b => b.Rank >= 0 ? b.Rank : behindThem + Metres(road.Gate, b.Squad.Centre)).ToList())
+            foreach (Band band in _bands.Where(b => b.Road == road && !b.IsOnFoot && b.Storms && !b.Shoots && b.Squad.Riding && b.Squad.Standing > 0)
+                .OrderBy(b => b.Rank >= 0 ? b.Rank : behindThem * (road.Doors.IsOpen ? 1f : b.Kind == Kind.Archers ? 1f : b.Kind == Kind.Heavy ? 2f : 3f) + Metres(road.Gate, b.Squad.Centre)).ToList())
             {
                 band.Rank = rank++;
             }
         }
 
-        /// <summary>To its place on the road, by how many are before it.</summary>
-        private static void DrawUp(Band band, out Vector3 place)
+        /// <summary>To its place on the road, by how many are before it. Over the bridge they go behind the ram; those for whom there is no room yet stay where they are.</summary>
+        private static void DrawUp(Band band, int before, out Vector3 place)
         {
-            int gate = band.Road.Gate, left = band.Rank - AtOnce;
+            Road road = band.Road;
+            int gate = road.Gate, left = before;
             float metres = DrawnUpFrom;
-            for (; metres < LastRow; metres += InvasionRoads.IsNarrow(gate, metres) ? InFiles : Rows)
+            if (road.Ram != null && !road.Doors.IsOpen && InvasionRoads.NarrowOf(gate).to > 0f)
+            {
+                metres = Mathf.Max(metres, road.Ram.Out + BehindIt);
+            }
+
+            for (; metres < LastRow; metres += InvasionRoads.IsNarrow(gate, metres) ? InFiles : DrawnUpRows)
             {
                 bool narrow = InvasionRoads.IsNarrow(gate, metres);
                 if (left < (narrow ? 1 : 2))
                 {
-                    band.Squad.FilesAtMost = narrow ? TwoByTwo : 6;
-                    break;
+                    Vector3 inward;
+                    (place, inward) = OnTheRoad(gate, metres, narrow ? 0f : left == 0 ? -Beside : Beside);
+                    (band.Squad.WaitsFacing, band.Squad.FilesAtMost) = (inward, narrow ? TwoByTwo : DrawnUpAbreast);
+                    return;
                 }
 
                 left -= narrow ? 1 : 2;
             }
 
-            Vector3 inward;
-            (place, inward) = OnTheRoad(gate, metres, InvasionRoads.IsNarrow(gate, metres) ? 0f : left == 0 ? -Beside : Beside);
-            band.Squad.WaitsFacing = inward;
+            place = band.Squad.Waits ?? band.Squad.Centre;
+        }
+
+        /// <summary>Before the wall on its flank, beside the ladders, one band beside the other.</summary>
+        private void ToTheWall(Band band, out Vector3 place)
+        {
+            int beside = _bands.TakeWhile(b => b != band).Count(b => b.Road == band.Road && b.Shoots && b.Flank == band.Flank && b.Squad.Standing > 0);
+            Vector3 facing;
+            (place, facing) = band.Road.Walls.ArchersPlace(band.Flank, beside);
+            (band.Squad.WaitsFacing, band.Squad.FilesAtMost) = (facing, DrawnUpAbreast);
         }
 
         // ------------------------------------------------------------------ over the bridge
@@ -858,8 +1055,19 @@ namespace MedievalCombat.Invasions
             bool rides = band.Squad.Riding || band.Squad.Standing == 0; // on foot they go all the way
             Vector3 goal = rides ? band.Goal.Before : band.Goal.Place;
             (band.Squad.WaitsFacing, band.Squad.FilesAtMost) = (null, 6);
-            band.InLine = rides && !band.IsOnFoot && band.Goal == band.Gate && !HasRoom(band, out goal);
-            band.Rank = band.Storms && band.Road.Grating.IsShut ? band.Rank : -1;
+            band.Shoots = ShootsAtTheWall(band);
+            (band.Squad.Skirmishes, band.Squad.Presses) = (band.Shoots, band.Storms && !band.Shoots);
+            if (band.Shoots)
+            {
+                ToTheWall(band, out goal);
+                band.InLine = true; // whom they meet on the way there is the affair of those on foot
+            }
+            else
+            {
+                band.InLine = rides && !band.IsOnFoot && band.Goal == band.Gate && !HasRoom(band, out goal);
+            }
+
+            band.Rank = band.Storms && !band.Shoots && (band.InLine || band.Road.Grating.IsShut) ? band.Rank : -1;
             band.Crosses = -1;
             if (rides && !band.IsOnFoot)
             {
@@ -912,7 +1120,7 @@ namespace MedievalCombat.Invasions
             float least = float.PositiveInfinity;
             foreach (Road road in _leaves ? _roads : new List<Road> { band.Road })
             {
-                Vector3 end = band.IsOnFoot && road.Walls != null ? _leaves ? road.Walls.Arrival(band.Flank).at : road.Walls.Rest(band.Flank)
+                Vector3 end = band.IsOnFoot && road.Walls != null ? _leaves ? road.Walls.Arrival(band.Flank % Escalade.Flanks).at : road.Walls.Rest(band.Flank % Escalade.Flanks)
                     : InvasionRoads.From(road.Gate, _leaves ? LastRow : band.Squad.Riding || band.Squad.Standing == 0 ? FirstRow : OutsideOnFoot).at;
                 if ((end - from).sqrMagnitude < least)
                 {
@@ -938,7 +1146,7 @@ namespace MedievalCombat.Invasions
                     break;
                 }
 
-                foreach (Muster muster in new[] { road.Riders, road.Climbers })
+                foreach (Muster muster in new[] { road.Riders, road.Archers, road.Climbers })
                 {
                     if (road.IsAway || _leaves)
                     {
@@ -954,7 +1162,7 @@ namespace MedievalCombat.Invasions
 
                     int count = Mathf.Min(missing, BandSize);
                     var taken = _men.Where(m => m != null && !m.IsDead).Select(m => m.transform.position).ToList();
-                    if (muster == road.Riders)
+                    if (muster != road.Climbers)
                     {
                         if (!IsOutOfSight(InvasionRoads.From(road.Gate, LastRow).at))
                         {
@@ -963,13 +1171,20 @@ namespace MedievalCombat.Invasions
 
                         muster.ShortSince = float.PositiveInfinity;
                         CameLater += count;
-                        yield return Raise(road, OnTheRoad(road.Gate, LastRow, 0f), count, taken, 1);
+                        yield return Raise(road, OnTheRoad(road.Gate, LastRow, 0f), count, taken, 1, muster == road.Archers ? Kind.Archers : Kind.Common);
+                    }
+                    else if (road.Ram != null && !road.Doors.IsOpen && _bands.Where(b => b.Road == road && b.Flank == AtTheRam).Sum(b => b.Squad.Standing) < road.Ram.Places && IsOutOfSight(InvasionRoads.From(road.Gate, LastRow).at))
+                    {
+                        // To the ram, up the road.
+                        muster.ShortSince = float.PositiveInfinity;
+                        CameLater += count;
+                        yield return Raise(road, OnTheRoad(road.Gate, LastRow, 0f), count, taken, 1, Kind.OnFoot, AtTheRam);
                     }
                     else if (TryFindFlank(road, out int flank))
                     {
                         muster.ShortSince = float.PositiveInfinity;
                         CameLater += count;
-                        yield return Raise(road, road.Walls.Arrival(flank), count, taken, 1, flank);
+                        yield return Raise(road, road.Walls.Arrival(flank), count, taken, 1, Kind.OnFoot, flank);
                     }
                 }
             }
@@ -983,7 +1198,7 @@ namespace MedievalCombat.Invasions
         /// <summary>The flank with the fewer of them left where he does not see them come.</summary>
         private bool TryFindFlank(Road road, out int flank)
         {
-            var left = new int[Escalade.Flanks];
+            var left = new int[Escalade.Flanks + 1];
             foreach (Band band in _bands)
             {
                 left[band.Flank] += band.Road == road && band.IsOnFoot ? band.Squad.Standing : 0;

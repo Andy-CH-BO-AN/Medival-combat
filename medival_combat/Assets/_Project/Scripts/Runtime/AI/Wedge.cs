@@ -57,14 +57,16 @@ namespace MedievalCombat.AI
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
         private readonly List<DuelistBrain> _riders = new List<DuelistBrain>();
-        private readonly bool _once, _file;
+        private readonly bool _once;
+        private readonly float _closesUpAt;
+        private bool _file;
         private float _since;
 
         /// <param name="once">One charge, and then everybody fights for himself.</param>
-        /// <param name="file">One at the tip, and behind him two by two.</param>
-        internal Wedge(IEnumerable<DuelistBrain> riders, bool once, bool file = false)
+        /// <param name="closesUpAt">So far before their target (m) they close up: one at the tip, and behind him two by two.</param>
+        internal Wedge(IEnumerable<DuelistBrain> riders, bool once, float closesUpAt = 0f)
         {
-            (_once, _file) = (once, file);
+            (_once, _closesUpAt, _file) = (once, closesUpAt, float.IsPositiveInfinity(closesUpAt));
             _riders.AddRange(riders);
             _riders.Sort((a, b) => b.Self.Weapon.Couchable.CompareTo(a.Self.Weapon.Couchable)); // if they are too many, lances rather than swords
             if (_riders.Count > MostRiders)
@@ -276,6 +278,12 @@ namespace MedievalCombat.AI
             if (left > TurnsUntil)
             {
                 Facing = Vector3.RotateTowards(Facing, to / left, Turning * Mathf.Deg2Rad * dt, 0f);
+            }
+
+            if (!_file && left < _closesUpAt)
+            {
+                _file = true;
+                FindPlaces();
             }
 
             float astray = Astray;

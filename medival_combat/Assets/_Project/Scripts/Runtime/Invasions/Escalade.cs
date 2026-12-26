@@ -118,6 +118,17 @@ namespace MedievalCombat.Invasions
         /// <summary>Where they go when they are called back.</summary>
         public Vector3 Rest(int flank) => Beside(flank, CalledBack).at;
 
+        /// <summary>Where a band of mounted archers stands beside the ladders, within a bow's shot of whoever holds the wall and inside the men's lane, the next beyond the one before it; and the way to the wall from there.</summary>
+        public (Vector3 at, Vector3 facing) ArchersPlace(int flank, int band)
+        {
+            const float first = 40f, next = 18f, d = C.WallD + 8f;
+            Vector3 tower = Colosseum.BesideGate(_gate, flank, 0f).at;
+            C.Locate(tower.x, tower.z, out float theta, out _);
+            theta = C.Step(theta, Onwards(flank) * (first + band * next), d);
+            Vector3 at = L.Point(theta, d);
+            return (at, (L.Point(theta, C.WallD) - at).normalized);
+        }
+
         /// <summary>One of the ladders on that flank stands.</summary>
         public bool IsUp(int flank) => _ladders[flank].Exists(l => l.Stands != null);
 
@@ -156,7 +167,7 @@ namespace MedievalCombat.Invasions
 
                     while (ladder.NeedsCrew && ladder.Crew < ladder.Places)
                     {
-                        DuelistBrain next = Nearest(ladder, men(flank));
+                        DuelistBrain next = Nearest(ladder.transform.position, men(flank));
                         if (next == null)
                         {
                             break;
@@ -168,19 +179,20 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        private static DuelistBrain Nearest(AssaultLadder ladder, IEnumerable<DuelistBrain> men)
+        /// <summary>The nearest of them who could lend a hand here: outside the wall, on the ground and with nothing better to do; null: nobody.</summary>
+        internal static DuelistBrain Nearest(Vector3 there, IEnumerable<DuelistBrain> men, float within = float.PositiveInfinity)
         {
             DuelistBrain best = null;
-            float least = float.PositiveInfinity;
+            float least = within * within;
             foreach (DuelistBrain man in men)
             {
-                if (man == null || man.Self.IsDead || !man.enabled || man.Station != null || man.Self.OnLadder != null || IsFighting(man))
+                if (man == null || man.Self.IsDead || man.Self.Ride != null || !man.enabled || man.Station != null || man.Self.OnLadder != null || IsFighting(man))
                 {
                     continue;
                 }
 
                 Vector3 at = man.transform.position;
-                float far = (at - ladder.transform.position).sqrMagnitude;
+                float far = (at - there).sqrMagnitude;
                 if (far >= least)
                 {
                     continue;

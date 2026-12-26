@@ -44,6 +44,7 @@ namespace MedievalCombat.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
             PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
             PlayerPrefs.SetInt(HintsKey, _hints);

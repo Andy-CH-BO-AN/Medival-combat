@@ -328,7 +328,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The bridge's length, half its breadth and the height of its deck at either end.</summary>
-        public const float BridgeLength = 58f, BridgeHalf = 4.2f, BridgeEnd = 0.4f;
+        public const float BridgeLength = 58f, BridgeHalf = 4.2f, BridgeEnd = 0.4f, BridgeRise = 2.4f;
         private static (Vector2 at, Vector2 way)? _crossing;
 
         /// <summary>Where the western road crosses the river, in the middle of the bridge, and the way over it out of town.</summary>
