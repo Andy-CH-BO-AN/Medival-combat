@@ -39,12 +39,12 @@ namespace MedievalCombat.Tests
 
         private static T Load<T>(string path) where T : UnityEngine.Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
-        private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0)
+        private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0, float heartened = 60f)
         {
             Horde.Folder = Application.temporaryCachePath;
             Invasion.Prepare(new InvasionPlan
             {
-                Post = Posts.Of(post), Riders = riders, Climbers = climbers, Defended = defended, Warning = 1f, Seed = 1,
+                Post = Posts.Of(post), Riders = riders, Climbers = climbers, Defended = defended, Warning = 1f, Heartened = heartened, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             });
@@ -382,9 +382,9 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>They have to ride 134 m in before that, and out again: some 40 s.</summary>
+        /// <summary>They have to ride 134 m in before that, which takes some 25 s; to turn back they would need a few seconds more.</summary>
         [UnityTest]
-        public IEnumerator WhenTheirChiefFalls_ThoseOfHisRoadRideBackOut()
+        public IEnumerator WhenTheirChiefFalls_TheyFightOn_AndItIsTheOthersWhoTakeHeart()
         {
             yield return LoadInvasion("wall", 20, defended: false);
             TestClock.Fast();
@@ -400,7 +400,38 @@ namespace MedievalCombat.Tests
             Assert.That(his, Is.Not.Empty);
             yield return Until(() => his.All(m => D(m.transform.position) < RomanCityLayout.WallD - 5f), 60f, "they are in the city");
             Fell(chief);
-            yield return Until(() => his.All(m => D(m.transform.position) > RomanCityLayout.WallD + 5f), Horde.StayAway, "they have ridden out again");
+            Assert.That((Morale.IsHigh(invasion.Player.Side), Morale.IsHigh(chief.Side)), Is.EqualTo((true, false)));
+            const float turnsBackWithin = 10f;
+            float end = Time.time + turnsBackWithin;
+            while (Time.time < end)
+            {
+                Assert.That(his.Where(m => !m.IsDead).Select(m => D(m.transform.position)), Is.All.LessThan(RomanCityLayout.WallD + 3f), "somebody rides out again");
+                yield return null;
+            }
+        }
+
+        /// <summary>They go for riders who have 134 m to come, and have to walk back from where they met them: a minute or so.</summary>
+        [UnityTest]
+        public IEnumerator WhenTheirChiefFalls_ThePickedMenGoOut_AndAreBackBeforeTheirTunnelsAfterwards()
+        {
+            yield return LoadInvasion("temple", 20, defended: true, heartened: 20f);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            Garrison.Held[] tunnels = invasion.Garrison.Places.Where(p => p.IsLastLine).ToArray();
+            Assert.That(tunnels.Length, Is.EqualTo(2));
+            float Away(Garrison.Held held)
+            {
+                Vector3[] men = held.Squads[0].Members.Where(m => m != null && !Man(m).IsDead).Select(m => m.transform.position).ToArray();
+                Assert.That(men, Is.Not.Empty, $"nobody is left of those before {held.Name}");
+                return men.Average(m => (m - held.Place).magnitude);
+            }
+
+            Assert.That(tunnels.Select(Away), Is.All.LessThan(15f), "they stand before their tunnels");
+            Fell(invasion.Horde.Chiefs.First());
+            yield return Until(() => tunnels.All(t => Away(t) > 25f), 20f, "they go for the enemy");
+            yield return Until(() => tunnels.All(t => Away(t) < 15f), 90f, "they are back");
         }
 
         /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>

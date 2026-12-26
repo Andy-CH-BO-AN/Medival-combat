@@ -156,7 +156,7 @@ namespace MedievalCombat.Combat
         /// <summary>What the mounts' speed adds to this blow (m/s): 0 when nobody rides.</summary>
         private float RideSpeed(Health owner, Vector3 point, Vector3 travelWorld, bool thrust)
         {
-            Vector3 mine = Ride != null ? Ride.Velocity : Vector3.zero;
+            Vector3 mine = Ride != null ? Ride.Velocity / Morale.Of(this) : Vector3.zero; // the blow is harder by that already
             Vector3 theirs = Vector3.zero;
             if (owner.TryGetComponent(out Mount mount))
             {

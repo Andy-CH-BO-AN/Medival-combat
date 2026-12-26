@@ -99,7 +99,7 @@ namespace MedievalCombat.Invasions
             bool inside = way != null && way.Goal != band.Gate ? d < C.WallD + 6f : d < C.WallD - 3f && at.y < Overhead;
             Vector3 gate = band.Gate.Place;
             float left = Flat(at - gate).magnitude;
-            if (inside && (road.IsAway || _leaves))
+            if (inside && _leaves)
             {
                 if (way == null || !way.Leaves)
                 {
@@ -113,7 +113,7 @@ namespace MedievalCombat.Invasions
 
             if (!inside)
             {
-                bool goesIn = !road.IsAway && !_leaves && band.Goal == band.Gate && !road.Grating.IsShut && MayGoIn(band) && !band.Shoots
+                bool goesIn = !_leaves && band.Goal == band.Gate && !road.Grating.IsShut && MayGoIn(band) && !band.Shoots
                     && d > C.WallD - 3f && at.y < Overhead && left < GoesInFrom && man.Self.OnLadder == null && man.Station == null
                     && !(man.InWedge && band.Squad.Wedge.Now is Wedge.Phase.Closing or Wedge.Phase.Charge);
                 if (!goesIn)

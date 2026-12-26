@@ -37,6 +37,7 @@ namespace MedievalCombat.Characters
         private const float SlideOff = 2.5f;
 
         private CharacterController _controller;
+        private MeleeCombatant _fighter;
         private Vector2 _moveInput;
         private bool _sprintHeld;
         private float _pitch;
@@ -69,6 +70,8 @@ namespace MedievalCombat.Characters
 
         /// <summary>Back on the ground after a jump or a fall: how far below the highest point of it (m).</summary>
         public event Action<float> Landed;
+
+        private void Start() => TryGetComponent(out _fighter); // he may be put together piece by piece
 
         private void Awake()
         {
@@ -249,7 +252,7 @@ namespace MedievalCombat.Characters
             bool movingForward = _moveInput.y > SprintForwardThreshold;
             IsSprinting = _sprintHeld && movingForward && grounded && SpeedScale >= 1f;
 
-            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale * BodyScale;
+            float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedScale * LoadScale * BodyScale * Morale.Of(_fighter);
             if (_moveInput.y < 0f)
             {
                 speed *= Mathf.Lerp(1f, backpedalMultiplier, -_moveInput.y);

@@ -532,7 +532,7 @@ namespace MedievalCombat.AI
             }
 
             // Whoever is followed may run or gallop; its men keep up as well as they can, and it waits for them.
-            float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? Gallops ? 11f : 6f : Time.time < _rushesUntil ? RushSpeed : 3.8f) * dt;
+            float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? Gallops ? 11f : 6f : Time.time < _rushesUntil ? RushSpeed : 3.8f) * Morale.Of(Side) * dt;
             while (left > 0f && _way.Count > 0)
             {
                 Vector3 to = _way[0] - _point;

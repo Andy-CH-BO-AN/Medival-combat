@@ -21,6 +21,8 @@ namespace MedievalCombat.Invasions
         public bool Defended = true;
         /// <summary>From the horn until they come (s).</summary>
         public float Warning = 45f;
+        /// <summary>When a chief of theirs has fallen, the defenders have the upper hand for so long (s).</summary>
+        public float Heartened = 60f;
         public DuelDifficulty Difficulty = DuelDifficulty.Normal;
         public GameObject FighterPrefab;
         public SoldierRoster Soldiers;
