@@ -715,6 +715,81 @@ namespace MedievalCombat.Tests
             Assert.That(turnedOut, Is.Empty, "degrees the toes point outwards while the foot is on the ground");
         }
 
+        [UnityTest]
+        public IEnumerator BothHandsTaken_StandingAndRunning_NoArmGoesThroughTheTrunk([Values("W_Spear_TwoHand", "W_Longsword")] string weapon)
+        {
+            MeleeCombatant[] men = Soldiers.Select((_, i) => Spawn(i, weapon, false)).ToArray();
+            yield return new WaitForSeconds(0.7f); // settled into the guard
+            var nearest = men.Select(LeftArmToSpine).ToArray();
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                foreach (MeleeCombatant man in men)
+                {
+                    man.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, false);
+                }
+
+                yield return null;
+                for (int i = 0; i < men.Length && t > 0.6f; i++)
+                {
+                    nearest[i] = Mathf.Min(nearest[i], LeftArmToSpine(men[i]));
+                }
+            }
+
+            Assert.That(men.Min(m => m.GetComponent<FirstPersonMotor>().Velocity.magnitude), Is.GreaterThan(3f), "they run");
+            string[] inside = nearest.Select((d, i) => (d, name: Soldiers[i].name)).Where(n => n.d < BellyDepth)
+                .Select(n => $"{n.name}: the left arm comes within {n.d * 100f:F0} cm of the spine").ToArray();
+            Assert.That(inside, Is.Empty, string.Join("\n", inside));
+        }
+
+        /// <summary>How near the left arm, from the middle of the upper arm to the wrist, comes to the line from the hips to the neck (m).</summary>
+        private static float LeftArmToSpine(MeleeCombatant f)
+        {
+            var body = f.GetComponent<SoldierBody>();
+            Vector3 At(HumanBodyBones bone) => body.Bone(bone).position;
+            Vector3 hips = At(HumanBodyBones.Hips), neck = At(HumanBodyBones.Neck), elbow = At(HumanBodyBones.LeftLowerArm);
+            float ToSpine(Vector3 p) => Vector3.Distance(p, Vector3.Lerp(hips, neck, Vector3.Dot(p - hips, neck - hips) / (neck - hips).sqrMagnitude));
+            return Enumerable.Range(0, 11).Min(i => Mathf.Min(
+                ToSpine(Vector3.Lerp(At(HumanBodyBones.LeftUpperArm), elbow, 0.5f + i * 0.05f)),
+                ToSpine(Vector3.Lerp(elbow, At(HumanBodyBones.LeftHand), i * 0.1f))));
+        }
+
+        [UnityTest]
+        public IEnumerator BareHanded_RunningKeepsTheGuardOfStanding()
+        {
+            MeleeCombatant[] men = Soldiers.Select((_, i) => Spawn(i, "W_Fists", false)).ToArray();
+            yield return new WaitForSeconds(0.7f);
+            HumanBodyBones[] fists = { HumanBodyBones.RightHand, HumanBodyBones.LeftHand };
+            // Where a fist is from between the shoulders, which is what a guard covers.
+            Vector3 Guard(MeleeCombatant f, HumanBodyBones fist)
+            {
+                var body = f.GetComponent<SoldierBody>();
+                Vector3 shoulders = (body.Bone(HumanBodyBones.LeftUpperArm).position + body.Bone(HumanBodyBones.RightUpperArm).position) * 0.5f;
+                return f.transform.InverseTransformVector(body.Bone(fist).position - shoulders);
+            }
+
+            Vector3[][] standing = men.Select(m => fists.Select(f => Guard(m, f)).ToArray()).ToArray();
+            var strayed = new float[men.Length];
+            for (float t = 0f; t < 1.5f; t += Time.deltaTime)
+            {
+                foreach (MeleeCombatant man in men)
+                {
+                    man.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, false);
+                }
+
+                yield return null;
+                for (int i = 0; i < men.Length && t > 0.6f; i++)
+                {
+                    strayed[i] = Mathf.Max(strayed[i], fists.Select((f, side) => Vector3.Distance(Guard(men[i], f), standing[i][side])).Max());
+                }
+            }
+
+            Assert.That(men.Min(m => m.GetComponent<FirstPersonMotor>().Velocity.magnitude), Is.GreaterThan(3f), "they run");
+            for (int i = 0; i < men.Length; i++)
+            {
+                Assert.That(strayed[i], Is.LessThan(0.1f), $"{Soldiers[i].name}: a fist leaves the guard he has standing (m)");
+            }
+        }
+
         /// <summary>Which way a sole points, in the foot bone's own space: the middle of its back third to that of its front third. The soldier must still stand in his rest pose.</summary>
         private static Vector3 HeelToToes(SoldierBody body, HumanBodyBones side)
         {

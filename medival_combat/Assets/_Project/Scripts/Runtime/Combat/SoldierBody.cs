@@ -398,6 +398,7 @@ namespace MedievalCombat.Combat
             MeasureStance();
             MeasureFeet();
             MeasureSpine();
+            MeasureUpperBody();
             Transform restChest = Bone(HumanBodyBones.Chest);
             _chestRestZ = restChest != null ? transform.InverseTransformPoint(restChest.position).z : 0f;
             MeasureReach();
@@ -768,6 +769,7 @@ namespace MedievalCombat.Combat
             LookForLadder(standing);
             LookForWork(standing);
             StandAtEase();
+            SteadyUpperBody(standing);
             _animWeight = standing ? Mathf.MoveTowards(_animWeight, 1f, _elapsed / standBlendSeconds) : 0f;
             if (_animWeight < 1f)
             {
@@ -819,6 +821,7 @@ namespace MedievalCombat.Combat
             bool bowAiming = _combatant != null && !_combatant.HandsOpen && _combatant.HasBow
                 && _combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot && _combatant.AttackProgress < 2f;
             TurnSideOn(bowAiming);
+            LookAlongArrow(bowAiming);
             TurnBehindSpear(standing && !_climbs && !_works);
             MeasureShoulders();
             ReachOut();
@@ -1087,6 +1090,7 @@ namespace MedievalCombat.Combat
             clearance.TorsoForward = chest != null
                 ? Mathf.Max(0f, transform.InverseTransformPoint(chest.position).z - _chestRestZ)
                 : 0f;
+            MeasureCarry(clearance, view);
         }
 
         private void PlaceHands()
@@ -1186,6 +1190,7 @@ namespace MedievalCombat.Combat
                 && (_combatant.CurrentPhase == MeleeCombatant.Phase.Idle || _combatant.CurrentPhase == MeleeCombatant.Phase.ChangingWeapon);
             _right.AllowRegrip = guarding;
             _left.AllowRegrip = guarding && _overhead <= 0f;
+            KeepElbowsOut(leftHolds && twoHanded);
             float back = _combatant != null && _combatant.IsAttacking ? Mathf.Clamp01((_combatant.AttackProgress - 2f) / 0.6f) : 1f;
             _right.HomePull = _left.HomePull = Mathf.Lerp(0.5f, 3f, back);
             // A round haft turns in the hands; any two-handed grip a little, for the hand that
@@ -1274,6 +1279,8 @@ namespace MedievalCombat.Combat
             bool blocking = !shield && _combatant.CurrentPhase == MeleeCombatant.Phase.Block;
 
             Vector3 guardBase = firstPerson ? leftFistGuard : new Vector3(-0.16f, -0.26f, 0.28f);
+            // On the run the guard stays before his face, wherever the stride takes that.
+            Vector3 Guard(float x, float drawnBack) => view.TransformPoint(new Vector3(x, guardBase.y, guardBase.z - drawnBack) + _fistCarry);
             Vector3 rightTarget, leftTarget;
             float rightOut01 = 0f, leftOut01 = 0f;
             if (shield)
@@ -1292,13 +1299,13 @@ namespace MedievalCombat.Combat
             {
                 leftTarget = rig.position;
                 leftOut01 = _combatant.IsAttacking ? Mathf.Clamp01((view.InverseTransformPoint(leftTarget).z - guardBase.z) / 0.30f) : 0f;
-                rightTarget = view.TransformPoint(new Vector3(-guardBase.x, guardBase.y, guardBase.z - 0.14f * leftOut01));
+                rightTarget = Guard(-guardBase.x, 0.14f * leftOut01);
             }
             else
             {
-                rightTarget = firstPerson || _combatant.IsAttacking ? rig.position : view.TransformPoint(new Vector3(-guardBase.x, guardBase.y, guardBase.z));
+                rightTarget = firstPerson || _combatant.IsAttacking ? rig.position : Guard(-guardBase.x, 0f);
                 rightOut01 = _combatant.IsAttacking ? Mathf.Clamp01((view.InverseTransformPoint(rightTarget).z - guardBase.z) / 0.30f) : 0f;
-                leftTarget = view.TransformPoint(new Vector3(guardBase.x, guardBase.y, guardBase.z - 0.14f * rightOut01));
+                leftTarget = Guard(guardBase.x, 0.14f * rightOut01);
             }
 
             if (firstPerson)
@@ -1359,6 +1366,7 @@ namespace MedievalCombat.Combat
             _right.Clip = _left.Clip = default;
             _right.AllowRegrip = _left.AllowRegrip = false;
             _right.MaxGripRoll = _left.MaxGripRoll = 0f;
+            KeepElbowsOut(false);
             _right.ElbowPull = _left.ElbowPull = 2f;
             _right.HomePull = _left.HomePull = 3f;
             Vector3 shot = rig.up;
@@ -1403,6 +1411,8 @@ namespace MedievalCombat.Combat
 
         /// <summary>Most the hips turn side on with the stance while drawing on foot (degrees).</summary>
         private const float MaxArcherHipTurn = 32f;
+        /// <summary>How far round his hips and feet are when he stands to draw (degrees): side on too, not only from the waist up.</summary>
+        private const float ArcherStance = 55f;
 
         /// <summary>
         /// An archer draws side on, the left shoulder towards the target: on foot the hips take
@@ -1433,7 +1443,8 @@ namespace MedievalCombat.Combat
             Transform neck = Bone(HumanBodyBones.Neck);
             Quaternion looking = head != null ? head.rotation : Quaternion.identity;
 
-            float hipTurn = seated ? 0f : Mathf.Min(delta * 0.45f, MaxArcherHipTurn);
+            // Walking, his legs go on where he walks.
+            float hipTurn = seated ? 0f : Mathf.Lerp(Mathf.Min(delta * 0.45f, MaxArcherHipTurn), ArcherStance * SwingMath.SmoothStep01(_sideOn), _standing);
             if (hipTurn > 0.01f && _hips != null)
             {
                 _hips.rotation = Quaternion.AngleAxis(hipTurn, transform.up) * _hips.rotation;
@@ -1449,7 +1460,7 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            if (joints > 0 && spineTurn > 0.01f)
+            if (joints > 0 && Mathf.Abs(spineTurn) > 0.01f)
             {
                 Quaternion step = Quaternion.AngleAxis(spineTurn / joints, transform.up);
                 for (int i = 0; i < SpineBones.Length; i++)
@@ -1782,6 +1793,9 @@ namespace MedievalCombat.Combat
 
             /// <summary>How far (degrees) the hand may turn round its handle to reach it; 0 keeps it on the edge.</summary>
             public float MaxGripRoll { get; set; }
+
+            /// <summary>The trunk the arm bends round while it holds a guard (world: a line and how thick it is round it); no thickness, no trunk.</summary>
+            public (Vector3 From, Vector3 To, float Radius) Trunk { get; set; }
 
             /// <summary>Forgets the grip, for a new weapon.</summary>
             public void ResetGrip()
@@ -2275,6 +2289,7 @@ namespace MedievalCombat.Combat
                     EdgeOn = edgeOn, GripFrameInverse = Quaternion.Inverse(_gripFrameLocal), LowerFrameInverse = _lowerFrameInverse, HandRest = _handRest,
                     UpperLength = _upperLength, LowerLength = _lowerLength, Roll = _frameStartGripRoll, MaxRoll = MaxGripRoll, ElbowPull = ElbowPull,
                     Rolls = MaxGripRoll <= 0f || attacking ? 0 : RollSteps, Attacking = attacking ? 1 : 0, Known = _holdKnown ? 1 : 0,
+                    TrunkFrom = Trunk.From, TrunkTo = Trunk.To, TrunkRadius = attacking ? 0f : Trunk.Radius,
                 };
                 PoseMath.ChooseHold(hold, out bestRoll, out Unity.Mathematics.float3 bend);
                 bestBend = bend;

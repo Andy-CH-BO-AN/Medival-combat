@@ -37,6 +37,7 @@ LOOKS=0,11 WEAPONS=W_Fists python3 $M/muted_unity.py capture $M/photos/hands.cs
 | `photos/bodies.cs` | ten whole-body poses per character |
 | `photos/shields.cs` | the shield held high and over the head, every character, one sheet per shield |
 | `photos/shield_ranks.cs` | nine men shoulder to shoulder on the march with their shields up, and the player's own view |
+| `photos/running.cs` | one soldier standing and running with every weapon, and how deep weapon and forearms go into everybody (cm); about 4 minutes for all, so narrow it with `LOOKS`, `WEAPONS`, `SPEEDS` |
 | `photos/first_person.cs` | the player's own view, eight moments |
 | `photos/wrists.cs` | numbers: wrist bend, elbow height, bow hand, all eight swings |
 
@@ -82,6 +83,9 @@ at the strike; elbow below the hand, or out to the side, never beside the head.
 | Two-handed poses break on one character | forearm is not 45–52 % of the arm, or the arm is under 0.50 m | fix the model: `--arm`, `--forearm` in `import-glb-assets` |
 | Hand floats off the weapon | the target is out of reach | bring the weapon nearer for that arm, do not stretch the arm |
 | Weapon goes through the body | the path was made for another body | move the weapon with `BodyClearance`, then check the hands again |
+| An arm goes through the chest or belly in a guard | the elbow was chosen without knowing where the trunk is | `KeepElbowsOut` gives the arm the trunk to bend round |
+| Fine standing, clips or odd when running | the running clip leans, turns and drops the chest while the weapon keeps its place under the eyes | hold the chest to the front (`SteadyUpperBody`) and let the guard go with it (`MeasureCarry`) |
+| An archer looks away from his target | the head kept the clip's turn, made for another body | `LookAlongArrow` |
 | A two-handed spear's butt in the belly | the chest faces the enemy square, so the rear hand is in front of it | turn the body side on (`TurnBehindSpear`) and let the haft pass on the right (`PassesBeside`) |
 
 Is it the frame rate? Run the same swing at 20, 60 and 120 fps (`Time.captureFramerate`). If the
