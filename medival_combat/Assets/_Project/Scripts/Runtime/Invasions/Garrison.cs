@@ -37,8 +37,8 @@ namespace MedievalCombat.Invasions
         private const int Trouble = 3;
         /// <summary>With no more than this part of them left, and an enemy there, a place is given up.</summary>
         private const float TooFew = 0.25f;
-        /// <summary>When this part of them is on the sand again they go out to take it back. It is theirs when they are this near to it (m), and no more than so many enemies are.</summary>
-        private const float Enough = 0.8f, Back = 14f;
+        /// <summary>When this part of them is on the sand again they go out to take it back. It is theirs when they are this near to it (m), and no more than so many enemies are on the same floor: those up on a wall are the archers' affair.</summary>
+        private const float Enough = 0.8f, Back = 14f, SameFloor = 3f;
         private const int Stragglers = 2;
         /// <summary>On the sand they go for whoever is on it too, or in a tunnel's mouth (m from its edge).</summary>
         private const float Edge = 3f;
@@ -429,7 +429,7 @@ namespace MedievalCombat.Invasions
                     held.Strikes = false;
                     FallBack(held);
                 }
-                else if (Flat(held.Men.Centre - held.Rally).sqrMagnitude < Back * Back && _horde.Near(held.Place, Back) <= Stragglers)
+                else if (Flat(held.Men.Centre - held.Rally).sqrMagnitude < Back * Back && _horde.Near(held.Place, Back, SameFloor) <= Stragglers)
                 {
                     TakeBack(held);
                 }

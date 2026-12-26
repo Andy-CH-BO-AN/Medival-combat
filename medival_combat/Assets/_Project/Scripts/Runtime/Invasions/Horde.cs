@@ -202,13 +202,13 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ the charge
 
-        /// <summary>How many of them are on their feet so near to a place (m).</summary>
-        public int Near(Vector3 place, float within)
+        /// <summary>How many of them are on their feet so near to a place (m), and no more than so much above or below it.</summary>
+        public int Near(Vector3 place, float within, float above = float.PositiveInfinity)
         {
             int near = 0;
             foreach (MeleeCombatant man in _men)
             {
-                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within ? 1 : 0;
+                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within && Mathf.Abs(man.transform.position.y - place.y) < above ? 1 : 0;
             }
 
             return near;

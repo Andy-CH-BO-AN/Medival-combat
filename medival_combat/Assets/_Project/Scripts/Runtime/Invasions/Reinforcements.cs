@@ -47,6 +47,8 @@ namespace MedievalCombat.Invasions
             /// <summary>His place is on the wall, not with those who take the place back.</summary>
             public bool IsArcher => Held != null && Home != Held.Men;
             public bool IsLost => Held != null && Held.Lost;
+            /// <summary>Nobody is left of his squad, and it need not be told first that its place is lost: whoever comes is the squad, wherever he is.</summary>
+            public bool StartsAnew => Home.Standing == 0 && !IsArcher && (Held == null || Held.Lost || Held.IsLastLine);
         }
 
         /// <summary>Some who are on their way.</summary>
@@ -161,7 +163,7 @@ namespace MedievalCombat.Invasions
             Squad home = parts[0].Home;
             Garrison.Held held = parts[0].Held;
             // With their squad at once where it gathers on the sand, or where nobody is left of it.
-            bool straight = held != null && held.Lost && !held.Strikes || home.Standing == 0 && !parts[0].IsArcher;
+            bool straight = parts[0].StartsAnew || !parts[0].IsArcher && held != null && held.Lost && !held.Strikes;
             Squad squad = straight ? home : _levy.Host.Raise(Sides.First);
             if (!straight)
             {
@@ -237,7 +239,7 @@ namespace MedievalCombat.Invasions
             Vector3 to = Where(first), off = to - column.Squad.Centre;
             column.Squad.Waits = to;
             bool there = Flat(off).magnitude < (column.Squad.Engaged ? ThereInAFight : There) && Mathf.Abs(off.y) < SameFloor;
-            if (first.IsArcher ? !there || first.IsLost : !there && first.Home.Standing > 0)
+            if (first.IsArcher ? !there || first.IsLost : !there && !first.StartsAnew)
             {
                 return false;
             }
