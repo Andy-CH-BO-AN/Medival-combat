@@ -382,7 +382,7 @@ namespace MedievalCombat.AI
         {
             if (Mathf.Abs(Mine.Motor.Speed) > 1f)
             {
-                Mine.Motor.Steer(-1f, 0f, false);
+                Mine.Motor.Steer(Mine.Motor.Speed > 0f ? -1f : 0f, 0f, false);
                 return;
             }
 

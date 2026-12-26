@@ -141,7 +141,7 @@ namespace MedievalCombat.AI
                 bool hurry = (place - transform.position).sqrMagnitude > 9f;
                 if (Station == null && Squad.Restless && Mine != null)
                 {
-                    Brandish(0.4f); // a horse stands in its rank: it cannot shift about without upsetting the others
+                    Brandish(Squad.Halts ? 0.4f : 0f); // a horse stands in its rank: it cannot shift about without upsetting the others
                 }
                 else if (Station == null && Squad.Restless && Squad.Halts && !Aloft && Squad.Shell == null)
                 {
@@ -482,7 +482,8 @@ namespace MedievalCombat.AI
         {
             const float closeBy = 9f;
             Vector3 to = Flat(_way[0] - at);
-            return _way.Count > 1 && to.sqrMagnitude < closeBy * closeBy && Vector3.Dot(to, Flat(_way[1] - _way[0])) < 0f;
+            return _way.Count > 1 && to.sqrMagnitude < closeBy * closeBy && Vector3.Dot(to, Flat(_way[1] - _way[0])) < 0f
+                && (NavGround.Current == null || NavGround.Current.IsStraight(at, _way[1], true, out _)); // round a sharp corner the way leads back before he has got to it
         }
 
         /// <summary>The way he asked for, when it is his turn.</summary>

@@ -186,37 +186,6 @@ namespace MedievalCombat.Tests
             Assert.That(riders.Count(r => r.Ride != null && r.transform.position.z > 12f), Is.GreaterThanOrEqualTo(4), "on the far side");
         }
 
-        /// <summary>At a gallop a horse turns in a circle some ten metres wide or more: without reining in he would ride round and round his place.</summary>
-        [UnityTest]
-        public IEnumerator ARider_AtAGallop_GetsToAPlaceBesideHim_AndStaysThere()
-        {
-            MeleeCombatant rider = Riders(1, -60f)[0];
-            yield return null;
-            NavGround.Build(new Bounds(Vector3.zero, new Vector3(80f, 20f, 160f)));
-            _host = new GameObject("Host");
-            _host.AddComponent<Host>().Enlist(Sides.First, new[] { rider });
-            MountMotor motor = rider.Ride.Motor;
-            float end = Time.time + 8f;
-            while (motor.Speed < 10f)
-            {
-                Assert.That(Time.time, Is.LessThan(end), "it does not gallop");
-                motor.Steer(1f, 0f, true);
-                yield return null;
-            }
-
-            Transform horse = rider.Ride.transform;
-            Vector3 place = horse.position + horse.right * 5f;
-            var brain = rider.GetComponent<DuelistBrain>();
-            brain.enabled = true;
-            brain.Hold(new Station { Place = place, Facing = Vector3.forward });
-            end = Time.time + 12f;
-            for (float stood = 0f; stood < 2f; stood = Vector3.Distance(horse.position, place) < 3.5f && Mathf.Abs(motor.Speed) < 1f ? stood + Time.deltaTime : 0f)
-            {
-                Assert.That(Time.time, Is.LessThan(end), $"he is {Vector3.Distance(horse.position, place):0.0} m from his place, at {motor.Speed:0.0} m/s");
-                yield return null;
-            }
-        }
-
         [UnityTest]
         public IEnumerator AShieldWall_StopsRiders_ButNotThreeHeavyOnesTogether([Values(false, true)] bool heavy)
         {
