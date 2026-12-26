@@ -1075,20 +1075,28 @@ namespace MedievalCombat.Combat
         /// <summary>His weapon stays as he holds it for now, as long as he does nothing with it.</summary>
         public bool Rests { get; set; }
 
+        /// <summary>How often he moves on: everything of him goes by it.</summary>
+        public Beat Beat { get; } = new Beat();
+
         private float _rested;
 
         private void LateUpdate()
         {
+            if (!Beat.IsOn)
+            {
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Weapons);
-            TickScabbard(Time.deltaTime);
+            TickScabbard(Beat.DeltaTime);
             if (Rests && CurrentPhase == Phase.Idle)
             {
-                _rested += Time.deltaTime;
+                _rested += Beat.DeltaTime;
                 return;
             }
 
             // The time he rested counts for settling into his guard, not for a blow he has just begun.
-            float dt = Time.deltaTime + (CurrentPhase == Phase.Idle ? _rested : 0f);
+            float dt = Beat.DeltaTime + (CurrentPhase == Phase.Idle ? _rested : 0f);
             _rested = 0f;
             Tick(dt);
         }
@@ -1400,7 +1408,7 @@ namespace MedievalCombat.Combat
             bool bashing = CurrentAttack == AttackKind.Bash;
             if (bashing && CurrentPhase == Phase.Windup)
             {
-                _shieldPose = SwingMath.Blend(_shieldPose, ShieldBashWindupPose, 1f - Mathf.Exp(-30f * Time.deltaTime));
+                _shieldPose = SwingMath.Blend(_shieldPose, ShieldBashWindupPose, 1f - Mathf.Exp(-30f * Beat.DeltaTime));
             }
             else if (bashing && CurrentPhase == Phase.Release)
             {

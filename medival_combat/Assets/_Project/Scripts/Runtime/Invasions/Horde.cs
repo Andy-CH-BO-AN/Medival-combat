@@ -440,6 +440,7 @@ namespace MedievalCombat.Invasions
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
             RunHome();
             if (!_charges || Time.time < _nextLook)
             {

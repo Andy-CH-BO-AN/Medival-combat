@@ -157,10 +157,18 @@ namespace MedievalCombat.Characters
         private bool StandsStill => _moveInput == Vector2.zero && _planarVelocity.sqrMagnitude < 1e-6f && _knockback.sqrMagnitude < 1e-6f
             && _controller.isGrounded && _verticalVelocity <= 0f && _timeSinceJumpRequested > jumpBufferTime;
 
+        /// <summary>How often he moves on, when not every frame.</summary>
+        internal Beat Beat { get; set; }
+
         private void Update()
         {
+            if (Beat != null && !Beat.IsOn)
+            {
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Steps);
-            Simulate(Time.deltaTime);
+            Simulate(Beat != null ? Beat.DeltaTime : Time.deltaTime);
         }
 
         private void Simulate(float dt)

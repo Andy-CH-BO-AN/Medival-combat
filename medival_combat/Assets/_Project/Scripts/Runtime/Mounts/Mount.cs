@@ -34,6 +34,11 @@ namespace MedievalCombat.Mounts
         /// <summary>Whoever is in the saddle, or null.</summary>
         public Rider Rider { get; private set; }
         public bool IsDead => Health.IsDead;
+
+        private readonly Beat _own = new Beat();
+
+        /// <summary>How often it moves on: along with its rider.</summary>
+        internal Beat Beat => Rider != null ? Rider.Beat : _own;
         public Collider Bulk => bulk;
         public Vector3 Velocity => IsDead ? Vector3.zero : Motor.Velocity;
 

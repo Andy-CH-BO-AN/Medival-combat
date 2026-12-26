@@ -18,6 +18,14 @@ namespace MedievalCombat.Combat
             Poses,
             Weapons,
             Mounts,
+            /// <summary>The bodies that blades and arrows meet.</summary>
+            Bodies,
+            /// <summary>Telling the physics where everybody is, in the middle of a frame.</summary>
+            Syncs,
+            /// <summary>What a whole squad or battle has to think of.</summary>
+            Squads,
+            /// <summary>Wounds, banners, sounds and the like.</summary>
+            Marks,
             /// <summary>The engine's own from here on, a stage of the frame each. The two of scripts hold what is above.</summary>
             Physics,
             Updates,
@@ -26,7 +34,7 @@ namespace MedievalCombat.Combat
             Drawing,
         }
 
-        public const int Parts = 10;
+        public const int Parts = 14;
 
         private static readonly long[] Ticks = new long[Parts], Began = new long[Parts];
         private static int _steps;

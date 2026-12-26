@@ -199,6 +199,7 @@ namespace MedievalCombat.Invasions
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
             if (Current == State.Horn && (SinceState >= _plan.Warning || _horde.IsRousedBy(_player)))
             {
                 Enter(State.Fighting);

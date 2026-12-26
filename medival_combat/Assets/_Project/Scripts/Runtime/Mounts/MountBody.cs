@@ -28,6 +28,7 @@ namespace MedievalCombat.Mounts
         private const float ShowsBlowBelow = 1.5f;
 
         private MountMotor _motor;
+        private Mount _mount;
         private float _pitch;
         private float _lean;
         private float _sink;
@@ -36,6 +37,10 @@ namespace MedievalCombat.Mounts
         /// <summary>A blow, a jump or a landing is shown to its end (s).</summary>
         private const float ShowsFor = 1.2f;
 
+        /// <summary>It feels for the slope under it this often (s); 0: every time it is posed.</summary>
+        public float FeelsEvery { get; set; }
+
+        private float _nextFeel, _slope, _hollow; // what it felt: the ground's pitch, and how much lower it is than under its middle
         private float _unposed;  // since it was last posed (s)
         private float _busyUntil;
         private bool _off, _catchesUp;
@@ -55,7 +60,11 @@ namespace MedievalCombat.Mounts
         /// <summary>For showing a gait on the spot (the studio): this speed instead of the motor's.</summary>
         public float? TreadmillSpeed { get; set; }
 
-        private void Awake() => _motor = GetComponent<MountMotor>();
+        private void Awake()
+        {
+            _motor = GetComponent<MountMotor>();
+            _mount = GetComponent<Mount>();
+        }
 
         private void OnEnable()
         {
@@ -125,7 +134,7 @@ namespace MedievalCombat.Mounts
             if (animator != null)
             {
                 _unposed += dt;
-                Rest(PoseEvery > 0f && _unposed < PoseEvery && !_dead && _motor.IsGrounded && Time.time >= _busyUntil && !TreadmillSpeed.HasValue);
+                Rest((_unposed < PoseEvery || (_mount != null && !_mount.Beat.IsOn)) && !_dead && _motor.IsGrounded && Time.time >= _busyUntil && !TreadmillSpeed.HasValue);
                 if (_off)
                 {
                     return;
@@ -161,12 +170,18 @@ namespace MedievalCombat.Mounts
             if (!_motor.IsGrounded)
             {
                 pitch = Mathf.Clamp(-_motor.VerticalSpeed * 2.2f, -14f, 14f);
+                _nextFeel = 0f;
+            }
+            else if (Time.time < _nextFeel)
+            {
+                (pitch, sink) = (_slope, _hollow);
             }
             else if (MountGround.Below(at + transform.forward * reach, out Vector3 front, 1.2f, 2.5f)
                      && MountGround.Below(at - transform.forward * reach, out Vector3 back, 1.2f, 2.5f))
             {
                 pitch = Mathf.Clamp(-Mathf.Atan2(front.y - back.y, 2f * reach) * Mathf.Rad2Deg, -MaxPitch, MaxPitch);
                 sink = Mathf.Clamp((front.y + back.y) * 0.5f - at.y, -0.25f, 0.25f);
+                (_slope, _hollow, _nextFeel) = (pitch, sink, Time.time + FeelsEvery);
             }
 
             float lean = Mathf.Clamp(-_motor.TurnRate * Mathf.Deg2Rad * _motor.Speed * 0.75f, -MaxLean, MaxLean);

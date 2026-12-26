@@ -14,6 +14,8 @@ namespace MedievalCombat.Mounts
 
         /// <summary>Further than anybody and the mount come together between two looks at where they are (m).</summary>
         private const float Moment = 1.5f;
+        /// <summary>No limb reaches further than this from where he stands (m).</summary>
+        private const float Bulky = 0.9f;
 
         private static readonly Collider[] Ahead = new Collider[96];
         private static readonly List<MeleeCombatant> Fighters = new List<MeleeCombatant>();
@@ -67,20 +69,36 @@ namespace MedievalCombat.Mounts
 
         private void Update()
         {
+            if (!Beat.IsOn)
+            {
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             LetPassed();
-            if (!IsDead && Motor.Speed >= Definition.TrampleFrom && (!MeetsOnlyFighters || IsAnybodyOnFootNear()))
+            // Bringing every body's colliders up to date is dear with hundreds of them, and so is looking at each
+            // limb there: only when, going by where they stand, somebody is about to be ridden into.
+            if (!IsDead && Motor.Speed >= Definition.TrampleFrom && (MeetsOnlyFighters ? IsAnybodyOnFootNear() : IsAnybodyAhead()))
             {
                 Trample();
             }
         }
 
+        /// <summary>The same as <see cref="IsAnybodyAhead"/> by the ground plan alone.</summary>
         private bool IsAnybodyOnFootNear()
         {
-            AI.Crowd.Near(transform.position, Definition.Length * 0.5f + TrampleAhead + Moment * 2f, Fighters);
+            float half = Definition.Length * 0.5f + TrampleAhead + Bulky, beside = Definition.Width * 0.5f + TrampleBeside + Bulky;
+            AI.Crowd.Near(transform.position, half + beside, Fighters);
             foreach (MeleeCombatant one in Fighters)
             {
-                if (one.Ride == null)
+                if (one.Ride != null)
+                {
+                    continue;
+                }
+
+                Vector3 to = one.transform.position - transform.position;
+                float along = Vector3.Dot(to, transform.forward);
+                if (along > -Bulky && along < half && Mathf.Abs(Vector3.Dot(to, transform.right)) < beside && Mathf.Abs(to.y) < Definition.Height + 1f)
                 {
                     return true;
                 }
@@ -89,10 +107,8 @@ namespace MedievalCombat.Mounts
             return false;
         }
 
-        private void Trample()
+        private bool IsAnybodyAhead()
         {
-            // Bringing every body's colliders up to date is dear with hundreds of them: only when, going by
-            // where they were a moment ago, somebody is about to be ridden into.
             int count = LookAhead(Moment);
             bool any = count == Ahead.Length; // more than can be told: look properly
             for (int i = 0; i < count && !any; i++)
@@ -100,13 +116,13 @@ namespace MedievalCombat.Mounts
                 any = CanBeRunDown(Ahead[i], out _, out _);
             }
 
-            if (!any)
-            {
-                return;
-            }
+            return any;
+        }
 
-            MeleeCombatant.SyncBodies();
-            count = LookAhead(0f);
+        private void Trample()
+        {
+            MeleeCombatant.SyncRoughly();
+            int count = LookAhead(0f);
             for (int i = 0; i < count; i++)
             {
                 if (!CanBeRunDown(Ahead[i], out Health who, out HitZone zone))

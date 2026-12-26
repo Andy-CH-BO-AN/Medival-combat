@@ -78,7 +78,7 @@ namespace MedievalCombat.AI
             {
                 _fighting = true;
                 WatchOpponent(dt);
-                Face(Time.deltaTime);
+                Face(_self.Beat.DeltaTime);
                 StrikeOnTheMove();
             }
             else

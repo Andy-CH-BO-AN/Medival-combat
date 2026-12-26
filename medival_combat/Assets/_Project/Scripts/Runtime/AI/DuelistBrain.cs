@@ -133,6 +133,7 @@ namespace MedievalCombat.AI
             _self = GetComponent<MeleeCombatant>();
             _motor = GetComponent<FirstPersonMotor>();
             _reactions = GetComponent<HitReactions>();
+            _motor.Beat = _self.Beat;
             _rng = seed != 0 ? new System.Random(seed) : new System.Random();
         }
 
@@ -171,13 +172,19 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            if (!_self.Beat.IsOn)
+            {
+                return;
+            }
+
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Thoughts);
-            _sinceThought += Time.deltaTime;
-            if (_sinceThought < ThinkEvery)
+            _sinceThought += _self.Beat.DeltaTime;
+            float soon = _self.Beat.Every > 1 ? _self.Beat.DeltaTime * 0.5f : 0f; // nearer to when he should than the next time he moves on
+            if (_sinceThought + soon < ThinkEvery)
             {
                 if (_fighting && opponent != null)
                 {
-                    Face(Time.deltaTime);
+                    Face(_self.Beat.DeltaTime);
                 }
 
                 return;
@@ -239,7 +246,7 @@ namespace MedievalCombat.AI
 
             _fighting = true;
             WatchOpponent(dt);
-            Face(Time.deltaTime);
+            Face(_self.Beat.DeltaTime);
             ReadOpponent();
             if (Mine != null)
             {

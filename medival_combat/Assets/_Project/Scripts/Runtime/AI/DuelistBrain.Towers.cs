@@ -426,7 +426,7 @@ namespace MedievalCombat.AI
             _fighting = true;
             _friendInWay = false;
             WatchOpponent(dt);
-            Face(Time.deltaTime);
+            Face(_self.Beat.DeltaTime);
             Vector3 place = deck.AtTheRail(opponent.transform.position, _self);
             Vector3 to = Flat(place - transform.position);
             _motor.SpeedScale = _self.MoveScale;
