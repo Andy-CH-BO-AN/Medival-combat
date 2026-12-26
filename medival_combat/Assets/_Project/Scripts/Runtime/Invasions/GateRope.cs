@@ -21,6 +21,7 @@ namespace MedievalCombat.Invasions
         private FallingGate _gate;
         private Horde _horde;
         private MeleeCombatant _player;
+        private GameObject _whole, _ends;
         private float _shutAt = float.PositiveInfinity, _nextHeave;
         private bool _lifted;
 
@@ -33,10 +34,24 @@ namespace MedievalCombat.Invasions
             {
                 var rope = new GameObject("Gate Rope " + gate).AddComponent<GateRope>();
                 rope.transform.SetParent(parent, false);
-                rope.transform.position = Colosseum.WindlassOf(gate);
+                rope.transform.SetPositionAndRotation(Colosseum.WindlassOf(gate), Quaternion.LookRotation(ColosseumLayout.Normal(RomanCityLayout.MainStreets[gate].Theta)));
+                (rope._whole, rope._ends) = (rope.Ropes("Ropes", materials.Wood, Colosseum.DrumHigh), rope.Ropes("Cut ends", materials.Wood, 0.32f));
+                rope._ends.SetActive(false);
                 (rope.Number, rope._horde, rope._player) = (gate, horde, player);
                 rope._gate = FallingGate.Hang(gate, parent, materials.Wood, materials.Iron);
             }
+        }
+
+        /// <summary>From the drum so far down (m).</summary>
+        private GameObject Ropes(string name, Material material, float down)
+        {
+            var ropes = new MeshBuilder { Tint = new Color(0.62f, 0.52f, 0.36f) };
+            foreach (float x in Colosseum.RopesAt)
+            {
+                ropes.Cylinder(new Vector3(x, -down, Colosseum.RopesBefore), Vector3.up, 0.03f, 0.03f, down, 5);
+            }
+
+            return Props.Piece(transform, name, ropes, material);
         }
 
         public override float Size => 0.5f;
@@ -49,8 +64,26 @@ namespace MedievalCombat.Invasions
             if (!_gate.IsCut)
             {
                 _gate.Cut(_player);
+                _whole.SetActive(false);
+                _ends.SetActive(true);
                 SiegeSounds.Play(SoundId.HitWood, Point, 0.8f, 1.2f);
             }
+        }
+
+        /// <summary>How many of them are before the gate, on the ground: whoever is in the city already does not lift it.</summary>
+        private int Outside()
+        {
+            int outside = 0;
+            foreach (MeleeCombatant man in _horde.Men)
+            {
+                if (man != null && !man.IsDead)
+                {
+                    Vector3 off = man.transform.position - _gate.Place;
+                    outside += off.sqrMagnitude < Near * Near && Vector3.Dot(off, transform.forward) > 0f && off.y < 2.5f ? 1 : 0;
+                }
+            }
+
+            return outside;
         }
 
         private void Update()
@@ -78,7 +111,7 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            bool tries = _horde.Near(_gate.Place, Near) >= Enough;
+            bool tries = Outside() >= Enough;
             _nextHeave = Time.time + (tries ? HeavesEvery : 1f);
             if (!tries)
             {

@@ -207,7 +207,7 @@ namespace MedievalCombat.Arena
 
             foreach (Mount mount in new List<Mount>(Mount.All))
             {
-                if (!mount.IsDead && IsUnder(grating, mount.transform.position, Under * 2f) && (mount.Rider == null || !mount.Rider.TryGetComponent(out MeleeCombatant rider) || rider.Side != _struckSide))
+                if (!mount.IsDead && mount.Rider != null && mount.Rider.TryGetComponent(out MeleeCombatant rider) && rider.Side != _struckSide && IsUnder(grating, mount.transform.position, Under * 2f)) // one that stands about may be his own
                 {
                     Kill(mount.Health);
                 }

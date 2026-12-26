@@ -1,3 +1,4 @@
+using System;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Characters;
@@ -22,12 +23,14 @@ namespace MedievalCombat.Invasions
         private const float RustlesEvery = 0.7f;
 
         private MeleeCombatant _player;
+        private HitReactions _reactions;
         private PlayerInputReader _reader;
         private PlayerCombatInput _combat;
-        private InputAction _interact;
         private GameObject _linen;
         private float _since = float.PositiveInfinity, _lifeThen, _nextRustle;
 
+        /// <summary>He keeps the key down.</summary>
+        public Func<bool> IsHeld { get; set; }
         private bool IsBinding => !float.IsPositiveInfinity(_since);
 
         /// <summary>One behind each post, where there is room; before the ground is worked out, so that everybody walks round it.</summary>
@@ -63,7 +66,9 @@ namespace MedievalCombat.Invasions
         private void Take(MeleeCombatant player)
         {
             (_player, _reader, _combat) = (player, player.GetComponent<PlayerInputReader>(), player.GetComponent<PlayerCombatInput>());
-            _interact = InputSystem.actions != null ? InputSystem.actions.FindActionMap("Player", throwIfNotFound: false)?.FindAction("Interact") : null;
+            _reactions = player.GetComponent<HitReactions>();
+            InputAction interact = InputSystem.actions != null ? InputSystem.actions.FindActionMap("Player", throwIfNotFound: false)?.FindAction("Interact") : null;
+            IsHeld = () => interact != null && interact.IsPressed();
         }
 
         private void Lay(PropMaterials materials)
@@ -107,12 +112,13 @@ namespace MedievalCombat.Invasions
         public override float Size => 0.4f;
         public override float Reach => 2.6f;
         public override string Title => "繃帶";
-        private bool Helps => _player != null && !_player.IsDead && _player.Ride == null && _player.Health.Current < _player.Health.Max;
+        private bool IsDown => _reactions != null && _reactions.IsDown;
+        private bool Helps => _player != null && !_player.IsDead && !IsDown && _player.Ride == null && _player.Health.Current < _player.Health.Max;
         public override string MineVerb => Helps ? "按住，包紮傷口" : null;
 
         public override void UseMine()
         {
-            if (Helps && !IsBinding && _interact != null)
+            if (Helps && !IsBinding)
             {
                 (_since, _lifeThen, _nextRustle) = (Time.time, _player.Health.Current, 0f);
                 Busy(true);
@@ -126,7 +132,8 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            if (_player == null || _player.IsDead || !_interact.IsPressed() || _player.Health.Current < _lifeThen || GamePause.IsPaused || IsOver)
+            if (_player == null || _player.IsDead || !IsHeld() || _player.Health.Current < _lifeThen || IsDown || GamePause.IsPaused || IsOver
+                || (_player.transform.position - transform.position).sqrMagnitude > Reach * Reach)
             {
                 Stop();
                 return;
@@ -152,9 +159,9 @@ namespace MedievalCombat.Invasions
         private void Stop()
         {
             _since = float.PositiveInfinity;
-            if (_player != null && !_player.IsDead && !IsOver)
+            if (_player != null && !_player.IsDead && !IsDown && !IsOver)
             {
-                Busy(false); // otherwise whoever ended it holds him
+                Busy(false); // otherwise he is held, and let go, by whatever ended it
             }
         }
 

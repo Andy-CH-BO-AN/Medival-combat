@@ -64,18 +64,6 @@ namespace MedievalCombat.Tests
             Assert.That(invasion.Horde.Men.Select(m => D(m.transform.position)), Is.All.GreaterThan(RomanCityLayout.PlateauD), "out in the country");
             Assert.That(Vector3.Distance(invasion.Player.transform.position, invasion.Plan.Post.Place), Is.LessThan(1f), "the player is at his post, where no horse gets to");
 
-            // Behind every post there is linen, and over every gate a rope that he may cut once.
-            Assert.That(UnityEngine.Object.FindObjectsByType<BandagePlace>().Length, Is.EqualTo(Posts.All.Count));
-            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
-            Assert.That(ropes.Length, Is.EqualTo(RomanCityLayout.MainStreets.Length));
-            GateRope rope = ropes.First(r => r.Number != invasion.Plan.Post.Gate);
-            rope.UseMine();
-            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
-            Assert.That((rope.MineVerb, Physics.Raycast(rope.Gate.Place + new Vector3(0f, 1f, 0f) - 2f * Outward(rope.Number), Outward(rope.Number), 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
-            invasion.Player.Health.ApplyHit(new HitInfo(BodyZone.Torso, 60f, false, invasion.Player.transform.position, Vector3.back, 5f, null, null));
-            invasion.Player.Health.Mend(1000f);
-            Assert.That(invasion.Player.Health.Current, Is.EqualTo(invasion.Player.Health.Max));
-
             invasion.Player.Health.SetMax(100000f); // he only looks on
             yield return Until(() => invasion.Horde.Men.Count(m => D(m.transform.position) < RomanCityLayout.OuterD) >= 8, 45f, "most are in the streets");
             MeleeCombatant rider = invasion.Horde.Men[0];
@@ -152,13 +140,62 @@ namespace MedievalCombat.Tests
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
         }
 
-        private static Vector3 Outward(int gate) => ColosseumLayout.Normal(RomanCityLayout.MainStreets[gate].Theta);
+        /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>
+        [UnityTest]
+        public IEnumerator BehindHisPost_HeBindsHisWoundsOnce_WhileNothingStrikesHim()
+        {
+            yield return LoadInvasion("wall", 5, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            BandagePlace[] all = UnityEngine.Object.FindObjectsByType<BandagePlace>();
+            Assert.That(all.Length, Is.EqualTo(Posts.All.Count), "one behind every post");
+            MeleeCombatant player = invasion.Player;
+            BandagePlace place = all.OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).First();
+            Assert.That(place.MineVerb, Is.Null, "he is not hurt");
+            for (int i = 0; i < 6; i++)
+            {
+                Hurt(player, 6f); // none of them throws him down
+            }
+
+            float hurt = player.Health.Current;
+            place.IsHeld = () => true;
+            place.UseMine();
+            yield return new WaitForSeconds(BandagePlace.Seconds * 0.5f);
+            Hurt(player, 1f);
+            yield return new WaitForSeconds(BandagePlace.Seconds);
+            Assert.That(player.Health.Current, Is.LessThan(hurt), "a blow has ended it");
+            place.UseMine();
+            yield return Until(() => player.Health.Current > hurt, BandagePlace.Seconds + 1f, "bound");
+            yield return null;
+            Assert.That(place.enabled, Is.False, "the linen is used up");
+        }
+
+        [UnityTest]
+        public IEnumerator CuttingTheRope_ShutsTheGate_Once()
+        {
+            yield return LoadInvasion("wall", 5, defended: false);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
+            Assert.That(ropes.Length, Is.EqualTo(RomanCityLayout.MainStreets.Length));
+            GateRope rope = ropes[0];
+            Vector3 outward = ColosseumLayout.Normal(RomanCityLayout.MainStreets[rope.Number].Theta), within = rope.Gate.Place + Vector3.up - outward * 2f;
+            Assert.That(Physics.Raycast(within, outward, 4f), Is.False, "it stands open");
+            rope.UseMine();
+            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
+            Assert.That((rope.MineVerb, Physics.Raycast(within, outward, 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
+        }
 
         private static float D(Vector3 at)
         {
             RomanCityLayout.Locate(at.x, at.z, out _, out float d);
             return d;
         }
+
+        private static void Hurt(MeleeCombatant man, float by) =>
+            man.Health.ApplyHit(new HitInfo(BodyZone.Torso, by, false, man.transform.position + Vector3.up, Vector3.back, 1f, null, null));
 
         private static void Fell(MeleeCombatant man) =>
             man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 1000000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));

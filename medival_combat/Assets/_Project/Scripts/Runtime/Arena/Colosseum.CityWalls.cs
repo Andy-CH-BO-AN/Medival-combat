@@ -96,8 +96,12 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>The ropes of a grating run down so far to the side of the middle of its drum (m), before it, from as high as it is.</summary>
+        public static readonly float[] RopesAt = { -0.9f, -0.75f, 0.75f, 0.9f };
+        public const float RopesBefore = 0.15f, DrumHigh = 1.25f;
+
         /// <summary>The drum in the chamber over a gate from which its grating hangs.</summary>
-        public static Vector3 WindlassOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, WalkY + 1.25f, GateFront + SlotIn);
+        public static Vector3 WindlassOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, WalkY + DrumHigh, GateFront + SlotIn);
 
         private static int MerlonsAlong(float metres) => Mathf.Max(1, Mathf.RoundToInt(metres / 2f));
 
@@ -546,9 +550,13 @@ namespace MedievalCombat.Arena
 
             wood.Cylinder(bay.At(-1.75f, WalkY + 1.25f, front + 1.25f), bay.Along, 0.17f, 0.17f, 3.5f, 9);
             wood.Tint = Hemp;
-            foreach (float x in new[] { -0.9f, -0.75f, 0.75f, 0.9f })
+            foreach (float x in RopesAt)
             {
-                wood.Cylinder(bay.At(x, WalkY, front + 1.1f), Vector3.up, 0.03f, 0.03f, 1.25f, 5, caps: false);
+                if (!roadsOpen) // then they are there to be cut
+                {
+                    wood.Cylinder(bay.At(x, WalkY, front + 1.1f), Vector3.up, 0.03f, 0.03f, 1.25f, 5, caps: false);
+                }
+
                 wood.Cylinder(bay.At(x - 0.08f, WalkY + 1.25f, front + 1.25f), bay.Along, 0.2f, 0.2f, 0.16f, 9);
             }
 
