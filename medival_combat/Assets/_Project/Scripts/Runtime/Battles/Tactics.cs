@@ -175,10 +175,10 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            bool ridersCome = look.Riders >= Charge;
+            bool ridersCome = look.Riders >= Charge, turns = ridersCome && squad.Abreast == 0; // one that fills a passage looks the way it was told
             if (squad.Formed == Forming.Close || (_siege != null && _siege.WantsClosed(squad)))
             {
-                squad.CloseUp(ridersCome ? look.RidersFrom : squad.Facing);
+                squad.CloseUp(turns ? look.RidersFrom : squad.Facing);
             }
             else if (squad.Shell != null)
             {
@@ -192,7 +192,7 @@ namespace MedievalCombat.Battles
 
             if (squad.Shell != null)
             {
-                squad.Braces = ridersCome ? look.RidersFrom : (Vector3?)null;
+                squad.Braces = turns ? look.RidersFrom : (Vector3?)null;
             }
         }
 

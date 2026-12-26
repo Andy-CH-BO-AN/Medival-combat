@@ -36,10 +36,12 @@ namespace MedievalCombat.Invasions
         {
             public readonly string Post;
             public readonly Vector3 Place;
+            /// <summary>Where those who come to help stand: behind a gate, not in it.</summary>
+            public Vector3 Rally;
             public readonly List<Squad> Squads = new List<Squad>();
             public int Quota;
 
-            public Held(string post, Vector3 place) => (Post, Place) = (post, place);
+            public Held(string post, Vector3 place) => (Post, Place, Rally) = (post, place, place);
 
             public int Standing => Squads.Sum(s => s.Standing);
         }
@@ -110,7 +112,7 @@ namespace MedievalCombat.Invasions
         {
             float theta = C.MainStreets[gate].Theta;
             Vector3 outward = L.Normal(theta), place = L.Point(theta, C.WallD + InThePassage);
-            var held = new Held(Posts.All[gate].Id, place);
+            var held = new Held(Posts.All[gate].Id, place) { Rally = L.Point(theta, C.WallD - 8f) };
             _held.Add(held);
             Squad wall = _levy.Host.Raise(Sides.First);
             (wall.Abreast, wall.Formed) = (6, Forming.Close);
@@ -129,7 +131,7 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            archers.WayTo = _ => null;
+            (archers.WayTo, archers.Waits) = (_ => null, held.Rally);
             held.Squads.Add(archers);
             held.Quota = wall.Members.Count + archers.Members.Count;
         }
@@ -138,7 +140,7 @@ namespace MedievalCombat.Invasions
         private IEnumerator HoldPlace(string post, Vector3 place, Vector3 facing, List<Vector3> taken)
         {
             Squad squad = _levy.Host.Raise(Sides.First);
-            squad.WayTo = _ => null;
+            (squad.WayTo, squad.Waits) = (_ => null, place);
             var held = new Held(post, place);
             held.Squads.Add(squad);
             _held.Add(held);
@@ -189,7 +191,14 @@ namespace MedievalCombat.Invasions
 
             _gladiators = squad;
             squad.Waits = door;
-            squad.WayTo = enemy => _need != null && Flat(enemy.Centre - _need.Place).sqrMagnitude < Goes * Goes ? enemy.Centre : (Vector3?)null;
+            squad.WayTo = enemy => _need != null && Flat(enemy.Centre - _need.Rally).sqrMagnitude < Goes * Goes && IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+        }
+
+        /// <summary>On the city's side of its wall: nobody runs out through the shields in a gate.</summary>
+        private static bool IsWithin(Vector3 at)
+        {
+            C.Locate(at.x, at.z, out _, out float d);
+            return d < C.WallD - 3f;
         }
 
         /// <summary>The middle of the side of a block that looks at the plaza, so much further in (m).</summary>
@@ -211,7 +220,7 @@ namespace MedievalCombat.Invasions
             {
                 Vector3 at = L.Point(degrees * Mathf.Deg2Rad, d), facing = L.Normal(degrees * Mathf.Deg2Rad);
                 Squad squad = _levy.Host.Raise(Sides.First);
-                squad.WayTo = _ => null;
+                (squad.WayTo, squad.Waits) = (_ => null, at);
                 foreach (Vector3 place in _levy.Places(at, facing, men, 1.5f))
                 {
                     Settle(_citizens.Stand(Look.Man, Romans.Sword, "", squad, place, facing, transform), place, facing, CitizensLeash);
@@ -227,7 +236,7 @@ namespace MedievalCombat.Invasions
                 Vector3 before = Door(doors[i], -11f), inside = Door(doors[i], 8f), out_ = Flat(before - inside).normalized;
                 List<Vector3> shelter = _levy.Places(inside, out_, women, 1.1f), stand = _levy.Places(before, out_, women, 1.8f);
                 Squad squad = _levy.Host.Raise(Sides.First);
-                squad.WayTo = _ => null;
+                (squad.WayTo, squad.Waits) = (_ => null, inside);
                 for (int k = 0; k < Mathf.Min(shelter.Count, stand.Count); k++)
                 {
                     Settle(_citizens.Stand(Look.Woman, Romans.Fists, "", squad, stand[k], -out_, transform), shelter[k], out_, 0f);
@@ -285,7 +294,7 @@ namespace MedievalCombat.Invasions
             if (_gladiators != null && _gladiators.Standing > 0)
             {
                 _need = Worst();
-                _gladiators.Waits = _need?.Place ?? _gladiators.Waits;
+                _gladiators.Waits = _need?.Rally ?? _gladiators.Waits;
             }
         }
 

@@ -103,7 +103,7 @@ namespace MedievalCombat.AI
 
         /// <summary>Whether it has been told to close up.</summary>
         public Forming Formed { get; set; }
-        /// <summary>Under its shields it stands so many abreast, to fill a passage; 0: as its number asks for.</summary>
+        /// <summary>Under its shields it stands so many abreast, to fill a passage, and turns to nobody; 0: as its number asks for.</summary>
         public int Abreast { get; set; }
         /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
         public Testudo Shell { get; private set; }

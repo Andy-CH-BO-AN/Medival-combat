@@ -50,7 +50,7 @@ namespace MedievalCombat.Tests
             _scene = SceneManager.GetSceneByPath(path);
         }
 
-        /// <summary>They ride 180 m before they are through the gate: about 25 s.</summary>
+        /// <summary>They ride 134 m to the gate, and one who comes later 180 m: that alone takes 25 s.</summary>
         [UnityTest]
         public IEnumerator Riders_ComeThroughTheGates_AreMadeUpFor_AndTheClockStopsWithThePlayer()
         {
@@ -80,7 +80,7 @@ namespace MedievalCombat.Tests
             Assert.That(held, Is.GreaterThan(5f));
         }
 
-        /// <summary>Two riders to a road, so that it is soon decided who holds the gates.</summary>
+        /// <summary>Two riders to a road. It takes some 20 s: they start 134 m before the gates, and only there is it seen that the walls hold.</summary>
         [UnityTest]
         public IEnumerator TheGarrison_ClosesTheGatesWithShields_AndHisSquadDoesAsHeSays()
         {

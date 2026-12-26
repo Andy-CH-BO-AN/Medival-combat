@@ -176,7 +176,9 @@ namespace MedievalCombat.Arena
             wall.Tint = trim.Tint = Color.white;
 
             _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY * 0.5f - 0.5f, 0f), new Vector3(x1 - x0, WalkY + 1f, C.WallHalf * 2f), bay.FacingOut);
-            _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
+            // One sees and shoots between the merlons, but nobody climbs out there.
+            _collision.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.45f, WallOut + 0.25f), new Vector3(x1 - x0, 0.9f, 0.5f), bay.FacingOut);
+            _unseen.Box(bay.At((x0 + x1) * 0.5f, WalkY + 0.9f, WallOut + 0.25f), new Vector3(x1 - x0, 1.8f, 0.5f), bay.FacingOut);
             _collision.Quad(bay.At(x0, -1f, WallOut - 0.75f), bay.At(x1, -1f, WallOut - 0.75f), bay.At(x1, 1.6f, WallOut), bay.At(x0, 1.6f, WallOut), -bay.Out);
             Stop(bay, x0, x1, WalkY, WalkY + 1.03f, 0.35f, gap, WallIn - 0.35f);
             _lot.OnFoot.Add(new RomanCityView.Box(bay.At((x0 + x1) * 0.5f, WalkY + 1f, 0f), bay.FacingOut, new Vector3(x1 - x0, 2.6f, C.WallHalf * 2f + 0.2f)));
@@ -201,6 +203,7 @@ namespace MedievalCombat.Arena
             {
                 float x = Mathf.Lerp(x0, x1, (i + 0.5f) / count);
                 wall.Box(bay.At(x, y + 0.42f, depth), new Vector3(1.12f, 0.84f, 0.5f), bay.FacingOut);
+                _collision.Box(bay.At(x, y + 0.42f, depth), new Vector3(1.12f, 0.84f, 0.5f), bay.FacingOut);
                 cap.Box(bay.At(x, y + 0.88f, depth), new Vector3(1.24f, 0.1f, 0.6f), bay.FacingOut);
             }
 
