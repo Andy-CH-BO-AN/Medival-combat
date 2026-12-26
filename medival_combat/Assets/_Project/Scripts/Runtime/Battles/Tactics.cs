@@ -11,8 +11,8 @@ namespace MedievalCombat.Battles
     /// <summary>
     /// When the squads of either side close up under their shields, and when they open up again. In the open they
     /// do so by themselves, under arrows or before a charge, but never more than half of those who could at once;
-    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order,
-    /// and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
+    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order
+    /// (but for those who know a charge when they see one, <see cref="Squad.KnowsTheCharge"/>), and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
     /// they look for archers and men in loose order, and leave a front of spears or shields alone if they can.
     /// </summary>
     [DefaultExecutionOrder(-24)] // after the orders and the siege, before the squads move on
@@ -110,6 +110,17 @@ namespace MedievalCombat.Battles
                 if (look.Squad.Standing > 0 && (look.Squad.Riding || look.Squad.Wedge != null) && _siege == null)
                 {
                     Ride(look.Squad);
+                }
+            }
+
+            if (_room == Room.OnOrder)
+            {
+                foreach (Look look in _looks)
+                {
+                    if (look.Squad.KnowsTheCharge && look.Squad.Standing > 0 && Missing(look.Squad) <= 0 && IsMetByShields(look) && Allows(look.Squad))
+                    {
+                        look.Squad.CloseUp(look.Riders >= Charge ? look.RidersFrom : look.Squad.Facing);
+                    }
                 }
             }
 
@@ -211,8 +222,7 @@ namespace MedievalCombat.Battles
 
                 able++;
                 closed += squad.Shell != null ? 1 : 0;
-                if (squad.Shell == null && squad.Formed == Forming.AsItSees && squad.Order != SquadOrder.Follow && look.Threat > (worst?.Threat ?? 0)
-                    && look.ThreatenedAt == Time.time && !squad.Engaged && !IsFootNear(squad, FootAbout))
+                if (squad.Order != SquadOrder.Follow && look.Threat > (worst?.Threat ?? 0) && IsMetByShields(look))
                 {
                     worst = look;
                 }
@@ -223,6 +233,10 @@ namespace MedievalCombat.Battles
                 worst.Squad.CloseUp(worst.Riders >= Charge ? worst.RidersFrom : worst.Squad.Facing);
             }
         }
+
+        /// <summary>Arrows or riders are upon them just now, and nobody on foot who would get in between them.</summary>
+        private static bool IsMetByShields(Look look) =>
+            look.Squad.Shell == null && look.Squad.Formed == Forming.AsItSees && look.ThreatenedAt == Time.time && !look.Squad.Engaged && !IsFootNear(look.Squad, FootAbout);
 
         // ------------------------------------------------------------------ riders
 

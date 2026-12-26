@@ -13,6 +13,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Refuge = MedievalCombat.Invasions.Refuge;
 
 namespace MedievalCombat.Tests
 {
@@ -93,8 +94,9 @@ namespace MedievalCombat.Tests
             Garrison.Held[] gates = garrison.Places.Take(RomanCityLayout.MainStreets.Length).ToArray();
             Assert.That(gates.Select(g => g.Quota), Is.All.EqualTo(14), "ten shields and four bows");
             Assert.That(garrison.Places.Skip(gates.Length).Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(4), "every building and both tunnels");
+            Assert.That(garrison.Places.Where(p => p.IsLastLine).Select(p => p.Quota), Is.EqualTo(new[] { 25, 25 }), "the picked men before the tunnels");
             Assert.That(garrison.Reserve?.Members.Count, Is.EqualTo(10), "the gladiators");
-            Assert.That(garrison.Men.Count, Is.GreaterThan(130), "and the citizens");
+            Assert.That(garrison.Men.Count, Is.GreaterThan(170), "and the citizens");
 
             Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all senators have found room");
             Refuge temple = invasion.Senators.Refuges.First(r => r.Name == "大神廟");
@@ -107,37 +109,47 @@ namespace MedievalCombat.Tests
 
             yield return Until(() => gates.All(g => g.Squads[0].Shell != null && g.Squads[0].Shell.Width > 3f), 15f, "a shield wall across every gate");
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
-            Assert.That(garrison.Standing, Is.GreaterThan(120));
-
-            // A gate where nobody is left is lost.
-            Garrison.Held gate = gates[invasion.Plan.Post.Gate];
-            foreach (MeleeCombatant man in gate.Squads[0].Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
-            {
-                Fell(man);
-            }
-
-            yield return Until(() => gate.Lost, 3f, "it is given up");
-            Assert.That(gates.Count(g => g.Lost), Is.EqualTo(1));
-
-            // When senators are left in the arena only, everybody comes to the sand.
-            foreach (MeleeCombatant senator in invasion.Senators.Refuges.Where(r => !r.IsLast).SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
-            {
-                Fell(senator);
-            }
-
-            yield return Until(() => garrison.StandsLast, 3f, "the last stand");
-            Assert.That(garrison.Places.Where(p => !p.Lost).Count(), Is.EqualTo(ColosseumLayout.ExitTunnelDegrees.Length), "only the tunnels are held");
-            Squad runs = gates.First(g => g != gate).Squads[0];
-            yield return Until(() => D(runs.Centre) < RomanCityLayout.WallD - 20f, 15f, "they have left their gate for the arena");
+            Assert.That(garrison.Standing, Is.GreaterThan(160));
 
             // Without senators there is nothing left to hold out for.
-            foreach (MeleeCombatant senator in invasion.Senators.Refuges.Where(r => r.IsLast).SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).ToArray())
+            foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
             {
                 Assert.That(invasion.Current, Is.EqualTo(Invasion.State.Fighting));
                 Fell(senator);
             }
 
             Assert.That((invasion.Senators.Left, invasion.Current, invasion.Player.IsDead), Is.EqualTo((0, Invasion.State.Over, false)));
+        }
+
+        /// <summary>They come 15 s after the others have fallen, and it is 130 m from the sand to the gate: that alone takes a minute.</summary>
+        [UnityTest]
+        public IEnumerator TheFallen_ComeOutOfTheArenaAgain_AndTakeTheirGateBack()
+        {
+            yield return LoadInvasion("wall", 12, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(100000f);
+            Garrison.Held gate = invasion.Garrison.Places[invasion.Plan.Post.Gate];
+            Squad shields = gate.Squads[0];
+            foreach (MeleeCombatant man in shields.Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
+            {
+                Fell(man);
+            }
+
+            yield return Until(() => gate.Lost, 3f, "it is given up");
+            yield return Until(() => shields.Standing >= 8, 60f, "others gather for it");
+            Assert.That(D(shields.Centre), Is.LessThan(5f), "in the arena");
+            yield return Until(() =>
+            {
+                foreach (MeleeCombatant rider in invasion.Horde.Men.Where(m => m != null && !m.IsDead && D(m.transform.position) < RomanCityLayout.WallD + 40f).ToArray())
+                {
+                    Fell(rider); // how well they fight is not asked here
+                }
+
+                return !gate.Lost;
+            }, 120f, "it is theirs again");
+            yield return Until(() => shields.Shell != null && shields.Shell.Width > 3f, 20f, "and shut");
         }
 
         /// <summary>They have to ride 134 m in before that, and out again: some 40 s.</summary>

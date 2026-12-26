@@ -105,6 +105,8 @@ namespace MedievalCombat.AI
         public Forming Formed { get; set; }
         /// <summary>Under its shields it stands so many abreast, to fill a passage, and turns to nobody; 0: as its number asks for.</summary>
         public int Abreast { get; set; }
+        /// <summary>It closes up before a charge without being told, where others wait for the order.</summary>
+        public bool KnowsTheCharge { get; set; }
         /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
         public Testudo Shell { get; private set; }
         /// <summary>The wedge its riders charge in; null: each rides as he sees fit.</summary>
@@ -268,9 +270,13 @@ namespace MedievalCombat.AI
         /// <summary>Takes him in; his rank is the order of joining.</summary>
         public void Add(DuelistBrain man)
         {
+            _members.RemoveAll(m => m == null || m.Self.IsDead); // he has the place of one who fell
             _members.Add(man);
             man.Join(this);
         }
+
+        /// <summary>He goes to another squad, which takes him in next.</summary>
+        internal void Remove(DuelistBrain man) => _members.Remove(man);
 
         internal void Count()
         {

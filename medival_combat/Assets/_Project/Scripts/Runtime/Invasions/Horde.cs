@@ -202,13 +202,13 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ the charge
 
-        /// <summary>How many of them are on their feet so near to a place (m).</summary>
-        public int Near(Vector3 place, float within)
+        /// <summary>How many of them are on their feet so near to a place (m), and no more than so much above or below it.</summary>
+        public int Near(Vector3 place, float within, float above = float.PositiveInfinity)
         {
             int near = 0;
             foreach (MeleeCombatant man in _men)
             {
-                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within ? 1 : 0;
+                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within && Mathf.Abs(man.transform.position.y - place.y) < above ? 1 : 0;
             }
 
             return near;
@@ -415,6 +415,19 @@ namespace MedievalCombat.Invasions
 
         /// <summary>The way up to these is free now: some of them get off here and go for them.</summary>
         public void GoUpTo(Squad prey, Vector3 before) => _climbs.Add(new Goal { Before = before, Place = before, OnFoot = true, Prey = prey });
+
+        /// <summary>The way up to them is held again: whoever was after them goes elsewhere.</summary>
+        public void LeaveBe(Squad prey)
+        {
+            _climbs.RemoveAll(c => c.Prey == prey);
+            foreach (Band band in _bands)
+            {
+                if (band.Goal.Prey == prey)
+                {
+                    Send(band, Next());
+                }
+            }
+        }
 
         private static void Send(Band band, Goal goal)
         {
