@@ -29,33 +29,39 @@ namespace MedievalCombat.AI
         private const float GoesRoundTo = 35f;
         /// <summary>On foot he looks round for somebody so far (m).</summary>
         private const float ErrandSight = 30f;
-        /// <summary>For one whom no horse gets to he gets off, if he is this near (m) and no more than so many are at him.</summary>
-        private const float GetsOffForHim = 22f;
-        private const int EnoughForHim = 3;
         /// <summary>From the saddle he gets at somebody so far beside the ground his horse can stand on (m).</summary>
         private const float LeansOut = 2.2f;
+        /// <summary>He strikes at him as he rides by: he gives himself so long to get there, and once he is there so long to have done with him (s).</summary>
+        private const float GetsThereIn = 15f, LeansOutFor = 6f;
+        private const float IsThere = 10f;
+        /// <summary>Then he leaves him alone for so long and rides on (s).</summary>
+        private const float RidesOnFor = 8f;
+        /// <summary>So many he looks at closely, the nearest first, until there is one he can get at.</summary>
+        private const int LooksAt = 6;
         /// <summary>So much higher he leaves people alone (m).</summary>
         private const float TooHigh = 3.5f;
         /// <summary>That there is a way to somebody he believes for so long (s).</summary>
         private const float KnowsTheWay = 2f;
 
         private const int WaysInAFrame = 3;
-        private static readonly List<MeleeCombatant> After = new List<MeleeCombatant>();
+        private static readonly List<(MeleeCombatant one, float cost, bool waits)> Nearest = new List<(MeleeCombatant one, float cost, bool waits)>();
+        private static readonly List<MeleeCombatant> LookedAt = new List<MeleeCombatant>();
         private static int _waysIn = -1, _ways;
 
-        private MeleeCombatant _knowsTheWayTo, _getsOffFor;
-        private float _knowsTheWayUntil, _looksAgainAt;
+        private MeleeCombatant _knowsTheWayTo, _leansOutFor;
+        private float _knowsTheWayUntil, _looksAgainAt, _leansOutUntil;
+        private bool _rodeAtHim;
         private Errand _errand;
 
         /// <summary>Null: he goes with his squad.</summary>
-        internal Errand Errand
+        public Errand Errand
         {
             get => _errand;
             set
             {
                 if ((_errand == null) != (value == null))
                 {
-                    (_nextSearch, _nextStraight, _getsOffFor) = (0f, 0f, null);
+                    (_nextSearch, _nextStraight, _leansOutFor) = (0f, 0f, null);
                 }
 
                 _errand = value;
@@ -81,11 +87,28 @@ namespace MedievalCombat.AI
             NavGround ground = NavGround.Current;
             if (ground.IsStraight(at, to, Mine != null, out _))
             {
+                _leansOutFor = _leansOutFor == one ? null : _leansOutFor;
                 return true;
             }
 
-            return Mine != null && _errand != null && ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
+            if (Mine == null || _errand == null)
+            {
+                return false;
+            }
+
+            if (_self.HasBow)
+            {
+                return !Blocked(Eye, Chest(one) - Eye);
+            }
+
+            bool leans = ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
                 && Mathf.Abs(beside.y - to.y) < SameLevel && ground.IsStraight(at, beside, true, out _);
+            if (leans && _leansOutFor != one)
+            {
+                (_leansOutFor, _leansOutUntil, _rodeAtHim) = (one, Time.time + GetsThereIn, false);
+            }
+
+            return leans;
         }
 
         /// <summary>
@@ -116,15 +139,9 @@ namespace MedievalCombat.AI
 
             Vector3 to = one.transform.position;
             NavGround ground = NavGround.Current;
-            _getsOffFor = null;
             bool rides = Mine != null, there = rides
                 ? ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut && ground.IsReachable(at, beside, true)
                 : ground.IsReachable(at, to, false);
-            if (!there && rides && MayGetOffFor(one) && AreAfter(one) < EnoughForHim && ground.IsReachable(at, to, false))
-            {
-                (there, _getsOffFor) = (true, one);
-            }
-
             if (there)
             {
                 (_knowsTheWayTo, _knowsTheWayUntil) = (one, Time.time + KnowsTheWay);
@@ -132,28 +149,96 @@ namespace MedievalCombat.AI
             else
             {
                 (_knowsTheWayTo, _looksAgainAt) = (null, Time.time + KnowsTheWay);
-                (_outOfReach, _outOfReachUntil) = (one, Time.time + ForgetsHim);
+                LeaveAlone(one, ForgetsHim);
             }
 
             return there;
         }
 
-        /// <summary>He is near enough to get off for him, and in nobody's way.</summary>
-        private bool MayGetOffFor(MeleeCombatant one) =>
-            _errand is { PushesOn: false } && Flat(one.transform.position - transform.position).sqrMagnitude < GetsOffForHim * GetsOffForHim;
-
-        /// <summary>How many are after him on foot, or about to get off for him.</summary>
-        private int AreAfter(MeleeCombatant one)
+        /// <summary>In the saddle: past those whom no horse gets to, to the nearest he can ride at. Everybody is weighed only once.</summary>
+        private MeleeCombatant FirstHeCanRideAt(Vector3 at, float sight, out MeleeCombatant hidden, out bool waits, out bool hiddenWaits)
         {
-            Crowd.Near(one.transform.position, GetsOffForHim + 3f, After);
-            int after = 0;
-            foreach (MeleeCombatant other in After)
+            (hidden, waits, hiddenWaits) = (null, false, false);
+            LookedAt.Clear();
+            for (float ring = Mathf.Min(sight, NearRing);; ring = sight)
             {
-                after += other != _self && !other.IsDead && Sides.AreFriends(_self, other) && other.TryGetComponent(out DuelistBrain man)
-                    && (man.Mine != null ? man._getsOffFor == one : man.opponent == one) ? 1 : 0;
+                bool all = ring >= sight;
+                Crowd.Near(at, ring, Around);
+                Nearest.Clear();
+                foreach (MeleeCombatant one in Around)
+                {
+                    if (one == null || one.IsDead || LookedAt.Contains(one) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at) || IsLeftAlone(one, at))
+                    {
+                        continue;
+                    }
+
+                    float cost = Cost(one, at, out bool his);
+                    int place = Nearest.Count;
+                    while (place > 0 && Nearest[place - 1].cost > cost)
+                    {
+                        place--;
+                    }
+
+                    if (place < LooksAt && (all || cost <= NearRing - KeepsTo)) // somebody outside the ring may cost less than the rest
+                    {
+                        Nearest.Insert(place, (one, cost, his));
+                        if (Nearest.Count > LooksAt)
+                        {
+                            Nearest.RemoveAt(LooksAt);
+                        }
+                    }
+                }
+
+                foreach ((MeleeCombatant one, _, bool his) in Nearest)
+                {
+                    if (LookedAt.Count >= LooksAt)
+                    {
+                        return null;
+                    }
+
+                    if (GetsAt(one, at))
+                    {
+                        waits = his;
+                        return one;
+                    }
+
+                    LookedAt.Add(one);
+                    (hidden, hiddenWaits) = hidden == null ? (one, his) : (hidden, hiddenWaits);
+                }
+
+                if (all)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>He leaves this one alone for so long (s), and takes the next.</summary>
+        private void LeaveAlone(MeleeCombatant one, float seconds)
+        {
+            _leftAlone.RemoveAll(left => left.one == one || Time.time >= left.until);
+            _leftAlone.Add((one, Time.time + seconds));
+            _leansOutFor = _leansOutFor == one ? null : _leansOutFor;
+        }
+
+        /// <summary>He has left this one alone, and it is no use to look at him again yet: in the saddle, as long as he stays where no horse gets to.</summary>
+        private bool IsLeftAlone(MeleeCombatant one, Vector3 at)
+        {
+            bool left = false;
+            foreach ((MeleeCombatant other, float until) in _leftAlone)
+            {
+                left |= other == one && Time.time < until;
             }
 
-            return after;
+            if (!left)
+            {
+                return false;
+            }
+
+            Vector3 to = one.transform.position;
+            return _errand != null && Mine != null && NavGround.Current != null
+                ? (_self.HasBow ? Blocked(Eye, Chest(one) - Eye) : !NavGround.Current.IsStraight(at, to, true, out _))
+                : (to - at).sqrMagnitude > ComesToHim * ComesToHim || OnAnotherFloor(one);
         }
 
         /// <summary>Among his own he waits for nobody: if one of them stands in his way he goes round him, on the side where he is not.</summary>
