@@ -16,8 +16,10 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// The riders: drawn up in bands of ten on the five roads, they all charge at once, each band for a place of
-    /// its own in the city, and from there on to another. For every one who falls another comes up the same road.
+    /// The riders: drawn up in bands of ten on the five roads, they all charge at once, each band for the gate at the
+    /// end of its road and whoever holds it. Once it is through it goes for the nearest place where there is something
+    /// for it, strikes down whom it meets on the way, and goes on from there to another. For every one who falls
+    /// another comes up the same road.
     /// The men of each road have a chief with a banner: when he falls they ride back out for a while.
     /// </summary>
     public sealed class Horde : MonoBehaviour
@@ -42,6 +44,15 @@ namespace MedievalCombat.Invasions
         /// <summary>One of them near the player shouts this often (s), at most so far off (m); the roar is taken up again after so long, each time louder.</summary>
         private const float ShoutsEvery = 5f, Heard = 45f, RoarAgain = 2.8f;
         private const int Roars = 3;
+        /// <summary>Storming a gate they mind only those so near to it or to themselves (m), and nobody so much higher; later those so near to them or to where they go.</summary>
+        private const float AtTheGate = 16f, Overhead = 3.5f, OnTheWay = 20f;
+        /// <summary>A shield wall that has kept a band out for so long (s) is fought on foot, by so many bands of a road at most.</summary>
+        private const float KeptOut = 5f;
+        private const int OnFootAtAGate = 2;
+        /// <summary>A band goes this much further (m) rather than to where another is going already.</summary>
+        private const float RatherAlone = 25f;
+        /// <summary>Horses whose riders fight on foot before a gate run back so far from it (m), for so long at most (s).</summary>
+        private const float RunsBack = 80f, RunsFor = 25f;
 
         private sealed class Road
         {
@@ -62,6 +73,10 @@ namespace MedievalCombat.Invasions
             public Goal Goal;
             public Road Road;
             public float ThereSince = float.PositiveInfinity;
+            /// <summary>The gate they come through, where they go from there if that is settled, and since when it has been held against them.</summary>
+            public Goal Gate, Then;
+            public float KeptOutSince = float.PositiveInfinity;
+            public bool Storms => Goal == Gate;
         }
 
         /// <summary>A place they go for.</summary>
@@ -77,6 +92,14 @@ namespace MedievalCombat.Invasions
             public Squad Prey;
         }
 
+        /// <summary>A horse on its way out of the press before a gate.</summary>
+        private sealed class Loose
+        {
+            public Mount Horse;
+            public Vector3 Home;
+            public float Until;
+        }
+
         private readonly List<Road> _roads = new List<Road>();
         private readonly List<Band> _bands = new List<Band>();
         private readonly List<MeleeCombatant> _men = new List<MeleeCombatant>();
@@ -84,6 +107,7 @@ namespace MedievalCombat.Invasions
         private GermanDress _dress;
         private InvasionPlan _plan;
         private Goal _his;
+        private readonly List<Loose> _loose = new List<Loose>();
         private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>(), _climbs = new List<Goal>();
         private bool _charges, _coming, _leaves;
         private float _nextLook, _nextShout;
@@ -185,9 +209,12 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            // Every other band on the player's road goes for his post.
-            var band = new Band { Squad = squad, Road = road };
-            Send(band, road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0 ? _his : Next());
+            // Every other band on the player's road goes for his post, once it is through the gate.
+            Vector3 inside = Posts.All[gate].Place;
+            var band = new Band { Squad = squad, Road = road, Gate = new Goal { Before = inside, Place = inside } };
+            band.Then = road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0 ? _his : null;
+            squad.Ignores = at => IsNoneOfTheirs(band, at);
+            Send(band, band.Gate);
             _bands.Add(band);
             if (_charges)
             {
@@ -324,8 +351,8 @@ namespace MedievalCombat.Invasions
             {
                 if (band.Road == road)
                 {
-                    band.Squad.Ignores = null;
-                    Send(band, Next());
+                    band.Squad.Ignores = at => IsNoneOfTheirs(band, at);
+                    Send(band, IsOutside(band) ? band.Gate : Next(band));
                 }
             }
         }
@@ -343,6 +370,7 @@ namespace MedievalCombat.Invasions
 
         private void Update()
         {
+            RunHome();
             if (!_charges || Time.time < _nextLook)
             {
                 return;
@@ -384,8 +412,8 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>Mostly where senators are left, the more the likelier; sometimes to the player, or just about.</summary>
-        private Goal Next()
+        /// <summary>The nearest place where senators are left, or the player's post, rather one where not everybody else is going; not again the one it has just looked about at.</summary>
+        private Goal Next(Band band)
         {
             Goal climb = _climbs.Find(c => c.Prey.Standing > 0);
             if (climb != null && _levy.Random.NextDouble() < 0.2)
@@ -393,24 +421,125 @@ namespace MedievalCombat.Invasions
                 return climb;
             }
 
-            int left = _hunts.Sum(h => h.Refuge.Left);
-            double dice = _levy.Random.NextDouble();
-            if (left == 0 || dice > 0.65)
+            Vector3 from = band.Squad.Standing > 0 ? band.Squad.Centre : band.Gate.Place;
+            Goal best = null;
+            float least = float.PositiveInfinity;
+            foreach (Goal goal in _hunts.Where(h => h.Refuge.Left > 0).Append(_his))
             {
-                return dice > 0.85 ? _his : _roams[_levy.Random.Next(_roams.Count)];
-            }
-
-            int one = _levy.Random.Next(left);
-            foreach (Goal hunt in _hunts)
-            {
-                one -= hunt.Refuge.Left;
-                if (one < 0)
+                float cost = Vector3.Distance(from, goal.Before) + RatherAlone * _bands.Count(b => b != band && b.Goal == goal && b.Squad.Standing > 0);
+                if (goal != band.Goal && cost < least)
                 {
-                    return hunt;
+                    (least, best) = (cost, goal);
                 }
             }
 
-            return _his;
+            return best ?? _roams[_levy.Random.Next(_roams.Count)];
+        }
+
+        /// <summary>Whoever is there is no business of this band, unless he comes at them: they have somewhere to go.</summary>
+        private static bool IsNoneOfTheirs(Band band, Vector3 at)
+        {
+            float near = band.Storms ? AtTheGate : OnTheWay;
+            return (band.Storms && at.y > band.Gate.Place.y + Overhead)
+                || (Flat(at - band.Squad.Centre).sqrMagnitude > near * near && Flat(at - band.Goal.Place).sqrMagnitude > near * near);
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        /// <summary>Half of it are in the city.</summary>
+        private static bool IsThrough(Band band)
+        {
+            int inside = 0;
+            foreach (DuelistBrain man in band.Squad.Members)
+            {
+                if (man != null && !man.Self.IsDead)
+                {
+                    C.Locate(man.transform.position.x, man.transform.position.z, out _, out float d);
+                    inside += d < C.WallD - 3f ? 1 : 0;
+                }
+            }
+
+            return inside > 0 && inside * 2 >= band.Squad.Standing;
+        }
+
+        // ------------------------------------------------------------------ at the gate
+
+        /// <summary>Through it they go on at once. Kept out by a wall of shields, which no horse goes at, the foremost get off and go at it with their axes.</summary>
+        private void Storm(Band band)
+        {
+            if (IsThrough(band))
+            {
+                Send(band, band.Then ?? Next(band));
+                band.Then = null;
+                return;
+            }
+
+            bool held = band.Squad.Riding && Flat(band.Squad.Centre - band.Gate.Place).sqrMagnitude < 26f * 26f && IsShut(band.Gate.Place);
+            band.KeptOutSince = held ? Mathf.Min(band.KeptOutSince, Time.time) : float.PositiveInfinity;
+            if (Time.time < band.KeptOutSince + KeptOut || _bands.Count(b => b.Road == band.Road && b.Storms && b.Squad.GetsOffToFight) >= OnFootAtAGate)
+            {
+                return;
+            }
+
+            (band.Squad.GetsOff, band.Squad.GetsOffToFight, band.Squad.Presses) = (band.Gate.Place, true, false);
+            Vector3 home = InvasionRoads.From(band.Road.Gate, RunsBack).at;
+            foreach (DuelistBrain man in band.Squad.Members)
+            {
+                if (man != null && !man.Self.IsDead && man.Self.Ride != null)
+                {
+                    _loose.Add(new Loose { Horse = man.Self.Ride, Home = home });
+                }
+            }
+        }
+
+        /// <summary>A wall of shields stands in this gate.</summary>
+        private bool IsShut(Vector3 gate)
+        {
+            foreach (Squad squad in _levy.Host.Squads)
+            {
+                if (squad.Side == Sides.First && squad.Shell != null && Flat(squad.Centre - gate).sqrMagnitude < AtTheGate * AtTheGate)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The horses of those who got off make room for the others.</summary>
+        private void RunHome()
+        {
+            for (int i = _loose.Count - 1; i >= 0; i--)
+            {
+                Loose one = _loose[i];
+                if (one.Horse == null || one.Horse.IsDead)
+                {
+                    _loose.RemoveAt(i);
+                    continue;
+                }
+
+                if (one.Horse.Rider != null)
+                {
+                    if (one.Until > 0f || one.Horse.Rider.TryGetComponent(out DuelistBrain man) && man.Squad is { GetsOffToFight: false })
+                    {
+                        _loose.RemoveAt(i); // somebody has caught it, or its rider stays on
+                    }
+
+                    continue;
+                }
+
+                one.Until = one.Until > 0f ? one.Until : Time.time + RunsFor;
+                Vector3 way = Flat(one.Home - one.Horse.transform.position);
+                if (Time.time > one.Until || way.sqrMagnitude < 12f * 12f)
+                {
+                    one.Horse.Motor.Steer(0f, 0f, false);
+                    _loose.RemoveAt(i);
+                    continue;
+                }
+
+                float bearing = Vector3.SignedAngle(one.Horse.transform.forward, way, Vector3.up);
+                one.Horse.Motor.Steer(Mathf.Abs(bearing) > 60f ? 0.3f : 0.8f, Mathf.Clamp(bearing / 25f, -1f, 1f), false);
+            }
         }
 
         /// <summary>The way up to these is free now: some of them get off here and go for them.</summary>
@@ -424,7 +553,7 @@ namespace MedievalCombat.Invasions
             {
                 if (band.Goal.Prey == prey)
                 {
-                    Send(band, Next());
+                    Send(band, Next(band));
                 }
             }
         }
@@ -432,12 +561,19 @@ namespace MedievalCombat.Invasions
         private static void Send(Band band, Goal goal)
         {
             (band.Goal, band.ThereSince) = (goal, float.PositiveInfinity);
-            band.Squad.GetsOff = goal.OnFoot ? goal.Before : (Vector3?)null;
+            band.KeptOutSince = float.PositiveInfinity;
+            (band.Squad.GetsOff, band.Squad.GetsOffToFight) = (goal.OnFoot ? goal.Before : (Vector3?)null, false);
+            band.Squad.Presses = band.Storms;
         }
 
         /// <summary>On to where it wants to go, and once it has found nothing there to the next place.</summary>
         private void Lead(Band band)
         {
+            if (band.Storms)
+            {
+                Storm(band);
+            }
+
             if (band.Goal.Prey?.Leader != null)
             {
                 band.Goal.Place = band.Goal.Prey.Leader.transform.position;
@@ -448,7 +584,7 @@ namespace MedievalCombat.Invasions
             bool upThere = Mathf.Abs(off.y) < 2f;
             off.y = 0f;
             float far = band.Squad.Standing > 0 ? off.magnitude : float.PositiveInfinity;
-            if (far > There || !upThere || band.Squad.Engaged || _leaves || band.Road.IsAway)
+            if (far > There || !upThere || band.Squad.Engaged || band.Storms || _leaves || band.Road.IsAway)
             {
                 band.ThereSince = float.PositiveInfinity;
             }
@@ -458,7 +594,7 @@ namespace MedievalCombat.Invasions
             }
             else if (Time.time > band.ThereSince + LooksAbout)
             {
-                Send(band, Next());
+                Send(band, Next(band));
             }
 
             if (band.Road.IsAway && !rides)

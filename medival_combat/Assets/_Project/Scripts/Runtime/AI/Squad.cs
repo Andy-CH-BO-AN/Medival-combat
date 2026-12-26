@@ -91,6 +91,10 @@ namespace MedievalCombat.AI
         public bool GuardsGate { get; set; }
         /// <summary>Says of a place that whoever is there is no business of this squad, unless he comes at them; null: everybody is. Orders go before it.</summary>
         public Func<Vector3, bool> Ignores { get; set; }
+        /// <summary>Its riders make for one place together: the squad does not halt because some of them fight, and nobody rides out again for another charge or looks for a way round his own. Behind them he waits his turn.</summary>
+        public bool Presses { get; set; }
+        /// <summary>Where they are to get off they do so to fight there, even with somebody before them whom they could ride at.</summary>
+        public bool GetsOffToFight { get; set; }
         /// <summary>A third of them are fighting: the squad halts, and the rest look further round for somebody to fight.</summary>
         public bool Engaged { get; private set; }
 
@@ -401,7 +405,7 @@ namespace MedievalCombat.AI
             }
 
             // Behind a fight the point waits among its men, and goes on from there.
-            if (Engaged)
+            if (Engaged && !Presses)
             {
                 StartFromTheLeader();
             }
@@ -470,7 +474,7 @@ namespace MedievalCombat.AI
             }
 
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow || Gallops ? 2f : 1f) * Patience; // further ahead of them, so that they run
-            if (Standing == 0 || (Engaged && !ordered) || _astray > patience)
+            if (Standing == 0 || (Engaged && !ordered && !Presses) || _astray > patience)
             {
                 return;
             }

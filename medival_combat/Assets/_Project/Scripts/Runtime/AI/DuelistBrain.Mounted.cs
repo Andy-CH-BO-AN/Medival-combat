@@ -40,6 +40,10 @@ namespace MedievalCombat.AI
         private const float PassRider = 1.55f, PassFootman = 0.95f;
         /// <summary>With a lance he rides nearly at a man on foot: who steps aside is still within the point's reach (m).</summary>
         private const float LanceFootman = 0.3f;
+        /// <summary>His mount stops this far before a wall of shields, from its nose to the man (m).</summary>
+        private const float BeforeShields = 1.6f;
+        /// <summary>Behind his own he waits so long before he looks for a way round them (s).</summary>
+        private const float WaitsHisTurn = 8f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
         private const float Swerve = 0.7f;
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
@@ -133,6 +137,12 @@ namespace MedievalCombat.AI
             Vector3 to = ToOpponent();
             float distance = to.magnitude;
             float bearing = Vector3.SignedAngle(mount.forward, to, Vector3.up);
+            if (Squad != null && Squad.Presses)
+            {
+                PressOn(to, distance, bearing);
+                return;
+            }
+
             switch (_pass)
             {
                 // Past him, or he is on this one's tail: away first, then round. One who has just
@@ -197,6 +207,42 @@ namespace MedievalCombat.AI
             float off = Mathf.Abs(Vector3.SignedAngle(mount.forward, meet, Vector3.up));
             // Turning round he slows down, to turn short; then flat out.
             Head(meet, off > 70f ? 0.7f : 1f, off < 30f);
+        }
+
+        /// <summary>
+        /// He storms a place with the others: straight at whoever holds it, and over him. Before a wall of shields
+        /// he stays and strikes, behind his own he waits until there is room; he does not turn away from it.
+        /// </summary>
+        private void PressOn(Vector3 to, float distance, float bearing)
+        {
+            (_pass, _breakingOff, _tailing) = (Pass.Charge, false, 0f);
+            float turn = Mathf.Clamp(bearing / 25f, -1f, 1f);
+            if (Testudo.Withstands(opponent.transform, Mine) && distance < Mine.Definition.Length * 0.5f + BeforeShields)
+            {
+                Mine.Motor.Steer(0f, turn, false);
+                _stuckFor = 0f;
+            }
+            else if (BehindAFriend(to / Mathf.Max(0.01f, distance), WaitsHisTurn))
+            {
+                Mine.Motor.Steer(0f, turn, false);
+                _stuckFor = 0f;
+            }
+            else
+            {
+                Head(to, Mathf.Abs(bearing) > 70f ? 0.7f : 1f, Mathf.Abs(bearing) < 30f);
+            }
+        }
+
+        /// <summary>Storming a place he does not turn round for one he has ridden past.</summary>
+        private bool HasPassed(MeleeCombatant one, Vector3 at)
+        {
+            if (Mine == null || !Squad.Presses)
+            {
+                return false;
+            }
+
+            Vector3 to = Flat(one.transform.position - at);
+            return to.sqrMagnitude > OwnSkin * OwnSkin && Vector3.Angle(Mine.transform.forward, to) > 100f && Mine.Motor.Speed > ChargeSpeed * 0.5f;
         }
 
         /// <summary>How much room there is where they fight: he rides out and circles no wider than that.</summary>

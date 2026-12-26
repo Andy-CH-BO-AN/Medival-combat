@@ -141,7 +141,7 @@ namespace MedievalCombat.AI
         /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
         private bool GetsOff()
         {
-            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething)
+            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething && !Squad.GetsOffToFight)
                 || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
             {
                 return false;
@@ -204,7 +204,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one))
+                    if (one == null || one == hidden || one == another || one.IsDead || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
@@ -481,7 +481,7 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>The mount of one of his own is close in front, going the same way: he waits his turn (at a gate).</summary>
-        private bool BehindAFriend(Vector3 way)
+        private bool BehindAFriend(Vector3 way, float patience = 2f)
         {
             Vector3 at = Mine.transform.position;
             float near = Mine.Definition.Length + 0.8f;
@@ -497,7 +497,7 @@ namespace MedievalCombat.AI
                 if (Vector3.Angle(way, to) < 40f && Vector3.Angle(one.Ride.transform.forward, way) < 90f)
                 {
                     // Not for ever: the other may have got where he wants to be.
-                    return Time.time < _queuedAt + 2f;
+                    return Time.time < _queuedAt + patience;
                 }
             }
 
