@@ -128,7 +128,7 @@ namespace MedievalCombat.Invasions
                 }
 
                 way.MeetsShields = road.Shields != null;
-                road.AtTheShields += left < RoomToCharge ? 1 : 0;
+                road.AtTheShields += left < RoomToCharge && man.Self.Ride != null ? 1 : 0;
                 return;
             }
 
@@ -200,7 +200,9 @@ namespace MedievalCombat.Invasions
         private bool _hasFile;
 
         /// <summary>Beside the frame times; it begins anew with every invasion.</summary>
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string FilePath => Path.Combine(Folder ?? Application.persistentDataPath, FileName);
+        /// <summary>Elsewhere, for the tests: they are not to write over what was last played. Null: where it belongs.</summary>
+        public static string Folder { get; set; }
 
         /// <summary>Every few seconds a line for each band.</summary>
         private void WriteDown()

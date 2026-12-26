@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -38,8 +39,12 @@ namespace MedievalCombat.AI
         /// <summary>That there is a way to somebody he believes for so long (s).</summary>
         private const float KnowsTheWay = 2f;
 
+        private const int WaysInAFrame = 3;
+        private static readonly List<MeleeCombatant> After = new List<MeleeCombatant>();
+        private static int _waysIn = -1, _ways;
+
         private MeleeCombatant _knowsTheWayTo, _getsOffFor;
-        private float _knowsTheWayUntil;
+        private float _knowsTheWayUntil, _looksAgainAt;
         private Errand _errand;
 
         /// <summary>Null: he goes with his squad.</summary>
@@ -83,7 +88,10 @@ namespace MedievalCombat.AI
                 && Mathf.Abs(beside.y - to.y) < SameLevel && ground.IsStraight(at, beside, true, out _);
         }
 
-        /// <summary>On his own: whether he goes for one whom he cannot get at straight, in the saddle or on foot.</summary>
+        /// <summary>
+        /// On his own: whether he goes for one whom he cannot get at straight, in the saddle or on foot. Ways are dear: each looks
+        /// for one only now and then, and all together for a few in a frame.
+        /// </summary>
         private bool FindsAWayTo(MeleeCombatant one, Vector3 at)
         {
             if (one == _knowsTheWayTo && Time.time < _knowsTheWayUntil)
@@ -91,27 +99,66 @@ namespace MedievalCombat.AI
                 return true;
             }
 
-            Vector3 to = one.transform.position;
-            if ((to - at).sqrMagnitude > GoesRoundTo * GoesRoundTo)
+            if ((one.transform.position - at).sqrMagnitude > GoesRoundTo * GoesRoundTo || Time.time < _looksAgainAt)
             {
                 return false;
             }
 
+            if (_waysIn != Time.frameCount)
+            {
+                (_waysIn, _ways) = (Time.frameCount, 0);
+            }
+
+            if (_ways++ >= WaysInAFrame)
+            {
+                return false;
+            }
+
+            Vector3 to = one.transform.position;
             NavGround ground = NavGround.Current;
+            _getsOffFor = null;
             bool rides = Mine != null, there = rides
                 ? ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut && ground.IsReachable(at, beside, true)
                 : ground.IsReachable(at, to, false);
-            if (!there && rides && !_errand.PushesOn && Flat(to - at).sqrMagnitude < GetsOffForHim * GetsOffForHim && Crowd.BesiegersOf(one) < EnoughForHim && ground.IsReachable(at, to, false))
+            if (!there && rides && MayGetOffFor(one) && AreAfter(one) < EnoughForHim && ground.IsReachable(at, to, false))
             {
                 (there, _getsOffFor) = (true, one);
             }
 
-            (_knowsTheWayTo, _knowsTheWayUntil) = there ? (one, Time.time + KnowsTheWay) : (null, 0f);
+            if (there)
+            {
+                (_knowsTheWayTo, _knowsTheWayUntil) = (one, Time.time + KnowsTheWay);
+            }
+            else
+            {
+                (_knowsTheWayTo, _looksAgainAt) = (null, Time.time + KnowsTheWay);
+                (_outOfReach, _outOfReachUntil) = (one, Time.time + ForgetsHim);
+            }
+
             return there;
         }
 
+        /// <summary>He is near enough to get off for him, and in nobody's way.</summary>
+        private bool MayGetOffFor(MeleeCombatant one) =>
+            _errand is { PushesOn: false } && Flat(one.transform.position - transform.position).sqrMagnitude < GetsOffForHim * GetsOffForHim;
+
+        /// <summary>How many are after him on foot, or about to get off for him.</summary>
+        private int AreAfter(MeleeCombatant one)
+        {
+            Crowd.Near(one.transform.position, GetsOffForHim + 3f, After);
+            int after = 0;
+            foreach (MeleeCombatant other in After)
+            {
+                after += other != _self && !other.IsDead && Sides.AreFriends(_self, other) && other.TryGetComponent(out DuelistBrain man)
+                    && (man.Mine != null ? man._getsOffFor == one : man.opponent == one) ? 1 : 0;
+            }
+
+            return after;
+        }
+
         /// <summary>Among his own he waits for nobody: if one of them stands in his way he goes round him, on the side where he is not.</summary>
-        private Vector3 RoundHisOwn(Vector3 way)
+        /// <param name="far">How far it is to where he wants to get to (m): who stands behind that is not in his way.</param>
+        private Vector3 RoundHisOwn(Vector3 way, float far)
         {
             const float round = 45f, stands = 1.5f;
             Vector3 at = Mine.transform.position;
@@ -123,8 +170,9 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
-                float off = Vector3.SignedAngle(way, Flat(one.Ride.transform.position - at), Vector3.up);
-                if (Mathf.Abs(off) < 35f)
+                Vector3 to = Flat(one.Ride.transform.position - at);
+                float off = Vector3.SignedAngle(way, to, Vector3.up);
+                if (Mathf.Abs(off) < 35f && to.magnitude < far)
                 {
                     return Quaternion.AngleAxis(off > 0f ? -round : round, Vector3.up) * way;
                 }

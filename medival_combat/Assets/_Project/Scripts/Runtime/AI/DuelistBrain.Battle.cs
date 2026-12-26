@@ -206,8 +206,13 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            if (_errand is { PushesOn: true })
+            {
+                return false; // his horse would stand in everybody's way
+            }
+
             Vector3? there = _errand == null ? Squad.GetsOff : _errand.OnFoot ? _errand.Before : (Vector3?)null;
-            bool forHim = _getsOffFor != null && _getsOffFor == opponent && !opponent.IsDead && _behindSomething;
+            bool forHim = _getsOffFor != null && _getsOffFor == opponent && !opponent.IsDead && _behindSomething && MayGetOffFor(opponent);
             if (!forHim && (!(there is Vector3 goal) || (opponent != null && !_behindSomething)
                 || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin))
             {
@@ -335,7 +340,6 @@ namespace MedievalCombat.AI
 
             if (_behindSomething && _errand != null && !FindsAWayTo(hidden, at))
             {
-                (_outOfReach, _outOfReachUntil) = (hidden, Time.time + ForgetsHim);
                 _behindSomething = false;
                 hidden = null;
             }
@@ -477,7 +481,7 @@ namespace MedievalCombat.AI
                 }
                 else
                 {
-                    Head(alone ? RoundHisOwn(to) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
+                    Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
                         // to where he is to stand he comes so that he can stop there
                         Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }

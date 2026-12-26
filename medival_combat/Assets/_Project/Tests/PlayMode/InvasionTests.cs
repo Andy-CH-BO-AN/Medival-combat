@@ -29,6 +29,7 @@ namespace MedievalCombat.Tests
             TestClock.Restore();
             GamePause.Reset();
             Invasion.Prepare(null);
+            Horde.Folder = null;
             Cursor.lockState = CursorLockMode.None;
             if (_scene.isLoaded)
             {
@@ -40,6 +41,7 @@ namespace MedievalCombat.Tests
 
         private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0)
         {
+            Horde.Folder = Application.temporaryCachePath;
             Invasion.Prepare(new InvasionPlan
             {
                 Post = Posts.Of(post), Riders = riders, Climbers = climbers, Defended = defended, Warning = 1f, Seed = 1,

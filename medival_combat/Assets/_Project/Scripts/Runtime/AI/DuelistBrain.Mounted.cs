@@ -49,6 +49,9 @@ namespace MedievalCombat.AI
         /// <summary>Someone riding faster than this at him is a charge (m/s).</summary>
         private const float ChargeSpeed = 4f;
 
+        /// <summary>This near to his man he goes round nobody any more (m).</summary>
+        private const float ComesToBlows = 4.5f;
+
         private static readonly float[] Ways = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 115f, -115f, 150f, -150f };
 
         private Pass _pass;
@@ -127,6 +130,12 @@ namespace MedievalCombat.AI
         private void Ride()
         {
             LookRound();
+            if (_self.HasBow && _errand is { PushesOn: true })
+            {
+                GoTo(_errand.Before, Mine.transform.forward, _thoughtFor, hurry: true); // he shoots as he goes: circling he would block the gate
+                return;
+            }
+
             if (_self.HasBow)
             {
                 Circle();
@@ -224,7 +233,7 @@ namespace MedievalCombat.AI
             }
             else if (_errand is { MeetsShields: false })
             {
-                Vector3 way = RoundHisOwn(to);
+                Vector3 way = distance > ComesToBlows ? RoundHisOwn(to, distance) : to;
                 Head(way, Mathf.Abs(bearing) > 70f ? 0.7f : 1f, Mathf.Abs(bearing) < 30f);
             }
             else if (BehindAFriend(to / Mathf.Max(0.01f, distance), WaitsHisTurn))

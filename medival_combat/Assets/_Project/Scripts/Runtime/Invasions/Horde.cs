@@ -65,6 +65,8 @@ namespace MedievalCombat.Invasions
         private const float AtTheGate = 16f, Overhead = 3.5f;
         /// <summary>From here on the road leads straight at the gate, and a band closes up for its charge (m from it); nearer than that there is no room for one.</summary>
         private const float ChargesFrom = 75f, RoomToCharge = 24f;
+        /// <summary>So many riders at the shields already leave no room for a wedge.</summary>
+        private const int InTheWay = 5;
         /// <summary>
         /// While nobody gets through a gate the riders stand drawn up on the road, looking at it, the first of them so far
         /// from it and row behind row (m), and leave a lane for the ram between them. Where the road is too narrow for two
@@ -530,7 +532,7 @@ namespace MedievalCombat.Invasions
         private static bool IsOutside(Band band)
         {
             C.Locate(band.Squad.Centre.x, band.Squad.Centre.z, out _, out float d);
-            return band.Squad.Standing == 0 || d > C.WallD + 4f;
+            return band.Squad.Standing == 0 || (band.Inside == 0 && d > C.WallD + 4f); // the middle is that of those who are out
         }
 
         private void BringBack(Road road)
@@ -741,7 +743,7 @@ namespace MedievalCombat.Invasions
             Squad shields = ShieldsIn(band.Gate.Place);
             float left = InvasionRoads.Along(band.Road.Gate, band.Squad.Centre);
             if (shields != null && !band.HasCharged && band.Squad.Riding && band.Squad.Wedge == null && !band.Road.Grating.IsShut && MayGoIn(band) && left < ChargesFrom && left > RoomToCharge
-                && band.Road.AtTheShields == 0)
+                && band.Road.AtTheShields < InTheWay)
             {
                 band.HasCharged = band.Squad.ChargeInWedge(shields, once: true, InvasionRoads.NarrowOf(band.Road.Gate).to > 0f ? float.PositiveInfinity : ClosesUpAt); // else it would run into the backs of those who are at it: it presses on as it is
             }
@@ -1004,7 +1006,13 @@ namespace MedievalCombat.Invasions
         }
 
         /// <summary>The way up to these is free now: some of them get off here and go for them.</summary>
-        public void GoUpTo(Squad prey, Vector3 before) => _climbs.Add(new Goal { Before = before, Place = before, OnFoot = true, Prey = prey });
+        /// <param name="rally">Below them, behind the gate: they leave their horses further up the street, out of the way.</param>
+        public void GoUpTo(Squad prey, Vector3 rally)
+        {
+            const float further = OutOfTheWay + 6f;
+            C.Locate(rally.x, rally.z, out float theta, out float d);
+            _climbs.Add(new Goal { Before = L.Point(theta, d - further), Place = rally, OnFoot = true, Prey = prey });
+        }
 
         /// <summary>The way up to them is held again: whoever was after them goes elsewhere.</summary>
         public void LeaveBe(Squad prey)
