@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace MedievalCombat.Jobs
 {
-    /// <summary>Every job there is, in the order they are offered.</summary>
+    /// <summary>Every job there is, in the order they are offered. Bounties wait for nothing: who is stuck on one can take another.</summary>
     public static class JobBook
     {
         public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan", Senator = "senator";
@@ -23,13 +23,13 @@ namespace MedievalCombat.Jobs
             {
                 Id = "bounty_raider", Easy = true, Title = "懸賞：峽灣掠襲者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.Grassland,
                 Brief = new[] { "一個北方來的掠襲者在草地紮營，手斧配盾。", "斧頭會勾開你的盾牌，別一直舉著。" },
-                Foe = new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), Completion = 90, After = "bounty_bandit",
+                Foe = new Foe("Soldier_VikingSoldierA", "W_HandAxe", "S_BerserkerShield"), Completion = 90,
             },
             new Job
             {
                 Id = "bounty_warden", Title = "懸賞：暗影守望者", Giver = Captain, Kind = JobKind.Duel, Field = DuelField.MedievalTown,
                 Brief = new[] { "有個拿長劍的逃兵混進城裡，沒人打得過他。", "你在廣場上跟他了結，我會把人清開。" },
-                Foe = new Foe("Soldier_ShadowWarden", "W_Longsword"), Completion = 150, Survival = 40, After = "bounty_raider",
+                Foe = new Foe("Soldier_ShadowWarden", "W_Longsword"), Completion = 150, Survival = 40,
             },
             new Job
             {
@@ -83,7 +83,7 @@ namespace MedievalCombat.Jobs
             {
                 Id = "viking_champion", Title = "懸賞：英靈殿鬥士", Giver = Jarl, Kind = JobKind.Duel, Field = DuelField.VikingTown,
                 Brief = new[] { "他說整個峽灣沒人打得過他的大斧。", "我不喜歡聽人吹牛。" },
-                Foe = new Foe("Soldier_VikingChampion", "W_GreatAxe"), Completion = 220, Survival = 60, After = "viking_bounty",
+                Foe = new Foe("Soldier_VikingChampion", "W_GreatAxe"), Completion = 220, Survival = 60,
             },
             new Job
             {
@@ -124,7 +124,7 @@ namespace MedievalCombat.Jobs
             {
                 Id = "fortress_rider", Title = "懸賞：拜占庭鐵騎", Giver = Castellan, Kind = JobKind.Duel, Field = DuelField.Grassland,
                 Brief = new[] { "有個騎士在草地上攔路，騎著重裝馬，拿軍旗槍。", "沒有馬也能打：等他衝過來閃開，砍馬腿。" },
-                Foe = new Foe("Soldier_ByzantineCataphract", "W_BannerLance", "", "ArmouredHorse"), Completion = 300, Survival = 80, After = "fortress_bounty",
+                Foe = new Foe("Soldier_ByzantineCataphract", "W_BannerLance", "", "ArmouredHorse"), Completion = 300, Survival = 80,
             },
             new Job
             {
