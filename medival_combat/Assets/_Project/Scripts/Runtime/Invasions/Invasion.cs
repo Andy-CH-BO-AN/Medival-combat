@@ -36,6 +36,7 @@ namespace MedievalCombat.Invasions
         private InvasionPlan _plan;
         private Host _host;
         private Horde _horde;
+        private Garrison _garrison;
         private MeleeCombatant _player;
         private PlayerCombatInput _combatInput;
         private PlayerInputReader _reader;
@@ -49,6 +50,7 @@ namespace MedievalCombat.Invasions
         public InvasionPlan Plan => _plan;
         public MeleeCombatant Player => _player;
         public Horde Horde => _horde;
+        public Garrison Garrison => _garrison;
         public Host Host => _host;
         public float SinceState => Time.time - _since;
         /// <summary>How long he has held out since they came (s); it stops when he falls.</summary>
@@ -100,8 +102,8 @@ namespace MedievalCombat.Invasions
             GamePause.Reset();
             BattleMatch.ClearTheField();
             _host = gameObject.AddComponent<Host>();
-            _host.enabled = false; // nobody moves before the charge
             _horde = gameObject.AddComponent<Horde>();
+            _garrison = gameObject.AddComponent<Garrison>();
             gameObject.AddComponent<InvasionHud>();
             _combatInput = FindAnyObjectByType<PlayerCombatInput>();
             _player = _combatInput.GetComponent<MeleeCombatant>();
@@ -119,16 +121,24 @@ namespace MedievalCombat.Invasions
             }
 
             yield return null; // the arena has been built
-            FindAnyObjectByType<Colosseum>().FinishCity();
+            var city = FindAnyObjectByType<Colosseum>();
+            city.FinishCity();
             PlacePlayer();
             yield return null;
             yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
             var thrift = gameObject.AddComponent<Thrift>();
-            yield return _horde.DrawUp(_plan, NavGround.Current, _host, thrift, _player);
+            var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>());
+            if (_plan.Defended)
+            {
+                yield return _garrison.DrawUp(levy, _horde, city);
+            }
+
+            yield return _horde.DrawUp(levy);
             _player.Health.Died += OnPlayerDied;
             gameObject.AddComponent<FrameReadout>().Watch(Count, thrift);
             HoldPlayer(false);
             Enter(State.Horn);
+            _garrison.Rouse();
             foreach (Vector3 far in _horde.Roads)
             {
                 SiegeSounds.Play(SoundId.Horn, far, 1f, CueTuning.HornOfTheirs, matters: true);
@@ -160,7 +170,6 @@ namespace MedievalCombat.Invasions
             if (Current == State.Horn && (SinceState >= _plan.Warning || _horde.IsRousedBy(_player)))
             {
                 Enter(State.Fighting);
-                _host.enabled = true;
                 _horde.Charge();
             }
         }
@@ -179,12 +188,13 @@ namespace MedievalCombat.Invasions
                 _pauseMenu.Allowed = false;
             }
 
+            _garrison.Leave();
             Decided?.Invoke();
         }
 
         private FrameReadout.Heads Count() => new FrameReadout.Heads
         {
-            Place = "Invasion", Mine = 1, Theirs = _plan.Riders, MineLeft = _player.IsDead ? 0 : 1, TheirsLeft = _horde.Standing, Over = Current == State.Over,
+            Place = "Invasion", Mine = _garrison.Raised + 1, Theirs = _plan.Riders, MineLeft = _garrison.Standing + (_player.IsDead ? 0 : 1), TheirsLeft = _horde.Standing, Over = Current == State.Over,
         };
 
         private void HoldPlayer(bool held)

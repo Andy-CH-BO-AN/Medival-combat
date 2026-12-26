@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Invasions;
@@ -35,11 +37,11 @@ namespace MedievalCombat.Tests
 
         private static T Load<T>(string path) where T : UnityEngine.Object => UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/_Project/" + path);
 
-        private IEnumerator LoadInvasion(string post, int riders)
+        private IEnumerator LoadInvasion(string post, int riders, bool defended)
         {
             Invasion.Prepare(new InvasionPlan
             {
-                Post = Posts.Of(post), Riders = riders, Warning = 1f, Seed = 1,
+                Post = Posts.Of(post), Riders = riders, Defended = defended, Warning = 1f, Seed = 1,
                 FighterPrefab = Load<GameObject>("Prefabs/Duelist.prefab"), Soldiers = Load<SoldierRoster>("Data/SoldierRoster.asset"),
                 Weapons = Load<WeaponCatalog>("Data/Weapons/WeaponCatalog.asset"), Mounts = Load<MountRoster>("Data/MountRoster.asset"),
             });
@@ -48,11 +50,11 @@ namespace MedievalCombat.Tests
             _scene = SceneManager.GetSceneByPath(path);
         }
 
-        /// <summary>They ride 180 m before they are through the gate: about 25 s.</summary>
+        /// <summary>They ride 134 m to the gate, and one who comes later 180 m: that alone takes 25 s.</summary>
         [UnityTest]
         public IEnumerator Riders_ComeThroughTheGates_AreMadeUpFor_AndTheClockStopsWithThePlayer()
         {
-            yield return LoadInvasion("wall", 12);
+            yield return LoadInvasion("wall", 12, defended: false);
             TestClock.Fast();
             bool decided = false;
             Invasion invasion = Invasion.Active;
@@ -76,6 +78,31 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(0.2f);
             Assert.That((decided, invasion.Held), Is.EqualTo((true, held)));
             Assert.That(held, Is.GreaterThan(5f));
+        }
+
+        /// <summary>Two riders to a road. It takes some 20 s: they start 134 m before the gates, and only there is it seen that the walls hold.</summary>
+        [UnityTest]
+        public IEnumerator TheGarrison_ClosesTheGatesWithShields_AndHisSquadDoesAsHeSays()
+        {
+            yield return LoadInvasion("temple", 12, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Horn, 90f, "they are drawn up");
+            Garrison garrison = invasion.Garrison;
+            Assert.That(garrison.Men.Select(m => m.Side), Is.All.EqualTo(Sides.First));
+            Garrison.Held[] gates = garrison.Places.Take(RomanCityLayout.MainStreets.Length).ToArray();
+            Assert.That(gates.Select(g => g.Quota), Is.All.EqualTo(14), "ten shields and four bows");
+            Assert.That(garrison.Places.Skip(gates.Length).Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(4), "every building and both tunnels");
+            Assert.That(garrison.Reserve?.Members.Count, Is.EqualTo(10), "the gladiators");
+            Assert.That(garrison.Men.Count, Is.GreaterThan(130), "and the citizens");
+
+            Assert.That(garrison.His.Members.Count, Is.GreaterThanOrEqualTo(8));
+            Assert.That(garrison.Orders.Give(PlayerOrders.Command.Follow), Is.True, garrison.Orders.Said);
+            Assert.That(invasion.Host.Squads.Where(s => s.Order == SquadOrder.Follow), Is.EqualTo(new[] { garrison.His }), "nobody else is his to order about");
+
+            yield return Until(() => gates.All(g => g.Squads[0].Shell != null && g.Squads[0].Shell.Width > 3f), 15f, "a shield wall across every gate");
+            yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
+            Assert.That(garrison.Standing, Is.GreaterThan(120));
         }
 
         private static float D(Vector3 at)

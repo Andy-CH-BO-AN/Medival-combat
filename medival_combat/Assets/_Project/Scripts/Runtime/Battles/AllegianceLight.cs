@@ -32,12 +32,19 @@ namespace MedievalCombat.Battles
         /// <summary>This man glows now.</summary>
         public bool IsLit(MeleeCombatant man) => _men.Exists(m => m.Self == man && m.Lit);
 
-        public void Watch(BattleMatch match, Material light)
+        /// <summary>Whoever is to glow in this light comes later (<see cref="Add"/>).</summary>
+        public AllegianceLight Take(Material light)
         {
             _friend = new Material(light);
             _enemy = new Material(light);
             _friend.SetColor(s_color, Friend);
             _enemy.SetColor(s_color, Enemy);
+            return this;
+        }
+
+        public void Watch(BattleMatch match, Material light)
+        {
+            Take(light);
             foreach (bool mine in new[] { true, false })
             {
                 foreach (MeleeCombatant man in match.Men(mine))
@@ -55,7 +62,7 @@ namespace MedievalCombat.Battles
             }
         }
 
-        private void Add(MeleeCombatant man, bool friend) =>
+        public void Add(MeleeCombatant man, bool friend) =>
             _men.Add(new Man { Self = man, Body = man.GetComponentsInChildren<SkinnedMeshRenderer>(true), Light = friend ? _friend : _enemy });
 
         private void OnDestroy()
@@ -74,11 +81,16 @@ namespace MedievalCombat.Battles
 
             Vector3 eye = view.transform.position;
             bool on = !BattleSettings.Hardcore;
+            if (Time.frameCount % 300 == 0)
+            {
+                _men.RemoveAll(m => m.Self == null); // cleared away
+            }
+
             foreach (Man man in _men)
             {
                 if (man.Self == null)
                 {
-                    continue; // cleared away
+                    continue;
                 }
 
                 bool lit = on && !man.Self.IsDead && (man.Self.transform.position - eye).sqrMagnitude < (Reach + 2f) * (Reach + 2f);

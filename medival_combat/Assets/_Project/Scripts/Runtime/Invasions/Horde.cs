@@ -6,7 +6,6 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Combat;
-using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using UnityEngine;
 using C = MedievalCombat.Arena.RomanCityLayout;
@@ -51,14 +50,8 @@ namespace MedievalCombat.Invasions
         private readonly List<Road> _roads = new List<Road>();
         private readonly List<Band> _bands = new List<Band>();
         private readonly List<MeleeCombatant> _men = new List<MeleeCombatant>();
+        private Levy _levy;
         private InvasionPlan _plan;
-        private NavGround _ground;
-        private Host _host;
-        private Thrift _thrift;
-        private Fallen _fallen;
-        private MeleeCombatant _player;
-        private System.Random _rng;
-        private DuelistProfile _profile;
         private Vector3[] _goals;
         private bool _charges, _coming;
         private float _nextLook;
@@ -85,12 +78,10 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ drawn up
 
-        public IEnumerator DrawUp(InvasionPlan plan, NavGround ground, Host host, Thrift thrift, MeleeCombatant player)
+        public IEnumerator DrawUp(Levy levy)
         {
-            (_plan, _ground, _host, _thrift, _player) = (plan, ground, host, thrift, player);
-            _rng = plan.Seed != 0 ? new System.Random(plan.Seed) : new System.Random();
-            _profile = DuelSettings.Profile(plan.Difficulty);
-            _fallen = gameObject.AddComponent<Fallen>();
+            InvasionPlan plan = levy.Plan;
+            (_levy, _plan) = (levy, plan);
             _goals = Goals();
             int gates = C.MainStreets.Length, others = plan.Riders / (gates + 1);
             var taken = new List<Vector3>();
@@ -132,21 +123,17 @@ namespace MedievalCombat.Invasions
         {
             (Vector3 at, Vector3 inward) = InvasionRoads.From(gate, metres);
             Vector3 front = at + Vector3.Cross(Vector3.up, inward) * aside;
-            List<Vector3> places = BattleGround.Ranks(_ground, front, inward, L.Point(C.MainStreets[gate].Theta, C.WallD - 8f), count, true, taken);
-            Squad squad = _host.Raise(Sides.Second);
+            List<Vector3> places = BattleGround.Ranks(_levy.Ground, front, inward, L.Point(C.MainStreets[gate].Theta, C.WallD - 8f), count, true, taken);
+            Squad squad = _levy.Host.Raise(Sides.Second);
+            squad.WayTo = _ => null; // each fights whom he meets, but they go where they are sent
             squad.Waits = at; // until all of it is there
             road.Standing += count;
             foreach (Vector3 place in places)
             {
-                MeleeCombatant man = Germans.Rider(_plan.Soldiers, _plan.Weapons, _plan.Mounts, _rng)
-                    .Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform, place + Vector3.up * 0.05f, Quaternion.LookRotation(inward), _plan.Mounts);
-                man.Side = Sides.Second;
-                var brain = man.GetComponent<DuelistBrain>();
-                (brain.Host, brain.Seed, brain.Profile, brain.ThinkEvery) = (_host, _rng.Next(1, int.MaxValue), _profile, 0.1f);
-                squad.Add(brain);
-                man.Health.Died += (_, _) => OnFell(road, man);
+                MeleeCombatant man = _levy.Enlist(Germans.Rider(_plan.Soldiers, _plan.Weapons, _plan.Mounts, _levy.Random)
+                    .Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform, place + Vector3.up * 0.05f, Quaternion.LookRotation(inward), _plan.Mounts), squad).Self;
+                man.Health.Died += (_, _) => road.Standing--;
                 _men.Add(man);
-                _thrift.Watch(new[] { man });
                 if (++_made % perFrame == 0)
                 {
                     yield return null;
@@ -163,13 +150,19 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        private void OnFell(Road road, MeleeCombatant man)
-        {
-            road.Standing--;
-            _fallen.Add(man);
-        }
-
         // ------------------------------------------------------------------ the charge
+
+        /// <summary>How many of them are on their feet so near to a place (m).</summary>
+        public int Near(Vector3 place, float within)
+        {
+            int near = 0;
+            foreach (MeleeCombatant man in _men)
+            {
+                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within ? 1 : 0;
+            }
+
+            return near;
+        }
 
         /// <summary>He has hurt one of them, or come so near that they do not wait for the end of the horn.</summary>
         public bool IsRousedBy(MeleeCombatant man)
@@ -220,7 +213,7 @@ namespace MedievalCombat.Invasions
                 Band band = _bands[i];
                 if (band.Squad.Members.All(m => m == null || m.Self.IsDead))
                 {
-                    _host.Dismiss(band.Squad);
+                    _levy.Host.Dismiss(band.Squad);
                     _bands.RemoveAt(i);
                 }
                 else
@@ -241,7 +234,7 @@ namespace MedievalCombat.Invasions
         private void Send(Band band, bool his)
         {
             (band.His, band.ThereSince) = (his, float.PositiveInfinity);
-            band.Goal = his ? _plan.Post.Before : _goals[_rng.Next(_goals.Length)];
+            band.Goal = his ? _plan.Post.Before : _goals[_levy.Random.Next(_goals.Length)];
             band.Squad.GetsOff = his && _plan.Post.OnFoot;
         }
 
@@ -266,7 +259,7 @@ namespace MedievalCombat.Invasions
             }
             else if (Time.time > band.ThereSince + LooksAbout)
             {
-                Send(band, !band.His && _rng.Next(2) == 0);
+                Send(band, !band.His && _levy.Random.Next(2) == 0);
             }
 
             band.Squad.Waits = band.Goal;
@@ -302,7 +295,7 @@ namespace MedievalCombat.Invasions
             const float near = 90f;
             for (int i = 0; i < _roads.Count; i++, gate = (gate + 1) % _roads.Count)
             {
-                if ((InvasionRoads.From(gate, LastRow).at - _player.transform.position).sqrMagnitude > near * near)
+                if ((InvasionRoads.From(gate, LastRow).at - _levy.Player.transform.position).sqrMagnitude > near * near)
                 {
                     break;
                 }
