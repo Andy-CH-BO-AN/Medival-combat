@@ -112,6 +112,16 @@ namespace MedievalCombat.Arena
             return (new Vector3(stage.At.x, C.Height(stage.At.x, stage.At.y), stage.At.y), new Vector3(-stage.Outward.x, 0f, -stage.Outward.y));
         }
 
+        /// <summary>The middle of the road so far from the gate (m), without steps; its height is not told.</summary>
+        public static Vector3 Middle(int gate, float metres)
+        {
+            Stage[] road = All[gate];
+            float at = Mathf.Clamp(metres / Pace, 0f, road.Length - 1f);
+            int i = Mathf.Min((int)at, road.Length - 2);
+            Vector2 p = Vector2.Lerp(road[i].At, road[i + 1].At, at - i);
+            return new Vector3(p.x, 0f, p.y);
+        }
+
         /// <summary>The city with these strips: all the ground of an invasion.</summary>
         public static Bounds Ground
         {

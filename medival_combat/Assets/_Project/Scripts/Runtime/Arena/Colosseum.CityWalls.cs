@@ -86,13 +86,24 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The ways through a gate: one, or in the broad ones three.</summary>
-        public static IEnumerable<GateWay> WaysOf(int gate)
+        public static IEnumerable<GateWay> WaysOf(int gate) => WaysOf(gate, SlotIn - 0.12f); // before the grating that hangs there
+
+        /// <summary>The doors of a gate that is attacked hang so far in from its outer face (m).</summary>
+        public const float DoorsIn = 0.42f;
+
+        /// <summary>The same ways, where these doors hang.</summary>
+        public static IEnumerable<GateWay> DoorwaysOf(int gate) => WaysOf(gate, DoorsIn);
+
+        /// <summary>The middle of a gate, on the ground at its outer face.</summary>
+        public static Vector3 FaceOf(int gate) => AtWall(C.MainStreets[gate].Theta).At(0f, 0f, GateFront);
+
+        private static IEnumerable<GateWay> WaysOf(int gate, float inwards)
         {
             C.Street street = C.MainStreets[gate];
             Bay bay = AtWall(street.Theta);
             foreach (Hole hole in WaysThrough(street.Width * 0.5f + 0.4f))
             {
-                yield return new GateWay(bay.At(hole.X, 0f, GateFront + SlotIn - 0.12f), -bay.Out, hole.Half * 2f, hole.Top); // before the one that hangs there
+                yield return new GateWay(bay.At(hole.X, 0f, GateFront + inwards), -bay.Out, hole.Half * 2f, hole.Top);
             }
         }
 
@@ -488,8 +499,8 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            // The leaves stand open against the sides of the passage.
-            foreach (float s in shut ? new float[0] : new[] { -1f, 1f })
+            // The leaves stand open against the sides of the passage; in an invasion doors hang there that a ram can break (CityDoors).
+            foreach (float s in roadsOpen ? new float[0] : new[] { -1f, 1f })
             {
                 MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron);
                 wood.Tint = OldOak * 0.85f;

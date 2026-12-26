@@ -204,6 +204,24 @@ namespace MedievalCombat.Sieges
             }
         }
 
+        /// <summary>Back from the wall until its front is so far out, whether anybody has hold of it or not, this fast.</summary>
+        /// <returns>True once it is there.</returns>
+        protected bool DrawBackTo(float front, float speed, float dt)
+        {
+            Speed = Mathf.MoveTowards(Speed, Out < front ? -speed : 0f, 2f * Heaviness * dt);
+            Out = Mathf.Min(front, Out - Mathf.Min(0f, Speed) * dt);
+            if (Out < front)
+            {
+                return false;
+            }
+
+            Speed = 0f;
+            return true;
+        }
+
+        /// <summary>From here on it goes another way: the same as before as far as it has come.</summary>
+        protected void GoAnotherWay(Func<float, Vector3> way) => _way = way;
+
         /// <summary>Stands it on the ground under two points of its length, this far behind its front.</summary>
         protected void StandOn(float fore, float aft)
         {
