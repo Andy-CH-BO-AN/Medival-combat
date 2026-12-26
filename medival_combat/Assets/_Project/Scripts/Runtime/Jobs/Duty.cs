@@ -2,6 +2,7 @@ using System;
 using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Career;
+using MedievalCombat.Invasions;
 using MedievalCombat.Modes;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -60,7 +61,8 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>Takes this job and goes where it is done.</summary>
-        public static void Accept(Job job)
+        /// <param name="post">Of an invasion: the place he wants to hold.</param>
+        public static void Accept(Job job, Post post = null)
         {
             Town = SceneManager.GetActiveScene().name;
             PlayerCareer.OnDuty = true;
@@ -71,6 +73,15 @@ namespace MedievalCombat.Jobs
             if (job.Kind == JobKind.Battle)
             {
                 BattleMatch.Prepare(Plan(job));
+            }
+            else if (job.Kind == JobKind.Invasion)
+            {
+                Stock stock = Stock.Found;
+                Invasion.Prepare(new InvasionPlan
+                {
+                    Post = post ?? Posts.All[0], Player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts), Difficulty = Difficulty,
+                    FighterPrefab = stock.FighterPrefab, Soldiers = stock.Soldiers, Weapons = stock.Weapons, Mounts = stock.Mounts,
+                });
             }
 
             GoTo(job.Scene);

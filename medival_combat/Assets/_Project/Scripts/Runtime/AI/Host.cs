@@ -30,6 +30,9 @@ namespace MedievalCombat.AI
             return squad;
         }
 
+        /// <summary>Nobody of it is left, and it is not counted any more.</summary>
+        public void Dismiss(Squad squad) => _squads.Remove(squad);
+
         /// <summary>Puts these into squads of about ten, in the order given.</summary>
         public void Enlist(int side, IReadOnlyList<MeleeCombatant> men, int size = 10)
         {

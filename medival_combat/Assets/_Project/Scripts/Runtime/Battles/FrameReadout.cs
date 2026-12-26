@@ -32,7 +32,7 @@ namespace MedievalCombat.Battles
         private readonly List<float> _frames = new List<float>(20000), _sorted = new List<float>(20000);
         private readonly float[] _parts = new float[FrameCosts.Parts], _sums = new float[FrameCosts.Parts];
         private readonly FrameTiming[] _timing = new FrameTiming[1];
-        private BattleMatch _match;
+        private Func<Heads> _count;
         private Thrift _thrift;
         private double _main, _render, _gpu;
         private int _timed;
@@ -44,7 +44,21 @@ namespace MedievalCombat.Battles
         public bool IsOn { get; private set; }
         public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
 
-        public void Watch(BattleMatch match, Thrift thrift) => (_match, _thrift) = (match, thrift);
+        /// <summary>Who is about: men on both sides and civilians, all there were and those who stand.</summary>
+        public struct Heads
+        {
+            public string Place;
+            public int Mine, Theirs, Civilians, MineLeft, TheirsLeft, CiviliansLeft;
+            public bool Over;
+        }
+
+        public void Watch(BattleMatch match, Thrift thrift) => Watch(() => new Heads
+        {
+            Place = match.Plan.Field.ToString(), Mine = match.Plan.Men(true), Theirs = match.Plan.Men(false), Civilians = match.Civilians.Count,
+            MineLeft = match.Standing(true), TheirsLeft = match.Standing(false), CiviliansLeft = match.CiviliansStanding, Over = match.Current == BattleMatch.State.Over,
+        }, thrift);
+
+        public void Watch(Func<Heads> count, Thrift thrift) => (_count, _thrift) = (count, thrift);
 
         private void Update()
         {
@@ -65,7 +79,7 @@ namespace MedievalCombat.Battles
                 return;
             }
 
-            if (_match.Current == BattleMatch.State.Over)
+            if (_count().Over)
             {
                 Show(false);
                 return;
@@ -169,10 +183,11 @@ namespace MedievalCombat.Battles
                 parts += $"{PartNames[i]} {Each(_sums[i], _frames.Count):0.0}　";
             }
 
+            Heads heads = _count();
             return $"每格 {average:0.0} ms（{1000f / Mathf.Max(average, 0.01f):0} fps）　95% {p95:0.0}　99% {p99:0.0}\n"
                 + $"主執行緒 {Each(_main, _timed):0.0}　繪圖執行緒 {Each(_render, _timed):0.0}　GPU {Each(_gpu, _timed):0.0}\n"
                 + parts + "\n"
-                + $"站著 {_match.Standing(true)}／{_match.Standing(false)}／平民 {_match.CiviliansStanding}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
+                + $"站著 {heads.MineLeft}／{heads.TheirsLeft}／平民 {heads.CiviliansLeft}　少算 {_thrift.Spared} 人（{(Thrift.On ? "開" : "關")}，Fn+F4 切換）";
         }
 
         /// <summary>One line for this stretch, under a heading when the file is new.</summary>
@@ -184,13 +199,13 @@ namespace MedievalCombat.Battles
             }
 
             (float average, float p95, float p99) = OfTheLast(int.MaxValue);
-            BattlePlan plan = _match.Plan;
+            Heads heads = _count();
             string Number(float n) => n.ToString("0.00", CultureInfo.InvariantCulture);
             var cells = new List<string>
             {
-                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), plan.Field.ToString(),
-                plan.Men(true).ToString(), plan.Men(false).ToString(), _match.Civilians.Count.ToString(),
-                _match.Standing(true).ToString(), _match.Standing(false).ToString(), Thrift.On ? "on" : "off", _frames.Count.ToString(),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), heads.Place,
+                heads.Mine.ToString(), heads.Theirs.ToString(), heads.Civilians.ToString(),
+                heads.MineLeft.ToString(), heads.TheirsLeft.ToString(), Thrift.On ? "on" : "off", _frames.Count.ToString(),
                 Number(average), Number(p95), Number(p99), Number(Each(_main, _timed)), Number(Each(_render, _timed)), Number(Each(_gpu, _timed)),
             };
             foreach (float sum in _sums)

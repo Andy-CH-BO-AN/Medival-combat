@@ -28,6 +28,7 @@
 | 梯子、箭塔 | [climbing.md](architecture/climbing.md) |
 | 逛街時強盜來襲、敲鐘、守軍就位 | [raids.md](architecture/raids.md) |
 | 攻打堡壘：吊橋、橋板車、衝撞車、誰去哪裡 | [siege.md](architecture/siege.md) |
+| 日耳曼人入侵羅馬城：守點、騎兵、計時 | [invasion.md](architecture/invasion.md) |
 | 場地怎麼在載入時產生、共用網格 | [places.md](architecture/places.md) |
 | 羅馬競技場 | [colosseum.md](architecture/colosseum.md) |
 | 競技場外的羅馬城 | [roman-city.md](architecture/roman-city.md) |

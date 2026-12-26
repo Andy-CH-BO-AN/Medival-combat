@@ -5,6 +5,7 @@ using MedievalCombat.AI;
 using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Jobs;
 using NUnit.Framework;
 using UnityEngine;
@@ -70,6 +71,11 @@ namespace MedievalCombat.Tests
             foreach (Giver.Person person in TownBook.People)
             {
                 CheckMan(person.Body);
+            }
+
+            foreach (Foe german in Germans.Each())
+            {
+                CheckMan(german);
             }
 
             foreach (Job job in JobBook.All)

@@ -4,6 +4,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace MedievalCombat.Jobs
         private MeleeCombatant _player;
         private DuelMatch _duel;
         private BattleMatch _battle;
+        private Invasion _invasion;
 
         private void Start()
         {
@@ -50,6 +52,14 @@ namespace MedievalCombat.Jobs
             if (Duty.Job.Kind == JobKind.Lesson)
             {
                 TakeLesson();
+                return;
+            }
+
+            _invasion = Invasion.Active;
+            if (_invasion != null)
+            {
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second);
+                _invasion.Decided += OnInvasionOver;
                 return;
             }
 
@@ -106,6 +116,21 @@ namespace MedievalCombat.Jobs
             {
                 _battle.Decided -= OnBattleDecided;
             }
+
+            if (_invasion != null)
+            {
+                _invasion.Decided -= OnInvasionOver;
+            }
+        }
+
+        /// <summary>He has held out long enough to be paid in full (s).</summary>
+        private const float LongEnough = 300f;
+
+        private void OnInvasionOver()
+        {
+            bool done = _invasion.Held >= LongEnough;
+            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, !_invasion.Player.IsDead,
+                $"你撐了 {InvasionHud.Clock(_invasion.Held)}", $"你守的是{_invasion.Plan.Post.Name}" + (done ? "" : "。撐滿五分鐘才算完成")));
         }
 
         /// <summary>Nobody is paid for those who only live in the fortress.</summary>

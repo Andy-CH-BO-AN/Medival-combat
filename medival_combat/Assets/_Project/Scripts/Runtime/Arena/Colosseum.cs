@@ -179,7 +179,15 @@ namespace MedievalCombat.Arena
             Rebuild();
         }
 
-        private void OnEnable() => Rebuild();
+        private void OnEnable()
+        {
+            if (Application.isPlaying && OpensRoadsIn == gameObject.scene.name)
+            {
+                (gatesOpen, roadsOpen) = (true, true);
+            }
+
+            Rebuild();
+        }
 
         private void OnDisable() => Clear();
 

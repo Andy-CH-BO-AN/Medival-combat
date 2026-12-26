@@ -16,7 +16,7 @@ namespace MedievalCombat.Arena
     {
         private void PeopleTheStreets()
         {
-            if (!crowd || streetFolk == null || MaterialFor(Part.Folk) == null)
+            if (!crowd || roadsOpen || streetFolk == null || MaterialFor(Part.Folk) == null) // nobody strolls about when riders are coming
             {
                 return;
             }
