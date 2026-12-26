@@ -1078,6 +1078,9 @@ namespace MedievalCombat.Combat
         /// <summary>How often he moves on: everything of him goes by it.</summary>
         public Beat Beat { get; } = new Beat();
 
+        /// <summary>Moving on seldom, he strikes and blocks in steps no longer than this (s).</summary>
+        private const float FinestBeat = 0.05f;
+
         private float _rested;
 
         private void LateUpdate()
@@ -1098,7 +1101,18 @@ namespace MedievalCombat.Combat
             // The time he rested counts for settling into his guard, not for a blow he has just begun.
             float dt = Beat.DeltaTime + (CurrentPhase == Phase.Idle ? _rested : 0f);
             _rested = 0f;
-            Tick(dt);
+            if (Beat.Every <= 1 || CurrentPhase == Phase.Idle)
+            {
+                Tick(dt);
+                return;
+            }
+
+            // In a fight every phase would last a whole beat longer than another's: he makes up for it step by step.
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / FinestBeat));
+            for (int i = 0; i < steps; i++)
+            {
+                Tick(dt / steps);
+            }
         }
 
         private void Tick(float dt)
@@ -1161,7 +1175,7 @@ namespace MedievalCombat.Combat
                         Vector3 face = shieldRig.TransformPoint(Vector3.forward * 0.05f);
                         struck = ShoveStrike(face, face, shield.BashRadius, shield.BashDamage, SurfaceKind.Wood);
                     }
-                    else if (KickFoot != null)
+                    else if (KickFoot != null && Beat.Every <= 1) // his foot is posed once a beat, the kick is over by then
                     {
                         // Only where the foot really goes: from last frame's place to this one's.
                         Vector3 foot = KickFoot();

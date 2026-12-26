@@ -95,7 +95,11 @@ namespace MedievalCombat.Mounts
             Health.Died -= OnDied;
         }
 
-        internal void Take(Rider rider) => Rider = rider;
+        internal void Take(Rider rider)
+        {
+            Rider = rider;
+            _own.Every = 1; // from now on it goes by his
+        }
 
         internal void Lose(Rider rider)
         {

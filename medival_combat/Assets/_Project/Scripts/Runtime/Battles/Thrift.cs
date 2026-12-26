@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
@@ -159,6 +160,7 @@ namespace MedievalCombat.Battles
         private readonly Dictionary<Mount, Looks> _mounts = new Dictionary<Mount, Looks>();
         private readonly List<Mount> _gone = new List<Mount>();
         private float _frame, _usualStep;
+        private Vector3 _eye, _eyeGoes; // where the camera is, and how far it moves until everybody has been looked at again
         private int _turn;
         private bool _wasOn = true;
 
@@ -239,6 +241,8 @@ namespace MedievalCombat.Battles
             _wasOn = true;
             _turn = (_turn + 1) % Turns;
             Vector3 eye = view.transform.position, gaze = view.transform.forward;
+            _eyeGoes = Time.deltaTime > 0f ? Vector3.ClampMagnitude((eye - _eye) * Turns, 6f) : Vector3.zero;
+            _eye = eye;
             foreach (Man man in _men)
             {
                 if (man.OutOfSight && man.Self != null && (man.Looks.AreSeen || (man.Self.Ride != null && LooksOf(man.Self.Ride).AreSeen)))
@@ -319,13 +323,13 @@ namespace MedievalCombat.Battles
 
         private static bool IsHeard(Mount mount, float far) => far < Heard && Mathf.Abs(mount.Motor.Speed) > 0.1f;
 
-        /// <summary>A wall, a house or a hill stands between the camera and all of this man or mount, and some way to both sides.</summary>
-        private static bool IsHidden(Vector3 eye, Vector3 at, Vector3 velocity)
+        /// <summary>A wall, a house or a hill stands between the camera and all of this man or mount, and some way to both sides, and still will when the camera has moved on a little.</summary>
+        private bool IsHidden(Vector3 eye, Vector3 at, Vector3 velocity)
         {
             Vector3 head = at + Vector3.up * AboveHim;
             Vector3 side = Vector3.Cross(Vector3.up, head - eye).normalized;
             side *= Beside + Mathf.Abs(Vector3.Dot(velocity, side)) * ComesForth;
-            return IsBarred(eye, head) && IsBarred(eye, head + side) && IsBarred(eye, head - side);
+            return IsBarred(eye, head) && IsBarred(eye, head + side) && IsBarred(eye, head - side) && IsBarred(eye + _eyeGoes, head);
         }
 
         private static bool IsBarred(Vector3 eye, Vector3 to)
@@ -335,7 +339,7 @@ namespace MedievalCombat.Battles
             for (int i = 0; i < count; i++)
             {
                 Collider met = Hits[i].collider;
-                if (!(met is CharacterController) && met.attachedRigidbody == null && MeleeCombatant.IsEnvironment(met))
+                if (!(met is CharacterController) && met.attachedRigidbody == null && MeleeCombatant.IsEnvironment(met) && !met.TryGetComponent(out SeeThrough _))
                 {
                     return true;
                 }

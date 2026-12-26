@@ -87,7 +87,7 @@ namespace MedievalCombat.Mounts
         /// <summary>The same as <see cref="IsAnybodyAhead"/> by the ground plan alone.</summary>
         private bool IsAnybodyOnFootNear()
         {
-            float half = Definition.Length * 0.5f + TrampleAhead + Bulky, beside = Definition.Width * 0.5f + TrampleBeside + Bulky;
+            float half = Definition.Length * 0.5f + TrampleAhead + Stride + Bulky, beside = Definition.Width * 0.5f + TrampleBeside + Bulky;
             AI.Crowd.Near(transform.position, half + beside, Fighters);
             foreach (MeleeCombatant one in Fighters)
             {
@@ -143,11 +143,14 @@ namespace MedievalCombat.Mounts
             }
         }
 
+        /// <summary>Moving on only now and then, it must catch now whom it would run into before it looks again (m).</summary>
+        private float Stride => Beat.Every > 1 ? Mathf.Max(0f, Motor.Speed) * Beat.DeltaTime : 0f;
+
         /// <summary>Everything in its way, and <paramref name="further"/> (m) to every side of that.</summary>
         private int LookAhead(float further)
         {
             float half = Definition.Length * 0.5f;
-            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead) * 0.5f);
+            Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead + Stride) * 0.5f);
             Vector3 middle = transform.position + transform.forward * size.z + Vector3.up * (size.y + 0.1f);
             return Physics.OverlapBoxNonAlloc(middle, size + Vector3.one * further, Ahead, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         }

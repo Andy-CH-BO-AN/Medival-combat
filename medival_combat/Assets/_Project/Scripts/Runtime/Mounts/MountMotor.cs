@@ -105,7 +105,7 @@ namespace MedievalCombat.Mounts
         private float _nextFeel, _nextLook;
         /// <summary>What it saw ahead when it last looked: how much room to a wall and to ground it does not go on (m), how squarely it runs at the wall, and which way it went.</summary>
         private float _wallIn, _dryFor, _squarely = 1f, _lookedAlong;
-        private float _wallRuns; // a mount ahead that runs on the same way (m/s)
+        private float _wallRuns; // a mount ahead: how fast it runs on the same way, or less than nothing towards this one (m/s)
 
         private bool StandsStill => IsGrounded && Speed == 0f && TurnRate == 0f && Mathf.Abs(_drive) <= 0.05f && _turnInput == 0f
             && _slide == Vector3.zero && _jumpAsked > JumpBuffer;
@@ -295,7 +295,7 @@ namespace MedievalCombat.Mounts
                 {
                     (_wallIn, _squarely) = (gap, into);
                     MountMotor other = hit.collider.GetComponentInParent<MountMotor>();
-                    _wallRuns = other != null ? Mathf.Max(0f, Vector3.Dot(other.Velocity, transform.forward * way)) : 0f;
+                    _wallRuns = other != null ? Vector3.Dot(other.Velocity, transform.forward * way) : 0f;
                 }
             }
         }
