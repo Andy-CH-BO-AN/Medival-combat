@@ -14,7 +14,7 @@
 
 1. 別人的刃：對方在揮就拚刀（clash）；對方在格擋就走格擋／parry。
 2. 身體的 `HitZone`：先問防禦，沒擋住才扣血。
-3. 環境：刀彈開，這次揮砍結束。
+3. 環境：刀彈開，這次揮砍結束。城牆、地形這類非凸 mesh 不能用 `Collider.ClosestPoint`（會報錯並回傳原來的點），接觸點改用射線找（`MeshContact`）。
 
 打在 `edgeStart` 以內（矛桿、斧柄）傷害乘 `shaftDamageScale`（預設 0.3），而且不會一擊殺。
 
