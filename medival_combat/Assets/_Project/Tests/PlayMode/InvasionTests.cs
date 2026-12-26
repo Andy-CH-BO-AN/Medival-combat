@@ -29,6 +29,7 @@ namespace MedievalCombat.Tests
             TestClock.Restore();
             GamePause.Reset();
             Invasion.Prepare(null);
+            Horde.Folder = null;
             Cursor.lockState = CursorLockMode.None;
             if (_scene.isLoaded)
             {
@@ -40,6 +41,7 @@ namespace MedievalCombat.Tests
 
         private IEnumerator LoadInvasion(string post, int riders, bool defended, int climbers = 0)
         {
+            Horde.Folder = Application.temporaryCachePath;
             Invasion.Prepare(new InvasionPlan
             {
                 Post = Posts.Of(post), Riders = riders, Climbers = climbers, Defended = defended, Warning = 1f, Seed = 1,
@@ -124,6 +126,36 @@ namespace MedievalCombat.Tests
             while (Outside() > 7) // one or the other may have got off or been thrown
             {
                 Assert.That(Time.time, Is.LessThan(end), $"{Outside()} of 150 are still outside, {invasion.Horde.Stuck} bands do not get on");
+                yield return null;
+            }
+        }
+
+        /// <summary>They ride 134 m, those of the west over the bridge, and have to break the shields in the gate: that takes a good minute.</summary>
+        [UnityTest]
+        public IEnumerator ThroughTheOpenGate_TheyRideOnAndFight_AndNobodyStandsAboutBehindIt()
+        {
+            yield return LoadInvasion("temple", 150, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            Horde horde = invasion.Horde;
+            DuelistBrain[] first = horde.Men.Select(m => m.GetComponent<DuelistBrain>()).ToArray();
+            bool GotOn(DuelistBrain man)
+            {
+                Vector3 at = man.transform.position;
+                return man.Opponent != null || (D(at) < RomanCityLayout.WallD - 3f && Posts.All.Take(2).All(p => (p.Place - at).magnitude > 30f));
+            }
+
+            const int hemmedIn = 2; // one or the other may have been thrown, or have no room for his horse
+            float end = Time.time + 110f;
+            for (bool done = false; !done;)
+            {
+                DuelistBrain[] left = first.Where(m => m != null && !Man(m).IsDead).ToArray();
+                int on = left.Count(GotOn);
+                done = on >= left.Length * 0.8f;
+                Assert.That(horde.IdleInTheGate, Is.LessThanOrEqualTo(hemmedIn), $"so many have stood behind a gate for {Horde.StandsAbout} s with nobody to fight, see {Horde.FilePath}");
+                Assert.That(Time.time, Is.LessThan(end), $"only {on} of {left.Length} are in the city or fight, see {Horde.FilePath}");
                 yield return null;
             }
         }

@@ -136,10 +136,14 @@ namespace MedievalCombat.AI
 
             if (opponent == null)
             {
-                Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
-                Astray = Aloft ? 0f : Flat(place - transform.position).magnitude;
+                Vector3 place = Station != null ? Station.Place : _errand != null ? (Mine != null ? _errand.Before : _errand.Place) : Squad.PlaceOf(this);
+                Astray = Aloft || _errand != null ? 0f : Flat(place - transform.position).magnitude;
                 bool hurry = (place - transform.position).sqrMagnitude > 9f;
-                if (Station == null && Squad.Restless && Mine != null)
+                if (_errand != null)
+                {
+                    hurry = true;
+                }
+                else if (Station == null && Squad.Restless && Mine != null)
                 {
                     Brandish(Squad.Halts ? 0.4f : 0f); // a horse stands in its rank: it cannot shift about without upsetting the others
                 }
@@ -197,13 +201,30 @@ namespace MedievalCombat.AI
         /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
         private bool GetsOff()
         {
-            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething)
-                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
+            if (Mine == null)
+            {
+                return false;
+            }
+
+            if (_errand is { PushesOn: true })
+            {
+                return false; // his horse would stand in everybody's way
+            }
+
+            Vector3? there = _errand == null ? Squad.GetsOff : _errand.OnFoot ? _errand.Before : (Vector3?)null;
+            bool forHim = _getsOffFor != null && _getsOffFor == opponent && !opponent.IsDead && _behindSomething && MayGetOffFor(opponent);
+            if (!forHim && (!(there is Vector3 goal) || (opponent != null && !_behindSomething)
+                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin))
             {
                 return false;
             }
 
             StopRiding();
+            if (Mine.Motor.Speed > 1f)
+            {
+                Mine.Motor.Steer(-1f, 0f, false); // letting it run out takes far too long
+            }
+
             Rider.Of(_self).TryDismount();
             return true;
         }
@@ -241,7 +262,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
+            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : _errand != null ? ErrandSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
             if (Squad.Engaged && Mine == null)
             {
                 sight *= 2f;
@@ -289,7 +310,7 @@ namespace MedievalCombat.AI
                 }
 
                 bool up = pick.transform.position.y - at.y > SameLevel && (_self.HasBow ? Ladder.Of(pick) : TowerOf(pick)) != null;
-                if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : NavGround.Current.IsStraight(at, pick.transform.position, Mine != null, out _)))
+                if (NavGround.Current == null || ComesOverTheEdge(pick) || (up ? !_self.HasBow || !Blocked(Eye, Chest(pick) - Eye) : HasAStraightWayTo(at, pick)))
                 {
                     best = pick;
                     bestWaits = pickWaits;
@@ -317,14 +338,20 @@ namespace MedievalCombat.AI
                 hidden = null; // he does not leave his post for one he does not see
             }
 
-            if (_behindSomething && !sentForHim && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
+            if (_behindSomething && _errand != null && !FindsAWayTo(hidden, at))
+            {
+                _behindSomething = false;
+                hidden = null;
+            }
+
+            if (_behindSomething && _errand == null && !sentForHim && !Squad.Engaged && (hidden.transform.position - at).sqrMagnitude > 100f)
             {
                 _behindSomething = false;
                 hidden = null; // on the other side of a house: the squad will come to him
             }
 
             // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones. Nor does he sit in the saddle before a house.
-            if (_behindSomething && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
+            if (_behindSomething && _errand == null && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
                 && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
             {
                 (_outOfReach, _outOfReachUntil) = (hidden, Time.time + ForgetsHim);
@@ -441,20 +468,20 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                bool presses = Squad != null && Squad.Presses, halts = Station != null || (Squad != null && Squad.Halts);
+                bool presses = PushesOn, halts = Station != null || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
                 if (left < 3f && _straight && halts)
                 {
                     _self.LowerLance();
                     StandInPlace(facing);
                 }
-                else if ((left < 3f && _straight) || left < 0.1f || (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left)))
+                else if ((left < 3f && _straight) || left < 0.1f || (!alone && (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left))))
                 {
                     StopRiding();
                     _stuckFor = presses ? 0f : _stuckFor;
                 }
                 else
                 {
-                    Head(to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && Squad != null && Squad.Gallops && left > 3f), left + 1f,
+                    Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
                         // to where he is to stand he comes so that he can stop there
                         Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }

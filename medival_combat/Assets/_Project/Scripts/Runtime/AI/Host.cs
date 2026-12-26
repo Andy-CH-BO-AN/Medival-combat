@@ -83,7 +83,8 @@ namespace MedievalCombat.AI
                 _squads[_next].Plan(_squads);
             }
 
-            for (int i = 0; i < waysPerFrame && _asking.Count > 0; i++)
+            int ways = Mathf.Clamp(_asking.Count / 8, waysPerFrame, waysPerFrame * 3); // more when many go about on their own
+            for (int i = 0; i < ways && _asking.Count > 0; i++)
             {
                 DuelistBrain man = _asking.Dequeue();
                 if (man != null)

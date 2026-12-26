@@ -200,7 +200,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (able && Squad?.Wedge != null && Mine != null && RidesInWedge(dt))
+            if (able && Squad?.Wedge != null && Mine != null && _errand == null && RidesInWedge(dt))
             {
                 return;
             }
