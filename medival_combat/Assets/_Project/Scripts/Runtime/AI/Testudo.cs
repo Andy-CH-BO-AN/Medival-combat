@@ -65,11 +65,12 @@ namespace MedievalCombat.AI
 
         /// <param name="men">Those who close up now; others come later through <see cref="Take"/>.</param>
         /// <param name="middle">Its middle is to be there.</param>
-        public Testudo(Squad squad, IReadOnlyList<DuelistBrain> men, Vector3 middle, Vector3 facing)
+        /// <param name="files">So many abreast; 0: by how many they are.</param>
+        public Testudo(Squad squad, IReadOnlyList<DuelistBrain> men, Vector3 middle, Vector3 facing, int files = 0)
         {
             _squad = squad;
             _facing = facing;
-            _files = men.Count <= 6 ? 3 : men.Count <= 12 ? 4 : 5;
+            _files = files > 0 ? files : men.Count <= 6 ? 3 : men.Count <= 12 ? 4 : 5;
             foreach (DuelistBrain man in InOrder(men, men.Count))
             {
                 _places.Add(new Place { Man = man });

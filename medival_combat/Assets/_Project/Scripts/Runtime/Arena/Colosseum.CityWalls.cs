@@ -71,6 +71,27 @@ namespace MedievalCombat.Arena
 
         public static int WallRuns => Runs.Count;
 
+        /// <summary>The part of a run between the towers at its ends, along it (m).</summary>
+        private static (float x0, float x1) Between(Run run, float length) => (run.Gate >= 0 ? 0f : TowerHalf - 0.15f, run.StairsAtEnd ? length : length - TowerHalf + 0.15f);
+
+        private static int MerlonsAlong(float metres) => Mathf.Max(1, Mathf.RoundToInt(metres / 2f));
+
+        /// <summary>Places on the wall for archers on both sides of a gate, each before a gap in the battlements, and the way they look.</summary>
+        public static IEnumerable<(Vector3 at, Vector3 facing)> ArchersAt(int gate, int count)
+        {
+            int after = Runs.FindIndex(r => r.Gate == gate), before = (after + Runs.Count - 1) % Runs.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Run run = Runs[i % 2 == 0 ? after : before];
+                Vector3 a = L.Point(run.From, C.WallD), b = L.Point(run.To, C.WallD), along = (b - a).normalized;
+                (float x0, float x1) = Between(run, Vector3.Distance(a, b));
+                int merlons = MerlonsAlong(x1 - x0), gap = 1 + i / 2 * 2;
+                float x = Mathf.Lerp(x0, x1, (i % 2 == 0 ? gap : merlons - gap) / (float)merlons);
+                Vector3 outward = new Vector3(along.z, 0f, -along.x);
+                yield return (a + along * x + outward * (WallIn - 0.75f) + Vector3.up * WalkY, outward);
+            }
+        }
+
         private static Bay AtWall(float theta) => new Bay(L.Point(theta, C.WallD), L.Tangent(theta), -L.Normal(theta));
 
         private void BuildCityWall(int stretch)
@@ -97,7 +118,7 @@ namespace MedievalCombat.Arena
             Vector3 along = (b - a).normalized;
             var bay = new Bay(a, along, new Vector3(-along.z, 0f, along.x));
             float length = Vector3.Distance(a, b);
-            float x0 = run.Gate >= 0 ? 0f : TowerHalf - 0.15f, x1 = run.StairsAtEnd ? length : length - TowerHalf + 0.15f;
+            (float x0, float x1) = Between(run, length);
             MeshBuilder wall = Mesh(Part.Facade), trim = Mesh(Part.Trim);
             wall.Tint = Tufa;
             void Face(MeshBuilder m, float y0, float d0, float y1, float d1, Vector3 n)
@@ -173,7 +194,7 @@ namespace MedievalCombat.Arena
         private void Merlons(Bay bay, float x0, float x1, float y, float depth)
         {
             MeshBuilder wall = Mesh(Part.Facade), cap = Mesh(Part.Trim);
-            int count = Mathf.Max(1, Mathf.RoundToInt((x1 - x0) / 2f));
+            int count = MerlonsAlong(x1 - x0);
             wall.Tint = Tufa;
             cap.Tint = Tufa * 1.05f;
             for (int i = 0; i < count; i++)

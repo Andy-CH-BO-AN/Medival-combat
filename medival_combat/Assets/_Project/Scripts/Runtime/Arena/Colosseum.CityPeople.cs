@@ -48,6 +48,21 @@ namespace MedievalCombat.Arena
         internal bool Join(RomanStreetFolk others, System.Func<(Vector3 at, Vector3 way)> eyes) =>
             others.Begin(streetFolk, MaterialFor(Part.Folk), null, eyes, RomanStreetFolk.ReachInAMob, passable: true);
 
+        /// <summary>What the people of the streets are dyed with, for somebody who dresses fighters in their bodies. The materials are his to destroy.</summary>
+        internal bool TryDress(out Material[] skins, out Material[] dyes)
+        {
+            Material folk = MaterialFor(Part.Folk);
+            (skins, dyes) = (null, null);
+            if (streetFolk == null || folk == null || !RomanFigures.Read(streetFolk))
+            {
+                return false;
+            }
+
+            skins = System.Array.ConvertAll(RomanStreetFolk.Skins, skin => RomanStreetFolk.Tinted(folk, skin));
+            dyes = System.Array.ConvertAll(RomanStreetFolk.Dyes, dye => RomanStreetFolk.Tinted(folk, dye));
+            return true;
+        }
+
         /// <summary>Everyone who stands or sits somewhere: those the lots were built with, and those of the streets.</summary>
         private IEnumerable<RomanStreetFolk.Post> Posts()
         {

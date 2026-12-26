@@ -14,6 +14,8 @@ namespace MedievalCombat.Invasions
         public FighterPick Player;
         /// <summary>Riders about at any time: whoever falls is made up for from outside. A third of them come by the road to the player's post.</summary>
         public int Riders = 300;
+        /// <summary>Others hold the city with him; false: he is alone in it.</summary>
+        public bool Defended = true;
         /// <summary>From the horn until they come (s).</summary>
         public float Warning = 45f;
         public DuelDifficulty Difficulty = DuelDifficulty.Normal;

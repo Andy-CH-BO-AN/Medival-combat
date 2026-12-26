@@ -103,6 +103,8 @@ namespace MedievalCombat.AI
 
         /// <summary>Whether it has been told to close up.</summary>
         public Forming Formed { get; set; }
+        /// <summary>Under its shields it stands so many abreast, to fill a passage; 0: as its number asks for.</summary>
+        public int Abreast { get; set; }
         /// <summary>The shield wall it goes in now; null: in loose ranks.</summary>
         public Testudo Shell { get; private set; }
         /// <summary>The wedge its riders charge in; null: each rides as he sees fit.</summary>
@@ -139,7 +141,7 @@ namespace MedievalCombat.AI
             }
 
             Facing = facing.normalized;
-            Shell = new Testudo(this, _members.FindAll(IsFree), Centre, Facing);
+            Shell = new Testudo(this, _members.FindAll(IsFree), Centre, Facing, Abreast);
             _point = Shell.Point;
             _trail.Clear();
             _way.Clear(); // until its next plan

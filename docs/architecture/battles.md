@@ -18,7 +18,7 @@
 
 ## 玩家下令
 
-`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1 到 5 的命令，畫面在 `BattleHud.DrawOrders`。它只告訴 `Squad` 該站哪裡：
+`PlayerOrders`（`BattleMatch.Orders`）管 Tab 選的對象和 1 到 5 的命令，畫面在 `OrdersHud`。它只告訴 `Squad` 該站哪裡：
 
 - `Squad.Obey(order, place, facing)`：跟隨每 0.3 秒給一次新位置，守住只給一次。`Release()` 回到自己判斷。`HoldsFire` 只管弓手。
 - 有命令的小隊，隊伍的點不因為有人在打就停下。`IsOutOfBounds` 之外的敵人不理（步兵 12 m、騎兵 25 m，3 m 內一律自衛）。跟隨時隊伍的點走得比較前面，人才會用跑的。
@@ -36,7 +36,7 @@
 | 場地 | 龜甲陣、錐形陣 |
 | --- | --- |
 | 草地 | 自己判斷，也聽命令 |
-| 競技場 | 只聽命令；錐形陣衝一次就散開打 |
+| 競技場、入侵 | 只聽命令；錐形陣衝一次就散開打 |
 | 城鎮 | 不結 |
 | 堡壘 | 只有攻方步兵在城外，由 `Siege` 決定，見 [siege.md](siege.md) |
 

@@ -58,6 +58,7 @@ namespace MedievalCombat.Battles
         private Host _host;
         private Siege _siege;
         private Room _room;
+        private System.Func<Squad, bool> _where;
         private float _nextLook;
 
         public Tactics Take(Host host, DuelField field, Siege siege, MeleeCombatant player)
@@ -77,8 +78,15 @@ namespace MedievalCombat.Battles
             return this;
         }
 
+        /// <summary>For the squads there are now, which close up only when they are told to, and where <paramref name="where"/> lets them.</summary>
+        public Tactics Take(Host host, MeleeCombatant player, System.Func<Squad, bool> where)
+        {
+            _where = where;
+            return Take(host, DuelField.Colosseum, null, player);
+        }
+
         /// <summary>There is room here for this squad to close up, if it is told to.</summary>
-        public bool Allows(Squad squad) => _siege != null ? _siege.MayCloseUp(squad) : _room != Room.None;
+        public bool Allows(Squad squad) => _siege != null ? _siege.MayCloseUp(squad) : _room != Room.None && (_where == null || _where(squad));
 
         /// <summary>So many more shields it would need, or riders.</summary>
         public static int Missing(Squad squad) => squad.Riding ? Wedge.LeastRiders - squad.Riders : Testudo.LeastShields - squad.Shields;
