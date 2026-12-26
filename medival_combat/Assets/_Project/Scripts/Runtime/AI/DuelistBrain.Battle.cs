@@ -141,7 +141,7 @@ namespace MedievalCombat.AI
         /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
         private bool GetsOff()
         {
-            if (Mine == null || !Squad.GetsOff || !(Squad.Waits is Vector3 goal) || (opponent != null && !_behindSomething)
+            if (Mine == null || !(Squad.GetsOff is Vector3 goal) || (opponent != null && !_behindSomething)
                 || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
             {
                 return false;

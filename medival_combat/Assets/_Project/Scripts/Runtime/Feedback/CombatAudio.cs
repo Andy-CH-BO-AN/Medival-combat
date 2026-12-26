@@ -473,7 +473,8 @@ namespace MedievalCombat.Feedback
                 }
             }
 
-            bool inColosseum = FindAnyObjectByType<Colosseum>() != null;
+            var arena = FindAnyObjectByType<Colosseum>();
+            bool inColosseum = arena != null && arena.HasPublic;
             // While paused the crowd is only paused with the listener; don't restart it.
             if (inColosseum && !GamePause.IsPaused && (_crowd == null || !_crowd.isPlaying))
             {

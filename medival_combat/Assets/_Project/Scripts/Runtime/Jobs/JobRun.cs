@@ -129,8 +129,12 @@ namespace MedievalCombat.Jobs
         private void OnInvasionOver()
         {
             bool done = _invasion.Held >= LongEnough;
-            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, !_invasion.Player.IsDead,
-                $"你撐了 {InvasionHud.Clock(_invasion.Held)}", $"你守的是{_invasion.Plan.Post.Name}" + (done ? "" : "。撐滿五分鐘才算完成")));
+            int left = _invasion.Senators.Left;
+            Duty.Score.Senators = _invasion.Senators.Score;
+            bool best = PlayerCareer.Current.Remember(_invasion.Plan.Post.Id, Mathf.FloorToInt(_invasion.Held), Duty.Score.Senators, Duty.Score.Kills);
+            string says = left > 0 ? $"你在{_invasion.Plan.Post.Name}倒下時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
+            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, !_invasion.Player.IsDead, $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
+                says + (!done ? "。撐滿五分鐘才算完成" : best ? "。這是你守這裡最久的一次" : "")));
         }
 
         /// <summary>Nobody is paid for those who only live in the fortress.</summary>

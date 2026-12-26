@@ -85,8 +85,8 @@ namespace MedievalCombat.AI
         public Vector3? Waits { get; set; }
         /// <summary>On horseback it goes there as fast as it can, not at a canter.</summary>
         public bool Gallops { get; set; }
-        /// <summary>No horse gets to where it <see cref="Waits"/>: its riders get off near it.</summary>
-        public bool GetsOff { get; set; }
+        /// <summary>No horse gets to where it is sent: its riders get off near this place. Null: they stay in the saddle.</summary>
+        public Vector3? GetsOff { get; set; }
         /// <summary>It has been set to guard a gate, and does not run off to where others fight as long as that may still hold.</summary>
         public bool GuardsGate { get; set; }
         /// <summary>Says of a place that whoever is there is no business of this squad, unless he comes at them; null: everybody is. Orders go before it.</summary>

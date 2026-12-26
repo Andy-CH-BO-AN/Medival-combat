@@ -41,10 +41,19 @@ namespace MedievalCombat.Invasions
         private sealed class Band
         {
             public Squad Squad;
-            public Vector3 Goal;
-            /// <summary>It goes for the player's post.</summary>
-            public bool His;
+            public Goal Goal;
             public float ThereSince = float.PositiveInfinity;
+        }
+
+        /// <summary>A place they go for.</summary>
+        private sealed class Goal
+        {
+            /// <summary>As far as they get in the saddle, and where they want to get to.</summary>
+            public Vector3 Before, Place;
+            /// <summary>No horse gets to it.</summary>
+            public bool OnFoot;
+            /// <summary>The senators who hide there; null: none.</summary>
+            public Refuge Refuge;
         }
 
         private readonly List<Road> _roads = new List<Road>();
@@ -52,8 +61,9 @@ namespace MedievalCombat.Invasions
         private readonly List<MeleeCombatant> _men = new List<MeleeCombatant>();
         private Levy _levy;
         private InvasionPlan _plan;
-        private Vector3[] _goals;
-        private bool _charges, _coming;
+        private Goal _his;
+        private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>();
+        private bool _charges, _coming, _leaves;
         private float _nextLook;
         private int _made;
 
@@ -78,11 +88,12 @@ namespace MedievalCombat.Invasions
 
         // ------------------------------------------------------------------ drawn up
 
-        public IEnumerator DrawUp(Levy levy)
+        /// <param name="refuges">Where those hide whom they have come for.</param>
+        public IEnumerator DrawUp(Levy levy, IReadOnlyList<Refuge> refuges)
         {
             InvasionPlan plan = levy.Plan;
             (_levy, _plan) = (levy, plan);
-            _goals = Goals();
+            Choose(refuges);
             int gates = C.MainStreets.Length, others = plan.Riders / (gates + 1);
             var taken = new List<Vector3>();
             for (int gate = 0; gate < gates; gate++)
@@ -100,22 +111,20 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>Where there is something for them in the city: before the great buildings, on the plaza, and the sand.</summary>
-        private static Vector3[] Goals()
+        /// <summary>Where there is something for them in the city: the player's post, where the senators hide, and else the squares and the sand.</summary>
+        private void Choose(IReadOnlyList<Refuge> refuges)
         {
-            var goals = new List<Vector3>();
-            foreach (Post post in Posts.All)
+            Post post = _plan.Post;
+            _his = new Goal { Before = post.Before, Place = post.Place, OnFoot = post.OnFoot };
+            foreach (Refuge refuge in refuges)
             {
-                if (!post.IsGate && post.Id != "wall")
-                {
-                    goals.Add(post.Before);
-                }
+                _hunts.Add(new Goal { Before = refuge.Before, Place = refuge.Place, OnFoot = true, Refuge = refuge });
             }
 
-            goals.Add(Vector3.zero);
-            goals.Add(L.Point(L.ExitTunnelDegrees[1] * Mathf.Deg2Rad, L.OuterD + 6f));
-            goals.Add(L.Point(C.MainStreets[3].Theta, 56f));
-            return goals.ToArray();
+            foreach (Vector3 open in new[] { Vector3.zero, new Vector3(0f, 0f, 84f), L.Point(L.ExitTunnelDegrees[1] * Mathf.Deg2Rad, L.OuterD + 6f), L.Point(C.MainStreets[3].Theta, 56f) })
+            {
+                _roams.Add(new Goal { Before = open, Place = open });
+            }
         }
 
         /// <summary>A band of this road, set out before that gate, so far from it and so much to the side (m).</summary>
@@ -142,11 +151,16 @@ namespace MedievalCombat.Invasions
 
             // Every other band on the player's road goes for his post.
             var band = new Band { Squad = squad };
-            Send(band, road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0);
+            Send(band, road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0 ? _his : Next());
             _bands.Add(band);
             if (_charges)
             {
                 SetOff(squad);
+            }
+
+            if (_leaves)
+            {
+                SendAway(band); // the last of them were just coming up when it was over
             }
         }
 
@@ -224,32 +238,50 @@ namespace MedievalCombat.Invasions
 
             _men.RemoveAll(m => m == null);
             ClearLooseHorses();
-            if (!_coming)
+            if (!_coming && !_leaves)
             {
                 StartCoroutine(MakeUp());
             }
         }
 
-        /// <summary>To the player's post, or to any other place.</summary>
-        private void Send(Band band, bool his)
+        /// <summary>Mostly where senators are left, the more the likelier; sometimes to the player, or just about.</summary>
+        private Goal Next()
         {
-            (band.His, band.ThereSince) = (his, float.PositiveInfinity);
-            band.Goal = his ? _plan.Post.Before : _goals[_levy.Random.Next(_goals.Length)];
-            band.Squad.GetsOff = his && _plan.Post.OnFoot;
+            int left = _hunts.Sum(h => h.Refuge.Left);
+            double dice = _levy.Random.NextDouble();
+            if (left == 0 || dice > 0.65)
+            {
+                return dice > 0.85 ? _his : _roams[_levy.Random.Next(_roams.Count)];
+            }
+
+            int one = _levy.Random.Next(left);
+            foreach (Goal hunt in _hunts)
+            {
+                one -= hunt.Refuge.Left;
+                if (one < 0)
+                {
+                    return hunt;
+                }
+            }
+
+            return _his;
+        }
+
+        private static void Send(Band band, Goal goal)
+        {
+            (band.Goal, band.ThereSince) = (goal, float.PositiveInfinity);
+            band.Squad.GetsOff = goal.OnFoot ? goal.Before : (Vector3?)null;
         }
 
         /// <summary>On to where it wants to go, and once it has found nothing there to the next place.</summary>
         private void Lead(Band band)
         {
-            if (band.Squad.GetsOff && band.Squad.Standing > 0 && !band.Squad.Riding)
-            {
-                band.Goal = _plan.Post.Place; // on foot they get right up to him
-            }
-
-            Vector3 off = band.Goal - band.Squad.Centre;
+            bool rides = band.Squad.Riding || band.Squad.Standing == 0; // on foot they go all the way
+            Vector3 goal = rides ? band.Goal.Before : band.Goal.Place, off = goal - band.Squad.Centre;
+            bool upThere = Mathf.Abs(off.y) < 2f;
             off.y = 0f;
             float far = band.Squad.Standing > 0 ? off.magnitude : float.PositiveInfinity;
-            if (far > There || band.Squad.Engaged)
+            if (far > There || !upThere || band.Squad.Engaged || _leaves)
             {
                 band.ThereSince = float.PositiveInfinity;
             }
@@ -259,11 +291,39 @@ namespace MedievalCombat.Invasions
             }
             else if (Time.time > band.ThereSince + LooksAbout)
             {
-                Send(band, !band.His && _levy.Random.Next(2) == 0);
+                Send(band, Next());
             }
 
-            band.Squad.Waits = band.Goal;
+            band.Squad.Waits = goal;
             band.Squad.Gallops = far > Reins;
+        }
+
+        /// <summary>They have what they came for: they ride off again by the nearest road, and leave everybody alone who lets them.</summary>
+        public void Leave()
+        {
+            _leaves = true;
+            foreach (Band band in _bands)
+            {
+                SendAway(band);
+            }
+        }
+
+        private void SendAway(Band band)
+        {
+            Vector3 from = band.Squad.Standing > 0 ? band.Squad.Centre : _levy.Player.transform.position, away = from;
+            float least = float.PositiveInfinity;
+            foreach (Road road in _roads)
+            {
+                Vector3 end = InvasionRoads.From(road.Gate, LastRow).at;
+                if ((end - from).sqrMagnitude < least)
+                {
+                    (least, away) = ((end - from).sqrMagnitude, end);
+                }
+            }
+
+            Send(band, new Goal { Before = away, Place = away });
+            band.Squad.Ignores = _ => true;
+            Lead(band);
         }
 
         /// <summary>One band at a time comes up a road on which enough have fallen.</summary>
@@ -272,6 +332,11 @@ namespace MedievalCombat.Invasions
             _coming = true;
             foreach (Road road in _roads)
             {
+                if (_leaves)
+                {
+                    break;
+                }
+
                 int missing = road.Quota - road.Standing;
                 road.ShortSince = missing <= 0 ? float.PositiveInfinity : Mathf.Min(road.ShortSince, Time.time);
                 if (missing < Enough && Time.time < road.ShortSince + LongEnough)
