@@ -19,8 +19,8 @@ namespace MedievalCombat.Invasions
     /// <summary>
     /// The Germans. The men on foot begin: some push a ram (<see cref="Ram"/>) up the road and batter the doors of the gate
     /// (<see cref="CityDoors"/>), while the others come along the outside of the wall with ladders and climb it beside the
-    /// gate (<see cref="Escalade"/>). Until the doors give the riders, in bands of ten on the roads to the two gates, ride
-    /// round and round out of a bow's shot; those with bows ride along the wall and shoot at whoever holds it. Then the
+    /// gate (<see cref="Escalade"/>). Until the doors give the riders stand drawn up on the roads to the two gates, in
+    /// bands of ten, and over the bridge behind the ram; those with bows stand before the wall and shoot at whoever holds it. Then the
     /// few in armour charge in first, whoever stands there, and all the others after them; the archers come last.
     /// When nobody holds the wall any more the men on foot go in by the gate too.
     /// Once a band is in it goes for the nearest place where there is something for it, strikes down whom it meets on the
@@ -32,8 +32,8 @@ namespace MedievalCombat.Invasions
         private const int BandSize = 10, PerFrame = 6;
         /// <summary>The foremost bands stand so far from their gate (m), beyond the bridge in the west, two abreast and so far apart.</summary>
         private const float FirstRow = 134f, Rows = 9.4f, Beside = 10.5f, LastRow = 184f;
-        /// <summary>Before them the men of the ram, and the ram itself, which goes so fast (m, m/s). On the bridge the riders stay so far behind it (m).</summary>
-        private const float RamsMenFrom = 118f, RamFrom = 110f, RamPace = 2.4f, BehindIt = 18f;
+        /// <summary>Before them the men of the ram, and the ram itself, which goes so fast (m, m/s). On the bridge the riders stay so far behind it, and nobody gets past it before it is so far beyond (m).</summary>
+        private const float RamsMenFrom = 118f, RamFrom = 110f, RamPace = 2.4f, BehindIt = 18f, ClearOfTheBridge = 10f;
         /// <summary>The ladders have got to the wall by then: the archers' place is where they are carried (s).</summary>
         private const float LaddersAreUp = 50f;
         /// <summary>When the doors have given the others follow those in armour so much later, and the archers so much (s); and them no shield wall in the gate holds up any longer than this (s).</summary>
@@ -688,7 +688,9 @@ namespace MedievalCombat.Invasions
 
             float since = Time.time - road.Doors.OpenedAt;
             bool goesIn = road.Doors.IsOpen && since >= ArchersFollow && (since >= ArchersWait || (!road.Grating.IsShut && ShieldsIn(band.Gate.Place) == null));
-            return !goesIn && (band.Shoots || ((Time.time > _chargedAt + LaddersAreUp || road.Walls.IsUp(band.Flank))
+            float bridgeEnds = InvasionRoads.NarrowOf(road.Gate).from;
+            bool isRamInTheWay = !road.Doors.IsOpen && bridgeEnds > 0f && road.Ram.Out > bridgeEnds - ClearOfTheBridge;
+            return !goesIn && (band.Shoots || ((Time.time > _chargedAt + LaddersAreUp || road.Walls.IsUp(band.Flank)) && band.Rank >= 0 && !isRamInTheWay
                 && !_bands.Exists(b => b.Road == road && b.Kind != Kind.Archers && b.InLine && b.Rank < band.Rank && b.Squad.Standing > 0)));
         }
 
@@ -728,6 +730,14 @@ namespace MedievalCombat.Invasions
                 Send(band, band.Then != null && IsWorthIt(band.Then, band) ? band.Then : Next(band));
                 band.Then = null;
                 return;
+            }
+
+            if (!band.IsOnFoot && !band.Squad.Riding && band.Squad.Standing > 0 && band.Road.Ram != null && !band.Road.Doors.IsOpen)
+            {
+                // Without their horses they go up the ladders with the others; whoever still has one gets off there.
+                band.Flank = band.Flank % Escalade.Flanks;
+                Vector3 there = band.Road.Walls.Rally(band.Flank);
+                band.Climb = new Goal { Before = there, Place = there, OnFoot = true };
             }
 
             if (band.IsOnFoot)

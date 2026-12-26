@@ -186,7 +186,7 @@ namespace MedievalCombat.Invasions
             float least = within * within;
             foreach (DuelistBrain man in men)
             {
-                if (man == null || man.Self.IsDead || !man.enabled || man.Station != null || man.Self.OnLadder != null || IsFighting(man))
+                if (man == null || man.Self.IsDead || man.Self.Ride != null || !man.enabled || man.Station != null || man.Self.OnLadder != null || IsFighting(man))
                 {
                     continue;
                 }
