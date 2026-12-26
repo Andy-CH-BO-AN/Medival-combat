@@ -132,7 +132,7 @@ namespace MedievalCombat.Arena
         public static Vector3 FootOfTheWall((Vector3 at, Vector3 facing) gap) => gap.at + gap.facing * (C.WallHalf - (WallIn - 0.75f)) + Vector3.down * WalkY;
 
         /// <summary>A ladder set against this wall, in the space of <see cref="Climbing.Ladder"/>: the wall's outer face at z = 0.</summary>
-        public static Climbing.Ladder.Plan WallLadder => new Climbing.Ladder.Plan { Deck = WalkY + 0.95f, Walk = WalkY, Breastwork = 0.5f, Foot = 2.1f };
+        public static Climbing.Ladder.Plan WallLadder => new Climbing.Ladder.Plan { Deck = WalkY + 0.95f, Walk = WalkY, Breastwork = 0.5f, Foot = 2.1f, Together = 26f };
 
         /// <summary>All such places so near to this one (m), the nearest first.</summary>
         public static List<(Vector3 at, Vector3 facing)> GapsNear(Vector3 place, float within)

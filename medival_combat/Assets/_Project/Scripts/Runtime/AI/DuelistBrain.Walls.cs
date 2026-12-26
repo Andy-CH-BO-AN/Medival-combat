@@ -71,7 +71,9 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = transform.position;
-            if (Flat(there.Foot - at).sqrMagnitude > ChoosesFrom * ChoosesFrom)
+            float together = Mathf.Max(SamePlace, there.Shape.Together);
+            bool hasChosen = _wallLadder != null && Time.time < _nextChoice + ChoosesEvery && Flat(_wallLadder.Foot - there.Foot).sqrMagnitude < together * together;
+            if (!hasChosen && Flat(there.Foot - at).sqrMagnitude > ChoosesFrom * ChoosesFrom) // on his way to another one he may get further from this
             {
                 return false;
             }
@@ -107,11 +109,11 @@ namespace MedievalCombat.AI
         private Ladder Shortest(Ladder there, Vector3 at)
         {
             Ladder best = null;
-            float least = float.PositiveInfinity;
+            float least = float.PositiveInfinity, together = Mathf.Max(SamePlace, there.Shape.Together);
             for (int i = 0; i < Ladder.All.Count; i++)
             {
                 Ladder ladder = Ladder.All[i];
-                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > SamePlace * SamePlace || !ladder.HasTurnFor(_self))
+                if (!ladder.Shape.OnWall || Flat(ladder.Foot - there.Foot).sqrMagnitude > together * together || !ladder.HasTurnFor(_self))
                 {
                     continue;
                 }

@@ -143,7 +143,7 @@ namespace MedievalCombat.Jobs
             var answers = new MenuList();
             if (!gates)
             {
-                answers.Add(MenuRow.Do("城門　站在路中間，正面擋騎兵", () => ChoosePost(person, job, true, show, leave)));
+                answers.Add(MenuRow.Do("城門　站在路中間，正面擋住他們", () => ChoosePost(person, job, true, show, leave)));
             }
 
             foreach (Post post in Posts.All)

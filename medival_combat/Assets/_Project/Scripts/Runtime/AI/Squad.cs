@@ -127,6 +127,8 @@ namespace MedievalCombat.AI
         public float? Leash { get; set; }
         /// <summary>Whoever has nobody to fight while it halts does not stand like a post: he shifts about his place and shakes his weapon.</summary>
         public bool Restless { get; set; }
+        /// <summary>Arrows come from above: whoever has nobody to fight holds his shield over his head, as he goes and as he waits.</summary>
+        public bool UnderShields { get; set; }
         /// <summary>Its point has not moved for a moment: its men are where they are to be, or wait.</summary>
         internal bool Halts => Time.time > _movedAt + 1f;
         private float _movedAt, _closedAt;
