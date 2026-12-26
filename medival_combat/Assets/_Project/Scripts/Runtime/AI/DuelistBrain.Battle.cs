@@ -118,6 +118,11 @@ namespace MedievalCombat.AI
         /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
         private bool FindsAFight(float dt)
         {
+            if (Mine != null)
+            {
+                Mine.Shoves = _errand is { PushesOn: true };
+            }
+
             if (BreaksOff())
             {
                 Engage(null);
@@ -151,6 +156,13 @@ namespace MedievalCombat.AI
                     (place, hurry) = (AboutHisPlace(place), Astray > 9f);
                 }
 
+                if (Mine != null && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
+                {
+                    RideTheRoad(next);
+                    return false;
+                }
+
+                _queues = false;
                 GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
@@ -267,7 +279,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            float sight = Mine != null ? RidingSight : _self.HasBow ? BowSight : _errand != null ? ErrandSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
+            float sight = Mine != null ? _errand is { Sight: > 0f } ? _errand.Sight : RidingSight : _self.HasBow ? BowSight : _errand != null ? ErrandSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
             if (Squad.Engaged && Mine == null)
             {
                 sight *= 2f;
@@ -348,7 +360,7 @@ namespace MedievalCombat.AI
                 hidden = null; // he does not leave his post for one he does not see
             }
 
-            if (_behindSomething && _errand != null && !FindsAWayTo(hidden, at))
+            if (_behindSomething && _errand != null && ((Mine != null && _errand.PushesOn) || !FindsAWayTo(hidden, at)))
             {
                 _behindSomething = false;
                 hidden = null;

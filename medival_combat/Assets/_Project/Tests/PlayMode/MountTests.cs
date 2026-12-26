@@ -217,6 +217,32 @@ namespace MedievalCombat.Tests
             Assert.That(rider.Ride.Motor.Speed, Is.EqualTo(rode).Within(0.05f), "and so is his horse");
         }
 
+        /// <summary>Three stand one behind the other in a passage no broader than they need, right before its nose.</summary>
+        [UnityTest]
+        public IEnumerator FromAStandstill_ItShovesItsWayThroughMenOnFoot()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                _world.Box("Wall", new Vector3(side * 1.6f, 1.5f, 3f), new Vector3(1f, 3f, 12f));
+            }
+
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1);
+            rider.Side = Sides.Second;
+            for (int i = 0; i < 3; i++)
+            {
+                _world.Fighter(new Vector3(0f, 0f, 1.8f + i * 0.8f), 180f).Side = Sides.First;
+            }
+
+            float end = Time.time + 8f;
+            while (rider.Ride.transform.position.z < 6f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"it got no further than {rider.Ride.transform.position.z:0.0} m, held by {rider.Ride.Motor.HeldBy}");
+                rider.Ride.Shoves = true;
+                rider.Ride.Motor.Steer(1f, 0f, false);
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheFasterItGoes_TheWiderItTurns()
         {

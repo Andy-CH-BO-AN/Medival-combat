@@ -105,6 +105,24 @@ namespace MedievalCombat.Invasions
             public readonly List<MeleeCombatant> Above = new List<MeleeCombatant>();
             public bool WallHeld;
             public float OtherwiseSince = float.PositiveInfinity;
+            /// <summary>So far from the gate (m; less than 0: behind it) the point a rider makes for who set out so far to the right of the middle: as far to the side as there is room, and where there is little two abreast.</summary>
+            public Vector3 LaneAt(float metres, float aside)
+            {
+                const float gate = 14f; // nearer than that it is the passage, straight through
+                if (metres < gate)
+                {
+                    Vector3 outward = Doors.Outward, face = Colosseum.FaceOf(Gate);
+                    return face + outward * Mathf.Min(metres, 0f) - outward * StraightThrough + Vector3.Cross(Vector3.up, -outward) * (Mathf.Sign(aside) * Abreast);
+                }
+
+                (Vector3 at, Vector3 inward) = InvasionRoads.From(Gate, metres);
+                float room = Mathf.Min(InvasionRoads.At(Gate, metres).Half - FromTheEdge, Abreast + (metres - gate) * Opens);
+                at = InvasionRoads.Middle(Gate, metres);
+                at += Vector3.Cross(Vector3.up, inward) * (Mathf.Sign(aside) * (InvasionRoads.IsNarrow(Gate, metres) ? Abreast : Mathf.Clamp(Mathf.Abs(aside), Abreast, Mathf.Max(Abreast, room))));
+                at.y = LandAt(at);
+                return at;
+            }
+
             /// <summary>Nobody gets through the gate.</summary>
             public bool IsBarred => !Doors.IsOpen || Grating.IsShut;
             /// <summary>Their men on foot climb: the wall is held, or nobody gets through the gate.</summary>
@@ -1003,8 +1021,9 @@ namespace MedievalCombat.Invasions
             band.WaitsForTheBridge = false;
             if (band.IsIn)
             {
-                (band.Rank, band.Crosses, band.InLine, band.Shoots, band.IsStuck) = (-1, -1, false, false, false);
-                (band.Squad.Skirmishes, band.Squad.Presses, band.GotThere) = (false, false, Time.time);
+                (band.Rank, band.Crosses, band.InLine, band.Shoots) = (-1, -1, false, false);
+                (band.Squad.Skirmishes, band.Squad.Presses) = (false, false);
+                Watch(band, band.Inside * 2 < band.Squad.Standing); // on the road they can still jam
                 band.Why = WhyOf(band);
                 return;
             }

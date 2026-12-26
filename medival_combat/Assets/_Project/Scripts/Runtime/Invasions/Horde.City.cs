@@ -33,6 +33,29 @@ namespace MedievalCombat.Invasions
         {
             public Goal Goal;
             public float Since, ThereSince = float.PositiveInfinity;
+            /// <summary>The road he comes in by, and how far to the right of its middle he rode when he set out (m).</summary>
+            public Road Road;
+            public float Aside;
+
+            public override bool TryLead(Vector3 at, out Vector3 next)
+            {
+                next = Before;
+                if (Road == null || Goal == null || !PushesOn || Road.Doors == null)
+                {
+                    return false;
+                }
+
+                float metres = InvasionRoads.MetresFrom(Road.Gate, at);
+                C.Locate(at.x, at.z, out _, out float d);
+                float beside = Mathf.Abs(InvasionRoads.AsideOf(Road.Gate, at));
+                if (d < C.WallD - 3f || (metres < GoesInFrom && beside > OffTheRoad + metres * 0.6f))
+                {
+                    return false; // he is through, or beside the gate before the wall: he has to find his way to the road first
+                }
+
+                next = Road.LaneAt(metres - LooksAhead, Aside);
+                return true;
+            }
         }
 
         /// <summary>Where he was when he last got on or fought, and when that was (s).</summary>
@@ -41,6 +64,17 @@ namespace MedievalCombat.Invasions
             public Vector3 At;
             public float Since;
         }
+
+        /// <summary>He makes for a point of his lane so far ahead (m).</summary>
+        private const float LooksAhead = 12f;
+        /// <summary>Close before the gate he is no longer on the road when he is so far beside it (m).</summary>
+        private const float OffTheRoad = 4f;
+        /// <summary>In the gate and where the road is no broader they ride two abreast, so far to either side of its middle (m); from the gate out each road opens by so much a metre, and to its edge they keep so far (m).</summary>
+        private const float Abreast = 1.3f, StraightThrough = 10f, Opens = 0.25f, FromTheEdge = 1.8f;
+        /// <summary>Those in armour have so long to form their wedge (s).</summary>
+        private const float FormsUpWithin = 4f;
+        /// <summary>Riding in they mind only whoever is this near (m).</summary>
+        private const float SightOnTheRoad = 16f;
 
         private readonly Dictionary<DuelistBrain, Track> _tracks = new Dictionary<DuelistBrain, Track>();
         private readonly Dictionary<Goal, int> _boundFor = new Dictionary<Goal, int>();
@@ -99,6 +133,7 @@ namespace MedievalCombat.Invasions
             bool inside = way != null && way.Goal != band.Gate ? d < C.WallD + 6f : d < C.WallD - 3f && at.y < Overhead;
             Vector3 gate = band.Gate.Place;
             float left = Flat(at - gate).magnitude;
+            bool rides = man.Self.Ride != null;
             if (inside && _leaves)
             {
                 if (way == null || !way.Leaves)
@@ -113,8 +148,11 @@ namespace MedievalCombat.Invasions
 
             if (!inside)
             {
-                bool goesIn = !_leaves && band.Goal == band.Gate && !road.Grating.IsShut && MayGoIn(band) && !band.Shoots
-                    && d > C.WallD - 3f && at.y < Overhead && left < GoesInFrom && man.Self.OnLadder == null && man.Station == null
+                // Riders from wherever on the road they are: nobody waits for his band.
+                bool near = band.IsOnFoot ? left < GoesInFrom && at.y < Overhead : left > GoesInFrom || at.y < Overhead;
+                bool charges = band.Kind == Kind.Heavy && !band.HasCharged && road.Shields != null && InvasionRoads.NarrowOf(road.Gate).to <= 0f && left > RoomToCharge && Time.time < road.Doors.OpenedAt + FormsUpWithin;
+                bool goesIn = !_leaves && band.Goal == band.Gate && !road.Grating.IsShut && MayGoIn(band) && !band.Shoots && !charges
+                    && d > C.WallD - 3f && near && man.Self.OnLadder == null && man.Station == null
                     && !(man.InWedge && band.Squad.Wedge.Now is Wedge.Phase.Closing or Wedge.Phase.Charge);
                 if (!goesIn)
                 {
@@ -124,9 +162,10 @@ namespace MedievalCombat.Invasions
 
                 if (way?.Goal != band.Gate)
                 {
-                    man.Errand = way = new Way { Goal = band.Gate, Since = Time.time, Before = band.Gate.Before, Place = band.Gate.Before, PushesOn = true };
+                    man.Errand = way = new Way { Goal = band.Gate, Since = Time.time, Before = band.Gate.Before, Place = band.Gate.Before, PushesOn = true, Road = rides ? road : null, Aside = InvasionRoads.AsideOf(road.Gate, at), Sight = SightOnTheRoad };
                 }
 
+                way.Road = rides ? road : null;
                 way.MeetsShields = road.Shields != null;
                 road.AtTheShields += left < RoomToCharge && man.Self.Ride != null ? 1 : 0;
                 return;
@@ -146,7 +185,7 @@ namespace MedievalCombat.Invasions
             }
 
             (way.Before, way.Place) = (way.Goal.Before, way.Goal.Place);
-            way.PushesOn = left < OutOfTheWay && man.Self.Ride != null;
+            way.PushesOn = left < OutOfTheWay && rides;
         }
 
         /// <summary>There is nobody left there to look for, he has looked about there, or he does not get there.</summary>
@@ -194,7 +233,7 @@ namespace MedievalCombat.Invasions
         // ------------------------------------------------------------------ how they get on
 
         private const string FileName = "invasion-bands.csv";
-        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why";
+        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,shields_pressed,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing";
         private const float WritesEvery = 5f;
         private float _nextWrite;
         private bool _hasFile;
@@ -221,7 +260,9 @@ namespace MedievalCombat.Invasions
 
             foreach (Band band in _bands)
             {
-                int standing = 0, riding = 0, fighting = 0;
+                int standing = 0, riding = 0, fighting = 0, men = 0, horses = 0, queues = 0;
+                DuelistBrain first = null;
+                float nearest = float.PositiveInfinity;
                 foreach (DuelistBrain man in band.Squad.Members)
                 {
                     if (man != null && !man.Self.IsDead)
@@ -229,11 +270,19 @@ namespace MedievalCombat.Invasions
                         standing++;
                         riding += man.Self.Ride != null ? 1 : 0;
                         fighting += man.Opponent != null ? 1 : 0;
+                        string by = man.HeldUpBy;
+                        men += by is "a man" or "shields" ? 1 : 0;
+                        horses += by is "a horse" or "a loose horse" ? 1 : 0;
+                        queues += by == "a friend before him" ? 1 : 0;
+                        float far = Metres(band.Road.Gate, man.transform.position);
+                        (nearest, first) = far < nearest ? (far, man) : (nearest, first);
                     }
                 }
 
                 text.Append(FormattableString.Invariant($"{Time.time - _chargedAt:0},{band.Road.Gate},{band.Kind},{standing},{riding},{NameOf(band)},{Metres(band.Road.Gate, band.Squad.Centre):0},"))
-                    .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why}")).Append('\n');
+                    .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why},"))
+                    .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(band.Road.Shields?.Shell != null ? band.Road.Shields.Shell.Pressed : -1f):0},{(first != null ? nearest : 0f):0},"))
+                    .Append(FormattableString.Invariant($"{(first != null && first.Self.Ride != null ? first.Self.Ride.Motor.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues}")).Append('\n');
             }
 
             try
@@ -260,7 +309,7 @@ namespace MedievalCombat.Invasions
         private string NameOf(Band band)
         {
             Goal goal = band.Goal;
-            return band.IsIn ? "city" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Prey != null ? "wall" : goal.Outside != null ? "away" : "square";
+            return band.IsIn ? band.Inside > 0 ? "city" : "gate" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Prey != null ? "wall" : goal.Outside != null ? "away" : "square";
         }
 
         private string WhyOf(Band band)

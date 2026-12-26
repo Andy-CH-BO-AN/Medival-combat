@@ -95,6 +95,8 @@ namespace MedievalCombat.AI
         public MeleeCombatant Guest { get; set; }
         /// <summary>It has got two gaps too soon after each other, or has too few shields left.</summary>
         public bool IsBroken { get; private set; }
+        /// <summary>How long riders have pressed against it, added up (s); <see cref="Squad.Endures"/> is as much as it bears.</summary>
+        public float Pressed => _pressed;
         /// <summary>From its front rank to its last (m).</summary>
         public float Depth => (Rows - 1) * Behind;
         public float Width => (_files - 1) * Beside;

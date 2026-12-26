@@ -76,6 +76,7 @@ namespace MedievalCombat.Mounts
 
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
             LetPassed();
+            PushThrough();
             // Bringing every body's colliders up to date is dear with hundreds of them, and so is looking at each
             // limb there: only when, going by where they stand, somebody is about to be ridden into.
             if (!IsDead && Motor.Speed >= Definition.TrampleFrom && (MeetsOnlyFighters ? IsAnybodyOnFootNear() : IsAnybodyAhead()))
@@ -173,9 +174,7 @@ namespace MedievalCombat.Mounts
         /// <summary>One of the rider's own: he jumps aside, and the mount goes by without touching him.</summary>
         private void MakeWay(Health who)
         {
-            _trampled[who] = Time.time;
-            _passed.Add(who);
-            LetThrough(who, true);
+            Pass(who);
             if (who.TryGetComponent(out Characters.FirstPersonMotor motor))
             {
                 float side = Mathf.Sign(Vector3.Dot(who.transform.position - transform.position, transform.right));
@@ -198,8 +197,7 @@ namespace MedievalCombat.Mounts
             Vector3 point = who.transform.position + Vector3.up * 1.1f;
             var hit = new HitInfo(BodyZone.Torso, Definition.TrampleDamage(Motor.Speed), false, point, way, Motor.Speed,
                 Rider != null ? Rider.gameObject : gameObject, null, AttackKind.Trample);
-            LetThrough(who, true);
-            _passed.Add(who);
+            Pass(who);
             who.ApplyHit(hit);
             if (reactions != null && !who.IsDead && !reactions.IsDown)
             {

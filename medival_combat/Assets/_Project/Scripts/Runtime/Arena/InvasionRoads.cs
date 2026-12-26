@@ -137,6 +137,21 @@ namespace MedievalCombat.Arena
             return best * Pace;
         }
 
+        /// <summary>The same without steps, and on past the gate: less than 0 behind where the road begins.</summary>
+        public static float MetresFrom(int gate, Vector3 at)
+        {
+            float stage = Along(gate, at);
+            Stage one = At(gate, stage);
+            return stage + Vector2.Dot(new Vector2(at.x, at.z) - one.At, one.Outward);
+        }
+
+        /// <summary>How far this place lies to the right of the middle of the road, for whoever rides in (m).</summary>
+        public static float AsideOf(int gate, Vector3 at)
+        {
+            Stage one = At(gate, Along(gate, at));
+            return Vector2.Dot(new Vector2(at.x, at.z) - one.At, new Vector2(-one.Outward.y, one.Outward.x));
+        }
+
         /// <summary>The place so far from the gate (m), on the land, and the way towards the city from there.</summary>
         public static (Vector3 at, Vector3 inward) From(int gate, float metres)
         {

@@ -533,6 +533,7 @@ namespace MedievalCombat.AI
 
             // Whoever is followed may run or gallop; its men keep up as well as they can, and it waits for them.
             float left = (Order == SquadOrder.Follow ? Riding ? 13f : 6f : Riding ? Gallops ? 11f : 6f : Time.time < _rushesUntil ? RushSpeed : 3.8f) * Morale.Of(Side) * dt;
+            float height = _point.y;
             while (left > 0f && _way.Count > 0)
             {
                 Vector3 to = _way[0] - _point;
@@ -554,6 +555,11 @@ namespace MedievalCombat.AI
                 }
 
                 left = 0f;
+                // Between two corners the way lies over a bridge or under a brow, not straight: a point below the deck would lead its men under it.
+                if (NavGround.Current != null && NavGround.Current.TryPlace(new Vector3(_point.x, height, _point.z), Riding, out Vector3 ground, 1.8f))
+                {
+                    _point.y = ground.y;
+                }
             }
 
             if (_trail.Count == 0 || (_trail[_trail.Count - 1] - _point).sqrMagnitude > 1f)
