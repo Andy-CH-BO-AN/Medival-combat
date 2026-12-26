@@ -34,6 +34,8 @@ namespace MedievalCombat.AI
         private const float StepsRiding = 5f, StepsOnFoot = 1.8f;
         /// <summary>Whom he cannot get to he forgets for so long (s).</summary>
         private const float ForgetsHim = 4f;
+        /// <summary>Unless he comes this near by himself (m).</summary>
+        private const float ComesToHim = 6f;
 
         private Vector3 _stepsAside;
         private float _nextStep, _nextBrandish;
@@ -256,7 +258,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || (one == _outOfReach && Time.time < _outOfReachUntil) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
+                    if (one == null || one == hidden || one == another || one.IsDead || (one == _outOfReach && Time.time < _outOfReachUntil && ((one.transform.position - at).sqrMagnitude > ComesToHim * ComesToHim || OnAnotherFloor(one))) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
