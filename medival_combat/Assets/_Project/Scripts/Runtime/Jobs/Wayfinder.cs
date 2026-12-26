@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Career;
@@ -21,6 +22,8 @@ namespace MedievalCombat.Jobs
         {
             public string What, Name;
             public Func<Vector3?> At;
+            /// <summary>Comes after the others on the page.</summary>
+            public bool Last;
         }
 
         private const string KnownKey = "MedievalCombat.AskedTheWay";
@@ -137,17 +140,33 @@ namespace MedievalCombat.Jobs
             _nextLook = 0f;
         }
 
+        /// <summary>To whoever is called this, if there is such a one.</summary>
+        public void Lead(string name)
+        {
+            Goal goal = _goals.Find(one => one.Name == name);
+            if (goal != null)
+            {
+                Lead(goal);
+            }
+        }
+
         public void Stop() => Leading = null;
+
+        /// <summary>He has just come: he is told of the key for a while.</summary>
+        public void Remind() => _since = Time.time;
 
         /// <summary>The page behind Tab: everybody there is, and how far off.</summary>
         /// <param name="more">What else there is on that page.</param>
-        public void Ask(Giver.Page show, Action close, params MenuRow[] more)
+        public void Ask(Giver.Page show, Action close, params MenuRow[] more) => Ask(show, close, null, more);
+
+        /// <param name="also">One more thing to say about it, or null.</param>
+        public void Ask(Giver.Page show, Action close, string also, params MenuRow[] more)
         {
             PlayerPrefs.SetInt(KnownKey, 1);
             _since = float.NegativeInfinity;
             var answers = new MenuList { RowHeight = 50f };
             Vector3 here = Here(_player());
-            foreach (Goal goal in _goals)
+            foreach (Goal goal in _goals.OrderBy(one => one.Last))
             {
                 Goal one = goal;
                 Vector3? at = goal.At();
@@ -178,7 +197,8 @@ namespace MedievalCombat.Jobs
                 answers.Add(row);
             }
 
-            show("要去哪裡？", new[] { "選一個人，地上會浮現發光的腳印，跟著走就到。" }, answers.Add(MenuRow.Do("先不用", close)));
+            const string follow = "選一個，地上會浮現發光的腳印，跟著走就到。";
+            show("要去哪裡？", also == null ? new[] { follow } : new[] { follow, also }, answers.Add(MenuRow.Do("先不用", close)));
         }
 
         // ------------------------------------------------------------------ every frame
@@ -243,7 +263,8 @@ namespace MedievalCombat.Jobs
         // ------------------------------------------------------------------ what is written
 
         /// <summary>For whoever draws the screen, while no page is open: which key to press, or that the way is being looked for.</summary>
-        public void Say()
+        /// <param name="tellsOfTheKey">Not where something else already does.</param>
+        public void Say(bool tellsOfTheKey = true)
         {
             if (Event.current.type != EventType.Repaint || !HasGoals)
             {
@@ -253,7 +274,7 @@ namespace MedievalCombat.Jobs
             float shown = Time.time - _since;
             bool known = PlayerPrefs.GetInt(KnownKey, 0) != 0;
             string says = Leading != null ? (_laid || _trail.IsSeen ? null : "正在打聽怎麼走…")
-                : !known || shown < Reminds ? $"按 {(MenuInput.UsingPad ? "View" : "Tab")} 問路：找工作、買武器、買坐騎、雇人" : null;
+                : tellsOfTheKey && (!known || shown < Reminds) ? $"按 {(MenuInput.UsingPad ? "View" : "Tab")} 問路：找工作、買武器、買坐騎、雇人" : null;
             if (says == null)
             {
                 return;

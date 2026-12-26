@@ -639,6 +639,7 @@ namespace MedievalCombat.Tests
         {
             yield return Load();
             _lobby.QuickList.Open();
+            Take("換裝備和對手");
             var seen = new HashSet<DuelField>();
             foreach (MenuRow row in _lobby.QuickList.List.Rows)
             {
@@ -893,6 +894,28 @@ namespace MedievalCombat.Tests
 
             Assert.That(player.GetComponent<Health>().IsDead, Is.False, "he is back on his feet");
             Assert.That(colosseum.Folk.Count, Is.EqualTo(people - dead), "and the others are back at what they were at");
+        }
+
+        /// <summary>The ground of the city is worked out by the clock on the wall, as above.</summary>
+        [UnityTest]
+        public IEnumerator FromTheSand_FootprintsLeadOutToTheSenator()
+        {
+            yield return Load();
+            Object.FindAnyObjectByType<Colosseum>().FinishCity();
+            _lobby.QuickList.Open();
+            Take("找路");
+            _lobby.Answers.Rows.First(row => row.Value().Contains(TownBook.Senator.Name)).Go();
+            Assert.That(_lobby.IsAsking, Is.False);
+            Wayfinder guide = Object.FindAnyObjectByType<Wayfinder>();
+            float learnt = Time.realtimeSinceStartup + 40f;
+            while (guide.Steps.Count == 0)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(learnt), "nobody knows the way");
+                yield return null;
+            }
+
+            Vector3 off = guide.Steps[^1] - TownBook.Senator.At;
+            Assert.That(new Vector2(off.x, off.z).magnitude, Is.LessThan(6f), "it ends before it is there");
         }
 
         /// <summary>Those in the streets, but the horses.</summary>

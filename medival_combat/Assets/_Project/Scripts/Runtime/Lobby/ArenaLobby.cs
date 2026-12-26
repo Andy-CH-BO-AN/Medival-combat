@@ -57,6 +57,8 @@ namespace MedievalCombat.Lobby
         /// <summary>E let go within this time is a tap (s); held 0.4 s it gets a rider off.</summary>
         private const float TapSeconds = 0.38f;
 
+        private const string MainGate = "大門";
+
         private readonly List<Gate> _gates = new List<Gate>();
         private readonly List<Spot> _spots = new List<Spot>();
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
@@ -121,7 +123,7 @@ namespace MedievalCombat.Lobby
             Armoury.Build(transform, Picks, materials);
             Challenger = Opponents.Build(transform, Picks, opponentPrefab, materials);
             BuildSundial();
-            gameObject.AddComponent<Messenger>().Await(_gates.Find(gate => gate.Title == DuelSettings.Label(DuelField.MedievalTown)), opponentPrefab, soldiers, weapons, () => _player, Work);
+            gameObject.AddComponent<Messenger>().Await(_gates.Find(gate => gate.Title == DuelSettings.Label(DuelField.MedievalTown)), opponentPrefab, soldiers, weapons, () => _player, Work, () => _work.Lead(TownBook.Senator.Name));
             if (dummyPrefab != null)
             {
                 Instantiate(dummyPrefab, DummyPlace, Quaternion.LookRotation(StartPlace - DummyPlace), transform);
@@ -131,7 +133,7 @@ namespace MedievalCombat.Lobby
             _audio = GetComponent<CombatAudio>();
             gameObject.AddComponent<BodyLanguage>(); // he tries a blade here as he will hold it in the fight
             _quick = GetComponent<QuickList>();
-            _quick.Configure(Picks, FightAgain, Battle, Train, Visit, Work);
+            _quick.Configure(Picks, FightAgain, Battle, Train, Visit, Work, () => _work.Ask(), () => _outOfSight == true);
             _quick.Shown += OnQuickList;
             _pause = GetComponent<PauseMenu>();
             _pause.LeaveBy("離開遊戲", GameScenes.Quit, studio: true);
@@ -139,7 +141,18 @@ namespace MedievalCombat.Lobby
             Mob = gameObject.AddComponent<RomanMob>();
             Mob.Begin(_colosseum, () => _player);
             _work = gameObject.AddComponent<RomanWork>();
-            _work.Begin(() => _outOfSight == true, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+            _work.Begin(() => _outOfSight == true, () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+            foreach (Gate gate in _gates)
+            {
+                if (gate.Title == MainGate)
+                {
+                    continue; // nobody needs the way out of the game shown on the sand
+                }
+
+                Transform way = gate.transform; // +Z into the arena
+                _work.Guide.Add(new Wayfinder.Goal { What = "閘門", Name = gate.Title, At = () => way.position + way.forward * 2f, Last = true });
+            }
+
             gameObject.AddComponent<CityReadout>().Watch(_colosseum, Mob);
         }
 
@@ -180,7 +193,7 @@ namespace MedievalCombat.Lobby
         {
             AddField(0f, DuelField.Grassland);
             AddGate(180f, "訓練場", () => "練武場", Train);
-            AddGate(270f, "大門", () => "離開遊戲", AskToQuit);
+            AddGate(270f, MainGate, () => "離開遊戲", AskToQuit);
             AddField(240f, DuelField.MedievalTown, GameScenes.TownExplore);
             AddField(300f, DuelField.VikingTown, GameScenes.ExploreVikingTown);
             AddField(Colosseum.FortressGate, DuelField.Fortress, GameScenes.ExploreFortress);
@@ -480,6 +493,7 @@ namespace MedievalCombat.Lobby
             DressAsPicked();
             HoldWhatIsPicked();
             LeaveTheSand();
+            Mob.WaysAreAskedFor |= _work.Guide.Leading != null;
 
             if (IsAsking)
             {
@@ -513,14 +527,7 @@ namespace MedievalCombat.Lobby
             }
             else if (MenuInput.ListPressed)
             {
-                if (_work.Guide != null)
-                {
-                    _work.Guide.Ask((title, says, answers) => Ask(title, answers, says), StayHere, MenuRow.Do("快速清單", () => Go(_quick.Open), apart: true));
-                }
-                else
-                {
-                    _quick.Open();
-                }
+                _quick.Open();
             }
             else if (Focus != null && Focus.MineVerb != null && use)
             {
@@ -782,10 +789,7 @@ namespace MedievalCombat.Lobby
 
             LobbyWords.Crosshair();
             LobbyWords.Keys();
-            if (_work.Guide != null)
-            {
-                _work.Guide.Say();
-            }
+            _work.Guide.Say(_outOfSight == true); // on the sand the key is in the corner
 
             if (Focus != null)
             {

@@ -10,30 +10,56 @@ namespace MedievalCombat.Jobs
 {
     /// <summary>
     /// What there is for a sellsword in the Roman city, which lies in the same scene as the arena: a senator who
-    /// pays for tournaments, and two who sell. It is there only while the player walks in the city, first put up
-    /// when he does, since the city is built bit by bit. What he buys here goes to his career; in the arena he
-    /// still has everything for nothing.
+    /// pays for tournaments, and two who sell. It is there only while the player walks in the city or is on his way
+    /// there, first put up when he is, since the city is built bit by bit. The way is told from the sand
+    /// on. What he buys here goes to his career; in the arena he still has everything for nothing.
     /// </summary>
     public sealed class RomanWork : MonoBehaviour
     {
         private const float LookEvery = 0.5f;
 
-        private Func<bool> _isInTheCity;
-        private Func<MeleeCombatant> _player;
+        private Func<bool> _isInTheCity, _cityStands;
         private Giver.Page _show;
         private Action _close;
         private GameObject _place;
         private Wayfinder _guide;
         private float _next;
+        private bool _wasThere;
+        private string _wanted; // whom he is to be led to as soon as they are there
 
-        /// <summary>Who tells him the way while he is in the city; else null.</summary>
-        public Wayfinder Guide => _guide != null && _guide.isActiveAndEnabled ? _guide : null;
+        /// <summary>Who tells him the way, in the city and on the sand.</summary>
+        public Wayfinder Guide => _guide;
 
-        public void Begin(Func<bool> isInTheCity, Func<MeleeCombatant> player, Giver.Page show, Action close)
+        /// <param name="cityStands">All of the city is built.</param>
+        public void Begin(Func<bool> isInTheCity, Func<bool> cityStands, Func<MeleeCombatant> player, Giver.Page show, Action close)
         {
-            (_isInTheCity, _show, _close) = (isInTheCity, show, close);
+            (_isInTheCity, _cityStands, _show, _close) = (isInTheCity, cityStands, show, close);
             gameObject.AddComponent<SparePractice>().Keep(player);
-            _player = player;
+            _guide = new GameObject("Guide").AddComponent<Wayfinder>();
+            _guide.Begin(player);
+        }
+
+        /// <summary>The page on which he asks for the way.</summary>
+        public void Ask()
+        {
+            BuildAhead();
+            _guide.Ask(_show, _close, _place == null ? "羅馬城的人還沒到，過一會兒再問就有。" : null);
+        }
+
+        /// <summary>Leads him to this one in the city.</summary>
+        public void Lead(string name)
+        {
+            _wanted = name;
+            _next = 0f;
+        }
+
+        /// <summary>Before he is out there himself; not while the city is still going up, for they need room in it.</summary>
+        private void BuildAhead()
+        {
+            if (_place == null && _cityStands())
+            {
+                Build();
+            }
         }
 
         private void Update()
@@ -44,22 +70,38 @@ namespace MedievalCombat.Jobs
             }
 
             _next = Time.time + LookEvery;
+            if (_wanted != null)
+            {
+                BuildAhead();
+                if (_place != null)
+                {
+                    _guide.Lead(_wanted);
+                    _wanted = null;
+                }
+            }
+
             bool there = _isInTheCity();
+            if (there && !_wasThere)
+            {
+                _guide.Remind();
+            }
+
+            _wasThere = there;
             if (there && _place == null)
             {
                 Build();
             }
-            else if (_place != null && _place.activeSelf != there)
+
+            bool needed = there || _guide.Leading != null;
+            if (_place != null && _place.activeSelf != needed)
             {
-                _place.SetActive(there);
+                _place.SetActive(needed);
             }
         }
 
         private void Build()
         {
             _place = new GameObject("Sellsword"); // not under the arena's things: those are not drawn out here
-            _guide = _place.AddComponent<Wayfinder>();
-            _guide.Begin(_player);
             var stands = new System.Collections.Generic.List<(Shop shop, Transform stand)>();
             foreach (Shop shop in TownBook.Shops)
             {

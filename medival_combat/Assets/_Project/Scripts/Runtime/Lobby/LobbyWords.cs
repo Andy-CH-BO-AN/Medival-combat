@@ -31,7 +31,7 @@ namespace MedievalCombat.Lobby
         public static void Keys()
         {
             Ensure();
-            string text = MenuInput.UsingPad ? "View 清單　　Start 設定" : "Enter 開打　　Tab 清單　　Esc 設定";
+            string text = MenuInput.UsingPad ? "View 開打、找路　　Start 設定" : "Enter 開打　　Tab 開打、找路　　Esc 設定";
             MenuStyle.Word(new Rect(36f, MenuStyle.Height - 56f, 700f, 34f), text, _corner, 0.6f);
         }
 

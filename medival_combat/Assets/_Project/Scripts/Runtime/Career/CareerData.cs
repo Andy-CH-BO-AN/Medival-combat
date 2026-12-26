@@ -39,6 +39,8 @@ namespace MedievalCombat.Career
         public int[] practice = new int[Skills.Count];
         /// <summary>The messenger has been to see him.</summary>
         public bool called;
+        /// <summary>He has been told of the senator in the Roman city.</summary>
+        public bool calledToRome;
 
         public static CareerData New() => new CareerData
         {

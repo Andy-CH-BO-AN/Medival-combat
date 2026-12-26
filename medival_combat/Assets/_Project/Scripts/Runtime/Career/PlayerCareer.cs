@@ -107,6 +107,20 @@ namespace MedievalCombat.Career
             }
         }
 
+        /// <summary>The messenger has told him about the senator; that he does only once too.</summary>
+        public bool WasCalledToRome
+        {
+            get => _data.calledToRome;
+            set
+            {
+                if (_data.calledToRome != value)
+                {
+                    _data.calledToRome = value;
+                    _file.Save(_data);
+                }
+            }
+        }
+
         /// <param name="id">As the catalog or roster names it: a weapon by its ItemId, so both grips of a spear are one thing.</param>
         public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && Owned(kind).Contains(id);
 
