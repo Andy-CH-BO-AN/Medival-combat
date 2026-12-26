@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.AI
@@ -24,6 +25,9 @@ namespace MedievalCombat.AI
         private const float RiderKeeps = 8f;
         /// <summary>One who stands more than this above or below him is on another floor (m), and he sooner goes for one on his own who is so much further away (m).</summary>
         private const float OutOfReach = 2.4f, StairsAreWorth = 15f;
+
+        /// <summary>So near to a place that no horse gets to he gets off (m).</summary>
+        private const float GetsOffWithin = 24f;
 
         private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
@@ -112,6 +116,11 @@ namespace MedievalCombat.AI
                 Search();
             }
 
+            if (GetsOff())
+            {
+                return false;
+            }
+
             if (opponent == null)
             {
                 Vector3 place = Station != null ? Station.Place : Squad.PlaceOf(this);
@@ -126,6 +135,20 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            return true;
+        }
+
+        /// <summary>The squad has to go on where no horse gets to: he gets off, unless there is one here whom he can ride at.</summary>
+        private bool GetsOff()
+        {
+            if (Mine == null || !Squad.GetsOff || !(Squad.Waits is Vector3 goal) || (opponent != null && !_behindSomething)
+                || Flat(goal - Mine.transform.position).sqrMagnitude > GetsOffWithin * GetsOffWithin)
+            {
+                return false;
+            }
+
+            StopRiding();
+            Rider.Of(_self).TryDismount();
             return true;
         }
 

@@ -54,20 +54,22 @@ namespace MedievalCombat.Tests
         {
             yield return LoadInvasion("wall", 12);
             TestClock.Fast();
+            bool decided = false;
             Invasion invasion = Invasion.Active;
             Assert.That(invasion, Is.Not.Null);
             yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
             Assert.That(invasion.Horde.Standing, Is.EqualTo(12));
             Assert.That(invasion.Horde.Men.Select(m => D(m.transform.position)), Is.All.GreaterThan(RomanCityLayout.PlateauD), "out in the country");
-            Assert.That(Vector3.Distance(invasion.Player.transform.position, invasion.Plan.Post.Place), Is.LessThan(1f), "the player is at his post, where nobody rides");
+            Assert.That(Vector3.Distance(invasion.Player.transform.position, invasion.Plan.Post.Place), Is.LessThan(1f), "the player is at his post, where no horse gets to");
 
+            invasion.Player.Health.SetMax(100000f); // he only looks on
             yield return Until(() => invasion.Horde.Men.Count(m => D(m.transform.position) < RomanCityLayout.OuterD) >= 8, 45f, "most are in the streets");
             MeleeCombatant rider = invasion.Horde.Men[0];
             Fell(rider);
             Assert.That(invasion.Horde.Standing, Is.EqualTo(11));
             yield return Until(() => invasion.Horde.Standing == 12, 20f, "another came for him");
+            yield return Until(() => invasion.Horde.Men.Any(m => !m.IsDead && m.Ride == null && m.transform.position.y > 6f), 60f, "they got off and came up on the wall");
 
-            bool decided = false;
             invasion.Decided += () => decided = true;
             Fell(invasion.Player);
             float held = invasion.Held;
@@ -83,7 +85,7 @@ namespace MedievalCombat.Tests
         }
 
         private static void Fell(MeleeCombatant man) =>
-            man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 10000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
+            man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 1000000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
 
         private static IEnumerator Until(Func<bool> done, float seconds, string what)
         {

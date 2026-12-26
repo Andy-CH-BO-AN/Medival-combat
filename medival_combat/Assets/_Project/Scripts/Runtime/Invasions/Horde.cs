@@ -35,7 +35,7 @@ namespace MedievalCombat.Invasions
 
         private sealed class Road
         {
-            public int Gate, Quota, Standing;
+            public int Gate, Quota, Standing, Bands;
             public float ShortSince = float.PositiveInfinity;
         }
 
@@ -43,6 +43,8 @@ namespace MedievalCombat.Invasions
         {
             public Squad Squad;
             public Vector3 Goal;
+            /// <summary>It goes for the player's post.</summary>
+            public bool His;
             public float ThereSince = float.PositiveInfinity;
         }
 
@@ -152,8 +154,9 @@ namespace MedievalCombat.Invasions
             }
 
             // Every other band on the player's road goes for his post.
-            bool his = road.Gate == _plan.Post.Gate && _bands.Count % 2 == 0;
-            _bands.Add(new Band { Squad = squad, Goal = his ? _plan.Post.Before : _goals[_rng.Next(_goals.Length)] });
+            var band = new Band { Squad = squad };
+            Send(band, road.Gate == _plan.Post.Gate && road.Bands++ % 2 == 0);
+            _bands.Add(band);
             if (_charges)
             {
                 SetOff(squad);
@@ -167,6 +170,21 @@ namespace MedievalCombat.Invasions
         }
 
         // ------------------------------------------------------------------ the charge
+
+        /// <summary>He has hurt one of them, or come so near that they do not wait for the end of the horn.</summary>
+        public bool IsRousedBy(MeleeCombatant man)
+        {
+            const float near = 45f;
+            foreach (MeleeCombatant rider in _men)
+            {
+                if (rider != null && (rider.IsDead || rider.Health.HasLastHit || (rider.transform.position - man.transform.position).sqrMagnitude < near * near))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public void Charge()
         {
@@ -219,9 +237,22 @@ namespace MedievalCombat.Invasions
             }
         }
 
+        /// <summary>To the player's post, or to any other place.</summary>
+        private void Send(Band band, bool his)
+        {
+            (band.His, band.ThereSince) = (his, float.PositiveInfinity);
+            band.Goal = his ? _plan.Post.Before : _goals[_rng.Next(_goals.Length)];
+            band.Squad.GetsOff = his && _plan.Post.OnFoot;
+        }
+
         /// <summary>On to where it wants to go, and once it has found nothing there to the next place.</summary>
         private void Lead(Band band)
         {
+            if (band.Squad.GetsOff && band.Squad.Standing > 0 && !band.Squad.Riding)
+            {
+                band.Goal = _plan.Post.Place; // on foot they get right up to him
+            }
+
             Vector3 off = band.Goal - band.Squad.Centre;
             off.y = 0f;
             float far = band.Squad.Standing > 0 ? off.magnitude : float.PositiveInfinity;
@@ -235,7 +266,7 @@ namespace MedievalCombat.Invasions
             }
             else if (Time.time > band.ThereSince + LooksAbout)
             {
-                (band.Goal, band.ThereSince) = (_goals[_rng.Next(_goals.Length)], float.PositiveInfinity);
+                Send(band, !band.His && _rng.Next(2) == 0);
             }
 
             band.Squad.Waits = band.Goal;

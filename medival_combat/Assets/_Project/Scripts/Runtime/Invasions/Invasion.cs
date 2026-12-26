@@ -141,6 +141,10 @@ namespace MedievalCombat.Invasions
             _player.GetComponent<FirstPersonMotor>().Teleport(post.Place + Vector3.up * 0.05f, Quaternion.LookRotation(post.Facing).eulerAngles.y);
             _player.Side = Sides.First;
             PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
+            if (post.IsGate && _plan.Player.Mount > 0)
+            {
+                _plan.Mounts.GiveMount(_player, _plan.Player.Mount); // anywhere else it would only stand in the way
+            }
         }
 
         // ------------------------------------------------------------------ the fight
@@ -153,7 +157,7 @@ namespace MedievalCombat.Invasions
 
         private void Update()
         {
-            if (Current == State.Horn && SinceState >= _plan.Warning)
+            if (Current == State.Horn && (SinceState >= _plan.Warning || _horde.IsRousedBy(_player)))
             {
                 Enter(State.Fighting);
                 _host.enabled = true;

@@ -25,6 +25,9 @@ namespace MedievalCombat.Invasions
             (Place, Facing, Before) = (place, facing.normalized, before);
         }
 
+        /// <summary>No horse gets to it: they have to get off before it.</summary>
+        public bool OnFoot => !IsGate && Id != "arena";
+
         /// <summary>One of the five gates; the player picks them from a page of their own.</summary>
         public bool IsGate => Id.StartsWith("gate", System.StringComparison.Ordinal);
     }
@@ -82,7 +85,7 @@ namespace MedievalCombat.Invasions
             }
 
             float tunnel = L.ExitTunnelDegrees[0] * Mathf.Deg2Rad;
-            all.Add(new Post("arena", "競技場入口", "守住東隧道，另一條交給守軍", 0, L.Point(tunnel, L.OuterD - 3f), L.Normal(tunnel), L.Point(tunnel, L.OuterD + 6f)));
+            all.Add(new Post("arena", "競技場入口", "東隧道，他們也會從西邊那條進來", 0, L.Point(tunnel, L.OuterD - 3f), L.Normal(tunnel), L.Point(tunnel, L.OuterD + 6f)));
             return all;
         }
     }
