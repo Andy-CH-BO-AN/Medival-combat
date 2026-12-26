@@ -11,8 +11,8 @@ namespace MedievalCombat.Sieges
     /// <summary>
     /// The storming of the fortress by an army. The gates are shut and the drawbridges up; until there is a way
     /// in, the attackers' squads wait out of the thick of the arrows while crews of theirs take the engines to
-    /// the wall and their archers shoot at the walls. The defenders' archers stand on walls and towers, the
-    /// others behind the gates, and go for whoever has got in.
+    /// the wall and their archers shoot at the walls. The defenders' archers stand on walls and towers, ten of the
+    /// elite before the door of the keep, the others behind the gates, and go for whoever has got in.
     /// </summary>
     [DefaultExecutionOrder(-25)] // before the squads make their plans
     public sealed class Siege : MonoBehaviour
@@ -25,8 +25,12 @@ namespace MedievalCombat.Sieges
         private const float RamFirst = 100f;
         /// <summary>Behind a gate that is being battered they go only for whoever comes this near to their place, on foot and in the saddle (m), and for so long after the last blow that somebody could strike (s).</summary>
         private const float GateLeash = 9f, RidersLeash = 14f, GateQuiet = 15f;
-        /// <summary>An archer goes in with the others once he has seen nobody to shoot at for this long (s).</summary>
+        /// <summary>An archer on the wall goes down to the enemies in the yard once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
+        /// <summary>No archer stands on the wall this near to the middle of a breach (m): the guards need the room.</summary>
+        private const float GuardsHalf = 5.4f;
+        /// <summary>The guards before the keep go for whoever is this near to their places (m).</summary>
+        private const float KeepLeash = 9f;
         /// <summary>A bridge cart that has come no nearer than this does not hinder those who come out of the gate (m).</summary>
         private const float OutOfTheWay = 14f;
         /// <summary>At most so many guard a breach.</summary>
@@ -85,6 +89,8 @@ namespace MedievalCombat.Sieges
         private readonly List<Storm> _storms = new List<Storm>();
         private readonly List<DuelistBrain> _attackers = new List<DuelistBrain>(), _defenders = new List<DuelistBrain>();
         private readonly Dictionary<Squad, Storm> _goes = new Dictionary<Squad, Storm>();
+        /// <summary>The attackers' squads that are all archers.</summary>
+        private readonly HashSet<Squad> _archers = new HashSet<Squad>();
         private Fortress _fortress;
         private int _number;
         private readonly Dictionary<Squad, Vector3> _fronts = new Dictionary<Squad, Vector3>();
@@ -157,7 +163,13 @@ namespace MedievalCombat.Sieges
                     Storm storm = _storms[number % _storms.Count];
                     _goes[squad] = storm;
                     _fronts[squad] = squad.Waits.Value;
-                    squad.WayTo = other => MayGoIn(storm) ? NearestOf(other, squad.Centre) : null;
+                    bool archers = squad.Members.All(m => m.Self.HasBow);
+                    if (archers)
+                    {
+                        _archers.Add(squad);
+                    }
+
+                    squad.WayTo = other => MayGoIn(squad, storm) ? NearestOf(other, squad.Centre) : null;
                 }
                 else
                 {
@@ -237,29 +249,30 @@ namespace MedievalCombat.Sieges
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-        /// <summary>The nearest to where the wall is stormed first. Who finds no place up there stays with his squad.</summary>
+        /// <summary>
+        /// On walls, towers and gatehouses, the nearest to where the wall is stormed first. Nobody stands on the keep,
+        /// where the civilians hide: his place is on the wall-walk. Who finds no place up there stays with his squad.
+        /// </summary>
         private void PostTheDefendersArchers()
         {
-            var posts = new List<(Vector3 at, Vector3 facing, float far)>();
-            foreach ((Vector3 at, Vector3 facing) in _fortress.ArcherPosts())
+            // Seen from where they come: whoever stands on the other side of the fortress is of no use.
+            List<(Vector3 at, Vector3 facing)> posts = _fortress.ArcherPosts().OrderBy(p => FromTheStorms(p.at)).ToList();
+            List<(Vector3 at, Vector3 facing)> instead = OnTheWallInstead(posts);
+            for (int i = 0, taken = 0; i < posts.Count; i++)
             {
-                float far = float.PositiveInfinity;
-                foreach (Storm storm in _storms)
+                if (FortressLayout.Keep.Holds(posts[i].at) && taken < instead.Count)
                 {
-                    // Seen from where they come: whoever stands on the other side of the fortress is of no use.
-                    far = Mathf.Min(far, Vector3.Distance(at, storm.Place.At(14f)));
+                    posts[i] = instead[taken++];
                 }
-
-                posts.Add((at, facing, far));
             }
 
-            posts.Sort((a, b) => a.far.CompareTo(b.far));
+            posts.RemoveAll(p => FortressLayout.Keep.Holds(p.at));
             int next = 0;
             foreach (DuelistBrain man in _defenders)
             {
                 while (man.Self.HasBow && next < posts.Count)
                 {
-                    (Vector3 at, Vector3 facing, _) = posts[next++];
+                    (Vector3 at, Vector3 facing) = posts[next++];
                     if (!NavGround.Current.TryPlace(at, false, out Vector3 place, 0.8f)
                         || !NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
                     {
@@ -272,6 +285,62 @@ namespace MedievalCombat.Sieges
                     break;
                 }
             }
+        }
+
+        private float FromTheStorms(Vector3 at) => _storms.Min(s => Vector3.Distance(at, s.Place.At(14f)));
+
+        /// <summary>Behind the gaps between the merlons, clear of the archers there already and of the guards at a breach: first where one sees most of the ground the attackers come over, and near to it.</summary>
+        private List<(Vector3 at, Vector3 facing)> OnTheWallInstead(List<(Vector3 at, Vector3 facing)> others) =>
+            _fortress.CrenelPosts()
+                .Where(p => !_storms.Exists(s => !s.Place.IsGate && s.Place.Side == p.side && Mathf.Abs(s.Place.Along - p.along) < GuardsHalf)
+                    && !others.Exists(o => (o.at - p.at).sqrMagnitude < ArchersApart * ArchersApart)
+                    && NavGround.Current.TryPlace(p.at, false, out Vector3 place, 0.8f) && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
+                .OrderBy(p => FromTheStorms(p.at) - SeesOfTheField(p.at) * SightIsWorth)
+                .Select(p => (p.at, p.facing)).ToList();
+
+        /// <summary>From one archer on the wall to the next (m), at least.</summary>
+        private const float ArchersApart = 1.3f;
+        /// <summary>Seeing one more of the places looked at from the wall makes up for being so much further from them (m).</summary>
+        private const float SightIsWorth = 4f;
+
+        /// <summary>How many places before the wall, on the attackers' ways to it, can be shot at from there.</summary>
+        private int SeesOfTheField(Vector3 post)
+        {
+            Vector3 eye = post + Vector3.up * 1.6f;
+            int seen = 0;
+            foreach (Storm storm in _storms)
+            {
+                for (float outwards = 14f; outwards <= 38f; outwards += 6f)
+                {
+                    for (float aside = -6f; aside <= 6f; aside += 6f)
+                    {
+                        Vector3 at = storm.Place.At(outwards, aside);
+                        at.y = FortressLayout.TerrainHeight(at.x, at.z) + 1.2f;
+                        seen += Physics.Linecast(eye, at, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? 0 : 1;
+                    }
+                }
+            }
+
+            return seen;
+        }
+
+        /// <summary>The elite hold the door of the keep to the last: nothing calls them away from there.</summary>
+        public void GuardTheKeep(Host host, int side, IReadOnlyList<DuelistBrain> men)
+        {
+            if (men.Count == 0)
+            {
+                return;
+            }
+
+            Squad squad = host.Raise(side);
+            foreach (DuelistBrain man in men)
+            {
+                squad.Add(man);
+                man.Hold(new Station { Place = man.transform.position, Facing = man.transform.forward, Leash = KeepLeash });
+            }
+
+            squad.WayTo = _ => null; // they go for nobody of themselves
+            squad.Waits = men[0].transform.position;
         }
 
         /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
@@ -352,6 +421,9 @@ namespace MedievalCombat.Sieges
         }
 
         // ------------------------------------------------------------------ who goes where
+
+        /// <summary>Archers are of no use to the ram: those before a gate wait no longer than anybody else before they go in where there is a way.</summary>
+        private bool MayGoIn(Squad squad, Storm storm) => MayGoIn(storm) || (_archers.Contains(squad) && Time.time > _firstIn + OthersFirst);
 
         private bool MayGoIn(Storm storm) => storm.IsOpen || Time.time > _firstIn + (storm.Gate != null ? RamFirst : OthersFirst);
 
@@ -471,7 +543,7 @@ namespace MedievalCombat.Sieges
                 CallTheGuardsDown();
                 foreach (KeyValuePair<Squad, Storm> pair in _goes)
                 {
-                    if (MayGoIn(pair.Value))
+                    if (MayGoIn(pair.Key, pair.Value))
                     {
                         pair.Key.Waits = null; // from now on it looks for the last man, and does not go back
                     }
@@ -539,11 +611,12 @@ namespace MedievalCombat.Sieges
             }
         }
 
+        /// <summary>They attack like everybody else: as soon as there is a way in for their squad they go with it, and shoot on the way.</summary>
         private void SendTheArchersIn()
         {
             foreach (DuelistBrain man in _attackers)
             {
-                if (man != null && man.Station is { Rooted: true } && !man.Self.IsDead && man.SeesNobodyFor > ArcherWaits && MayGoIn(_goes[man.Squad]))
+                if (man != null && man.Station is { Rooted: true } && !man.Self.IsDead && MayGoIn(man.Squad, _goes[man.Squad]))
                 {
                     man.Hold(null);
                 }
@@ -552,15 +625,25 @@ namespace MedievalCombat.Sieges
 
         private readonly Dictionary<DuelistBrain, float> _quietSince = new Dictionary<DuelistBrain, float>();
 
-        /// <summary>A guard on the wall whom nobody troubles any more goes down to where the enemies are.</summary>
+        /// <summary>Whoever is on the wall, guard or archer, and has nobody to fight there any more goes down to where the enemies are.</summary>
         private void CallTheGuardsDown()
         {
             bool intruders = _attackers.Exists(a => a != null && !a.Self.IsDead && IsWithin(a.transform.position))
                 || (_player != null && !_player.IsDead && IsWithin(_player.transform.position));
             foreach (DuelistBrain man in _defenders)
             {
-                if (man == null || man.Self.IsDead || man.Station == null || man.HasOwnTask)
+                if (man == null || man.Self.IsDead || man.Station == null)
                 {
+                    continue;
+                }
+
+                if (man.Station.Rooted)
+                {
+                    if (intruders && man.Opponent == null && man.SeesNobodyFor > ArcherWaits)
+                    {
+                        man.Hold(null);
+                    }
+
                     continue;
                 }
 

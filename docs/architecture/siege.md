@@ -20,6 +20,7 @@
 - 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。槌車進了院子，或 15 秒沒人碰器械，就自己判斷。
 - 守方最多 20 個騎兵，全部拿能平舉的長槍或長矛，在院子中央對著城門等（`SiegeLayout.RidersFront`）。任何一扇門破了、槌車進到院子裡（`Siege.ComesIn`），就一起衝。他們不上牆、不進屋。
 - 玩家下令 3（進攻）會解除 `GuardsGate`。攻方沒有騎兵。
+- 主樓門口的前院另外有 10 個菁英劍盾兵（`BattlePlan.KeepGuards`、`SiegeLayout.KeepGuard`），不算在守軍人數裡。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
 
 ## 勝負和平民
 
@@ -27,7 +28,7 @@
 - `Civilians`：平民從城堡門口跑進七個房間（`Fortress.Rooms`），站在離門最遠的角落。敵人進了房間，或有人被打，那一間的人就拿單手劍打回去；5 秒沒事再退回角落。做法是 `Station.Only`：打的時候只認這個房間裡的人，躲著的時候 `Leash` 是 0。
 - 每個房間是一隊，攻方小隊會像找守軍一樣去找他們，所以最後一個也找得到。
 - 敵人踏進城堡主樓時敲鐘。
-- 人數在 `BattlePlan.Attackers`／`Defenders`／`Civilians`，預設 230／100／30。玩家永遠是 `Sides.First`，`BattlePlan.PlayerAttacks` 決定哪邊攻。
+- 人數在 `BattlePlan.Attackers`／`Defenders`／`Civilians`，預設 230／100／30（`BattleSettings.Full…`），傭兵的守城、攻城任務也用這組人數。玩家永遠是 `Sides.First`，`BattlePlan.PlayerAttacks` 決定哪邊攻。
 - 攻方只剩玩家一人時，沒有人能推器械，守軍會自己開門出來找他（`Siege.ComeOut`）。
 
 ## 器械
@@ -48,6 +49,10 @@
 
 ## 弓手
 
-守方弓手先站離攻擊點最近的塔和城牆（`Fortress.ArcherPosts`），攻方弓手站在木樁外。兩邊都用 `Station.Rooted`：站在原地，看得到誰就射誰。
+守方弓手先站離攻擊點最近的塔、城門樓和城牆（`Fortress.ArcherPosts`）。平民躲的主樓不站弓手：輪到主樓屋頂的人改站城牆垛口後（`Fortress.CrenelPosts`），先挑看得到最多攻方來路的位置，雲梯會架上來的地方留給步兵。攻方弓手站在木樁外。兩邊一開始都用 `Station.Rooted`：站在原地，看得到誰就射誰。最近的射不到就往更遠的找，一次看 8 個，直到範圍內每個敵人都看過（`DuelistBrain.BestBelow`，塔上的弓手也一樣）。
+
+預設是進攻，不會一直釘在原地：攻方弓手在自己那一處有路進去時，馬上跟小隊一起進去，邊走邊射；城門前的弓手不等槌車，別處有路進去 20 秒後就從那裡進去（`Siege.SendTheArchersIn`）。守方弓手 7 秒沒有人可射、院子裡又有敵人時，就下牆去找（`Siege.CallTheGuardsDown`）。
+
+逛街時的駐軍不變，主樓屋頂仍有弓手。
 
 聲音：`scripts/gen-siege-sounds.py`。測試：`BattleTests`。

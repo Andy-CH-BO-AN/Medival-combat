@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Modes;
 using UnityEngine;
@@ -129,8 +130,8 @@ namespace MedievalCombat.Jobs
             new Job
             {
                 Id = "siege_defend", Title = "守城", Giver = Castellan, Kind = JobKind.Battle, Field = DuelField.Fortress,
-                Mine = 25, Theirs = 50, Civilians = 20,
-                Brief = new[] { "五十個人已經過了河，帶著衝車和雲梯。", "牆上連你二十五個。別讓他們殺光裡面的平民。", "你倒下後戰鬥會繼續，守住了照樣有錢。" },
+                Mine = BattleSettings.FullDefenders, Theirs = BattleSettings.FullAttackers, Civilians = BattleSettings.FullCivilians,
+                Brief = new[] { "兩百多個人已經過了河，帶著衝車和雲梯，兩道城門和城牆會一起打。", "城裡連你一百個。別讓他們殺光裡面的平民。", "你倒下後戰鬥會繼續，守住了照樣有錢。" },
                 Completion = 300, Survival = 100,
             },
             new Job
@@ -143,8 +144,8 @@ namespace MedievalCombat.Jobs
             new Job
             {
                 Id = "siege_attack", Title = "攻城", Giver = Jarl, Kind = JobKind.Battle, Field = DuelField.Fortress,
-                Mine = 50, Theirs = 25, Civilians = 10, Attacks = true,
-                Brief = new[] { "南方的堡壘占了我們的牧場。船一回來就出發，五十個人。", "過護城河、破城門，把堡壘拿下來。殺平民沒有錢。" },
+                Mine = BattleSettings.FullAttackers, Theirs = BattleSettings.FullDefenders, Civilians = BattleSettings.FullCivilians, Attacks = true,
+                Brief = new[] { "南方的堡壘占了我們的牧場。船一回來就出發，兩百多個人，守軍大概一百個。", "過護城河、破城門、架雲梯，把堡壘拿下來。殺平民沒有錢。" },
                 Completion = 350, Survival = 120,
             },
 

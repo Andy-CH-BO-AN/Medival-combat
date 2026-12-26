@@ -105,6 +105,21 @@ namespace MedievalCombat.Battles
             }
         }
 
+        /// <summary>So many of the elite, each with a sword and a shield.</summary>
+        public static List<FighterPick> Elite(int men, SoldierRoster soldiers, WeaponCatalog weapons, Random rng)
+        {
+            List<int> bodies = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Elite);
+            var elite = new List<FighterPick>();
+            for (int i = 0; i < men; i++)
+            {
+                FighterPick man = Arm(TroopKind.Sword, false, weapons, null, rng);
+                man.Look = bodies[rng.Next(bodies.Count)];
+                elite.Add(man);
+            }
+
+            return elite;
+        }
+
         private static List<int> Bodies(SoldierRoster soldiers, SoldierTier from, SoldierTier to)
         {
             var found = new List<int>();
