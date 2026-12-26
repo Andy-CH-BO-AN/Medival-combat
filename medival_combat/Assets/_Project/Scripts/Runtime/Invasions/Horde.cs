@@ -1021,8 +1021,9 @@ namespace MedievalCombat.Invasions
             band.WaitsForTheBridge = false;
             if (band.IsIn)
             {
-                (band.Rank, band.Crosses, band.InLine, band.Shoots, band.IsStuck) = (-1, -1, false, false, false);
-                (band.Squad.Skirmishes, band.Squad.Presses, band.GotThere) = (false, false, Time.time);
+                (band.Rank, band.Crosses, band.InLine, band.Shoots) = (-1, -1, false, false);
+                (band.Squad.Skirmishes, band.Squad.Presses) = (false, false);
+                Watch(band, band.Inside * 2 < band.Squad.Standing); // on the road they can still jam
                 band.Why = WhyOf(band);
                 return;
             }

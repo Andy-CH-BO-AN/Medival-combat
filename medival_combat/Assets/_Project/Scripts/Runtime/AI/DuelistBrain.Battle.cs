@@ -118,7 +118,6 @@ namespace MedievalCombat.AI
         /// <returns>True when there is somebody to fight here and now; otherwise he is on his way.</returns>
         private bool FindsAFight(float dt)
         {
-            _queues = false;
             if (Mine != null)
             {
                 Mine.Shoves = _errand is { PushesOn: true };
@@ -163,6 +162,7 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
+                _queues = false;
                 GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
@@ -360,7 +360,7 @@ namespace MedievalCombat.AI
                 hidden = null; // he does not leave his post for one he does not see
             }
 
-            if (_behindSomething && _errand != null && !FindsAWayTo(hidden, at))
+            if (_behindSomething && _errand != null && ((Mine != null && _errand.PushesOn) || !FindsAWayTo(hidden, at)))
             {
                 _behindSomething = false;
                 hidden = null;

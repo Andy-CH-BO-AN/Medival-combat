@@ -119,7 +119,7 @@ namespace MedievalCombat.Mounts
 
         private void Press(MeleeCombatant one, Vector3 to)
         {
-            if (one.TryGetComponent(out FirstPersonMotor motor))
+            if (one.TryGetComponent(out FirstPersonMotor motor) && motor.Shoved < PressSpeed) // else he has been thrown aside already
             {
                 motor.AddKnockback(Away(to) * PressSpeed, 4f);
             }

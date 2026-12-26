@@ -62,6 +62,8 @@ namespace MedievalCombat.Characters
         public float BodyScale { get; set; } = 1f;
         /// <summary>Carried by something (a mount): only the view turns, whatever carries it does the moving.</summary>
         public bool IsCarried { get; private set; }
+        /// <summary>How fast he is being shoved, whatever his own legs do (m/s).</summary>
+        public float Shoved => _knockback.magnitude;
         public Vector3 Velocity => _planarVelocity + _knockback + Vector3.up * _verticalVelocity;
         public float WalkSpeed => walkSpeed;
         public float SprintSpeed => sprintSpeed;

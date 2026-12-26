@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using MedievalCombat.Combat;
 using UnityEngine;
 
@@ -100,7 +101,7 @@ namespace MedievalCombat.AI
                 return true;
             }
 
-            if (Mine == null || _errand == null || _errand.PushesOn)
+            if (Mine == null || _errand == null)
             {
                 return false;
             }
@@ -108,6 +109,11 @@ namespace MedievalCombat.AI
             if (_self.HasBow)
             {
                 return !Blocked(Eye, Chest(one) - Eye);
+            }
+
+            if (_errand.PushesOn)
+            {
+                return false; // others have to get through behind him
             }
 
             bool leans = ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut
@@ -254,12 +260,16 @@ namespace MedievalCombat.AI
         private const float Lane = 1.1f, LeavesBetween = 1.2f;
         /// <summary>Waiting behind one of his own on the road.</summary>
         private bool _queues;
+        /// <summary>Since when the one before him has stood there, though nobody is before that one (s).</summary>
+        private float _heldSince = float.PositiveInfinity;
 
         /// <summary>In his lane, a horse's length behind the one before him and as fast as that lets him; at full gallop where it is free.</summary>
         private void RideTheRoad(Vector3 next)
         {
             Transform mount = Mine.transform;
+            const float goesRoundAfter = 1.5f, roundHim = 3f;
             float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = float.PositiveInfinity;
+            bool waitsToo = false;
             Crowd.Near(mount.position, length + 4f + speed, Around);
             foreach (MeleeCombatant one in Around)
             {
@@ -276,8 +286,27 @@ namespace MedievalCombat.AI
                     continue;
                 }
 
+                bool isBeforeHimToo = Vector3.Dot(-to, other.forward) > 0.3f && Mathf.Abs(Vector3.Dot(to, other.right)) < Lane;
+                if (isBeforeHimToo && RuntimeHelpers.GetHashCode(_self) < RuntimeHelpers.GetHashCode(one))
+                {
+                    continue; // each has the other before him: one of them has to go first
+                }
+
                 float free = ahead - (length + one.Ride.Definition.Length) * 0.5f - LeavesBetween;
-                most = Mathf.Min(most, Mathf.Max(0f, Vector3.Dot(one.Ride.Velocity, mount.forward) + free * 1.5f));
+                float lets = Mathf.Max(0f, Vector3.Dot(one.Ride.Velocity, mount.forward) + free * 1.5f);
+                if (lets < most)
+                {
+                    most = lets;
+                    waitsToo = one.TryGetComponent(out DuelistBrain man) && man._queues;
+                }
+            }
+
+            _heldSince = most < 1f && !waitsToo ? Mathf.Min(_heldSince, Time.time) : float.PositiveInfinity;
+            if (Time.time > _heldSince + goesRoundAfter)
+            {
+                _queues = false;
+                Head(RoundHisOwn(Flat(next - mount.position), float.PositiveInfinity), 0.6f, false, noFaster: roundHim); // whoever has stopped there may stay for good
+                return;
             }
 
             _queues = most < 1f;

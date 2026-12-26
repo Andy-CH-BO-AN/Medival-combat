@@ -244,6 +244,7 @@ namespace MedievalCombat.AI
         private void PressOn(Vector3 to, float distance, float bearing)
         {
             (_pass, _breakingOff, _tailing) = (Pass.Charge, false, 0f);
+            _queues = false;
             float turn = Mathf.Clamp(bearing / 25f, -1f, 1f);
             if (distance > ComesToBlows && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
             {
@@ -414,7 +415,7 @@ namespace MedievalCombat.AI
             motor.Steer(motor.Speed > noFaster + 1f ? -1f : drive, Mathf.Clamp(bearing / 25f, -1f, 1f), full); // letting it run out takes far too long
 
             // Held up against something: back off and try the other side.
-            bool presses = Mine.Shoves && (Mine.Leans || (motor.HeldBy != null && motor.HeldBy.GetComponentInParent<Mount>() != null)); // he does not back out of it
+            bool presses = Mine.Shoves && (Mine.Leans || (motor.HeldBy != null && motor.HeldBy.GetComponentInParent<Mount>() is { Rider: null })); // he does not back out of it
             _stuckFor = Mathf.Abs(motor.Speed) < 0.8f && !presses ? _stuckFor + _thoughtFor : 0f;
             if (_stuckFor > 1.2f)
             {

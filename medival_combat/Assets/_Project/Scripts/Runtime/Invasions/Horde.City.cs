@@ -47,9 +47,10 @@ namespace MedievalCombat.Invasions
 
                 float metres = InvasionRoads.MetresFrom(Road.Gate, at);
                 C.Locate(at.x, at.z, out _, out float d);
-                if (d < C.WallD - 3f)
+                float beside = Mathf.Abs(InvasionRoads.AsideOf(Road.Gate, at));
+                if (d < C.WallD - 3f || (metres < GoesInFrom && beside > OffTheRoad + metres * 0.6f))
                 {
-                    return false; // he is through
+                    return false; // he is through, or beside the gate before the wall: he has to find his way to the road first
                 }
 
                 next = Road.LaneAt(metres - LooksAhead, Aside);
@@ -66,6 +67,8 @@ namespace MedievalCombat.Invasions
 
         /// <summary>He makes for a point of his lane so far ahead (m).</summary>
         private const float LooksAhead = 12f;
+        /// <summary>Close before the gate he is no longer on the road when he is so far beside it (m).</summary>
+        private const float OffTheRoad = 4f;
         /// <summary>In the gate and where the road is no broader they ride two abreast, so far to either side of its middle (m); from the gate out each road opens by so much a metre, and to its edge they keep so far (m).</summary>
         private const float Abreast = 1.3f, StraightThrough = 10f, Opens = 0.25f, FromTheEdge = 1.8f;
         /// <summary>Those in armour have so long to form their wedge (s).</summary>
@@ -306,7 +309,7 @@ namespace MedievalCombat.Invasions
         private string NameOf(Band band)
         {
             Goal goal = band.Goal;
-            return band.IsIn ? "city" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Prey != null ? "wall" : goal.Outside != null ? "away" : "square";
+            return band.IsIn ? band.Inside > 0 ? "city" : "gate" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Prey != null ? "wall" : goal.Outside != null ? "away" : "square";
         }
 
         private string WhyOf(Band band)
