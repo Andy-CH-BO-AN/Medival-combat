@@ -21,8 +21,6 @@ namespace MedievalCombat.Mounts
         private const float RefusalBraking = 26f;
         /// <summary>It stops this far short: touching someone would shove him along step by step (m).</summary>
         private const float StandOff = 0.2f;
-        /// <summary>From a wall of shields with points between them it keeps this far away (m).</summary>
-        private const float ShyOfShields = 0.9f, ShyWhenPressed = 0.3f;
         /// <summary>How quickly a turn builds up (degrees per second, per second).</summary>
         private const float TurnGathering = 420f;
         /// <summary>Ground steeper than this ahead is a wall.</summary>
@@ -261,15 +259,12 @@ namespace MedievalCombat.Mounts
             _wallIn -= Mathf.Max(0f, Mathf.Abs(Speed) - _wallRuns) * dt;
         }
 
-        /// <summary>Driven on into the press it comes nearer to the points: near enough for its rider to strike.</summary>
-        private float Shy => _mount != null && _mount.Shoves ? ShyWhenPressed : ShyOfShields;
-
         private void Slow(float most) => Speed = Mathf.Clamp(Speed, -most, most);
 
         private void LookAhead(float way)
         {
             float half = definition.Length * 0.5f;
-            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + ShyOfShields + Mathf.Abs(Speed) * LooksEvery;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff + Mathf.Abs(Speed) * LooksEvery;
             _dryFor = _wallIn = float.PositiveInfinity;
             HeldBy = null;
             // Water and the like stop it as a wall does.
@@ -294,24 +289,20 @@ namespace MedievalCombat.Mounts
                 // Along a wall rather than at it: only what goes into it is held.
                 float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
                 // Whose body it is takes a while to tell: not when something nearer holds it back already.
-                float least = Mathf.Max(0f, hit.distance + radius - half - Shy);
-                if (Mathf.Sqrt(least) / into >= Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely || !IsWall(hit.collider))
+                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
+                if (Mathf.Sqrt(gap) / into >= Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely || !IsWall(hit.collider))
                 {
                     continue;
                 }
 
-                float gap = Mathf.Max(0f, hit.distance + radius - half - (hit.collider is CharacterController && AI.Testudo.Withstands(hit.transform, _mount) ? Shy : StandOff));
-                if (Mathf.Sqrt(gap) / into < Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely)
-                {
-                    (_wallIn, _squarely) = (gap, into);
-                    HeldBy = gap < 1f ? hit.collider : HeldBy;
-                    MountMotor other = hit.collider.GetComponentInParent<MountMotor>();
-                    _wallRuns = other != null ? Vector3.Dot(other.Velocity, transform.forward * way) : 0f;
-                }
+                (_wallIn, _squarely) = (gap, into);
+                HeldBy = gap < 1f ? hit.collider : HeldBy;
+                MountMotor other = hit.collider.GetComponentInParent<MountMotor>();
+                _wallRuns = other != null ? Vector3.Dot(other.Velocity, transform.forward * way) : 0f;
             }
         }
 
-        /// <summary>Scenery, another mount, and people while it is too slow to run them down, or behind a wall of shields.</summary>
+        /// <summary>Scenery, another mount, and people while it is too slow to run them down.</summary>
         private bool IsWall(Collider c)
         {
             if (c.transform.IsChildOf(transform))
@@ -330,7 +321,7 @@ namespace MedievalCombat.Mounts
             }
 
             return c is CharacterController
-                ? (Speed < definition.TrampleFrom && !(_mount != null && _mount.Shoves)) || AI.Testudo.Withstands(c.transform, _mount)
+                ? (Speed < definition.TrampleFrom && !(_mount != null && _mount.Shoves))
                 : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
         }
 

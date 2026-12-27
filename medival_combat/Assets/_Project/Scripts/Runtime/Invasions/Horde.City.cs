@@ -267,7 +267,7 @@ namespace MedievalCombat.Invasions
         // ------------------------------------------------------------------ how they get on
 
         private const string FileName = "invasion-bands.csv";
-        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,shields_pressed,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing";
+        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing";
         private const float WritesEvery = 5f;
         private float _nextWrite;
         private bool _hasFile;
@@ -315,7 +315,7 @@ namespace MedievalCombat.Invasions
 
                 text.Append(FormattableString.Invariant($"{Time.time - _chargedAt:0},{band.Road.Gate},{band.Kind},{standing},{riding},{NameOf(band)},{Metres(band.Road.Gate, band.Squad.Centre):0},"))
                     .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why},"))
-                    .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(band.Road.Shields?.Shell != null ? band.Road.Shields.Shell.Pressed : -1f):0},{(first != null ? nearest : 0f):0},"))
+                    .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(first != null ? nearest : 0f):0},"))
                     .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues}")).Append('\n');
             }
 

@@ -40,10 +40,6 @@ namespace MedievalCombat.AI
         private const float PassRider = 1.55f, PassFootman = 0.95f;
         /// <summary>With a lance he rides nearly at a man on foot: who steps aside is still within the point's reach (m).</summary>
         private const float LanceFootman = 0.3f;
-        /// <summary>His mount stops this far before a wall of shields, from its nose to the man (m).</summary>
-        private const float BeforeShields = 1.6f;
-        /// <summary>The same where he presses on: near enough for a spear or a sword to reach over them.</summary>
-        private const float InThePress = 0.75f;
         /// <summary>Behind his own he waits so long before he looks for a way round them (s).</summary>
         private const float WaitsHisTurn = 5f;
         /// <summary>How much nearer the two may still come than it looks (m).</summary>
@@ -238,8 +234,8 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>
-        /// He storms a place with the others: straight at whoever holds it, and over him. Before a wall of shields
-        /// he stays and strikes, behind his own he waits until there is room; he does not turn away from it.
+        /// He storms a place with the others: straight at whoever holds it, and over him.
+        /// Behind his own he waits until there is room; he does not turn away from it.
         /// </summary>
         private void PressOn(Vector3 to, float distance, float bearing)
         {
@@ -249,11 +245,6 @@ namespace MedievalCombat.AI
             if (distance > ComesToBlows && _errand != null && _errand.TryLead(Mine.transform.position, out Vector3 next))
             {
                 RideTheRoad(next);
-            }
-            else if (Testudo.Withstands(opponent.transform, Mine) && distance < Mine.Definition.Length * 0.5f + (Mine.Shoves ? InThePress : BeforeShields))
-            {
-                Mine.Motor.Steer(0f, turn, false);
-                _stuckFor = 0f;
             }
             else if (_errand is { MeetsShields: false })
             {

@@ -5,15 +5,15 @@ namespace MedievalCombat.AI
 {
     /// <summary>
     /// The duelist in a <see cref="Testudo"/>. He goes to his place and keeps it, in step with the others and his
-    /// shield up as it is held there, and thrusts at who comes before him. Only one who gets at him while he is
-    /// still on his way makes him forget about it.
+    /// shield up as it is held there, and thrusts at who comes before him, or chops with an axe. Only
+    /// one who gets at him while he is still on his way makes him forget about it.
     /// </summary>
     public sealed partial class DuelistBrain
     {
         /// <summary>So near to his place he keeps step (m), and so near he stands in it.</summary>
         private const float ToHisPlace = 1.3f, InHisPlace = 0.04f;
-        /// <summary>He thrusts at who is no further than this from straight ahead (degrees); past the man before him a little less.</summary>
-        private const float ThrustsAside = 40f, ThrustsPast = 20f;
+        /// <summary>He strikes at who is no further than this from straight ahead (degrees); past the man before him a little less.</summary>
+        private const float StrikesAside = 40f, StrikesPast = 20f;
 
         /// <summary>Riders he keeps an eye on so much further out than he reaches (m): they are there at once.</summary>
         private const float SeesRiders = 7f;
@@ -81,7 +81,7 @@ namespace MedievalCombat.AI
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.2f, 0.35f, Roll());
                 _behindSomething = false;
-                Engage(_self.CanThrust ? BeforeHim(facing, shell.HoldOf(place) == ShieldHold.High ? ThrustsAside : ThrustsPast) : null);
+                Engage(_self.CanThrust || _self.ShieldActive ? BeforeHim(facing, shell.HoldOf(place) == ShieldHold.High ? StrikesAside : StrikesPast) : null);
             }
 
             if (opponent != null && !opponent.IsDead)
@@ -89,7 +89,7 @@ namespace MedievalCombat.AI
                 _fighting = true;
                 WatchOpponent(dt);
                 Face(_self.Beat.DeltaTime);
-                ThrustFromTheRanks();
+                StrikeFromTheRanks();
             }
             else
             {
@@ -104,12 +104,15 @@ namespace MedievalCombat.AI
             return true;
         }
 
-        /// <summary>The nearest enemy his point gets at from where he stands; null: nobody.</summary>
+        /// <summary>Whoever cannot thrust, with an axe in one hand, swings it, which does not reach as far (m).</summary>
+        private float ReachInRanks => _self.CanThrust ? _self.ApproximateThrustReach : _self.ApproximateReach;
+
+        /// <summary>The nearest enemy his weapon gets at from where he stands; null: nobody.</summary>
         private MeleeCombatant BeforeHim(Vector3 facing, float aside)
         {
             Vector3 at = transform.position;
-            Crowd.Near(at, _self.ApproximateThrustReach + SeesRiders, Around);
-            float near = _self.ApproximateThrustReach + 1.5f;
+            Crowd.Near(at, ReachInRanks + SeesRiders, Around);
+            float near = ReachInRanks + 1.5f;
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
             foreach (MeleeCombatant one in Around)
@@ -126,30 +129,45 @@ namespace MedievalCombat.AI
             return best;
         }
 
-        private void ThrustFromTheRanks()
+        private void StrikeFromTheRanks()
         {
             if (!_self.CanAttack || Time.time < _nextAttackAt)
             {
                 return;
             }
 
-            float arrivesIn = _self.Weapon.ThrustWindupTime + _self.Weapon.ThrustReleaseTime * 0.6f;
+            bool thrusts = _self.CanThrust;
+            float arrivesIn = thrusts
+                ? _self.Weapon.ThrustWindupTime + _self.Weapon.ThrustReleaseTime * 0.6f
+                : _self.Weapon.WindupTime + _self.Weapon.ReleaseTime * 0.5f;
             float body = Theirs != null ? 0.55f : 0f; // he meets the mount before the man
-            float reach = _self.ApproximateThrustReach - 0.1f + body;
-            // One who rides at him is met with the point as far out as it goes, while he still comes on at full speed.
+            float reach = ReachInRanks - (thrusts ? 0.1f : 0f) + body;
+            // One who rides at him is met with the weapon as far out as it goes, while he still comes on at full speed.
             bool meets = Theirs != null && Closing > ChargeSpeed
                 ? Distance <= reach + Closing * arrivesIn
                 : Meets(ToOpponent(), RelativeVelocity, arrivesIn, reach);
-            if (!meets || !_self.TryStartThrust())
+            if (!meets || !(thrusts ? _self.TryStartThrust() : _self.TryStartAttack(ChopInRanks())))
             {
                 return;
             }
 
             AttacksStarted++;
-            ThrustsStarted++;
-            PickHeight(true);
+            if (thrusts)
+            {
+                ThrustsStarted++;
+                PickHeight(true);
+            }
+            else
+            {
+                _goesForLegs = false; // he cannot step in, and without that it falls short of them
+            }
+
             Judge();
             _nextAttackAt = Time.time + Range(profile.attackInterval) * 0.8f;
         }
+
+        /// <summary>Over the rim of a shield that he holds before him; level under one that is over his head.</summary>
+        private SwingDirection ChopInRanks() =>
+            _self.ShieldOverhead ? SwingDirection.Left : Roll() < 0.5f ? SwingDirection.Down : SwingDirection.DownLeft;
     }
 }

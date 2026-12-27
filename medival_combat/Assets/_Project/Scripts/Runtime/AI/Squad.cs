@@ -115,8 +115,6 @@ namespace MedievalCombat.AI
         public Forming Formed { get; set; }
         /// <summary>Under its shields it stands so many abreast, to fill a passage, and turns to nobody; 0: as its number asks for.</summary>
         public int Abreast { get; set; }
-        /// <summary>Its shield wall is pushed in once riders have pressed against it for so long, two of them half as long (s); infinity: by no common horse, however long.</summary>
-        public float Endures { get; set; } = float.PositiveInfinity;
         /// <summary>When its shield wall was last broken (s).</summary>
         public float BrokeAt { get; private set; } = float.NegativeInfinity;
         /// <summary>Under its shields it stands for so long at most, and does not close up again for as long (s).</summary>

@@ -2,7 +2,7 @@
 
 給改程式的人（含 agent）用。**先讀這一頁，再只打開跟這次工作有關的子檔。** 不要一次把 `docs/architecture/` 全部讀完。
 
-玩家怎麼玩見 [README.md](../README.md)。當初為什麼這樣設計見 [survey.md](survey.md)。測試怎麼寫見 `medival_combat/Assets/_Project/Tests/AGENTS.md`。
+玩家怎麼玩見 [README.md](../README.md)。為什麼這樣設計，寫在各子檔裡。測試怎麼寫見 `medival_combat/Assets/_Project/Tests/AGENTS.md`。
 
 ## 怎麼用
 
