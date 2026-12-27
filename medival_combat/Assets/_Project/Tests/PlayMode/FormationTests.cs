@@ -30,12 +30,12 @@ namespace MedievalCombat.Tests
             _world.Clear();
         }
 
-        /// <summary>Ten with every shield there is, looking along +z, closed up and in their places.</summary>
-        private IEnumerator Close(List<MeleeCombatant> men)
+        /// <summary>Ten with every shield there is, and spears and swords or this weapon, looking along +z, closed up and in their places.</summary>
+        private IEnumerator Close(List<MeleeCombatant> men, string weapon = null)
         {
             for (int i = 0; i < 10; i++)
             {
-                men.Add(_world.Fighter(new Vector3(i % 5 - 2f, 0f, -i / 5), 0f, i % 2 == 0 ? "W_Spear_OneHand" : "W_ArmingSword", shield: 1 + i % _world.Weapons.Shields.Count, look: i));
+                men.Add(_world.Fighter(new Vector3(i % 5 - 2f, 0f, -i / 5), 0f, weapon ?? (i % 2 == 0 ? "W_Spear_OneHand" : "W_ArmingSword"), shield: 1 + i % _world.Weapons.Shields.Count, look: i));
             }
 
             yield return null;
@@ -187,33 +187,43 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator AShieldWall_StopsRiders_ButNotThreeHeavyOnesTogether([Values(false, true)] bool heavy)
+        public IEnumerator AShieldWall_IsRiddenDown_LikeAnybodyElse()
         {
             var men = new List<MeleeCombatant>();
             yield return Close(men);
-            Squad squad = men[0].GetComponent<DuelistBrain>().Squad;
             men.ForEach(m => m.Health.SetMax(10000f));
             int run = 0;
             men.ForEach(m => m.Health.Damaged += (_, hit) => run += hit.Kind == AttackKind.Trample ? 1 : 0);
-            List<Mount> mounts = Riders(3, 25f, 180f, 1f, heavy ? "ArmouredHorse" : "Horse").ConvertAll(r => r.Ride);
-            foreach (Mount mount in mounts)
+            Mount mount = Riders(1, 25f, 180f)[0].Ride;
+            mount.Rider.GetComponent<MeleeCombatant>().Side = Sides.Second;
+            mount.Health.SetMax(10000f); // their points do not bring it down first
+            float end = Time.time + 5f;
+            while (run == 0)
             {
-                mount.Rider.GetComponent<MeleeCombatant>().Side = Sides.Second;
-            }
-
-            bool broken = false;
-            for (float t = 0f; t < 5f && !broken; t += Time.deltaTime)
-            {
-                mounts.ForEach(m => m.Motor.Steer(1f, 0f, true));
+                Assert.That(Time.time, Is.LessThan(end), "the horse ran nobody down");
+                mount.Motor.Steer(1f, 0f, true);
                 yield return null;
-                broken = squad.Shell == null;
             }
+        }
 
-            Assert.That((broken, run > 0), Is.EqualTo((heavy, heavy)), $"run down {run}");
-            if (!heavy)
+        [UnityTest]
+        public IEnumerator WithAHandAxe_HeChopsFromTheFrontRank_BehindHisShield()
+        {
+            var men = new List<MeleeCombatant>();
+            yield return Close(men, "W_HandAxe");
+            Squad squad = men[0].GetComponent<DuelistBrain>().Squad;
+            MeleeCombatant front = men.Find(m => squad.Shell.PlaceOf(m.GetComponent<DuelistBrain>()) == 1);
+            MeleeCombatant enemy = _world.Fighter(front.transform.position + Vector3.forward * 1.1f, 180f);
+            enemy.Side = Sides.Second;
+            enemy.Health.SetMax(10000f);
+            int landed = 0;
+            enemy.Health.Damaged += (_, hit) => landed += hit.Kind == AttackKind.Swing ? 1 : 0;
+            float end = Time.time + 5f;
+            while (landed == 0)
             {
-                Assert.That(mounts.Select(m => m.Motor.Speed), Is.All.LessThan(1f), "they stand before the shields");
-                Assert.That(mounts.Select(m => m.transform.position.z), Is.All.GreaterThan(0.5f));
+                Assert.That(Time.time, Is.LessThan(end), "no axe reached him");
+                Assert.That(front.ShieldHold, Is.EqualTo(ShieldHold.High), "the shield stays up");
+                yield return null;
             }
         }
 
