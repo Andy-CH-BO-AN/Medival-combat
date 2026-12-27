@@ -223,6 +223,13 @@ namespace MedievalCombat.Tests
                 Assert.That(NavGround.Current.IsStraight(from, to, riding: false, out Vector3 until), Is.True, $"the way at {degrees} degrees ends at {until}");
             }
 
+            foreach ((int tier, float degrees) in Colosseum.Stairways)
+            {
+                (float d, float y) = Colosseum.FootOfTier(tier);
+                Assert.That(NavGround.Current.TryPlace(ColosseumLayout.Point(degrees * Mathf.Deg2Rad, d + 0.8f, y), false, out Vector3 behind, 0.5f), Is.True, $"there is room behind the doorway at {degrees} degrees of tier {tier}");
+                Assert.That(NavGround.Current.IsReachable(corridor, behind, riding: false), Is.True, $"stairs lead up to the doorway at {degrees} degrees of tier {tier}");
+            }
+
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
                 for (int flank = 0; InvasionRoads.HasField(gate) && flank < Escalade.Flanks; flank++)

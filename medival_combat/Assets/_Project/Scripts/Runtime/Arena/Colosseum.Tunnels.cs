@@ -55,12 +55,14 @@ namespace MedievalCombat.Arena
                 var opening = new Opening(deg, true);
                 var bay = new Bay(opening.Theta, 0f);
                 Portcullis(bay, opening.Arch, 0.5f, opening.Arch.Crown - (roadsOpen ? 0.08f : 0.3f)); // drawn up all the way for riders
-                WayFloor(bay, L.TunnelHalfWidth, -0.4f, roadsOpen ? RingIn : L.OuterD + 0.4f); // the stone runs out a little onto the sand and the apron
-                BuildWay(opening, 0.12f, splitD, roadsOpen ? RingIn : L.OuterD - 0.1f);
+                WayFloor(bay, L.TunnelHalfWidth, -0.4f, roadsOpen ? InnerRingIn : L.OuterD + 0.4f); // the stone runs out a little onto the sand and the apron
+                BuildWay(opening, 0.12f, splitD, roadsOpen ? RingIn - JambDepth : L.OuterD - 0.1f);
                 TunnelCollision(bay, 0f, splitD, L.TunnelHalfWidth, L.TunnelPodiumHeight);
-                TunnelCollision(bay, splitD, roadsOpen ? RingIn : L.OuterD, L.TunnelHalfWidth, L.TunnelVaultHeight);
+                TunnelCollision(bay, splitD, roadsOpen ? InnerRingIn : L.OuterD, L.TunnelHalfWidth, L.TunnelVaultHeight);
                 if (roadsOpen)
                 {
+                    WayFloor(bay, L.TunnelHalfWidth, InnerRingOut, RingIn);
+                    TunnelCollision(bay, InnerRingOut, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
                     WayFloor(bay, L.TunnelHalfWidth, RingOut, L.OuterD + 0.4f);
                     Mesh(Part.Brick).Tint = Color.white * 0.62f;
                     Passage(Mesh(Part.Brick), bay, HighVault, RingOut - 0.05f, L.OuterD - 0.1f);
@@ -79,10 +81,12 @@ namespace MedievalCombat.Arena
                 // Behind the gate's own passage; where it gets higher it also gets broader.
                 var bay = new Bay(opening.Theta, 0f);
                 WayFloor(bay, opening.Arch.HalfWidth, GateDepth - 0.1f, LowUntil - StepBend);
-                WayFloor(bay, L.TunnelHalfWidth, LowUntil - StepBend, RingIn);
-                BuildWay(opening, GateDepth, LowUntil, RingIn);
+                WayFloor(bay, L.TunnelHalfWidth, LowUntil - StepBend, InnerRingIn);
+                WayFloor(bay, L.TunnelHalfWidth, InnerRingOut, RingIn);
+                BuildWay(opening, GateDepth, LowUntil, RingIn - JambDepth);
                 TunnelCollision(bay, GateDepth, LowUntil, opening.Arch.HalfWidth, opening.Arch.Crown);
-                TunnelCollision(bay, LowUntil, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
+                TunnelCollision(bay, LowUntil, InnerRingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
+                TunnelCollision(bay, InnerRingOut, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
                 WallWithArch(_collision, opening.Theta, LowUntil, Along(opening.Theta, -L.TunnelHalfWidth, LowUntil), Along(opening.Theta, L.TunnelHalfWidth, LowUntil), 0f, L.TunnelVaultHeight, opening.Arch, 1f, 4);
             }
         }
@@ -121,7 +125,11 @@ namespace MedievalCombat.Arena
             }
 
             Vault(low, begin, split);
-            Vault(high, opening.Tunnel ? split : split - StepBend, end);
+            Vault(high, opening.Tunnel ? split : split - StepBend, roadsOpen ? InnerRingIn - JambDepth : end);
+            if (roadsOpen)
+            {
+                Vault(high, InnerRingOut + JambDepth, end); // beyond the inner corridor
+            }
 
             // The step up between the two vaults.
             brick.Tint = Color.white * Shade(split);
@@ -145,6 +153,11 @@ namespace MedievalCombat.Arena
             int rib = 0;
             for (float at = split + 1.4f; at < end - 1.4f; at += 4.6f, rib++)
             {
+                if (roadsOpen && at > InnerRingIn - 0.7f && at < InnerRingOut + 0.7f)
+                {
+                    continue; // the inner corridor goes across here
+                }
+
                 trim.Tint = Color.white * (Shade(at) + 0.12f);
                 var line = new ArchLine(hw * 2f - 0.24f, 0f, high.Spring, high.Rise - 0.1f);
                 for (int i = 0; i < 9; i++)
@@ -164,7 +177,7 @@ namespace MedievalCombat.Arena
                     Vector3 sconce = bay.At(hw - 0.3f, 1.75f, at);
                     bronze.Cylinder(sconce, Vector3.up, 0.04f, 0.12f, 0.24f, 10);
                     bronze.Box(sconce + bay.Along * 0.1f + Vector3.up * 0.06f, new Vector3(0.22f, 0.04f, 0.04f), bay.FacingOut);
-                    Fire(sconce + Vector3.up * 0.28f, 0.2f, opening.Tunnel || rib == 2); // one light is enough in each of the others
+                    Fire(sconce + Vector3.up * 0.28f, 0.2f, opening.Tunnel); // in the others the light of the inner corridor is enough
                 }
             }
 

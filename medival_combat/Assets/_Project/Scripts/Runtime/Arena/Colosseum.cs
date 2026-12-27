@@ -141,7 +141,7 @@ namespace MedievalCombat.Arena
 
         public float GroundHeight(Vector3 position) => transform.position.y + RomanCityLayout.Height(position.x - transform.position.x, position.z - transform.position.z);
 
-        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || (roadsOpen && IsInTheRing(position - transform.position)) || (_view != null && _view.InRoom(position - transform.position));
+        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || IsUnderTheStands(position - transform.position) || (_view != null && _view.InRoom(position - transform.position));
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
@@ -216,7 +216,8 @@ namespace MedievalCombat.Arena
             BuildPulvinar();
             BuildPulvinarStairs();
             BuildExitTunnels();
-            BuildCorridor();
+            BuildCorridors();
+            BuildStairways();
             BuildStatues();
             BuildBraziers();
             BuildBanners();
