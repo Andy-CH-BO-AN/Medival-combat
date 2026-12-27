@@ -6,10 +6,11 @@
 | --- | --- |
 | `GameScenes` | 場景名與切換 |
 | `GamePause` | 暫停；切場景時 Reset |
-| `PauseMenu` | Esc：繼續、換天氣、設定、回開場或離開 |
+| `PauseMenu` | Esc：繼續、換天氣、設定、回開場或離開（離開有代價時先說，再問一次） |
 | `SettingsPage` | 音效、血跡、動態模糊、景深、靈敏度、按鍵說明、戰鬥提示 |
 | `QuickList` | 開場和戰鬥外的快速清單 |
 | `MenuInput` / `MenuList` / `MenuStyle` | 大字選單：方向鍵、Enter、Esc，手把，滑鼠 |
+| `MenuPage` | 有人說話的整頁：名字、他說的話、回答；字在底色裡自動換行，太長就從高一點的地方開始 |
 | `DisplayHotkeys` | 建置版 F11 或 Cmd+Enter 全螢幕 |
 | `RenderQuality` | 品質與後製開關 |
 | `Blink` | 換身體或回開場時眨眼 |

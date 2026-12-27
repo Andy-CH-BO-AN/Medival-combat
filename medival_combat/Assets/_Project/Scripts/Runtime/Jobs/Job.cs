@@ -56,6 +56,8 @@ namespace MedievalCombat.Jobs
         public string Title;
         /// <summary>What he who gives it says about it, a line each.</summary>
         public string[] Brief;
+        /// <summary>What the player answers when he takes it, and when he does not.</summary>
+        public string Yes = "接下", No = "再想想";
         /// <summary>Who gives it (<see cref="Giver.Person.Id"/>).</summary>
         public string Giver;
         public JobKind Kind;

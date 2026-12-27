@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -75,8 +76,8 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ talking
 
-        /// <summary>Shows a page: who speaks, what he says, and the answers.</summary>
-        public delegate void Page(string title, string[] says, MenuList answers);
+        /// <summary>Shows a page: who speaks, what he says, the answers, and (small) what is only added to it.</summary>
+        public delegate void Page(string title, string[] says, MenuList answers, string small = null);
 
         /// <summary>All he has to offer.</summary>
         public static void Offer(Person person, Page show, Action leave)
@@ -107,23 +108,23 @@ namespace MedievalCombat.Jobs
         private static void Explain(Person person, Job job, Page show, Action leave)
         {
             var says = new List<string>(job.Brief);
+            string small = null;
             if (job.Kind == JobKind.Lesson)
             {
                 says.Add($"學會了給 {job.Completion} 枚。");
             }
+            else if (job.Kind == JobKind.Invasion)
+            {
+                small = $"守住 {job.Completion} 枚，殺敵和保住元老另計。"; // the rest is on the page of the result
+            }
             else
             {
-                says.Add($"完成 {job.Completion} 枚{(job.Kind == JobKind.Invasion ? "" : $"，活著回來再加 {job.Survival} 枚")}；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
-                if (job.Kind == JobKind.Invasion)
-                {
-                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚，一場最多 {Payslip.MostForSenators} 枚。要是算完成，打到最後你又還站著，再加 {job.Survival} 枚。想早點走，按 Esc 選「結束任務，領報酬」。");
-                }
-
+                says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
                 says.Add("就算失敗，傷害和殺敵的錢照給。");
             }
 
             show(job.Title, says.ToArray(), new MenuList()
-                .Add(MenuRow.Do("接下", () =>
+                .Add(MenuRow.Do(job.Yes, () =>
                 {
                     if (job.Kind == JobKind.Invasion)
                     {
@@ -134,7 +135,7 @@ namespace MedievalCombat.Jobs
                     leave();
                     Duty.Accept(job);
                 }))
-                .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
+                .Add(MenuRow.Do(job.No, () => Offer(person, show, leave))), small);
         }
 
         /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
@@ -170,7 +171,7 @@ namespace MedievalCombat.Jobs
                     Explain(person, job, show, leave);
                 }
             }, apart: true));
-            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們五座門一起攻，每一座都一樣多人。" }, answers);
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { $"他們{JobBook.Spoken(InvasionRoads.Gates)}座門一起攻，每一座都一樣多人。" }, answers);
         }
     }
 }

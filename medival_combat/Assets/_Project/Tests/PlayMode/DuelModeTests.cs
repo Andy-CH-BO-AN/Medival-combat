@@ -407,6 +407,30 @@ namespace MedievalCombat.Tests
             Assert.That(Time.timeScale, Is.EqualTo(1f));
         }
 
+        [UnityTest]
+        public IEnumerator LeavingWithAPrice_IsAskedOnceMore()
+        {
+            var menu = new GameObject("Menu").AddComponent<PauseMenu>();
+            var up = new Vector2Int(0, -1);
+            try
+            {
+                int left = 0;
+                menu.LeaveBy("leave", () => left++, studio: false, () => "a price");
+                GamePause.Pause();
+                yield return null; // it builds its list
+                menu.List.Move(up); // the last row leaves
+                menu.List.Confirm();
+                Assert.That(left, Is.Zero, "he is told first");
+                menu.List.Move(up);
+                menu.List.Confirm();
+                Assert.That(left, Is.EqualTo(1), "and goes if he still wants to");
+            }
+            finally
+            {
+                Object.Destroy(menu.gameObject); // the pause ends in TearDown
+            }
+        }
+
         // ------------------------------------------------------------------ helpers
 
         private IEnumerator Load(string path)

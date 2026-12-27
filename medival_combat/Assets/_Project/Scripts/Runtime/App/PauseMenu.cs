@@ -20,6 +20,9 @@ namespace MedievalCombat.App
         private bool _inSettings;
         private string _leave = "回到場上";
         private Action _onLeave = GameScenes.ToMainMenu;
+        private Func<string> _warns;
+        /// <summary>What leaving now would mean, and whether he wants it all the same; null: not asked.</summary>
+        private MenuList _sure;
         private bool _studio;
 
         /// <summary>When false Esc does nothing here (and an open pause is closed).</summary>
@@ -39,14 +42,16 @@ namespace MedievalCombat.App
         private bool _allowed = true;
 
         /// <summary>The list on show while paused: the menu's own or the settings'.</summary>
-        public MenuList List => _inSettings ? _settings.List : _list;
+        public MenuList List => _inSettings ? _settings.List : _sure ?? _list;
 
         /// <summary>
         /// What the last row says and does, and whether the settings offer the animation studio
         /// (where leaving loses nothing).
         /// </summary>
-        public void LeaveBy(string label, Action leave, bool studio)
+        /// <param name="warns">What leaving at this moment would mean: he is told, and asked once more. Null: he goes at once.</param>
+        public void LeaveBy(string label, Action leave, bool studio, Func<string> warns = null)
         {
+            _warns = warns;
             _leave = label;
             _onLeave = leave;
             _studio = studio;
@@ -83,9 +88,13 @@ namespace MedievalCombat.App
             }
 
             _input.Read();
-            if (MenuInput.StartPressed || (!_inSettings && _input.Back))
+            if (MenuInput.StartPressed || (!_inSettings && _sure == null && _input.Back))
             {
                 Resume();
+            }
+            else if (_sure != null && _input.Back)
+            {
+                _sure = null;
             }
             else if (_inSettings)
             {
@@ -93,7 +102,7 @@ namespace MedievalCombat.App
             }
             else
             {
-                _list.Handle(_input);
+                List.Handle(_input);
             }
         }
 
@@ -114,6 +123,7 @@ namespace MedievalCombat.App
         private void Build()
         {
             _inSettings = false;
+            _sure = null;
             _settings = new SettingsPage(() => _inSettings = false, _studio);
             _list = new MenuList().Add(MenuRow.Do("繼續", Resume));
             if (WeatherController.Active != null)
@@ -122,7 +132,18 @@ namespace MedievalCombat.App
             }
 
             _list.Add(MenuRow.Do("設定", () => _inSettings = true))
-                .Add(MenuRow.Do(_leave, _onLeave, apart: true));
+                .Add(MenuRow.Do(_leave, Leave, apart: true));
+        }
+
+        private void Leave()
+        {
+            if (_warns == null)
+            {
+                _onLeave();
+                return;
+            }
+
+            _sure = new MenuList().Add(MenuRow.Do("留下來", () => _sure = null)).Add(MenuRow.Do("離開", _onLeave));
         }
 
         private static string CurrentWeather() =>
@@ -149,6 +170,12 @@ namespace MedievalCombat.App
 
             GUI.depth = -10;
             MenuStyle.Fit();
+            if (_sure != null)
+            {
+                MenuPage.Draw("現在就走？", new[] { _warns() }, null, _sure);
+                return;
+            }
+
             MenuStyle.ShadeLeft(ShadeWidth);
             float y = MenuStyle.Height * 0.3f;
             if (_inSettings)

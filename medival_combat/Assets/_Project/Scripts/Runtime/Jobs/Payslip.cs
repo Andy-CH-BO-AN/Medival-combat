@@ -122,23 +122,23 @@ namespace MedievalCombat.Jobs
         public void Draw()
         {
             const float left = 90f, width = 900f, line = 42f;
-            MenuStyle.ShadeLeft(1150f);
+            MenuStyle.ShadeLeft(_senators.HasValue ? MenuPage.Shade : 1150f);
             float y = MenuStyle.Height * 0.14f;
             MenuStyle.Word(new Rect(left + 22f, y, width, 80f), _title, MenuStyle.Name, _good ? MenuStyle.Gold : MenuStyle.Blood);
-            MenuStyle.Word(new Rect(left + 24f, y + 84f, width, 34f), _says, MenuStyle.Row, 0.8f);
-            y += 150f;
-            Line($"造成傷害　{Mathf.FloorToInt(_damage)}", _pay.Damage);
-            Line($"殺敵　{_kills} 人", _pay.Kills);
+            y += 84f;
+            y += MenuStyle.Paragraph(left + 24f, y, 820f, _says, MenuStyle.Speech, 0.8f) + 32f;
+            Line($"造成傷害　{Mathf.FloorToInt(_damage)}", _pay.Damage, $"每 {Payslip.DamagePerCoin:0} 點 1 枚");
+            Line($"殺敵　{_kills} 人", _pay.Kills, $"每人 {Payslip.PerKill} 枚");
             if (_senators.HasValue)
             {
-                Line($"元老　{_senators.Value} 分", _pay.Senators);
+                Line($"元老　{_senators.Value} 分", _pay.Senators, $"活著的每位每分鐘 {Payslip.PerSenator} 枚，最多 {Payslip.MostForSenators} 枚");
             }
 
-            Line("完成任務", _pay.Completion);
-            Line("活著回來", _pay.Survival);
+            Line("完成任務", _pay.Completion, "守住，或撐滿五分鐘");
+            Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival, "算完成，打到最後你還站著");
             y += 12f;
-            Line(_soFar ? "目前累積" : "報酬", _pay.Total, true);
-            Line("現在有", _money, true);
+            Line(_soFar ? "目前累積" : "報酬", _pay.Total, whole: true);
+            Line("現在有", _money, whole: true);
             if (_learnt != null)
             {
                 MenuStyle.Word(new Rect(left + 24f, y + 6f, width, line), _learnt, MenuStyle.Row, MenuStyle.Gold);
@@ -147,11 +147,17 @@ namespace MedievalCombat.Jobs
 
             Answers.Draw(left, y + 24f, 700f);
 
-            void Line(string what, int coins, bool whole = false)
+            // The invasion is taken without a word on how it is paid, so it is said here.
+            void Line(string what, int coins, string rate = null, bool whole = false)
             {
                 float alpha = coins > 0 ? 0.95f : 0.45f;
                 MenuStyle.Word(new Rect(left + 24f, y, 420f, line), what, MenuStyle.RowLabel, alpha);
                 MenuStyle.Word(new Rect(left + 444f, y, 260f, line), $"{coins} 枚", MenuStyle.Row, whole ? MenuStyle.Gold : MenuStyle.Paper, alpha);
+                if (_senators.HasValue)
+                {
+                    MenuStyle.Word(new Rect(left + 584f, y + 9f, 600f, line), rate, MenuStyle.Small, 0.5f);
+                }
+
                 y += line;
             }
         }

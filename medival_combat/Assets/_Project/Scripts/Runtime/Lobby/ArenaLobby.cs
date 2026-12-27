@@ -65,6 +65,7 @@ namespace MedievalCombat.Lobby
         private readonly MenuInput _askInput = new MenuInput();
         private string _question;
         private string[] _says;
+        private string _small;
         private QuickList _quick;
         private PauseMenu _pause;
         private CombatAudio _audio;
@@ -142,7 +143,7 @@ namespace MedievalCombat.Lobby
             Mob.Begin(_colosseum, () => _player);
             _work = gameObject.AddComponent<RomanWork>();
             _work.Begin(() => _outOfSight == true, () => Mob.IsRoused || (_colosseum != null && _colosseum.City != null && _colosseum.City.Outside),
-                () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers) => Ask(title, answers, says), StayHere);
+                () => _colosseum != null && _colosseum.CityStands, () => _player, (title, says, answers, small) => Ask(title, answers, says, small), StayHere);
             foreach (Gate gate in _gates)
             {
                 if (gate.Title == MainGate)
@@ -704,13 +705,14 @@ namespace MedievalCombat.Lobby
             where();
         }
 
-        /// <param name="says">What is said about it, a line each; null: nothing.</param>
-        private void Ask(string question, MenuList answers, string[] says = null)
+        /// <param name="says">What is said about it, a paragraph each; null: nothing.</param>
+        /// <param name="small">One more thing, smaller and set apart; null: nothing.</param>
+        private void Ask(string question, MenuList answers, string[] says = null, string small = null)
         {
             MenuInput.Take();
             _askInput.Reset();
             _question = question;
-            _says = says;
+            (_says, _small) = (says, small);
             Answers = answers;
             _pause.Allowed = false;
             Focus = _aimed = null;
@@ -770,16 +772,16 @@ namespace MedievalCombat.Lobby
             MenuStyle.Fit();
             if (IsAsking)
             {
-                MenuStyle.ShadeLeft(_says != null ? 1300f : 1000f);
-                float y = MenuStyle.Height * (_says != null ? 0.32f : 0.4f);
-                MenuStyle.Word(new Rect(112f, y - 104f, 900f, 80f), _question, MenuStyle.Name);
-                foreach (string line in _says ?? Array.Empty<string>())
+                if (_says != null)
                 {
-                    MenuStyle.Word(new Rect(114f, y, 1250f, 38f), line, MenuStyle.RowLabel, 0.9f);
-                    y += 38f;
+                    MenuPage.Draw(_question, _says, _small, Answers);
+                    return;
                 }
 
-                Answers.Draw(90f, _says != null ? y + 28f : y, _says != null ? 760f : 500f);
+                MenuStyle.ShadeLeft(1000f);
+                float y = MenuStyle.Height * 0.4f;
+                MenuStyle.Word(new Rect(112f, y - 104f, 900f, 80f), _question, MenuStyle.Name);
+                Answers.Draw(90f, y, 500f);
                 return;
             }
 
