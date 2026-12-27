@@ -58,7 +58,8 @@ namespace MedievalCombat.Arena
 
         /// <summary>Under the seats, on the day one can walk about there.</summary>
         /// <param name="from">So far in from the sand it begins (m).</param>
-        public bool IsUnderTheStands(Vector3 local, float from = 0.5f)
+        /// <param name="beyond">And so far before the outer wall it ends (m).</param>
+        public bool IsUnderTheStands(Vector3 local, float from = 0.5f, float beyond = 0f)
         {
             if (!RingOpen || local.y < -0.5f || local.y > L.GalleryY)
             {
@@ -66,7 +67,7 @@ namespace MedievalCombat.Arena
             }
 
             C.Locate(local.x, local.z, out _, out float d);
-            return d > from && d < L.OuterD + 0.5f && local.y < L.StandHeight(d);
+            return d > from && d < L.OuterD + beyond && (local.y < L.StandHeight(d) || IsBehindADoorway(local));
         }
 
         /// <summary>A tunnel or a way to the sand, where there is more room than under the terrace.</summary>

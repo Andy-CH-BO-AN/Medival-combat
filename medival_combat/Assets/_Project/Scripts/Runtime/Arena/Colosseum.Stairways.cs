@@ -65,6 +65,24 @@ namespace MedievalCombat.Arena
             return true;
         }
 
+        /// <summary>In an open doorway or close behind it, where the block it stands in is the roof and no longer the seats.</summary>
+        private static bool IsBehindADoorway(Vector3 local)
+        {
+            foreach ((int tier, float degrees) in Stairways)
+            {
+                (float d, float y) = FootOfTier(tier);
+                var bay = new Bay(degrees * Mathf.Deg2Rad, d);
+                Vector3 off = local - bay.Foot;
+                float inward = Vector3.Dot(off, bay.Out);
+                if (inward > 0f && inward < DoorwayBack && Mathf.Abs(Vector3.Dot(off, bay.Along)) < DoorwayHalf && local.y > y - 0.5f && local.y < y + DoorwayTall)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private bool IsStairway(int tier, float degrees) => roadsOpen && tier < 2 && HasRoomBelow(degrees);
 
         /// <summary>Those of <paramref name="doors"/> behind which the row this far into the tier is left out.</summary>
@@ -115,6 +133,7 @@ namespace MedievalCombat.Arena
             int steps = Mathf.RoundToInt(y / StepRise);
             float rise = (y - ground) / steps, top = start + StairLanding, foot = top + steps * StepRun;
             Hollow(bay, start + 0.2f, y, top, y, 0.62f, 0.5f);
+            _collision.Quad(bay.At(-StairWidth * 0.5f, y, start - 0.1f), bay.At(StairWidth * 0.5f, y, start - 0.1f), bay.At(StairWidth * 0.5f, y, start + 0.2f), bay.At(-StairWidth * 0.5f, y, start + 0.2f), Vector3.up); // the threshold
             const float shaded = 3f;
             int pieces = Mathf.CeilToInt((foot - top) / shaded);
             for (int i = 0; i < pieces; i++)
@@ -130,7 +149,7 @@ namespace MedievalCombat.Arena
             MeshBuilder tread = Mesh(Part.Paving), riser = Mesh(Part.Trim);
             for (int i = 0; i <= steps; i++)
             {
-                float from = i == 0 ? start - 0.08f : top + (i - 1 + ahead) * StepRun, to = i == steps ? end + 0.05f : top + (i + ahead) * StepRun, at = y - i * rise;
+                float from = i == 0 ? start - 0.08f : top + (i - 1 + ahead) * StepRun, to = i == steps ? end + 0.05f : top + (i + ahead) * StepRun, at = i == 0 ? y + 0.012f : y - i * rise; // the first lies over the edge of the walk
                 tread.Tint = Color.white * 0.66f;
                 tread.NewPiece();
                 tread.Quad(bay.At(-half, at, from), bay.At(half, at, from), bay.At(half, at, to), bay.At(-half, at, to), Vector3.up);
@@ -138,7 +157,7 @@ namespace MedievalCombat.Arena
                 {
                     riser.Tint = Color.white * 0.5f;
                     riser.NewPiece();
-                    riser.Quad(bay.At(-half, at - rise, to), bay.At(half, at - rise, to), bay.At(half, at, to), bay.At(-half, at, to), bay.Out);
+                    riser.Quad(bay.At(-half, y - (i + 1) * rise, to), bay.At(half, y - (i + 1) * rise, to), bay.At(half, at, to), bay.At(-half, at, to), bay.Out);
                 }
             }
 

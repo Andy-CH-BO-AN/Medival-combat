@@ -226,8 +226,10 @@ namespace MedievalCombat.Tests
             foreach ((int tier, float degrees) in Colosseum.Stairways)
             {
                 (float d, float y) = Colosseum.FootOfTier(tier);
-                Assert.That(NavGround.Current.TryPlace(ColosseumLayout.Point(degrees * Mathf.Deg2Rad, d + 0.8f, y), false, out Vector3 behind, 0.5f), Is.True, $"there is room behind the doorway at {degrees} degrees of tier {tier}");
-                Assert.That(NavGround.Current.IsReachable(corridor, behind, riding: false), Is.True, $"stairs lead up to the doorway at {degrees} degrees of tier {tier}");
+                float theta = degrees * Mathf.Deg2Rad;
+                Vector3 below = ColosseumLayout.Point(theta, (tier == 0 ? Colosseum.InnerRingIn : Colosseum.RingIn) + 1f), behind = ColosseumLayout.Point(theta, d + 1f, y), before = ColosseumLayout.Point(theta, d - 1f, y);
+                Assert.That(NavGround.Current.IsStraight(below, behind, riding: false, out Vector3 until), Is.True, $"the stairs to the doorway at {degrees} degrees of tier {tier} end at {until}");
+                Assert.That(NavGround.Current.IsStraight(behind, before, riding: false, out _), Is.True, "and the doorway is open");
             }
 
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
