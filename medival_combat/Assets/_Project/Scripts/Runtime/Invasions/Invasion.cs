@@ -137,6 +137,7 @@ namespace MedievalCombat.Invasions
             _reader = _combatInput.GetComponent<PlayerInputReader>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             plan.Soldiers.Dress(_player, plan.Player.Look);
+            Levy.LetClimbSeats(_player);
             HoldPlayer(true);
         }
 
@@ -164,7 +165,7 @@ namespace MedievalCombat.Invasions
             _garrison.LostOne += held => smoke.Burn(held.Place);
             _garrison.TookBack += held => smoke.PutOut(held.Place);
             yield return null;
-            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
+            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true, onFoot: city.SeatSlopes);
             var thrift = gameObject.AddComponent<Thrift>();
             var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>());
             if (_plan.Defended)

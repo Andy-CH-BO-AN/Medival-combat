@@ -8,6 +8,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using UnityEngine;
 using C = MedievalCombat.Arena.RomanCityLayout;
+using L = MedievalCombat.Arena.ColosseumLayout;
 
 namespace MedievalCombat.Invasions
 {
@@ -33,6 +34,8 @@ namespace MedievalCombat.Invasions
         {
             public Goal Goal;
             public float Since, ThereSince = float.PositiveInfinity;
+            /// <summary>What he wants is in the arena: he goes in by way of this place, each by another. Null: he is in, or it is not there.</summary>
+            public Vector3? By;
             /// <summary>The road he comes in by, and how far to the right of its middle he rode when he set out (m).</summary>
             public Road Road;
             public float Aside;
@@ -76,6 +79,15 @@ namespace MedievalCombat.Invasions
         private const float FormsUpWithin = 4f;
         /// <summary>Riding in they mind only whoever is this near (m).</summary>
         private const float SightOnTheRoad = 16f;
+
+        /// <summary>
+        /// What lies no further out than this is in the middle of the arena (m from the edge of the sand). To get there each picks one of so
+        /// many ways in, those nearest to him: the shortest would be the same for all, and most of them are only broad enough for one or two.
+        /// </summary>
+        private const float DeepInTheArena = 12f;
+        private const int WaysHeKnows = 8;
+        /// <summary>He has come out of it this near to its end (m), or of another one so near to the edge of the sand: on it, or on the terrace over it (m).</summary>
+        private const float IsThrough = 3f, IsInside = 2.5f;
 
         private readonly Dictionary<DuelistBrain, Track> _tracks = new Dictionary<DuelistBrain, Track>();
         private readonly Dictionary<Goal, int> _boundFor = new Dictionary<Goal, int>();
@@ -176,7 +188,7 @@ namespace MedievalCombat.Invasions
             {
                 bool isFirst = way?.Goal == null || way.Goal == band.Gate;
                 Goal goal = isFirst && band.Then != null && IsWorthIt(band.Then, band) ? band.Then : Next(band, at, way?.Goal);
-                man.Errand = way = new Way { Goal = goal, Since = Time.time, OnFoot = goal.OnFoot };
+                man.Errand = way = new Way { Goal = goal, Since = Time.time, OnFoot = goal.OnFoot, By = rides || d < L.OuterD ? null : WayIn(goal, at) };
                 _boundFor[goal] = _boundFor.TryGetValue(goal, out int n) ? n + 1 : 1;
             }
 
@@ -185,8 +197,26 @@ namespace MedievalCombat.Invasions
                 way.Goal.Place = way.Goal.Prey.Leader.transform.position;
             }
 
-            (way.Before, way.Place) = (way.Goal.Before, way.Goal.Place);
+            if (way.By is Vector3 by && (d < IsInside || (by - at).sqrMagnitude < IsThrough * IsThrough))
+            {
+                way.By = null;
+            }
+
+            (way.Before, way.Place) = way.By is Vector3 first ? (first, first) : (way.Goal.Before, way.Goal.Place);
             way.PushesOn = left < OutOfTheWay && rides;
+        }
+
+        /// <summary>Which way he goes into the arena, if what he wants is in there.</summary>
+        private Vector3? WayIn(Goal goal, Vector3 at)
+        {
+            C.Locate(goal.Place.x, goal.Place.z, out _, out float deep);
+            if (deep > DeepInTheArena)
+            {
+                return null;
+            }
+
+            List<(Vector3 arch, Vector3 inside)> near = Colosseum.WaysIn.OrderBy(w => Flat(w.arch - at).sqrMagnitude).Take(WaysHeKnows).ToList();
+            return near[_levy.Random.Next(near.Count)].inside;
         }
 
         /// <summary>There is nobody left there to look for, he has looked about there, or he does not get there.</summary>

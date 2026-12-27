@@ -12,7 +12,7 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// Those who hold the arena, where the last of the senators are: a wall of shields in each way that leads to the sand,
-    /// squads on the sand behind them, archers on the terrace over it, and men at both stairs of the Imperial box. They
+    /// squads on the sand behind them, archers in the stands over it, and men at both stairs of the Imperial box. They
     /// leave the city to the others: only who comes into the arena is their affair.
     /// </summary>
     public sealed partial class Garrison
@@ -23,9 +23,10 @@ namespace MedievalCombat.Invasions
         private const float DeepInAWay = 24f, BehindThem = 3f;
         /// <summary>The squads on the sand.</summary>
         private static readonly Vector3[] Reserves = { new Vector3(-11f, 0f, 0f), new Vector3(0f, 0f, -5f), new Vector3(11f, 0f, 0f) };
-        /// <summary>The middle of each ten archers on the terrace (degrees), so far behind the edge of it and so far apart (m).</summary>
+        /// <summary>The middle of each ten archers in the stands (degrees): every other one on the terrace, so far behind the edge of it, and the others on this row of the seats, over their heads. So far apart (m).</summary>
         private static readonly float[] Stands = { 205f, 250f, 290f, 335f };
         private const float FromTheEdge = 0.95f, ArchersApart = 1.4f;
+        private const int ArchersRow = 4;
         /// <summary>Those at the stairs of the box stand before their feet (degrees), in the middle of the terrace (m).</summary>
         private static readonly float[] BoxStairs = { 68f, 112f };
         private const float OnTheTerrace = 1.7f;
@@ -85,11 +86,22 @@ namespace MedievalCombat.Invasions
             Squad squad = _levy.Host.Raise(Sides.First);
             for (int i = 0; i < InTheStands; i++)
             {
-                float theta = C.Step(middle, (i - (InTheStands - 1) * 0.5f) * ArchersApart, 0f);
-                Vector3 facing = -L.Normal(theta);
-                if (_levy.Ground.TryPlace(L.Point(theta, FromTheEdge, L.PodiumHeight), false, out Vector3 stand, 0.6f) && stand.y > L.PodiumHeight * 0.5f)
+                bool seated = i % 2 == 1;
+                float d = seated ? L.TerraceDepth + (ArchersRow - 0.5f) * L.RowRun : FromTheEdge;
+                foreach (float aside in new[] { 0f, ArchersApart, -ArchersApart }) // a doorway may be in the way
                 {
-                    Post(squad, new Station { Place = stand, Facing = facing, Leash = GuardsLeash, Rooted = true, Only = IsInTheArena }, () => Romans.Archer(_levy.Random));
+                    float theta = C.Step(middle, (i - (InTheStands - 1) * 0.5f) * ArchersApart + aside, 0f);
+                    Vector3 wanted = L.Point(theta, d, L.StandHeight(d));
+                    if (_levy.Ground.TryPlace(wanted, false, out Vector3 stand, 0.6f) && Mathf.Abs(stand.y - wanted.y) < L.RowRise + 0.1f)
+                    {
+                        Post(squad, new Station { Place = stand, Facing = -L.Normal(theta), Leash = GuardsLeash, Rooted = true, Only = IsInTheArena }, () => Romans.Archer(_levy.Random));
+                        break;
+                    }
+
+                    if (!seated)
+                    {
+                        break;
+                    }
                 }
             }
 

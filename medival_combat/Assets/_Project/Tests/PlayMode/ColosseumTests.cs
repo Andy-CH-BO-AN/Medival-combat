@@ -201,7 +201,7 @@ namespace MedievalCombat.Tests
             colosseum.OpenTheRoads();
             colosseum.FinishCity();
             yield return null; // the old colliders are gone
-            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true);
+            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true, onFoot: colosseum.SeatSlopes);
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
                 (Vector3 start, _) = InvasionRoads.From(gate, InvasionRoads.Length - 10f);
