@@ -390,11 +390,13 @@ namespace MedievalCombat.Tests
             Garrison garrison = invasion.Garrison;
             Assert.That(garrison.Men.Select(m => m.Side), Is.All.EqualTo(Sides.First));
             Garrison.Held[] gates = garrison.Places.Take(InvasionRoads.Gates).ToArray();
-            Assert.That(gates.Select(g => g.Quota), Is.EqualTo(new[] { 35, 35, 31, 35, 31 }), "a shield wall, two in each narrow way where there are any, and fourteen on the wall");
-            Assert.That(garrison.Places.Skip(gates.Length).Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(4), "every building and both tunnels");
-            Assert.That(garrison.Places.Where(p => p.IsLastLine).Select(p => p.Quota), Is.EqualTo(new[] { 25, 25 }), "the picked men before the tunnels");
+            Assert.That(gates.Select(g => g.Quota), Is.EqualTo(new[] { 48, 48, 36, 48, 36 }), "a shield wall, two in each narrow way where there are any, and the others on the wall");
+            Assert.That(garrison.Places.Skip(gates.Length).Where(p => !p.InTheArena).Select(p => p.Quota), Is.EquivalentTo(new[] { 18, 24, 18 }), "the great buildings");
+            Assert.That(garrison.Places.Where(p => p.InTheArena).Select(p => p.Quota), Is.EqualTo(new[] { 8, 8, 10, 10 }), "both tunnels, and the stairs of the Imperial box");
+            Assert.That(garrison.PickedMen.Select(p => p.squad.Members.Count), Is.EqualTo(new[] { 25, 25 }), "the picked men on the plaza");
+            Assert.That(garrison.Men.Count(m => m.HasBow && D(m.transform.position) < 3f && m.transform.position.y > 2f), Is.EqualTo(40), "archers over the sand");
             Assert.That(garrison.Reserve?.Members.Count, Is.EqualTo(10), "the gladiators");
-            Assert.That(garrison.Men.Count, Is.GreaterThan(170), "and the citizens");
+            Assert.That(garrison.Men.Count, Is.GreaterThan(500), "and the citizens");
 
             Assert.That(invasion.Senators.Refuges.Select(r => r.Left), Is.EqualTo(invasion.Senators.Refuges.Select(r => r.Quota)), "all senators have found room");
             Refuge temple = invasion.Senators.Refuges.First(r => r.Name == "大神廟");
@@ -407,7 +409,7 @@ namespace MedievalCombat.Tests
 
             yield return Until(() => gates.All(g => g.Squads[0].Shell != null && g.Squads[0].Shell.Width > 3f), 15f, "a shield wall across every gate");
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
-            Assert.That(garrison.Standing, Is.GreaterThan(160));
+            Assert.That(garrison.Standing, Is.GreaterThan(480));
 
             // Without senators there is nothing left to hold out for.
             foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
@@ -459,8 +461,8 @@ namespace MedievalCombat.Tests
 
             bool IsInside(MeleeCombatant m) => m != null && !m.IsDead && D(m.transform.position) < RomanCityLayout.WallD - 5f;
             yield return Until(() => invasion.Horde.Men.Count(IsInside) >= 8, 45f, "they are in the streets");
-            // Not those who hold a place in ranks: the picked men, the gates and the player's own.
-            Squad[] free = garrison.Places.Skip(InvasionRoads.Gates).Where(p => !p.IsLastLine).Select(p => p.Squads[0]).Append(garrison.Reserve).ToArray();
+            // Not those who hold a place in ranks, and not those in the arena.
+            Squad[] free = garrison.Places.Skip(InvasionRoads.Gates).Where(p => !p.InTheArena).Select(p => p.Squads[0]).Append(garrison.Reserve).ToArray();
             var since = new System.Collections.Generic.Dictionary<MeleeCombatant, (Vector3 at, float from)>();
             for (float end = Time.time + 30f; Time.time < end;)
             {
@@ -513,28 +515,35 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>They go for riders who have 134 m to come, and have to walk back from where they met them: a minute or so.</summary>
+        /// <summary>They go up to a gate, 90 m away, and have to walk back; all that before the ram has broken it, which takes a minute and a half.</summary>
         [UnityTest]
-        public IEnumerator WhenTheirChiefFalls_ThePickedMenGoOut_AndAreBackBeforeTheirTunnelsAfterwards()
+        public IEnumerator WhenTheirChiefFallsBeforeAGateBreaks_ThePickedMenGoOut_AndComeBackToThePlaza()
         {
-            yield return LoadInvasion("temple", 20, defended: true, heartened: 20f);
+            yield return LoadInvasion("temple", 0, defended: true, heartened: 12f, stormers: 20);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
             invasion.Player.Health.SetMax(1000000f);
-            Garrison.Held[] tunnels = invasion.Garrison.Places.Where(p => p.IsLastLine).ToArray();
-            Assert.That(tunnels.Length, Is.EqualTo(2));
-            float Away(Garrison.Held held)
-            {
-                Vector3[] men = held.Squads[0].Members.Where(m => m != null && !Man(m).IsDead).Select(m => m.transform.position).ToArray();
-                Assert.That(men, Is.Not.Empty, $"nobody is left of those before {held.Name}");
-                return men.Average(m => (m - held.Place).magnitude);
-            }
-
-            Assert.That(tunnels.Select(Away), Is.All.LessThan(15f), "they stand before their tunnels");
+            float[] Away() => invasion.Garrison.PickedMen.Select(p => p.squad.Members.Average(m => (m.transform.position - p.place).magnitude)).ToArray();
+            Assert.That(Away(), Is.All.LessThan(15f), "they stand on the plaza");
             Fell(invasion.Horde.Chiefs.First());
-            yield return Until(() => tunnels.All(t => Away(t) > 25f), 20f, "they go for the enemy");
-            yield return Until(() => tunnels.All(t => Away(t) < 15f), 90f, "they are back");
+            yield return Until(() => Away().All(far => far > 20f), 12f, "they go up to the gate");
+            yield return Until(() => Away().All(far => far < 15f), 45f, "they are back");
+        }
+
+        /// <summary>The ram needs a minute and a half: the doors are struck in at once instead. The plaza is 90 m from the gate, and more for those who have to go round the arena.</summary>
+        [UnityTest]
+        public IEnumerator ToTheGateThatBreaksFirst_ThePickedMenGo()
+        {
+            yield return LoadInvasion("temple", 0, defended: true, stormers: 60);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they charge");
+            invasion.Player.Health.SetMax(1000000f);
+            invasion.Horde.DoorsOf(1).Strike(CityDoors.Strength);
+            Vector3 gate = Posts.All[1].Place;
+            int There() => invasion.Garrison.PickedMen.SelectMany(p => p.squad.Members).Count(m => m != null && (m.transform.position - gate).magnitude < 45f);
+            yield return Until(() => There() >= 25, 75f, "half of them and more are behind it");
         }
 
         /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>

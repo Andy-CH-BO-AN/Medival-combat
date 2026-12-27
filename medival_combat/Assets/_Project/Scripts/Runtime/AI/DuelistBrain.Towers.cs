@@ -395,7 +395,7 @@ namespace MedievalCombat.AI
             Vector3 at = transform.position;
             Crowd.Near(at, BowSight * 1.4f, Around);
             Around.RemoveAll(one => one == null || one.IsDead || !Sides.AreEnemies(_self, one) || _passedOver.Contains(one)
-                || (Station?.Only != null && IsPostedOn(deck) && !Station.Only(one.transform.position)));
+                || (Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position)));
             Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
             for (int look = 0; look < LooksAtOnce; look++)
             {

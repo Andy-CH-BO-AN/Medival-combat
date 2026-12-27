@@ -22,7 +22,7 @@ namespace MedievalCombat.Invasions
     {
         public const int Flanks = 2;
         /// <summary>The gaps in the battlements where they are set, counted from the gate's tower: as many as there is room for on the first stretch of wall, but for those where the gate's own archers stand.</summary>
-        public static readonly float[] Gaps = { 2f, 4f, 6f, 12f, 14f };
+        public static readonly float[] Gaps = { 2f, 4f, 6f, 11f, 13f };
         /// <summary>The first of them is carried so far, and the next lies so far behind it (m): no further than half the way to the other gate, from where others come. From one gap to the next it is so far (m).</summary>
         private const float From = 126f, Apart = 11f, GapWidth = 2f;
         /// <summary>Four men carry one at a trot (m/s).</summary>
