@@ -2,7 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Battles;
 using MedievalCombat.Combat;
+using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using NUnit.Framework;
 using UnityEngine;
@@ -204,6 +206,37 @@ namespace MedievalCombat.Tests
                 mount.Motor.Steer(1f, 0f, true);
                 yield return null;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Riders_ChargeATestudo_RatherThanLooseMenFurtherOff()
+        {
+            var men = new List<MeleeCombatant>();
+            yield return Close(men, "W_ArmingSword");
+            var host = _host.GetComponent<Host>();
+            Squad testudo = host.Squads[0];
+            testudo.Formed = Forming.Close;
+            var loose = new List<MeleeCombatant>();
+            for (int i = 0; i < 6; i++)
+            {
+                loose.Add(_world.Fighter(new Vector3((i - 2.5f) * 1.7f, 0f, -25f), 0f));
+            }
+
+            List<MeleeCombatant> riders = Riders(4, 36f, 180f);
+            host.Enlist(Sides.First, loose);
+            host.Enlist(Sides.Second, riders);
+            yield return null;
+            Squad squad = riders[0].GetComponent<DuelistBrain>().Squad;
+            _host.AddComponent<Tactics>().Take(host, DuelField.Grassland, null, men[0]);
+            float end = Time.time + 2f;
+            while (squad.Wedge == null)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they do not charge");
+                yield return null;
+            }
+
+            Assert.That(testudo.Shell, Is.Not.Null, "it is still closed up");
+            Assert.That(squad.Wedge.Target, Is.SameAs(testudo));
         }
 
         [UnityTest]
