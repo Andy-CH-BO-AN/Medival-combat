@@ -2,6 +2,10 @@
 
 `Scripts/Runtime/Climbing/`。`Ladder` 描述一座有護欄平台的梯子；塔只提供怎麼蓋（`Plan`），爬、站、射都走同一套。`Climber` 是正在爬的人。`MeleeCombatant.Climbing.cs` 在爬的時候收起武器。`SoldierBody.Ladder.cs` 擺爬梯姿勢。
 
+要加新的塔：畫好外觀後呼叫 `Ladder.Raise`。橫木、手扶的柱子和碰撞體都從 `Plan` 算出來。
+
+沒有授權能放進公開 repo 的爬梯動畫，所以手腳用程式對準：每隻手腳輪流移到下一根橫木，第一人稱看到的是同一雙手。梯子的碰撞體從地面到平台是一整片，不然摔下來的人會卡在它的上緣。
+
 規則：
 
 - 一座梯子可以同時爬好幾個人，腳跟腳至少隔 1.8 m（`Ladder.Apart`），前一個沒上去，後面的就等。
@@ -16,6 +20,10 @@
 
 舉盾護頭的姿勢在 `MeleeCombatant.Overhead.cs` 和 `SoldierBody.Overhead.cs`，跟站在地上時同一個姿勢，見 [combat.md](combat.md) 的「舉著盾不放」。NPC 往敵人那裡爬時會自己舉盾。寬的平台最多三個弓手同時佔，塔一個。
 
-會戰裡附近沒敵人的弓手會去佔空塔（`DuelistBrain.Towers.cs`）。
+會戰裡附近沒敵人的弓手會去佔空塔（`DuelistBrain.Towers.cs`）：
+
+- 塔的平台在 NavMesh 上是孤島，沒有連結，弓手自己走到梯腳再爬。看不看得到敵人用射線判斷，不用 NavMesh。
+- 護欄擋住平台上的人，15 m 內的地面幾乎射不到他，所以地面的弓手退到約 19 m、看得見他的地方射。
+- 在塔上的人不算進小隊的中心和隊形，不然整隊會停下來等他。
 
 測試：`LadderTests`。輸入也經過 `PlayerCombatInput`，移動相關在 `FirstPersonMotorTests`。
