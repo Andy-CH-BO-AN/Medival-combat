@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using C = MedievalCombat.Arena.RomanCityLayout;
 using L = MedievalCombat.Arena.ColosseumLayout;
 
 namespace MedievalCombat.Arena
@@ -53,30 +54,6 @@ namespace MedievalCombat.Arena
             return (d, y);
         }
 
-        /// <summary>
-        /// Every way into the arena in an invasion: the arch before it, on the plaza, and where one comes out: at the edge
-        /// of the sand, or in front of a doorway among the seats.
-        /// </summary>
-        public static IEnumerable<(Vector3 arch, Vector3 inside)> WaysIn
-        {
-            get
-            {
-                const float outside = 2f, onTheSand = -1.5f, before = 1f;
-                foreach (float degrees in WaysToTheSand)
-                {
-                    float theta = degrees * Mathf.Deg2Rad;
-                    yield return (L.Point(theta, L.OuterD + outside), L.Point(theta, onTheSand));
-                }
-
-                foreach ((int tier, float degrees) in Stairways)
-                {
-                    float theta = degrees * Mathf.Deg2Rad;
-                    (float d, float y) = FootOfTier(tier);
-                    yield return (L.Point(theta, L.OuterD + outside), L.Point(theta, d - before, y));
-                }
-            }
-        }
-
         private static bool HasRoomBelow(float degrees)
         {
             foreach (float way in WaysToTheSand)
@@ -90,22 +67,59 @@ namespace MedievalCombat.Arena
             return true;
         }
 
+        private static (Bay bay, float y)[] _openDoorways;
+
         /// <summary>In an open doorway or close behind it, where the block it stands in is the roof and no longer the seats.</summary>
-        private static bool IsBehindADoorway(Vector3 local)
+        /// <param name="before">Or no further before it than this (m).</param>
+        private static bool IsBehindADoorway(Vector3 local, float before = 0f)
         {
-            foreach ((int tier, float degrees) in Stairways)
+            if (_openDoorways == null)
             {
-                (float d, float y) = FootOfTier(tier);
-                var bay = new Bay(degrees * Mathf.Deg2Rad, d);
+                var all = new List<(Bay, float)>();
+                foreach ((int tier, float degrees) in Stairways)
+                {
+                    (float d, float y) = FootOfTier(tier);
+                    all.Add((new Bay(degrees * Mathf.Deg2Rad, d), y));
+                }
+
+                _openDoorways = all.ToArray();
+            }
+
+            foreach ((Bay bay, float y) in _openDoorways)
+            {
                 Vector3 off = local - bay.Foot;
                 float inward = Vector3.Dot(off, bay.Out);
-                if (inward > 0f && inward < DoorwayBack && Mathf.Abs(Vector3.Dot(off, bay.Along)) < DoorwayHalf && local.y > y - 0.5f && local.y < y + DoorwayTall)
+                if (inward > -before && inward < DoorwayBack && Mathf.Abs(Vector3.Dot(off, bay.Along)) < DoorwayHalf && local.y > y - 0.5f && local.y < y + DoorwayTall)
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// How high a man steps up where he is, on the day one can walk about under the stands: from seat to seat, but not
+        /// under them. A body goes on as high as it could step up, so whoever steps as high as a seat strikes his
+        /// head on every arch there. Null: as high as anywhere else.
+        /// </summary>
+        public float? StepAt(Vector3 place)
+        {
+            const float overTheSeats = L.RowRise + 0.05f, underThem = 0.15f, before = 1f;
+            Vector3 local = transform.InverseTransformPoint(place);
+            float Out(float d) => local.x * local.x / ((L.ArenaA + d) * (L.ArenaA + d)) + local.z * local.z / ((L.ArenaB + d) * (L.ArenaB + d));
+            if (!roadsOpen || Out(L.OuterD + 3f) > 1f || (local.y < 1f && Out(-2f) < 1f))
+            {
+                return null; // most are out in the city or on the sand: told without looking closely
+            }
+
+            C.Locate(local.x, local.z, out _, out float d);
+            if (d > RingOut || d < -1.5f)
+            {
+                return null;
+            }
+
+            return local.y > L.StandHeight(d) - 0.5f && !IsBehindADoorway(local, before) ? overTheSeats : underThem;
         }
 
         private bool IsStairway(int tier, float degrees) => roadsOpen && tier < 2 && HasRoomBelow(degrees);
@@ -210,17 +224,17 @@ namespace MedievalCombat.Arena
             const float ground = 0.015f;
             int steps = Mathf.RoundToInt(y / StepRise);
             float rise = (y - ground) / steps, top = start + StairLanding, foot = top + steps * StepRun;
-            Hollow(bay, start + 0.2f, y, top, y, 0.62f, 0.5f);
+            Hollow(bay, start + 0.2f, y, top, y, 0.9f, 0.8f);
             _collision.Quad(bay.At(-StairWidth * 0.5f, y, start - 0.1f), bay.At(StairWidth * 0.5f, y, start - 0.1f), bay.At(StairWidth * 0.5f, y, start + 0.2f), bay.At(-StairWidth * 0.5f, y, start + 0.2f), Vector3.up); // the threshold
             const float shaded = 3f;
             int pieces = Mathf.CeilToInt((foot - top) / shaded);
             for (int i = 0; i < pieces; i++)
             {
                 float a = i / (float)pieces, b = (i + 1) / (float)pieces;
-                Hollow(bay, Mathf.Lerp(top, foot, a), Mathf.Lerp(y, ground, a), Mathf.Lerp(top, foot, b), Mathf.Lerp(y, ground, b), 0.42f, 0.42f);
+                Hollow(bay, Mathf.Lerp(top, foot, a), Mathf.Lerp(y, ground, a), Mathf.Lerp(top, foot, b), Mathf.Lerp(y, ground, b), 0.72f, 0.72f);
             }
 
-            Hollow(bay, foot, ground, end - JambDepth, ground, 0.42f, 0.5f);
+            Hollow(bay, foot, ground, end - JambDepth, ground, 0.72f, 0.8f);
 
             // Men go down the slope over the edges of the steps.
             const float half = StairWidth * 0.5f, ahead = 0.3f;
@@ -228,12 +242,12 @@ namespace MedievalCombat.Arena
             for (int i = 0; i <= steps; i++)
             {
                 float from = i == 0 ? start - 0.08f : top + (i - 1 + ahead) * StepRun, to = i == steps ? end + 0.05f : top + (i + ahead) * StepRun, at = i == 0 ? y + 0.012f : y - i * rise; // the first lies over the edge of the walk
-                tread.Tint = Color.white * 0.66f;
+                tread.Tint = Color.white * 0.9f;
                 tread.NewPiece();
                 tread.Quad(bay.At(-half, at, from), bay.At(half, at, from), bay.At(half, at, to), bay.At(-half, at, to), Vector3.up);
                 if (i < steps)
                 {
-                    riser.Tint = Color.white * 0.5f;
+                    riser.Tint = Color.white * 0.75f;
                     riser.NewPiece();
                     riser.Quad(bay.At(-half, y - (i + 1) * rise, to), bay.At(half, y - (i + 1) * rise, to), bay.At(half, at, to), bay.At(-half, at, to), bay.Out);
                 }

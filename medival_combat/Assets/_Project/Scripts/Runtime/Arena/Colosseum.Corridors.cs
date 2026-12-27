@@ -113,7 +113,7 @@ namespace MedievalCombat.Arena
             List<Mouth> ways = Mouths(), lower = Mouths(0), upper = Mouths(1);
 
             // The outer one. Daylight comes in by the arches, and falls on the wall across.
-            brick.Tint = Color.white * 0.5f;
+            brick.Tint = Color.white * 0.75f;
             foreach ((float theta, ArchLine arch, float from, float to) in _archways)
             {
                 WallWithArch(brick, theta, RingOut, from, to, 0f, RingSpring + Overlap, arch, -1f, 8);
@@ -126,9 +126,9 @@ namespace MedievalCombat.Arena
                 Sweep(_collision, RingOut, 0f, RingOut, RingSpring, Vector2.left, from, to);
             }
 
-            brick.Tint = Color.white * 0.66f;
+            brick.Tint = Color.white * 0.9f;
             WallOfMouths(brick, RingIn, 1f, RingSpring, upper);
-            brick.Tint = Color.white * 0.46f;
+            brick.Tint = Color.white * 0.72f;
             FloorAndVault(brick, RingIn, RingOut, RingSpring, RingRise);
             var tunnels = new List<Mouth>();
             foreach (float degrees in L.ExitTunnelDegrees)
@@ -142,15 +142,15 @@ namespace MedievalCombat.Arena
                 BuildRib(_piers[pier], RingIn, RingOut, RingSpring, RingRise, free, !IsAt(tunnels, _piers[pier], RingOut));
                 if (free)
                 {
-                    Torch(new Bay(_piers[pier], RingIn), 0f, 0.3f, false);
+                    Torch(new Bay(_piers[pier], RingIn), 0f, 0.3f, true);
                 }
             }
 
-            // The inner one: no daylight, only torches, and those by the ways give light.
-            brick.Tint = Color.white * 0.5f;
+            // The inner one: no daylight, only torches.
+            brick.Tint = Color.white * 0.8f;
             WallOfMouths(brick, InnerRingIn, 1f, InnerRingSpring, lower);
             WallOfMouths(brick, InnerRingOut, -1f, InnerRingSpring, ways);
-            brick.Tint = Color.white * 0.36f;
+            brick.Tint = Color.white * 0.62f;
             FloorAndVault(brick, InnerRingIn, InnerRingOut, InnerRingSpring, InnerRingRise);
             brick.Tint = Color.white;
             float middle = (InnerRingIn + InnerRingOut) * 0.5f;
@@ -166,7 +166,7 @@ namespace MedievalCombat.Arena
                 BuildRib(at[i], InnerRingIn, InnerRingOut, InnerRingSpring, InnerRingRise, true, true);
                 if (i % 2 == 0)
                 {
-                    Torch(new Bay(at[i], InnerRingIn), 0f, 0.3f, false);
+                    Torch(new Bay(at[i], InnerRingIn), 0f, 0.3f, true);
                 }
             }
 
@@ -180,7 +180,7 @@ namespace MedievalCombat.Arena
         private void FloorAndVault(MeshBuilder brick, float inner, float outer, float spring, float rise)
         {
             MeshBuilder paving = Mesh(Part.Paving);
-            paving.Tint = Color.white * 0.62f;
+            paving.Tint = Color.white * 0.85f;
             Sweep(paving, inner - 0.06f, 0.012f, outer + 0.06f, 0.012f, Vector2.up);
             paving.Tint = Color.white;
             Sweep(_collision, inner - 0.1f, 0.012f, outer + 0.1f, 0.012f, Vector2.up);
@@ -224,7 +224,7 @@ namespace MedievalCombat.Arena
             var line = new ArchLine(outer - inner - 0.24f, 0f, spring, rise - 0.1f);
             Vector3 across = L.Normal(theta), along = L.Tangent(theta) * half;
             Vector3 At(Vector2 p) => L.Point(theta, middle) + across * p.x + Vector3.up * p.y;
-            trim.Tint = Color.white * 0.6f;
+            trim.Tint = Color.white * 0.85f;
             for (int i = 0; i < 9; i++)
             {
                 Vector3 a = At(line.Head(i / 9f)), b = At(line.Head((i + 1) / 9f)), c = At(line.Head((i + 1) / 9f, thick)), d = At(line.Head(i / 9f, thick));

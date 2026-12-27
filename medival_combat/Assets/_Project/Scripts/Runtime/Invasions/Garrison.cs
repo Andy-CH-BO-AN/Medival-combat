@@ -761,17 +761,13 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>A high horn from there, twice. Of a gate the way up to those on its wall is free then.</summary>
+        /// <summary>A high horn from there, twice.</summary>
         private void Lose(Held held)
         {
             held.Lost = true;
             StartCoroutine(BlowTheHorn(held.Place, 2));
             LostOne?.Invoke(held);
             LetGo(held);
-            if (held.Squads.Count > 1)
-            {
-                _horde.GoUpTo(held.Squads[1], held.Rally);
-            }
         }
 
         /// <summary>The same horn once.</summary>
@@ -779,11 +775,6 @@ namespace MedievalCombat.Invasions
         {
             held.Lost = false;
             StartCoroutine(BlowTheHorn(held.Place, 1));
-            if (held.Squads.Count > 1)
-            {
-                _horde.LeaveBe(held.Squads[1]);
-            }
-
             TookBack?.Invoke(held);
         }
 

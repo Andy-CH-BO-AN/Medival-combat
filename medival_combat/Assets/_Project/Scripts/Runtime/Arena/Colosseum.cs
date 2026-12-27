@@ -578,10 +578,12 @@ namespace MedievalCombat.Arena
 
         private void BuildStatues()
         {
-            // Two flanking the Imperial box on the terrace, facing the sand; mirrored so they answer each other.
+            // Two flanking the Imperial box on the terrace, facing the sand; mirrored so they answer each other. Where men
+            // storm it they stand further off: else they would take up half the breadth of its stairs.
+            (float aside, float back) = roadsOpen ? (8.1f, 2.1f) : (6.6f, 1.9f);
             foreach (float side in new[] { -1f, 1f })
             {
-                var position = new Vector3(side * 6.6f, L.PodiumHeight, L.ArenaB + 1.9f);
+                var position = new Vector3(side * aside, L.PodiumHeight, L.ArenaB + back);
                 Statue(oratorStatue, position, Quaternion.LookRotation(new Vector3(-position.x * 0.25f, 0f, -position.z)), 1f, side > 0);
             }
 

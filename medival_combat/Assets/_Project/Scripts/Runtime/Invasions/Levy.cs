@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
+using MedievalCombat.Arena;
 using MedievalCombat.Battles;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using UnityEngine;
@@ -14,6 +16,7 @@ namespace MedievalCombat.Invasions
         private readonly AllegianceLight _lights;
         private readonly Fallen _fallen;
         private readonly DuelistProfile _profile;
+        private readonly Colosseum _city;
 
         public readonly InvasionPlan Plan;
         public readonly NavGround Ground;
@@ -23,25 +26,19 @@ namespace MedievalCombat.Invasions
         /// <summary>Where he hears from: his own head, or behind the one he watches after he has fallen.</summary>
         public Vector3 Ears => Camera.main != null ? Camera.main.transform.position : Player.transform.position;
 
-        public Levy(InvasionPlan plan, NavGround ground, Host host, MeleeCombatant player, Thrift thrift, AllegianceLight lights, Fallen fallen)
+        public Levy(InvasionPlan plan, NavGround ground, Host host, MeleeCombatant player, Thrift thrift, AllegianceLight lights, Fallen fallen, Colosseum city)
         {
             (Plan, Ground, Host, Player, _thrift, _lights, _fallen) = (plan, ground, host, player, thrift, lights, fallen);
+            _city = city;
             Random = plan.Seed != 0 ? new System.Random(plan.Seed) : new System.Random();
             _profile = DuelSettings.Profile(plan.Difficulty);
-        }
-
-        /// <summary>He steps from one row of the arena's seats up to the next: they are higher than any step elsewhere.</summary>
-        public static void LetClimbSeats(MeleeCombatant man)
-        {
-            const float more = 0.05f;
-            man.GetComponent<CharacterController>().stepOffset = Arena.ColosseumLayout.RowRise + more;
         }
 
         /// <summary>He goes with this squad from now on. His brain is off still.</summary>
         public DuelistBrain Enlist(MeleeCombatant man, Squad squad)
         {
             man.Side = squad.Side;
-            LetClimbSeats(man);
+            man.GetComponent<FirstPersonMotor>().StepAt = _city.StepAt;
             var brain = man.GetComponent<DuelistBrain>();
             (brain.Host, brain.Seed, brain.Profile, brain.ThinkEvery) = (Host, Random.Next(1, int.MaxValue), _profile, 0.1f);
             squad.Add(brain);
