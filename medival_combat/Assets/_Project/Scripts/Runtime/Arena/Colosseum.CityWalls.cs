@@ -487,17 +487,9 @@ namespace MedievalCombat.Arena
             }
 
             Hole main = holes[holes.Count / 2];
-            bool shut = roadsOpen && gate >= InvasionRoads.Gates;
             // The grating hangs drawn up in its slot; its points show under the crown of the arch.
             var slot = new Bay(bay.At(0f, 0f, front), bay.Along, bay.Out);
-            Portcullis(slot, main.Arch, SlotIn, shut ? 0.02f : main.Top - 1.1f);
-            if (shut)
-            {
-                foreach (Hole hole in holes)
-                {
-                    ShutLeaves(bay, hole, front + 2f);
-                }
-            }
+            Portcullis(slot, main.Arch, SlotIn, main.Top - 1.1f);
 
             // The leaves stand open against the sides of the passage; in an invasion doors hang there that a ram can break (CityDoors).
             foreach (float s in roadsOpen ? new float[0] : new[] { -1f, 1f })
@@ -557,33 +549,12 @@ namespace MedievalCombat.Arena
             }
 
             stone.Tint = Color.white;
-            For(Detail.Inside, () => Windlass(bay, front, ropes: !roadsOpen || shut)); // elsewhere they are there to be cut
+            For(Detail.Inside, () => Windlass(bay, front, ropes: !roadsOpen)); // elsewhere they are there to be cut
             _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, (front + back) * 0.5f), bay.FacingOut, new Vector3(half * 2f, 4f, back - front)));
             foreach (float s in new[] { -1f, 1f })
             {
                 HangCloth(new Bay(bay.At(0f, 0f, back), -bay.Along, -bay.Out), s * (half + TowerHalf), 6.6f, -0.42f, 1.5f, 4.1f, 4, Madder);
             }
-        }
-
-        /// <summary>Both leaves of a way through a gate shut and barred: nobody gets in or out.</summary>
-        private void ShutLeaves(Bay bay, Hole hole, float depth)
-        {
-            MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron);
-            float leaf = hole.Half - 0.02f; // they reach up behind the crown of the arch, where nobody sees them
-            foreach (float s in new[] { -1f, 1f })
-            {
-                wood.Tint = OldOak * (s > 0f ? 0.85f : 0.8f);
-                wood.Box(bay.At(hole.X + s * (leaf * 0.5f + 0.01f), hole.Top * 0.5f, depth), new Vector3(leaf, hole.Top, 0.12f), bay.FacingOut);
-                for (float y = 0.7f; y < hole.Spring; y += 1.2f)
-                {
-                    iron.Box(bay.At(hole.X + s * (leaf * 0.5f + 0.01f), y, depth - 0.07f), new Vector3(leaf * 0.94f, 0.13f, 0.03f), bay.FacingOut);
-                }
-            }
-
-            wood.Tint = OldOak;
-            wood.Box(bay.At(hole.X, 1.5f, depth + 0.16f), new Vector3(hole.Half * 2f, 0.22f, 0.2f), bay.FacingOut); // the bar, on the town's side
-            wood.Tint = Color.white;
-            _collision.Box(bay.At(hole.X, hole.Top * 0.5f, depth + 0.05f), new Vector3(hole.Half * 2f, hole.Top, 0.4f), bay.FacingOut);
         }
 
         /// <summary>The ways through a gate of this half width: for carts in the middle, and beside it for people.</summary>

@@ -30,7 +30,7 @@ namespace MedievalCombat.Invasions
         public FallingGate Gate => _gate;
         public int Number { get; private set; }
 
-        /// <returns>The gratings, one for each gate that is attacked. The other gates are shut for good.</returns>
+        /// <returns>The gratings, one for each gate.</returns>
         /// <param name="doors">The doors of each of these gates, before its grating.</param>
         public static List<FallingGate> HangAll(Transform parent, Horde horde, MeleeCombatant player, PropMaterials materials, IReadOnlyList<CityDoors> doors)
         {

@@ -109,6 +109,9 @@ namespace MedievalCombat.Invasions
         public int Standing => _men.Count(m => m != null && !m.IsDead);
         /// <summary>How many there were at first.</summary>
         public int Raised { get; private set; }
+        private readonly HashSet<MeleeCombatant> _women = new HashSet<MeleeCombatant>();
+        /// <summary>Those who are on their feet and fight: all but the women.</summary>
+        public IEnumerable<MeleeCombatant> Fighters => _men.Where(m => m != null && !m.IsDead && !_women.Contains(m));
         /// <summary>The player's own.</summary>
         public Squad His => _his;
         /// <summary>The gladiators; null when their bodies could not be made.</summary>
@@ -456,7 +459,9 @@ namespace MedievalCombat.Invasions
                 (squad.WayTo, squad.Waits) = (_ => null, inside);
                 for (int k = 0; k < Mathf.Min(shelter.Count, stand.Count); k++)
                 {
-                    Settle(_citizens.Stand(Look.Woman, Romans.Fists, "", squad, stand[k], -out_, transform), shelter[k], out_, 0f);
+                    DuelistBrain one = _citizens.Stand(Look.Woman, Romans.Fists, "", squad, stand[k], -out_, transform);
+                    _women.Add(one.Self);
+                    Settle(one, shelter[k], out_, 0f);
                     yield return null;
                 }
             }

@@ -54,6 +54,9 @@ namespace MedievalCombat.Invasions
         /// <summary>When the player is on his feet again, and when he begins to watch the others.</summary>
         private float _returnsAt = float.PositiveInfinity, _watchesFrom = float.PositiveInfinity;
         private const float WatchesAfter = 3f;
+        private float _fellAt = float.NegativeInfinity;
+        /// <summary>How long the player has been lying there (s), if he does.</summary>
+        public float SinceHeFell => Time.time - _fellAt;
 
         /// <summary>The invasion that goes on in this scene; null where there is none.</summary>
         public static Invasion Active { get; private set; }
@@ -282,6 +285,7 @@ namespace MedievalCombat.Invasions
             }
 
             (_returnsAt, _watchesFrom) = (_plan.MadeUp ? Time.time + Reinforcements.ReadyAfter : float.PositiveInfinity, Time.time + WatchesAfter);
+            _fellAt = Time.time;
             _look.Held = true;
             _senators.LoseLeader();
             if (!_plan.MadeUp && _plan.Defended)
@@ -296,7 +300,7 @@ namespace MedievalCombat.Invasions
             List<MeleeCombatant> his = Alive(_garrison.His);
             if (his.Count == 0)
             {
-                his = _garrison.Men.Where(m => m != null && !m.IsDead).ToList();
+                his = _garrison.Fighters.ToList();
             }
 
             return his.Count > 0 ? his : _senators.Refuges.SelectMany(r => Alive(r.Senators)).ToList();

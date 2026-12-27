@@ -166,8 +166,8 @@ namespace MedievalCombat.Invasions
             return true;
         }
 
-        /// <summary>Nobody comes for the fallen, and of this road's men only archers are left.</summary>
-        private bool AreAllThatIsLeft(Road road) => !_plan.MadeUp && road.Stormers.Standing + road.Climbers.Standing + road.Riders.Standing == 0;
+        /// <summary>Nobody comes for the fallen, and of this road's men only archers on foot are left, and maybe the chief: now all of them have to lend a hand.</summary>
+        private bool AreAllThatIsLeft(Road road) => !_plan.MadeUp && road.Musters.Where(m => m != road.Bowmen).Sum(m => m.Standing) <= (road.Chief != null ? 1 : 0);
 
         /// <summary>The men of this band may be told to carry a ladder or to push the ram: archers only when nobody else is left to do it.</summary>
         private bool LendsAHand(Band band) => band.Kind != Kind.Bowmen || AreAllThatIsLeft(band.Road);

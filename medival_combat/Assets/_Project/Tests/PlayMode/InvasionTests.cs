@@ -346,23 +346,30 @@ namespace MedievalCombat.Tests
 
         /// <summary>He is watched for as long as it would take him to come back if anybody did: 15 s.</summary>
         [UnityTest]
-        public IEnumerator WhoFallsStaysDown_HeLooksOn_AndWithTheLastOfThemTheCityIsHeld()
+        public IEnumerator WhenHeFalls_HeStaysDownAndLooksOn_AndNobodyComesForTheOthers()
+        {
+            yield return LoadInvasion("wall", 12, defended: true);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            int ours = invasion.Garrison.Raised;
+            Fell(invasion.Player);
+            yield return Until(() => invasion.IsWatching, 5f, "he looks on");
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<Spectator>().Watched, Is.Not.Null);
+            Fell(invasion.Garrison.His.Members[0].GetComponent<MeleeCombatant>());
+            yield return new WaitForSeconds(Reinforcements.ReadyAfter + 1f);
+            Assert.That((invasion.Player.IsDead, invasion.Garrison.Raised, invasion.Current), Is.EqualTo((true, ours, Invasion.State.Fighting)));
+        }
+
+        [UnityTest]
+        public IEnumerator WhenTheLastOfThemFallsBeforeTheFiveShutGates_TheCityIsHeld()
         {
             yield return LoadInvasion("wall", 0, defended: true, climbers: 10, stormers: 10, gates: InvasionRoads.Gates);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
             Horde horde = invasion.Horde;
-            Assert.That(Enumerable.Range(0, InvasionRoads.Gates).Select(g => horde.IsShut(g) && horde.RamOf(g) != null && horde.WallsOf(g) != null), Is.All.True, "every gate is shut, and a ram and ladders are before it");
-            int all = horde.Standing, ours = invasion.Garrison.Raised;
-            Fell(invasion.Player);
-            yield return Until(() => invasion.IsWatching, 5f, "he looks on");
-            Assert.That(UnityEngine.Object.FindAnyObjectByType<Spectator>().Watched, Is.Not.Null);
-            Fell(horde.Men[0]);
-            yield return new WaitForSeconds(Reinforcements.ReadyAfter + 1f);
-            Assert.That((invasion.Player.IsDead, invasion.Garrison.Raised, invasion.Current), Is.EqualTo((true, ours, Invasion.State.Fighting)), "nobody has come back");
-            Assert.That(horde.Standing, Is.LessThan(all));
-
+            Assert.That(Enumerable.Range(0, InvasionRoads.Gates).Select(g => horde.IsShut(g) && horde.RamOf(g) != null && horde.WallsOf(g) != null), Is.All.True, "a ram and ladders before every gate");
             foreach (MeleeCombatant man in horde.Men.Where(m => m != null && !m.IsDead).ToArray())
             {
                 Fell(man);

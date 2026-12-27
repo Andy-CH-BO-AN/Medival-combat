@@ -730,11 +730,12 @@ namespace MedievalCombat.Invasions
             }
 
             IEnumerable<DuelistBrain> OnFoot(bool its) => _bands.Where(b => b.Road == road && b.IsOnFoot && b.Storms && LendsAHand(b) && b.Flank == AtTheRam == its)
-                .SelectMany(b => b.Squad.Members).Where(m => m != null && m.Self != road.Chief);
+                .SelectMany(b => b.Squad.Members).Where(m => m != null && (m.Self != road.Chief || AreAllThatIsLeft(road)));
+            float helps = _plan.MadeUp || road.Stormers.Standing > 0 ? HelpAtTheRam : float.PositiveInfinity; // nobody else comes for it
             while (road.Ram.NeedsCrew && road.Ram.Crew < road.Ram.Places)
             {
                 Vector3 at = road.Ram.transform.position;
-                DuelistBrain next = Escalade.Nearest(at, OnFoot(its: true)) ?? Escalade.Nearest(at, OnFoot(its: false), HelpAtTheRam);
+                DuelistBrain next = Escalade.Nearest(at, OnFoot(its: true)) ?? Escalade.Nearest(at, OnFoot(its: false), helps);
                 if (next == null)
                 {
                     break;
