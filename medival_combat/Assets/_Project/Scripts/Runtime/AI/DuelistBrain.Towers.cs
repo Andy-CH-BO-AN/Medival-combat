@@ -395,7 +395,7 @@ namespace MedievalCombat.AI
             Vector3 at = transform.position;
             Crowd.Near(at, BowSight * 1.4f, Around);
             Around.RemoveAll(one => one == null || one.IsDead || !Sides.AreEnemies(_self, one) || _passedOver.Contains(one)
-                || (Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position)));
+                || IsNotHisToShoot(one));
             Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
             for (int look = 0; look < LooksAtOnce; look++)
             {
@@ -430,9 +430,10 @@ namespace MedievalCombat.AI
             }
 
             // Nobody better so far: he does not let go of the one he is aiming at.
-            bool keeps = opponent != null && !opponent.IsDead && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f && CanHit(opponent);
+            bool keeps = opponent != null && !opponent.IsDead && !IsNotHisToShoot(opponent) && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f && CanHit(opponent);
             return keeps ? opponent : null;
 
+            bool IsNotHisToShoot(MeleeCombatant one) => Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position);
             bool CanHit(MeleeCombatant one) => Sees(deck, one) && !(Mine != null && IsAmongHisOwn(one));
         }
 

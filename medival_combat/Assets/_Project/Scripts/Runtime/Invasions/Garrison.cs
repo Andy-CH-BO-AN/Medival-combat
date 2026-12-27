@@ -152,7 +152,7 @@ namespace MedievalCombat.Invasions
             taken.Add(post.Place);
             taken.AddRange(_takenGaps);
             bool onTheWall = post.Id == "wall";
-            yield return Fill(_his, levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
+            yield return Fill(_his, onTheWall ? BesideHim(post.Place) : levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
             if (onTheWall)
             {
                 // Told to go for the enemy they do not run out through a gate to him, but come back up when there is nobody left.
@@ -195,6 +195,23 @@ namespace MedievalCombat.Invasions
                 float theta = L.ExitTunnelDegrees[0] * Mathf.Deg2Rad;
                 return post.Id == "arena" ? L.Point(theta, L.OuterD + BesideOut) + L.Tangent(theta) * BesideAway : post.Place;
             }
+        }
+
+        /// <summary>For his archers on the wall: the gaps in the battlements nearest to him that nobody else has.</summary>
+        private List<Vector3> BesideHim(Vector3 him)
+        {
+            const float along = 45f, hisRoom = 1.5f, theirs = 1f;
+            var places = new List<Vector3>();
+            foreach ((Vector3 at, _) in Colosseum.GapsNear(him, along))
+            {
+                if (places.Count < HisSquad && (at - him).sqrMagnitude > hisRoom * hisRoom && !_takenGaps.Exists(t => (t - at).sqrMagnitude < theirs * theirs)
+                    && _levy.Ground.TryPlace(at, false, out Vector3 stand, 0.8f))
+                {
+                    places.Add(stand);
+                }
+            }
+
+            return places;
         }
 
         private Held Take(string name, Vector3 place, Vector3 facing)
@@ -557,7 +574,7 @@ namespace MedievalCombat.Invasions
                 {
                     held.Out = true;
                     LeaveTheirPlaces(held.Men);
-                    GoFor(held.Men, IsInTheArena);
+                    GoForInTheArena(held.Men, IsInTheArena);
                     held.Men.Waits = held.Rally;
                 }
 
@@ -695,12 +712,14 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>To the gate through which the enemy comes first; from then on they too go for one enemy after the other.</summary>
+        /// <summary>To the gate by which the enemy comes in first, through it or down from the wall beside it; from then on they too go for one enemy after the other.</summary>
         private void SendThePicked()
         {
+            const float down = 45f; // to the foot of the stairs from the wall, and some way into the streets
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
-                if (!_horde.IsShut(gate) && _horde.Near(_held[gate].Place, Near) >= Trouble)
+                bool shut = _horde.IsShut(gate);
+                if (_horde.Near(_held[gate].Place, shut ? down : Near, SameFloor, inside: shut) >= Trouble)
                 {
                     (_wentTo, _wentAt, _backAt) = (gate, Time.time, float.PositiveInfinity);
                     LetThePickedOut();

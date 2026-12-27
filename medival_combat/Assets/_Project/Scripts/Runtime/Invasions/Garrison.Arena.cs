@@ -83,7 +83,7 @@ namespace MedievalCombat.Invasions
         {
             Squad squad = _levy.Host.Raise(Sides.First);
             yield return Fill(squad, _levy.Places(place, facing, count, 1.6f, taken), facing, 0f);
-            GoFor(squad, IsOnTheSand);
+            GoForInTheArena(squad, IsOnTheSand);
             squad.Waits = place;
         }
 
@@ -131,7 +131,7 @@ namespace MedievalCombat.Invasions
             return x * x + z * z < 1f;
         }
 
-        /// <summary>From now on they go for one enemy after the other, as long as he is where they are to look; to a squad of which only some have come there, where the first of these is.</summary>
+        /// <summary>From now on they go for one enemy after the other, as long as he is where they are to look.</summary>
         private static void GoFor(Squad squad, System.Func<Vector3, bool> where)
         {
             (squad.Formed, squad.Abreast) = (Forming.AsItSees, 0);
@@ -139,13 +139,15 @@ namespace MedievalCombat.Invasions
             squad.Release();
             squad.Restless = true;
             squad.Ignores = at => !where(at);
+            squad.WayTo = enemy => where(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+        }
+
+        /// <summary>The same in the arena: they also go for those of a squad who have come there before the others.</summary>
+        private static void GoForInTheArena(Squad squad, System.Func<Vector3, bool> where)
+        {
+            GoFor(squad, where);
             squad.WayTo = enemy =>
             {
-                if (where(enemy.Centre))
-                {
-                    return enemy.Centre;
-                }
-
                 DuelistBrain one = enemy.Members.FirstOrDefault(m => m != null && !m.Self.IsDead && where(m.transform.position));
                 return one != null ? one.transform.position : (Vector3?)null;
             };
