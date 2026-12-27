@@ -209,34 +209,35 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator Riders_ChargeATestudo_RatherThanLooseMenFurtherOff()
+        public IEnumerator TwoSquadsOfRiders_BothChargeATestudoOfSpears_RatherThanArchersFurtherOff()
         {
             var men = new List<MeleeCombatant>();
-            yield return Close(men, "W_ArmingSword");
+            yield return Close(men, "W_Spear_OneHand");
             var host = _host.GetComponent<Host>();
             Squad testudo = host.Squads[0];
             testudo.Formed = Forming.Close;
-            var loose = new List<MeleeCombatant>();
+            var archers = new List<MeleeCombatant>();
             for (int i = 0; i < 6; i++)
             {
-                loose.Add(_world.Fighter(new Vector3((i - 2.5f) * 1.7f, 0f, -25f), 0f));
+                archers.Add(_world.Fighter(new Vector3((i - 2.5f) * 1.7f, 0f, -25f), 0f, "W_Bow"));
             }
 
-            List<MeleeCombatant> riders = Riders(4, 36f, 180f);
-            host.Enlist(Sides.First, loose);
-            host.Enlist(Sides.Second, riders);
+            List<MeleeCombatant> riders = Riders(8, 36f, 180f);
+            host.Enlist(Sides.First, archers);
+            host.Enlist(Sides.Second, riders, size: 4);
             yield return null;
-            Squad squad = riders[0].GetComponent<DuelistBrain>().Squad;
+            List<Squad> squads = host.Squads.Where(s => s.Side == Sides.Second).ToList();
+            Assert.That(squads.Count, Is.EqualTo(2));
             _host.AddComponent<Tactics>().Take(host, DuelField.Grassland, null, men[0]);
             float end = Time.time + 2f;
-            while (squad.Wedge == null)
+            while (squads.Any(s => s.Wedge == null))
             {
                 Assert.That(Time.time, Is.LessThan(end), "they do not charge");
                 yield return null;
             }
 
             Assert.That(testudo.Shell, Is.Not.Null, "it is still closed up");
-            Assert.That(squad.Wedge.Target, Is.SameAs(testudo));
+            Assert.That(squads.Select(s => s.Wedge.Target == testudo), Is.All.True, "the nearest, whoever they are and whoever else charges them");
         }
 
         [UnityTest]
