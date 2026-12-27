@@ -21,6 +21,9 @@ namespace MedievalCombat.AI
         /// <summary>Somebody pressed against a wall or a rail stands no further than this from the ground known (m).</summary>
         private const float Beside = 0.35f;
 
+        /// <summary>Somebody no further than this from where a way ends is got at from there (m).</summary>
+        private const float NearEnough = 1.5f;
+
         /// <summary>A rider upright in the saddle (m), and one who ducks (<see cref="Mounts.RiderPose"/>).</summary>
         private const float Upright = 2.7f, Ducking = 2.1f;
 
@@ -329,7 +332,7 @@ namespace MedievalCombat.AI
         /// </summary>
         public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way) => TryFindWay(from, to, riding, way, out _);
 
-        /// <param name="whole">It leads all the way there.</param>
+        /// <param name="whole">It leads all the way there, and not to the next best place on a roof's foot.</param>
         public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way, out bool whole)
         {
             whole = false;
@@ -340,7 +343,8 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            whole = _path.status == NavMeshPathStatus.PathComplete;
+            Vector3 off = end - to;
+            whole = _path.status == NavMeshPathStatus.PathComplete && Mathf.Abs(off.y) < OneFloor && off.x * off.x + off.z * off.z < NearEnough * NearEnough;
             int count = _path.GetCornersNonAlloc(Corners);
             for (int i = 1; i < count; i++)
             {

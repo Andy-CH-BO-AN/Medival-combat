@@ -566,7 +566,7 @@ namespace MedievalCombat.Tests
             yield return Until(() => onTheSand.Any(m => !m.IsDead && (m.transform.position - one.transform.position).magnitude < 3f), 40f, "one of them is with him");
         }
 
-        /// <summary>The seats are stepped over in an invasion: whoever steps that high must not strike his head on the arches below.</summary>
+        /// <summary>The seats are stepped over in an invasion: whoever steps that high must not strike his head on the arches below. It takes a while until the city stands, and then he walks 20 m of stairs.</summary>
         [UnityTest]
         public IEnumerator FromUnderTheStands_HeGetsUpToTheSeats_AndTheGroundIsWholeToTheImperialBox()
         {
@@ -587,6 +587,27 @@ namespace MedievalCombat.Tests
                 motor.SetMoveInput(Vector2.up, false);
                 yield return Until(() => (motor.transform.position - seats).magnitude < 1f, 15f, $"up the stairs to tier {tier}");
             }
+        }
+
+        /// <summary>With nobody else near they are the nearest he can get at; from the sand it is 60 m round by both stairs.</summary>
+        [UnityTest]
+        public IEnumerator OnTheSand_WithNobodyElseLeft_HeGoesUpToTheSenatorsInTheBox()
+        {
+            yield return LoadInvasion("wall", 0, defended: true, climbers: 10);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            invasion.Player.Health.SetMax(100000f);
+            foreach (MeleeCombatant man in invasion.Garrison.Men.Where(m => m != null && !m.IsDead).ToArray())
+            {
+                Fell(man);
+            }
+
+            MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead && m.OnLadder == null);
+            one.Health.SetMax(100000f);
+            one.GetComponent<DuelistBrain>().Hold(null); // whatever he was carrying
+            one.GetComponent<FirstPersonMotor>().Teleport(Vector3.up * 0.05f, 0f);
+            yield return Until(() => (one.transform.position - Colosseum.ImperialBox).magnitude < 5f, 60f, "he is up there");
         }
 
         /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>

@@ -75,7 +75,7 @@ namespace MedievalCombat.AI
                 }
 
                 _errand = value;
-                _hasNoWay = false;
+                _hasNoWay = _askedTheWay = false;
             }
         }
 

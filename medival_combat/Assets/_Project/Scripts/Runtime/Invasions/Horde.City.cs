@@ -89,8 +89,16 @@ namespace MedievalCombat.Invasions
         /// whom he is after himself so much nearer. Whom there is no way to he leaves alone for so long (s).
         /// </summary>
         private const float LooksRound = 3f, HigherIsFurther = 3f, OthersAreAfterHim = 1f, KeepsToHim = 6f, CannotGetAtHim = 20f;
-        private readonly List<(MeleeCombatant one, Vector3 at)> _prey = new List<(MeleeCombatant one, Vector3 at)>();
-        private readonly Dictionary<MeleeCombatant, int> _after = new Dictionary<MeleeCombatant, int>();
+        private readonly List<Hunted> _prey = new List<Hunted>();
+        private readonly Dictionary<MeleeCombatant, Hunted> _hunted = new Dictionary<MeleeCombatant, Hunted>();
+
+        /// <summary>One of the others in the city, and how many are after him.</summary>
+        private sealed class Hunted
+        {
+            public MeleeCombatant One;
+            public Vector3 At;
+            public int After;
+        }
 
         /// <summary>How many stand about in a gate or close behind it, with nobody to fight.</summary>
         public int IdleInTheGate { get; private set; }
@@ -99,13 +107,16 @@ namespace MedievalCombat.Invasions
         private void LetThemLoose()
         {
             _boundFor.Clear();
-            _after.Clear();
+            _hunted.Clear();
             _prey.Clear();
             foreach (MeleeCombatant one in MeleeCombatant.All)
             {
-                if (one.Side == Sides.First && !one.IsDead && (one.Weapon == null || !one.Weapon.IsBareHanded)) // the women in their houses are nobody to look for
+                // Not the women in their houses, and nobody out before a gate: he would run out to him and in again.
+                if (one.Side == Sides.First && !one.IsDead && (one.Weapon == null || !one.Weapon.IsBareHanded) && (one.transform.position is var at) && (at.y > Overhead || Garrison.IsWithin(at)))
                 {
-                    _prey.Add((one, one.transform.position));
+                    var hunted = new Hunted { One = one, At = at };
+                    _prey.Add(hunted);
+                    _hunted[one] = hunted;
                 }
             }
 
@@ -117,9 +128,9 @@ namespace MedievalCombat.Invasions
                     {
                         _boundFor[goal] = _boundFor.TryGetValue(goal, out int n) ? n + 1 : 1;
                     }
-                    else if (man != null && !man.Self.IsDead && man.Errand is Way { Prey: { } prey })
+                    else if (man != null && !man.Self.IsDead && man.Errand is Way { Prey: { } prey } && _hunted.TryGetValue(prey, out Hunted hunted))
                     {
-                        _after[prey] = _after.TryGetValue(prey, out int n) ? n + 1 : 1;
+                        hunted.After++;
                     }
                 }
             }
@@ -229,28 +240,27 @@ namespace MedievalCombat.Invasions
             if (prey == null || prey.IsDead || Time.time > way.Since + LooksRound)
             {
                 float least = float.PositiveInfinity;
-                MeleeCombatant next = null;
-                foreach ((MeleeCombatant one, Vector3 place) in _prey)
+                Hunted next = null;
+                foreach (Hunted one in _prey)
                 {
-                    Vector3 to = place - at;
-                    float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + (_after.TryGetValue(one, out int also) ? also * OthersAreAfterHim : 0f) - (one == prey ? KeepsToHim : 0f);
-                    if (cost < least && !man.LeavesAlone(one))
+                    Vector3 to = one.At - at;
+                    float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + one.After * OthersAreAfterHim - (ReferenceEquals(one.One, prey) ? KeepsToHim : 0f);
+                    if (cost < least && !man.LeavesAlone(one.One))
                     {
                         (least, next) = (cost, one);
                     }
                 }
 
-                if (next == null || way?.Prey != next)
+                if (next == null || way?.Prey != next.One)
                 {
-                    man.Errand = way = new Way { Prey = next, OnFoot = true };
+                    man.Errand = way = new Way { Prey = next?.One, OnFoot = true };
+                    if (next != null)
+                    {
+                        next.After++;
+                    }
                 }
 
-                if (next != null && next != prey)
-                {
-                    _after[next] = _after.TryGetValue(next, out int others) ? others + 1 : 1;
-                }
-
-                (prey, way.Since) = (next, Time.time);
+                (prey, way.Since) = (next?.One, Time.time);
             }
 
             way.Before = way.Place = prey != null ? prey.transform.position : at;

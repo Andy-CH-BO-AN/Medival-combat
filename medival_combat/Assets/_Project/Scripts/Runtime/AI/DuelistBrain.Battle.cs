@@ -565,6 +565,11 @@ namespace MedievalCombat.AI
         /// <summary>The way he asked for, when it is his turn.</summary>
         internal void FindWay()
         {
+            if (!_askedTheWay)
+            {
+                return; // he wants to go somewhere else since, and has not asked for that yet
+            }
+
             _askedTheWay = false;
             if (!_self.IsDead)
             {
