@@ -339,7 +339,7 @@ namespace MedievalCombat.AI
                 Collider by = Mine.Motor.HeldBy;
                 return _queues ? "a friend before him" : Mine.Leans ? "a man" : by == null ? Mine.Motor.HeldByWater ? "water" : Mine.Motor.WantsOn ? string.Empty : "he stands"
                     : by.GetComponentInParent<MedievalCombat.Mounts.Mount>() is { } mount ? mount.Rider != null ? "a horse" : "a loose horse"
-                    : by is CharacterController ? Testudo.Withstands(by.transform, Mine) ? "shields" : "a man" : "a wall";
+                    : by is CharacterController ? by.TryGetComponent(out DuelistBrain one) && one.InTestudo ? "shields" : "a man" : "a wall";
             }
         }
 

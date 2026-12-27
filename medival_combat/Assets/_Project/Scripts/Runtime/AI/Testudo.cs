@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using MedievalCombat.Combat;
-using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.AI
@@ -32,26 +31,6 @@ namespace MedievalCombat.AI
         /// <summary>He stands nearer to another place for so long before he changes to it (s).</summary>
         private const float Changes = 0.3f;
 
-        /// <summary>
-        /// Three riders this near to each other (m) who come at a gallop (m/s) break through it if they have so much
-        /// momentum between them (kg m/s): on horses in armour or beasts as heavy, not on common ones. For so long
-        /// nothing holds them (s).
-        /// </summary>
-        private const int Three = 3;
-        private const float Together = 4f, AtSpeed = 7f, BreakThrough = 22000f, GoThroughFor = 1.5f;
-        /// <summary>Who rides at it the way it looks itself, to within this (degrees), comes from behind.</summary>
-        private const float FromBehind = 60f;
-
-        /// <summary>Riders who come up against it from the front, no further before it than this and no further beside it than that (m), wear it down.</summary>
-        private const float PressedFrom = 4.5f, PressedBeside = 1.5f;
-
-        /// <summary>The shock of a horse that comes at it faster than this (m/s) wears it as much as pressing against it for so long (s): that of a common one at full gallop (kg m/s), a heavier one more.</summary>
-        private const float ShockFrom = 5f, ShockIsWorth = 8f, CommonGallop = 6000f;
-        private readonly HashSet<Mount> _shocks = new HashSet<Mount>();
-
-        private static readonly List<MeleeCombatant> Pressing = new List<MeleeCombatant>();
-        private static readonly List<Mount> Rush = new List<Mount>();
-
         private sealed class Place
         {
             public DuelistBrain Man;
@@ -66,7 +45,6 @@ namespace MedievalCombat.AI
         private readonly List<CharacterController> _bodies = new List<CharacterController>();
         private readonly int _files;
         private Vector3 _point, _facing, _velocity;
-        private float _pressed; // by how many riders, and how long (s)
         private float _spin; // radians per second, to the right positive
         private int _guestWants = -1;
         private float _guestSince;
@@ -95,8 +73,6 @@ namespace MedievalCombat.AI
         public MeleeCombatant Guest { get; set; }
         /// <summary>It has got two gaps too soon after each other, or has too few shields left.</summary>
         public bool IsBroken { get; private set; }
-        /// <summary>How long riders have pressed against it, added up (s); <see cref="Squad.Endures"/> is as much as it bears.</summary>
-        public float Pressed => _pressed;
         /// <summary>From its front rank to its last (m).</summary>
         public float Depth => (Rows - 1) * Behind;
         public float Width => (_files - 1) * Beside;
@@ -105,8 +81,7 @@ namespace MedievalCombat.AI
         // ------------------------------------------------------------------ who stands where
 
         /// <summary>
-        /// The widest shields in front and then at the ends, of men who can thrust past them. In the middle those
-        /// with axes, and who has no shield at the back.
+        /// The widest shields in front and then at the ends, and who has no shield at the back.
         /// </summary>
         private IEnumerable<DuelistBrain> InOrder(IReadOnlyList<DuelistBrain> men, int count)
         {
@@ -128,7 +103,7 @@ namespace MedievalCombat.AI
             return placed;
         }
 
-        private static float Worth(DuelistBrain man) => !man.Self.ShieldActive ? -1f : (man.Self.CanThrust ? 10f : 0f) + WidthOf(man.Self);
+        private static float Worth(DuelistBrain man) => man.Self.ShieldActive ? WidthOf(man.Self) : -1f;
 
         private static float WidthOf(MeleeCombatant man)
         {
@@ -227,37 +202,9 @@ namespace MedievalCombat.AI
                 place.WasDown = man.IsDown;
             }
 
-            WearDown();
             Welcome();
             CloseUp();
             IsBroken |= shields < FewestShields;
-        }
-
-        /// <summary>However well they stand, the weight of horses pushes them back step by step.</summary>
-        private void WearDown()
-        {
-            if (float.IsPositiveInfinity(_squad.Endures))
-            {
-                return;
-            }
-
-            Vector3 aside = Vector3.Cross(Vector3.up, _facing);
-            Crowd.Near(_point, PressedFrom + Width * 0.5f + PressedBeside, Pressing);
-            foreach (MeleeCombatant one in Pressing)
-            {
-                Vector3 off = one.transform.position - _point;
-                float before = Vector3.Dot(off, _facing);
-                if (one.Ride != null && one.Side != _squad.Side && before > 0f && before < PressedFrom && Mathf.Abs(Vector3.Dot(off, aside)) < Width * 0.5f + PressedBeside)
-                {
-                    _pressed += Time.deltaTime;
-                    if (one.Ride.Motor.Speed > ShockFrom && _shocks.Add(one.Ride))
-                    {
-                        _pressed += ShockIsWorth * MomentumOf(one.Ride) / CommonGallop;
-                    }
-                }
-            }
-
-            IsBroken |= _pressed > _squad.Endures;
         }
 
         private void Gap(int place, bool there)
@@ -267,12 +214,6 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            OpenGap();
-        }
-
-        /// <summary>Somebody or something has made a hole in it.</summary>
-        internal void OpenGap()
-        {
             _gaps.RemoveAll(at => Time.time > at + GapsWithin);
             _gaps.Add(Time.time);
             IsBroken |= _gaps.Count >= TooManyGaps;
@@ -321,47 +262,6 @@ namespace MedievalCombat.AI
             }
 
             return -1;
-        }
-
-        // ------------------------------------------------------------------ riders
-
-        private readonly Dictionary<Mount, float> _through = new Dictionary<Mount, float>();
-
-        /// <summary>
-        /// This man stands in a shield wall that the mount cannot ride down: it stops before it as before any wall.
-        /// Only from behind, or when three heavy ones come together at speed, is it ridden over.
-        /// </summary>
-        public static bool Withstands(Transform man, Mount mount) =>
-            man.TryGetComponent(out DuelistBrain one) && one.InTestudo && one.Squad.Shell.Holds(one, mount);
-
-        private static float MomentumOf(Mount mount) => mount.Definition.Momentum(mount.Motor.Speed);
-
-        private bool Holds(DuelistBrain man, Mount mount)
-        {
-            if (man.IsDown || man.Self.ShieldHold == ShieldHold.AtHisSide || mount.Rider == null || Sides.AreFriends(man.Self, mount.Health)
-                || Vector3.Angle(mount.transform.forward, _facing) < FromBehind || (_through.TryGetValue(mount, out float until) && Time.time < until))
-            {
-                return false;
-            }
-
-            Rush.Clear();
-            foreach (Mount other in Mount.All)
-            {
-                if (!other.IsDead && other.Rider != null && other.Motor.Speed >= AtSpeed && (other.transform.position - mount.transform.position).sqrMagnitude < Together * Together
-                    && Vector3.Angle(other.transform.forward, mount.transform.forward) < 45f && !Sides.AreFriends(man.Self, other.Health))
-                {
-                    Rush.Add(other);
-                }
-            }
-
-            Rush.Sort((a, b) => MomentumOf(b).CompareTo(MomentumOf(a)));
-            if (Rush.Count < Three || MomentumOf(Rush[0]) + MomentumOf(Rush[1]) + MomentumOf(Rush[2]) < BreakThrough)
-            {
-                return true;
-            }
-
-            Rush.ForEach(m => _through[m] = Time.time + GoThroughFor);
-            return false;
         }
 
         // ------------------------------------------------------------------ the guest

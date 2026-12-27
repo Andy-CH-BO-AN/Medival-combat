@@ -51,7 +51,7 @@ Allowed `<TYPE>` values:
 - `CHORE:` maintenance: packages, project settings, `.gitignore`, tooling
 - `CI:` continuous integration configuration or scripts
 
-When a PR delivers (part of) a milestone from `docs/survey.md`, put the milestone
+When a PR delivers (part of) a milestone (planned in a GitHub issue), put the milestone
 first in the summary: `FEATURE: M0 first-person controller and test arena`.
 
 ## Branch format

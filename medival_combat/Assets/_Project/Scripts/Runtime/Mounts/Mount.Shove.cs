@@ -9,7 +9,7 @@ namespace MedievalCombat.Mounts
     /// <summary>
     /// Too slow to run anybody down it is still far heavier than a man: in a press, where its rider has to get through,
     /// it leans on whoever stands before it on foot, until he gives way and it is past him. One after the other, sooner
-    /// the heavier it is and the more horses push behind it. A wall of shields that holds is another matter (<see cref="Testudo"/>).
+    /// the heavier it is and the more horses push behind it.
     /// </summary>
     public sealed partial class Mount
     {
@@ -93,7 +93,7 @@ namespace MedievalCombat.Mounts
                 }
 
                 if (along < 0f || along > half + PressedBack || Mathf.Abs(Vector3.Dot(to, transform.right)) > beside || Mathf.Abs(to.y) > Definition.Height
-                    || _passed.Contains(one.Health) || Testudo.Withstands(one.transform, this))
+                    || _passed.Contains(one.Health))
                 {
                     continue;
                 }
