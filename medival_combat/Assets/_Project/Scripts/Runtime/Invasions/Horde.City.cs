@@ -112,7 +112,7 @@ namespace MedievalCombat.Invasions
             foreach (MeleeCombatant one in MeleeCombatant.All)
             {
                 // Not the women in their houses, and nobody out before a gate: he would run out to him and in again.
-                if (one.Side == Sides.First && !one.IsDead && (one.Weapon == null || !one.Weapon.IsBareHanded) && (one.transform.position is var at) && (at.y > Overhead || Garrison.IsWithin(at)))
+                if (one.Side == Sides.First && !one.IsDead && (one == _levy.Player || one.Weapon == null || !one.Weapon.IsBareHanded) && (one.transform.position is var at) && (at.y > Overhead || Garrison.IsWithin(at)))
                 {
                     var hunted = new Hunted { One = one, At = at };
                     _prey.Add(hunted);
