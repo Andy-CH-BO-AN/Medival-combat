@@ -75,11 +75,15 @@ namespace MedievalCombat.AI
                 }
 
                 _errand = value;
+                _hasNoWay = false;
             }
         }
 
         /// <summary>He goes about on his own.</summary>
         public bool IsOnHisOwn => _errand != null;
+
+        /// <summary>He is as near to where his errand leads as he gets, and has nobody to fight: no way goes on from there.</summary>
+        public bool HasNoWay => _hasNoWay && _errand != null && opponent == null;
 
         /// <summary>He storms a place, or is in the way there: straight on.</summary>
         private bool PushesOn => _errand != null ? _errand.PushesOn : Squad != null && Squad.Presses;
@@ -229,12 +233,14 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>He leaves this one alone for so long (s), and takes the next.</summary>
-        private void LeaveAlone(MeleeCombatant one, float seconds)
+        internal void LeaveAlone(MeleeCombatant one, float seconds)
         {
             _leftAlone.RemoveAll(left => left.one == one || Time.time >= left.until);
             _leftAlone.Add((one, Time.time + seconds));
             _leansOutFor = _leansOutFor == one ? null : _leansOutFor;
         }
+
+        internal bool LeavesAlone(MeleeCombatant one) => _leftAlone.Exists(left => left.one == one && Time.time < left.until);
 
         /// <summary>He has left this one alone, and it is no use to look at him again yet: in the saddle, as long as he stays where no horse gets to.</summary>
         private bool IsLeftAlone(MeleeCombatant one, Vector3 at)

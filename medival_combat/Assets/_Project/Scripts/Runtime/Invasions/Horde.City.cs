@@ -33,9 +33,9 @@ namespace MedievalCombat.Invasions
         private sealed class Way : Errand
         {
             public Goal Goal;
+            /// <summary>On foot in the city it is one of the others he goes for.</summary>
+            public MeleeCombatant Prey;
             public float Since, ThereSince = float.PositiveInfinity;
-            /// <summary>What he wants is in the arena: he goes in by way of this place, each by another. Null: he is in, or it is not there.</summary>
-            public Vector3? By;
             /// <summary>The road he comes in by, and how far to the right of its middle he rode when he set out (m).</summary>
             public Road Road;
             public float Aside;
@@ -80,17 +80,17 @@ namespace MedievalCombat.Invasions
         /// <summary>Riding in they mind only whoever is this near (m).</summary>
         private const float SightOnTheRoad = 16f;
 
-        /// <summary>
-        /// What lies no further out than this is in the middle of the arena (m from the edge of the sand). To get there each picks one of so
-        /// many ways in, those nearest to him: the shortest would be the same for all, and most of them are only broad enough for one or two.
-        /// </summary>
-        private const float DeepInTheArena = 12f;
-        private const int WaysHeKnows = 8;
-        /// <summary>He has come out of it this near to its end (m), or of another one so near to the edge of the sand: on it, or on the terrace over it (m).</summary>
-        private const float IsThrough = 3f, IsInside = 2.5f;
-
         private readonly Dictionary<DuelistBrain, Track> _tracks = new Dictionary<DuelistBrain, Track>();
         private readonly Dictionary<Goal, int> _boundFor = new Dictionary<Goal, int>();
+
+        /// <summary>
+        /// On foot: so often he looks whether another is nearer now (s); one so much higher or lower counts as so many times as far, for the
+        /// way there goes round by the stairs; for everybody who is after somebody already he is this much further (m), and he
+        /// whom he is after himself so much nearer. Whom there is no way to he leaves alone for so long (s).
+        /// </summary>
+        private const float LooksRound = 3f, HigherIsFurther = 3f, OthersAreAfterHim = 1f, KeepsToHim = 6f, CannotGetAtHim = 20f;
+        private readonly List<(MeleeCombatant one, Vector3 at)> _prey = new List<(MeleeCombatant one, Vector3 at)>();
+        private readonly Dictionary<MeleeCombatant, int> _after = new Dictionary<MeleeCombatant, int>();
 
         /// <summary>How many stand about in a gate or close behind it, with nobody to fight.</summary>
         public int IdleInTheGate { get; private set; }
@@ -99,6 +99,16 @@ namespace MedievalCombat.Invasions
         private void LetThemLoose()
         {
             _boundFor.Clear();
+            _after.Clear();
+            _prey.Clear();
+            foreach (MeleeCombatant one in MeleeCombatant.All)
+            {
+                if (one.Side == Sides.First && !one.IsDead && (one.Weapon == null || !one.Weapon.IsBareHanded)) // the women in their houses are nobody to look for
+                {
+                    _prey.Add((one, one.transform.position));
+                }
+            }
+
             foreach (Band band in _bands)
             {
                 foreach (DuelistBrain man in band.Squad.Members)
@@ -106,6 +116,10 @@ namespace MedievalCombat.Invasions
                     if (man != null && !man.Self.IsDead && man.Errand is Way { Goal: { } goal })
                     {
                         _boundFor[goal] = _boundFor.TryGetValue(goal, out int n) ? n + 1 : 1;
+                    }
+                    else if (man != null && !man.Self.IsDead && man.Errand is Way { Prey: { } prey })
+                    {
+                        _after[prey] = _after.TryGetValue(prey, out int n) ? n + 1 : 1;
                     }
                 }
             }
@@ -143,7 +157,7 @@ namespace MedievalCombat.Invasions
         {
             Road road = band.Road;
             var way = man.Errand as Way;
-            bool inside = way != null && way.Goal != band.Gate ? d < C.WallD + 6f : d < C.WallD - 3f && at.y < Overhead;
+            bool inside = way != null && way.Goal != band.Gate ? d < C.WallD + 6f : (d < C.WallD - 3f && at.y < Overhead) || (man.Self.Ride == null && !road.WallHeld && at.y > Overhead && d < C.WallD + 6f && man.Self.OnLadder == null); // up on the wall, and nobody holds it
             Vector3 gate = band.Gate.Place;
             float left = Flat(at - gate).magnitude;
             bool rides = man.Self.Ride != null;
@@ -184,46 +198,69 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
+            if (!rides)
+            {
+                Hunt(man, way, at);
+                return;
+            }
+
             if (way?.Goal == null || way.Leaves || way.Goal == band.Gate || IsDoneWith(way, man, at))
             {
                 bool isFirst = way?.Goal == null || way.Goal == band.Gate;
                 Goal goal = isFirst && band.Then != null && IsWorthIt(band.Then, band) ? band.Then : Next(band, at, way?.Goal);
-                man.Errand = way = new Way { Goal = goal, Since = Time.time, OnFoot = goal.OnFoot, By = rides || d < L.OuterD ? null : WayIn(goal, at) };
+                man.Errand = way = new Way { Goal = goal, Since = Time.time, OnFoot = goal.OnFoot };
                 _boundFor[goal] = _boundFor.TryGetValue(goal, out int n) ? n + 1 : 1;
             }
 
-            if (way.Goal.Prey?.Leader != null)
-            {
-                way.Goal.Place = way.Goal.Prey.Leader.transform.position;
-            }
-
-            if (way.By is Vector3 by && (d < IsInside || (by - at).sqrMagnitude < IsThrough * IsThrough))
-            {
-                way.By = null;
-            }
-
-            (way.Before, way.Place) = way.By is Vector3 first ? (first, first) : (way.Goal.Before, way.Goal.Place);
-            way.PushesOn = left < OutOfTheWay && rides;
+            (way.Before, way.Place) = (way.Goal.Before, way.Goal.Place);
+            way.PushesOn = left < OutOfTheWay;
         }
 
-        /// <summary>Which way he goes into the arena, if what he wants is in there.</summary>
-        private Vector3? WayIn(Goal goal, Vector3 at)
+        /// <summary>On foot in the city he goes for whoever is nearest, by the shortest way, and when that one has fallen or cannot be got at for the next.</summary>
+        private void Hunt(DuelistBrain man, Way way, Vector3 at)
         {
-            C.Locate(goal.Place.x, goal.Place.z, out _, out float deep);
-            if (deep > DeepInTheArena)
+            MeleeCombatant prey = way?.Prey;
+            if (prey != null && man.HasNoWay)
             {
-                return null;
+                man.LeaveAlone(prey, CannotGetAtHim);
+                prey = null;
             }
 
-            List<(Vector3 arch, Vector3 inside)> near = Colosseum.WaysIn.OrderBy(w => Flat(w.arch - at).sqrMagnitude).Take(WaysHeKnows).ToList();
-            return near[_levy.Random.Next(near.Count)].inside;
+            if (prey == null || prey.IsDead || Time.time > way.Since + LooksRound)
+            {
+                float least = float.PositiveInfinity;
+                MeleeCombatant next = null;
+                foreach ((MeleeCombatant one, Vector3 place) in _prey)
+                {
+                    Vector3 to = place - at;
+                    float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + (_after.TryGetValue(one, out int also) ? also * OthersAreAfterHim : 0f) - (one == prey ? KeepsToHim : 0f);
+                    if (cost < least && !man.LeavesAlone(one))
+                    {
+                        (least, next) = (cost, one);
+                    }
+                }
+
+                if (next == null || way?.Prey != next)
+                {
+                    man.Errand = way = new Way { Prey = next, OnFoot = true };
+                }
+
+                if (next != null && next != prey)
+                {
+                    _after[next] = _after.TryGetValue(next, out int others) ? others + 1 : 1;
+                }
+
+                (prey, way.Since) = (next, Time.time);
+            }
+
+            way.Before = way.Place = prey != null ? prey.transform.position : at;
         }
 
         /// <summary>There is nobody left there to look for, he has looked about there, or he does not get there.</summary>
         private static bool IsDoneWith(Way way, DuelistBrain man, Vector3 at)
         {
             Goal goal = way.Goal;
-            if (Time.time > way.Since + GivesItUp || goal.Refuge is { Left: 0 } || goal.Prey is { Standing: 0 })
+            if (Time.time > way.Since + GivesItUp || goal.Refuge is { Left: 0 })
             {
                 return true;
             }
@@ -267,7 +304,7 @@ namespace MedievalCombat.Invasions
         // ------------------------------------------------------------------ how they get on
 
         private const string FileName = "invasion-bands.csv";
-        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing";
+        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing,no_way,asking,ways,part_ways";
         private const float WritesEvery = 5f;
         private float _nextWrite;
         private bool _hasFile;
@@ -294,7 +331,7 @@ namespace MedievalCombat.Invasions
 
             foreach (Band band in _bands)
             {
-                int standing = 0, riding = 0, fighting = 0, men = 0, horses = 0, queues = 0;
+                int standing = 0, riding = 0, fighting = 0, men = 0, horses = 0, queues = 0, noWay = 0;
                 DuelistBrain first = null;
                 float nearest = float.PositiveInfinity;
                 foreach (DuelistBrain man in band.Squad.Members)
@@ -304,6 +341,7 @@ namespace MedievalCombat.Invasions
                         standing++;
                         riding += man.Self.Ride != null ? 1 : 0;
                         fighting += man.Opponent != null ? 1 : 0;
+                        noWay += man.HasNoWay ? 1 : 0;
                         string by = man.HeldUpBy;
                         men += by is "a man" or "shields" ? 1 : 0;
                         horses += by is "a horse" or "a loose horse" ? 1 : 0;
@@ -316,7 +354,7 @@ namespace MedievalCombat.Invasions
                 text.Append(FormattableString.Invariant($"{Time.time - _chargedAt:0},{band.Road.Gate},{band.Kind},{standing},{riding},{NameOf(band)},{Metres(band.Road.Gate, band.Squad.Centre):0},"))
                     .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why},"))
                     .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(first != null ? nearest : 0f):0},"))
-                    .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues}")).Append('\n');
+                    .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues},{noWay},{_levy.Host.Asking},{_levy.Host.Ways},{_levy.Host.PartWays}")).Append('\n');
             }
 
             try
@@ -343,7 +381,7 @@ namespace MedievalCombat.Invasions
         private string NameOf(Band band)
         {
             Goal goal = band.Goal;
-            return band.IsIn ? band.Inside > 0 ? "city" : "gate" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Prey != null ? "wall" : goal.Outside != null ? "away" : "square";
+            return band.IsIn ? band.Inside > 0 ? "city" : "gate" : goal == band.Gate ? "gate" : goal == band.Climb ? "ladder" : goal == _his ? "post" : goal.Refuge != null ? "senators" : goal.Outside != null ? "away" : "square";
         }
 
         private string WhyOf(Band band)

@@ -137,7 +137,6 @@ namespace MedievalCombat.Invasions
             _reader = _combatInput.GetComponent<PlayerInputReader>();
             _pauseMenu = FindAnyObjectByType<PauseMenu>();
             plan.Soldiers.Dress(_player, plan.Player.Look);
-            Levy.LetClimbSeats(_player);
             HoldPlayer(true);
         }
 
@@ -151,6 +150,7 @@ namespace MedievalCombat.Invasions
             yield return null; // the arena has been built
             var city = FindAnyObjectByType<Colosseum>();
             city.FinishCity();
+            _player.GetComponent<FirstPersonMotor>().StepAt = city.StepAt;
             PlacePlayer();
             PropMaterials props = city.Stuff;
             BandagePlace.BuildAll(transform, _player, props);
@@ -167,7 +167,7 @@ namespace MedievalCombat.Invasions
             yield return null;
             yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true, onFoot: city.SeatSlopes);
             var thrift = gameObject.AddComponent<Thrift>();
-            var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>());
+            var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>(), city);
             if (_plan.Defended)
             {
                 Citizens citizens = gameObject.AddComponent<Citizens>().Take(levy, city);

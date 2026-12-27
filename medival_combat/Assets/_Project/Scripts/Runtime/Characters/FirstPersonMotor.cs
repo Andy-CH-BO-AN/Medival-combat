@@ -48,6 +48,10 @@ namespace MedievalCombat.Characters
         private Vector3 _knockback;
         private float _knockbackDamping;
         private float _highest = float.NegativeInfinity; // since he last stood
+        private float _ownStep, _nextStep;
+
+        /// <summary>How high he steps up, where that is not the same everywhere (m); no answer: as high as he is made to.</summary>
+        public Func<Vector3, float?> StepAt { get; set; }
 
         public Transform CameraAnchor => cameraAnchor;
         public float Pitch => _pitch;
@@ -78,6 +82,7 @@ namespace MedievalCombat.Characters
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            _ownStep = _controller.stepOffset;
             // Others stop him with their capsules. Their limbs are posed anew every frame, right into him in a
             // crowd: getting clear of an arm above him, he would be put down through the ground.
             _controller.excludeLayers = LayerMask.GetMask(Mannequin.LimbsLayerName);
@@ -211,6 +216,12 @@ namespace MedievalCombat.Characters
 
             // In the air he goes as far as at the mean of his speed before and after this step: as high in long frames as in short ones.
             float rises = _timeSinceGrounded > 0f && (_controller.collisionFlags & CollisionFlags.Above) == 0 ? _verticalVelocity - gravity * dt * 0.5f : _verticalVelocity;
+            if (StepAt != null && Time.time >= _nextStep)
+            {
+                _nextStep = Time.time + 0.1f;
+                _controller.stepOffset = StepAt(transform.position) ?? _ownStep;
+            }
+
             _controller.Move((_planarVelocity + Vector3.up * rises) * dt + shove);
             WatchTheFall();
         }

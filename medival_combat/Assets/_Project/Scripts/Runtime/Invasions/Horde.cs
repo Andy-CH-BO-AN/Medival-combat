@@ -200,8 +200,6 @@ namespace MedievalCombat.Invasions
             public bool OnFoot;
             /// <summary>The senators who hide there; null: none.</summary>
             public Refuge Refuge;
-            /// <summary>Whom they want there; the place is where he stands.</summary>
-            public Squad Prey;
             /// <summary>It lies out on the road before this gate; null: in the city, or in the gate they come through.</summary>
             public int? Outside;
         }
@@ -213,7 +211,7 @@ namespace MedievalCombat.Invasions
         private GermanDress _dress;
         private InvasionPlan _plan;
         private Goal _his;
-        private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>(), _climbs = new List<Goal>();
+        private readonly List<Goal> _hunts = new List<Goal>(), _roams = new List<Goal>();
         private bool _charges, _coming, _leaves;
         /// <summary>A chief fell before they had set out.</summary>
         private bool _lostOneEarly;
@@ -624,12 +622,6 @@ namespace MedievalCombat.Invasions
         /// <param name="last">Where they have just been.</param>
         private Goal Next(Band band, Vector3 from, Goal last)
         {
-            Goal climb = _climbs.Find(c => c.Prey.Standing > 0);
-            if (climb != null && _levy.Random.NextDouble() < 0.2)
-            {
-                return climb;
-            }
-
             Goal best = null;
             float least = float.PositiveInfinity;
             foreach (Goal goal in _hunts.Where(h => h.Refuge.Left > 0).Append(_his).Where(g => IsWorthIt(g, band)))
@@ -1032,36 +1024,6 @@ namespace MedievalCombat.Invasions
             return null;
         }
 
-        /// <summary>The way up to these is free now: some of them get off here and go for them.</summary>
-        /// <param name="rally">Below them, behind the gate: they leave their horses further up the street, out of the way.</param>
-        public void GoUpTo(Squad prey, Vector3 rally)
-        {
-            const float further = OutOfTheWay + 6f;
-            C.Locate(rally.x, rally.z, out float theta, out float d);
-            _climbs.Add(new Goal { Before = L.Point(theta, d - further), Place = rally, OnFoot = true, Prey = prey });
-        }
-
-        /// <summary>The way up to them is held again: whoever was after them goes elsewhere.</summary>
-        public void LeaveBe(Squad prey)
-        {
-            _climbs.RemoveAll(c => c.Prey == prey);
-            foreach (Band band in _bands)
-            {
-                if (band.Goal.Prey == prey)
-                {
-                    Send(band, Next(band));
-                }
-
-                foreach (DuelistBrain man in band.Squad.Members)
-                {
-                    if (man != null && man.Errand is Way way && way.Goal?.Prey == prey)
-                    {
-                        way.Since = float.NegativeInfinity; // at the next look he goes elsewhere
-                    }
-                }
-            }
-        }
-
         private static void Send(Band band, Goal goal)
         {
             (band.Goal, band.ThereSince) = (goal, float.PositiveInfinity);
@@ -1091,11 +1053,6 @@ namespace MedievalCombat.Invasions
             if (band.Storms)
             {
                 Storm(band);
-            }
-
-            if (band.Goal.Prey?.Leader != null)
-            {
-                band.Goal.Place = band.Goal.Prey.Leader.transform.position;
             }
 
             if (KeepsTheWallUnderFire(band))

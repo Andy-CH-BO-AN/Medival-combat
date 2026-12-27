@@ -45,7 +45,9 @@ namespace MedievalCombat.AI
 
         private readonly List<Vector3> _way = new List<Vector3>();
         private Vector3 _wayGoal;
-        private bool _askedTheWay;
+        private bool _askedTheWay, _asksAnew, _hasNoWay;
+        private float _askedAt = float.NegativeInfinity, _asksAgainAt;
+        private Vector3 _straightUntil;
         private bool _straight = true;
         private float _nextStraight;
         private float _nextSearch;
@@ -463,19 +465,22 @@ namespace MedievalCombat.AI
             if (Time.time >= _nextStraight)
             {
                 _nextStraight = Time.time + 0.3f;
-                _straight = NavGround.Current == null || NavGround.Current.IsStraight(at, goal, riding, out _);
+                _straight = NavGround.Current == null || NavGround.Current.IsStraight(at, goal, riding, out _straightUntil);
             }
 
             Vector3 next = goal;
             if (_straight)
             {
                 _way.Clear();
+                _hasNoWay = false;
             }
             else
             {
-                if (!_askedTheWay && (_way.Count == 0 || (goal - _wayGoal).sqrMagnitude > 9f))
+                // The further off somebody is, the further he may go before the way to him is another one.
+                bool isElsewhere = (goal - _wayGoal).sqrMagnitude > Mathf.Max(9f, (goal - at).sqrMagnitude * 0.04f);
+                if (!_askedTheWay && (_way.Count == 0 || isElsewhere || _asksAnew) && (isElsewhere || Time.time >= _asksAgainAt))
                 {
-                    _askedTheWay = true;
+                    (_askedTheWay, _asksAnew, _askedAt) = (true, false, Time.time);
                     _wayGoal = goal;
                     if (Host != null)
                     {
@@ -493,7 +498,7 @@ namespace MedievalCombat.AI
                     _way.RemoveAt(0);
                 }
 
-                next = _way.Count > 0 ? _way[0] : at;
+                next = _way.Count > 0 ? _way[0] : _askedTheWay && !riding ? _straightUntil : at; // until he knows the way he goes on as far as it is straight
                 if (!riding && TakesAWallLadder(ref next))
                 {
                     if (_self.OnLadder == null)
@@ -563,7 +568,16 @@ namespace MedievalCombat.AI
             _askedTheWay = false;
             if (!_self.IsDead)
             {
-                NavGround.Current?.TryFindWay(transform.position, _wayGoal, Mine != null, _way);
+                Vector3 at = transform.position;
+                const float hardlyOn = 2f, asksAgainAfter = 1f;
+                bool whole = true, found = NavGround.Current != null && NavGround.Current.TryFindWay(at, _wayGoal, Mine != null, _way, out whole);
+                _hasNoWay = !found || (!whole && Flat(_way[_way.Count - 1] - at).sqrMagnitude < hardlyOn * hardlyOn);
+                _asksAgainAt = _hasNoWay ? Time.time + asksAgainAfter : 0f;
+                if (Host != null)
+                {
+                    Host.Ways++;
+                    Host.PartWays += found && whole ? 0 : 1;
+                }
             }
         }
 
@@ -625,7 +639,7 @@ namespace MedievalCombat.AI
                 {
                     _sidestepUntil = Time.time + 0.6f;
                     _sidestep = Roll() < 0.5f ? -1f : 1f;
-                    _way.Clear();
+                    _asksAnew |= Time.time > _askedAt + 4f; // on the old one until then: he does not stand and wait for it
                     SqueezePast(at);
                 }
 

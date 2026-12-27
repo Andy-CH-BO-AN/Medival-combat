@@ -11,7 +11,8 @@ namespace MedievalCombat.AI
     [DefaultExecutionOrder(-20)] // before the men, who follow their squad
     public sealed class Host : MonoBehaviour
     {
-        [Tooltip("Ways worked out for single men in one frame, at most.")]
+        [Tooltip("Ways are worked out for single men for this part of the time a frame takes, and for these at least.")]
+        [SerializeField, Range(0f, 0.5f)] private float waysMayTake = 0.08f;
         [SerializeField, Min(1)] private int waysPerFrame = 4;
         [Tooltip("Every squad makes a new plan after this long (s).")]
         [SerializeField, Min(0.1f)] private float planEvery = 1.5f;
@@ -63,6 +64,12 @@ namespace MedievalCombat.AI
             return n;
         }
 
+        /// <summary>How many wait for a way of their own just now.</summary>
+        public int Asking => _asking.Count;
+        /// <summary>How many ways have been worked out, and how many of them did not lead all the way.</summary>
+        public int Ways { get; internal set; }
+        public int PartWays { get; internal set; }
+
         /// <summary>He wants a way of his own; it comes when it is his turn.</summary>
         internal void AskTheWay(DuelistBrain man) => _asking.Enqueue(man);
 
@@ -83,8 +90,8 @@ namespace MedievalCombat.AI
                 _squads[_next].Plan(_squads);
             }
 
-            int ways = Mathf.Clamp(_asking.Count / 8, waysPerFrame, waysPerFrame * 3); // more when many go about on their own
-            for (int i = 0; i < ways && _asking.Count > 0; i++)
+            float until = Time.realtimeSinceStartup + Mathf.Min(Time.unscaledDeltaTime, 0.1f) * waysMayTake;
+            for (int i = 0; _asking.Count > 0 && (i < waysPerFrame || Time.realtimeSinceStartup < until); i++)
             {
                 DuelistBrain man = _asking.Dequeue();
                 if (man != null)

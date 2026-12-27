@@ -280,7 +280,13 @@ namespace MedievalCombat.AI
                 return true; // off the known ground: nothing to say
             }
 
-            if (Mathf.Abs(to.y - start.y) > OneFloor)
+            bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
+            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
+            {
+                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
+            }
+
+            if (!blocked && Mathf.Abs(to.y - start.y) > OneFloor)
             {
                 // Seen from above the line runs on under a wall-walk or an upper floor; the way there does not.
                 if (!TryPlace(to, riding, out Vector3 end, 2f) || !NavMesh.CalculatePath(start, end, For(riding), _path))
@@ -293,12 +299,6 @@ namespace MedievalCombat.AI
                 bool whole = _path.status == NavMeshPathStatus.PathComplete && count <= 2;
                 until = whole ? to : count > 1 ? Corners[1] : start;
                 return whole;
-            }
-
-            bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
-            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
-            {
-                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
             }
 
             until = blocked ? hit.position : to;
@@ -327,8 +327,12 @@ namespace MedievalCombat.AI
         /// The way there, corner by corner, without the place where it starts. Where there is no way, the
         /// way to the nearest place that can be reached.
         /// </summary>
-        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way)
+        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way) => TryFindWay(from, to, riding, way, out _);
+
+        /// <param name="whole">It leads all the way there.</param>
+        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way, out bool whole)
         {
+            whole = false;
             way.Clear();
             if (!TryPlace(from, riding, out Vector3 start) || !TryPlace(to, riding, out Vector3 end, 12f)
                 || !NavMesh.CalculatePath(start, end, For(riding), _path))
@@ -336,6 +340,7 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            whole = _path.status == NavMeshPathStatus.PathComplete;
             int count = _path.GetCornersNonAlloc(Corners);
             for (int i = 1; i < count; i++)
             {
