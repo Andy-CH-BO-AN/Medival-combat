@@ -69,14 +69,15 @@ namespace MedievalCombat.Sieges
             return ladder.LieDown();
         }
 
-        /// <summary>One for any wall on level ground.</summary>
+        /// <summary>One for any wall.</summary>
         /// <param name="way">The way it is carried: the place so far from the wall's outer face (m). Straight at the wall for the last of it, a little more than its own length.</param>
         /// <param name="pace">How fast four men carry it (m/s).</param>
-        public static AssaultLadder Build(IScaledWall wall, Func<float, Vector3> way, Vector3 forward, float from, float pace)
+        /// <param name="land">How high the ground lies on that way; null: it is level.</param>
+        public static AssaultLadder Build(IScaledWall wall, Func<float, Vector3> way, Vector3 forward, float from, float pace, Func<Vector3, float> land = null)
         {
             AssaultLadder ladder = Make(wall);
             ladder._pace = pace;
-            ladder.Set(way, _ => 0f, forward, from, ladder.Holds());
+            ladder.Set(way, land ?? (_ => 0f), forward, from, ladder.Holds());
             return ladder.LieDown();
         }
 

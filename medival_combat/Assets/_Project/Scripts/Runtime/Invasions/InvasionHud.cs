@@ -6,11 +6,11 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// Nothing is written while they fight. A line tells what is coming when the horn is blown, and when he has fallen
-    /// how long it takes until he is back; how it stands is shown for as long as Tab is held.
+    /// how long it takes until he is back, or for a moment how he may look on; how it stands is shown for as long as Tab is held.
     /// </summary>
     public sealed class InvasionHud : MonoBehaviour
     {
-        private const float TellSeconds = 7f, FadeSeconds = 1.2f;
+        private const float TellSeconds = 7f, FadeSeconds = 1.2f, LooksOnSeconds = 10f;
 
         private Invasion _invasion;
         private GUIStyle _line;
@@ -40,10 +40,11 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            if (_invasion.IsAwaited)
+            if (_invasion.Player.IsDead && (_invasion.IsAwaited || _invasion.SinceHeFell < LooksOnSeconds || MenuInput.ListHeld))
             {
                 string others = !_invasion.IsWatching ? string.Empty : MenuInput.UsingPad ? "　　肩鍵換人看" : "　　A、D 換人看";
-                Say($"你倒下了，{Mathf.CeilToInt(_invasion.ReturnsIn)} 秒後從競技場再出來" + others, MenuStyle.Height - 80f, 0.7f);
+                string back = _invasion.IsAwaited ? $"，{Mathf.CeilToInt(_invasion.ReturnsIn)} 秒後從競技場再出來" : string.Empty;
+                Say("你倒下了" + back + others, MenuStyle.Height - 80f, 0.7f);
             }
 
             float since = _invasion.SinceState;

@@ -90,12 +90,12 @@ namespace MedievalCombat.Jobs
         private static string[] Lines()
         {
             var lines = new List<string>();
-            foreach (string id in Posts.OnTheStone)
+            foreach (Post post in Posts.All)
             {
-                HeldPost best = PlayerCareer.Current.BestAt(id);
+                HeldPost best = PlayerCareer.Current.BestAt(post.Id);
                 if (best != null)
                 {
-                    lines.Add($"{Posts.NameOf(id)}　最久 {InvasionHud.Clock(best.seconds)}，元老 {best.senators} 分，殺敵 {best.kills} 人");
+                    lines.Add($"{post.Name}　最久 {InvasionHud.Clock(best.seconds)}，元老 {best.senators} 分，殺敵 {best.kills} 人");
                 }
             }
 

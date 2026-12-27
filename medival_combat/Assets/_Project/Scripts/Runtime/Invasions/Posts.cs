@@ -28,44 +28,18 @@ namespace MedievalCombat.Invasions
         /// <summary>No horse gets to it: they have to get off before it.</summary>
         public bool OnFoot => !IsGate && Id != "arena";
 
-        /// <summary>One of the two gates that are attacked; the player picks them from a page of their own.</summary>
+        /// <summary>One of the five gates; the player picks them from a page of their own.</summary>
         public bool IsGate => Id.StartsWith("gate", System.StringComparison.Ordinal);
     }
 
     /// <summary>All the <see cref="Post"/>s, taken from the plan of the city.</summary>
     public static class Posts
     {
-        /// <summary>The other three gates are shut now, but somebody may have held them before that: their names on the stone.</summary>
-        private static readonly Dictionary<string, string> Gates = new Dictionary<string, string>
-        {
-            { "gate_ne", "東北門" }, { "gate_nw", "西北門" }, { "gate_sw", "西南門" }, { "gate_s", "南門" }, { "gate_se", "東南門" },
-        };
+        /// <summary>In the order of <see cref="C.MainStreets"/>.</summary>
+        private static readonly (string id, string name)[] Gates = { ("gate_ne", "東北門"), ("gate_nw", "西北門"), ("gate_sw", "西南門"), ("gate_s", "南門"), ("gate_se", "東南門") };
 
         private static List<Post> _all;
         public static IReadOnlyList<Post> All => _all ??= Find();
-
-        /// <summary>The ids of all places there are records of: those one may hold, and after them those one could hold once.</summary>
-        public static IEnumerable<string> OnTheStone
-        {
-            get
-            {
-                foreach (Post post in All)
-                {
-                    yield return post.Id;
-                }
-
-                foreach (string gate in Gates.Keys)
-                {
-                    if (Of(gate) == null)
-                    {
-                        yield return gate;
-                    }
-                }
-            }
-        }
-
-        /// <summary>What a place is called that is or was one to hold; its id if there never was one.</summary>
-        public static string NameOf(string id) => Gates.TryGetValue(id, out string gate) ? gate : Of(id)?.Name ?? id;
 
         /// <summary>Null: there is no such place to hold (any more).</summary>
         public static Post Of(string id)
@@ -83,14 +57,13 @@ namespace MedievalCombat.Invasions
 
         private static List<Post> Find()
         {
-            string[] ids = { "gate_ne", "gate_nw" };
             var all = new List<Post>();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
                 float theta = C.MainStreets[gate].Theta;
                 Vector3 inside = L.Point(theta, C.WallD - 8f);
                 string says = C.MainStreets[gate].Width > 10f ? "一條大路，兩旁各一條小門" : "只有一個門洞";
-                all.Add(new Post(ids[gate], NameOf(ids[gate]), says, gate, inside, L.Normal(theta), inside));
+                all.Add(new Post(Gates[gate].id, Gates[gate].name, says, gate, inside, L.Normal(theta), inside));
             }
 
             Vector3 wall = Colosseum.OnTheWall(0, 0.7f);

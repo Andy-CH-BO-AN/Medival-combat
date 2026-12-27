@@ -63,6 +63,7 @@ namespace MedievalCombat.Invasions
         {
             public Vector3 At;
             public float Since;
+            public int Shots;
         }
 
         /// <summary>He makes for a point of his lane so far ahead (m).</summary>
@@ -210,7 +211,9 @@ namespace MedievalCombat.Invasions
                 _tracks[man] = track = new Track { At = at, Since = Time.time };
             }
 
-            bool fights = man.Opponent != null && (man.Opponent.transform.position - at).sqrMagnitude < IsAtHim * IsAtHim;
+            bool shoots = man.ShotsLoosed != track.Shots;
+            bool fights = shoots || (man.Opponent != null && (man.Opponent.transform.position - at).sqrMagnitude < IsAtHim * IsAtHim);
+            track.Shots = man.ShotsLoosed;
             if (fights || (at - track.At).sqrMagnitude > Moved * Moved)
             {
                 (track.At, track.Since) = (at, Time.time);
