@@ -176,7 +176,7 @@ namespace MedievalCombat.Arena
             _outside = d > L.OuterD + 0.5f || (InTunnel(eye) && d > (_outside ? 17f : 21f));
 
             // Under the stands, when one can walk about there, both sides may show round the next corner.
-            bool ring = _colosseum != null && _colosseum.RingOpen, under = _under = ring && d > (_under ? 0.5f : 1f) && d < L.OuterD + 0.5f && eye.y < Mathf.Min(L.StandHeight(d), L.TunnelVaultHeight + 3f);
+            bool ring = _colosseum != null && _colosseum.RingOpen, under = _under = ring && _colosseum.IsUnderTheStands(eye, _under ? 0.5f : 1f, 0.5f);
             bool all = !Sparing || _outside || _up || under;
             var ways = new Cone[ring ? Ways.Length : L.ExitTunnelDegrees.Length];
             bool anyWay = under;
