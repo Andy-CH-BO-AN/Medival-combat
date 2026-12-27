@@ -95,7 +95,7 @@ namespace MedievalCombat.Arena
         private static readonly float[] Ways = System.Linq.Enumerable.ToArray(Colosseum.WaysToTheSand);
         private readonly bool[] _facing = new bool[Ways.Length];
         private Environment.WeatherKind _weather; // when he left the arena
-        private bool _up, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
+        private bool _up, _under, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
 
         /// <summary>The viewer is out in the city (or in a tunnel past its middle).</summary>
         public bool Outside => _outside;
@@ -176,10 +176,10 @@ namespace MedievalCombat.Arena
             _outside = d > L.OuterD + 0.5f || (InTunnel(eye) && d > (_outside ? 17f : 21f));
 
             // Under the stands, when one can walk about there, both sides may show round the next corner.
-            bool ring = _colosseum != null && _colosseum.RingOpen, among = ring && InTunnel(eye) && d > 1f && d < L.OuterD + 0.5f;
-            bool all = !Sparing || _outside || _up || among;
+            bool ring = _colosseum != null && _colosseum.RingOpen, under = _under = ring && d > (_under ? 0.5f : 1f) && d < L.OuterD + 0.5f && eye.y < Mathf.Min(L.StandHeight(d), L.TunnelVaultHeight + 3f);
+            bool all = !Sparing || _outside || _up || under;
             var ways = new Cone[ring ? Ways.Length : L.ExitTunnelDegrees.Length];
-            bool anyWay = among;
+            bool anyWay = under;
             for (int i = 0; i < ways.Length; i++)
             {
                 float theta = Ways[i] * Mathf.Deg2Rad;
@@ -315,7 +315,7 @@ namespace MedievalCombat.Arena
 
                 foreach (Transform child in _colosseum.Generated)
                 {
-                    if ((child.name == "Fire" || child.name == "FireLight") && Offset(child.localPosition) < L.OuterD) // not the bowls before the main gate
+                    if ((child.name == "Fire" || child.name == "FireLight") && Offset(child.localPosition) < (_colosseum.RingOpen ? Colosseum.RingIn : L.OuterD)) // not the bowls before the main gate, nor the torches behind the open arches
                     {
                         _arenaFires.Add(child.gameObject);
                     }

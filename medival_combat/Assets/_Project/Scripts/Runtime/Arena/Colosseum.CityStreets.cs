@@ -191,13 +191,17 @@ namespace MedievalCombat.Arena
                 _collision.Cylinder(foot, Vector3.up, 0.27f, 0.22f, 1.35f, 6);
             }
 
-            // Dark ways in behind the arches where people queue.
+            // Dark ways in behind the arches where people queue. (Real ones, when every arch stands open.)
             foreach (float degrees in EntranceDegrees)
             {
                 float theta = EntranceArch(degrees);
                 Bay bay = Outside(theta);
-                Mesh(Part.Opening).Arch(bay.At(0f, 0.02f, ArcadeDepth - 0.05f), bay.Along, -bay.Out, 2.3f, 3.4f, 8);
-                ArchStones(stone, new Bay(bay.At(0f, 0f, ArcadeDepth), bay.Along, bay.Out), new ArchLine(2.3f, 0f, 2.25f, 1.15f), 0f, 0.07f, 0.26f, 9);
+                if (!RingOpen)
+                {
+                    Mesh(Part.Opening).Arch(bay.At(0f, 0.02f, ArcadeDepth - 0.05f), bay.Along, -bay.Out, 2.3f, 3.4f, 8);
+                    ArchStones(stone, new Bay(bay.At(0f, 0f, ArcadeDepth), bay.Along, bay.Out), new ArchLine(2.3f, 0f, 2.25f, 1.15f), 0f, 0.07f, 0.26f, 9);
+                }
+
                 foreach (float s in new[] { -1f, 1f })
                 {
                     HangCloth(bay, s * 2.35f, 4.4f, -0.5f, 0.8f, 2.5f, 3, Madder);

@@ -34,6 +34,9 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ exit tunnels
 
+        /// <summary>The step up in a way behind a gate of the sand follows the bend of the stands: this much nearer the sand at its edges, at the most (m).</summary>
+        private const float StepBend = 0.12f;
+
         /// <summary>
         /// The open tunnels: a brick vault on stone ribs all the way under the stands, low under the terrace
         /// and higher under the seats. (Their mouths, and the doors that shut them for a duel, are with the
@@ -75,8 +78,8 @@ namespace MedievalCombat.Arena
 
                 // Behind the gate's own passage; where it gets higher it also gets broader.
                 var bay = new Bay(opening.Theta, 0f);
-                WayFloor(bay, opening.Arch.HalfWidth, GateDepth - 0.1f, LowUntil);
-                WayFloor(bay, L.TunnelHalfWidth, LowUntil, RingIn);
+                WayFloor(bay, opening.Arch.HalfWidth, GateDepth - 0.1f, LowUntil - StepBend);
+                WayFloor(bay, L.TunnelHalfWidth, LowUntil - StepBend, RingIn);
                 BuildWay(opening, GateDepth, LowUntil, RingIn);
                 TunnelCollision(bay, GateDepth, LowUntil, opening.Arch.HalfWidth, opening.Arch.Crown);
                 TunnelCollision(bay, LowUntil, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
@@ -118,7 +121,7 @@ namespace MedievalCombat.Arena
             }
 
             Vault(low, begin, split);
-            Vault(high, split, end);
+            Vault(high, opening.Tunnel ? split : split - StepBend, end);
 
             // The step up between the two vaults.
             brick.Tint = Color.white * Shade(split);

@@ -153,7 +153,7 @@ namespace MedievalCombat.Arena
                 foreach (float side in new[] { -1f, 1f })
                 {
                     float at = side * (vault.HalfWidth - OverTheWalls - 0.06f);
-                    if (side > 0f || !IsAtAWay(theta))
+                    if (side > 0f ? !IsAt(L.ExitTunnelDegrees, theta, RingOut) : !IsAtAWay(theta))
                     {
                         trim.Box(At(new Vector2(at, RingSpring * 0.5f)), new Vector3(half * 2f, RingSpring, 0.24f), Quaternion.LookRotation(across));
                     }
@@ -172,11 +172,13 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The mouth of a way to the sand is here, or hardly beside it.</summary>
-        private static bool IsAtAWay(float theta)
+        private static bool IsAtAWay(float theta) => IsAt(WaysToTheSand, theta, RingIn);
+
+        private static bool IsAt(IEnumerable<float> ways, float theta, float d)
         {
-            foreach (float degrees in WaysToTheSand)
+            foreach (float degrees in ways)
             {
-                if (Vector3.Distance(L.Point(theta, RingIn), L.Point(degrees * Mathf.Deg2Rad, RingIn)) < L.TunnelHalfWidth + 0.8f)
+                if (Vector3.Distance(L.Point(theta, d), L.Point(degrees * Mathf.Deg2Rad, d)) < L.TunnelHalfWidth + 0.8f)
                 {
                     return true;
                 }
