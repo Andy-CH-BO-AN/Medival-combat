@@ -213,6 +213,16 @@ namespace MedievalCombat.Tests
                 }
             }
 
+            // From the plaza through an arch into the corridor, half way round it, and by every way to the sand; and the arch behind the Imperial box is blind.
+            Vector3 plaza = ColosseumLayout.Point(Mathf.PI * 1.25f, ColosseumLayout.OuterD + 6f), behindTheBox = ColosseumLayout.Point(Mathf.PI * 0.5f, (Colosseum.RingIn + Colosseum.RingOut) * 0.5f);
+            Assert.That(NavGround.Current.TryPlace(behindTheBox, false, out Vector3 corridor, 1f), Is.True, "there is a corridor");
+            Assert.That(NavGround.Current.IsReachable(plaza, corridor, riding: false), Is.True, "and it can be walked into");
+            foreach (float degrees in Colosseum.WaysToTheSand)
+            {
+                Vector3 from = ColosseumLayout.Point(degrees * Mathf.Deg2Rad, Colosseum.RingIn + 1f), to = ColosseumLayout.Point(degrees * Mathf.Deg2Rad, -2f);
+                Assert.That(NavGround.Current.IsStraight(from, to, riding: false, out Vector3 until), Is.True, $"the way at {degrees} degrees ends at {until}");
+            }
+
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
                 for (int flank = 0; InvasionRoads.HasField(gate) && flank < Escalade.Flanks; flank++)

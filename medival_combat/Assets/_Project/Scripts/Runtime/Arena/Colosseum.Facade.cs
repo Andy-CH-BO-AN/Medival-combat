@@ -31,6 +31,8 @@ namespace MedievalCombat.Arena
                 mouths.Add(degrees * Mathf.Deg2Rad + (degrees * Mathf.Deg2Rad < fine[0] ? Mathf.PI * 2f : 0f));
             }
 
+            _archways.Clear();
+            _blind.Clear();
             BuildGroundStorey(bays, fine, mouths);
             for (int s = 1; s < 3; s++)
             {
@@ -117,7 +119,8 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>One arch of the arcades: the wall round it, its stones, and a dim vaulted bay behind.</summary>
-        private void Arcade(float center, float from, float to, float y0, float y1, ArchLine arch, bool collide)
+        /// <param name="through">The bay has no back: it opens into the corridor behind it.</param>
+        private void Arcade(float center, float from, float to, float y0, float y1, ArchLine arch, bool collide, bool through = false)
         {
             MeshBuilder wall = Mesh(Part.Facade), brick = Mesh(Part.Brick);
             var bay = Outside(center);
@@ -138,13 +141,17 @@ namespace MedievalCombat.Arena
 
             brick.Tint = Color.white * 0.7f;
             Passage(brick, bay, arch, 0.1f, 0.9f, 8);
-            brick.Tint = Color.white * 0.42f;
-            Passage(brick, bay, arch, 0.9f, ArcadeDepth, 8);
-            brick.Tint = Color.white * 0.26f;
-            brick.NewPiece();
-            brick.Quad(bay.At(-arch.HalfWidth, arch.Foot, ArcadeDepth), bay.At(arch.HalfWidth, arch.Foot, ArcadeDepth), bay.At(arch.HalfWidth, arch.Crown, ArcadeDepth),
-                bay.At(-arch.HalfWidth, arch.Crown, ArcadeDepth), -bay.Out);
-            brick.Tint = Color.white * 0.4f;
+            brick.Tint = Color.white * (through ? 0.58f : 0.42f);
+            Passage(brick, bay, arch, 0.9f, ArcadeDepth + (through ? 0.05f : 0f), 8);
+            if (!through)
+            {
+                brick.Tint = Color.white * 0.26f;
+                brick.NewPiece();
+                brick.Quad(bay.At(-arch.HalfWidth, arch.Foot, ArcadeDepth), bay.At(arch.HalfWidth, arch.Foot, ArcadeDepth), bay.At(arch.HalfWidth, arch.Crown, ArcadeDepth),
+                    bay.At(-arch.HalfWidth, arch.Crown, ArcadeDepth), -bay.Out);
+            }
+
+            brick.Tint = Color.white * (through ? 0.6f : 0.4f);
             brick.NewPiece();
             brick.Quad(bay.At(-arch.HalfWidth, arch.Foot + 0.01f, 0f), bay.At(arch.HalfWidth, arch.Foot + 0.01f, 0f), bay.At(arch.HalfWidth, arch.Foot + 0.01f, ArcadeDepth),
                 bay.At(-arch.HalfWidth, arch.Foot + 0.01f, ArcadeDepth), Vector3.up);
@@ -162,8 +169,12 @@ namespace MedievalCombat.Arena
                 _collision.Quad(bay.At(x, y0, 0f), bay.At(x, y0, ArcadeDepth), bay.At(x, arch.Crown, ArcadeDepth), bay.At(x, arch.Crown, 0f), bay.Along * -s);
             }
 
-            _collision.Quad(bay.At(-arch.HalfWidth, y0, ArcadeDepth), bay.At(arch.HalfWidth, y0, ArcadeDepth), bay.At(arch.HalfWidth, arch.Crown, ArcadeDepth),
-                bay.At(-arch.HalfWidth, arch.Crown, ArcadeDepth), -bay.Out);
+            if (!through)
+            {
+                _collision.Quad(bay.At(-arch.HalfWidth, y0, ArcadeDepth), bay.At(arch.HalfWidth, y0, ArcadeDepth), bay.At(arch.HalfWidth, arch.Crown, ArcadeDepth),
+                    bay.At(-arch.HalfWidth, arch.Crown, ArcadeDepth), -bay.Out);
+            }
+
             // The ground outside ends at the wall.
             _collision.Quad(bay.At(-arch.HalfWidth, y0 + 0.01f, -0.5f), bay.At(arch.HalfWidth, y0 + 0.01f, -0.5f), bay.At(arch.HalfWidth, y0 + 0.01f, ArcadeDepth),
                 bay.At(-arch.HalfWidth, y0 + 0.01f, ArcadeDepth), Vector3.up);
@@ -196,12 +207,14 @@ namespace MedievalCombat.Arena
                         {
                             Sweep(Mesh(Part.Facade), L.OuterD, 0f, L.OuterD, y1, Vector2.right, a, c);
                             Sweep(_collision, L.OuterD, 0f, L.OuterD, y1, Vector2.right, a, c);
+                            _blind.Add((a, c));
                         }
                     }
 
                     if (mouth >= from && mouth < to)
                     {
                         TunnelMouth(mouth, left, right, y1);
+                        _archways.Add((mouth, HighVault, left, right));
                     }
                 }
 
@@ -216,6 +229,13 @@ namespace MedievalCombat.Arena
                     var bay = Outside(center);
                     WallWithArch(Mesh(Part.Facade), center, L.OuterD, from, to, 0f, y1, gate, 1f, 14);
                     ArchStones(Mesh(Part.Trim), bay, gate, 0f, 0.1f, 0.42f, 15);
+                    if (roadsOpen)
+                    {
+                        OpenGate(bay, center, from, to, y1, gate);
+                        _archways.Add((center, gate, from, to));
+                        continue;
+                    }
+
                     Lining(bay, gate, 0.12f, 1.5f);
                     PassageFloor(bay, gate.HalfWidth, -0.2f, 1.5f, 0.03f);
                     PlankDoors(bay, gate, 1.5f, 0f);
@@ -223,8 +243,36 @@ namespace MedievalCombat.Arena
                     continue;
                 }
 
-                Arcade(center, from, to, 0f, y1, new ArchLine(3.4f, 0f, 3.75f, 1.7f), true);
+                var arch = new ArchLine(3.4f, 0f, 3.75f, 1.7f);
+                bool through = roadsOpen && b != bays / 2; // that one is behind the Imperial box
+                Arcade(center, from, to, 0f, y1, arch, true, through);
+                if (through)
+                {
+                    _archways.Add((center, arch, from, to));
+                }
+                else
+                {
+                    _blind.Add((from, to));
+                }
             }
+        }
+
+        /// <summary>The main gate without its doors: through to the corridor.</summary>
+        private void OpenGate(Bay bay, float center, float from, float to, float top, ArchLine gate)
+        {
+            MeshBuilder brick = Mesh(Part.Brick);
+            brick.Tint = Color.white * 0.7f;
+            Passage(brick, bay, gate, 0.1f, ArcadeDepth + 0.05f);
+            brick.Tint = Color.white;
+            PassageFloor(bay, gate.HalfWidth, -0.2f, ArcadeDepth, 0.016f);
+            WallWithArch(_collision, center, L.OuterD, from, to, 0f, top, gate, 1f, 4);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                float x = s * gate.HalfWidth;
+                _collision.Quad(bay.At(x, 0f, 0f), bay.At(x, 0f, ArcadeDepth), bay.At(x, gate.Crown, ArcadeDepth), bay.At(x, gate.Crown, 0f), bay.Along * -s);
+            }
+
+            _collision.Quad(bay.At(-gate.HalfWidth, 0.01f, -0.5f), bay.At(gate.HalfWidth, 0.01f, -0.5f), bay.At(gate.HalfWidth, 0.01f, ArcadeDepth), bay.At(-gate.HalfWidth, 0.01f, ArcadeDepth), Vector3.up);
         }
 
         private void TunnelMouth(float theta, float from, float to, float top)

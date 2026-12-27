@@ -259,7 +259,11 @@ namespace MedievalCombat.Arena
                     _collision.Quad(bay.At(s * half, 0f, -0.2f), bay.At(s * half, 0f, GateDepth), bay.At(s * half, height, GateDepth), bay.At(s * half, height, -0.2f), bay.Along * -s);
                 }
 
-                _collision.Quad(bay.At(-half, 0f, GateDepth), bay.At(half, 0f, GateDepth), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), -bay.Out);
+                if (!roadsOpen) // else a way goes on from here
+                {
+                    _collision.Quad(bay.At(-half, 0f, GateDepth), bay.At(half, 0f, GateDepth), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), -bay.Out);
+                }
+
                 _collision.Quad(bay.At(-half, height, 0f), bay.At(half, height, 0f), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), Vector3.down);
                 _collision.Quad(bay.At(-half, 0f, -0.3f), bay.At(half, 0f, -0.3f), bay.At(half, 0f, GateDepth), bay.At(-half, 0f, GateDepth), Vector3.up); // the arena's own floor ends just behind the wall
             }
@@ -320,8 +324,12 @@ namespace MedievalCombat.Arena
             ArchLine arch = opening.Arch;
             Lining(bay, arch, 0.12f, GateDepth);
             PassageFloor(bay, arch.HalfWidth, -0.3f, GateDepth, 0.012f);
-            Portcullis(bay, arch, 0.5f, gatesOpen && !IsShut(opening) ? arch.Crown - 0.3f : 0.02f);
-            PlankDoors(bay, arch, GateDepth, IsShut(opening) ? 0f : 16f);
+            bool through = roadsOpen && !IsShut(opening);
+            Portcullis(bay, arch, 0.5f, through ? arch.Crown - 0.08f : gatesOpen && !IsShut(opening) ? arch.Crown - 0.3f : 0.02f);
+            if (!through)
+            {
+                PlankDoors(bay, arch, GateDepth, IsShut(opening) ? 0f : 16f);
+            }
         }
 
         /// <summary>
