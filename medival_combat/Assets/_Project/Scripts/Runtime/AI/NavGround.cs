@@ -76,19 +76,25 @@ namespace MedievalCombat.AI
         private static NavGround _coming;
 
         private readonly bool _nobodyRides;
+        private readonly List<NavMeshBuildSource> _onFoot; // or null
 
-        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false)
+        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null)
         {
-            _bounds = bounds;
+            (_bounds, _onFoot) = (bounds, onFoot);
             _nobodyRides = onFootOnly;
             _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds, grain);
             _riding = onFootOnly ? _foot : new Kind(0.8f, ducking ? Ducking : Upright, sources != null ? Without(sources, bounds, true) : null, bounds);
         }
 
-        /// <summary>What there is for a mount, or for a man on foot: without the places closed to it.</summary>
-        private static List<NavMeshBuildSource> Without(List<NavMeshBuildSource> sources, Bounds bounds, bool riding)
+        /// <summary>What there is for a mount, or for a man on foot: without the places closed to it, and for him with what only he gets up.</summary>
+        private List<NavMeshBuildSource> Without(List<NavMeshBuildSource> sources, Bounds bounds, bool riding)
         {
             var open = new List<NavMeshBuildSource>(sources);
+            if (!riding && _onFoot != null)
+            {
+                open.AddRange(_onFoot);
+            }
+
             RidingLimits.Mark(open, bounds, riding);
             return open;
         }
@@ -196,13 +202,14 @@ namespace MedievalCombat.AI
         /// <param name="onFootOnly">Nobody will ask for a rider: half the work.</param>
         /// <param name="grain">How fine it is looked at for men on foot (m): coarser for a large place. 0: a third of a man's breadth.</param>
         /// <param name="ducking">Riders also go where they have to duck: through a low tunnel.</param>
-        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false)
+        /// <param name="onFoot">More ground that is not there to bump into: slopes over steps that a man gets up, though they are higher than <see cref="Step"/>.</param>
+        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null)
         {
             Clear();
             List<NavMeshBuildSource> sources = Sources(bounds);
-            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain, ducking);
-            AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds);
-            AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(Without(sources, bounds, true), bounds);
+            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain, ducking, onFoot);
+            AsyncOperation foot = ground._foot.WorkOut(ground.Without(sources, bounds, false), bounds);
+            AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(ground.Without(sources, bounds, true), bounds);
             while (!foot.isDone || !riding.isDone)
             {
                 yield return null;

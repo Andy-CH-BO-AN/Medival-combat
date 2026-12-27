@@ -218,6 +218,7 @@ namespace MedievalCombat.Arena
             BuildExitTunnels();
             BuildCorridors();
             BuildStairways();
+            BuildSeatSlopes();
             BuildStatues();
             BuildBraziers();
             BuildBanners();

@@ -30,10 +30,18 @@ namespace MedievalCombat.Invasions
             _profile = DuelSettings.Profile(plan.Difficulty);
         }
 
+        /// <summary>He steps from one row of the arena's seats up to the next: they are higher than any step elsewhere.</summary>
+        public static void LetClimbSeats(MeleeCombatant man)
+        {
+            const float more = 0.05f;
+            man.GetComponent<CharacterController>().stepOffset = Arena.ColosseumLayout.RowRise + more;
+        }
+
         /// <summary>He goes with this squad from now on. His brain is off still.</summary>
         public DuelistBrain Enlist(MeleeCombatant man, Squad squad)
         {
             man.Side = squad.Side;
+            LetClimbSeats(man);
             var brain = man.GetComponent<DuelistBrain>();
             (brain.Host, brain.Seed, brain.Profile, brain.ThinkEvery) = (Host, Random.Next(1, int.MaxValue), _profile, 0.1f);
             squad.Add(brain);

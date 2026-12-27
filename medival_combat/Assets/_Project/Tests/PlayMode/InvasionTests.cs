@@ -544,6 +544,25 @@ namespace MedievalCombat.Tests
             yield return Until(() => There() >= 25, 75f, "half of them and more are behind it");
         }
 
+        /// <summary>Halfway up the lowest tier, 4 m above the sand: whoever comes to him has stepped over the seats, or come up the stairs under them.</summary>
+        [UnityTest]
+        public IEnumerator ToOneAmongTheSeats_ThoseOnTheSandComeUp()
+        {
+            yield return LoadInvasion("wall", 0, defended: true, climbers: 10);
+            TestClock.Fast();
+            Invasion invasion = Invasion.Active;
+            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            MeleeCombatant[] onTheSand = invasion.Garrison.Men.Where(m => m != null && m.transform.position.y < 1f && D(m.transform.position) < 0f).ToArray();
+            Assert.That(onTheSand, Is.Not.Empty, "some hold the sand");
+            MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead && m.OnLadder == null);
+            one.Health.SetMax(100000f);
+            const float d = 7.6f;
+            Vector3 seat = ColosseumLayout.Point(Mathf.PI * 1.5f, d, ColosseumLayout.StandHeight(d));
+            one.GetComponent<DuelistBrain>().enabled = false; // he stays where he is
+            one.GetComponent<FirstPersonMotor>().Teleport(seat + Vector3.up * 0.05f, 0f);
+            yield return Until(() => onTheSand.Any(m => !m.IsDead && (m.transform.position - one.transform.position).magnitude < 3f), 40f, "one of them is with him");
+        }
+
         /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>
         [UnityTest]
         public IEnumerator BehindHisPost_HeBindsHisWoundsOnce_WhileNothingStrikesHim()

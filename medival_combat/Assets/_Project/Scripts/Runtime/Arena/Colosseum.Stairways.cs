@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using L = MedievalCombat.Arena.ColosseumLayout;
 
 namespace MedievalCombat.Arena
@@ -50,6 +51,30 @@ namespace MedievalCombat.Arena
             }
 
             return (d, y);
+        }
+
+        /// <summary>
+        /// Every way into the arena in an invasion: the arch before it, on the plaza, and where one comes out: at the edge
+        /// of the sand, or in front of a doorway among the seats.
+        /// </summary>
+        public static IEnumerable<(Vector3 arch, Vector3 inside)> WaysIn
+        {
+            get
+            {
+                const float outside = 2f, onTheSand = -1.5f, before = 1f;
+                foreach (float degrees in WaysToTheSand)
+                {
+                    float theta = degrees * Mathf.Deg2Rad;
+                    yield return (L.Point(theta, L.OuterD + outside), L.Point(theta, onTheSand));
+                }
+
+                foreach ((int tier, float degrees) in Stairways)
+                {
+                    float theta = degrees * Mathf.Deg2Rad;
+                    (float d, float y) = FootOfTier(tier);
+                    yield return (L.Point(theta, L.OuterD + outside), L.Point(theta, d - before, y));
+                }
+            }
         }
 
         private static bool HasRoomBelow(float degrees)
@@ -110,6 +135,59 @@ namespace MedievalCombat.Arena
                 float next = i + 1 < gaps.Count ? gaps[i + 1] : gaps[0] + 360f;
                 Piece(Along(gaps[i] * Mathf.Deg2Rad, DoorwayHalf - 0.1f, d), Along(next * Mathf.Deg2Rad, -DoorwayHalf + 0.1f, d));
             }
+        }
+
+        private Mesh _seatSlopes;
+
+        /// <summary>
+        /// The seats as ground for those on foot who step from one to the next: a slope over their edges, which is there
+        /// only for finding the way (<see cref="AI.NavGround"/> knows no step as high as a seat). Null but in an invasion.
+        /// </summary>
+        public List<NavMeshBuildSource> SeatSlopes => _seatSlopes == null ? null : new List<NavMeshBuildSource>
+        {
+            new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = _seatSlopes, transform = transform.localToWorldMatrix },
+        };
+
+        private void BuildSeatSlopes()
+        {
+            _seatSlopes = null;
+            if (!roadsOpen)
+            {
+                return;
+            }
+
+            const float above = 0.02f, behindTheBlock = 0.4f, boxHalf = 7f;
+            var slopes = new MeshBuilder();
+            for (int tier = 0; tier < L.Tiers.Length; tier++)
+            {
+                (float d, float y) = FootOfTier(tier);
+                float begin = d - L.RowRun, end = begin + L.Tiers[tier].rows * L.RowRun, past = d + DoorwayBack + behindTheBlock;
+                float At(float at) => y + (at - begin) * L.RowRise / L.RowRun + above;
+                // Round the blocks of the doorways, and below also round the Imperial box; further back all the way round.
+                var gaps = new List<(float from, float to)>();
+                foreach (float degrees in Doorways(tier))
+                {
+                    gaps.Add((Along(degrees * Mathf.Deg2Rad, -DoorwayHalf, d), Along(degrees * Mathf.Deg2Rad, DoorwayHalf, d)));
+                }
+
+                if (tier == 0)
+                {
+                    gaps.Add((Along(Mathf.PI * 0.5f, -boxHalf, d), Along(Mathf.PI * 0.5f, boxHalf, d)));
+                }
+
+                gaps.Sort((a, b) => a.from.CompareTo(b.from));
+                for (int i = 0; i < gaps.Count; i++)
+                {
+                    float next = i + 1 < gaps.Count ? gaps[i + 1].from : gaps[0].from + Mathf.PI * 2f;
+                    Sweep(slopes, begin, At(begin), past, At(past), Vector2.up, gaps[i].to, next);
+                }
+
+                Sweep(slopes, past, At(past), end, At(end), Vector2.up);
+            }
+
+            _seatSlopes = slopes.ToMesh("Colosseum_SeatSlopes", tangents: false);
+            _seatSlopes.hideFlags = HideFlags.DontSave;
+            _ownedMeshes.Add(_seatSlopes);
         }
 
         private void BuildStairways()
