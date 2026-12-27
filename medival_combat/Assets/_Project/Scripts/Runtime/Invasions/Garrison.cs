@@ -16,10 +16,10 @@ using Look = MedievalCombat.Arena.RomanStreetFolk.Look;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// Those who hold the city beside the player: at each of the two gates that are attacked a shield wall in the passage,
+    /// Those who hold the city beside the player: at each of the five gates a shield wall in the passage,
     /// and archers and swordsmen on the wall above, where the ladders come; a few men in every great building, twenty-five picked men before each of the arena's two tunnels, the gladiators, who
     /// run to where it goes worst, the citizens who have taken up swords, and the player's own squad, which does as he
-    /// says: archers if he holds the wall (<see cref="WallArchers"/>). For every soldier and gladiator who falls another comes out of the arena and goes for the nearest enemy (<see cref="Reinforcements"/>): places are not filled again.
+    /// says: archers if he holds the wall (<see cref="WallArchers"/>). Places are not filled again; if the plan says so (<see cref="InvasionPlan.MadeUp"/>) another comes out of the arena for every soldier and gladiator who falls, and goes for the nearest enemy (<see cref="Reinforcements"/>).
     /// Nobody waits for the fight to come to him: as soon as an enemy is in the city not far from them the men of a building,
     /// and the citizens, go for him, and from him to the next. Only the picked men, the shield walls and those on the wall
     /// keep to their places; when a chief of the enemy has fallen the picked men go out for a while too (<see cref="Sally"/>). A place that the enemy has to himself is lost, until there are more of theirs than of his again. The women make for the houses at the plaza when the horn is blown.
@@ -488,9 +488,16 @@ namespace MedievalCombat.Invasions
 
             _his.Obey(SquadOrder.Hold, HisSquadsPlace, _levy.Plan.Post.Facing);
             Orders.enabled = true;
-            _more.Begin();
+            if (_levy.Plan.MadeUp)
+            {
+                _more.Begin();
+            }
+
             _nextLook = Time.time + LooksEvery;
         }
+
+        /// <summary>He has fallen and does not come back: his squad goes for the enemy as it sees fit.</summary>
+        public void LoseLeader() => Orders.Dismiss();
 
         /// <summary>It is over: his squad does as it sees fit.</summary>
         public void Leave()
@@ -631,7 +638,7 @@ namespace MedievalCombat.Invasions
                 return _lost[number].Rally; // the smoke goes out when they are there
             }
 
-            // Every third squad behind the other gate: it may go worse there in a moment.
+            // Every third squad behind the next gate: it may go worse there in a moment.
             gate = number % 3 == 2 ? (gate + 1) % InvasionRoads.Gates : gate;
             return L.Point(C.MainStreets[gate].Theta, C.WallD - ReadyFrom - number % ReadyRows * ReadyApart);
         }

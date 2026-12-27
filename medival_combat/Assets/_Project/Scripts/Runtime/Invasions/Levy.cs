@@ -20,6 +20,8 @@ namespace MedievalCombat.Invasions
         public readonly Host Host;
         public readonly MeleeCombatant Player;
         public readonly System.Random Random;
+        /// <summary>Where he hears from: his own head, or behind the one he watches after he has fallen.</summary>
+        public Vector3 Ears => Camera.main != null ? Camera.main.transform.position : Player.transform.position;
 
         public Levy(InvasionPlan plan, NavGround ground, Host host, MeleeCombatant player, Thrift thrift, AllegianceLight lights, Fallen fallen)
         {

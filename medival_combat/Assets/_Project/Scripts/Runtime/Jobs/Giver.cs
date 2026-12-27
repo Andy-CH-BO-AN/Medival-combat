@@ -116,7 +116,7 @@ namespace MedievalCombat.Jobs
                 says.Add($"完成 {job.Completion} 枚{(job.Kind == JobKind.Invasion ? "" : $"，活著回來再加 {job.Survival} 枚")}；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
                 if (job.Kind == JobKind.Invasion)
                 {
-                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚，一場最多 {Payslip.MostForSenators} 枚。撐滿之後，要是元老全死時你還站著，再加 {job.Survival} 枚。想早點走，按 Esc 選「結束任務，領報酬」。");
+                    says.Add($"每撐過一分鐘，每個還活著的元老 {Payslip.PerSenator} 枚，一場最多 {Payslip.MostForSenators} 枚。要是算完成，打到最後你又還站著，再加 {job.Survival} 枚。想早點走，按 Esc 選「結束任務，領報酬」。");
                 }
 
                 says.Add("就算失敗，傷害和殺敵的錢照給。");
@@ -170,7 +170,7 @@ namespace MedievalCombat.Jobs
                     Explain(person, job, show, leave);
                 }
             }, apart: true));
-            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們只攻東北門和西北門，兩邊一樣多人。" }, answers);
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { "他們五座門一起攻，每一座都一樣多人。" }, answers);
         }
     }
 }

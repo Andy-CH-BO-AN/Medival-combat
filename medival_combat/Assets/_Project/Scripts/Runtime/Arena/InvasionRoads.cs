@@ -6,13 +6,18 @@ using C = MedievalCombat.Arena.RomanCityLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The country outside the two gates that riders come over when the Roman city is invaded: a broad strip
+    /// The country outside the five gates that they come over when the Roman city is invaded: a broad strip
     /// along each gate road, as wide as a column of ten, narrow only where the western road crosses the river.
+    /// In the south the gates lie too near to each other for men with ladders to come along the wall between them: before
+    /// each of those there is a field, and they come straight over it.
     /// </summary>
     public static class InvasionRoads
     {
-        /// <summary>So many gates are attacked, the first of <see cref="RomanCityLayout.MainStreets"/>: the north-eastern and the north-western. The others are shut.</summary>
-        public const int Gates = 2;
+        /// <summary>One before each gate, in the order of <see cref="RomanCityLayout.MainStreets"/>: north-east, north-west, south-west, south, south-east.</summary>
+        public const int Gates = 5;
+        /// <summary>From this gate on there is a field before each, so far to either side of its road along the wall, and out to so far from the middle of the wall (m).</summary>
+        private const int FirstField = 2;
+        private const float FieldHalf = 52f, FieldDeep = 125f;
         /// <summary>So far from the gate it goes (m), and half as wide it is.</summary>
         public const float Length = 200f, Half = 22f;
         /// <summary>Half the way over the bridge, between its parapets.</summary>
@@ -32,7 +37,7 @@ namespace MedievalCombat.Arena
         }
 
         private static List<Stage[]> _all;
-        /// <summary>One for each gate that is attacked, a stage every four metres, the first at the gate.</summary>
+        /// <summary>One for each gate, a stage every four metres, the first at the gate.</summary>
         public static IReadOnlyList<Stage[]> All => _all ??= Survey();
 
         private static List<Stage[]> Survey()
@@ -77,8 +82,69 @@ namespace MedievalCombat.Arena
             return new Stage(Vector2.Lerp(middle + way * from, at, open), Vector2.Lerp(way, outward, open).normalized, Mathf.Lerp(BridgeHalf, Half, open));
         }
 
-        /// <summary>This place lies on one of the strips, or no farther beside it than this.</summary>
-        public static bool Holds(Vector2 p, float beside = 0f)
+        /// <summary>Before this gate there is a field to come straight at the wall over.</summary>
+        public static bool HasField(int gate) => gate >= FirstField;
+
+        /// <summary>The edge of the field before this gate, from the ring round the wall out, across and back, a point every metre; with each the way into the field.</summary>
+        public static List<(Vector3 at, Vector3 inward)> FieldEdge(int gate)
+        {
+            const float step = 1f;
+            float theta = C.MainStreets[gate].Theta, from = C.Step(theta, -FieldHalf, C.WallD), to = C.Step(theta, FieldHalf, C.WallD);
+            var edge = new List<(Vector3 at, Vector3 inward)>();
+            for (float d = C.WalkD; d < C.WallD + FieldDeep; d += step)
+            {
+                edge.Add((ColosseumLayout.Point(from, d), ColosseumLayout.Tangent(from)));
+            }
+
+            int across = Mathf.CeilToInt(C.Arc(from, to, C.WallD + FieldDeep) / step);
+            for (int i = 0; i <= across; i++)
+            {
+                float at = Mathf.Lerp(from, to, i / (float)across);
+                edge.Add((ColosseumLayout.Point(at, C.WallD + FieldDeep), -ColosseumLayout.Normal(at)));
+            }
+
+            for (float d = C.WallD + FieldDeep - step; d >= C.WalkD; d -= step)
+            {
+                edge.Add((ColosseumLayout.Point(to, d), -ColosseumLayout.Tangent(to)));
+            }
+
+            return edge;
+        }
+
+        /// <summary>This place lies on one of the strips or fields, or no farther beside it than this.</summary>
+        public static bool Holds(Vector2 p, float beside = 0f) => IsOnAStrip(p, beside) || IsInAField(p, beside);
+
+        /// <summary>The same for the fields alone.</summary>
+        public static bool IsInAField(Vector2 p, float beside = 0f)
+        {
+            for (int gate = FirstField; gate < Gates; gate++)
+            {
+                float theta = C.MainStreets[gate].Theta, far = FieldDeep + 2f * FieldHalf + beside;
+                Vector3 middle = ColosseumLayout.Point(theta, C.WallD);
+                if ((p - new Vector2(middle.x, middle.z)).sqrMagnitude > far * far)
+                {
+                    continue;
+                }
+
+                C.Locate(p.x, p.y, out float at, out float d);
+                if (d < C.WallD - beside || d > C.WallD + FieldDeep + beside)
+                {
+                    continue;
+                }
+
+                // It widens outwards, and what is beside it is measured where it is asked for.
+                at = theta + Mathf.DeltaAngle(theta * Mathf.Rad2Deg, at * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                if (C.Arc(theta, at, d) < C.Arc(theta, C.Step(theta, at < theta ? -FieldHalf : FieldHalf, C.WallD), d) + beside)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The same for the strips along the roads alone.</summary>
+        public static bool IsOnAStrip(Vector2 p, float beside = 0f)
         {
             foreach (Stage[] road in All)
             {
@@ -182,6 +248,14 @@ namespace MedievalCombat.Arena
                     {
                         bounds.Encapsulate(new Vector3(stage.At.x - Half, 0f, stage.At.y - Half));
                         bounds.Encapsulate(new Vector3(stage.At.x + Half, 0f, stage.At.y + Half));
+                    }
+                }
+
+                for (int gate = FirstField; gate < Gates; gate++)
+                {
+                    foreach ((Vector3 at, _) in FieldEdge(gate))
+                    {
+                        bounds.Encapsulate(new Vector3(at.x, 0f, at.z));
                     }
                 }
 

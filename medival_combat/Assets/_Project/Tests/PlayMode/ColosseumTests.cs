@@ -5,6 +5,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
+using MedievalCombat.Invasions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -212,10 +213,18 @@ namespace MedievalCombat.Tests
                 }
             }
 
-            for (int gate = InvasionRoads.All.Count; gate < RomanCityLayout.MainStreets.Length; gate++)
+            for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
-                float theta = RomanCityLayout.MainStreets[gate].Theta;
-                Assert.That(Physics.Raycast(ColosseumLayout.Point(theta, RomanCityLayout.WallD + 8f, 1f), -ColosseumLayout.Normal(theta), 14f), Is.True, $"gate {gate} is shut");
+                for (int flank = 0; InvasionRoads.HasField(gate) && flank < Escalade.Flanks; flank++)
+                {
+                    foreach (float metres in new[] { 4f, 60f, 118f }) // before the wall, on the way, and where the last of them start
+                    {
+                        (Vector3 at, Vector3 facing) gap = Colosseum.BesideGate(gate, flank, Escalade.Gaps[Escalade.Gaps.Length - 1]);
+                        Vector3 place = Colosseum.FootOfTheWall(gap) + gap.facing * metres;
+                        Assert.That(Physics.Raycast(place + Vector3.up * 30f, Vector3.down, out RaycastHit land, 60f), Is.True, $"the field before gate {gate} bears him");
+                        Assert.That(NavGround.Current.IsReachable(land.point, ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 46f), riding: false), Is.True, $"from {metres} m before the wall on flank {flank} of gate {gate}");
+                    }
+                }
             }
         }
 

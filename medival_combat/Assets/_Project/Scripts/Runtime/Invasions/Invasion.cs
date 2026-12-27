@@ -19,11 +19,11 @@ using UnityEngine.SceneManagement;
 namespace MedievalCombat.Invasions
 {
     /// <summary>
-    /// The Germans come into the Roman city by two of its gates and over the wall beside them, and nothing stops them for good: whoever falls is
-    /// made up for from outside. What counts is how long the player holds, and how many senators live meanwhile. When he falls he watches the others for a
-    /// while and then comes out of the arena again, as they do. It takes the place of the duel in the
+    /// The Germans come into the Roman city by all its gates and over the wall beside them. Whoever falls stays where he is, on both sides
+    /// and the player too: he watches the others until it is over. What counts is whether the city is held, how long, and how many senators live.
+    /// (With <see cref="InvasionPlan.MadeUp"/> others come for the fallen, and he comes out of the arena again.) It takes the place of the duel in the
     /// arena's scene: <see cref="Prepare"/> before that is loaded.
-    /// Drawing up → the horn → fighting → over, when the last senator falls or the player gives up.
+    /// Drawing up → the horn → fighting → over: when the last German falls the city is held, when the last senator does it is lost; or the player gives up.
     /// </summary>
     [DefaultExecutionOrder(-30)] // before the squads
     public sealed class Invasion : MonoBehaviour
@@ -68,6 +68,8 @@ namespace MedievalCombat.Invasions
         public float SinceState => Time.time - _since;
         /// <summary>How long the city has held out since they came (s); it stops when it is over.</summary>
         public float Held => Current == State.Fighting ? SinceState : _held;
+        /// <summary>None of the Germans is left to fight on, and senators are.</summary>
+        public bool IsWon { get; private set; }
         /// <summary>The player lies there and will come out of the arena again; how much longer that takes (s).</summary>
         public bool IsAwaited => !float.IsPositiveInfinity(_returnsAt);
         /// <summary>Meanwhile he watches the others.</summary>
@@ -217,7 +219,7 @@ namespace MedievalCombat.Invasions
             if (Time.time >= _watchesFrom)
             {
                 _watchesFrom = float.PositiveInfinity;
-                if (_garrison.Standing > 0)
+                if (Comrades().Count > 0)
                 {
                     _spectator.Watch(Comrades, _player.transform.position, () => Current == State.Over);
                 }
@@ -226,6 +228,12 @@ namespace MedievalCombat.Invasions
             if (Time.time >= _returnsAt)
             {
                 ComeBack();
+            }
+
+            if (Current == State.Fighting && _horde.IsBeaten)
+            {
+                IsWon = true;
+                Finish();
             }
         }
 
@@ -249,7 +257,7 @@ namespace MedievalCombat.Invasions
         {
             const float near = 45f, apart = 0.3f, afterTheHorn = 0.8f;
             const int voices = 4;
-            Vector3 him = _player.transform.position, there = new Vector3(-him.x, 0f, -him.z).normalized; // the arena is in the middle
+            Vector3 him = _spectator.enabled && _spectator.Watched != null ? _spectator.Watched.transform.position : _player.transform.position, there = new Vector3(-him.x, 0f, -him.z).normalized; // the arena is in the middle
             SiegeSounds.Play(SoundId.Horn, Vector3.up * 25f, 1f, CueTuning.HornOfOurs, matters: true);
             yield return new WaitForSeconds(afterTheHorn);
             SiegeSounds.Play(SoundId.MobRoar, him + Vector3.up * 2f + there * 8f, 0.9f, CueTuning.Cheer, matters: true);
@@ -273,16 +281,25 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
-            (_returnsAt, _watchesFrom) = (Time.time + Reinforcements.ReadyAfter, Time.time + WatchesAfter);
+            (_returnsAt, _watchesFrom) = (_plan.MadeUp ? Time.time + Reinforcements.ReadyAfter : float.PositiveInfinity, Time.time + WatchesAfter);
             _look.Held = true;
             _senators.LoseLeader();
+            if (!_plan.MadeUp && _plan.Defended)
+            {
+                _garrison.LoseLeader();
+            }
         }
 
-        /// <summary>His own squad, and when nobody is left of it all others who hold a place.</summary>
+        /// <summary>Whom he may watch: his own squad, when nobody is left of it all others who hold the city, and in the end the senators.</summary>
         private IReadOnlyList<MeleeCombatant> Comrades()
         {
             List<MeleeCombatant> his = Alive(_garrison.His);
-            return his.Count > 0 ? his : _garrison.Places.SelectMany(p => p.Squads).Append(_garrison.Reserve).SelectMany(Alive).ToList();
+            if (his.Count == 0)
+            {
+                his = _garrison.Men.Where(m => m != null && !m.IsDead).ToList();
+            }
+
+            return his.Count > 0 ? his : _senators.Refuges.SelectMany(r => Alive(r.Senators)).ToList();
         }
 
         private static List<MeleeCombatant> Alive(Squad squad) =>

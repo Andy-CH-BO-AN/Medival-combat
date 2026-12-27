@@ -14,7 +14,7 @@ namespace MedievalCombat.Arena
         /// <summary>The scene whose arena opens the roads as it wakes, or null: building it once is enough.</summary>
         public static string OpensRoadsIn { get; set; }
 
-        /// <summary>Lets riders in from the country, by two of its gates, and builds it anew with the others shut.</summary>
+        /// <summary>Lets them in from the country, by all its gates, and builds it anew.</summary>
         public void OpenTheRoads()
         {
             (gatesOpen, roadsOpen) = (true, true);
@@ -39,7 +39,7 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// The ring where the way out is barred, open where a road goes through, and a wall along both sides of
-        /// each road and across its far end.
+        /// each road and across its far end, and round each field; where a road and a field meet there is none.
         /// </summary>
         private void FenceTheRoads()
         {
@@ -63,17 +63,40 @@ namespace MedievalCombat.Arena
                 {
                     foreach (float side in new[] { -1f, 1f })
                     {
-                        Vector3 a = On(road[i].Edge(side)), b = On(road[i + 1].Edge(side));
-                        C.Locate(b.x, b.z, out _, out float d);
-                        if (d > C.WalkD) // up to there one may walk along the wall
+                        const int parts = 4; // a metre each: so far it may reach into a field
+                        for (int part = 0; part < parts; part++)
                         {
-                            Wall(a, b, On(road[i].At) - a);
+                            Vector2 from = road[i].Edge(side), to = road[i + 1].Edge(side);
+                            Vector2 p = Vector2.Lerp(from, to, part / (float)parts), q = Vector2.Lerp(from, to, (part + 1f) / parts);
+                            C.Locate(q.x, q.y, out _, out float d);
+                            if (d > C.WalkD && !(InvasionRoads.IsInAField(p) && InvasionRoads.IsInAField(q))) // up to there one may walk along the wall
+                            {
+                                Wall(On(p), On(q), On(road[i].At) - On(p));
+                            }
                         }
                     }
                 }
 
                 InvasionRoads.Stage last = road[road.Length - 1];
                 Wall(On(last.Edge(-1f)), On(last.Edge(1f)), -On(last.Outward));
+            }
+
+            for (int gate = 0; gate < InvasionRoads.Gates; gate++)
+            {
+                if (!InvasionRoads.HasField(gate))
+                {
+                    continue;
+                }
+
+                List<(Vector3 at, Vector3 inward)> edge = InvasionRoads.FieldEdge(gate);
+                for (int i = 0; i < edge.Count - 1; i++)
+                {
+                    Vector3 a = edge[i].at, b = edge[i + 1].at;
+                    if (!InvasionRoads.IsOnAStrip(new Vector2(a.x, a.z)) || !InvasionRoads.IsOnAStrip(new Vector2(b.x, b.z)))
+                    {
+                        Wall(a, b, edge[i].inward);
+                    }
+                }
             }
         }
     }

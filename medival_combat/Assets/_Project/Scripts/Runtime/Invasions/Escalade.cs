@@ -14,8 +14,9 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// The ladders with which their men on foot come over the wall on both flanks of one gate. They lie along the
-    /// outside of the wall, out of a bow's shot, and are carried round to it: so nobody gets in the way of the riders on
-    /// the road. Once one stands it stays there; whether ways lead up it depends on whether anybody holds the wall.
+    /// outside of the wall, out of a bow's shot, and are carried round to it: so nobody gets in the way of the others on
+    /// the road. Where the next gate is too near for that they lie out in the field before the wall, side by side, and are
+    /// carried straight at it. Once one stands it stays there; whether ways lead up it depends on whether anybody holds the wall.
     /// </summary>
     public sealed class Escalade : MonoBehaviour, IScaledWall
     {
@@ -32,6 +33,9 @@ namespace MedievalCombat.Invasions
         private const float MensLane = 162.5f, FirstBand = 122f, BandsApart = 12f;
         /// <summary>From here others come for the fallen (m): behind the last of the first, and this side of those of the other gate.</summary>
         private const float ComeFrom = 178f;
+        /// <summary>Over the field: the ladders lie so far from the wall, and behind them the men, three bands beside each other before these gaps and the next row so far behind; others come later from still farther out (m).</summary>
+        private const float FieldFrom = 84f, FieldMen = 100f, FieldRows = 7f, FieldArrival = 118f;
+        private static readonly float[] FieldFiles = { 8f, 3f, 13f };
         /// <summary>Whoever has no hand at a ladder stays so far behind the last, one band behind the other (m).</summary>
         private const float KeepsBehind = 14f, BehindEachOther = 5f;
 
@@ -64,7 +68,8 @@ namespace MedievalCombat.Invasions
                 for (int i = 0; i < Gaps.Length; i++)
                 {
                     (Func<float, Vector3> way, Vector3 forward) = escalade.WayTo(flank, Gaps[i]);
-                    AssaultLadder ladder = AssaultLadder.Build(escalade, way, forward, From + i * Apart - (Gaps[i] - Gaps[0]) * GapWidth, Pace); // measured from its own gap
+                    float from = InvasionRoads.HasField(gate) ? FieldFrom : From + i * Apart - (Gaps[i] - Gaps[0]) * GapWidth; // measured from its own gap
+                    AssaultLadder ladder = AssaultLadder.Build(escalade, way, forward, from, Pace, at => C.Height(at.x, at.z));
                     ladder.LeadsUp = false;
                     escalade._ladders[flank].Add(ladder);
                 }
@@ -77,11 +82,16 @@ namespace MedievalCombat.Invasions
 
         private static float Onwards(int flank) => flank == 0 ? 1f : -1f;
 
-        /// <summary>Along the wall and then straight at it: the place so far from its outer face.</summary>
+        /// <summary>Along the wall and then straight at it, or straight at it all the way: the place so far from its outer face.</summary>
         private (Func<float, Vector3> way, Vector3 forward) WayTo(int flank, float gap)
         {
             (Vector3 at, Vector3 facing) there = Colosseum.BesideGate(_gate, flank, gap);
             Vector3 foot = Colosseum.FootOfTheWall(there);
+            if (InvasionRoads.HasField(_gate))
+            {
+                return (outwards => foot + there.facing * outwards, -there.facing);
+            }
+
             C.Locate(foot.x, foot.z, out float theta, out _);
             const float d = C.WallD + C.WallHalf + Lane;
             Vector3 Along(float metres) => L.Point(C.Step(theta, Onwards(flank) * metres, d), d);
@@ -109,11 +119,21 @@ namespace MedievalCombat.Invasions
             return (L.Point(theta, MensLane), L.Tangent(theta) * -Onwards(flank));
         }
 
+        /// <summary>A place out in the field, so far from the wall before this gap (m), and the way to the wall from there.</summary>
+        private (Vector3 at, Vector3 onwards) InTheField(int flank, float gap, float metres)
+        {
+            (Func<float, Vector3> way, Vector3 forward) = WayTo(flank, gap);
+            Vector3 at = way(metres);
+            at.y = C.Height(at.x, at.z);
+            return (at, forward);
+        }
+
         /// <summary>Where a band is drawn up, the first on that flank, the second and so on.</summary>
-        public (Vector3 at, Vector3 onwards) Muster(int flank, int number) => Beside(flank, FirstBand + number * BandsApart);
+        public (Vector3 at, Vector3 onwards) Muster(int flank, int number) => InvasionRoads.HasField(_gate)
+            ? InTheField(flank, FieldFiles[number % FieldFiles.Length], FieldMen + number / FieldFiles.Length * FieldRows) : Beside(flank, FirstBand + number * BandsApart);
 
         /// <summary>Where others come from later.</summary>
-        public (Vector3 at, Vector3 onwards) Arrival(int flank) => Beside(flank, ComeFrom);
+        public (Vector3 at, Vector3 onwards) Arrival(int flank) => InvasionRoads.HasField(_gate) ? InTheField(flank, FieldFiles[0], FieldArrival) : Beside(flank, ComeFrom);
 
         /// <summary>Where a band of mounted archers stands beside the ladders, within a bow's shot of whoever holds the wall and inside the men's lane, the next beyond the one before it; and the way to the wall from there.</summary>
         public (Vector3 at, Vector3 facing) ArchersPlace(int flank, int band)

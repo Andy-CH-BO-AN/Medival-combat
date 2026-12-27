@@ -128,7 +128,7 @@ namespace MedievalCombat.Jobs
             }
         }
 
-        /// <summary>He has held out long enough to be paid in full (s).</summary>
+        /// <summary>If the city is not held to the end: he has held out long enough to be paid in full (s).</summary>
         private const float LongEnough = 300f;
 
         /// <summary>He goes when he likes, and is paid for what he has done. Before they are drawn up there is nothing to be paid for.</summary>
@@ -145,12 +145,12 @@ namespace MedievalCombat.Jobs
 
         private void OnInvasionOver()
         {
-            bool done = _invasion.Held >= LongEnough;
+            bool won = _invasion.IsWon, done = won || _invasion.Held >= LongEnough;
             int left = _invasion.Senators.Left;
             Duty.Score.Senators = _invasion.Senators.Score;
             bool best = PlayerCareer.Current.Remember(_invasion.Plan.Post.Id, Mathf.FloorToInt(_invasion.Held), Duty.Score.Senators, Duty.Score.Kills);
-            string says = left > 0 ? $"你離開時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
-            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, left == 0 && !_invasion.Player.IsDead, $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
+            string says = won ? $"日耳曼人全倒下了，還有 {left} 位元老活著" : left > 0 ? $"你離開時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
+            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, (won || left == 0) && !_invasion.Player.IsDead, won ? "城守住了" : $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
                 says + (!done ? "。撐滿五分鐘才算完成" : best ? "。這是你守這裡最久的一次" : "")));
         }
 

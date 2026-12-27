@@ -20,6 +20,8 @@ namespace MedievalCombat.Invasions
         private const float BowsFrom = 22f, BeforeTheBridge = 15f, BowsDeep = 14f;
         /// <summary>To either side of the middle they leave this much free, and beside each other they stand so far apart (m).</summary>
         private const float FreeLane = 8.5f, BowsApart = 1.6f;
+        /// <summary>Where the ladders come straight over the field the archers stand no further aside than this (m): they pass beside them.</summary>
+        private const float ClearOfTheLadders = 16.5f;
         /// <summary>On the right hand the ram is drawn back when the gate is broken: up to here nobody stands on that side (m from the middle).</summary>
         private const float RamsSide = 12.5f;
         /// <summary>One who sees nobody to shoot at for so long looks for another place (s).</summary>
@@ -62,7 +64,7 @@ namespace MedievalCombat.Invasions
             int row = 0;
             for (float metres = from; metres <= to; metres += BowsApart, row++)
             {
-                float edge = InvasionRoads.At(road.Gate, metres).Half - 1f;
+                float edge = InvasionRoads.HasField(road.Gate) ? ClearOfTheLadders : InvasionRoads.At(road.Gate, metres).Half - 1f;
                 for (float aside = FreeLane + row % 2 * BowsApart * 0.5f; aside <= edge; aside += BowsApart)
                 {
                     foreach (float side in new[] { -1f, 1f })
@@ -94,7 +96,7 @@ namespace MedievalCombat.Invasions
 
         /// <summary>
         /// Of archers on foot: they shoot as long as anybody holds the wall and the gate is held. With nobody left up there they go up
-        /// the ladders themselves, or in by the broken gate.
+        /// the ladders themselves, or in by the broken gate; and when they are all that is left before this gate they take hold of the ram and the ladders.
         /// </summary>
         /// <returns>True: each of them has his place, and there is nothing to lead.</returns>
         private bool KeepsTheWallUnderFire(Band band)
@@ -107,7 +109,7 @@ namespace MedievalCombat.Invasions
             Road road = band.Road;
             float since = Time.time - road.Doors.OpenedAt;
             bool isFree = road.Doors.IsOpen && !road.Grating.IsShut && (since >= ArchersWait || (since >= BowmenFollow && road.Shields == null));
-            band.Shoots = !_leaves && _charges && band.Storms && !isFree && !FollowsTheRam(band) && road.BowPlaces.Count > 0 && (road.WallHeld || (!road.Doors.IsOpen && !road.Walls.IsUp(band.Flank)));
+            band.Shoots = !_leaves && _charges && band.Storms && !isFree && !AreAllThatIsLeft(road) && !FollowsTheRam(band) && road.BowPlaces.Count > 0 && (road.WallHeld || (!road.Doors.IsOpen && !road.Walls.IsUp(band.Flank)));
             foreach (DuelistBrain man in band.Squad.Members)
             {
                 if (man == null || man.Self.IsDead)
@@ -117,7 +119,7 @@ namespace MedievalCombat.Invasions
 
                 if (!band.Shoots)
                 {
-                    if (man.Station != null)
+                    if (man.Station != null && _tookPlaceAt.Remove(man)) // else he has his hands on the ram or a ladder
                     {
                         man.Hold(null);
                     }
@@ -163,6 +165,12 @@ namespace MedievalCombat.Invasions
             (band.Squad.Waits, band.Squad.Presses) = (band.Squad.Centre, false);
             return true;
         }
+
+        /// <summary>Nobody comes for the fallen, and of this road's men only archers are left.</summary>
+        private bool AreAllThatIsLeft(Road road) => !_plan.MadeUp && road.Stormers.Standing + road.Climbers.Standing + road.Riders.Standing == 0;
+
+        /// <summary>The men of this band may be told to carry a ladder or to push the ram: archers only when nobody else is left to do it.</summary>
+        private bool LendsAHand(Band band) => band.Kind != Kind.Bowmen || AreAllThatIsLeft(band.Road);
 
         /// <summary>The next after this one that nobody has; there may be more archers than places, then he goes with his band.</summary>
         private bool NextBowPlace(Road road, int after, out Vector3 place)

@@ -28,14 +28,14 @@ namespace MedievalCombat.Invasions
         /// <summary>No horse gets to it: they have to get off before it.</summary>
         public bool OnFoot => !IsGate && Id != "arena";
 
-        /// <summary>One of the two gates that are attacked; the player picks them from a page of their own.</summary>
+        /// <summary>One of the five gates; the player picks them from a page of their own.</summary>
         public bool IsGate => Id.StartsWith("gate", System.StringComparison.Ordinal);
     }
 
     /// <summary>All the <see cref="Post"/>s, taken from the plan of the city.</summary>
     public static class Posts
     {
-        /// <summary>The other three gates are shut now, but somebody may have held them before that: their names on the stone.</summary>
+        /// <summary>The gates by the names on the stone, in the order of <see cref="C.MainStreets"/>.</summary>
         private static readonly Dictionary<string, string> Gates = new Dictionary<string, string>
         {
             { "gate_ne", "東北門" }, { "gate_nw", "西北門" }, { "gate_sw", "西南門" }, { "gate_s", "南門" }, { "gate_se", "東南門" },
@@ -83,7 +83,7 @@ namespace MedievalCombat.Invasions
 
         private static List<Post> Find()
         {
-            string[] ids = { "gate_ne", "gate_nw" };
+            var ids = new List<string>(Gates.Keys);
             var all = new List<Post>();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
