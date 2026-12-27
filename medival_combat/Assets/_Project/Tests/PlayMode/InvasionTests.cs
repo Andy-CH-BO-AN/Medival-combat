@@ -544,7 +544,10 @@ namespace MedievalCombat.Tests
             yield return Until(() => There() >= 25, 75f, "half of them and more are behind it");
         }
 
-        /// <summary>Halfway up the lowest tier, 4 m above the sand: whoever comes to him has stepped over the seats, or come up the stairs under them.</summary>
+        /// <summary>
+        /// Halfway up the lowest tier, 5 m above the sand: whoever comes to him has stepped over the seats, or come up the stairs under
+        /// them. First 500 men have to be drawn up, and then it is some 60 m from the middle of the sand round to the seats.
+        /// </summary>
         [UnityTest]
         public IEnumerator ToOneAmongTheSeats_ThoseOnTheSandComeUp()
         {

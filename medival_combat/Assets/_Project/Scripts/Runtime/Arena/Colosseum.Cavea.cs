@@ -162,10 +162,12 @@ namespace MedievalCombat.Arena
                 _collision.Box(bay.At(0f, y + (DoorwayTall + 0.07f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.07f, DoorwayBack), bay.FacingOut);
             }
 
-            _collision.Box(bay.At(0f, top + 0.3f, 0.1f), new Vector3(DoorwayHalf * 2f, 0.46f, 0.24f), bay.FacingOut);
+            // Where men step up as high as a seat, the low wall is higher than it looks: they do not walk over it.
+            float rail = roadsOpen ? 0.6f : 0.46f;
+            _collision.Box(bay.At(0f, top + 0.07f + rail * 0.5f, 0.1f), new Vector3(DoorwayHalf * 2f, rail, 0.24f), bay.FacingOut);
             foreach (float s in new[] { -1f, 1f })
             {
-                _collision.Box(bay.At(s * (DoorwayHalf - 0.1f), top + 0.3f, DoorwayBack * 0.5f), new Vector3(0.24f, 0.46f, DoorwayBack), bay.FacingOut);
+                _collision.Box(bay.At(s * (DoorwayHalf - 0.1f), top + 0.07f + rail * 0.5f, DoorwayBack * 0.5f), new Vector3(0.24f, rail, DoorwayBack), bay.FacingOut);
             }
         }
 

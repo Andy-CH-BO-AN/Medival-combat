@@ -86,8 +86,8 @@ namespace MedievalCombat.Invasions
         /// </summary>
         private const float DeepInTheArena = 12f;
         private const int WaysHeKnows = 8;
-        /// <summary>He has come out of it this near to its end (m).</summary>
-        private const float IsThrough = 3f;
+        /// <summary>He has come out of it this near to its end (m), or of another one so near to the edge of the sand: on it, or on the terrace over it (m).</summary>
+        private const float IsThrough = 3f, IsInside = 2.5f;
 
         private readonly Dictionary<DuelistBrain, Track> _tracks = new Dictionary<DuelistBrain, Track>();
         private readonly Dictionary<Goal, int> _boundFor = new Dictionary<Goal, int>();
@@ -197,7 +197,7 @@ namespace MedievalCombat.Invasions
                 way.Goal.Place = way.Goal.Prey.Leader.transform.position;
             }
 
-            if (way.By is Vector3 by && (d < DeepInTheArena || (by - at).sqrMagnitude < IsThrough * IsThrough))
+            if (way.By is Vector3 by && (d < IsInside || (by - at).sqrMagnitude < IsThrough * IsThrough))
             {
                 way.By = null;
             }

@@ -14,7 +14,7 @@ namespace MedievalCombat.AI
     /// </summary>
     public sealed class NavGround
     {
-        /// <summary>The longest rise a man or a mount steps up (m), and the steepest slope (degrees): as their controllers have it.</summary>
+        /// <summary>The longest rise a man or a mount steps up (m), and the steepest slope (degrees): as their controllers have it. (In an invasion men step higher, over the seats of the arena; ways only lead there by the slopes that <see cref="Prepare"/> is given.)</summary>
         private const float Step = 0.35f, Slope = 45f;
         /// <summary>With so much between them two may be on different floors (m).</summary>
         private const float OneFloor = 1.8f;
