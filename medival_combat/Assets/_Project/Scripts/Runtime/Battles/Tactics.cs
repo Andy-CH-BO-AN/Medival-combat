@@ -13,7 +13,7 @@ namespace MedievalCombat.Battles
     /// do so by themselves, under arrows or before a charge, but never more than half of those who could at once;
     /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order,
     /// and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
-    /// they look for archers first and otherwise for whoever is near, spears and shields or not: a wedge is there to break them.
+    /// they charge whoever is nearest, no matter who that is: a wedge is there to break them.
     /// </summary>
     [DefaultExecutionOrder(-24)] // after the orders and the siege, before the squads move on
     public sealed class Tactics : MonoBehaviour
@@ -32,8 +32,6 @@ namespace MedievalCombat.Battles
 
         /// <summary>Riders form a wedge when they have so much way before them (m), where there is less room or when they come back for another charge the second; and none of the enemies this near (m).</summary>
         private const float RunUp = 35f, ShortRunUp = 18f, TooNear = 18f;
-        /// <summary>What a charge at these is worth to them, counted as so many metres nearer or further.</summary>
-        private const float Archers = -40f, OtherRiders = 25f;
 
         private enum Room
         {
@@ -242,7 +240,7 @@ namespace MedievalCombat.Battles
             }
             else if (charges && (wedge == null ? !IsAnybodyNear(squad, TooNear, afoot: false) : wedge.NeedsTarget))
             {
-                Squad target = WorthACharge(squad);
+                Squad target = NearestToCharge(squad);
                 if (target != null)
                 {
                     squad.ChargeInWedge(target, once: _room != Room.Open);
@@ -254,8 +252,8 @@ namespace MedievalCombat.Battles
             }
         }
 
-        /// <summary>The enemies they had best charge: with a straight way there that is long enough. Null: none.</summary>
-        private Squad WorthACharge(Squad riders)
+        /// <summary>The nearest enemies with a straight way there that is long enough. Null: none.</summary>
+        private Squad NearestToCharge(Squad riders)
         {
             Squad best = null;
             float least = float.PositiveInfinity;
@@ -267,38 +265,17 @@ namespace MedievalCombat.Battles
                 }
 
                 Vector3 to = Flat(other.Centre - riders.Centre);
-                float far = to.magnitude, cost = far + WorthOf(other);
-                foreach (Squad friend in _host.Squads)
-                {
-                    cost += friend != riders && friend.Side == riders.Side && friend.Wedge != null && friend.Wedge.Target == other ? 30f : 0f;
-                }
-
-                if (far < (_room == Room.Open && riders.Wedge == null ? RunUp : ShortRunUp) || cost >= least
+                float far = to.magnitude;
+                if (far < (_room == Room.Open && riders.Wedge == null ? RunUp : ShortRunUp) || far >= least
                     || (NavGround.Current != null && !NavGround.Current.IsStraight(riders.Centre, other.Centre, true, out Vector3 until) && Flat(until - other.Centre).sqrMagnitude > 36f))
                 {
                     continue;
                 }
 
-                (least, best) = (cost, other);
+                (least, best) = (far, other);
             }
 
             return best;
-        }
-
-        private static float WorthOf(Squad enemy)
-        {
-            if (enemy.Riding)
-            {
-                return OtherRiders;
-            }
-
-            int bows = 0;
-            foreach (DuelistBrain man in enemy.Members)
-            {
-                bows += man != null && !man.Self.IsDead && man.Self.HasBow ? 1 : 0;
-            }
-
-            return bows * 2 > enemy.Standing ? Archers : 0f;
         }
 
         private static bool IsFootNear(Squad squad, float within) => IsAnybodyNear(squad, within, afoot: true);
