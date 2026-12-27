@@ -18,9 +18,9 @@ namespace MedievalCombat.Invasions
     public sealed partial class Garrison
     {
         private const int InAWay = 8, OnTheSand = 10, InTheStands = 10, AtTheBoxStairs = 10;
-        /// <summary>In a tunnel they stand so many abreast, with room to get past them, so far from the sand (m).</summary>
+        /// <summary>In a way they stand so many abreast, with room to get past them, so far from the sand (m).</summary>
         private const int AbreastInAWay = 3;
-        private const float DeepInAWay = 24f, BeforeAGate = 3f;
+        private const float DeepInAWay = 24f, BehindThem = 3f;
         /// <summary>The squads on the sand.</summary>
         private static readonly Vector3[] Reserves = { new Vector3(-11f, 0f, 0f), new Vector3(0f, 0f, -5f), new Vector3(11f, 0f, 0f) };
         /// <summary>The middle of each ten archers on the terrace (degrees), so far behind the edge of it and so far apart (m).</summary>
@@ -32,16 +32,9 @@ namespace MedievalCombat.Invasions
 
         private IEnumerator HoldTheArena(List<Vector3> taken)
         {
-            foreach (float degrees in L.ExitTunnelDegrees)
+            foreach (float degrees in Colosseum.WaysToTheSand)
             {
                 yield return HoldAWay(degrees * Mathf.Deg2Rad);
-            }
-
-            // The other gates of the sand lead nowhere: those who are to hold them stand before them.
-            foreach ((Vector3 at, Vector3 inward) in Colosseum.Passages())
-            {
-                Vector3 before = at + inward * BeforeAGate;
-                yield return StandOnTheSand(new Vector3(before.x, 0f, before.z), inward, InAWay, taken);
             }
 
             foreach (Vector3 place in Reserves)
@@ -71,7 +64,7 @@ namespace MedievalCombat.Invasions
         {
             Vector3 outward = L.Normal(theta), place = L.Point(theta, DeepInAWay);
             Held held = Take("競技場", place, outward);
-            (held.InTheArena, held.Rally, held.Abreast) = (true, L.Point(theta, -BeforeAGate), AbreastInAWay);
+            (held.InTheArena, held.Rally, held.Abreast) = (true, L.Point(theta, -BehindThem), AbreastInAWay);
             Squad wall = _levy.Host.Raise(Sides.First);
             held.Squads.Add(wall);
             yield return Fill(wall, _levy.Places(place - outward, outward, InAWay, 1.05f), outward, 0f);

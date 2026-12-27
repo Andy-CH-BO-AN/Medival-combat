@@ -87,7 +87,7 @@ namespace MedievalCombat.Invasions
             }
 
             float tunnel = L.ExitTunnelDegrees[0] * Mathf.Deg2Rad;
-            all.Add(new Post("arena", "競技場入口", "東隧道，他們也會從西邊那條進來", 0, L.Point(tunnel, L.OuterD - 3f), L.Normal(tunnel), L.Point(tunnel, L.OuterD + 6f)));
+            all.Add(new Post("arena", "競技場入口", "東隧道，別的拱門他們也進得來", 0, L.Point(tunnel, L.OuterD - 3f), L.Normal(tunnel), L.Point(tunnel, L.OuterD + 6f)));
             return all;
         }
     }

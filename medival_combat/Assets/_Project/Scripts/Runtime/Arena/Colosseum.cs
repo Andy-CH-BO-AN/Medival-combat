@@ -89,7 +89,7 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool crowd = true;
         [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
         [SerializeField] private bool gatesOpen;
-        [Tooltip("Riders can come in from the country, along the roads to the city's five gates. With the gates open only.")]
+        [Tooltip("Riders can come in from the country, along the roads to the city's five gates, and under the stands every arch is open. With the gates open only.")]
         [SerializeField] private bool roadsOpen;
 
         /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
@@ -141,7 +141,7 @@ namespace MedievalCombat.Arena
 
         public float GroundHeight(Vector3 position) => transform.position.y + RomanCityLayout.Height(position.x - transform.position.x, position.z - transform.position.z);
 
-        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || (_view != null && _view.InRoom(position - transform.position));
+        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || (roadsOpen && IsInTheRing(position - transform.position)) || (_view != null && _view.InRoom(position - transform.position));
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
@@ -216,6 +216,7 @@ namespace MedievalCombat.Arena
             BuildPulvinar();
             BuildPulvinarStairs();
             BuildExitTunnels();
+            BuildCorridor();
             BuildStatues();
             BuildBraziers();
             BuildBanners();

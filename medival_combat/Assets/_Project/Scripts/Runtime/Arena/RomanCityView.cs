@@ -91,9 +91,11 @@ namespace MedievalCombat.Arena
         private Vector3 _seenFrom = new Vector3(0f, -999f, 0f), _seenTowards;
         private float _edge = 51f; // of the picture, left and right (degrees)
         private float _nearer = 1f, _edgeThen; // how much nearer things seemed when it was last decided, and the edge then
-        private readonly bool[] _facing = new bool[L.ExitTunnelDegrees.Length];
+        /// <summary>The two tunnels, and then the ways that are open in an invasion only.</summary>
+        private static readonly float[] Ways = System.Linq.Enumerable.ToArray(Colosseum.WaysToTheSand);
+        private readonly bool[] _facing = new bool[Ways.Length];
         private Environment.WeatherKind _weather; // when he left the arena
-        private bool _up, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
+        private bool _up, _under, _outside, _force = true, _sparedBefore = true, _publicSeen = true;
 
         /// <summary>The viewer is out in the city (or in a tunnel past its middle).</summary>
         public bool Outside => _outside;
@@ -173,13 +175,15 @@ namespace MedievalCombat.Arena
             // Changing sides in the middle of a tunnel, or by dropping in over the wall (a flying camera).
             _outside = d > L.OuterD + 0.5f || (InTunnel(eye) && d > (_outside ? 17f : 21f));
 
-            bool all = !Sparing || _outside || _up;
-            var ways = new Cone[L.ExitTunnelDegrees.Length];
-            bool anyWay = false;
+            // Under the stands, when one can walk about there, both sides may show round the next corner.
+            bool ring = _colosseum != null && _colosseum.RingOpen, under = _under = ring && d > (_under ? 0.5f : 1f) && d < L.OuterD + 0.5f && eye.y < Mathf.Min(L.StandHeight(d), L.TunnelVaultHeight + 3f);
+            bool all = !Sparing || _outside || _up || under;
+            var ways = new Cone[ring ? Ways.Length : L.ExitTunnelDegrees.Length];
+            bool anyWay = under;
             for (int i = 0; i < ways.Length; i++)
             {
-                float theta = L.ExitTunnelDegrees[i] * Mathf.Deg2Rad;
-                var through = new Cone(theta, eye);
+                float theta = Ways[i] * Mathf.Deg2Rad;
+                var through = new Cone(theta, eye, ring ? Colosseum.RingIn : L.OuterD);
                 _facing[i] = through.Open && _colosseum.GatesOpen && Shows(through, theta, d, _facing[i]);
                 ways[i] = _facing[i] ? through : default;
                 anyWay |= ways[i].Open;
@@ -311,7 +315,7 @@ namespace MedievalCombat.Arena
 
                 foreach (Transform child in _colosseum.Generated)
                 {
-                    if ((child.name == "Fire" || child.name == "FireLight") && Offset(child.localPosition) < L.OuterD) // not the bowls before the main gate
+                    if ((child.name == "Fire" || child.name == "FireLight") && Offset(child.localPosition) < (_colosseum.RingOpen ? Colosseum.RingIn : L.OuterD)) // not the bowls before the main gate, nor the torches behind the open arches
                     {
                         _arenaFires.Add(child.gameObject);
                     }
@@ -363,12 +367,13 @@ namespace MedievalCombat.Arena
             private readonly Vector3 _eye, _out, _along;
             private readonly float _from, _to, _sign, _past;
 
-            public Cone(float theta, Vector3 eye)
+            /// <param name="outer">So far from the edge of the sand it ends (m).</param>
+            public Cone(float theta, Vector3 eye, float outer)
             {
                 (_eye, _out, _along) = (eye, L.Normal(theta), L.Tangent(theta));
                 Vector3 off = eye - L.Point(theta, 0f);
                 float at = Vector3.Dot(off, _out), aside = Vector3.Dot(off, _along);
-                (_sign, _past) = (at <= L.OuterD ? 1f : -1f, 0f);
+                (_sign, _past) = (at <= outer ? 1f : -1f, 0f);
                 (_from, _to) = (0f, 0f);
                 Open = false;
                 if (!InTunnel(eye))
@@ -377,7 +382,7 @@ namespace MedievalCombat.Arena
                 }
 
                 // The two mouths lie at these distances ahead; the view has to pass both (one, from inside).
-                float first = _sign > 0f ? -at : at - L.OuterD, last = _sign > 0f ? L.OuterD - at : at;
+                float first = _sign > 0f ? -at : at - outer, last = _sign > 0f ? outer - at : at;
                 float from = (-Half - aside) / Mathf.Max(0.3f, last), to = (Half - aside) / Mathf.Max(0.3f, last);
                 if (first > 0.01f)
                 {
