@@ -134,8 +134,8 @@ namespace MedievalCombat.Jobs
                 Line($"元老　{_senators.Value} 分", _pay.Senators, $"活著的每位每分鐘 {Payslip.PerSenator} 枚，最多 {Payslip.MostForSenators} 枚");
             }
 
-            Line("完成任務", _pay.Completion);
-            Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival);
+            Line("完成任務", _pay.Completion, "守住，或撐滿五分鐘");
+            Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival, "算完成，打到最後你還站著");
             y += 12f;
             Line(_soFar ? "目前累積" : "報酬", _pay.Total, whole: true);
             Line("現在有", _money, whole: true);

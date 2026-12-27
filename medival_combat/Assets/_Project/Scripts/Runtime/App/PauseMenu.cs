@@ -23,7 +23,6 @@ namespace MedievalCombat.App
         private Func<string> _warns;
         /// <summary>What leaving now would mean, and whether he wants it all the same; null: not asked.</summary>
         private MenuList _sure;
-        private string _warning;
         private bool _studio;
 
         /// <summary>When false Esc does nothing here (and an open pause is closed).</summary>
@@ -144,7 +143,6 @@ namespace MedievalCombat.App
                 return;
             }
 
-            _warning = _warns();
             _sure = new MenuList().Add(MenuRow.Do("留下來", () => _sure = null)).Add(MenuRow.Do("離開", _onLeave));
         }
 
@@ -174,7 +172,7 @@ namespace MedievalCombat.App
             MenuStyle.Fit();
             if (_sure != null)
             {
-                MenuPage.Draw("現在就走？", new[] { _warning }, null, _sure);
+                MenuPage.Draw("現在就走？", new[] { _warns() }, null, _sure);
                 return;
             }
 
