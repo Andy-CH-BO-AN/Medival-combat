@@ -13,7 +13,7 @@ namespace MedievalCombat.Battles
     /// do so by themselves, under arrows or before a charge, but never more than half of those who could at once;
     /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order,
     /// and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
-    /// they look for archers and men in loose order, and leave a front of spears alone if they can; a testudo is there to be broken.
+    /// they look for archers first and otherwise for whoever is near, spears and shields or not: a wedge is there to break them.
     /// </summary>
     [DefaultExecutionOrder(-24)] // after the orders and the siege, before the squads move on
     public sealed class Tactics : MonoBehaviour
@@ -33,7 +33,7 @@ namespace MedievalCombat.Battles
         /// <summary>Riders form a wedge when they have so much way before them (m), where there is less room or when they come back for another charge the second; and none of the enemies this near (m).</summary>
         private const float RunUp = 35f, ShortRunUp = 18f, TooNear = 18f;
         /// <summary>What a charge at these is worth to them, counted as so many metres nearer or further.</summary>
-        private const float Archers = -40f, Spears = 45f, OtherRiders = 25f;
+        private const float Archers = -40f, OtherRiders = 25f;
 
         private enum Room
         {
@@ -267,7 +267,7 @@ namespace MedievalCombat.Battles
                 }
 
                 Vector3 to = Flat(other.Centre - riders.Centre);
-                float far = to.magnitude, cost = far + WorthOf(other, -to);
+                float far = to.magnitude, cost = far + WorthOf(other);
                 foreach (Squad friend in _host.Squads)
                 {
                     cost += friend != riders && friend.Side == riders.Side && friend.Wedge != null && friend.Wedge.Target == other ? 30f : 0f;
@@ -285,23 +285,20 @@ namespace MedievalCombat.Battles
             return best;
         }
 
-        private static float WorthOf(Squad enemy, Vector3 from)
+        private static float WorthOf(Squad enemy)
         {
             if (enemy.Riding)
             {
                 return OtherRiders;
             }
 
-            int bows = 0, spears = 0;
+            int bows = 0;
             foreach (DuelistBrain man in enemy.Members)
             {
-                bool stands = man != null && !man.Self.IsDead;
-                bows += stands && man.Self.HasBow ? 1 : 0;
-                spears += stands && man.Self.Weapon.ThrustPreference >= 0.5f ? 1 : 0;
+                bows += man != null && !man.Self.IsDead && man.Self.HasBow ? 1 : 0;
             }
 
-            bool facesThem = Vector3.Angle(enemy.Facing, from) < 70f;
-            return (bows * 2 > enemy.Standing ? Archers : 0f) + (facesThem && spears * 2 > enemy.Standing ? Spears : 0f);
+            return bows * 2 > enemy.Standing ? Archers : 0f;
         }
 
         private static bool IsFootNear(Squad squad, float within) => IsAnybodyNear(squad, within, afoot: true);

@@ -209,10 +209,10 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator Riders_ChargeATestudo_RatherThanLooseMenFurtherOff()
+        public IEnumerator Riders_ChargeATestudoOfSpears_RatherThanLooseMenFurtherOff()
         {
             var men = new List<MeleeCombatant>();
-            yield return Close(men, "W_ArmingSword");
+            yield return Close(men, "W_Spear_OneHand");
             var host = _host.GetComponent<Host>();
             Squad testudo = host.Squads[0];
             testudo.Formed = Forming.Close;
