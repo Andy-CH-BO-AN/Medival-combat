@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
@@ -90,6 +92,30 @@ namespace MedievalCombat.Tests
             Assert.That(grid.Selected, Is.EqualTo(7), "and round to the bottom");
             grid.Move(Right);
             Assert.That(grid.Selected, Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingWithAPrice_IsAskedOnceMore()
+        {
+            var menu = new GameObject("Menu").AddComponent<PauseMenu>();
+            try
+            {
+                int left = 0;
+                menu.LeaveBy("leave", () => left++, studio: false, () => "a price");
+                GamePause.Pause();
+                yield return null; // it builds its list
+                menu.List.Move(Up); // the last row leaves
+                menu.List.Confirm();
+                Assert.That(left, Is.Zero, "he is told first");
+                menu.List.Move(Up);
+                menu.List.Confirm();
+                Assert.That(left, Is.EqualTo(1), "and goes if he still wants to");
+            }
+            finally
+            {
+                GamePause.Reset();
+                Object.Destroy(menu.gameObject);
+            }
         }
 
         [Test]

@@ -62,7 +62,7 @@ namespace MedievalCombat.Jobs
                 _invasion.Decided += OnInvasionOver;
                 if (pause != null)
                 {
-                    pause.LeaveBy("結束任務，領報酬", EndTheInvasion, studio: false);
+                    pause.LeaveBy("結束任務，領報酬", EndTheInvasion, studio: false, WhatLeavingMeans);
                 }
 
                 return;
@@ -143,6 +143,18 @@ namespace MedievalCombat.Jobs
             _invasion.GiveUp();
         }
 
+        private string WhatLeavingMeans()
+        {
+            if (_invasion.Current == Invasion.State.DrawingUp)
+            {
+                return "他們還沒來。現在走，沒有報酬。";
+            }
+
+            return _invasion.Held < LongEnough
+                ? "城還沒守住，現在走算失敗。殺敵、傷害和元老的錢照給。"
+                : "你撐滿五分鐘了，現在走也算完成。" + (_invasion.Player.IsDead ? "" : $"只是沒有打到最後的 {Duty.Job.Survival} 枚。");
+        }
+
         private void OnInvasionOver()
         {
             bool won = _invasion.IsWon, done = won || _invasion.Held >= LongEnough;
@@ -151,7 +163,7 @@ namespace MedievalCombat.Jobs
             bool best = PlayerCareer.Current.Remember(_invasion.Plan.Post.Id, Mathf.FloorToInt(_invasion.Held), Duty.Score.Senators, Duty.Score.Kills);
             string says = won ? $"日耳曼人全倒下了，還有 {left} 位元老活著" : left > 0 ? $"你離開時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
             gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, (won || left == 0) && !_invasion.Player.IsDead, won ? "城守住了" : $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
-                says + (!done ? "。撐滿五分鐘才算完成" : best ? "。這是你守這裡最久的一次" : "")));
+                says + (won ? "" : done ? "。你撐滿五分鐘，算完成" : "。撐滿五分鐘才算完成") + (done && best ? "。這是你守這裡最久的一次" : "")));
         }
 
         /// <summary>Nobody is paid for those who only live in the fortress.</summary>

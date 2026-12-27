@@ -20,8 +20,6 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class SellswordTown : MonoBehaviour
     {
-        private const float TextLine = 38f;
-
         private readonly MenuInput _input = new MenuInput();
         private MeleeCombatant _player;
         private PlayerInputReader _reader;
@@ -31,6 +29,7 @@ namespace MedievalCombat.Jobs
         private TownRaids _raids;
         private string _title;
         private string[] _says;
+        private string _small;
         private Wayfinder _guide;
         private GearList _gear;
         private GUIStyle _corner;
@@ -114,11 +113,11 @@ namespace MedievalCombat.Jobs
 
         private void Talk(Giver giver) => Giver.Offer(giver.Who, Show, Close);
 
-        private void Show(string title, string[] says, MenuList answers)
+        private void Show(string title, string[] says, MenuList answers, string small = null)
         {
             MenuInput.Take();
             _input.Reset();
-            (_title, _says, Answers) = (title, says, answers);
+            (_title, _says, _small, Answers) = (title, says, small, answers);
             Hold(true);
         }
 
@@ -262,17 +261,7 @@ namespace MedievalCombat.Jobs
             MenuStyle.Fit();
             if (Answers != null)
             {
-                MenuStyle.ShadeLeft(1300f);
-                float y = MenuStyle.Height * 0.24f;
-                MenuStyle.Word(new Rect(112f, y, 900f, 80f), _title, MenuStyle.Name);
-                y += 96f;
-                foreach (string line in _says)
-                {
-                    MenuStyle.Word(new Rect(114f, y, 1250f, TextLine), line, MenuStyle.RowLabel, 0.9f);
-                    y += TextLine;
-                }
-
-                Answers.Draw(90f, y + 28f, 760f);
+                MenuPage.Draw(_title, _says, _small, Answers);
                 return;
             }
 
