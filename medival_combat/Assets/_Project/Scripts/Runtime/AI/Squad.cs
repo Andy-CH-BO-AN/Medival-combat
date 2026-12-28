@@ -197,7 +197,7 @@ namespace MedievalCombat.AI
         /// <summary>How many riders it could form a wedge of.</summary>
         public int Riders => _members.FindAll(Rides).Count;
 
-        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.HasBow && man.Station == null && !man.IsOnHisOwn;
+        private static bool Rides(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride != null && !man.Self.IsArcher && man.Station == null && !man.IsOnHisOwn;
 
         /// <summary>Its riders charge these together.</summary>
         /// <param name="once">One charge, and they do not gather again.</param>

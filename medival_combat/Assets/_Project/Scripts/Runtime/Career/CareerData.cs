@@ -44,6 +44,12 @@ namespace MedievalCombat.Career
         public string shield = "";
         public string mount = "";
 
+        /// <summary>What everybody starts with, a file from before there were arrows to buy included.</summary>
+        public const int FirstArrows = 20;
+
+        /// <summary>His arrows of each <see cref="Combat.ArrowKind"/>, by its number.</summary>
+        public int[] arrows = { FirstArrows, 0 };
+
         /// <summary>The jobs he has done at least once.</summary>
         public List<string> done = new List<string>();
         /// <summary>Points in each <see cref="Skill"/>, by its number.</summary>

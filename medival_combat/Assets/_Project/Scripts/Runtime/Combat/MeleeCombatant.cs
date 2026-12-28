@@ -243,8 +243,10 @@ namespace MedievalCombat.Combat
         public int Side { get; set; }
         /// <summary>What he wears, for whoever fights him; his body puts it on him.</summary>
         public ArmourSet Armour { get; set; }
-        /// <summary>Times the damage of his blows by hand; his body sets it.</summary>
+        /// <summary>Times the damage of his blows by hand, and how well he masters a bow (<see cref="DrawEase"/>); his body sets it.</summary>
         public float Strength { get; set; } = 1f;
+        /// <summary>His rank; his body sets it.</summary>
+        public SoldierTier Tier { get; set; } = SoldierTier.Soldier;
         /// <summary>What he has learnt; never null.</summary>
         public Practice Practice { get; set; } = Practice.None;
         /// <summary>How much more breath his blow takes from whoever stops it.</summary>
@@ -574,7 +576,7 @@ namespace MedievalCombat.Combat
             return true;
         }
 
-        private void BeginChange(WeaponDefinition next, float seconds)
+        private void BeginChange(WeaponDefinition next, float seconds, WeaponDefinition slung = null)
         {
             if (CurrentPhase == Phase.Block)
             {
@@ -583,7 +585,7 @@ namespace MedievalCombat.Combat
 
             EnterPhase(Phase.ChangingWeapon);
             _phaseDuration = seconds;
-            SetWeapon(next);
+            SetWeapon(next, slung);
         }
 
         /// <summary>
@@ -659,8 +661,10 @@ namespace MedievalCombat.Combat
             return TryGetSupportGrip(out world);
         }
 
-        private void SetWeapon(WeaponDefinition next)
+        /// <param name="slung">The bow he puts on his back for it; null: none.</param>
+        private void SetWeapon(WeaponDefinition next, WeaponDefinition slung = null)
         {
+            _slungBow = slung;
             weapon = next;
             TakeInHand();
             PunchingLeft = false;

@@ -24,7 +24,7 @@ namespace MedievalCombat.Jobs
         /// <summary>The merchant's body.</summary>
         public string Keeper = CareerData.FirstSoldier;
         public Goods Kind;
-        /// <summary>Weapons and shields go together on one rack, a shield known by its name.</summary>
+        /// <summary>Weapons, shields and arrows go together on one rack, known by their names.</summary>
         public string[] Ids;
 
         private const float ArmsHeight = 1.4f, KeeperRoom = 1.1f;
@@ -34,9 +34,9 @@ namespace MedievalCombat.Jobs
         /// <summary>Where a customer stands to see all of it, in the shop's own space.</summary>
         public Vector3 Front => new Vector3(0f, 0f, Depth * 0.5f + 1.3f);
 
-        private static float Room(Goods kind) => kind switch { Goods.Soldier => 0.95f, Goods.Mount => 2f, Goods.Shield => 0.85f, _ => 0.5f };
+        private static float Room(Goods kind) => kind switch { Goods.Soldier => 0.95f, Goods.Mount => 2f, Goods.Shield => 0.85f, Goods.Arrow => 0.3f, _ => 0.5f };
 
-        public Goods KindOf(string id) => Kind == Goods.Weapon && id.StartsWith("S_") ? Goods.Shield : Kind;
+        public Goods KindOf(string id) => Kind != Goods.Weapon ? Kind : id.StartsWith("S_") ? Goods.Shield : id.StartsWith("A_") ? Goods.Arrow : Kind;
 
         /// <summary>Puts it up as near to its place as there is room. Null, and nothing built, when there is none.</summary>
         public Transform Build(Transform parent, Stock stock)
@@ -136,6 +136,11 @@ namespace MedievalCombat.Jobs
                     break;
                 }
 
+                case Goods.Arrow:
+                    Bundle(ware.transform, stock, (ArrowKind)index);
+                    height = 0.95f;
+                    size = 0.2f;
+                    break;
                 case Goods.Soldier:
                     Opponents.Figure(stock.Soldiers, index, ware.transform, null, number);
                     height = 1.3f;
@@ -148,6 +153,34 @@ namespace MedievalCombat.Jobs
             }
 
             ware.Offer(kind, id, ware.transform.TransformPoint(new Vector3(0f, height, 0.1f)), size);
+        }
+
+        /// <summary>A handful of arrows on their feathers, points up: one sees which kind it is.</summary>
+        private static void Bundle(Transform ware, Stock stock, ArrowKind kind)
+        {
+            Arrow arrow = null;
+            for (int i = 0; i < stock.Weapons.Count && arrow == null; i++)
+            {
+                arrow = stock.Weapons.Get(i).ArrowPrefab;
+            }
+
+            for (int i = 0; arrow != null && i < 7; i++)
+            {
+                GameObject one = Display.Copy(arrow.gameObject, ware);
+                foreach (TrailRenderer trail in one.GetComponentsInChildren<TrailRenderer>(true))
+                {
+                    trail.enabled = false;
+                }
+
+                if (one.TryGetComponent(out MeshFilter model))
+                {
+                    model.sharedMesh = ArrowRules.Model(model.sharedMesh, kind, arrow.Length);
+                }
+
+                Vector3 around = i == 0 ? Vector3.zero : Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward;
+                Vector3 way = (Vector3.up + around * 0.06f).normalized;
+                one.transform.SetLocalPositionAndRotation(new Vector3(0f, 0.16f, 0.12f) + around * 0.025f + way * arrow.Length, Quaternion.LookRotation(way, Vector3.forward));
+            }
         }
 
         /// <summary>Who stands beside his goods, and says what they are.</summary>

@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Career;
+using MedievalCombat.Combat;
 using MedievalCombat.Lobby;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace MedievalCombat.Jobs
 {
     /// <summary>
     /// Something for sale, to be looked at: E buys it, and E again takes it along. It stays there when it is
-    /// bought; there are more where it came from.
+    /// bought; there are more where it came from. Arrows he can buy again and again, a bundle at a time.
     /// </summary>
     public sealed class Ware : Spot
     {
@@ -29,14 +30,14 @@ namespace MedievalCombat.Jobs
         public Goods Kind => _kind;
         public string Id => _id;
         private bool IsOwned => PlayerCareer.Current.Owns(_kind, _id);
-        private bool IsWorn => Outfit.IsWorn(_kind, _number);
+        private bool IsWorn => _kind != Goods.Arrow && Outfit.IsWorn(_kind, _number);
         private int Price => Prices.Of(_kind, _id, Stock.Found.Soldiers);
         private bool NoHand => _kind == Goods.Shield && !Outfit.HasHandForShield;
 
         public override Vector3 Point => transform.TransformPoint(_point);
         public override float Size => _size;
         public override float Reach => 4.5f;
-        public override float NameHeight => _kind is Goods.Weapon or Goods.Shield ? 0.75f : 0.8f;
+        public override float NameHeight => _kind is Goods.Weapon or Goods.Shield or Goods.Arrow ? 0.75f : 0.8f;
         public override bool NeedsSight => true;
         public override string Title => Outfit.Name(_kind, _number);
         public override SoldierCard? Card => _kind == Goods.Soldier ? new SoldierCard(Stock.Found.Soldiers, _number) : (SoldierCard?)null;
@@ -45,6 +46,13 @@ namespace MedievalCombat.Jobs
         {
             get
             {
+                if (_kind == Goods.Arrow)
+                {
+                    int coins = PlayerCareer.Current.Money, has = PlayerCareer.Current.Arrows((ArrowKind)_number);
+                    string use = _number == (int)ArrowKind.Bodkin ? "破甲，對沒穿甲的人傷害較低。" : "";
+                    return $"{use}{Prices.Bundle} 枝 {Price} 枚，你有 {has} 枝、{coins} 枚";
+                }
+
                 if (IsOwned)
                 {
                     return IsWorn ? _kind == Goods.Soldier ? "你現在就是他" : "帶在身上" : NoHand ? "你的，但手上的武器要用雙手" : _kind == Goods.Soldier ? "他聽你的" : "你的";
@@ -70,7 +78,11 @@ namespace MedievalCombat.Jobs
 
         public override void UseMine()
         {
-            if (!IsOwned)
+            if (_kind == Goods.Arrow)
+            {
+                PlayerCareer.Current.TryBuyArrows((ArrowKind)_number, Prices.Bundle, Price);
+            }
+            else if (!IsOwned)
             {
                 PlayerCareer.Current.TryBuy(_kind, _id, Price);
             }

@@ -80,13 +80,14 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
-        public void TheHuntingBow_IsQuickerAndLighter_AndItsStringMeetsItsLimbs()
+        public void TheHuntingBow_IsQuickerAndLighter_AndEveryBowsStringMeetsItsLimbs()
         {
             WeaponDefinition bow = Catalog.Weapons.First(w => w.name == "W_Bow");
             WeaponDefinition hunting = Catalog.Weapons.First(w => w.name == "W_HuntingBow");
             Assert.That(hunting.DrawTime, Is.LessThan(bow.DrawTime));
             Assert.That(hunting.ArrowDamage, Is.LessThan(bow.ArrowDamage));
-            foreach (WeaponDefinition w in new[] { bow, hunting })
+            WeaponDefinition heavy = Catalog.Weapons.First(w => w.name == "W_HeavyBow");
+            foreach (WeaponDefinition w in new[] { bow, hunting, heavy })
             {
                 var line = w.ModelPrefab.GetComponentInChildren<LineRenderer>(true);
                 Vector3[] limbs = w.ModelPrefab.transform.Find("Limbs").GetComponent<MeshFilter>().sharedMesh.vertices;

@@ -95,7 +95,7 @@ namespace MedievalCombat.Jobs
             int left = stay - givers.Count, archers = Archers;
             foreach (MeleeCombatant man in guards)
             {
-                if (left > 0 && (!man.HasBow || archers-- > 0))
+                if (left > 0 && (!man.IsArcher || archers-- > 0))
                 {
                     left--;
                 }

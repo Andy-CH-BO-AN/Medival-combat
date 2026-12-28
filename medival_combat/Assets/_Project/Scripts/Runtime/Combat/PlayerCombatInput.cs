@@ -12,7 +12,7 @@ namespace MedievalCombat.Combat
     /// With no recent movement the last direction is reused.
     ///
     /// The Thrust button (Q, middle click) drives the point straight at the crosshair instead.
-    /// SwitchGrip (F) changes between one and two hands on a weapon that allows both. Scrolling
+    /// SwitchGrip (F) changes between one and two hands on a weapon that allows both, and with a bow between the kinds of arrow. Scrolling
     /// (mouse wheel, or two fingers up / down on a trackpad) steps through the loadout, at any
     /// time except while stunned; scrolling is ignored while the block is held and just after,
     /// so fingers resting for a two-finger click do not change weapon.
@@ -93,6 +93,8 @@ namespace MedievalCombat.Combat
 
         /// <summary>The player changed his grip, or his weapon with the wheel, by the key for it.</summary>
         public event Action GripChanged;
+        /// <summary>He took another kind of arrow.</summary>
+        public event Action ArrowChanged;
         public event Action WeaponScrolled;
 
         /// <summary>When true the grip key is used by something else just now (giving away what is looked at).</summary>
@@ -126,6 +128,11 @@ namespace MedievalCombat.Combat
             _combatant = GetComponent<MeleeCombatant>();
             _motor = GetComponent<FirstPersonMotor>();
             PredictedDirection = defaultDirection;
+            if (!_combatant.HasOwnArrows)
+            {
+                _combatant.Arrows = Quiver.WithoutEnd(allKinds: true); // where nobody counts them he may try them all
+            }
+
             if (_attack == null && InputSystem.actions != null)
             {
                 Bind(InputSystem.actions);
@@ -206,7 +213,14 @@ namespace MedievalCombat.Combat
             }
             else if (!GripBusy && _switchGrip != null && _switchGrip.WasPressedThisFrame())
             {
-                if (_combatant.TrySwitchGrip())
+                if (_combatant.HasBow)
+                {
+                    if (_combatant.TryNock(_combatant.Arrows.Next))
+                    {
+                        ArrowChanged?.Invoke();
+                    }
+                }
+                else if (_combatant.TrySwitchGrip())
                 {
                     GripChanged?.Invoke();
                 }

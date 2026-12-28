@@ -91,7 +91,7 @@ namespace MedievalCombat.Raids
                 one.OnDuty = true;
 
                 bool reaches = _ground.IsReachable(one.Self.transform.position, _plan.Entrances[0].Inside, one.Self.Ride != null);
-                (one.Self.HasBow ? archers : !reaches ? lone : one.Self.Ride != null ? riders : foot).Add(one);
+                (one.Self.IsArcher ? archers : !reaches ? lone : one.Self.Ride != null ? riders : foot).Add(one);
             }
 
             var squads = new Squad[_plan.Entrances.Length];

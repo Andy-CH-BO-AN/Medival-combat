@@ -9,11 +9,14 @@ namespace MedievalCombat.Jobs
     {
         /// <summary>For what is not in the list.</summary>
         private const int Otherwise = 300;
+        /// <summary>So many arrows are sold at once.</summary>
+        public const int Bundle = 20;
 
         private static readonly Dictionary<string, int> Coins = new Dictionary<string, int>
         {
             ["W_ArmingSword"] = 80, ["W_Gladius"] = 90, ["W_HandAxe"] = 110, ["W_Spear_OneHand"] = 200, ["W_Spear_TwoHand"] = 200,
-            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 350, ["W_GreatAxe"] = 450, ["W_BannerLance"] = 420,
+            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 350, ["W_GreatAxe"] = 450, ["W_BannerLance"] = 420, ["W_HeavyBow"] = 520,
+            ["A_Plain"] = 20, ["A_Bodkin"] = 50, // for a bundle
             ["S_BerserkerShield"] = 120, ["S_DragonShield"] = 120, ["S_Shield"] = 120, ["S_LaurelShield"] = 160, ["S_EagleShield"] = 180, ["S_PaladinShield"] = 180,
             ["Horse"] = 600, ["ArmouredHorse"] = 1500, ["Corgi"] = 500, ["BlackCat"] = 700, ["WhiteCat"] = 700, ["OrangeCat"] = 700,
             ["Serval"] = 800, ["Caracal"] = 900, ["SnowLeopard"] = 1800,

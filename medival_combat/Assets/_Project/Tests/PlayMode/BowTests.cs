@@ -129,6 +129,16 @@ namespace MedievalCombat.Tests
             Assert.That(tired, Is.GreaterThan(steady * 1.5f));
         }
 
+        [UnityTest]
+        public IEnumerator AStrongerMan_HasTheStringBackSooner()
+        {
+            MeleeCombatant strong = Fighter("Strong", Vector3.zero, 0f, _bow), weak = Fighter("Weak", new Vector3(5f, 0f, 0f), 0f, _bow);
+            (strong.Strength, weak.Strength) = (1.2f, 0.8f);
+            Assert.That(strong.TryStartDraw() && weak.TryStartDraw(), Is.True);
+            yield return Until(() => strong.Draw >= 1f, 3f, "the strong one is at full draw");
+            Assert.That(weak.Draw, Is.LessThan(0.9f));
+        }
+
         [Test]
         public void ABow_CannotBlock()
         {
@@ -456,27 +466,37 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator AnArcher_BacksAwayAndKicks_WhenSomeoneGetsClose()
+        public IEnumerator AnArcher_MeetsWhoeverGetsClose_WithHisSword_AndTakesUpHisBowAgain()
         {
-            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 0.8f), 180f, _bow);
-            DuelistProfile p = DuelistProfile.Hard;
-            p.attackInterval = new Vector2(0.2f, 0.2f);
-            p.kickChance = 1f;
-            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, p, "W_Bow");
-            float end = Time.time + 4f;
-            while (Time.time < end && brain.KicksStarted == 0)
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.5f), 180f, _bow);
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, DuelistProfile.Hard, "W_Bow");
+            MeleeCombatant archer = brain.GetComponent<MeleeCombatant>();
+            yield return Until(() => archer.Weapon == _bow.SideArm, 3f, "his sword is out");
+            target.transform.position = brain.transform.position + brain.transform.forward * 15f;
+            Physics.SyncTransforms();
+            yield return Until(() => archer.HasBow, 4f, "he has room, and his bow again");
+        }
+
+        [UnityTest]
+        public IEnumerator AnArcherWithoutArrows_FightsOnWithHisSword()
+        {
+            MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 12f), 180f, _bow);
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, DuelistProfile.Hard, "W_Bow");
+            MeleeCombatant archer = brain.GetComponent<MeleeCombatant>();
+            archer.Arrows = new Quiver(new[] { 1, 0 });
+            yield return Until(() => archer.Weapon == _bow.SideArm, 8f, "his last arrow is gone");
+            Assert.That(_arrows, Has.Count.EqualTo(1));
+            Assert.That(archer.IsArcher, Is.False);
+        }
+
+        private static IEnumerator Until(System.Func<bool> isSo, float seconds, string what)
+        {
+            float end = Time.time + seconds;
+            while (!isSo())
             {
-                // Stays right in front of it, however it backs away.
-                target.transform.position = brain.transform.position + brain.transform.forward * 0.8f;
-                Physics.SyncTransforms();
+                Assert.That(Time.time, Is.LessThan(end), "waited in vain: " + what);
                 yield return null;
             }
-
-            Assert.That(brain.KicksStarted, Is.GreaterThanOrEqualTo(1));
-            p.kickChance = 0f;
-            brain.Profile = p;
-            yield return new WaitForSeconds(2.5f);
-            Assert.That(Vector3.Distance(brain.transform.position, target.transform.position), Is.GreaterThan(3f));
         }
 
         [UnityTest]

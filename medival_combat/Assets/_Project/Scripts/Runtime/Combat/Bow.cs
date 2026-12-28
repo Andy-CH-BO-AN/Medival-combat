@@ -31,6 +31,9 @@ namespace MedievalCombat.Combat
         private Vector3[] _rest;
         private Vector3[] _bent;
         private float _shownBend = float.NaN;
+        private MeshFilter _arrowModel;
+        private Mesh _plainArrow;
+        private ArrowKind _nocked;
 
         /// <summary>Where the string holds the arrow, with the string this far behind the grip (bow space).</summary>
         public static Vector3 NockAt(float behind) => new Vector3(0f, -behind, RestHeight);
@@ -42,6 +45,19 @@ namespace MedievalCombat.Combat
         public Transform NockedArrow => arrow;
         /// <summary>Where the string is held (world).</summary>
         public Vector3 StringMiddle => bowString.transform.TransformPoint(bowString.GetPosition(1));
+
+        /// <summary>Which kind of arrow is shown on the string.</summary>
+        public void Nock(ArrowKind kind)
+        {
+            if (kind == _nocked || (_arrowModel == null && !arrow.TryGetComponent(out _arrowModel)))
+            {
+                return;
+            }
+
+            _plainArrow = _plainArrow != null ? _plainArrow : _arrowModel.sharedMesh;
+            _arrowModel.sharedMesh = ArrowRules.Model(_plainArrow, kind, arrowLength);
+            _nocked = kind;
+        }
 
         /// <param name="drawn">How far the string is pulled back from rest (m).</param>
         /// <param name="twang">A loosed string's quiver (m).</param>

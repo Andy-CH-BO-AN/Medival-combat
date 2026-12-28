@@ -3,13 +3,35 @@
 弓也是一份 `WeaponDefinition`（`isBow`）。拉弓狀態在 `MeleeCombatant.Bow.cs`，弓的外觀在 `Bow`、`BowView`。箭是 `Arrow`。
 
 - 按住拉、放開射。拉不到 `minimumDraw`（預設不到一半）只是把弓放下。
-- 拉滿時間、箭速範圍、軀幹傷害寫在武器資產。普通弓和獵弓各一份（`W_Bow`、`W_HuntingBow`）。
+- 拉滿時間、箭速範圍、軀幹傷害寫在武器資產。普通弓、獵弓、重型戰弓各一份（`W_Bow`、`W_HuntingBow`、`W_HeavyBow`）。重型戰弓的模型由 `scripts/gen-heavy-bow.py` 算出來，改外形就改腳本再跑一次。
 - 拉弓時視野縮小、遠方不再被景深弄糊、走路變慢、不能衝刺、不能格擋、不能拿盾。
 - 別人看到的弓手側身射：站著時腰腿和肩膀一起轉（走動時腿照走的方向），臉和弓、箭一樣朝瞄準的方向（`SoldierBody.LookAlongArrow`）。
 - 拉滿超過 `steadyTime` 手會抖、準心晃、持續扣耐力，耐力用完自動放下。測試裡把 `SwayScale` 設 0。
 - 箭有重力。命中後插在身體、盾、木樁、牆或地上；人倒下箭跟著骨頭走。
 - 只有盾擋得住箭。武器格擋和 parry 都無效。
 - 打頭仍依頭部規則（沒盔就死）。板甲可以把箭彈開。
+
+## 力量
+
+`MeleeCombatant.DrawEase` = 力量 ÷ 弓的 `drawStrength`，限制在 0.6 到 1.25。拉弓時間、手抖、撐弓的耐力都除以它；箭的傷害和速度只看弓。所以平民拉重型戰弓又慢又抖，菁英和英雄才順手。
+
+## 兩種箭
+
+`ArrowKind`：一般箭和錐頭箭。錐頭箭基本傷害 ×0.8（`ArrowRules`），對盔甲的倍率比較高（`ArmourRules.Factor`，見 [hits.md](hits.md)），只有板甲彈得開。外形由 `ArrowModel` 算出來，錐頭箭在執行時換上。
+
+- 每個人的箭在 `MeleeCombatant.Arrows`（`Quiver`）：每種幾枝，`Quiver.Endless` 是用不完。沒人給的話是用不完的一般箭。沒有箭就拉不開弓。
+- 玩家按 F（手把 LB）換箭，`TryNock`，花的時間跟搭下一支箭差不多，拉著弓時不能換。選的那種射完會自動換另一種。
+- 玩家的箭由 `PlayerKit.Arm` 給：競技場和新兵訓練兩種都用不完；任務中是自己買的，見 [career.md](career.md)。
+- NPC 第一次思考時自己帶上（`Quiver.Of`）：一般 24 枝一般箭；菁英和英雄 16 枝一般箭加 8 枝錐頭箭，拉弓前看對手軀幹的盔甲挑比較痛的那種（`ArrowRules.BestAgainst`）。
+
+## NPC 的副武器
+
+弓的 `sideArm`（現在都是單手劍）。`DuelistBrain.SideArm.cs` 和 `TownVillagerBrain.Archery.cs` 用同一套規則：
+
+- 同一層的步行敵人到 3.8 m 內就換劍；弓快拉滿時先把那一箭射完。騎兵經過不換，自己騎著馬也不為了這個換。
+- 8 m 內（守在固定位置的人是 5 m）沒有敵人超過 1.2 秒，就把弓拿回來。
+- 箭射完就一直用劍。守在塔上或固定位置的、騎著馬只在外圍射箭的小隊會自動補箭，不然他們就沒事做了。城裡的守衛平靜下來時補滿，復活也補滿。
+- 弓背著時 `HasBow` 是 `false`、`IsArcher` 還是 `true`。問「他手上是不是弓」用前者；問「他是不是弓手」（分隊、下令、派位置）用後者。
 
 ## 拉近看遠方
 

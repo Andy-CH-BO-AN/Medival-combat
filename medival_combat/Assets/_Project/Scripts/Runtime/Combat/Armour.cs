@@ -86,17 +86,19 @@ namespace MedievalCombat.Combat
         /// <summary>It rings and throws sparks.</summary>
         public static bool IsMetal(this ArmourMaterial material) => material is ArmourMaterial.Mail || material.TurnsArrows();
 
-        /// <summary>Hard and smooth enough that arrows glance off; in mail they stick.</summary>
-        public static bool TurnsArrows(this ArmourMaterial material) =>
-            material is ArmourMaterial.Plate or ArmourMaterial.Scale or ArmourMaterial.Roman;
+        /// <summary>Hard and smooth enough that arrows glance off; in mail they stick. A bodkin glances off plate alone.</summary>
+        public static bool TurnsArrows(this ArmourMaterial material, ArrowKind arrow = ArrowKind.Plain) =>
+            material is ArmourMaterial.Plate || (arrow == ArrowKind.Plain && material is ArmourMaterial.Scale or ArmourMaterial.Roman);
 
         /// <summary>
         /// The share of a blow's damage that this material lets through. Shoves, falls and hooves are
         /// felt in full. A fist or the haft of a spear has neither point nor edge: no better than a cut.
         /// Swords and arrows do next to nothing to scales and plate; it takes the weight of a great axe
-        /// or a spear's long shaft. A hand axe is too light, and glances off.
+        /// or a spear's long shaft. A hand axe is too light, and glances off. A bodkin arrow is made for mail;
+        /// good plate stops that too.
         /// </summary>
-        public static float Factor(ArmourMaterial material, WeaponDefinition weapon, AttackKind kind, bool shaftHit = false)
+        /// <param name="arrow">Of a shot: what the arrow has at its tip.</param>
+        public static float Factor(ArmourMaterial material, WeaponDefinition weapon, AttackKind kind, bool shaftHit = false, ArrowKind arrow = ArrowKind.Plain)
         {
             if (material == ArmourMaterial.None)
             {
@@ -109,6 +111,7 @@ namespace MedievalCombat.Combat
                 AttackKind.Lance => Pick(material, 1f, 0.85f, 0.8f, 0.8f, 0.65f),
                 AttackKind.Thrust when !blunt && weapon != null && weapon.Couchable => Pick(material, 0.9f, 0.7f, 0.65f, 0.6f, 0.35f), // spears
                 AttackKind.Thrust when !blunt => Pick(material, 0.9f, 0.5f, 0.3f, 0.2f, 0.15f),
+                AttackKind.Shot when arrow == ArrowKind.Bodkin => Pick(material, 0.95f, 0.8f, 0.45f, 0.2f, 0.08f),
                 AttackKind.Shot => Pick(material, 0.9f, 0.5f, 0.3f, 0.1f, 0.05f),
                 AttackKind.Swing when !blunt && weapon != null && weapon.HasAxeHead => weapon.IsTwoHanded
                     ? Pick(material, 0.9f, 0.7f, 0.65f, 0.6f, 0.35f)

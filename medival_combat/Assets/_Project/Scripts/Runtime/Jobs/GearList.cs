@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.App;
 using MedievalCombat.Career;
+using MedievalCombat.Combat;
 
 namespace MedievalCombat.Jobs
 {
@@ -14,9 +15,21 @@ namespace MedievalCombat.Jobs
             .Add(Row("武器", Goods.Weapon, () => Outfit.Now.Weapon))
             .Add(MenuRow.Choose("第二把", () => Outfit.Second < 0 ? "沒有" : Outfit.Name(Goods.Weapon, Outfit.Second), StepSecond))
             .Add(MenuRow.Choose("盾牌", () => Outfit.HasHandForShield ? Outfit.Name(Goods.Shield, Outfit.Now.Shield) : "武器要用雙手", way => Step(Goods.Shield, Outfit.Now.Shield, way)))
+            .Add(MenuRow.Choose("箭矢", Arrows, _ => { })) // only to be seen: there is nothing to choose, he takes them all
             .Add(Row("坐騎", Goods.Mount, () => Outfit.Now.Mount))
             .Add(MenuRow.Do("技能", skills, apart: true))
             .Add(MenuRow.Do("好了", close));
+
+        private static string Arrows()
+        {
+            var each = new string[ArrowRules.Kinds];
+            for (int i = 0; i < each.Length; i++)
+            {
+                each[i] = $"{ArrowRules.Name((ArrowKind)i)} {PlayerCareer.Current.Arrows((ArrowKind)i)}";
+            }
+
+            return string.Join("・", each);
+        }
 
         /// <summary>A skill each: what it is, and on the line under it what it does.</summary>
         public static string[] SkillLines()
