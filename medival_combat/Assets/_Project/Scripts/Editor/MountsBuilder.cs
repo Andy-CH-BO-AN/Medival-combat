@@ -151,7 +151,7 @@ namespace MedievalCombat.EditorTools
             new Recipe
             {
                 Name = "ArmouredHorse", DisplayName = "重裝馬", Gaits = HorseGaits, Zones = HorseZones, Feet = HorseFeet,
-                Barding = ArmourMaterial.Mail, Barded = new[] { "Head", "Neck", "Trunk" }, // scales down to the knees
+                Barding = ArmourMaterial.Scale, Barded = new[] { "Head", "Neck", "Trunk" }, // scales down to the knees
                 Data = d =>
                 {
                     d.FindProperty("cruiseSpeed").floatValue = 5.8f;
@@ -232,8 +232,8 @@ namespace MedievalCombat.EditorTools
             new Recipe
             {
                 Name = "SnowLeopard", DisplayName = "雪豹", Gaits = PawGaits(1.62f, 3.54f, 10.32f),
-                // Helmet, collar, body bands, and the shoulder and hip plates. Each leg is one zone,
-                // so the bare lower leg shares the plate above it.
+                // Helmet, collar and body bands. Each leg is one zone with a bare lower leg, so it counts
+                // as bare for all its shoulder or hip plate: the way to bring this one down.
                 Zones = AlsoCover(
                     CatZones(new[] { 23, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38 },
                         new[] { 14, 25, 24 },
@@ -248,7 +248,7 @@ namespace MedievalCombat.EditorTools
                     ("HindLegL", "plate_hip_l"),
                     ("HindLegR", "plate_hip_r")),
                 Barding = ArmourMaterial.Plate,
-                Barded = new[] { "Head", "Neck", "Trunk", "ForeLegL", "ForeLegR", "HindLegL", "HindLegR" },
+                Barded = new[] { "Head", "Neck", "Trunk" },
                 Feet = new[] { "Bone_027", "Bone_033", "Bone_019", "Bone_010" },
                 Data = d =>
                 {

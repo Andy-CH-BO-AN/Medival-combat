@@ -11,7 +11,7 @@ namespace MedievalCombat.App
     {
         public const float Height = 84f;
         /// <summary>The bars run from here to there.</summary>
-        private const float Least = 50f, Most = 150f;
+        private const float Least = 50f, Most = 180f;
 
         private readonly string _words;
         private readonly float _health, _stamina, _speed, _strength;

@@ -103,7 +103,7 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
-  armour: 3
+  armour: 0
   openFace: 0
 --- !u!1 &3626446233425856236
 GameObject:
@@ -176,7 +176,7 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
-  armour: 3
+  armour: 0
   openFace: 0
 --- !u!1 &3863395439380146384
 GameObject:
@@ -486,7 +486,7 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
-  armour: 3
+  armour: 0
   openFace: 0
 --- !u!1 &6829173408102461138
 GameObject:
@@ -559,7 +559,7 @@ MonoBehaviour:
   zone: 3
   surface: 0
   ownMultiplier: 0.6
-  armour: 3
+  armour: 0
   openFace: 0
 --- !u!1 &7651067809404558563
 GameObject:

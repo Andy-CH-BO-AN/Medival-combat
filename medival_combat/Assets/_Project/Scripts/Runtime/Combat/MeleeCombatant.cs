@@ -2274,7 +2274,8 @@ namespace MedievalCombat.Combat
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
             strength *= Practice.Damage(weapon, CurrentAttack, Ride != null);
-            HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
+            HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft,
+                lying: owner.TryGetComponent(out HitReactions reactions) && reactions.IsDown && !reactions.IsGettingUp);
             bool crushed = _crushedThisSwing.Contains(owner);
             bool lethal = !crushed && verdict.Lethal;
             float damage = lethal

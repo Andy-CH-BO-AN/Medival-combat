@@ -12,15 +12,19 @@ namespace MedievalCombat.Jobs
 
         private static readonly Dictionary<string, int> Coins = new Dictionary<string, int>
         {
-            ["W_ArmingSword"] = 80, ["W_Gladius"] = 90, ["W_HandAxe"] = 110, ["W_Spear_OneHand"] = 120, ["W_Spear_TwoHand"] = 120,
-            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 320, ["W_GreatAxe"] = 360, ["W_BannerLance"] = 420,
-            ["S_BerserkerShield"] = 100, ["S_Shield"] = 120, ["S_LaurelShield"] = 140, ["S_EagleShield"] = 160, ["S_PaladinShield"] = 180, ["S_DragonShield"] = 220,
-            ["Horse"] = 600, ["ArmouredHorse"] = 1200, ["Corgi"] = 500, ["BlackCat"] = 700, ["WhiteCat"] = 700, ["OrangeCat"] = 700,
-            ["Serval"] = 800, ["Caracal"] = 900, ["SnowLeopard"] = 1400,
+            ["W_ArmingSword"] = 80, ["W_Gladius"] = 90, ["W_HandAxe"] = 110, ["W_Spear_OneHand"] = 200, ["W_Spear_TwoHand"] = 200,
+            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 350, ["W_GreatAxe"] = 450, ["W_BannerLance"] = 420,
+            ["S_BerserkerShield"] = 120, ["S_DragonShield"] = 120, ["S_Shield"] = 120, ["S_LaurelShield"] = 160, ["S_EagleShield"] = 180, ["S_PaladinShield"] = 180,
+            ["Horse"] = 600, ["ArmouredHorse"] = 1500, ["Corgi"] = 500, ["BlackCat"] = 700, ["WhiteCat"] = 700, ["OrangeCat"] = 700,
+            ["Serval"] = 800, ["Caracal"] = 900, ["SnowLeopard"] = 1800,
+            // Soldiers whose armour or strength is worth more or less than their rank; the others go by rank.
+            ["Soldier_RomanSoldierB"] = 350, ["Soldier_VikingSoldierB"] = 350, ["Soldier_VikingInfantry"] = 350, ["Soldier_RomanInfantry"] = 600,
+            ["Soldier_RomanCenturion"] = 1100, ["Soldier_MaskedRoman"] = 1200, ["Soldier_VarangianCaptain"] = 1500, ["Soldier_ByzantineCataphract"] = 1600,
+            ["Soldier_DragonOathguard"] = 2200, ["Soldier_IronbloodWarlord"] = 2200,
         };
 
         public static int Of(Goods kind, string id, SoldierRoster soldiers) =>
-            kind == Goods.Soldier ? Of(soldiers.Stats(soldiers.Find(id)).tier) : Coins.TryGetValue(id, out int coins) ? coins : Otherwise;
+            Coins.TryGetValue(id, out int coins) ? coins : kind == Goods.Soldier ? Of(soldiers.Stats(soldiers.Find(id)).tier) : Otherwise;
 
         private static int Of(SoldierTier tier) => tier switch
         {

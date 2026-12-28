@@ -71,7 +71,7 @@ MonoBehaviour:
     health: 130
     stamina: 115
     speed: 1
-    strength: 1.15
+    strength: 1.62
 --- !u!1001 &5275750749635343707
 PrefabInstance:
   m_ObjectHideFlags: 0

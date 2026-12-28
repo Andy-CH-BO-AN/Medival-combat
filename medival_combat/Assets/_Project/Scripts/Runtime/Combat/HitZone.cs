@@ -66,11 +66,12 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// Weighs a blow. A bare head is death (not from fists or the haft of a spear). A helmet turns
         /// that into a hard knock, unless a point finds the open face. Everywhere else the armour takes
-        /// its share.
+        /// its share, but not of a point put into a man who lies on the ground: there is time to find a gap.
         /// </summary>
         /// <param name="point">Where it struck (world).</param>
         /// <param name="travel">The way the blade or arrow was going (world, unit).</param>
-        public Verdict Judge(WeaponDefinition weapon, AttackKind kind, Vector3 point, Vector3 travel, bool shaftHit = false)
+        /// <param name="lying">He is down and cannot turn the point away.</param>
+        public Verdict Judge(WeaponDefinition weapon, AttackKind kind, Vector3 point, Vector3 travel, bool shaftHit = false, bool lying = false)
         {
             bool mortal = ownMultiplier <= 0f && DamageRules.IsLethal(zone) && !shaftHit && weapon.HeadHitKills;
             if (mortal && (armour == ArmourMaterial.None || (openFace && IsPoint(kind) && IsInTheFace(point, travel))))
@@ -78,8 +79,10 @@ namespace MedievalCombat.Combat
                 return new Verdict(true, Multiplier, ArmourMaterial.None);
             }
 
-            float multiplier = Multiplier * ArmourRules.Factor(armour, weapon, kind, shaftHit);
-            return new Verdict(false, mortal ? multiplier * ArmourRules.HelmetFactor : multiplier, armour);
+            bool findsGap = lying && kind == AttackKind.Thrust && !shaftHit && !weapon.IsBareHanded;
+            ArmourMaterial met = findsGap ? ArmourMaterial.None : armour;
+            float multiplier = Multiplier * ArmourRules.Factor(met, weapon, kind, shaftHit);
+            return new Verdict(false, mortal ? multiplier * ArmourRules.HelmetFactor : multiplier, met);
         }
 
         private static bool IsPoint(AttackKind kind) => kind is AttackKind.Thrust or AttackKind.Shot or AttackKind.Lance;

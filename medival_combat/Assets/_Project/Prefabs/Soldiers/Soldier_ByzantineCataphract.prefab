@@ -49,10 +49,10 @@ MonoBehaviour:
   worn:
     head: 3
     openFace: 0
-    torso: 2
-    upperArm: 2
+    torso: 4
+    upperArm: 4
     forearm: 3
-    thigh: 2
+    thigh: 4
     shin: 3
 --- !u!114 &5663658558385107885
 MonoBehaviour:
