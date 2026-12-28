@@ -81,3 +81,5 @@ MonoBehaviour:
   bodyAimGripPosition: {x: 0.07, y: -0.27, z: 0.94}
   bodyAimBowDirection: {x: 0.14, y: 1, z: 0}
   quiverPrefab: {fileID: 7302405470186236330, guid: c615fa8de78be492886745da4cb671b5, type: 3}
+  drawStrength: 0.85
+  sideArm: {fileID: 11400000, guid: e8ad7acc6cb8444c89b7c1655bc268b9, type: 2}

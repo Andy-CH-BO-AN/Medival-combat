@@ -21,7 +21,7 @@ namespace MedievalCombat.Combat
         [Min(1f)] public float stamina;
         [Tooltip("Times the speed on foot. A rider goes as fast as his mount.")]
         [Min(0.1f)] public float speed;
-        [Tooltip("Times the damage of his blows by hand. Not of a bow or a couched lance, and it throws nobody down any easier.")]
+        [Tooltip("Times the damage of his blows by hand. With a bow it does not make the arrow worse, but how fast he draws, how steady he aims and how long he holds it. Not of a couched lance, and it throws nobody down any easier.")]
         [Min(0.1f)] public float strength;
 
         public static BodyStats Common => new BodyStats { tier = SoldierTier.Soldier, health = 100f, stamina = 100f, speed = 1f, strength = 1f };

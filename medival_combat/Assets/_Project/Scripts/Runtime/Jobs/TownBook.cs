@@ -63,7 +63,7 @@ namespace MedievalCombat.Jobs
             {
                 // Before the merchant's house, beside its door.
                 Name = "武器商", Scene = GameScenes.TownExplore, At = new Vector3(-7.6f, 0f, 7.6f), Yaw = 156f, Keeper = "Soldier_RomanStatesman", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_HuntingBow", "S_Shield", "S_PaladinShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_HuntingBow", "A_Plain", "A_Bodkin", "S_Shield", "S_PaladinShield" },
             },
             new Shop
             {
@@ -81,7 +81,7 @@ namespace MedievalCombat.Jobs
             {
                 // Before the open smithy by the bay.
                 Name = "維京鐵匠", Scene = GameScenes.ExploreVikingTown, At = InViking(49.5f, 3.2f), Yaw = 190f, Keeper = "Soldier_VikingInfantry", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_HandAxe", "W_Spear_TwoHand", "W_GreatAxe", "S_BerserkerShield", "S_DragonShield" },
+                Ids = new[] { "W_ArmingSword", "W_HandAxe", "W_Spear_TwoHand", "W_GreatAxe", "A_Plain", "S_BerserkerShield", "S_DragonShield" },
             },
             new Shop
             {
@@ -99,7 +99,7 @@ namespace MedievalCombat.Jobs
             {
                 // By the yard, on the way in from the main gate: before his own smithy the back of the stable hides him.
                 Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(19f, 0f, -4.5f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "S_EagleShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield" },
             },
             new Shop
             {
@@ -115,7 +115,7 @@ namespace MedievalCombat.Jobs
             new Shop
             {
                 Name = "市集的武器商", Scene = GameScenes.MainMenu, At = InRome(148f, 48f), Yaw = ToTheArena(148f), Keeper = "Soldier_RomanSoldierB", Kind = Goods.Weapon,
-                Ids = new[] { "W_Gladius", "W_ArmingSword", "W_Spear_OneHand", "S_LaurelShield", "S_Shield", "S_EagleShield" },
+                Ids = new[] { "W_Gladius", "W_ArmingSword", "W_Spear_OneHand", "A_Plain", "A_Bodkin", "S_LaurelShield", "S_Shield", "S_EagleShield" },
             },
             new Shop
             {

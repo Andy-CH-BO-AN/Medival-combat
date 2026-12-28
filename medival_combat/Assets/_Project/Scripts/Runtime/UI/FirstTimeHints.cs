@@ -44,6 +44,7 @@ namespace MedievalCombat.UI
             // These in any style: nothing else tells of them.
             Orders,
             LookFar,
+            Arrows,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -111,6 +112,7 @@ namespace MedievalCombat.UI
             _fighter.BashStarted += OnBash;
             _fighter.KickStarted += OnKick;
             _combat.GripChanged += OnGrip;
+            _combat.ArrowChanged += OnArrow;
             _combat.WeaponScrolled += OnScroll;
         }
 
@@ -122,6 +124,7 @@ namespace MedievalCombat.UI
             _fighter.BashStarted -= OnBash;
             _fighter.KickStarted -= OnKick;
             _combat.GripChanged -= OnGrip;
+            _combat.ArrowChanged -= OnArrow;
             _combat.WeaponScrolled -= OnScroll;
         }
 
@@ -131,6 +134,7 @@ namespace MedievalCombat.UI
         private void OnBash() => Did(Hint.Bash);
         private void OnKick() => Did(Hint.Kick);
         private void OnGrip() => Did(Hint.Grip);
+        private void OnArrow() => Did(Hint.Arrows);
         private void OnScroll() => Did(Hint.Scroll);
 
         private void Did(Hint hint)
@@ -220,6 +224,7 @@ namespace MedievalCombat.UI
             Hint.Grip => _fighter.CanSwitchGrip && !_combat.GripBusy,
             Hint.Scroll => _combat.Loadout.Length > 1 && !MenuInput.UsingPad, // a gamepad has no key for it
             Hint.LookFar => _fighter.HasBow && IsSeen(Hint.Draw),
+            Hint.Arrows => _fighter.HasBow && _fighter.Arrows.HasChoice && !_combat.GripBusy && IsSeen(Hint.Draw),
             Hint.Orders => !MenuInput.UsingPad && Orders != null && Orders.IsHeard, // a gamepad has no keys for it
             _ => !CueSettings.Words && FitsWithoutWords(hint),
         };
@@ -346,6 +351,7 @@ namespace MedievalCombat.UI
             Hint.Hurt => EffectSettings.Blood ? "看你的手臂：血越多，傷得越重" : "看你的手臂：傷痕越多，傷得越重",
             Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻、4 結陣",
             Hint.LookFar => pad ? "拉弓時按下左搖桿，拉近看遠方" : "拉弓時按住 Shift，拉近看遠方",
+            Hint.Arrows => pad ? "LB 換一般箭或錐頭箭，錐頭箭破甲" : "F 換一般箭或錐頭箭，錐頭箭破甲",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
             _ => null,
         };

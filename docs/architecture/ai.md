@@ -9,6 +9,7 @@
 Partial：
 
 - `DuelistBrain.Archery.cs` 弓
+- `DuelistBrain.SideArm.cs` 弓手的箭和副武器，見 [archery.md](archery.md)
 - `DuelistBrain.Armour.cs` 看對方盔甲，板甲多刺、砍沒護到的腿
 - `DuelistBrain.Mounted.cs` 騎乘與對付騎兵
 - `DuelistBrain.Battle.cs` 會戰裡自己找對手。優先找較少人在打的，但不限幾個人圍一個

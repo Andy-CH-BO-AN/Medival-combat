@@ -66,7 +66,10 @@ namespace MedievalCombat.Modes
             }
         }
 
-        /// <summary>Arms him with it. On a job he can change only between the weapons he carries.</summary>
+        /// <summary>
+        /// Arms him with it. On a job he can change only between the weapons he carries, and shoots his own arrows;
+        /// in the arena, and with the borrowed bow of a lesson, there is no end of them.
+        /// </summary>
         public static void Arm(MeleeCombatant player, WeaponCatalog weapons, FighterPick pick, bool strolls = false)
         {
             if (player == null)
@@ -75,6 +78,7 @@ namespace MedievalCombat.Modes
             }
 
             weapons.Arm(player, pick.Weapon, pick.Shield);
+            player.Arrows = PlayerCareer.OnDuty && Duty.Job?.Kind != JobKind.Lesson ? PlayerCareer.Current.Quiver : Quiver.WithoutEnd(allKinds: true);
             Train(player, strolls);
             if (PlayerCareer.OnDuty && player.TryGetComponent(out PlayerCombatInput input))
             {

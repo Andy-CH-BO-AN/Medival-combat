@@ -88,6 +88,15 @@ namespace MedievalCombat.Tests
             Assert.That(Blow(masked, AttackKind.Shot, Vector3.forward).Lethal, Is.False, "the mask covers his face");
         }
 
+        [Test]
+        public void AnArcherWithBothKinds_KeepsHisBodkinsForArmour()
+        {
+            Quiver both = Quiver.WithoutEnd(allKinds: true), plain = Quiver.WithoutEnd();
+            Assert.That(ArrowRules.BestAgainst(ArmourMaterial.None, both), Is.EqualTo(ArrowKind.Plain));
+            Assert.That(ArrowRules.BestAgainst(ArmourMaterial.Mail, both), Is.EqualTo(ArrowKind.Bodkin));
+            Assert.That(ArrowRules.BestAgainst(ArmourMaterial.Mail, plain), Is.EqualTo(ArrowKind.Plain), "he has no others");
+        }
+
         [UnityTest]
         public IEnumerator OnlyLongShaftsAndGreatAxesRockTheHeavyHorseman()
         {

@@ -69,13 +69,14 @@ namespace MedievalCombat.EditorTools
             WeaponDefinition longsword = WeaponsBuilder.BuildLongsword();
             WeaponDefinition fists = WeaponsBuilder.BuildFists(palette.Skin);
             // New ones last, so the weapon choices saved by their place in the list stay what they were.
-            WeaponDefinition bow = WeaponsBuilder.BuildBow(palette.Wood, palette.Steel, palette.Leather);
+            WeaponDefinition bow = WeaponsBuilder.BuildBow(palette.Wood, palette.Steel, palette.Leather, sword);
             WeaponsBuilder.BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance);
             WeaponDefinition huntingBow = WeaponsBuilder.BuildHuntingBow(bow);
+            WeaponDefinition heavyBow = WeaponsBuilder.BuildHeavyBow(bow);
             WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShields(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow,
-                partisan, bannerLance, huntingBow);
+                partisan, bannerLance, huntingBow, heavyBow);
             s_soldierLooks = SoldiersBuilder.Build();
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow });
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow, heavyBow });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);

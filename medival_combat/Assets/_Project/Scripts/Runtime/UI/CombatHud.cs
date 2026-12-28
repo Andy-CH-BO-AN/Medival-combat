@@ -50,6 +50,7 @@ namespace MedievalCombat.UI
         private GUIStyle _arrowStyle;
         private GUIStyle _bigStyle;
         private GUIStyle _labelStyle;
+        private GUIStyle _quiverStyle;
         private GUIStyle _leftStyle;
 
         private void Start()
@@ -357,6 +358,7 @@ namespace MedievalCombat.UI
         /// <summary>How far the bow is drawn: grey too little to shoot, white, then gold at full draw.</summary>
         private void DrawBow(Vector2 aim)
         {
+            DrawArrows();
             if (!_combatant.IsDrawing)
             {
                 return;
@@ -369,6 +371,22 @@ namespace MedievalCombat.UI
                 : tiring ? new Color(1f, 0.45f, 0.3f)
                 : draw >= 1f ? new Color(1f, 0.8f, 0.3f) : Color.white;
             Bar(new Rect(aim.x - width * 0.5f, aim.y + 24f, width, 5f), draw, fill);
+        }
+
+        /// <summary>Which arrow is on the string and how many he has left, at the lower right; nothing where that never changes. Nothing else tells it, so in any style.</summary>
+        private void DrawArrows()
+        {
+            Quiver arrows = _combatant.Arrows;
+            int left = arrows.Left(arrows.Nocked);
+            if (left == Quiver.Endless && !arrows.HasChoice)
+            {
+                return;
+            }
+
+            _quiverStyle ??= new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleRight };
+            string text = arrows.IsEmpty ? "沒有箭了" : left == Quiver.Endless ? ArrowRules.Name(arrows.Nocked) : $"{ArrowRules.Name(arrows.Nocked)}　{left}";
+            _quiverStyle.normal.textColor = left is >= 0 and <= 5 ? new Color(1f, 0.45f, 0.3f) : Color.white;
+            GUI.Label(new Rect(MenuStyle.Width - 324f, MenuStyle.Height - 60f, 300f, 36f), text, _quiverStyle);
         }
 
         private void DrawDirection(Vector2 center)

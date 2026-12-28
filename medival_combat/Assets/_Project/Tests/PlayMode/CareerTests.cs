@@ -63,6 +63,20 @@ namespace MedievalCombat.Tests
             Assert.That((best.seconds, best.senators, best.kills), Is.EqualTo((200, 80, 9)));
         }
 
+        [Test]
+        public void ArrowsHeBuys_AreInHisQuiverAtOnce_AndThereTheNextTime()
+        {
+            PlayerCareer career = Open();
+            Quiver quiver = career.Quiver;
+            career.Earn(100);
+            Assert.That(career.TryBuyArrows(ArrowKind.Bodkin, 20, 101), Is.False, "too dear");
+            Assert.That(quiver.Has(ArrowKind.Bodkin), Is.False);
+            Assert.That(career.TryBuyArrows(ArrowKind.Bodkin, 20, 50), Is.True);
+            Assert.That(quiver.Left(ArrowKind.Bodkin), Is.EqualTo(20));
+            PlayerCareer later = Open();
+            Assert.That((later.Money, later.Arrows(ArrowKind.Bodkin)), Is.EqualTo((50, 20)));
+        }
+
         /// <summary>Saved by name: whoever sorts the weapons anew takes nobody's sword away.</summary>
         [Test]
         public void WhatHeBoughtAndTook_IsThereTheNextTime_EvenWhenTheWeaponsAreListedInAnotherOrder()

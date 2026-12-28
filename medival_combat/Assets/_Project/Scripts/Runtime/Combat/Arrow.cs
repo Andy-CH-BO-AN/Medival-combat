@@ -23,7 +23,7 @@ namespace MedievalCombat.Combat
         [SerializeField] private TrailRenderer trail;
 
         private const float MaxStep = 1f / 60f;
-        private const float MaxFlight = 8f;
+        private const float MaxFlight = 12f; // longer than the heaviest bow's furthest shot
         private const int MaxStuck = 40;
         /// <summary>Off plate: how much of its speed it keeps, and how fast it tumbles (degrees per second).</summary>
         private const float GlanceSpeed = 0.07f, TumbleRate = 900f;
@@ -47,6 +47,7 @@ namespace MedievalCombat.Combat
 
         public MeleeCombatant Shooter { get; private set; }
         public WeaponDefinition Weapon { get; private set; }
+        public ArrowKind Kind { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool IsFlying { get; private set; }
         public float Length => length;
@@ -54,8 +55,14 @@ namespace MedievalCombat.Combat
         public Collider StuckIn { get; private set; }
 
         /// <summary>Sends the arrow from where its nock is.</summary>
-        public void Launch(MeleeCombatant shooter, WeaponDefinition weapon, Vector3 nock, Vector3 velocity)
+        public void Launch(MeleeCombatant shooter, WeaponDefinition weapon, Vector3 nock, Vector3 velocity, ArrowKind kind = ArrowKind.Plain)
         {
+            Kind = kind;
+            if (kind != ArrowKind.Plain && TryGetComponent(out MeshFilter model))
+            {
+                model.sharedMesh = ArrowRules.Model(model.sharedMesh, kind, length);
+            }
+
             Shooter = shooter;
             Weapon = weapon;
             Velocity = velocity;
@@ -196,14 +203,14 @@ namespace MedievalCombat.Combat
             }
 
             float speed = Velocity.magnitude;
-            HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along);
+            HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along, arrow: Kind);
             float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) * Morale.Of(Shooter) : 1f;
             float damage = verdict.Lethal
                 ? float.PositiveInfinity
-                : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;
+                : Weapon.ArrowDamage * ArrowRules.Damage(Kind) * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;
             var hit = new HitInfo(zone.Zone, damage, verdict.Lethal, point, along, speed,
                 Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot, armour: verdict.Armour, strength: practice);
-            if (verdict.Armour.TurnsArrows())
+            if (verdict.Armour.TurnsArrows(Kind))
             {
                 Glance(point, along, point - other.bounds.center);
             }

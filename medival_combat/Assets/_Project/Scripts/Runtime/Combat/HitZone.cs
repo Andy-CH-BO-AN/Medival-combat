@@ -70,7 +70,8 @@ namespace MedievalCombat.Combat
         /// </summary>
         /// <param name="point">Where it struck (world).</param>
         /// <param name="travel">The way the blade or arrow was going (world, unit).</param>
-        public Verdict Judge(WeaponDefinition weapon, AttackKind kind, Vector3 point, Vector3 travel, bool shaftHit = false)
+        /// <param name="arrow">Of a shot: what the arrow has at its tip.</param>
+        public Verdict Judge(WeaponDefinition weapon, AttackKind kind, Vector3 point, Vector3 travel, bool shaftHit = false, ArrowKind arrow = ArrowKind.Plain)
         {
             bool mortal = ownMultiplier <= 0f && DamageRules.IsLethal(zone) && !shaftHit && weapon.HeadHitKills;
             if (mortal && (armour == ArmourMaterial.None || (openFace && IsPoint(kind) && IsInTheFace(point, travel))))
@@ -78,7 +79,7 @@ namespace MedievalCombat.Combat
                 return new Verdict(true, Multiplier, ArmourMaterial.None);
             }
 
-            float multiplier = Multiplier * ArmourRules.Factor(armour, weapon, kind, shaftHit);
+            float multiplier = Multiplier * ArmourRules.Factor(armour, weapon, kind, shaftHit, arrow);
             return new Verdict(false, mortal ? multiplier * ArmourRules.HelmetFactor : multiplier, armour);
         }
 

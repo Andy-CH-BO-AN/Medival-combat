@@ -495,6 +495,7 @@ namespace MedievalCombat.Combat
             if (_combatant != null)
             {
                 _combatant.Strength = body.strength;
+                _combatant.Tier = body.tier;
             }
         }
 

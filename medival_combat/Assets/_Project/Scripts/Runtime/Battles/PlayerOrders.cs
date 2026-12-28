@@ -116,7 +116,7 @@ namespace MedievalCombat.Battles
             {
                 bool stands = man != null && !man.Self.IsDead;
                 standing += stands ? 1 : 0;
-                bows += stands && man.Self.HasBow ? 1 : 0;
+                bows += stands && man.Self.IsArcher ? 1 : 0;
             }
 
             return bows * 2 > standing;

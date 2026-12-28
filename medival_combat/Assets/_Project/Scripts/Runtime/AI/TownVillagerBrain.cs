@@ -252,6 +252,11 @@ namespace MedievalCombat.AI
 
         private void Update()
         {
+            if (!_health.IsDead)
+            {
+                MindArrows();
+            }
+
             if (!IsProvoked)
             {
                 LookAbout();

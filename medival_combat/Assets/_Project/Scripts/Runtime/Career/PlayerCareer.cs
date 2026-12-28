@@ -4,6 +4,7 @@ using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Mounts;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.Career
 {
@@ -14,6 +15,8 @@ namespace MedievalCombat.Career
         Weapon,
         Shield,
         Mount,
+        /// <summary>Not owned once for all like the others: counted, and used up.</summary>
+        Arrow,
     }
 
     /// <summary>
@@ -27,11 +30,18 @@ namespace MedievalCombat.Career
 
         private readonly CareerFile _file;
         private readonly CareerData _data;
+        private bool _unsaved;
 
         public PlayerCareer(CareerFile file)
         {
             _file = file;
             _data = file.Load();
+            _data.arrows ??= new int[ArrowRules.Kinds];
+            Array.Resize(ref _data.arrows, ArrowRules.Kinds);
+            for (int i = 0; i < ArrowRules.Kinds; i++)
+            {
+                _data.arrows[i] = Math.Max(0, _data.arrows[i]); // below 0 would be without end
+            }
         }
 
         /// <summary>The player's own, read when it is first asked for. Tests put another in its place, and null back.</summary>
@@ -49,6 +59,27 @@ namespace MedievalCombat.Career
         {
             s_current = null;
             OnDuty = false;
+            SceneManager.sceneUnloaded -= OnSceneUnloaded;
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
+            Application.quitting -= SaveArrows;
+            Application.quitting += SaveArrows;
+        }
+
+        private static void OnSceneUnloaded(Scene scene) => SaveArrows();
+
+        /// <summary>Not after every shot: that would be a file in the middle of a fight. With every other change they are saved as well.</summary>
+        private static void SaveArrows()
+        {
+            if (s_current != null && s_current._unsaved)
+            {
+                s_current.Save();
+            }
+        }
+
+        private void Save()
+        {
+            _unsaved = false;
+            _file.Save(_data);
         }
 
         public int Money => _data.money;
@@ -60,7 +91,7 @@ namespace MedievalCombat.Career
             if (money > 0)
             {
                 _data.money = (int)Math.Min(int.MaxValue, (long)_data.money + money);
-                _file.Save(_data);
+                Save();
             }
         }
 
@@ -80,7 +111,7 @@ namespace MedievalCombat.Career
 
             bool longer = seconds > best.seconds;
             (best.seconds, best.senators, best.kills) = (Math.Max(best.seconds, seconds), Math.Max(best.senators, senators), Math.Max(best.kills, kills));
-            _file.Save(_data);
+            Save();
             return longer;
         }
 
@@ -110,7 +141,7 @@ namespace MedievalCombat.Career
             }
 
             _data.money = (int)Math.Min(int.MaxValue, (long)_data.money + Math.Max(0, money));
-            _file.Save(_data);
+            Save();
         }
 
         /// <summary>The captain's messenger has told him about the town; he comes running only once.</summary>
@@ -122,7 +153,7 @@ namespace MedievalCombat.Career
                 if (_data.called != value)
                 {
                     _data.called = value;
-                    _file.Save(_data);
+                    Save();
                 }
             }
         }
@@ -136,25 +167,45 @@ namespace MedievalCombat.Career
                 if (_data.calledToRome != value)
                 {
                     _data.calledToRome = value;
-                    _file.Save(_data);
+                    Save();
                 }
             }
         }
 
         /// <param name="id">As the catalog or roster names it: a weapon by its ItemId, so both grips of a spear are one thing.</param>
-        public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && Owned(kind).Contains(id);
+        public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && kind != Goods.Arrow && Owned(kind).Contains(id);
 
         /// <summary>Pays for it and has it. False, and nothing paid, when he has it already or not the money.</summary>
         public bool TryBuy(Goods kind, string id, int price)
         {
-            if (string.IsNullOrEmpty(id) || price < 0 || Owns(kind, id) || _data.money < price)
+            if (kind == Goods.Arrow || string.IsNullOrEmpty(id) || price < 0 || Owns(kind, id) || _data.money < price)
             {
                 return false;
             }
 
             _data.money -= price;
             Owned(kind).Add(id);
-            _file.Save(_data);
+            Save();
+            return true;
+        }
+
+        /// <summary>How many arrows of this kind he has.</summary>
+        public int Arrows(ArrowKind kind) => _data.arrows[(int)kind];
+
+        /// <summary>His arrows themselves: what he shoots is gone, and what he buys is there at once.</summary>
+        public Quiver Quiver => new Quiver(_data.arrows, () => _unsaved = true);
+
+        /// <summary>Pays for so many and has them, as often as he likes. False, and nothing paid, without the money.</summary>
+        public bool TryBuyArrows(ArrowKind kind, int count, int price)
+        {
+            if (count <= 0 || price < 0 || _data.money < price)
+            {
+                return false;
+            }
+
+            _data.money -= price;
+            _data.arrows[(int)kind] = (int)Math.Min(int.MaxValue, (long)_data.arrows[(int)kind] + count);
+            Save();
             return true;
         }
 
@@ -180,7 +231,7 @@ namespace MedievalCombat.Career
             _data.secondWeapon = second >= 0 && weapons.ItemId(second) != weapons.ItemId(pick.Weapon) ? weapons.Id(second) : "";
             _data.shield = pick.Shield > 0 ? weapons.ShieldId(pick.Shield) : "";
             _data.mount = pick.Mount > 0 ? mounts.Id(pick.Mount) : "";
-            _file.Save(_data);
+            Save();
             return true;
         }
 
@@ -214,7 +265,8 @@ namespace MedievalCombat.Career
             Goods.Soldier => _data.soldiers,
             Goods.Weapon => _data.weapons,
             Goods.Shield => _data.shields,
-            _ => _data.mounts,
+            Goods.Mount => _data.mounts,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "arrows are counted, see Arrows"),
         };
     }
 }

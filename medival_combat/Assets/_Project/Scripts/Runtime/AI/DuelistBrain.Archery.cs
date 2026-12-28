@@ -5,7 +5,8 @@ namespace MedievalCombat.AI
 {
     /// <summary>
     /// The duelist and bows. With one: keeps its distance, circles, draws, aims ahead of a moving
-    /// target and above a far one, and kicks whoever gets close. Against one: raises its shield while
+    /// target and above a far one; whoever gets close he meets with his side arm (<see cref="MindsArrows"/>), or
+    /// kicks if he has none. Against one: raises its shield while
     /// the string is back, or zigzags without a shield, and runs in between arrows.
     /// </summary>
     public sealed partial class DuelistBrain
@@ -268,7 +269,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (holdsFire || distance < tooCloseToShoot || !_inSight || _friendInWay || Time.time < _nextAttackAt || !_self.TryStartDraw())
+            if (holdsFire || distance < tooCloseToShoot || !_inSight || _friendInWay || Time.time < _nextAttackAt || TakesBetterArrow() || !_self.TryStartDraw())
             {
                 return;
             }

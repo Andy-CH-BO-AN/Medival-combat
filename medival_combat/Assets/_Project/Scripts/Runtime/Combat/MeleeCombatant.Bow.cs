@@ -34,9 +34,36 @@ namespace MedievalCombat.Combat
         private Vector3 _stringHandFrom;
         private float _loosedAt = float.NegativeInfinity;
         private float _swaySeed = -1f;
+        private WeaponDefinition _slungBow;
+        private Quiver _arrows;
 
         /// <summary>The weapon in hand is a bow.</summary>
         public bool HasBow => weapon != null && weapon.IsBow;
+        /// <summary>He fights with a bow: it is in his hand, or only put away for as long as somebody is upon him.</summary>
+        public bool IsArcher => HasBow || (_slungBow != null && !Arrows.IsEmpty);
+        /// <summary>He has put his bow away for his side arm (<see cref="TryDrawSideArm"/>).</summary>
+        public bool HasSlungBow => _slungBow != null;
+
+        /// <summary>His arrows; until he is given some, plain ones without end. Never null.</summary>
+        public Quiver Arrows
+        {
+            get => _arrows ??= Quiver.WithoutEnd();
+            set
+            {
+                _arrows = value;
+                HasOwnArrows = value != null;
+            }
+        }
+
+        /// <summary>Somebody has given him the arrows he has.</summary>
+        public bool HasOwnArrows { get; private set; }
+
+        /// <summary>
+        /// How easily he masters the bow in his hand: his strength against what it takes. Below 1 he draws more
+        /// slowly, shakes more and tires sooner, above it the other way round; how hard the arrow strikes is up to the bow.
+        /// </summary>
+        public float DrawEase => weapon == null ? 1f : Mathf.Clamp(Strength / weapon.DrawStrength, 0.6f, 1.25f);
+
         /// <summary>The string is being drawn or held.</summary>
         public bool IsDrawing => HasBow && CurrentPhase == Phase.Windup && CurrentAttack == AttackKind.Shot;
         /// <summary>How far the bow is drawn (0..1), which is the arrow's power.</summary>
@@ -67,18 +94,53 @@ namespace MedievalCombat.Combat
         /// <summary>Starts drawing the nocked arrow. Hold as long as wanted, then <see cref="ReleaseShot"/>.</summary>
         public bool TryStartDraw()
         {
-            if (!HasBow || !CanAttack)
+            if (!HasBow || !CanAttack || Arrows.IsEmpty)
             {
                 return false;
             }
 
             CurrentAttack = AttackKind.Shot;
-            _windupTime = weapon.DrawTime;
+            _windupTime = weapon.DrawTime / DrawEase;
             _riposteUntil = float.NegativeInfinity;
             EnterPhase(Phase.Windup);
             DrawStarted?.Invoke();
             return true;
         }
+
+        /// <summary>
+        /// Puts the arrow on the string back and takes one of this kind: as long as nocking the next one
+        /// after a shot. Not with the string drawn.
+        /// </summary>
+        public bool TryNock(ArrowKind kind)
+        {
+            if (!HasBow || !CanAttack || kind == Arrows.Nocked || !Arrows.Has(kind))
+            {
+                return false;
+            }
+
+            Arrows.Choose(kind);
+            CurrentAttack = AttackKind.Shot;
+            _stringHandFrom = _stringHand;
+            EnterPhase(Phase.Recovery);
+            _phaseDuration = weapon.RecoveryTime * NockedShare;
+            return true;
+        }
+
+        /// <summary>Puts the bow away and takes the side arm that goes with it, in the middle of a fight.</summary>
+        public bool TryDrawSideArm()
+        {
+            WeaponDefinition next = HasBow ? weapon.SideArm : null;
+            if (next == null || !CanChangeWeapon)
+            {
+                return false;
+            }
+
+            BeginChange(GripForShield(next), weaponChangeTime, weapon);
+            return true;
+        }
+
+        /// <summary>Takes up the bow again that he put away for his side arm.</summary>
+        public bool TryTakeUpBow() => _slungBow != null && TryChangeWeapon(_slungBow);
 
         /// <summary>Lets the string down gently: no shot, and the arrow stays nocked.</summary>
         public void CancelDraw()
@@ -125,7 +187,7 @@ namespace MedievalCombat.Combat
             }
 
             Arrow arrow = Instantiate(weapon.ArrowPrefab);
-            arrow.Launch(this, weapon, nock, direction * speed);
+            arrow.Launch(this, weapon, nock, direction * speed, Arrows.Spend());
             ShotFired?.Invoke(arrow);
             AnyShot?.Invoke(this, arrow);
             return true;
@@ -191,7 +253,7 @@ namespace MedievalCombat.Combat
             if (CurrentPhase == Phase.Windup)
             {
                 _currentPose = SwingMath.Blend(_blendFrom, AimPose, SwingMath.SmoothStep01(_phaseTime / (_windupTime * RaiseShare * 1.5f)));
-                if (_phaseTime >= _windupTime && _stamina != null && !_stamina.TrySpend(weapon.HoldStamina * Practice.HoldCost * dt))
+                if (_phaseTime >= _windupTime && _stamina != null && !_stamina.TrySpend(weapon.HoldStamina * Practice.HoldCost / DrawEase * dt))
                 {
                     CancelDraw(); // the arm gives out
                 }
@@ -225,7 +287,7 @@ namespace MedievalCombat.Combat
                 + Mathf.Min(weapon.SwayRange.y, tired * weapon.SwayRange.y * 0.5f);
             float t = Time.time * (tired > 0f ? 2.2f : 1.1f);
             AimSway = new Vector2(Mathf.PerlinNoise(_swaySeed, t) * 2f - 1f, Mathf.PerlinNoise(t, _swaySeed + 31f) * 2f - 1f)
-                * (degrees * SwayScale * Practice.Sway);
+                * (degrees * SwayScale * Practice.Sway / DrawEase);
         }
 
         /// <summary>The string, the nocked arrow and the hand that draws them, after the bow itself was posed.</summary>
@@ -289,7 +351,8 @@ namespace MedievalCombat.Combat
             _stringHand = IsDrawing || (shot && CurrentPhase == Phase.Release)
                 ? hand
                 : Vector3.Lerp(_stringHand, hand, 1f - Mathf.Exp(-30f * Beat.DeltaTime));
-            _bow.Show(drawn, twang, arrow && CurrentPhase != Phase.Stunned && OnLadder == null && AtWork == null, _stringHand, along);
+            _bow.Nock(Arrows.Nocked);
+            _bow.Show(drawn, twang, arrow && !Arrows.IsEmpty && CurrentPhase != Phase.Stunned && OnLadder == null && AtWork == null, _stringHand, along);
         }
 
         /// <summary>The way arrows hang in the quiver (world).</summary>
@@ -318,7 +381,8 @@ namespace MedievalCombat.Combat
                 _quiverOnBody = false;
             }
 
-            if (weapon == null || weapon.QuiverPrefab == null || viewAnchor == null
+            GameObject prefab = _slungBow != null ? _slungBow.QuiverPrefab : weapon != null ? weapon.QuiverPrefab : null; // it stays on with a side arm in hand
+            if (prefab == null || viewAnchor == null
                 || !TryGetComponent(out Mannequin body) || body.Bones == null || body.Bones.Length == 0)
             {
                 return;
@@ -326,7 +390,7 @@ namespace MedievalCombat.Combat
 
             // Its mouth where the hand goes for an arrow, standing as it does now.
             Vector3 mouth = transform.TransformPoint(transform.InverseTransformPoint(viewAnchor.position) + quiverPosition);
-            _quiver = Instantiate(weapon.QuiverPrefab, mouth, Quaternion.LookRotation(QuiverDown, transform.forward));
+            _quiver = Instantiate(prefab, mouth, Quaternion.LookRotation(QuiverDown, transform.forward));
             _quiver.transform.SetParent(body.Bones[0].transform, true);
         }
 

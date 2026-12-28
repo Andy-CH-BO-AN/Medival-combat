@@ -6,7 +6,8 @@ namespace MedievalCombat.AI
     /// <summary>
     /// Archery support for town and garrison guards: aims ahead of a moving target with arrow-drop
     /// compensation, checks line of sight and friendly fire, and holds elevated posts (watchtowers,
-    /// battlements, walls, keep roof) without stepping off ledges.
+    /// battlements, walls, keep roof) without stepping off ledges. Like the duelist he has a side arm for whoever
+    /// gets at him, and for when his arrows are gone; on his post he never runs out.
     /// </summary>
     public sealed partial class TownVillagerBrain
     {
@@ -25,6 +26,60 @@ namespace MedievalCombat.AI
         private float _nextLook;
         private Vector2 _aimError;
         private float _aimFor;
+
+        /// <summary>As the duelist's (m, s).</summary>
+        private const float SideArmWithin = 3.8f, BowAgainFrom = 8f, BowAgainAtPost = 5f, BowAgainAfter = 1.2f;
+
+        private float _clearSince = float.PositiveInfinity;
+
+        /// <summary>Which weapon is in his hand, and whether there are arrows for it.</summary>
+        private void MindArrows()
+        {
+            if (!_self.HasBow && !_self.HasSlungBow)
+            {
+                return;
+            }
+
+            if (!_self.HasOwnArrows)
+            {
+                _self.Arrows = Quiver.Of(_self.Tier);
+            }
+
+            bool peace = !IsProvoked || Target == null;
+            if (peace || (_holdPost && _self.Arrows.IsEmpty))
+            {
+                _self.Arrows.Refill();
+            }
+
+            bool loosing = _self.CurrentAttack == AttackKind.Shot
+                && ((_self.IsDrawing && _self.Draw > 0.7f) || _self.CurrentPhase == MeleeCombatant.Phase.Release);
+            float apart = peace ? float.PositiveInfinity : FlatToTarget().magnitude;
+            bool sameLevel = !peace && Mathf.Abs(Target.position.y - transform.position.y) < SameLevelDelta;
+            bool rider = _targetCombatant != null && _targetCombatant.Ride != null; // gone before the sword is out
+            if (_self.HasBow)
+            {
+                bool upon = sameLevel && apart < SideArmWithin && !rider && _self.Ride == null;
+                if (!peace && !loosing && (_self.Arrows.IsEmpty || upon) && _self.TryDrawSideArm())
+                {
+                    _clearSince = float.PositiveInfinity;
+                    _ringRadius = Mathf.Max(_ringRadius, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.35f);
+                }
+
+                return;
+            }
+
+            if (_self.Arrows.IsEmpty || (sameLevel && apart < (_holdPost ? BowAgainAtPost : BowAgainFrom)))
+            {
+                _clearSince = float.PositiveInfinity;
+                return;
+            }
+
+            _clearSince = Mathf.Min(_clearSince, Time.time);
+            if (Time.time > _clearSince + BowAgainAfter && !_self.IsAttacking && _self.TryTakeUpBow())
+            {
+                LowerBlock();
+            }
+        }
 
         /// <summary>Arrows loosed by this guard (used for verification tests).</summary>
         public int ShotsLoosed { get; private set; }
@@ -234,6 +289,12 @@ namespace MedievalCombat.AI
 
             float maxShot = aggroRadius + 12f;
             if ((sameLevel && apart < TooCloseToShoot) || apart > maxShot || !_inSight || _friendInWay || Time.time < _nextAttackAt)
+            {
+                return;
+            }
+
+            if (_self.Arrows.HasChoice && _targetCombatant != null
+                && _self.TryNock(ArrowRules.BestAgainst(_targetCombatant.Armour.torso, _self.Arrows)))
             {
                 return;
             }

@@ -151,8 +151,14 @@ namespace MedievalCombat.Combat
         [SerializeField] private Vector3 bodyAimBowDirection = new Vector3(0.14f, 1f, 0f);
         [Tooltip("Worn at the right hip with this weapon (optional).")]
         [SerializeField] private GameObject quiverPrefab;
+        [Tooltip("How strong a man has to be to draw it in its time and hold it steady (a common soldier: 1). A weaker one takes longer, shakes more and tires sooner; a stronger one the other way round.")]
+        [SerializeField, Min(0.1f)] private float drawStrength = 1f;
+        [Tooltip("What an archer who is no player takes instead when somebody gets at him, or when he has no arrows left.")]
+        [SerializeField] private WeaponDefinition sideArm;
 
         public bool IsBow => isBow;
+        public float DrawStrength => drawStrength;
+        public WeaponDefinition SideArm => sideArm;
         public Arrow ArrowPrefab => arrowPrefab;
         public float DrawTime => drawTime;
         public float MinimumDraw => minimumDraw;

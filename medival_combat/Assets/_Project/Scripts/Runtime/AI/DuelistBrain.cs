@@ -137,11 +137,23 @@ namespace MedievalCombat.AI
             _rng = seed != 0 ? new System.Random(seed) : new System.Random();
         }
 
-        private void OnEnable() => MeleeCombatant.AnyContact += OnContact;
+        private void OnEnable()
+        {
+            MeleeCombatant.AnyContact += OnContact;
+            if (TryGetComponent(out Health health))
+            {
+                health.Revived += OnRevived;
+            }
+        }
 
         private void OnDisable()
         {
             MeleeCombatant.AnyContact -= OnContact;
+            if (TryGetComponent(out Health health))
+            {
+                health.Revived -= OnRevived;
+            }
+
             if (Squad != null)
             {
                 Engage(null);
@@ -195,6 +207,11 @@ namespace MedievalCombat.AI
             _fighting = false;
             bool down = _reactions != null && _reactions.IsDown;
             bool able = !down && !_self.IsDead;
+            if (able)
+            {
+                MindsArrows();
+            }
+
             if (able && Squad?.Shell != null && InRanks(dt))
             {
                 return;
@@ -213,6 +230,11 @@ namespace MedievalCombat.AI
             if (able && MindsTowers(dt))
             {
                 return;
+            }
+
+            if (able)
+            {
+                MeetsWithSideArm();
             }
 
             if (able && Squad != null && Station != null && Mine == null

@@ -163,7 +163,7 @@ namespace MedievalCombat.Sieges
                     Storm storm = _storms[number % _storms.Count];
                     _goes[squad] = storm;
                     _fronts[squad] = squad.Waits.Value;
-                    bool archers = squad.Members.All(m => m.Self.HasBow);
+                    bool archers = squad.Members.All(m => m.Self.IsArcher);
                     if (archers)
                     {
                         _archers.Add(squad);
@@ -221,7 +221,7 @@ namespace MedievalCombat.Sieges
             var taken = new List<Vector3>();
             foreach (DuelistBrain man in _attackers)
             {
-                if (!man.Self.HasBow)
+                if (!man.Self.IsArcher)
                 {
                     continue;
                 }
@@ -270,7 +270,7 @@ namespace MedievalCombat.Sieges
             int next = 0;
             foreach (DuelistBrain man in _defenders)
             {
-                while (man.Self.HasBow && next < posts.Count)
+                while (man.Self.IsArcher && next < posts.Count)
                 {
                     (Vector3 at, Vector3 facing) = posts[next++];
                     if (!NavGround.Current.TryPlace(at, false, out Vector3 place, 0.8f)
@@ -346,7 +346,7 @@ namespace MedievalCombat.Sieges
         /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
         private void PostGuardsOnTheWall(List<Squad> squads)
         {
-            var free = _defenders.Where(m => !m.Self.HasBow && m.Station == null && m.Self.Ride == null).ToList();
+            var free = _defenders.Where(m => !m.Self.IsArcher && m.Station == null && m.Self.Ride == null).ToList();
             int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
             for (int i = 0; i < _storms.Count; i++)
             {
@@ -572,7 +572,7 @@ namespace MedievalCombat.Sieges
 
                 man.Squad.Waits = null; // from now on it looks for him
                 man.Squad.GuardsGate = false;
-                if (man.Station != null && !man.Self.HasBow)
+                if (man.Station != null && !man.Self.IsArcher)
                 {
                     man.Hold(null);
                 }
@@ -674,7 +674,7 @@ namespace MedievalCombat.Sieges
                     }
 
                     float cost = Vector3.Distance(man.transform.position, engine.transform.position) + (_goes[man.Squad] == storm ? 0f : 40f)
-                        + (man.Self.HasBow ? 1000f : 0f) + (man.InTestudo ? ShellsAreWorth : 0f);
+                        + (man.Self.IsArcher ? 1000f : 0f) + (man.InTestudo ? ShellsAreWorth : 0f);
                     if (cost < least)
                     {
                         least = cost;

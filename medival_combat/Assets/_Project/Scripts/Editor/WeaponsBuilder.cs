@@ -35,6 +35,7 @@ namespace MedievalCombat.EditorTools
         public const string BowPath = WeaponsFolder + "/W_Bow.asset";
         private const string BowModelFolder = Root + "/Models/Weapons/Bow";
         public const string HuntingBowPath = WeaponsFolder + "/W_HuntingBow.asset";
+        public const string HeavyBowPath = WeaponsFolder + "/W_HeavyBow.asset";
         private const float ArrowLength = 0.76f;
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
         public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
@@ -205,7 +206,7 @@ namespace MedievalCombat.EditorTools
         /// looses. The definition is created once, then left to the Inspector; the models and name
         /// are set on every run.
         /// </summary>
-        public static WeaponDefinition BuildBow(Material wood, Material steel, Material leather)
+        public static WeaponDefinition BuildBow(Material wood, Material steel, Material leather, WeaponDefinition sideArm)
         {
             M0ArenaBuilder.EnsureFolder(WeaponsFolder);
             M0ArenaBuilder.EnsureFolder(ModelPrefabsFolder);
@@ -223,6 +224,7 @@ namespace MedievalCombat.EditorTools
             var so = new SerializedObject(bow);
             so.FindProperty("isBow").boolValue = true;
             so.FindProperty("quiverPrefab").objectReferenceValue = BuildQuiver(leather, arrowMesh, arrowMaterials);
+            so.FindProperty("sideArm").objectReferenceValue = sideArm;
             so.FindProperty("arrowPrefab").objectReferenceValue = BuildArrow(arrowMesh, arrowMaterials);
             so.ApplyModifiedPropertiesWithoutUndo();
             return bow;
@@ -232,38 +234,64 @@ namespace MedievalCombat.EditorTools
         /// Builds the hunting bow: drawn and loosed sooner than <paramref name="bow"/>, with a slower,
         /// lighter arrow. It shares that bow's string, arrows and quiver.
         /// </summary>
-        public static WeaponDefinition BuildHuntingBow(WeaponDefinition bow)
-        {
-            const string folder = Root + "/Models/Weapons/HuntingBow";
-            Mesh limbs = ImportMesh(folder + "/HuntingBow.obj", readable: true);
-            Material material = BuildMaterial(folder, "HuntingBow", MaterialsFolder + "/M_HuntingBow.mat");
-            var cord = AssetDatabase.LoadAssetAtPath<Material>(MaterialsFolder + "/M_BowString.mat");
-            Transform arrow = bow.ModelPrefab.GetComponent<Bow>().NockedArrow;
-            GameObject model = BuildBowModel("WM_HuntingBow", limbs, material, cord, arrow.GetComponent<MeshFilter>().sharedMesh,
-                arrow.GetComponent<MeshRenderer>().sharedMaterials, 0.674f, -0.682f);
-
-            WeaponDefinition hunting = LoadOrCreate(HuntingBowPath, so =>
+        public static WeaponDefinition BuildHuntingBow(WeaponDefinition bow) =>
+            BuildOtherBow(bow, "HuntingBow", "獵弓", HuntingBowPath, 0.674f, -0.682f, so =>
             {
-                ConfigureBow(so);
                 so.FindProperty("recoveryTime").floatValue = 0.85f;
                 so.FindProperty("drawTime").floatValue = 0.65f;
                 so.FindProperty("arrowSpeedRange").vector2Value = new Vector2(20f, 46f);
                 so.FindProperty("arrowDamage").floatValue = 30f;
                 so.FindProperty("holdStamina").floatValue = 10f;
                 so.FindProperty("drawMoveScale").floatValue = 0.65f;
+                so.FindProperty("drawStrength").floatValue = 0.85f;
             });
-            Link(hunting, model, Vector3.zero, null);
-            SetName(hunting, "獵弓");
+
+        /// <summary>
+        /// Builds the heavy war bow (its model: scripts/gen-heavy-bow.py): a faster, harder arrow than
+        /// <paramref name="bow"/>'s, for a strong man who has the time to draw it.
+        /// </summary>
+        public static WeaponDefinition BuildHeavyBow(WeaponDefinition bow) =>
+            BuildOtherBow(bow, "HeavyBow", "重型戰弓", HeavyBowPath, 0.742f, -0.742f, so =>
+            {
+                so.FindProperty("recoveryTime").floatValue = 1.25f;
+                so.FindProperty("drawTime").floatValue = 1.35f;
+                so.FindProperty("arrowSpeedRange").vector2Value = new Vector2(26f, 62f);
+                so.FindProperty("arrowDamage").floatValue = 54f;
+                so.FindProperty("steadyTime").floatValue = 1.3f;
+                so.FindProperty("holdStamina").floatValue = 19f;
+                so.FindProperty("drawMoveScale").floatValue = 0.4f;
+                so.FindProperty("drawStrength").floatValue = 1.2f;
+            });
+
+        /// <summary>A bow with limbs of its own, and the string, arrows, quiver and side arm of <paramref name="bow"/>.</summary>
+        private static WeaponDefinition BuildOtherBow(WeaponDefinition bow, string name, string shownName, string path, float topTip, float bottomTip,
+            System.Action<SerializedObject> configure)
+        {
+            string folder = Root + "/Models/Weapons/" + name;
+            Mesh limbs = ImportMesh($"{folder}/{name}.obj", readable: true);
+            Material material = BuildMaterial(folder, name, $"{MaterialsFolder}/M_{name}.mat");
+            var cord = AssetDatabase.LoadAssetAtPath<Material>(MaterialsFolder + "/M_BowString.mat");
+            Transform arrow = bow.ModelPrefab.GetComponent<Bow>().NockedArrow;
+            GameObject model = BuildBowModel("WM_" + name, limbs, material, cord, arrow.GetComponent<MeshFilter>().sharedMesh,
+                arrow.GetComponent<MeshRenderer>().sharedMaterials, topTip, bottomTip);
+
+            WeaponDefinition other = LoadOrCreate(path, so =>
+            {
+                ConfigureBow(so);
+                configure(so);
+            });
+            Link(other, model, Vector3.zero, null);
+            SetName(other, shownName);
             var from = new SerializedObject(bow);
-            var to = new SerializedObject(hunting);
+            var to = new SerializedObject(other);
             to.FindProperty("isBow").boolValue = true;
-            foreach (string shared in new[] { "quiverPrefab", "arrowPrefab" })
+            foreach (string shared in new[] { "quiverPrefab", "arrowPrefab", "sideArm" })
             {
                 to.FindProperty(shared).objectReferenceValue = from.FindProperty(shared).objectReferenceValue;
             }
 
             to.ApplyModifiedPropertiesWithoutUndo();
-            return hunting;
+            return other;
         }
 
         private static void ConfigureBow(SerializedObject so)
@@ -433,50 +461,6 @@ namespace MedievalCombat.EditorTools
         /// </summary>
         private static Mesh ArrowMesh()
         {
-            const int sides = 8;
-            const float shaftRadius = 0.0045f;
-            const float headLength = 0.055f;
-            var vertices = new System.Collections.Generic.List<Vector3>();
-            var parts = new[] { new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>(), new System.Collections.Generic.List<int>() };
-
-            // Each triangle has its own vertices: crisp facets.
-            void Triangle(int part, Vector3 a, Vector3 b, Vector3 c, Vector3 outward)
-            {
-                bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), outward) < 0f;
-                parts[part].Add(vertices.Count);
-                parts[part].Add(vertices.Count + (flip ? 2 : 1));
-                parts[part].Add(vertices.Count + (flip ? 1 : 2));
-                vertices.Add(a);
-                vertices.Add(b);
-                vertices.Add(c);
-            }
-
-            void Tube(int part, float z0, float r0, float z1, float r1)
-            {
-                for (int i = 0; i < sides; i++)
-                {
-                    float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
-                    var d0 = new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f);
-                    var d1 = new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f);
-                    Vector3 back = Vector3.forward * z0, front = Vector3.forward * z1;
-                    Triangle(part, back + d0 * r0, front + d0 * r1, back + d1 * r0, d0 + d1);
-                    Triangle(part, back + d1 * r0, front + d0 * r1, front + d1 * r1, d0 + d1);
-                }
-            }
-
-            Tube(0, -ArrowLength, shaftRadius, -headLength, shaftRadius);
-            Tube(1, -headLength, 0.006f, -headLength * 0.75f, 0.0085f);
-            Tube(1, -headLength * 0.75f, 0.0085f, 0f, 0f);
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = (90f + i * 120f) * Mathf.Deg2Rad;
-                var away = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                Vector3 side = Vector3.Cross(away, Vector3.forward);
-                Vector3 At(float fromNock, float height) => Vector3.forward * (fromNock - ArrowLength) + away * (shaftRadius + height);
-                Triangle(2, At(0.03f, 0f), At(0.02f, 0.018f), At(0.06f, 0.018f), side);
-                Triangle(2, At(0.03f, 0f), At(0.06f, 0.018f), At(0.15f, 0f), side);
-            }
-
             string path = ModelPrefabsFolder + "/ArrowMesh.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool created = mesh == null;
@@ -485,16 +469,7 @@ namespace MedievalCombat.EditorTools
                 mesh = new Mesh { name = "ArrowMesh" };
             }
 
-            mesh.Clear();
-            mesh.SetVertices(vertices);
-            mesh.subMeshCount = 3;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                mesh.SetTriangles(parts[i], i);
-            }
-
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
+            ArrowModel.Fill(mesh, ArrowKind.Plain, ArrowLength);
             if (created)
             {
                 AssetDatabase.CreateAsset(mesh, path);
