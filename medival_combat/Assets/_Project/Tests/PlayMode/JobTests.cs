@@ -96,6 +96,29 @@ namespace MedievalCombat.Tests
             Assert.That(missing, Is.Empty);
         }
 
+        /// <summary>The watch goes straight on and does not look: a stand on its round stops it for good.</summary>
+        [Test]
+        public void AStand_IsPutBesideTheRoundOfTheWatch_NotOnIt()
+        {
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                floor.transform.position = new Vector3(0f, -0.5f, 0f);
+                floor.transform.localScale = new Vector3(40f, 1f, 40f);
+                var rounds = new Rounds();
+                rounds.Add(new[] { new Vector3(-15f, 0f, -1f), new Vector3(15f, 0f, 1f) }, false, false);
+                var half = new Vector3(2f, 0.8f, 0.5f);
+                Assert.That(rounds.Cross(Vector3.zero, Quaternion.identity, half), Is.True, "where it was wanted they walk");
+                Assert.That(FreeSpot.Find(Vector3.zero, Quaternion.identity, half, out Vector3 at, rounds), Is.True);
+                Assert.That(rounds.Cross(at, Quaternion.identity, half), Is.False);
+                Assert.That(at.magnitude, Is.LessThan(4f), "as near as it can be");
+            }
+            finally
+            {
+                Object.DestroyImmediate(floor);
+            }
+        }
+
         /// <summary>A blow that kills has no end of damage in it; only what the enemy had left is paid. His horse counts, but not as a kill.</summary>
         [UnityTest]
         public IEnumerator ADeadlyBlow_PaysForWhatTheEnemyHadLeft_AndSoDoesHisHorse_ButTheMissionOnlyWhenDone()

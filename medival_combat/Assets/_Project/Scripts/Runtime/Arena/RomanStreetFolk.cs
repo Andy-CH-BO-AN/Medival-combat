@@ -41,6 +41,8 @@ namespace MedievalCombat.Arena
             private readonly Vector3[] _points;
             private readonly float[] _at;
             public float Length { get; }
+            /// <summary>Corner by corner, the first one again at the end.</summary>
+            public IReadOnlyList<Vector3> Points => _points;
 
             public Route(IReadOnlyList<Vector3> points)
             {
@@ -488,9 +490,15 @@ namespace MedievalCombat.Arena
             return person.Pose;
         }
 
+        private readonly HashSet<Route> _onFoot = new HashSet<Route>(), _driven = new HashSet<Route>();
+        /// <summary>The ways people walk or queue along, and those of the carts: whatever stands there they go through.</summary>
+        public IReadOnlyCollection<Route> OnFoot => _onFoot;
+        public IReadOnlyCollection<Route> Driven => _driven;
+
         /// <summary>Somebody who walks round and round, <paramref name="offset"/> metres to the right of the line.</summary>
         public void Walk(Look look, bool loaded, Route route, float along, float offset, System.Random random)
         {
+            _onFoot.Add(route);
             Person person = Make(look, loaded ? Act.Carry : Act.Walk, random);
             (person.Route, person.Along, person.Offset) = (route, along, offset);
             Follow(person);
@@ -500,6 +508,7 @@ namespace MedievalCombat.Arena
         /// <summary>A line of people who wait to be let in at <paramref name="head"/> metres along the route.</summary>
         public void Wait(Route route, float head, int people, System.Random random)
         {
+            _onFoot.Add(route);
             var queue = new Queue { Route = route, Head = head, NextIn = 3f + (float)random.NextDouble() * 5f };
             for (int i = 0; i < people; i++)
             {
@@ -518,6 +527,7 @@ namespace MedievalCombat.Arena
         /// <summary>A horse before a cart, with its driver at its head.</summary>
         public void Drive(Route route, float along, Mesh[] cart, Material[] materials, Mesh wheel, float wheelHigh, System.Random random)
         {
+            _driven.Add(route);
             Person horse = Make(Look.Horse, Act.Walk, random);
             (horse.Route, horse.Along, horse.Tall, horse.Speed) = (route, along, 1f, 1.32f);
             var wheels = new List<Transform>();

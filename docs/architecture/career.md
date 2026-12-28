@@ -23,7 +23,7 @@
   - 巡邏：`Job.Stops` 第一個是起點，走完全部而且埋伏的人都死了才算完成。埋伏在中間哪一站是隨機的。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
-- 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，也要避開騎馬巡邏的路線（`MedievalTownLayout.RidingRound`）
+- 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，巡邏、路人和馬車的路線它會自己避開（`Rounds`：步行留 0.9 公尺，騎馬和馬車留 1.4 公尺），附近真的沒有別的空地才會放在路上，並在 log 留警告。攤位加貨會變寬，加完看一下位置
 - 競技場問路：`RomanWork` 的 `Wayfinder` 一直都在，閘門由 `ArenaLobby` 加進去，羅馬城的人在城蓋好後、第一次有人問路時放上。玩家選了目標才算整座城的路（`RomanMob.WaysAreAskedFor`），開場不會多花時間。
 - 問路：`Wayfinder` 記著每個給任務的人和商店（`Add`），選了就 `Lead`，用 `NavGround` 找路，`Trail` 把腳印一次鋪好貼在地上。腳印鋪好就不動，走到哪亮到哪是 `Trail.shader` 決定的。走偏 4.5 公尺或對方移動才重新找路，離 3 公尺內算到了。
   - 兩個小鎮的 `NavGround` 由 `TownRaids` 準備，羅馬城由 `RomanMob` 準備；堡壘沒有人準備，所以 `Wayfinder.Learn` 自己做。羅馬城的商店比 `NavGround` 晚出現，用 `NavMeshObstacle` 挖掉。

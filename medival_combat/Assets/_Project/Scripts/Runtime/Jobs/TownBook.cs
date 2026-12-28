@@ -38,7 +38,7 @@ namespace MedievalCombat.Jobs
         {
             Id = JobBook.Castellan, Name = "堡壘城主", Scene = GameScenes.ExploreFortress,
             Greeting = new[] { "我的人要守牆，走不開。外面的事得花錢請人。" },
-            Body = new Foe("Soldier_ByzantineCataphract", "W_Longsword"), At = FortressLayout.Forecourt.ToWorld(3.5f, 0f, -8f), Yaw = 205f, // beside the way to the keep
+            Body = new Foe("Soldier_ByzantineCataphract", "W_Longsword"), At = FortressLayout.Forecourt.ToWorld(3.5f, 0f, -6f), Yaw = 205f, // beside the way to the keep, behind the watch that goes round the yard
         };
 
         /// <summary>In Rome, that is in the arena's own scene: outside the western tunnel, on the right.</summary>
@@ -79,14 +79,14 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                // Before the open smithy by the bay.
-                Name = "維京鐵匠", Scene = GameScenes.ExploreVikingTown, At = InViking(49.5f, 3.2f), Yaw = 190f, Keeper = "Soldier_VikingInfantry", Kind = Goods.Weapon,
+                // Across the road from the open smithy by the bay: before it the riders come by.
+                Name = "維京鐵匠", Scene = GameScenes.ExploreVikingTown, At = InViking(51f, -1.2f), Yaw = 10f, Keeper = "Soldier_VikingInfantry", Kind = Goods.Weapon,
                 Ids = new[] { "W_ArmingSword", "W_HandAxe", "W_Spear_TwoHand", "W_GreatAxe", "A_Plain", "S_BerserkerShield", "S_DragonShield" },
             },
             new Shop
             {
-                // On the square, before the mead hall.
-                Name = "大會堂的戰士頭子", Scene = GameScenes.ExploreVikingTown, At = InViking(-10.5f, 1f), Yaw = 100f, Keeper = "Soldier_VikingSoldierA", Kind = Goods.Soldier,
+                // At the edge of the square, before the mead hall: the riders cross it.
+                Name = "大會堂的戰士頭子", Scene = GameScenes.ExploreVikingTown, At = InViking(-15.5f, 2f), Yaw = 100f, Keeper = "Soldier_VikingSoldierA", Kind = Goods.Soldier,
                 Ids = new[] { "Soldier_VikingSoldierA", "Soldier_VikingSoldierB", "Soldier_VikingInfantry", "Soldier_VikingChampion", "Soldier_VarangianCaptain" },
             },
             new Shop
@@ -97,8 +97,8 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                // By the yard, on the way in from the main gate: before his own smithy the back of the stable hides him.
-                Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(19f, 0f, -4.5f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
+                // By the yard, on the way in from the main gate, inside the round of the watch: before his own smithy the back of the stable hides him.
+                Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(17.1f, 0f, -6.1f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
                 Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield" },
             },
             new Shop
@@ -114,13 +114,14 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                Name = "市集的武器商", Scene = GameScenes.MainMenu, At = InRome(148f, 48f), Yaw = ToTheArena(148f), Keeper = "Soldier_RomanSoldierB", Kind = Goods.Weapon,
+                // Outside the two ways that people walk round the arena.
+                Name = "市集的武器商", Scene = GameScenes.MainMenu, At = InRome(148f, 53.5f), Yaw = ToTheArena(148f), Keeper = "Soldier_RomanSoldierB", Kind = Goods.Weapon,
                 Ids = new[] { "W_Gladius", "W_ArmingSword", "W_Spear_OneHand", "A_Plain", "A_Bodkin", "S_LaurelShield", "S_Shield", "S_EagleShield" },
             },
             new Shop
             {
                 // The gladiators' school is across the plaza from here.
-                Name = "角鬥士學校", Scene = GameScenes.MainMenu, At = InRome(166f, 48f), Yaw = ToTheArena(166f), Keeper = "Soldier_RomanCenturion", Kind = Goods.Soldier,
+                Name = "角鬥士學校", Scene = GameScenes.MainMenu, At = InRome(166f, 53.5f), Yaw = ToTheArena(166f), Keeper = "Soldier_RomanCenturion", Kind = Goods.Soldier,
                 Ids = new[] { "Soldier_RomanSoldierA", "Soldier_RomanInfantry", "Soldier_RomanCenturion", "Soldier_RomanStatesman", "Soldier_MaskedRoman" },
             },
         };

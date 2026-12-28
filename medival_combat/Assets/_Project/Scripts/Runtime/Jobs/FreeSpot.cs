@@ -5,7 +5,7 @@ namespace MedievalCombat.Jobs
 {
     /// <summary>
     /// Finds room for something put into a place that was built without it, as near as possible to where it
-    /// should be: level ground with nothing solid on it.
+    /// should be: level ground with nothing solid on it and, for what stays there, on nobody's round (<see cref="Rounds"/>).
     /// </summary>
     public static class FreeSpot
     {
@@ -16,16 +16,32 @@ namespace MedievalCombat.Jobs
         private static readonly Collider[] InTheWay = new Collider[8];
 
         /// <param name="half">Half its width (X), height and depth (Z).</param>
-        public static bool Find(Vector3 wanted, Quaternion turn, Vector3 half, out Vector3 at)
+        /// <param name="rounds">What it must not stand in the way of. If there is no such place, better in the way than nowhere.</param>
+        public static bool Find(Vector3 wanted, Quaternion turn, Vector3 half, out Vector3 at, Rounds rounds = null)
         {
             Physics.SyncTransforms(); // what was built this frame counts
+            if (rounds != null)
+            {
+                if (Nearest(wanted, turn, half, rounds, out at))
+                {
+                    return true;
+                }
+
+                Debug.LogWarning($"[FreeSpot] nothing free near {wanted} that is on nobody's round");
+            }
+
+            return Nearest(wanted, turn, half, null, out at);
+        }
+
+        private static bool Nearest(Vector3 wanted, Quaternion turn, Vector3 half, Rounds rounds, out Vector3 at)
+        {
             for (float far = 0f; far <= Farthest; far += Step)
             {
                 int around = far <= 0f ? 1 : Mathf.CeilToInt(2f * Mathf.PI * far / 0.9f);
                 for (int i = 0; i < around; i++)
                 {
                     Vector3 place = wanted + Quaternion.Euler(0f, i * 360f / around, 0f) * (turn * Vector3.forward) * far;
-                    if (Fits(place, turn, half, out at))
+                    if ((rounds == null || !rounds.Cross(place, turn, half)) && Fits(place, turn, half, out at))
                     {
                         return true;
                     }

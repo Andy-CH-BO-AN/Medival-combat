@@ -23,7 +23,7 @@ namespace MedievalCombat.Jobs
 
         public static void Build(Transform parent, Vector3 wanted, Quaternion facing, PropMaterials materials, Giver.Page show, Action close)
         {
-            if (!FreeSpot.Find(wanted, facing, new Vector3(0.6f, 0.9f, 0.35f), out Vector3 at))
+            if (!FreeSpot.Find(wanted, facing, new Vector3(0.6f, 0.9f, 0.35f), out Vector3 at, Rounds.Here()))
             {
                 Debug.LogWarning("[HonourStone] no room for it");
                 return;
