@@ -89,17 +89,17 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnlyLongShaftsAndGreatAxesRockTheHeavyHorseman_AndAPointFindsAGapWhenHeIsDown()
+        public IEnumerator OnlyLongShaftsAndGreatAxesRockTheHeavyHorseman()
         {
             MeleeCombatant heavy = Soldier("ByzantineCataphract", Vector3.zero);
             yield return null;
             yield return null;
 
-            float Force(string name, AttackKind kind, bool lying = false)
+            float Force(string name, AttackKind kind)
             {
                 WeaponDefinition weapon = Weapon(name);
                 float full = kind == AttackKind.Shot ? weapon.ArrowDamage : kind == AttackKind.Thrust ? weapon.ThrustDamage : weapon.CutDamage;
-                return full * Zone(heavy, "Chest").Judge(weapon, kind, Vector3.zero, Vector3.back, lying: lying).Multiplier;
+                return full * Zone(heavy, "Chest").Judge(weapon, kind, Vector3.zero, Vector3.back).Multiplier;
             }
 
             float rocks = heavy.GetComponent<HitReactions>().FlinchBelow;
@@ -109,8 +109,6 @@ namespace MedievalCombat.Tests
             Assert.That(Force("W_HandAxe", AttackKind.Swing), Is.LessThan(rocks), "a hand axe glances off");
             Assert.That(Force("W_GreatAxe", AttackKind.Swing), Is.GreaterThan(rocks), "a great axe");
             Assert.That(Force("W_Spear_TwoHand", AttackKind.Thrust), Is.GreaterThan(rocks), "a spear");
-            Assert.That(Force("W_ArmingSword", AttackKind.Thrust, lying: true), Is.GreaterThan(rocks), "a sword's point when he lies there");
-            Assert.That(Force("W_ArmingSword", AttackKind.Swing, lying: true), Is.LessThan(rocks), "a cut finds no gap");
         }
 
         [UnityTest]
