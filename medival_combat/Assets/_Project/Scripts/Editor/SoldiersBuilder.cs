@@ -22,7 +22,8 @@ namespace MedievalCombat.EditorTools
 
         public const string RosterPath = "Assets/_Project/Data/SoldierRoster.asset";
 
-        private const ArmourMaterial None = ArmourMaterial.None, Leather = ArmourMaterial.Leather, Mail = ArmourMaterial.Mail, Plate = ArmourMaterial.Plate;
+        private const ArmourMaterial None = ArmourMaterial.None, Leather = ArmourMaterial.Leather, Mail = ArmourMaterial.Mail, Plate = ArmourMaterial.Plate,
+            Scale = ArmourMaterial.Scale, Roman = ArmourMaterial.Roman;
 
         /// <summary>
         /// What each model is seen to wear, from the front and from behind. Sleeves of mail and the
@@ -35,10 +36,10 @@ namespace MedievalCombat.EditorTools
             ["RomanSoldierB"] = Set(Plate, true, Mail, Mail, None, None, None),
             ["VikingSoldierA"] = Set(None, false, None, None, Leather, None, None),
             ["VikingSoldierB"] = Set(Plate, true, Mail, Mail, Leather, None, None),
-            ["RomanInfantry"] = Set(Plate, true, Plate, Plate, Plate, Leather, Plate),
-            ["RomanCenturion"] = Set(Plate, true, Plate, Plate, Plate, Leather, Plate),
-            ["MaskedRoman"] = Set(Plate, false, Plate, Plate, Plate, Leather, Plate),
-            ["ByzantineCataphract"] = Set(Plate, false, Mail, Mail, Plate, Mail, Plate),
+            ["RomanInfantry"] = Set(Plate, true, Roman, Roman, Plate, Leather, Plate),
+            ["RomanCenturion"] = Set(Plate, true, Roman, Roman, Plate, Leather, Plate),
+            ["MaskedRoman"] = Set(Plate, false, Roman, Roman, Plate, Leather, Plate),
+            ["ByzantineCataphract"] = Set(Plate, false, Scale, Scale, Plate, Scale, Plate),
             ["VikingInfantry"] = Set(Plate, true, Leather, Leather, Leather, None, None),
             ["VikingChampion"] = Set(Plate, true, Leather, None, Leather, Leather, Leather),
             ["VarangianCaptain"] = Set(Plate, true, Mail, Mail, None, Mail, None),
@@ -55,7 +56,8 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// How strong each one is: who looks it, is. The Romans' officers last by plate and breath; the
-        /// berserker is quick and hits hard, with next to nothing on him. Anyone not listed is a common
+        /// berserker is quick and hits hard, with next to nothing on him. The strongest of the North can break
+        /// down a man in iron, with a great axe or a spear. Anyone not listed is a common
         /// soldier.
         /// </summary>
         private static readonly Dictionary<string, BodyStats> Strengths = new Dictionary<string, BodyStats>
@@ -68,11 +70,11 @@ namespace MedievalCombat.EditorTools
             ["RomanCenturion"] = Body(SoldierTier.Elite, 125f, 120f, 1.03f, 1.12f),
             ["MaskedRoman"] = Body(SoldierTier.Elite, 120f, 120f, 1.05f, 1.12f),
             ["ByzantineCataphract"] = Body(SoldierTier.Elite, 120f, 115f, 1f, 1.1f),
-            ["VarangianCaptain"] = Body(SoldierTier.Elite, 125f, 115f, 1.02f, 1.15f),
+            ["VarangianCaptain"] = Body(SoldierTier.Elite, 125f, 115f, 1.02f, 1.62f),
             ["ShadowWarden"] = Body(SoldierTier.Elite, 105f, 125f, 1.1f, 1.05f),
-            ["VikingChampion"] = Body(SoldierTier.Hero, 135f, 125f, 1.1f, 1.2f),
-            ["DragonOathguard"] = Body(SoldierTier.Hero, 130f, 115f, 1f, 1.15f),
-            ["IronbloodWarlord"] = Body(SoldierTier.Hero, 145f, 120f, 1.03f, 1.25f),
+            ["VikingChampion"] = Body(SoldierTier.Hero, 135f, 125f, 1.1f, 1.68f),
+            ["DragonOathguard"] = Body(SoldierTier.Hero, 130f, 115f, 1f, 1.62f),
+            ["IronbloodWarlord"] = Body(SoldierTier.Hero, 145f, 120f, 1.03f, 1.75f),
         };
 
         private static BodyStats Body(SoldierTier tier, float health, float stamina, float speed, float strength) => new BodyStats

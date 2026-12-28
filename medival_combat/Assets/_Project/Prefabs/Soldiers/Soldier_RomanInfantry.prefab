@@ -49,8 +49,8 @@ MonoBehaviour:
   worn:
     head: 3
     openFace: 1
-    torso: 3
-    upperArm: 3
+    torso: 5
+    upperArm: 5
     forearm: 3
     thigh: 1
     shin: 3

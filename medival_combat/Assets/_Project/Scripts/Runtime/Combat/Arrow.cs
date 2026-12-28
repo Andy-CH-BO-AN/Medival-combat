@@ -203,7 +203,7 @@ namespace MedievalCombat.Combat
                 : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;
             var hit = new HitInfo(zone.Zone, damage, verdict.Lethal, point, along, speed,
                 Shooter != null ? Shooter.gameObject : null, Weapon, AttackKind.Shot, armour: verdict.Armour, strength: practice);
-            if (verdict.Armour == ArmourMaterial.Plate)
+            if (verdict.Armour.TurnsArrows())
             {
                 Glance(point, along, point - other.bounds.center);
             }

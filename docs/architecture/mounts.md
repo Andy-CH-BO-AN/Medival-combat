@@ -31,6 +31,6 @@
 
 落馬：坐騎死、騎手被擊倒、或被騎槍打中。落馬扣一點血（`Rider.FallDamage`），勝負只看人。沒人騎的坐騎誰都能騎。
 
-重裝馬頭頸身體有鱗甲、腿沒有。雪豹頭頸身體和四肢有板甲，每條腿一個判定區。
+重裝馬頭頸身體有鱗甲、腿沒有。雪豹頭頸身體有板甲；每條腿只有一個判定區，小腿又是裸的，所以整條腿算沒有甲，留一個打得倒牠的地方。
 
 編輯器：`MountsBuilder`。模型見 [assets.md](assets.md)。測試：`MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests`。坐騎測試用 `MountTestWorld`；其他測試由 `EverybodyOnFoot` 先改成步行。

@@ -80,12 +80,35 @@ namespace MedievalCombat.Tests
             Assert.That(Blow(bare, AttackKind.Swing, Vector3.right).Lethal, Is.True, "nothing on his head");
             HitZone.Verdict cut = Blow(open, AttackKind.Swing, Vector3.right);
             Assert.That(cut.Lethal, Is.False, "the helmet holds");
-            Assert.That(cut.Multiplier, Is.GreaterThan(Zone(open, "Chest").Judge(sword, AttackKind.Swing, Vector3.zero, Vector3.back).Multiplier),
+            Assert.That(cut.Multiplier, Is.GreaterThan(ArmourRules.Factor(cut.Armour, sword, AttackKind.Swing)),
                 "but it hurts more than the same cut on the same plate elsewhere");
             Assert.That(Blow(open, AttackKind.Swing, Vector3.forward).Lethal, Is.False, "a cut does not get past the rim");
             Assert.That(Blow(open, AttackKind.Shot, Vector3.forward).Lethal, Is.True, "an arrow in the bare face");
             Assert.That(Blow(open, AttackKind.Shot, Vector3.back).Lethal, Is.False, "from behind it meets the helmet");
             Assert.That(Blow(masked, AttackKind.Shot, Vector3.forward).Lethal, Is.False, "the mask covers his face");
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyLongShaftsAndGreatAxesRockTheHeavyHorseman()
+        {
+            MeleeCombatant heavy = Soldier("ByzantineCataphract", Vector3.zero);
+            yield return null;
+            yield return null;
+
+            float Force(string name, AttackKind kind)
+            {
+                WeaponDefinition weapon = Weapon(name);
+                float full = kind == AttackKind.Shot ? weapon.ArrowDamage : kind == AttackKind.Thrust ? weapon.ThrustDamage : weapon.CutDamage;
+                return full * Zone(heavy, "Chest").Judge(weapon, kind, Vector3.zero, Vector3.back).Multiplier;
+            }
+
+            float rocks = heavy.GetComponent<HitReactions>().FlinchBelow;
+            Assert.That(Force("W_ArmingSword", AttackKind.Swing), Is.LessThan(rocks), "a sword's cut");
+            Assert.That(Force("W_ArmingSword", AttackKind.Thrust), Is.LessThan(rocks), "a sword's point");
+            Assert.That(Force("W_Bow", AttackKind.Shot), Is.LessThan(rocks), "an arrow");
+            Assert.That(Force("W_HandAxe", AttackKind.Swing), Is.LessThan(rocks), "a hand axe glances off");
+            Assert.That(Force("W_GreatAxe", AttackKind.Swing), Is.GreaterThan(rocks), "a great axe");
+            Assert.That(Force("W_Spear_TwoHand", AttackKind.Thrust), Is.GreaterThan(rocks), "a spear");
         }
 
         [UnityTest]
@@ -131,7 +154,7 @@ namespace MedievalCombat.Tests
             Assert.That(onPlate.Armour.IsMetal(), Is.True, "it rings");
             Assert.That(MountZone(bare, "Zone_Trunk").Armour, Is.EqualTo(ArmourMaterial.None));
             Assert.That(MountZone(plated, "Zone_Head").Armour.IsMetal(), Is.True, "the helmet is plate too");
-            Assert.That(MountZone(plated, "Zone_ForeLegL").Armour.IsMetal(), Is.True, "so is the shoulder plate");
+            Assert.That(MountZone(plated, "Zone_ForeLegL").Armour, Is.EqualTo(ArmourMaterial.None), "its legs are the way to bring it down");
         }
 
         [UnityTest]
@@ -168,9 +191,9 @@ namespace MedievalCombat.Tests
         // ------------------------------------------------------------------ what it costs
 
         [UnityTest]
-        public IEnumerator PlateIsSlowerOnFoot()
+        public IEnumerator HeavyArmourIsSlowerOnFoot()
         {
-            var plated = Soldier("RomanInfantry", Vector3.zero).GetComponent<FirstPersonMotor>();
+            var plated = Soldier("ByzantineCataphract", Vector3.zero).GetComponent<FirstPersonMotor>();
             var clothed = Soldier("RomanSoldierA", Vector3.right * 4f).GetComponent<FirstPersonMotor>();
             for (float t = 0f; t < 1f; t += Time.deltaTime)
             {

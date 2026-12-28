@@ -423,7 +423,7 @@ MonoBehaviour:
   zone: 0
   surface: 0
   ownMultiplier: 2
-  armour: 2
+  armour: 4
   openFace: 0
 --- !u!1 &4757475305118879467
 GameObject:
@@ -569,7 +569,7 @@ MonoBehaviour:
   zone: 1
   surface: 0
   ownMultiplier: 1.2
-  armour: 2
+  armour: 4
   openFace: 0
 --- !u!1 &6044660762303656053
 GameObject:
@@ -788,7 +788,7 @@ MonoBehaviour:
   zone: 1
   surface: 0
   ownMultiplier: 1
-  armour: 2
+  armour: 4
   openFace: 0
 --- !u!1001 &7687938340681814609
 PrefabInstance:

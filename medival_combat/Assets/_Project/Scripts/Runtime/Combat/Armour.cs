@@ -9,9 +9,13 @@ namespace MedievalCombat.Combat
         None,
         /// <summary>Leather and thick fur.</summary>
         Leather,
-        /// <summary>Mail and scales.</summary>
         Mail,
         Plate,
+        // New ones last: prefabs keep the number.
+        /// <summary>Iron scales or lamellae over mail and padding: the Byzantine heavy horseman and his horse.</summary>
+        Scale,
+        /// <summary>The Romans' iron hoops: thinner than plate, and with more gaps.</summary>
+        Roman,
     }
 
     /// <summary>What a character wears, part by part. The defaults are plain clothes.</summary>
@@ -30,15 +34,15 @@ namespace MedievalCombat.Combat
         /// <summary>How much of his speed and of his breath is left him under the weight. The torso's armour decides.</summary>
         public float MoveScale => torso switch
         {
-            ArmourMaterial.Mail => 0.97f,
-            ArmourMaterial.Plate => 0.94f,
+            ArmourMaterial.Mail or ArmourMaterial.Roman => 0.97f,
+            ArmourMaterial.Plate or ArmourMaterial.Scale => 0.94f,
             _ => 1f,
         };
 
         public float StaminaRegenScale => torso switch
         {
-            ArmourMaterial.Mail => 0.95f,
-            ArmourMaterial.Plate => 0.9f,
+            ArmourMaterial.Mail or ArmourMaterial.Roman => 0.95f,
+            ArmourMaterial.Plate or ArmourMaterial.Scale => 0.9f,
             _ => 1f,
         };
 
@@ -51,6 +55,8 @@ namespace MedievalCombat.Combat
                 ArmourMaterial.Leather => "皮甲",
                 ArmourMaterial.Mail => "鎖甲",
                 ArmourMaterial.Plate => "板甲",
+                ArmourMaterial.Scale => "鱗甲",
+                ArmourMaterial.Roman => "羅馬甲",
                 _ => "布衣",
             };
             text += Limb(forearm, "護臂");
@@ -78,11 +84,17 @@ namespace MedievalCombat.Combat
         public const float BleedsFrom = 15f;
 
         /// <summary>It rings and throws sparks.</summary>
-        public static bool IsMetal(this ArmourMaterial material) => material is ArmourMaterial.Mail or ArmourMaterial.Plate;
+        public static bool IsMetal(this ArmourMaterial material) => material is ArmourMaterial.Mail || material.TurnsArrows();
+
+        /// <summary>Hard and smooth enough that arrows glance off; in mail they stick.</summary>
+        public static bool TurnsArrows(this ArmourMaterial material) =>
+            material is ArmourMaterial.Plate or ArmourMaterial.Scale or ArmourMaterial.Roman;
 
         /// <summary>
         /// The share of a blow's damage that this material lets through. Shoves, falls and hooves are
         /// felt in full. A fist or the haft of a spear has neither point nor edge: no better than a cut.
+        /// Swords and arrows do next to nothing to scales and plate; it takes the weight of a great axe
+        /// or a spear's long shaft. A hand axe is too light, and glances off.
         /// </summary>
         public static float Factor(ArmourMaterial material, WeaponDefinition weapon, AttackKind kind, bool shaftHit = false)
         {
@@ -94,19 +106,24 @@ namespace MedievalCombat.Combat
             bool blunt = shaftHit || (weapon != null && weapon.IsBareHanded);
             return kind switch
             {
-                AttackKind.Lance => Pick(material, 1f, 0.9f, 0.75f),
-                AttackKind.Thrust when !blunt => Pick(material, 0.9f, 0.8f, 0.5f),
-                AttackKind.Shot => Pick(material, 0.9f, 0.8f, 0.5f),
-                AttackKind.Swing when !blunt && weapon != null && weapon.HasAxeHead => Pick(material, 0.9f, 0.7f, 0.65f),
-                AttackKind.Swing or AttackKind.Thrust => Pick(material, 0.85f, 0.5f, 0.3f),
+                AttackKind.Lance => Pick(material, 1f, 0.85f, 0.8f, 0.8f, 0.65f),
+                AttackKind.Thrust when !blunt && weapon != null && weapon.Couchable => Pick(material, 0.9f, 0.7f, 0.65f, 0.6f, 0.35f), // spears
+                AttackKind.Thrust when !blunt => Pick(material, 0.9f, 0.5f, 0.3f, 0.2f, 0.15f),
+                AttackKind.Shot => Pick(material, 0.9f, 0.5f, 0.3f, 0.1f, 0.05f),
+                AttackKind.Swing when !blunt && weapon != null && weapon.HasAxeHead => weapon.IsTwoHanded
+                    ? Pick(material, 0.9f, 0.7f, 0.65f, 0.6f, 0.35f)
+                    : Pick(material, 0.9f, 0.35f, 0.25f, 0.2f, 0.1f),
+                AttackKind.Swing or AttackKind.Thrust => Pick(material, 0.85f, 0.3f, 0.15f, 0.1f, 0.05f),
                 _ => 1f,
             };
         }
 
-        private static float Pick(ArmourMaterial material, float leather, float mail, float plate) => material switch
+        private static float Pick(ArmourMaterial material, float leather, float mail, float roman, float scale, float plate) => material switch
         {
             ArmourMaterial.Leather => leather,
             ArmourMaterial.Mail => mail,
+            ArmourMaterial.Roman => roman,
+            ArmourMaterial.Scale => scale,
             ArmourMaterial.Plate => plate,
             _ => 1f,
         };
