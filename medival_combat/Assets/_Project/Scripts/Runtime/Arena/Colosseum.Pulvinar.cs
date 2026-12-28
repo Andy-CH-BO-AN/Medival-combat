@@ -11,6 +11,9 @@ namespace MedievalCombat.Arena
     {
         private const float BoxHalf = 5.3f, BoxFront = L.ArenaB + 0.4f, BoxBack = L.ArenaB + 6.6f, BoxFloor = 4.5f, BoxCeiling = 8.15f;
 
+        /// <summary>The middle of the Imperial box, on its floor.</summary>
+        public static Vector3 ImperialBox => new Vector3(0f, BoxFloor, (BoxFront + BoxBack) * 0.5f);
+
         private void BuildPulvinar()
         {
             // "Out" of this bay is away from the sand; depth 0 is the front of the platform.

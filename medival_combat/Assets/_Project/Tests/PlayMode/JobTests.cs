@@ -5,6 +5,7 @@ using MedievalCombat.AI;
 using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Jobs;
 using NUnit.Framework;
 using UnityEngine;
@@ -72,6 +73,13 @@ namespace MedievalCombat.Tests
                 CheckMan(person.Body);
             }
 
+            foreach (Foe man in Germans.Each().Concat(Romans.Each()))
+            {
+                CheckMan(man);
+            }
+
+            missing.AddRange(Germans.Clothes.Concat(Germans.Paints).Append(GermanDress.BareShield).Where(picture => Resources.Load<Texture2D>("Germans/" + picture) == null));
+
             foreach (Job job in JobBook.All)
             {
                 foreach (Foe foe in (job.Rounds ?? new Foe[0]).Concat(job.Party ?? new Foe[0]).Append(job.Foe).Where(foe => foe != null))
@@ -114,6 +122,8 @@ namespace MedievalCombat.Tests
             Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, false);
             Assert.That(failed.Total, Is.EqualTo(done.Damage + done.Kills).And.GreaterThan(0), "who fails is paid for his blows");
             Assert.That(done.Total - failed.Total, Is.EqualTo(job.Completion + job.Survival));
+            score.Senators = 45;
+            Assert.That(Payslip.For(job, score, false, false).Total - failed.Total, Is.EqualTo(score.Senators * Payslip.PerSenator), "coins a minute for every senator alive");
         }
 
         /// <summary>Straight through the wall is what he would have tried himself.</summary>

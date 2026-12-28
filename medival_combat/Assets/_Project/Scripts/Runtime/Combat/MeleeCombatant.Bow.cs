@@ -288,7 +288,7 @@ namespace MedievalCombat.Combat
             // Drawn, let down or interrupted, the hand moves; it never jumps.
             _stringHand = IsDrawing || (shot && CurrentPhase == Phase.Release)
                 ? hand
-                : Vector3.Lerp(_stringHand, hand, 1f - Mathf.Exp(-30f * Time.deltaTime));
+                : Vector3.Lerp(_stringHand, hand, 1f - Mathf.Exp(-30f * Beat.DeltaTime));
             _bow.Show(drawn, twang, arrow && CurrentPhase != Phase.Stunned && OnLadder == null && AtWork == null, _stringHand, along);
         }
 

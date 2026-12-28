@@ -89,6 +89,8 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool crowd = true;
         [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
         [SerializeField] private bool gatesOpen;
+        [Tooltip("Riders can come in from the country, along the roads to the city's five gates, and under the stands every arch is open. With the gates open only.")]
+        [SerializeField] private bool roadsOpen;
 
         /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
         public const float FortressGate = 318f;
@@ -139,7 +141,7 @@ namespace MedievalCombat.Arena
 
         public float GroundHeight(Vector3 position) => transform.position.y + RomanCityLayout.Height(position.x - transform.position.x, position.z - transform.position.z);
 
-        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || (_view != null && _view.InRoom(position - transform.position));
+        public bool Sheltered(Vector3 position) => IsInExitTunnel(position - transform.position) || IsUnderTheStands(position - transform.position) || (_view != null && _view.InRoom(position - transform.position));
 
         private readonly List<Transform> _statues = new List<Transform>();
         private readonly List<Light> _lights = new List<Light>();
@@ -177,7 +179,15 @@ namespace MedievalCombat.Arena
             Rebuild();
         }
 
-        private void OnEnable() => Rebuild();
+        private void OnEnable()
+        {
+            if (Application.isPlaying && OpensRoadsIn == gameObject.scene.name)
+            {
+                (gatesOpen, roadsOpen) = (true, true);
+            }
+
+            Rebuild();
+        }
 
         private void OnDisable() => Clear();
 
@@ -206,6 +216,9 @@ namespace MedievalCombat.Arena
             BuildPulvinar();
             BuildPulvinarStairs();
             BuildExitTunnels();
+            BuildCorridors();
+            BuildStairways();
+            BuildSeatSlopes();
             BuildStatues();
             BuildBraziers();
             BuildBanners();
@@ -565,10 +578,12 @@ namespace MedievalCombat.Arena
 
         private void BuildStatues()
         {
-            // Two flanking the Imperial box on the terrace, facing the sand; mirrored so they answer each other.
+            // Two flanking the Imperial box on the terrace, facing the sand; mirrored so they answer each other. Where men
+            // storm it they stand further off: else they would take up half the breadth of its stairs.
+            (float aside, float back) = roadsOpen ? (8.1f, 2.1f) : (6.6f, 1.9f);
             foreach (float side in new[] { -1f, 1f })
             {
-                var position = new Vector3(side * 6.6f, L.PodiumHeight, L.ArenaB + 1.9f);
+                var position = new Vector3(side * aside, L.PodiumHeight, L.ArenaB + back);
                 Statue(oratorStatue, position, Quaternion.LookRotation(new Vector3(-position.x * 0.25f, 0f, -position.z)), 1f, side > 0);
             }
 
@@ -722,6 +737,15 @@ namespace MedievalCombat.Arena
                 system.Play();
             }
         }
+
+        /// <summary>What it is built of itself, for things put into it later: weathered, and with a tone of their own for every piece (<see cref="MeshBuilder.Vary"/>).</summary>
+        public Lobby.PropMaterials Stuff => new Lobby.PropMaterials
+        {
+            Wood = MaterialFor(Part.Wood), Bronze = MaterialFor(Part.Bronze), Iron = MaterialFor(Part.Iron), Stone = MaterialFor(Part.Trim), Cloth = MaterialFor(Part.ClothLight),
+        };
+
+        /// <summary>Soft and round: for dust, and for smoke.</summary>
+        internal Material Haze => dustMaterial;
 
         private static bool NearAny(float theta, float degrees, float within)
         {

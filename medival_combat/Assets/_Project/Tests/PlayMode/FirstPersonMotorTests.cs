@@ -133,6 +133,26 @@ namespace MedievalCombat.Tests
             Assert.That(_player.transform.position.y, Is.EqualTo(startY).Within(0.05f), "landed at a different height");
         }
 
+        /// <summary>A frame may be longer than the time a jump asked for stays good.</summary>
+        [UnityTest]
+        public IEnumerator WithFiveFramesASecond_SpaceStillJumps()
+        {
+            TestClock.Fast(5);
+            yield return SettleOnGround();
+            float startY = _player.transform.position.y;
+            Press(_keyboard.spaceKey, queueEventOnly: true);
+            yield return null;
+            Release(_keyboard.spaceKey, queueEventOnly: true);
+            float peak = startY;
+            for (int i = 0; i < 4; i++)
+            {
+                yield return null;
+                peak = Mathf.Max(peak, _player.transform.position.y);
+            }
+
+            Assert.That(peak - startY, Is.GreaterThan(0.6f), "well off the ground: at 60 frames a second it is 1.1 m");
+        }
+
         [UnityTest]
         public IEnumerator MouseDelta_TurnsBodyAndPitchesCameraOnly()
         {

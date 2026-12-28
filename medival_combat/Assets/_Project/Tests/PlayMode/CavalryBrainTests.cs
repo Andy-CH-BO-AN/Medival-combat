@@ -13,6 +13,7 @@ namespace MedievalCombat.Tests
     {
         private const float Half = 60f;
         private MountTestWorld _world;
+        private GameObject _host;
 
         [SetUp]
         public void SetUp()
@@ -30,6 +31,7 @@ namespace MedievalCombat.Tests
         [TearDown]
         public void TearDown()
         {
+            Object.Destroy(_host);
             _world.Clear();
         }
 
@@ -120,6 +122,75 @@ namespace MedievalCombat.Tests
             Assert.That(brain.ShotsLoosed, Is.GreaterThan(1));
             Assert.That(nearest, Is.GreaterThan(8f));
             Assert.That(moved, Is.GreaterThan(45f));
+        }
+
+        /// <summary>At a gallop a horse turns in a circle some ten metres wide or more: without reining in he would ride round and round his place.</summary>
+        [UnityTest]
+        public IEnumerator SentAtAGallopToAPlaceBesideHim_HeGetsThereAndStays()
+        {
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -50f), 0f, mount: 1);
+            yield return null;
+            _host = new GameObject("Host");
+            _host.AddComponent<Host>().Enlist(Sides.First, new[] { rider });
+            MountMotor motor = rider.Ride.Motor;
+            float end = Time.time + 8f;
+            while (motor.Speed < 10f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "it does not gallop");
+                motor.Steer(1f, 0f, true);
+                yield return null;
+            }
+
+            Transform horse = rider.Ride.transform;
+            Vector3 place = horse.position + horse.right * 5f;
+            var brain = rider.GetComponent<DuelistBrain>();
+            brain.enabled = true;
+            brain.Hold(new Station { Place = place });
+            end = Time.time + 12f;
+            for (float stood = 0f; stood < 2f; stood = Vector3.Distance(horse.position, place) < 3.5f && Mathf.Abs(motor.Speed) < 1f ? stood + Time.deltaTime : 0f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"he is {Vector3.Distance(horse.position, place):0.0} m from his place, at {motor.Speed:0.0} m/s");
+                yield return null;
+            }
+        }
+
+        /// <summary>The first stands at the back of a narrow court that no horse gets into, the other behind it in the open.
+        /// He rides 28 m to the first, leaves him, and goes 30 m round the court to the next: that may take over 10 s.</summary>
+        [UnityTest]
+        public IEnumerator OnHisOwn_HeStaysInTheSaddle_AndLeavesOneWhomNoHorseGetsTo_ForTheNext()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                _world.Box("Court", new Vector3(side * 2.6f, 2f, -10f), new Vector3(4f, 4f, 9f));
+            }
+
+            _world.Box("Court", new Vector3(0f, 2f, -5f), new Vector3(9.2f, 4f, 1f));
+            MeleeCombatant rider = _world.Fighter(new Vector3(0f, 0f, -35f), 0f, mount: 1);
+            MeleeCombatant first = _world.Fighter(new Vector3(0f, 0f, -6.5f), 180f), next = _world.Fighter(new Vector3(9f, 0f, 14f), 180f);
+            first.Side = next.Side = Sides.Second;
+            HealthOf(next).SetMax(10000f);
+            yield return null;
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(Half * 2f, 20f, Half * 2f)));
+            try
+            {
+                _host = new GameObject("Host");
+                _host.AddComponent<Host>().Enlist(Sides.First, new[] { rider });
+                var brain = rider.GetComponent<DuelistBrain>();
+                brain.Seed = 7;
+                brain.enabled = true;
+                brain.Errand = new Errand { Before = new Vector3(9f, 0f, 45f), Place = new Vector3(9f, 0f, 45f) };
+                float end = Time.time + 25f;
+                while (HealthOf(next).Current >= HealthOf(next).Max)
+                {
+                    Assert.That(rider.Ride, Is.Not.Null, "he got off");
+                    Assert.That(Time.time, Is.LessThan(end), $"he never got to the next; he is at {rider.transform.position}, after {(brain.Opponent != null ? brain.Opponent.transform.position.ToString() : "nobody")}");
+                    yield return null;
+                }
+            }
+            finally
+            {
+                NavGround.Clear();
+            }
         }
 
         [UnityTest]

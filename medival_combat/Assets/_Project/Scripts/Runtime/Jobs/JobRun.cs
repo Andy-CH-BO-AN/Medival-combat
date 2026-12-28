@@ -4,6 +4,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -18,6 +19,7 @@ namespace MedievalCombat.Jobs
         private MeleeCombatant _player;
         private DuelMatch _duel;
         private BattleMatch _battle;
+        private Invasion _invasion;
 
         private void Start()
         {
@@ -50,6 +52,19 @@ namespace MedievalCombat.Jobs
             if (Duty.Job.Kind == JobKind.Lesson)
             {
                 TakeLesson();
+                return;
+            }
+
+            _invasion = Invasion.Active;
+            if (_invasion != null)
+            {
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second);
+                _invasion.Decided += OnInvasionOver;
+                if (pause != null)
+                {
+                    pause.LeaveBy("結束任務，領報酬", EndTheInvasion, studio: false, WhatLeavingMeans);
+                }
+
                 return;
             }
 
@@ -106,6 +121,49 @@ namespace MedievalCombat.Jobs
             {
                 _battle.Decided -= OnBattleDecided;
             }
+
+            if (_invasion != null)
+            {
+                _invasion.Decided -= OnInvasionOver;
+            }
+        }
+
+        /// <summary>If the city is not held to the end: he has held out long enough to be paid in full (s).</summary>
+        private const float LongEnough = 300f;
+
+        /// <summary>He goes when he likes, and is paid for what he has done. Before they are drawn up there is nothing to be paid for.</summary>
+        private void EndTheInvasion()
+        {
+            if (_invasion.Current == Invasion.State.DrawingUp)
+            {
+                Duty.GoHome();
+                return;
+            }
+
+            _invasion.GiveUp();
+        }
+
+        private string WhatLeavingMeans()
+        {
+            if (_invasion.Current == Invasion.State.DrawingUp)
+            {
+                return "他們還沒來。現在走，沒有報酬。";
+            }
+
+            return _invasion.Held < LongEnough
+                ? "城還沒守住，現在走算失敗。殺敵、傷害和元老的錢照給。"
+                : "你撐滿五分鐘了，現在走也算完成。" + (_invasion.Player.IsDead ? "" : $"只是沒有打到最後的 {Duty.Job.Survival} 枚。");
+        }
+
+        private void OnInvasionOver()
+        {
+            bool won = _invasion.IsWon, done = won || _invasion.Held >= LongEnough;
+            int left = _invasion.Senators.Left;
+            Duty.Score.Senators = _invasion.Senators.Score;
+            bool best = PlayerCareer.Current.Remember(_invasion.Plan.Post.Id, Mathf.FloorToInt(_invasion.Held), Duty.Score.Senators, Duty.Score.Kills);
+            string says = won ? $"日耳曼人全倒下了，還有 {left} 位元老活著" : left > 0 ? $"你離開時，還有 {left} 位元老活著" : "最後一位元老也死了，日耳曼人帶著戰利品走了";
+            gameObject.AddComponent<SettlementScreen>().Show(Settlement.Of(done, (won || left == 0) && !_invasion.Player.IsDead, won ? "城守住了" : $"你撐了 {InvasionHud.Clock(_invasion.Held)}",
+                says + (won ? "" : done ? "。你撐滿五分鐘，算完成" : "。撐滿五分鐘才算完成") + (done && best ? "。這是你守這裡最久的一次" : "")));
         }
 
         /// <summary>Nobody is paid for those who only live in the fortress.</summary>

@@ -3,6 +3,17 @@ using System.Collections.Generic;
 
 namespace MedievalCombat.Career
 {
+    /// <summary>The best he has done at one place of the Roman city, each of the three on its own.</summary>
+    [Serializable]
+    public sealed class HeldPost
+    {
+        /// <summary>The place (<see cref="Invasions.Post.Id"/>).</summary>
+        public string post = "";
+        public int seconds;
+        public int senators;
+        public int kills;
+    }
+
     /// <summary>
     /// What a career comes to, as it is written to disk. Things are named by their assets (a soldier's prefab,
     /// a weapon's definition), never by their place in a list, so lists may be put in another order; an asset
@@ -37,6 +48,8 @@ namespace MedievalCombat.Career
         public List<string> done = new List<string>();
         /// <summary>Points in each <see cref="Skill"/>, by its number.</summary>
         public int[] practice = new int[Skills.Count];
+        /// <summary>The best he has done at each place he has held against the Germans.</summary>
+        public List<HeldPost> held = new List<HeldPost>();
         /// <summary>The messenger has been to see him.</summary>
         public bool called;
         /// <summary>He has been told of the senator in the Roman city.</summary>

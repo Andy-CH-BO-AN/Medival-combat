@@ -96,7 +96,7 @@ namespace MedievalCombat.Combat
             if (s_synced != Time.frameCount)
             {
                 s_synced = Time.frameCount;
-                Physics.SyncTransforms(); // strike the bodies where they are drawn this frame; all arrows fly after them
+                MeleeCombatant.SyncForArrows(); // strike the bodies where they are drawn this frame; all arrows fly after them
             }
 
             while (dt > 1e-6f && IsFlying)
@@ -197,7 +197,7 @@ namespace MedievalCombat.Combat
 
             float speed = Velocity.magnitude;
             HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along);
-            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) : 1f;
+            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) * Morale.Of(Shooter) : 1f;
             float damage = verdict.Lethal
                 ? float.PositiveInfinity
                 : Weapon.ArrowDamage * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;

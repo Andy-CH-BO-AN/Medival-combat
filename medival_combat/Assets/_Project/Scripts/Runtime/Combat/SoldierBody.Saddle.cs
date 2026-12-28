@@ -81,7 +81,8 @@ namespace MedievalCombat.Combat
         /// <param name="twist">Where he looks from the mount's nose, degrees.</param>
         /// <param name="turned">How far his shoulders turn on from there, to strike beside the mount's neck.</param>
         /// <param name="seated">How far he sits rather than stands, 0..1.</param>
-        public void Sit(Pose saddle, Vector3 quiet, Vector3 hips, Vector3 foot, float kneesOut, float twist, float turned, float seated)
+        /// <param name="bow">How far he bends down over the mount's neck, degrees. Not seen from his own eyes.</param>
+        public void Sit(Pose saddle, Vector3 quiet, Vector3 hips, Vector3 foot, float kneesOut, float twist, float turned, float seated, float bow = 0f)
         {
             if (!_bound || !_animated || _mannequin.IsLimp || _mannequin.IsGettingUp)
             {
@@ -128,6 +129,10 @@ namespace MedievalCombat.Combat
                 lean = Quaternion.AngleAxis(-OwnLean * Mathf.Clamp01(Mathf.Abs(turned) / 34f) * seated, Vector3.Cross(Vector3.up, look));
             }
 
+            // Bent mostly at the hips, the rest of it up the spine.
+            Vector3 over = saddle.rotation * Vector3.right;
+            float bends = firstPerson ? 0f : bow * seated;
+
             // The turn from the hips to the shoulders is shared out up the spine.
             int joints = Bone(HumanBodyBones.UpperChest) != null ? 3 : 2;
             for (int i = 0; i < joints; i++)
@@ -136,7 +141,7 @@ namespace MedievalCombat.Combat
                 if (b != null)
                 {
                     float share = (i + 1f) / joints;
-                    b.rotation = (i < joints - 1 ? lean : Quaternion.identity) * Quaternion.Slerp(turn, shoulders, share) * _spineWas[i];
+                    b.rotation = Quaternion.AngleAxis(bends * Mathf.Lerp(0.7f, 1f, share), over) * (i < joints - 1 ? lean : Quaternion.identity) * Quaternion.Slerp(turn, shoulders, share) * _spineWas[i];
                 }
             }
 

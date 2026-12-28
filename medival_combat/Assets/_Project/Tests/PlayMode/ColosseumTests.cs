@@ -1,9 +1,11 @@
 using System.Collections;
 using System.Linq;
+using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
+using MedievalCombat.Invasions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -186,6 +188,66 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator Roads_BringRidersFromTheCountryToThePlazaAndTheSand()
+        {
+#if UNITY_EDITOR
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+            Assert.Ignore("needs the editor to load the scene by path");
+#endif
+            yield return null;
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            colosseum.OpenTheRoads();
+            colosseum.FinishCity();
+            yield return null; // the old colliders are gone
+            yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true, onFoot: colosseum.SeatSlopes);
+            for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
+            {
+                (Vector3 start, _) = InvasionRoads.From(gate, InvasionRoads.Length - 10f);
+                Assert.That(Physics.Raycast(start + Vector3.up * 5f, Vector3.down, out RaycastHit land, 10f), Is.True, $"the country before gate {gate} bears him");
+                Assert.That(land.point.y, Is.EqualTo(start.y).Within(1f));
+                foreach (Vector3 goal in new[] { ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 46f), Vector3.zero })
+                {
+                    Assert.That(NavGround.Current.IsReachable(land.point, goal, riding: true), Is.True, $"from gate {gate} to {goal}");
+                }
+            }
+
+            // From the plaza through an arch into the corridor, half way round it, and by every way to the sand; and the arch behind the Imperial box is blind.
+            Vector3 plaza = ColosseumLayout.Point(Mathf.PI * 1.25f, ColosseumLayout.OuterD + 6f), behindTheBox = ColosseumLayout.Point(Mathf.PI * 0.5f, (Colosseum.RingIn + Colosseum.RingOut) * 0.5f);
+            Assert.That(NavGround.Current.TryPlace(behindTheBox, false, out Vector3 corridor, 1f), Is.True, "there is a corridor");
+            Assert.That(NavGround.Current.IsReachable(plaza, corridor, riding: false), Is.True, "and it can be walked into");
+            foreach (float degrees in Colosseum.WaysToTheSand)
+            {
+                Vector3 from = ColosseumLayout.Point(degrees * Mathf.Deg2Rad, Colosseum.RingIn + 1f), to = ColosseumLayout.Point(degrees * Mathf.Deg2Rad, -2f);
+                Assert.That(NavGround.Current.IsStraight(from, to, riding: false, out Vector3 until), Is.True, $"the way at {degrees} degrees ends at {until}");
+            }
+
+            foreach ((int tier, float degrees) in Colosseum.Stairways)
+            {
+                (float d, float y) = Colosseum.FootOfTier(tier);
+                float theta = degrees * Mathf.Deg2Rad;
+                Vector3 below = ColosseumLayout.Point(theta, (tier == 0 ? Colosseum.InnerRingIn : Colosseum.RingIn) + 1f), behind = ColosseumLayout.Point(theta, d + 1f, y), before = ColosseumLayout.Point(theta, d - 1f, y);
+                Assert.That(NavGround.Current.IsStraight(below, behind, riding: false, out Vector3 until), Is.True, $"the stairs to the doorway at {degrees} degrees of tier {tier} end at {until}");
+                Assert.That(NavGround.Current.IsStraight(behind, before, riding: false, out _), Is.True, "and the doorway is open");
+            }
+
+            for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
+            {
+                for (int flank = 0; InvasionRoads.HasField(gate) && flank < Escalade.Flanks; flank++)
+                {
+                    foreach (float metres in new[] { 4f, 60f, 118f }) // before the wall, on the way, and where the last of them start
+                    {
+                        (Vector3 at, Vector3 facing) gap = Colosseum.BesideGate(gate, flank, Escalade.Gaps[Escalade.Gaps.Length - 1]);
+                        Vector3 place = Colosseum.FootOfTheWall(gap) + gap.facing * metres;
+                        Assert.That(Physics.Raycast(place + Vector3.up * 30f, Vector3.down, out RaycastHit land, 60f), Is.True, $"the field before gate {gate} bears him");
+                        Assert.That(NavGround.Current.IsReachable(land.point, ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 46f), riding: false), Is.True, $"from {metres} m before the wall on flank {flank} of gate {gate}");
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Public_AroundThePlayerArePeopleAndGoBackIntoTheCrowd()
         {
 #if UNITY_EDITOR
@@ -221,6 +283,7 @@ namespace MedievalCombat.Tests
         public IEnumerator UnloadScene()
         {
             FarSight.Close();
+            NavGround.Clear();
             Scene scene = SceneManager.GetSceneByPath(DuelPath);
             if (scene.isLoaded)
             {

@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Invasions;
 using MedievalCombat.Lobby;
 using UnityEngine;
 
@@ -74,8 +76,8 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ talking
 
-        /// <summary>Shows a page: who speaks, what he says, and the answers.</summary>
-        public delegate void Page(string title, string[] says, MenuList answers);
+        /// <summary>Shows a page: who speaks, what he says, the answers, and (small) what is only added to it.</summary>
+        public delegate void Page(string title, string[] says, MenuList answers, string small = null);
 
         /// <summary>All he has to offer.</summary>
         public static void Offer(Person person, Page show, Action leave)
@@ -86,7 +88,7 @@ namespace MedievalCombat.Jobs
             {
                 Job one = job;
                 string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "";
-                answers.Add(MenuRow.Do($"{job.Title}　{job.Completion + job.Survival} 枚起{done}", () => Explain(person, one, show, leave)));
+                answers.Add(MenuRow.Do($"{job.Title}　{(job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival)} 枚起{done}", () => Explain(person, one, show, leave)));
             }
 
             answers.Add(MenuRow.Do("先不用", leave, apart: true));
@@ -106,9 +108,14 @@ namespace MedievalCombat.Jobs
         private static void Explain(Person person, Job job, Page show, Action leave)
         {
             var says = new List<string>(job.Brief);
+            string small = null;
             if (job.Kind == JobKind.Lesson)
             {
                 says.Add($"學會了給 {job.Completion} 枚。");
+            }
+            else if (job.Kind == JobKind.Invasion)
+            {
+                small = $"守住 {job.Completion} 枚，殺敵和保住元老另計。"; // the rest is on the page of the result
             }
             else
             {
@@ -117,12 +124,54 @@ namespace MedievalCombat.Jobs
             }
 
             show(job.Title, says.ToArray(), new MenuList()
-                .Add(MenuRow.Do("接下", () =>
+                .Add(MenuRow.Do(job.Yes, () =>
                 {
+                    if (job.Kind == JobKind.Invasion)
+                    {
+                        ChoosePost(person, job, false, show, leave);
+                        return;
+                    }
+
                     leave();
                     Duty.Accept(job);
                 }))
-                .Add(MenuRow.Do("再想想", () => Offer(person, show, leave))));
+                .Add(MenuRow.Do(job.No, () => Offer(person, show, leave))), small);
+        }
+
+        /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
+        private static void ChoosePost(Person person, Job job, bool gates, Page show, Action leave)
+        {
+            var answers = new MenuList();
+            if (!gates)
+            {
+                answers.Add(MenuRow.Do("城門　站在路中間，正面擋住他們", () => ChoosePost(person, job, true, show, leave)));
+            }
+
+            foreach (Post post in Posts.All)
+            {
+                Post one = post;
+                if (one.IsGate == gates)
+                {
+                    answers.Add(MenuRow.Do($"{one.Name}　{one.Says}", () =>
+                    {
+                        leave();
+                        Duty.Accept(job, one);
+                    }));
+                }
+            }
+
+            answers.Add(MenuRow.Do("再想想", () =>
+            {
+                if (gates)
+                {
+                    ChoosePost(person, job, false, show, leave);
+                }
+                else
+                {
+                    Explain(person, job, show, leave);
+                }
+            }, apart: true));
+            show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { $"他們{JobBook.Spoken(InvasionRoads.Gates)}座門一起攻，每一座都一樣多人。" }, answers);
         }
     }
 }

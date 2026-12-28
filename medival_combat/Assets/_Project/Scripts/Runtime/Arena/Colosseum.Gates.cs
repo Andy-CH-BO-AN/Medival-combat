@@ -43,7 +43,7 @@ namespace MedievalCombat.Arena
         private List<Opening> Openings()
         {
             var list = new List<Opening>();
-            foreach (float degrees in gatesOpen ? new[] { 0f, 90f, 180f, 240f, 270f, 300f, FortressGate } : new[] { 0f, 90f, 180f, 270f })
+            foreach (float degrees in gatesOpen ? OpenGates : new[] { 0f, 90f, 180f, 270f })
             {
                 list.Add(new Opening(degrees, false));
             }
@@ -55,6 +55,23 @@ namespace MedievalCombat.Arena
 
             list.Sort((a, b) => a.Theta.CompareTo(b.Theta));
             return list;
+        }
+
+        /// <summary>The gate under the Imperial box stays shut.</summary>
+        private const float ShutGate = 90f;
+        private static readonly float[] OpenGates = { 0f, ShutGate, 180f, 240f, 270f, 300f, FortressGate };
+
+        /// <summary>In the passages of the gates that can be walked into when they are open: a place before the doors, and the way on to the sand.</summary>
+        public static IEnumerable<(Vector3 at, Vector3 inward)> Passages()
+        {
+            foreach (float degrees in OpenGates)
+            {
+                if (degrees != ShutGate)
+                {
+                    float theta = degrees * Mathf.Deg2Rad;
+                    yield return (L.Point(theta, GateDepth - 0.7f), -L.Normal(theta));
+                }
+            }
         }
 
         /// <summary>The stretches of plain wall between the openings, kept <paramref name="margin"/> metres off each.</summary>
@@ -242,7 +259,11 @@ namespace MedievalCombat.Arena
                     _collision.Quad(bay.At(s * half, 0f, -0.2f), bay.At(s * half, 0f, GateDepth), bay.At(s * half, height, GateDepth), bay.At(s * half, height, -0.2f), bay.Along * -s);
                 }
 
-                _collision.Quad(bay.At(-half, 0f, GateDepth), bay.At(half, 0f, GateDepth), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), -bay.Out);
+                if (!roadsOpen) // else a way goes on from here
+                {
+                    _collision.Quad(bay.At(-half, 0f, GateDepth), bay.At(half, 0f, GateDepth), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), -bay.Out);
+                }
+
                 _collision.Quad(bay.At(-half, height, 0f), bay.At(half, height, 0f), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), Vector3.down);
                 _collision.Quad(bay.At(-half, 0f, -0.3f), bay.At(half, 0f, -0.3f), bay.At(half, 0f, GateDepth), bay.At(-half, 0f, GateDepth), Vector3.up); // the arena's own floor ends just behind the wall
             }
@@ -263,7 +284,7 @@ namespace MedievalCombat.Arena
             SweepSkipping(null, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight, Vector2.right, SkipStairLandings, collide: true);
         }
 
-        private static bool IsShut(Opening opening) => !opening.Tunnel && Mathf.Abs(opening.Theta - Mathf.PI * 0.5f) < 0.01f;
+        private static bool IsShut(Opening opening) => !opening.Tunnel && Mathf.Abs(opening.Theta - ShutGate * Mathf.Deg2Rad) < 0.01f;
 
         /// <summary>How far the wall curves out in front of the flat plane of a bay, <paramref name="x"/> metres to its side.</summary>
         private static float Bulge(float theta, float x, float d)
@@ -303,8 +324,12 @@ namespace MedievalCombat.Arena
             ArchLine arch = opening.Arch;
             Lining(bay, arch, 0.12f, GateDepth);
             PassageFloor(bay, arch.HalfWidth, -0.3f, GateDepth, 0.012f);
-            Portcullis(bay, arch, 0.5f, gatesOpen && !IsShut(opening) ? arch.Crown - 0.3f : 0.02f);
-            PlankDoors(bay, arch, GateDepth, IsShut(opening) ? 0f : 16f);
+            bool through = roadsOpen && !IsShut(opening);
+            Portcullis(bay, arch, 0.5f, through ? arch.Crown - 0.08f : gatesOpen && !IsShut(opening) ? arch.Crown - 0.3f : 0.02f);
+            if (!through)
+            {
+                PlankDoors(bay, arch, GateDepth, IsShut(opening) ? 0f : 16f);
+            }
         }
 
         /// <summary>

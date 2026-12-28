@@ -18,6 +18,7 @@ namespace MedievalCombat.Jobs
             .Add(MenuRow.Do("技能", skills, apart: true))
             .Add(MenuRow.Do("好了", close));
 
+        /// <summary>A skill each: what it is, and on the line under it what it does.</summary>
         public static string[] SkillLines()
         {
             var lines = new string[Skills.Count + 1];
@@ -26,11 +27,11 @@ namespace MedievalCombat.Jobs
                 var skill = (Skill)i;
                 int level = PlayerCareer.Current.Level(skill), points = PlayerCareer.Current.Points(skill);
                 string next = level < Skills.Highest ? $"（再 {Skills.PointsFor(level + 1) - points} 點升級）" : "";
-                lines[i] = $"{Skills.Name(skill)}　{level} 級{next}　{Skills.Effect(skill, level)}";
+                lines[i] = $"{Skills.Name(skill)}　{level} 級{next}\n{Skills.Effect(skill, level)}";
             }
 
             int body = Skills.Body(PlayerCareer.Current.Level);
-            lines[Skills.Count] = $"體魄　{body} 級（跟最高的技能一樣）　{Skills.BodyEffect(body)}";
+            lines[Skills.Count] = $"體魄　{body} 級（跟最高的技能一樣）\n{Skills.BodyEffect(body)}";
             return lines;
         }
 

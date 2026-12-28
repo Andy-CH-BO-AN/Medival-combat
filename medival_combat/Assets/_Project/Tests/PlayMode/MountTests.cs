@@ -44,6 +44,8 @@ namespace MedievalCombat.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
+            Morale.Reset();
             (DuelSettings.PlayerMount, DuelSettings.OpponentMount, DuelSettings.Field) = _saved;
             PlayerPrefs.SetInt(TrainingLessons.PrefsKey, _lessons);
             PlayerPrefs.SetInt(HintsKey, _hints);
@@ -113,6 +115,56 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Seen from afar the two are posed only four times a second, each on its own.</summary>
+        [UnityTest]
+        public IEnumerator SparedAtAGallop_HeStaysInTheSaddle()
+        {
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1);
+            Mount mount = rider.Ride;
+            SoldierBody body = rider.GetComponent<SoldierBody>();
+            yield return MountTestWorld.Drive(mount, 2f);
+            Transform hips = body.Model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 seat = mount.transform.InverseTransformPoint(hips.position);
+            body.PoseEvery = mount.Body.PoseEvery = 0.25f;
+            bool heRests = false, itRests = false;
+            for (float t = 0f; t < 2f; t += Time.deltaTime)
+            {
+                yield return MountTestWorld.Drive(mount, 0.001f);
+                (heRests, itRests) = (heRests || body.KeepsPose, itRests || mount.Body.KeepsPose);
+                Assert.That(Vector3.Distance(mount.transform.InverseTransformPoint(hips.position), seat), Is.LessThan(0.35f), "his hips are out of the saddle");
+            }
+
+            Assert.That(heRests && itRests, Is.True, "they are posed every frame all the same");
+        }
+
+        /// <summary>As those out of sight do in a battle, next to one who moves on every frame.</summary>
+        [UnityTest]
+        public IEnumerator MovingOnEveryThirdFrame_HeRidesAsFar_AndStaysInTheSaddle()
+        {
+            MeleeCombatant[] riders = { _world.Fighter(Vector3.zero, 0f, mount: 1), _world.Fighter(new Vector3(8f, 0f, 0f), 0f, mount: 1) };
+            riders[1].Beat.Every = 3;
+            Transform hips = riders[1].GetComponent<SoldierBody>().Model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Hips);
+            Vector3 seat = Vector3.zero;
+            float most = 0f;
+            for (float t = 0f; t < 3f; t += Time.deltaTime)
+            {
+                foreach (MeleeCombatant rider in riders)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, true);
+                }
+
+                yield return null;
+                Vector3 now = riders[1].Ride.transform.InverseTransformPoint(hips.position);
+                seat = t < 0.5f ? now : seat; // he sits by then
+                most = Mathf.Max(most, Vector3.Distance(now, seat));
+            }
+
+            float far = riders[0].Ride.transform.position.z, his = riders[1].Ride.transform.position.z;
+            Assert.That(far, Is.GreaterThan(10f), "nobody rode anywhere");
+            Assert.That(his, Is.EqualTo(far).Within(1.5f), "he falls behind or runs ahead"); // two frames at a gallop, and what it loses gathering speed
+            Assert.That(most, Is.LessThan(0.35f), "his hips are out of the saddle");
+        }
+
         [UnityTest]
         public IEnumerator ItGathersSpeed_PullsUp_AndGoesSlowlyBack()
         {
@@ -133,6 +185,62 @@ namespace MedievalCombat.Tests
             Assert.That(Vector3.Distance(at, mount.transform.position), Is.InRange(3f, 14f), "metres to pull up from a gallop");
             yield return MountTestWorld.Drive(mount, 1.5f, drive: -1f);
             Assert.That(mount.Motor.Speed, Is.InRange(-2.5f, -0.5f), "then backwards at a walk");
+        }
+
+        [UnityTest]
+        public IEnumerator InHighSpirits_HeRunsAndRidesATenthFaster_AndThenAsBefore()
+        {
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1), runner = _world.Fighter(new Vector3(8f, 0f, 0f), 0f);
+            rider.Side = runner.Side = Sides.First;
+            var legs = runner.GetComponent<FirstPersonMotor>();
+            IEnumerator Go(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Time.deltaTime)
+                {
+                    rider.Ride.Motor.Steer(1f, 0f, false);
+                    legs.SetMoveInput(Vector2.up, true);
+                    yield return null;
+                }
+            }
+
+            float Runs() => new Vector2(legs.Velocity.x, legs.Velocity.z).magnitude;
+            yield return Go(2.5f);
+            float ran = Runs(), rode = rider.Ride.Motor.Speed;
+            Assert.That(ran, Is.GreaterThan(2f));
+            Assert.That(rode, Is.GreaterThan(2f));
+            Morale.Raise(Sides.First, 1.5f);
+            yield return Go(1.4f);
+            Assert.That(Runs() / ran, Is.EqualTo(Morale.High).Within(0.02f), "on foot");
+            Assert.That(rider.Ride.Motor.Speed / rode, Is.EqualTo(Morale.High).Within(0.02f), "his horse");
+            yield return Go(1.5f);
+            Assert.That(Runs(), Is.EqualTo(ran).Within(0.05f), "on foot he is as fast as before");
+            Assert.That(rider.Ride.Motor.Speed, Is.EqualTo(rode).Within(0.05f), "and so is his horse");
+        }
+
+        /// <summary>Three stand one behind the other in a passage no broader than they need, right before its nose.</summary>
+        [UnityTest]
+        public IEnumerator FromAStandstill_ItShovesItsWayThroughMenOnFoot()
+        {
+            foreach (float side in new[] { -1f, 1f })
+            {
+                _world.Box("Wall", new Vector3(side * 1.6f, 1.5f, 3f), new Vector3(1f, 3f, 12f));
+            }
+
+            MeleeCombatant rider = _world.Fighter(Vector3.zero, 0f, mount: 1);
+            rider.Side = Sides.Second;
+            for (int i = 0; i < 3; i++)
+            {
+                _world.Fighter(new Vector3(0f, 0f, 1.8f + i * 0.8f), 180f).Side = Sides.First;
+            }
+
+            float end = Time.time + 8f;
+            while (rider.Ride.transform.position.z < 6f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), $"it got no further than {rider.Ride.transform.position.z:0.0} m, held by {rider.Ride.Motor.HeldBy}");
+                rider.Ride.Shoves = true;
+                rider.Ride.Motor.Steer(1f, 0f, false);
+                yield return null;
+            }
         }
 
         [UnityTest]
@@ -219,6 +327,22 @@ namespace MedievalCombat.Tests
             Assert.That(highest, Is.EqualTo(mount.Definition.JumpHeight).Within(0.2f));
             Assert.That(mount.Motor.IsGrounded, Is.True);
             Assert.That(mount.Motor.Speed, Is.GreaterThan(10f));
+        }
+
+        /// <summary>A frame may be longer than the time a jump asked for stays good.</summary>
+        [UnityTest]
+        public IEnumerator WithFourFramesASecond_ItStillJumps()
+        {
+            Mount mount = _world.Mount(1, Vector3.zero);
+            yield return new WaitForSeconds(0.5f);
+            TestClock.Fast(4);
+            yield return null;
+            bool jumped = false;
+            mount.Motor.Jumped += () => jumped = true;
+            mount.Motor.RequestJump();
+            yield return null;
+            yield return null;
+            Assert.That(jumped, Is.True);
         }
 
         // ------------------------------------------------------------------ the rider

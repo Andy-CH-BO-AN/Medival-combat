@@ -100,6 +100,8 @@ namespace MedievalCombat.App
         private static GUIStyle _row;
         private static GUIStyle _rowOn;
         private static GUIStyle _rowLabel;
+        private static GUIStyle _speech;
+        private static GUIStyle _smallWords;
         private static Texture2D _fade;
 
         /// <summary>The largest words: a title, the name of what you look at.</summary>
@@ -107,6 +109,10 @@ namespace MedievalCombat.App
         public static GUIStyle Row { get { EnsureWords(); return _row; } }
         public static GUIStyle RowOn { get { EnsureWords(); return _rowOn; } }
         public static GUIStyle RowLabel { get { EnsureWords(); return _rowLabel; } }
+        /// <summary>What somebody says; it breaks into lines (<see cref="Paragraph"/>).</summary>
+        public static GUIStyle Speech { get { EnsureWords(); return _speech; } }
+        /// <summary>What is only added, in smaller words; it breaks into lines too.</summary>
+        public static GUIStyle Small { get { EnsureWords(); return _smallWords; } }
 
         private static void EnsureWords()
         {
@@ -120,6 +126,8 @@ namespace MedievalCombat.App
             _rowOn = new GUIStyle(_name) { fontSize = 38 };
             _row = new GUIStyle(GUI.skin.label) { fontSize = 27, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
             _rowLabel = new GUIStyle(_row) { fontSize = 24 };
+            _speech = new GUIStyle(_rowLabel) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+            _smallWords = new GUIStyle(_speech) { fontSize = 20 };
 
             // Dark on the left, clear on the right.
             _fade = new Texture2D(64, 1, TextureFormat.RGBA32, false, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp };
@@ -147,6 +155,17 @@ namespace MedievalCombat.App
             color.a = alpha;
             style.normal.textColor = style.hover.textColor = color; // under the mouse too
             GUI.Label(rect, text, style);
+        }
+
+        /// <summary>How tall a text is when it breaks into lines this wide.</summary>
+        public static float HeightOf(string text, GUIStyle style, float width) => style.CalcHeight(new GUIContent(text), width);
+
+        /// <summary>Words that break into lines, in one of the styles for it. Returns how tall they are.</summary>
+        public static float Paragraph(float x, float y, float width, string text, GUIStyle style, float alpha = 1f)
+        {
+            float height = HeightOf(text, style, width);
+            Word(new Rect(x, y, width, height), text, style, alpha);
+            return height;
         }
 
         /// <summary>A plain rectangle.</summary>

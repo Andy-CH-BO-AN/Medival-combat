@@ -44,8 +44,15 @@ namespace MedievalCombat.Arena
 
             Land();
 
-            // Nobody gets farther than a few steps out of the gates.
-            Sweep(_unseen, C.WalkD, -2f, C.WalkD, 40f, Vector2.left);
+            // Nobody gets farther than a few steps out of the gates, unless riders are to come in there.
+            if (roadsOpen)
+            {
+                FenceTheRoads();
+            }
+            else
+            {
+                Sweep(_unseen, C.WalkD, -2f, C.WalkD, 40f, Vector2.left);
+            }
         }
 
         /// <summary>A flat ring between two offsets, its texture lying in the world's own metres.</summary>
@@ -107,6 +114,7 @@ namespace MedievalCombat.Arena
                     int a = first + r * wide + i;
                     ground.Triangle(a, a + 1, a + wide + 1);
                     ground.Triangle(a, a + wide + 1, a + wide);
+                    BearRiders(points[r, i], points[r, i + 1], points[r + 1, i + 1], points[r + 1, i]);
                 }
             }
         }
@@ -183,13 +191,17 @@ namespace MedievalCombat.Arena
                 _collision.Cylinder(foot, Vector3.up, 0.27f, 0.22f, 1.35f, 6);
             }
 
-            // Dark ways in behind the arches where people queue.
+            // Dark ways in behind the arches where people queue. (Real ones, when every arch stands open.)
             foreach (float degrees in EntranceDegrees)
             {
                 float theta = EntranceArch(degrees);
                 Bay bay = Outside(theta);
-                Mesh(Part.Opening).Arch(bay.At(0f, 0.02f, ArcadeDepth - 0.05f), bay.Along, -bay.Out, 2.3f, 3.4f, 8);
-                ArchStones(stone, new Bay(bay.At(0f, 0f, ArcadeDepth), bay.Along, bay.Out), new ArchLine(2.3f, 0f, 2.25f, 1.15f), 0f, 0.07f, 0.26f, 9);
+                if (!RingOpen)
+                {
+                    Mesh(Part.Opening).Arch(bay.At(0f, 0.02f, ArcadeDepth - 0.05f), bay.Along, -bay.Out, 2.3f, 3.4f, 8);
+                    ArchStones(stone, new Bay(bay.At(0f, 0f, ArcadeDepth), bay.Along, bay.Out), new ArchLine(2.3f, 0f, 2.25f, 1.15f), 0f, 0.07f, 0.26f, 9);
+                }
+
                 foreach (float s in new[] { -1f, 1f })
                 {
                     HangCloth(bay, s * 2.35f, 4.4f, -0.5f, 0.8f, 2.5f, 3, Madder);

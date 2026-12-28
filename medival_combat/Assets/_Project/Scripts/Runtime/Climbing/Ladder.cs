@@ -48,6 +48,8 @@ namespace MedievalCombat.Climbing
             public float Walk;
             /// <summary>How thick the breastwork is (m).</summary>
             public float Breastwork;
+            /// <summary>One who comes to it looks at the others so far away too, and takes the one where he gets up soonest (m); 0: only at those close by.</summary>
+            public float Together;
 
             public readonly bool OnWall => Walk > 0f;
 

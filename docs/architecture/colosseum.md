@@ -6,6 +6,7 @@
 | --- | --- |
 | `Colosseum.cs` | 沙地、矮牆、雕像、火盆、飄塵、反射探針（只看 `Arena` 層） |
 | `.Gates` `.Tunnels` | 閘門和鐵柵；兩條走得出去的隧道 |
+| `.Corridors` `.Stairways` | 只在日耳曼人入侵時（`roadsOpen`）：外牆拱門全開，看台下兩圈走廊、八條路通沙地、樓梯上看台，見 [invasion.md](invasion.md) |
 | `.Cavea` `.Stairs` | 三層看台、走道、最上面的迴廊。迴廊的窗開在外牆上，看得到城 |
 | `.Facade` `.Pulvinar` `.Cloth` | 拱廊外牆和主門柱廊、皇帝包廂、遮陽篷和旗 |
 | `.Spectators` `ColosseumCrowd` `ColosseumSpectatorPool` | 約 4000 個坐著不動的觀眾（合成網格），前排和包廂約 50 個會動的 |

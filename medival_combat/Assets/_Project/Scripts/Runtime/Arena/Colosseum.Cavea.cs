@@ -59,16 +59,16 @@ namespace MedievalCombat.Arena
                 var doors = new List<float>(Doorways(tier));
                 for (int r = 0; r < rows; r++)
                 {
-                    BuildRow(d, y, d - start < DoorwayDepth ? doors : null);
-                    Sweep(_collision, d, y, d, y + L.RowRise, Vector2.left);
+                    List<float> hollow = HollowBehind(doors, tier, d - start);
+                    BuildRow(d, y, hollow);
+                    RowCollision(d, y, hollow, tier);
                     y += L.RowRise;
-                    Sweep(_collision, d, y, d + L.RowRun, y, Vector2.up);
                     d += L.RowRun;
                 }
 
                 foreach (float degrees in doors)
                 {
-                    BuildDoorway(degrees * Mathf.Deg2Rad, start, y - rows * L.RowRise);
+                    BuildDoorway(degrees * Mathf.Deg2Rad, start, y - rows * L.RowRise, IsStairway(tier, degrees));
                 }
 
                 Sweep(Part.Walkway, d, y, d + walkway + (tier < L.Tiers.Length - 1 ? lip : 0f), y, Vector2.up, collide: true);
@@ -104,7 +104,7 @@ namespace MedievalCombat.Arena
                 edge.NewPiece();
                 tread.NewPiece();
                 float from = (w - 0.5f) * wedge, to = (w + 0.5f) * wedge, door = w * wedge;
-                if (doors != null && doors.Exists(deg => Mathf.Abs(deg * Mathf.Deg2Rad - door) < 0.01f))
+                if (doors.Exists(deg => Mathf.Abs(deg * Mathf.Deg2Rad - door) < 0.01f))
                 {
                     Piece(from, Along(door, -DoorwayHalf + 0.1f, d));
                     Piece(Along(door, DoorwayHalf - 0.1f, d), to);
@@ -116,19 +116,29 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>A doorway set into the seats: an arch in a block of masonry whose flat top is railed by a low wall.</summary>
-        private void BuildDoorway(float theta, float d, float y)
+        /// <summary>A doorway set into the seats: an arch in a block of masonry whose flat top is railed by a low wall. <paramref name="open"/>: stairs come up behind it.</summary>
+        private void BuildDoorway(float theta, float d, float y, bool open)
         {
             MeshBuilder wall = Mesh(Part.Facade), stone = Mesh(Part.Trim);
             var bay = new Bay(theta, d - 0.06f);
-            var arch = new ArchLine(DoorwayWidth, y, y + 1.5f, 0.5f);
+            ArchLine arch = open ? StairArch(y) : new ArchLine(DoorwayWidth, y, y + 1.5f, 0.5f);
             wall.NewPiece();
             float top = y + DoorwayTall;
             WallWithArch(wall, theta, d - 0.06f, Along(theta, -DoorwayHalf, d), Along(theta, DoorwayHalf, d), y, top, arch, -1f, 8);
             ArchStones(stone, bay, arch, 0f, 0.05f, 0.2f, 9);
-            Lining(bay, arch, 0.12f, DoorwayDepth);
-            PassageFloor(bay, arch.HalfWidth, -0.02f, DoorwayDepth, y + 0.012f);
-            PlankDoors(bay, arch, DoorwayDepth, 0f);
+            if (open)
+            {
+                Mesh(Part.Trim).Tint = Color.white * 0.8f;
+                Passage(Mesh(Part.Trim), bay, arch, 0.12f, 0.3f);
+                Mesh(Part.Trim).Tint = Color.white;
+            }
+            else
+            {
+                Lining(bay, arch, 0.12f, DoorwayDepth);
+                PassageFloor(bay, arch.HalfWidth, -0.02f, DoorwayDepth, y + 0.012f);
+                PlankDoors(bay, arch, DoorwayDepth, 0f);
+            }
+
             foreach (float s in new[] { -1f, 1f })
             {
                 wall.Quad(bay.At(s * DoorwayHalf, y, 0f), bay.At(s * DoorwayHalf, y, DoorwayBack), bay.At(s * DoorwayHalf, top, DoorwayBack), bay.At(s * DoorwayHalf, top, 0f), bay.Along * s);
@@ -137,11 +147,27 @@ namespace MedievalCombat.Arena
 
             Mesh(Part.Walkway).Box(bay.At(0f, top + 0.035f, DoorwayBack * 0.5f - 0.05f), new Vector3(DoorwayHalf * 2f + 0.16f, 0.07f, DoorwayBack + 0.1f), bay.FacingOut);
             stone.Box(bay.At(0f, top + 0.3f, 0.1f), new Vector3(DoorwayHalf * 2f + 0.06f, 0.46f, 0.24f), bay.FacingOut);
-            _collision.Box(bay.At(0f, y + (DoorwayTall + 0.07f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.07f, DoorwayBack), bay.FacingOut);
-            _collision.Box(bay.At(0f, top + 0.3f, 0.1f), new Vector3(DoorwayHalf * 2f, 0.46f, 0.24f), bay.FacingOut);
+            if (open)
+            {
+                float jamb = DoorwayHalf - arch.HalfWidth, lintel = top + 0.07f - arch.Crown;
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    _collision.Box(bay.At(s * (arch.HalfWidth + jamb * 0.5f), y + (DoorwayTall + 0.07f) * 0.5f, DoorwayBack * 0.5f), new Vector3(jamb, DoorwayTall + 0.07f, DoorwayBack), bay.FacingOut);
+                }
+
+                _collision.Box(bay.At(0f, arch.Crown + lintel * 0.5f, DoorwayBack * 0.5f), new Vector3(arch.HalfWidth * 2f, lintel, DoorwayBack), bay.FacingOut);
+            }
+            else
+            {
+                _collision.Box(bay.At(0f, y + (DoorwayTall + 0.07f) * 0.5f, DoorwayBack * 0.5f), new Vector3(DoorwayHalf * 2f, DoorwayTall + 0.07f, DoorwayBack), bay.FacingOut);
+            }
+
+            // Where men step up as high as a seat, the low wall is higher than it looks: they do not walk over it.
+            float rail = roadsOpen ? 0.6f : 0.46f;
+            _collision.Box(bay.At(0f, top + 0.07f + rail * 0.5f, 0.1f), new Vector3(DoorwayHalf * 2f, rail, 0.24f), bay.FacingOut);
             foreach (float s in new[] { -1f, 1f })
             {
-                _collision.Box(bay.At(s * (DoorwayHalf - 0.1f), top + 0.3f, DoorwayBack * 0.5f), new Vector3(0.24f, 0.46f, DoorwayBack), bay.FacingOut);
+                _collision.Box(bay.At(s * (DoorwayHalf - 0.1f), top + 0.07f + rail * 0.5f, DoorwayBack * 0.5f), new Vector3(0.24f, rail, DoorwayBack), bay.FacingOut);
             }
         }
 

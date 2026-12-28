@@ -213,11 +213,13 @@ namespace MedievalCombat.Arena
             Deck = FortressLayout.WallTop + Breast, Walk = FortressLayout.WallTop, Breastwork = BreastThick, Foot = LadderFoot,
         };
 
+        public Ladder.Plan LadderPlan => WallLadder;
+
         /// <summary>
         /// A long ladder to be carried up and set against the wall. It is drawn along +Y from its foot at the
         /// origin, as it stands once it leans there.
         /// </summary>
-        public Transform BuildAssaultLadder(out Transform body)
+        public Transform MakeLadder(out Transform body)
         {
             Transform root = Engine("AssaultLadder");
             Ladder.Plan plan = WallLadder;
@@ -242,7 +244,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Makes a ladder that stands against the wall one to climb, and to bump into.</summary>
-        public Ladder RaiseWallLadder(Vector3 at, Quaternion facing)
+        public Ladder RaiseLadder(Vector3 at, Quaternion facing)
         {
             Ladder.Plan plan = WallLadder;
             Apart("LadderSolid", null, at, facing, () =>

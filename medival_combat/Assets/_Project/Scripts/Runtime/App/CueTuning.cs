@@ -93,5 +93,11 @@ namespace MedievalCombat.App
         public const float HornLast = 0.2f;
         /// <summary>From one call of a horn to the second (s); the enemy's horn is this much lower than ours.</summary>
         public const float HornAgain = 2.2f, HornOfTheirs = 0.78f;
+        /// <summary>The pitch of the horn that calls the defenders back.</summary>
+        public const float HornOfRetreat = 1.24f;
+        /// <summary>The horn and the cheer of the defenders when a chief of the Germans has fallen.</summary>
+        public const float HornOfOurs = 1f, Cheer = 1.05f;
+        /// <summary>The Germans' roar as they set out, and one of them shouting: how much deeper than an angry citizen.</summary>
+        public const float WarRoar = 0.78f, WarShout = 0.82f;
     }
 }

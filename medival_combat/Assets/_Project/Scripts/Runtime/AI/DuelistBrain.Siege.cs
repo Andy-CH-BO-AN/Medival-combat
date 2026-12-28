@@ -22,7 +22,7 @@ namespace MedievalCombat.AI
         public bool LendsHand => Station?.Work != null && _self.AtWork == Station.Work && !(_reactions != null && _reactions.IsDown);
 
         /// <summary>He has a place of his own away from his squad, which goes on without him.</summary>
-        internal bool HasOwnTask => Station != null && (Station.Rooted || Station.Work != null);
+        internal bool HasOwnTask => _errand != null || (Station != null && (Station.Rooted || Station.Work != null));
 
         /// <returns>True while he is busy with it; false: an enemy is upon him.</returns>
         private bool Works(float dt)
@@ -131,7 +131,7 @@ namespace MedievalCombat.AI
                 _fighting = true;
                 _lastTarget = Time.time;
                 WatchOpponent(dt);
-                Face(Time.deltaTime);
+                Face(_self.Beat.DeltaTime);
                 Shoot();
             }
 

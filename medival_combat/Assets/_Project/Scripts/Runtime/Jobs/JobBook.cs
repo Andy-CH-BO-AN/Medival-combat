@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Career;
+using MedievalCombat.Invasions;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -174,7 +176,43 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 800, Survival = 200,
             },
+            new Job
+            {
+                Id = "germanic_invasion", Title = "日耳曼人來了", Giver = Senator, Kind = JobKind.Invasion, Field = DuelField.Colosseum,
+                Brief = new[]
+                {
+                    $"斥候剛回來。{Spoken(new InvasionPlan().All)}人，{Spoken(InvasionRoads.Gates)}座門都被圍了。",
+                    "門擋不了多久。元老們躲在會堂、神廟、浴場，還有皇帝的包廂。他們要是都死了，羅馬就沒了。",
+                    "今天倒下的人，不會再站起來。你也一樣。",
+                    "挑個地方，替我們守住。",
+                },
+                Yes = "我來守", No = "還沒準備好",
+                Completion = 300, Survival = 100,
+            },
         };
+
+        /// <summary>A number as somebody says it, up to 9999: 一千, 兩百五十.</summary>
+        public static string Spoken(int number)
+        {
+            const string digits = "零一二三四五六七八九";
+            string said = "";
+            bool gap = false;
+            foreach ((int unit, string name) in new[] { (1000, "千"), (100, "百"), (10, "十"), (1, "") })
+            {
+                int digit = number / unit % 10;
+                if (digit == 0)
+                {
+                    gap = said.Length > 0;
+                    continue;
+                }
+
+                bool two = digit == 2 && (unit >= 100 || number == 2);
+                said += (gap ? "零" : "") + (unit == 10 && digit == 1 && said.Length == 0 ? "" : two ? "兩" : digits[digit].ToString()) + name;
+                gap = false;
+            }
+
+            return said.Length > 0 ? said : "零";
+        }
 
         private static Job Lesson(int number, string id, string title, int pays, string brief) => new Job
         {

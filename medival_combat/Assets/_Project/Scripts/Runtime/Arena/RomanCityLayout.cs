@@ -327,6 +327,46 @@ namespace MedievalCombat.Arena
             };
         }
 
+        /// <summary>The bridge's length, half its breadth and the height of its deck at either end.</summary>
+        public const float BridgeLength = 58f, BridgeHalf = 4.2f, BridgeEnd = 0.4f, BridgeRise = 2.4f;
+        private static (Vector2 at, Vector2 way)? _crossing;
+
+        /// <summary>Where the western road crosses the river, in the middle of the bridge, and the way over it out of town.</summary>
+        public static (Vector2 at, Vector2 way) Crossing => _crossing ??= FindCrossing();
+
+        private static (Vector2 at, Vector2 way) FindCrossing()
+        {
+            Vector2[] road = Roads[1];
+            for (int i = 0; i < road.Length - 1; i++)
+            {
+                for (int k = 0; k < River.Length - 1; k++)
+                {
+                    if (Cross(road[i], road[i + 1], River[k], River[k + 1], out Vector2 at))
+                    {
+                        return (at, (road[i + 1] - road[i]).normalized);
+                    }
+                }
+            }
+
+            throw new InvalidOperationException("the western road does not cross the river");
+        }
+
+        private static bool Cross(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out Vector2 at)
+        {
+            Vector2 r = b - a, s = d - c;
+            float by = r.x * s.y - r.y * s.x;
+            at = a;
+            if (Mathf.Abs(by) < 1e-4f)
+            {
+                return false;
+            }
+
+            Vector2 off = c - a;
+            float t = (off.x * s.y - off.y * s.x) / by, u = (off.x * r.y - off.y * r.x) / by;
+            at = a + r * t;
+            return t >= 0f && t <= 1f && u >= 0f && u <= 1f;
+        }
+
         private static Vector2[] Round(float from, float to)
         {
             var points = new Vector2[13];
@@ -356,6 +396,15 @@ namespace MedievalCombat.Arena
             }
 
             return best;
+        }
+
+        /// <summary>A place along a line of points, rounded where it bends.</summary>
+        public static Vector2 Bend(Vector2[] line, float at)
+        {
+            int i = Mathf.Clamp(Mathf.FloorToInt(at), 0, line.Length - 2);
+            float t = at - i;
+            Vector2 a = line[Mathf.Max(0, i - 1)], b = line[i], c = line[i + 1], d = line[Mathf.Min(line.Length - 1, i + 2)];
+            return 0.5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * (t * t) + (3f * b - a - 3f * c + d) * (t * t * t));
         }
 
         /// <summary>The lie of the land: level under the town, a valley for the river, hills that rise to the horizon.</summary>

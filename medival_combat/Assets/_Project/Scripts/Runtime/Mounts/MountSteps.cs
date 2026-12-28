@@ -1,4 +1,5 @@
 using System;
+using MedievalCombat.Combat;
 using UnityEngine;
 
 namespace MedievalCombat.Mounts
@@ -37,6 +38,7 @@ namespace MedievalCombat.Mounts
         }
 
         private Foot[] _feet;
+        private float _kept; // so long it has kept its pose (s)
         private Mount _mount;
 
         /// <summary>A foot of any mount has come down.</summary>
@@ -61,9 +63,17 @@ namespace MedievalCombat.Mounts
 
         private void LateUpdate()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
+            if (_mount.Body.KeepsPose)
+            {
+                _kept += Time.deltaTime;
+                return;
+            }
+
             float speed = Mathf.Abs(_mount.Motor.Speed);
             bool walks = speed > SlowestStep && _mount.Motor.IsGrounded && !_mount.IsDead;
-            float forget = Time.deltaTime * 0.35f; // the range closes in again when the steps get lower
+            float forget = (Time.deltaTime + _kept) * 0.35f; // the range closes in again when the steps get lower
+            _kept = 0f;
             for (int i = 0; i < _feet.Length; i++)
             {
                 ref Foot foot = ref _feet[i];

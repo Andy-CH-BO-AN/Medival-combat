@@ -584,14 +584,21 @@ namespace MedievalCombat.Combat
         private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
             && !_mannequin.IsLimp && !_mannequin.IsGettingUp && _mannequin.CurrentLeanDegrees <= 0.01f && _combatant != null && !_combatant.IsDead
             && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.BodySwingWeight <= 0f
-            && _combatant.Ride == null && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
+            && SitsOrStands && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
+
+        /// <summary>Not getting on or off, and what he rides is alive.</summary>
+        private bool SitsOrStands => _combatant.Ride == null || (!_combatant.Ride.IsDead && _combatant.Ride.Rider != null && _combatant.Ride.Rider.Seated >= 1f);
+
+        /// <summary>He is not posed this frame.</summary>
+        public bool KeepsPose => _keepsPose;
 
         /// <returns>False: he keeps the pose he has this frame.</returns>
         private bool IsPosedNow()
         {
             _unposed += Time.deltaTime;
             IsSpared = PoseEvery > 0f && _bound && _animated && IsCalm;
-            _keepsPose = IsSpared && _unposed < PoseEvery;
+            bool on = _combatant == null || _combatant.Beat.IsOn;
+            _keepsPose = on ? IsSpared && _unposed < PoseEvery : _bound && _animated;
             if (_animated && _animator.enabled == _keepsPose)
             {
                 _animator.enabled = !_keepsPose; // off it leaves his bones as they are
@@ -605,6 +612,7 @@ namespace MedievalCombat.Combat
             if (_mannequin != null)
             {
                 _mannequin.Rests = _keepsPose;
+                _mannequin.IsLed = _bound && _animated && !firstPerson && _animWeight >= 1f; // and it is put where he is, in LateUpdate
             }
 
             if (_keepsPose)
@@ -697,7 +705,7 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            float step = Mathf.Min(dt, Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
+            float step = Mathf.Min(dt, _combatant != null ? _combatant.Beat.DeltaTime : Time.deltaTime) / actionBlendSeconds; // a blow begins now, not when he was last posed
             _upperWeight = Mathf.MoveTowards(_upperWeight, upper, step);
             float upperWeight = _upperWeight;
             float wholeWeight = 0f;

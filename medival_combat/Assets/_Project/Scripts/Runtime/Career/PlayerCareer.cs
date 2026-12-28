@@ -64,6 +64,26 @@ namespace MedievalCombat.Career
             }
         }
 
+        /// <summary>The best he has done at this place; null: he has never held it.</summary>
+        public HeldPost BestAt(string post) => _data.held?.Find(one => one.post == post);
+
+        /// <summary>He has held this place so long (s), with so much credit for the senators and so many killed.</summary>
+        /// <returns>True: longer than ever before.</returns>
+        public bool Remember(string post, int seconds, int senators, int kills)
+        {
+            _data.held ??= new List<HeldPost>();
+            HeldPost best = BestAt(post);
+            if (best == null)
+            {
+                _data.held.Add(best = new HeldPost { post = post });
+            }
+
+            bool longer = seconds > best.seconds;
+            (best.seconds, best.senators, best.kills) = (Math.Max(best.seconds, seconds), Math.Max(best.senators, senators), Math.Max(best.kills, kills));
+            _file.Save(_data);
+            return longer;
+        }
+
         public bool HasDone(string job) => _data.done.Contains(job);
 
         public int Level(Skill skill) => Skills.LevelAt(Points(skill));

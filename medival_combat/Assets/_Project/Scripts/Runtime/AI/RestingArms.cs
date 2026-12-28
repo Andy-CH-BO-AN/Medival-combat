@@ -117,6 +117,11 @@ namespace MedievalCombat.AI
                 _body.WorkBow = Vector2.zero;
             }
 
+            if (_body != null && _body.KeepsPose)
+            {
+                return; // his arms are where they were put last
+            }
+
             if (_weight > 0f && _busy < 1f)
             {
                 Lower(_left[0], _left[1], -0.24f);

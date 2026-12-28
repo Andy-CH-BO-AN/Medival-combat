@@ -1,14 +1,18 @@
+using System;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using UnityEngine;
+using UnityEngine.AI;
+using Random = UnityEngine.Random;
 
 namespace MedievalCombat.Sieges
 {
     /// <summary>
     /// A log with an iron head, slung on ropes under a roof on wheels. Its crew walk under the roof, out of the
     /// arrows; at the gate they swing the log until what bars the way gives, move up to the next, and when the
-    /// doors fly open they push it through and out of the others' way.
+    /// doors fly open they push it through and out of the others' way, or where there is no room for it behind the gate
+    /// draw it back to the side of the road.
     /// </summary>
     public sealed class Ram : SiegeEngine
     {
@@ -23,8 +27,14 @@ namespace MedievalCombat.Sieges
         /// <summary>Through the broken gate it goes at least this fast (m/s).</summary>
         private const float ShoveSpeed = 0.7f;
 
+        /// <summary>Back from a gate it goes this fast (m/s).</summary>
+        private const float BackSpeed = 1.9f;
+
         private Fortress.RamParts _parts;
-        private CastleGate _gate;
+        private IBattered _gate;
+        private float? _pace;
+        private Func<float, Vector3> _aside;
+        private float _asideAt;
         private float _swing;      // where the log is, forwards
         private float _beat;       // how far into this blow
         private bool _struck;
@@ -37,23 +47,51 @@ namespace MedievalCombat.Sieges
         /// <summary>Blows struck so far.</summary>
         public int Blows { get; private set; }
 
-        public override bool NeedsCrew => Goes && !_rests;
+        public override bool NeedsCrew => Goes && !_rests && !(_aside != null && _gate.IsOpen);
+        protected override float FullSpeed => _pace ?? base.FullSpeed;
+        protected override Vector3 Heading => Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
 
         public static Ram Build(Fortress fortress, FortressLayout.Side side, float along, float from, CastleGate gate)
         {
-            Fortress.RamParts parts = fortress.BuildRam();
+            Ram ram = Make(fortress.BuildRam(), gate);
+            ram.Set(side, along, from, ram.Holds());
+            ram.StandOn(0.9f, Fortress.RamLength - 0.9f);
+            return ram;
+        }
+
+        /// <summary>One for any gate at the end of a road.</summary>
+        /// <param name="way">Where it comes along: the place so far from the outer face of the gate (m).</param>
+        /// <param name="land">How high the ground lies there.</param>
+        /// <param name="forward">Straight at the gate.</param>
+        /// <param name="pace">How fast a full crew push it (m/s).</param>
+        /// <param name="aside">Where it is drawn back when the gate is broken: as <paramref name="way"/> up to the gate, further out to the side of the road.</param>
+        /// <param name="asideAt">So far out it is left (m).</param>
+        public static Ram Build(Fortress.RamParts parts, IBattered gate, Func<float, Vector3> way, Func<Vector3, float> land, Vector3 forward, float from, float pace, Func<float, Vector3> aside, float asideAt)
+        {
+            Ram ram = Make(parts, gate);
+            (ram._pace, ram._aside, ram._asideAt) = (pace, aside, asideAt);
+            ram.Set(way, land, forward, from, ram.Holds());
+            ram.StandOn(0.9f, Fortress.RamLength - 0.9f);
+            return ram;
+        }
+
+        private static Ram Make(Fortress.RamParts parts, IBattered gate)
+        {
             var ram = parts.Root.gameObject.AddComponent<Ram>();
             (ram._parts, ram._gate) = (parts, gate);
+            return ram;
+        }
+
+        private Handhold[] Holds()
+        {
             var holds = new Handhold[Fortress.RamBars * 2];
             for (int i = 0; i < holds.Length; i++)
             {
                 float z = -Fortress.RamFirstBar - i / 2 * Fortress.RamBarApart, x = i % 2 == 0 ? -0.6f : 0.6f;
-                holds[i] = new Handhold { On = parts.Log, Left = new Vector3(x - 0.17f, 0f, z), Right = new Vector3(x + 0.17f, 0f, z) };
+                holds[i] = new Handhold { On = _parts.Log, Left = new Vector3(x - 0.17f, 0f, z), Right = new Vector3(x + 0.17f, 0f, z) };
             }
 
-            ram.Set(side, along, from, holds);
-            ram.StandOn(0.9f, Fortress.RamLength - 0.9f);
-            return ram;
+            return holds;
         }
 
         protected override Vector3 Stand(int place) =>
@@ -61,7 +99,18 @@ namespace MedievalCombat.Sieges
 
         protected override void Work(float dt)
         {
-            if (!Goes || _rests)
+            if (_rests)
+            {
+                return;
+            }
+
+            if (_aside != null && _gate.IsOpen)
+            {
+                MakeWay(dt);
+                return;
+            }
+
+            if (!Goes)
             {
                 return;
             }
@@ -88,6 +137,32 @@ namespace MedievalCombat.Sieges
             }
 
             Batter((there || _beat > 0f) && !_gate.IsOpen, dt);
+        }
+
+        /// <summary>The way in is free: off it with the ram, to the side of the road.</summary>
+        private void MakeWay(float dt)
+        {
+            _beat = 0f;
+            _swing = Mathf.MoveTowards(_swing, 0f, dt);
+            Hang();
+            if (Out < _asideAt) // else it had not got there yet, and stays where it is
+            {
+                GoAnotherWay(_aside);
+            }
+
+            bool there = DrawBackTo(_asideAt, BackSpeed, dt);
+            Turn(_parts.Wheels, Fortress.RamWheel, dt);
+            StandOn(0.9f, Fortress.RamLength - 0.9f);
+            if (!there)
+            {
+                return;
+            }
+
+            _rests = true;
+            DismissCrew();
+            // Cut out of the ground where it stands: to work all of that out again would take too long for so small a thing.
+            var inTheWay = gameObject.AddComponent<NavMeshObstacle>();
+            (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, new Vector3(0f, 1f, -Fortress.RamLength * 0.5f), new Vector3(2.9f, 2f, Fortress.RamLength + 0.4f), true);
         }
 
         /// <summary>One blow after the other: slowly back, all together forward, and a moment to get their breath.</summary>

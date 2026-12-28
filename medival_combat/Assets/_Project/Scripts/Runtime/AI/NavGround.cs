@@ -14,12 +14,18 @@ namespace MedievalCombat.AI
     /// </summary>
     public sealed class NavGround
     {
-        /// <summary>The longest rise a man or a mount steps up (m), and the steepest slope (degrees): as their controllers have it.</summary>
+        /// <summary>The longest rise a man or a mount steps up (m), and the steepest slope (degrees): as their controllers have it. (In an invasion men step higher, over the seats of the arena; ways only lead there by the slopes that <see cref="Prepare"/> is given.)</summary>
         private const float Step = 0.35f, Slope = 45f;
         /// <summary>With so much between them two may be on different floors (m).</summary>
         private const float OneFloor = 1.8f;
         /// <summary>Somebody pressed against a wall or a rail stands no further than this from the ground known (m).</summary>
         private const float Beside = 0.35f;
+
+        /// <summary>Somebody no further than this from where a way ends is got at from there (m).</summary>
+        private const float NearEnough = 1.5f;
+
+        /// <summary>A rider upright in the saddle (m), and one who ducks (<see cref="Mounts.RiderPose"/>).</summary>
+        private const float Upright = 2.7f, Ducking = 2.1f;
 
         private readonly struct Kind
         {
@@ -73,19 +79,25 @@ namespace MedievalCombat.AI
         private static NavGround _coming;
 
         private readonly bool _nobodyRides;
+        private readonly List<NavMeshBuildSource> _onFoot; // or null
 
-        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f)
+        private NavGround(List<NavMeshBuildSource> sources, Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null)
         {
-            _bounds = bounds;
+            (_bounds, _onFoot) = (bounds, onFoot);
             _nobodyRides = onFootOnly;
             _foot = new Kind(0.38f, 1.8f, sources != null ? Without(sources, bounds, false) : null, bounds, grain);
-            _riding = onFootOnly ? _foot : new Kind(0.8f, 2.7f, sources != null ? Without(sources, bounds, true) : null, bounds);
+            _riding = onFootOnly ? _foot : new Kind(0.8f, ducking ? Ducking : Upright, sources != null ? Without(sources, bounds, true) : null, bounds);
         }
 
-        /// <summary>What there is for a mount, or for a man on foot: without the places closed to it.</summary>
-        private static List<NavMeshBuildSource> Without(List<NavMeshBuildSource> sources, Bounds bounds, bool riding)
+        /// <summary>What there is for a mount, or for a man on foot: without the places closed to it, and for him with what only he gets up.</summary>
+        private List<NavMeshBuildSource> Without(List<NavMeshBuildSource> sources, Bounds bounds, bool riding)
         {
             var open = new List<NavMeshBuildSource>(sources);
+            if (!riding && _onFoot != null)
+            {
+                open.AddRange(_onFoot);
+            }
+
             RidingLimits.Mark(open, bounds, riding);
             return open;
         }
@@ -132,6 +144,15 @@ namespace MedievalCombat.AI
         {
             _climbs.Add((from, to, cost));
             Link(from, to, cost);
+        }
+
+        /// <summary>No way leads up there from here any more (<see cref="AddClimb"/>).</summary>
+        public void RemoveClimb(Vector3 from, Vector3 to)
+        {
+            if (_climbs.RemoveAll(c => c.from == from && c.to == to) > 0)
+            {
+                LinkAgain();
+            }
         }
 
         private void Link(Vector3 from, Vector3 to, float cost)
@@ -182,14 +203,16 @@ namespace MedievalCombat.AI
 
         /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done.</summary>
         /// <param name="onFootOnly">Nobody will ask for a rider: half the work.</param>
-        /// <param name="grain">How fine it is looked at (m): coarser for a large place. 0: a third of a man's breadth.</param>
-        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f)
+        /// <param name="grain">How fine it is looked at for men on foot (m): coarser for a large place. 0: a third of a man's breadth.</param>
+        /// <param name="ducking">Riders also go where they have to duck: through a low tunnel.</param>
+        /// <param name="onFoot">More ground that is not there to bump into: slopes over steps that a man gets up, though they are higher than <see cref="Step"/>.</param>
+        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null)
         {
             Clear();
             List<NavMeshBuildSource> sources = Sources(bounds);
-            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain);
-            AsyncOperation foot = ground._foot.WorkOut(Without(sources, bounds, false), bounds);
-            AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(Without(sources, bounds, true), bounds);
+            NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain, ducking, onFoot);
+            AsyncOperation foot = ground._foot.WorkOut(ground.Without(sources, bounds, false), bounds);
+            AsyncOperation riding = onFootOnly ? foot : ground._riding.WorkOut(ground.Without(sources, bounds, true), bounds);
             while (!foot.isDone || !riding.isDone)
             {
                 yield return null;
@@ -260,7 +283,13 @@ namespace MedievalCombat.AI
                 return true; // off the known ground: nothing to say
             }
 
-            if (Mathf.Abs(to.y - start.y) > OneFloor)
+            bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
+            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
+            {
+                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
+            }
+
+            if (!blocked && Mathf.Abs(to.y - start.y) > OneFloor)
             {
                 // Seen from above the line runs on under a wall-walk or an upper floor; the way there does not.
                 if (!TryPlace(to, riding, out Vector3 end, 2f) || !NavMesh.CalculatePath(start, end, For(riding), _path))
@@ -273,12 +302,6 @@ namespace MedievalCombat.AI
                 bool whole = _path.status == NavMeshPathStatus.PathComplete && count <= 2;
                 until = whole ? to : count > 1 ? Corners[1] : start;
                 return whole;
-            }
-
-            bool blocked = NavMesh.Raycast(start, to, out NavMeshHit hit, For(riding));
-            if (blocked && TryPlace(to, riding, out Vector3 beside, 0.45f))
-            {
-                blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
             }
 
             until = blocked ? hit.position : to;
@@ -307,8 +330,12 @@ namespace MedievalCombat.AI
         /// The way there, corner by corner, without the place where it starts. Where there is no way, the
         /// way to the nearest place that can be reached.
         /// </summary>
-        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way)
+        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way) => TryFindWay(from, to, riding, way, out _);
+
+        /// <param name="whole">It leads all the way there, and not to the next best place on a roof's foot.</param>
+        public bool TryFindWay(Vector3 from, Vector3 to, bool riding, List<Vector3> way, out bool whole)
         {
+            whole = false;
             way.Clear();
             if (!TryPlace(from, riding, out Vector3 start) || !TryPlace(to, riding, out Vector3 end, 12f)
                 || !NavMesh.CalculatePath(start, end, For(riding), _path))
@@ -316,6 +343,8 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            Vector3 off = end - to;
+            whole = _path.status == NavMeshPathStatus.PathComplete && Mathf.Abs(off.y) < OneFloor && off.x * off.x + off.z * off.z < NearEnough * NearEnough;
             int count = _path.GetCornersNonAlloc(Corners);
             for (int i = 1; i < count; i++)
             {

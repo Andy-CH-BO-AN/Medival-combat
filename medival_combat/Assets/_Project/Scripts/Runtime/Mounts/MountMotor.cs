@@ -29,6 +29,7 @@ namespace MedievalCombat.Mounts
         private static readonly RaycastHit[] Hits = new RaycastHit[64];
 
         private CharacterController _controller;
+        private Mount _mount;
         private float _drive;
         private float _turnInput;
         private bool _full;
@@ -49,6 +50,11 @@ namespace MedievalCombat.Mounts
         public Vector3 Velocity => transform.forward * Speed + Vector3.up * (IsGrounded ? 0f : _vertical);
         public bool IsGrounded { get; private set; } = true;
         public bool Halted { get; private set; }
+        /// <summary>Whoever rides it wants it to go on.</summary>
+        public bool WantsOn => _drive > 0.05f;
+        /// <summary>What it holds back before, when it last looked; null: nothing. And whether that is water or other shut ground.</summary>
+        public Collider HeldBy { get; private set; }
+        public bool HeldByWater => _dryFor < 1f;
 
         public event Action Jumped;
         public event Action Landed;
@@ -56,6 +62,7 @@ namespace MedievalCombat.Mounts
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            _mount = GetComponent<Mount>();
         }
 
         /// <summary>
@@ -92,7 +99,32 @@ namespace MedievalCombat.Mounts
             Speed = TurnRate = _vertical = 0f;
         }
 
-        private void Update() => Simulate(Time.deltaTime);
+        /// <summary>Standing still, it feels for the ground under it this often (s); 0: every frame. Others still bump into it.</summary>
+        public float RestEvery { get; set; }
+
+        /// <summary>It looks out for walls and shut ground this often (s), and in between goes by what it saw; 0: every frame.</summary>
+        public float LooksEvery { get; set; }
+
+        private float _nextFeel, _nextLook;
+        /// <summary>What it saw ahead when it last looked: how much room to a wall and to ground it does not go on (m), how squarely it runs at the wall, and which way it went.</summary>
+        private float _wallIn, _dryFor, _squarely = 1f, _lookedAlong;
+        private float _wallRuns; // a mount ahead: how fast it runs on the same way, or less than nothing towards this one (m/s)
+
+        private bool StandsStill => IsGrounded && Speed == 0f && TurnRate == 0f && Mathf.Abs(_drive) <= 0.05f && _turnInput == 0f
+            && _slide == Vector3.zero && _jumpAsked > JumpBuffer;
+
+        private void Update()
+        {
+            Beat beat = _mount != null ? _mount.Beat : null;
+            if (beat != null && !beat.IsOn)
+            {
+                LastTurn = 0f;
+                return;
+            }
+
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Mounts);
+            Simulate(beat != null ? beat.DeltaTime : Time.deltaTime);
+        }
 
         private void Simulate(float dt)
         {
@@ -108,7 +140,16 @@ namespace MedievalCombat.Mounts
                 return;
             }
 
-            _jumpAsked += dt;
+            if (RestEvery > 0f)
+            {
+                if (StandsStill && Time.time < _nextFeel)
+                {
+                    return;
+                }
+
+                _nextFeel = Time.time + RestEvery;
+            }
+
             Turn(dt);
             if (IsGrounded)
             {
@@ -119,8 +160,9 @@ namespace MedievalCombat.Mounts
             Vector3 before = transform.position;
             bool was = IsGrounded;
             Fall(dt);
+            _jumpAsked += Mathf.Min(dt, JumpBuffer); // however long a frame lasts, it is still good in the one after it
             // Down a slope at speed it must be pressed on, or it would sail off every rise.
-            float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical;
+            float press = IsGrounded ? -2f - Mathf.Abs(Speed) * 0.8f : _vertical - Gravity * dt * 0.5f; // in the air at its mean speed over this step
             _controller.Move((transform.forward * Speed + _slide + Vector3.up * press) * dt);
             _slide = Vector3.MoveTowards(_slide, Vector3.zero, 10f * dt);
             IsGrounded = _controller.isGrounded;
@@ -168,7 +210,8 @@ namespace MedievalCombat.Mounts
             float target, rate;
             if (_drive > 0.05f)
             {
-                target = (_full ? definition.TopSpeed * Practice.TopSpeed : definition.CruiseSpeed) * _drive;
+                target = (_full ? definition.TopSpeed * Practice.TopSpeed : definition.CruiseSpeed) * _drive
+                    * (_mount != null && _mount.Rider != null ? Morale.Of(_mount.Rider.Fighter) : 1f);
                 rate = Speed < target ? definition.Acceleration * Practice.Spur : definition.Easing;
             }
             else if (_drive < -0.05f)
@@ -194,33 +237,68 @@ namespace MedievalCombat.Mounts
             }
 
             float way = Mathf.Sign(Speed);
+            if (Time.time >= _nextLook || way != _lookedAlong)
+            {
+                _nextLook = Time.time + LooksEvery;
+                _lookedAlong = way;
+                LookAhead(way);
+            }
+
+            if (_dryFor < float.PositiveInfinity)
+            {
+                Slow(Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, _dryFor)));
+            }
+
+            if (_wallIn < float.PositiveInfinity)
+            {
+                Slow(Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, _wallIn)) / _squarely);
+            }
+
+            // It has come so much nearer when it next goes by this.
+            _dryFor -= Mathf.Abs(Speed) * dt;
+            _wallIn -= Mathf.Max(0f, Mathf.Abs(Speed) - _wallRuns) * dt;
+        }
+
+        private void Slow(float most) => Speed = Mathf.Clamp(Speed, -most, most);
+
+        private void LookAhead(float way)
+        {
             float half = definition.Length * 0.5f;
-            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff;
+            float look = Speed * Speed / (2f * RefusalBraking) + 0.4f + StandOff + Mathf.Abs(Speed) * LooksEvery;
+            _dryFor = _wallIn = float.PositiveInfinity;
+            HeldBy = null;
             // Water and the like stop it as a wall does.
             float dry = Arena.RidingLimits.Clear(transform.position, transform.forward * way, half + look);
             if (dry < half + look)
             {
-                float most = Mathf.Sqrt(2f * RefusalBraking * Mathf.Max(0f, dry - half));
-                Speed = Mathf.Clamp(Speed, -most, most);
+                _dryFor = dry - half;
             }
 
             const float radius = 0.25f;
             Vector3 from = transform.position + Vector3.up * (definition.Height * 0.55f);
             int count = Physics.SphereCastNonAlloc(from, radius, transform.forward * way, Hits, half + look - radius,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                MountGround.Solid, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = Hits[i];
-                if (hit.distance <= 0f || hit.normal.y > WallNormal || !IsWall(hit.collider))
+                if (hit.distance <= 0f || hit.normal.y > WallNormal)
                 {
                     continue;
                 }
 
-                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
                 // Along a wall rather than at it: only what goes into it is held.
                 float into = Mathf.Max(0.15f, -Vector3.Dot(hit.normal, transform.forward * way));
-                float most = Mathf.Sqrt(2f * RefusalBraking * gap) / into;
-                Speed = Mathf.Clamp(Speed, -most, most);
+                // Whose body it is takes a while to tell: not when something nearer holds it back already.
+                float gap = Mathf.Max(0f, hit.distance + radius - half - StandOff);
+                if (Mathf.Sqrt(gap) / into >= Mathf.Sqrt(Mathf.Max(0f, _wallIn)) / _squarely || !IsWall(hit.collider))
+                {
+                    continue;
+                }
+
+                (_wallIn, _squarely) = (gap, into);
+                HeldBy = gap < 1f ? hit.collider : HeldBy;
+                MountMotor other = hit.collider.GetComponentInParent<MountMotor>();
+                _wallRuns = other != null ? Vector3.Dot(other.Velocity, transform.forward * way) : 0f;
             }
         }
 
@@ -232,13 +310,18 @@ namespace MedievalCombat.Mounts
                 return false;
             }
 
+            if (_mount != null && _mount.IsPassing(c))
+            {
+                return false;
+            }
+
             if (c.GetComponentInParent<MountMotor>() != null)
             {
                 return true;
             }
 
             return c is CharacterController
-                ? Speed < definition.TrampleFrom
+                ? (Speed < definition.TrampleFrom && !(_mount != null && _mount.Shoves))
                 : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
         }
 

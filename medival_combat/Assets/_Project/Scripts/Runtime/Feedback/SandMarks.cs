@@ -125,6 +125,7 @@ namespace MedievalCombat.Feedback
 
         private void Update()
         {
+            using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Marks);
             if (!footprints || footprintMaterial == null || maxFootprints == 0)
             {
                 return;

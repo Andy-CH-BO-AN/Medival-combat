@@ -16,12 +16,15 @@ namespace MedievalCombat.Arena
         /// <summary>Those of the seated public whom the player is near to; null in edit mode.</summary>
         public ColosseumNearPublic NearPublic => _nearPublic;
 
+        /// <summary>Somebody sits in the stands: on a day when riders come all of them have fled.</summary>
+        public bool HasPublic => crowd && !roadsOpen;
+
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 
         private void PlanRealSpectators()
         {
             _spectatorSeats.Clear();
-            if (!crowd || realSpectatorCount <= 0)
+            if (!HasPublic || realSpectatorCount <= 0)
             {
                 return;
             }
@@ -178,7 +181,7 @@ namespace MedievalCombat.Arena
         private void SpawnPublic(int layer)
         {
             Material material = MaterialFor(Part.Crowd);
-            if (!crowd || crowdFigures == null || material == null)
+            if (!HasPublic || crowdFigures == null || material == null)
             {
                 return;
             }

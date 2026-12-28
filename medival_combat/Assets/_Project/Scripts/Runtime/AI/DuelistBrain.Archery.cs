@@ -20,6 +20,8 @@ namespace MedievalCombat.AI
 
         /// <summary>A man at a rail shows from here up: his shoulders (m).</summary>
         private const float BehindRail = 1.45f;
+        /// <summary>Whoever is so much higher stands behind battlements (m).</summary>
+        private const float OnAWall = 5f;
 
         private static readonly RaycastHit[] SightHits = new RaycastHit[32];
 
@@ -80,10 +82,11 @@ namespace MedievalCombat.AI
 
         private Vector3 Eye => _self.ViewAnchor != null ? _self.ViewAnchor.position : transform.position + Vector3.up * 1.6f;
 
-        /// <summary>What to aim at: the chest; of one behind the rail of a tower, what he shows over it.</summary>
+        /// <summary>What to aim at: the chest; of one behind the rail of a tower or up on a wall, what he shows over it.</summary>
         private Vector3 Chest(MeleeCombatant one)
         {
-            float up = one.transform.position.y - transform.position.y > SameLevel && Climbing.Ladder.Under(one.transform.position) != null ? BehindRail : aimHeight;
+            float higher = one.transform.position.y - transform.position.y;
+            float up = higher > OnAWall || (higher > SameLevel && Climbing.Ladder.Under(one.transform.position) != null) ? BehindRail : aimHeight;
             return one.transform.position + Vector3.up * up;
         }
 

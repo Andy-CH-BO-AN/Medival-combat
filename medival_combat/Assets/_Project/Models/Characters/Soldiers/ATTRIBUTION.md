@@ -68,5 +68,6 @@ The owner's own Meshy models. SagaBurst's records say the owner supplied them fo
 - Finger bones and their weights added (own work) where the rig had none: `ByzantineCataphract`, `DragonOathguard`, `IronbloodWarlord`, `VikingInfantry`, `Bandit`.
 - Hands replaced with those of `RomanSoldierA` (the owner's own Meshy model, above), coloured from each character's own skin: `IronbloodWarlord`, `DragonOathguard`, `RomanCenturion`, `ByzantineCataphract`. Their own were too coarse to close (`replace_hands.py`).
 - Arms lengthened or the elbow moved to a human place: `RomanInfantry`, `RomanCenturion`, `MaskedRoman`, `ByzantineCataphract`, `Bandit`.
+- Dyed anew for the Germans who fall upon the Roman city (own work, in `Resources/Germans/`): `Undyed.jpg`, `Green.jpg` and `Madder.jpg` are the base colour of `NordicWarrior` (CC BY 4.0, as above) with other tunics, cloaks, hair and trousers; `Checked.jpg` and `Ochre.jpg` that of `VikingSoldierA`; `Mail.jpg` that of `VikingInfantry`.
 - `VarangianCaptain`: the shoulder ends of the sleeves follow the chest, under the cloak.
 - Unity imports each as Humanoid with an explicit bone map (`Scripts/Editor/SoldiersBuilder.cs`).
