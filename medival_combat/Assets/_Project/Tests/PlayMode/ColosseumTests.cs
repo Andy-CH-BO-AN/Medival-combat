@@ -107,7 +107,7 @@ namespace MedievalCombat.Tests
                 float nearest = Physics.RaycastAll(new Vector3(0f, 1.2f, 0f), direction, 40f, ~0, QueryTriggerInteraction.Ignore)
                     .Where(h => h.collider.transform.IsChildOf(colosseum.transform))
                     .Select(h => h.distance).DefaultIfEmpty(float.PositiveInfinity).Min();
-                Assert.That(nearest, Is.LessThan(ColosseumLayout.ArenaA + 0.5f), $"wall at {i * 15}°");
+                Assert.That(nearest, Is.LessThan(ColosseumLayout.ArenaA + 4f), $"wall, door or bar at {i * 15}°");
                 Assert.That(nearest, Is.GreaterThan(ColosseumLayout.ArenaB - 0.5f), $"wall at {i * 15}°");
             }
 

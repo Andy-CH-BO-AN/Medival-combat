@@ -32,17 +32,6 @@ namespace MedievalCombat.Arena
 
         private static long CellOf(float x, float z) => ((long)Mathf.FloorToInt(x) << 32) ^ (uint)Mathf.FloorToInt(z);
 
-        private static bool InStands(Vector3 place)
-        {
-            if (place.y < L.PodiumHeight - 0.6f)
-            {
-                return false;
-            }
-
-            C.Locate(place.x, place.z, out _, out float d);
-            return d > 0f && d < L.OuterD;
-        }
-
         private void Crowd(Vector3 at, bool inStands, float dt)
         {
             _here = at;
@@ -96,7 +85,7 @@ namespace MedievalCombat.Arena
                 int every = seems > 24f ? 3 : seems > 12f ? 2 : 1; // far off nobody sees it, and then they take a longer step
                 if ((Time.frameCount + i) % every == 0)
                 {
-                    bool climbs = inStands && InStands(one.Who.At);
+                    bool climbs = inStands && _colosseum.IsInTheStands(one.Who.At);
                     if (Time.time >= one.NextLook && ways > 0)
                     {
                         ways--;

@@ -11,6 +11,8 @@ namespace MedievalCombat.Lobby
     {
         /// <summary>This near the wall he is in it (m); a rider's mount keeps its nose off the wall.</summary>
         private const float Depth = 1.3f, MountedDepth = 2.2f, HalfWidth = 1.5f;
+        /// <summary>And this far into its passage, up to the doors (m): behind them are the corridors under the stands.</summary>
+        private const float Behind = 3f;
 
         private bool _used;
         private Action _enter;
@@ -44,7 +46,7 @@ namespace MedievalCombat.Lobby
         public void Settle(Vector3 feet, bool mounted) => _used = IsIn(transform.InverseTransformPoint(feet), mounted ? MountedDepth : Depth);
 
         private static bool IsIn(Vector3 local, float depth) => // +Z into the arena
-            local.z < depth && Mathf.Abs(local.x) < HalfWidth && Mathf.Abs(local.y) < 2f;
+            local.z < depth && local.z > -Behind && Mathf.Abs(local.x) < HalfWidth && Mathf.Abs(local.y) < 2f;
 
         /// <summary>Tells the gate where the player is; true in the moment he walks into it.</summary>
         public bool Watch(Vector3 feet, bool mounted)

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Battles;
+using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using MedievalCombat.Mounts;
@@ -175,7 +176,7 @@ namespace MedievalCombat.Arena
                 Muster();
             }
 
-            bool inStands = d > 0f && d < L.OuterD && at.y > L.PodiumHeight - 0.6f;
+            bool inStands = _colosseum.IsInTheStands(at);
             ExpectBlows(at);
             if (IsRoused)
             {
@@ -219,8 +220,13 @@ namespace MedievalCombat.Arena
             _preparing = true;
             // Twice a man's radius is two grains of this: no doorway is lost.
             var bounds = new Bounds(new Vector3(0f, 9f, 0f), new Vector3(2f * (L.ArenaA + C.WalkD + 3f), 46f, 2f * (L.ArenaB + C.WalkD + 3f)));
+            if (_colosseum.RingOpen)
+            {
+                bounds = InvasionRoads.Ground; // he can run out into the country
+            }
+
             bounds.center = _space.TransformPoint(bounds.center);
-            yield return NavGround.Prepare(bounds, onFootOnly: true, grain: 0.19f);
+            yield return NavGround.Prepare(bounds, onFootOnly: true, grain: 0.19f, onFoot: _colosseum.SeatSlopes);
             _preparing = false;
             _ground = NavGround.Current;
         }
@@ -604,7 +610,13 @@ namespace MedievalCombat.Arena
 
                     // Under the city, where nobody sees him find his feet.
                     Vector3 aside = _space.TransformPoint(new Vector3(-40f + _built % 9 * 10f, -70f, 40f));
-                    _coming.Add(RomanFighter.Build(pattern, look, Heights[_built % Heights.Length], _citizens, _space, aside, _built));
+                    RomanFighter fighter = RomanFighter.Build(pattern, look, Heights[_built % Heights.Length], _citizens, _space, aside, _built);
+                    if (_colosseum.RingOpen)
+                    {
+                        fighter.GetComponent<FirstPersonMotor>().StepAt = _colosseum.StepAt; // over the seats after him
+                    }
+
+                    _coming.Add(fighter);
                     _built++;
                     return;
                 }
@@ -649,7 +661,7 @@ namespace MedievalCombat.Arena
             one.Since = Time.time;
             Vector3 at = _space.TransformPoint(person.At) + Vector3.up * 0.02f, to = _player.transform.position - at;
             float looks = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; // that one had a blade in the air just now
-            body.StandInFor(person, pose, at, _space.eulerAngles.y + person.Yaw, inHand, one.FromStands || InStands(person.At), looks);
+            body.StandInFor(person, pose, at, _space.eulerAngles.y + person.Yaw, inHand, one.FromStands || _colosseum.IsInTheStands(person.At), looks);
             body.Self.Health.Damaged += OnStruck;
             body.Self.Health.Died += OnStruck;
             body.Self.Health.Died += OnFell;

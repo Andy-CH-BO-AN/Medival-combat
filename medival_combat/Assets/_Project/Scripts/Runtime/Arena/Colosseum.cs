@@ -87,10 +87,12 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool braziersLit = true;
         [Tooltip("The public on the benches and those who stand about.")]
         [SerializeField] private bool crowd = true;
-        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
+        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into. In play they always are, but in a battle.")]
         [SerializeField] private bool gatesOpen;
-        [Tooltip("Riders can come in from the country, along the roads to the city's five gates, and under the stands every arch is open. With the gates open only.")]
+        [Tooltip("The roads to the city's five gates can be walked, and under the stands every arch is open, with the corridors and stairs behind them. With the gates open only; in play they are, but in a battle.")]
         [SerializeField] private bool roadsOpen;
+        /// <summary>The Germans come: everybody has fled, and the gates of the sand are ways through too. With the roads open only.</summary>
+        private bool _stormed;
 
         /// <summary>Where the gate to the fortress stands (degrees): seen from the start between two of the mounts, clear of the horses.</summary>
         public const float FortressGate = 318f;
@@ -183,7 +185,11 @@ namespace MedievalCombat.Arena
         {
             if (Application.isPlaying && OpensRoadsIn == gameObject.scene.name)
             {
-                (gatesOpen, roadsOpen) = (true, true);
+                (gatesOpen, roadsOpen, _stormed) = (true, true, true);
+            }
+            else if (Application.isPlaying && StaysShutIn != gameObject.scene.name)
+            {
+                gatesOpen = roadsOpen = true; // the same arena to start in and to fight a duel in (DuelMatch)
             }
 
             Rebuild();
@@ -255,7 +261,7 @@ namespace MedievalCombat.Arena
             _collision = null;
             if (gatesOpen)
             {
-                FoundCity(); // in a duel nobody can get out: there it waits until somebody looks (LateUpdate)
+                FoundCity(); // in a battle nobody can get out: there it waits until somebody looks (LateUpdate)
             }
         }
 
@@ -580,7 +586,7 @@ namespace MedievalCombat.Arena
         {
             // Two flanking the Imperial box on the terrace, facing the sand; mirrored so they answer each other. Where men
             // storm it they stand further off: else they would take up half the breadth of its stairs.
-            (float aside, float back) = roadsOpen ? (8.1f, 2.1f) : (6.6f, 1.9f);
+            (float aside, float back) = _stormed ? (8.1f, 2.1f) : (6.6f, 1.9f);
             foreach (float side in new[] { -1f, 1f })
             {
                 var position = new Vector3(side * aside, L.PodiumHeight, L.ArenaB + back);

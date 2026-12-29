@@ -68,7 +68,7 @@ namespace MedievalCombat.Arena
             if (_camera != null && Time.time >= _next)
             {
                 _next = Time.time + Every;
-                RomanCityView city = _colosseum.City; // none in a duel, where nobody gets out
+                RomanCityView city = _colosseum.City; // none in a battle, where nobody gets out
                 Look(_eye, city == null || (city.ArenaMoves && !city.Outside), _way);
             }
         }

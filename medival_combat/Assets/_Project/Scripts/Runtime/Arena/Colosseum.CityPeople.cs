@@ -16,7 +16,7 @@ namespace MedievalCombat.Arena
     {
         private void PeopleTheStreets()
         {
-            if (!crowd || roadsOpen || streetFolk == null || MaterialFor(Part.Folk) == null) // nobody strolls about when riders are coming
+            if (!crowd || _stormed || streetFolk == null || MaterialFor(Part.Folk) == null) // nobody strolls about when riders are coming
             {
                 return;
             }
@@ -195,6 +195,16 @@ namespace MedievalCombat.Arena
                 way.Add(L.Point(theta, L.OuterD + 1.4f));
                 int head = way.Count - 1;
                 way.Add(L.Point(theta, into + 1f));
+                if (RingOpen)
+                {
+                    // One sees them behind the arches: they go along the corridor there.
+                    float inside = (RingIn + RingOut) * 0.5f;
+                    foreach (float along in new[] { 0f, 5.6f, 11.2f })
+                    {
+                        way.Add(L.Point(C.Step(theta, side * along, L.OuterD), inside));
+                    }
+                }
+
                 float metres = 0f;
                 for (int i = 1; i <= head; i++)
                 {

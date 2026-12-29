@@ -734,6 +734,8 @@ namespace MedievalCombat.Tests
                 gate.Watch(new Vector3(0f, 0f, 4f), false);
                 Assert.That(gate.Watch(new Vector3(2.5f, 0f, 1f), false), Is.False, "beside it is the wall");
                 Assert.That(gate.Watch(new Vector3(0f, 0f, 2f), true), Is.True, "a mount is longer");
+                gate.Watch(new Vector3(0f, 0f, 4f), false);
+                Assert.That(gate.Watch(new Vector3(0f, 0f, -13f), false), Is.False, "a corridor runs under the stands behind it");
                 Assert.That(entered, Is.EqualTo(3));
             }
             finally
@@ -869,6 +871,22 @@ namespace MedievalCombat.Tests
             {
                 Assert.That(Time.realtimeSinceStartup, Is.LessThan(learnt), "nobody is there to step in for whoever is struck");
                 yield return null;
+            }
+
+            // Nothing is closed to him here that is open when the Germans come, though the public is there.
+            Assert.That(colosseum.HasPublic, Is.True);
+            (int tier, float degrees) = Colosseum.Stairways.First(stairs => stairs.tier == 1);
+            (float foot, float high) = Colosseum.FootOfTier(tier);
+            (Vector3 country, _) = InvasionRoads.From(0, InvasionRoads.Length - 10f);
+            foreach ((Vector3 place, string what) in new[]
+            {
+                (ColosseumLayout.Point(Mathf.PI * 0.5f, (Colosseum.RingIn + Colosseum.RingOut) * 0.5f), "the corridor behind the arches"),
+                (ColosseumLayout.Point(Mathf.PI * 0.5f, (Colosseum.InnerRingIn + Colosseum.InnerRingOut) * 0.5f), "the corridor under the seats"),
+                (ColosseumLayout.Point(degrees * Mathf.Deg2Rad, foot + 1f, high), "the stairs up to the seats"),
+                (country, "the country outside the gates"),
+            })
+            {
+                Assert.That(NavGround.Current.IsReachable(player.transform.position, place, riding: false), Is.True, $"he cannot get to {what}");
             }
 
             Assert.That(mob.IsRoused, Is.False, "nobody minds him who does nothing");

@@ -102,6 +102,7 @@ namespace MedievalCombat.Battles
         public static void Prepare(BattlePlan plan)
         {
             _next = plan;
+            Colosseum.StaysShutIn = plan?.Scene;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
@@ -111,6 +112,7 @@ namespace MedievalCombat.Battles
         {
             _next = null;
             Active = null;
+            Colosseum.StaysShutIn = null;
             SceneManager.sceneLoaded -= OnSceneLoaded;
         }
 
@@ -120,6 +122,7 @@ namespace MedievalCombat.Battles
             SceneManager.sceneLoaded -= OnSceneLoaded;
             BattlePlan plan = _next;
             _next = null;
+            Colosseum.StaysShutIn = null;
             if (plan == null || scene.name != plan.Scene)
             {
                 return; // he went somewhere else after all

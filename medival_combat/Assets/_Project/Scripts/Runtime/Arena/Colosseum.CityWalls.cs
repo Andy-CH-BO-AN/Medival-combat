@@ -492,7 +492,7 @@ namespace MedievalCombat.Arena
             Portcullis(slot, main.Arch, SlotIn, main.Top - 1.1f);
 
             // The leaves stand open against the sides of the passage; in an invasion doors hang there that a ram can break (CityDoors).
-            foreach (float s in roadsOpen ? new float[0] : new[] { -1f, 1f })
+            foreach (float s in _stormed ? new float[0] : new[] { -1f, 1f })
             {
                 MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron);
                 wood.Tint = OldOak * 0.85f;
@@ -549,7 +549,7 @@ namespace MedievalCombat.Arena
             }
 
             stone.Tint = Color.white;
-            For(Detail.Inside, () => Windlass(bay, front, ropes: !roadsOpen)); // elsewhere they are there to be cut
+            For(Detail.Inside, () => Windlass(bay, front, ropes: !_stormed)); // elsewhere they are there to be cut
             _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, (front + back) * 0.5f), bay.FacingOut, new Vector3(half * 2f, 4f, back - front)));
             foreach (float s in new[] { -1f, 1f })
             {

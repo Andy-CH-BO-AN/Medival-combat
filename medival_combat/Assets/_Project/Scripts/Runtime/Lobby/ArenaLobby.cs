@@ -244,6 +244,7 @@ namespace MedievalCombat.Lobby
             _combat = go.GetComponent<PlayerCombatInput>();
             _motor = go.GetComponent<FirstPersonMotor>();
             _motor.AddLook(new Vector2(0f, -pitch));
+            _motor.StepAt = place => _colosseum != null ? _colosseum.StepAt(place) : null; // from seat to seat
             _player.WeaponChanged += OnWeaponChanged;
             _player.SwingStarted += _ => OnStrike();
             _player.ThrustStarted += OnStrike;

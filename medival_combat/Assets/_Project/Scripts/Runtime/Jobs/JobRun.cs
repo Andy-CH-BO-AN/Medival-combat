@@ -185,7 +185,7 @@ namespace MedievalCombat.Jobs
             }
 
             _duel.Settlement = Settlement.Of(won, !_player.IsDead,
-            won ? "任務完成" : "任務失敗", won ? Duty.Job.Title + "，解決了" : "你倒下了，有人把你抬回城裡");
+            won ? "任務完成" : "任務失敗", won ? Duty.Job.Title + "，解決了" : _duel.PlayerLeft ? "你走進閘門，離開了比賽" : "你倒下了，有人把你抬回城裡");
         }
     }
 }

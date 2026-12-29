@@ -91,7 +91,7 @@ namespace MedievalCombat.Arena
         private Vector3 _seenFrom = new Vector3(0f, -999f, 0f), _seenTowards;
         private float _edge = 51f; // of the picture, left and right (degrees)
         private float _nearer = 1f, _edgeThen; // how much nearer things seemed when it was last decided, and the edge then
-        /// <summary>The two tunnels, and then the ways that are open in an invasion only.</summary>
+        /// <summary>The two tunnels, and then the ways from the gates of the sand, open in an invasion only.</summary>
         private static readonly float[] Ways = System.Linq.Enumerable.ToArray(Colosseum.WaysToTheSand);
         private readonly bool[] _facing = new bool[Ways.Length];
         private Environment.WeatherKind _weather; // when he left the arena
@@ -178,7 +178,7 @@ namespace MedievalCombat.Arena
             // Under the stands, when one can walk about there, both sides may show round the next corner.
             bool ring = _colosseum != null && _colosseum.RingOpen, under = _under = ring && _colosseum.IsUnderTheStands(eye, _under ? 0.5f : 1f, 0.5f);
             bool all = !Sparing || _outside || _up || under;
-            var ways = new Cone[ring ? Ways.Length : L.ExitTunnelDegrees.Length];
+            var ways = new Cone[_colosseum != null ? _colosseum.OpenWayCount : L.ExitTunnelDegrees.Length];
             bool anyWay = under;
             for (int i = 0; i < ways.Length; i++)
             {
