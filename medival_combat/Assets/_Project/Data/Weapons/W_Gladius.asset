@@ -30,7 +30,7 @@ MonoBehaviour:
   guardBladeDirection: {x: 0.18, y: 0.95, z: 0.28}
   windupTime: 0.28
   releaseTime: 0.18
-  recoveryTime: 0.32
+  recoveryTime: 0.25
   windupAngle: -100
   followThroughAngle: 70
   reach: 0.38
@@ -45,7 +45,7 @@ MonoBehaviour:
   canThrust: 1
   thrustWindupTime: 0.28
   thrustReleaseTime: 0.14
-  thrustRecoveryTime: 0.34
+  thrustRecoveryTime: 0.27
   thrustDrawBack: 0.05
   thrustExtension: 0.85
   thrustDamage: 32
@@ -59,7 +59,7 @@ MonoBehaviour:
   hookStun: 0.7
   crushesOneHandBlock: 0
   piercesOneHandBlock: 0
-  parryWindowScale: 1
+  parryWindowScale: 1.15
   defendStaminaScale: 1
   headHitKills: 1
   bareHanded: 0
