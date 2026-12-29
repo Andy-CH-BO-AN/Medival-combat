@@ -181,7 +181,7 @@ namespace MedievalCombat.Combat
         public Transform ShieldRig => shieldRig;
         /// <summary>A shield is in the left hand: carried, not broken, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && !ShieldBroken && weapon != null && !weapon.IsTwoHanded;
-        /// <summary>The shield he carried has been broken: he goes on without it until <see cref="MendShield"/>.</summary>
+        /// <summary>The shield he carried has been broken: until <see cref="MendShield"/> he is like one who never had any.</summary>
         public bool ShieldBroken => shield != null && _shieldWear >= shield.Durability;
         /// <summary>How much of his shield is left: 1 whole, 0 broken (or none).</summary>
         public float ShieldLeft => shield != null ? Mathf.Clamp01(1f - _shieldWear / shield.Durability) : 0f;
@@ -527,11 +527,25 @@ namespace MedievalCombat.Combat
             return true;
         }
 
-        /// <summary>His shield is whole again, for the next fight.</summary>
+        /// <summary>His shield is whole again, for the next fight. A spear that he took in both hands without it goes back to one.</summary>
         public void MendShield()
         {
+            bool wasBroken = ShieldBroken;
             _shieldWear = 0f;
             UpdateShieldVisibility();
+            if (!wasBroken || weapon == null || GripForShield(weapon) == weapon)
+            {
+                return;
+            }
+
+            if (CurrentPhase == Phase.Idle)
+            {
+                SetWeapon(GripForShield(weapon));
+            }
+            else
+            {
+                BeginChange(GripForShield(weapon), weapon.GripSwitchTime);
+            }
         }
 
         /// <summary>With a shield, a weapon that has a one-handed grip is held in one hand.</summary>
@@ -542,8 +556,8 @@ namespace MedievalCombat.Combat
                 : next;
         }
 
-        /// <summary>A two-handed weapon needs the left hand: not while carrying a shield.</summary>
-        public bool AllowsWithShield(WeaponDefinition next) => shield == null || next == null || !next.IsTwoHanded;
+        /// <summary>A two-handed weapon needs the left hand: not while carrying a shield. A broken one leaves it free.</summary>
+        public bool AllowsWithShield(WeaponDefinition next) => shield == null || ShieldBroken || next == null || !next.IsTwoHanded;
 
         /// <summary>
         /// Puts another weapon in hand at once, for setting a fighter up (spawn, duel start):

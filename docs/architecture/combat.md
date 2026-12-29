@@ -43,7 +43,7 @@
 
 **盾會碎**：`ShieldAbsorb` 每擋一下，除了耐力還扣盾的耐久（`WeaponDefinition.ShieldDamage` 對 `ShieldDefinition.Durability`）。
 
-- 扣完就碎：那一下仍算擋住，但人破防僵直。之後 `ShieldBroken` 是 `true`、`ShieldActive` 是 `false`，盾的模型和碰撞體關掉，改用手上的單手武器格擋。`Shield` 還在，所以仍不能換成雙手武器。
+- 扣完就碎：那一下仍算擋住，但人破防僵直。之後 `ShieldBroken` 是 `true`、`ShieldActive` 是 `false`，盾的模型和碰撞體關掉，一切跟沒帶盾一樣：用武器格擋、可以 parry、可以換單雙手和拿雙手武器。`Shield` 還記著原來那面，補好時長矛會自動換回單手。
 - 戰鬥中不恢復。`SetShield`、`Health.Revive` 和訓練場單挑開始時補滿（`MendShield`）；其他模式靠重新載入場景。
 - 踢、盾擊和拳頭不傷盾。所有人都適用，盾牆也會因此變薄。
 - 平舉的騎槍不看武器數值，照兩人沿槍身的相對速度算（`ShieldRules`）。被騎槍破防或打碎盾的人不扣槍傷，但會落馬或倒地。

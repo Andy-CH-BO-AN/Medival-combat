@@ -182,6 +182,30 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator WithoutHisBrokenShield_HeTakesTheSpearInBothHands_UntilItIsMended()
+        {
+            var oneHand = Load<WeaponDefinition>(SpearOneHandPath);
+            MeleeCombatant a = Fighter("A", new Vector3(0f, 0f, 9f), 180f);
+            MeleeCombatant b = Fighter("B", Vector3.zero, 0f, withShield: true);
+            Assert.That(b.Equip(oneHand), Is.True);
+            Assert.That(b.CanSwitchGrip, Is.False);
+            for (int blows = 0; b.ShieldActive; blows++)
+            {
+                Assert.That(blows, Is.LessThan(200), "it never breaks");
+                b.ResolveShieldContact(a);
+            }
+
+            yield return WaitPhase(b, MeleeCombatant.Phase.Idle, 3f);
+            Assert.That(b.TrySwitchGrip(), Is.True, "his left hand is free");
+            Assert.That(b.Weapon, Is.EqualTo(oneHand.AlternateGrip));
+            yield return WaitPhase(b, MeleeCombatant.Phase.Idle, 3f);
+
+            b.MendShield();
+            Assert.That(b.Weapon, Is.EqualTo(oneHand));
+            Assert.That(b.ShieldActive, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator Bash_BreaksARaisedGuard_WithoutHurting()
         {
             MeleeCombatant a = Fighter("A", Vector3.zero, 0f, withShield: true);
