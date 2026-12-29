@@ -124,6 +124,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.ShieldWorn += OnShieldWorn;
             MeleeCombatant.BladeDrawn += OnBladeDrawn;
             MountSteps.Any += OnMountStep;
             GamePause.Changed += OnPauseChanged;
@@ -135,6 +136,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.ShieldWorn -= OnShieldWorn;
             MeleeCombatant.BladeDrawn -= OnBladeDrawn;
             MountSteps.Any -= OnMountStep;
             GamePause.Changed -= OnPauseChanged;
@@ -323,6 +325,19 @@ namespace MedievalCombat.Feedback
                 case ContactType.Environment:
                     Play(ImpactFor(contact.Surface), contact.Point);
                     break;
+            }
+        }
+
+        /// <summary>A shield cracks when little of it is left, and breaks with a crash.</summary>
+        private void OnShieldWorn(MeleeCombatant bearer, float before, float now)
+        {
+            if (now <= 0f)
+            {
+                Play(SoundId.WoodCrash, bearer.ShieldRig.position, 0.55f, 1.35f, IsPlayer(bearer));
+            }
+            else if (before > ShieldRules.Cracked && now <= ShieldRules.Cracked)
+            {
+                Play(SoundId.HitWood, bearer.ShieldRig.position, 1f, 0.6f, IsPlayer(bearer));
             }
         }
 

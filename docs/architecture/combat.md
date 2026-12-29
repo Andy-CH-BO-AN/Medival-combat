@@ -41,6 +41,14 @@
 
 手斧砍在盾上會勾開盾（`hooksShield`）。
 
+**盾會碎**：`ShieldAbsorb` 每擋一下，除了耐力還扣盾的耐久（`WeaponDefinition.ShieldDamage` 對 `ShieldDefinition.Durability`）。
+
+- 扣完就碎：那一下仍算擋住，但人破防僵直。之後 `ShieldBroken` 是 `true`、`ShieldActive` 是 `false`，盾的模型和碰撞體關掉，改用手上的單手武器格擋。`Shield` 還在，所以仍不能換成雙手武器。
+- 戰鬥中不恢復。`SetShield`、`Health.Revive` 和訓練場單挑開始時補滿（`MendShield`）；其他模式靠重新載入場景。
+- 踢、盾擊和拳頭不傷盾。所有人都適用，盾牆也會因此變薄。
+- 平舉的騎槍不看武器數值，照兩人沿槍身的相對速度算（`ShieldRules`）。被騎槍破防或打碎盾的人不扣槍傷，但會落馬或倒地。
+- `ShieldWorn` 事件給聲音、木屑和 HUD 用；剩 `ShieldRules.Cracked` 以下時提醒。
+
 ## 耐力
 
 `Stamina`。格擋、盾擋、佯攻、盾擊、踢都會扣。盔甲重量降低恢復速度。數值在戰鬥元件和武器資產上，不要抄進測試。

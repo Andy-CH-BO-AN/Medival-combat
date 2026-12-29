@@ -53,6 +53,7 @@ MonoBehaviour:
   couchable: 1
   blockStaminaScale: 1
   shieldStaminaScale: 1
+  shieldDamage: 7
   hooksShield: 0
   hookStun: 0.7
   crushesOneHandBlock: 0

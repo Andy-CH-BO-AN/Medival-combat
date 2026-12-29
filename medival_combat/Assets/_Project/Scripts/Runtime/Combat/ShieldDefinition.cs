@@ -6,7 +6,7 @@ namespace MedievalCombat.Combat
     /// A shield carried in the left hand next to a one-handed weapon. Raised (the Block button) it
     /// covers a wider arc than a weapon for less stamina, but cannot parry. Its face stops blows
     /// that reach it even while lowered, for the same stamina. R drives it forward in a bash that
-    /// breaks a guard and staggers. Poses are in the fighter's view space; the shield's +Z is its
+    /// breaks a guard and staggers. Every blow it stops wears it, and worn out it breaks. Poses are in the fighter's view space; the shield's +Z is its
     /// face and its origin is the hand grip.
     /// </summary>
     [CreateAssetMenu(menuName = "Medieval Combat/Shield Definition", fileName = "S_NewShield")]
@@ -20,6 +20,8 @@ namespace MedievalCombat.Combat
         [Tooltip("Attacks from within this angle of where you look are caught by the raised shield.")]
         [SerializeField, Range(10f, 180f)] private float blockHalfAngle = 80f;
         [SerializeField, Min(0f)] private float blockStaminaCost = 12f;
+        [Tooltip("How much shield damage it takes before it breaks. It is whole again in the next fight.")]
+        [SerializeField, Min(1f)] private float durability = 120f;
 
         [Header("Bash")]
         [SerializeField, Min(0.01f)] private float bashWindupTime = 0.18f;
@@ -45,6 +47,7 @@ namespace MedievalCombat.Combat
         public GameObject ModelPrefab => modelPrefab;
         public float BlockHalfAngle => blockHalfAngle;
         public float BlockStaminaCost => blockStaminaCost;
+        public float Durability => durability;
         public float BashWindupTime => bashWindupTime;
         public float BashReleaseTime => bashReleaseTime;
         public float BashRecoveryTime => bashRecoveryTime;

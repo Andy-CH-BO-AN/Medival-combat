@@ -118,6 +118,12 @@ namespace MedievalCombat.Arena
             }
 
             _fighting = instructor;
+            _player.MendShield();
+            if (instructor.TryGetComponent(out MeleeCombatant man))
+            {
+                man.MendShield();
+            }
+
             if (instructor.TryGetComponent(out DuelistBrain brain))
             {
                 brain.Profile = DuelSettings.Profile(Duty.Difficulty);

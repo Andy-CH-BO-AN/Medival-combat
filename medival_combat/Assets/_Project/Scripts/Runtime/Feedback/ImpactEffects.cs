@@ -37,6 +37,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.ShieldWorn += OnShieldWorn;
             MountSteps.Any += OnMountStep;
             EffectSettings.BloodChanged += OnBloodChanged;
         }
@@ -45,6 +46,7 @@ namespace MedievalCombat.Feedback
         {
             MeleeCombatant.AnyHitLanded -= OnHitLanded;
             MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.ShieldWorn -= OnShieldWorn;
             MountSteps.Any -= OnMountStep;
             EffectSettings.BloodChanged -= OnBloodChanged;
         }
@@ -103,6 +105,15 @@ namespace MedievalCombat.Feedback
             }
 
             PlayAll(library.Hoof, ground.point, Vector3.up * 1.2f - step.Mount.transform.forward);
+        }
+
+        /// <summary>Splinters fly when a shield breaks.</summary>
+        private void OnShieldWorn(MeleeCombatant bearer, float before, float now)
+        {
+            for (int i = 0; i < 3 && now <= 0f; i++)
+            {
+                PlaySurface(SurfaceKind.Wood, bearer.ShieldRig.position, bearer.ShieldRig.forward);
+            }
         }
 
         private void OnContact(CombatContact contact)

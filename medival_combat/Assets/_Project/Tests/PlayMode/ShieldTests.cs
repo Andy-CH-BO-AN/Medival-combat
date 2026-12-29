@@ -152,6 +152,35 @@ namespace MedievalCombat.Tests
             Assert.That(b.ShieldHold, Is.EqualTo(ShieldHold.AtHisSide), "beaten back, he still holds it up");
         }
 
+        /// <summary>The blow that breaks it still does not hurt him; then he guards with his sword, until he has it back.</summary>
+        [Test]
+        public void WornOut_ItBreaks_AndHeGoesOnWithoutIt_UntilHeIsRevived()
+        {
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f, withShield: true);
+            GameObject model = b.ShieldModel;
+            var last = MeleeCombatant.DefenseResult.None;
+            int blows = 0;
+            while (b.ShieldActive)
+            {
+                Assert.That(++blows, Is.LessThan(200), "it never breaks");
+                b.Stamina.Refill();
+                last = b.ResolveShieldContact(a);
+                Assert.That(last, Is.EqualTo(b.ShieldActive ? MeleeCombatant.DefenseResult.Blocked : MeleeCombatant.DefenseResult.GuardBroken));
+            }
+
+            Assert.That(blows, Is.GreaterThan(1), "the first blow of a sword breaks it");
+            Assert.That(b.ShieldBroken, Is.True);
+            Assert.That(b.IsStunned, Is.True, "it leaves him open");
+            Assert.That(model.activeSelf, Is.False, "he still holds it");
+            Assert.That(b.ResolveShieldContact(a), Is.EqualTo(MeleeCombatant.DefenseResult.None));
+
+            b.Health.Revive();
+            Assert.That(b.ShieldActive, Is.True);
+            Assert.That(b.ShieldLeft, Is.EqualTo(1f));
+            Assert.That(model.activeSelf, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator Bash_BreaksARaisedGuard_WithoutHurting()
         {

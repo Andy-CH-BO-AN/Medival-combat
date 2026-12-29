@@ -239,7 +239,7 @@ namespace MedievalCombat.Combat
                 return false;
             }
 
-            if (shield == null)
+            if (shield == null && bearer.ShieldActive)
             {
                 // Caught by a raised shield the straight line passed beside: it sticks where the shield is nearest.
                 ShieldFace face = bearer.ShieldRig != null ? bearer.ShieldRig.GetComponentInChildren<ShieldFace>() : null;
@@ -247,7 +247,15 @@ namespace MedievalCombat.Combat
                 point = shield != null ? shield.ClosestPoint(_from) : point;
             }
 
-            Stick(shield, point, along, SurfaceKind.Wood);
+            if (bearer.ShieldActive)
+            {
+                Stick(shield, point, along, SurfaceKind.Wood);
+            }
+            else
+            {
+                Glance(point, along, -along); // it broke the shield: nothing is left to stick in
+            }
+
             Contact(result == MeleeCombatant.DefenseResult.GuardBroken ? ContactType.GuardBroken : ContactType.Blocked,
                 point, along, bearer, SurfaceKind.Wood);
             return true;

@@ -137,6 +137,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("thrustPreference").floatValue = 0f;
             so.FindProperty("couchable").boolValue = false;
             so.FindProperty("parryWindowScale").floatValue = 1.5f;
+            SetAgainstShields(so, 1.2f, 9f);
             so.FindProperty("blockStaminaScale").floatValue = 1.2f;
             SetGuard(so, new Vector3(0.22f, -0.44f, 0.3f), new Vector3(0.15f, 0.9f, 0.4f));
         }
@@ -177,6 +178,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("couchable").boolValue = false;
             so.FindProperty("headHitKills").boolValue = false;
             so.FindProperty("defendStaminaScale").floatValue = 1.6f;
+            SetAgainstShields(so, 0.5f, 0f);
             SetGuard(so, new Vector3(0.17f, -0.19f, 0.36f), new Vector3(-0.1f, 0.3f, 1f));
         }
 
@@ -244,6 +246,7 @@ namespace MedievalCombat.EditorTools
                 so.FindProperty("holdStamina").floatValue = 10f;
                 so.FindProperty("drawMoveScale").floatValue = 0.65f;
                 so.FindProperty("drawStrength").floatValue = 0.85f;
+                SetAgainstShields(so, 0.6f, 3f);
             });
 
         /// <summary>
@@ -261,6 +264,7 @@ namespace MedievalCombat.EditorTools
                 so.FindProperty("holdStamina").floatValue = 19f;
                 so.FindProperty("drawMoveScale").floatValue = 0.4f;
                 so.FindProperty("drawStrength").floatValue = 1.2f;
+                SetAgainstShields(so, 1f, 6f);
             });
 
         /// <summary>A bow with limbs of its own, and the string, arrows, quiver and side arm of <paramref name="bow"/>.</summary>
@@ -303,7 +307,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("bladeEnd").floatValue = 0.5f;
             so.FindProperty("releaseTime").floatValue = 0.14f;
             so.FindProperty("recoveryTime").floatValue = 1.05f; // taking and nocking the next arrow
-            so.FindProperty("shieldStaminaScale").floatValue = 0.8f;
+            SetAgainstShields(so, 0.8f, 4f);
             SetGuard(so, new Vector3(-0.16f, -0.3f, 0.46f), new Vector3(0.5f, 0.85f, 0.15f));
             SetBodyGuard(so, new Vector3(-0.27f, -0.68f, 0.24f), new Vector3(-0.06f, 0.98f, 0.16f));
         }
@@ -491,7 +495,7 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("referenceSpeed").floatValue = 12f;
             so.FindProperty("canThrust").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.2f;
-            so.FindProperty("shieldStaminaScale").floatValue = 2f;
+            SetAgainstShields(so, 1.6f, 20f);
             so.FindProperty("hooksShield").boolValue = true;
             so.FindProperty("hookStun").floatValue = 0.7f;
             so.FindProperty("risingSwings").boolValue = false;
@@ -511,12 +515,19 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("speedFactorRange").vector2Value = new Vector2(0.75f, 1.3f);
             so.FindProperty("canThrust").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.8f;
-            so.FindProperty("shieldStaminaScale").floatValue = 1.8f;
+            SetAgainstShields(so, 2.6f, 40f);
             so.FindProperty("crushesOneHandBlock").boolValue = true;
             SetGuard(so, new Vector3(0.26f, -0.52f, 0.32f), new Vector3(0.2f, 0.8f, 0.55f));
             so.FindProperty("risingSwings").boolValue = false;
             // The long haft turns in the hands as it swings.
             so.FindProperty("haftRoll").floatValue = 120f;
+        }
+
+        /// <summary>What it costs to stop it with a shield: the bearer's stamina, and the shield's durability.</summary>
+        private static void SetAgainstShields(SerializedObject so, float staminaScale, float damage)
+        {
+            so.FindProperty("shieldStaminaScale").floatValue = staminaScale;
+            so.FindProperty("shieldDamage").floatValue = damage;
         }
 
         /// <summary>Only the head cuts; the haft hits weakly.</summary>
@@ -579,6 +590,7 @@ namespace MedievalCombat.EditorTools
             SetThrust(so, windup: 0.38f, release: 0.17f, recovery: 0.46f, drawBack: 0f, extension: 0.6f, damage: 48f);
             so.FindProperty("thrustPreference").floatValue = 0.5f;
             so.FindProperty("blockStaminaScale").floatValue = 1.3f;
+            SetAgainstShields(so, 1.3f, 12f);
         }
 
         private static void ConfigureBannerLance(SerializedObject so)
@@ -590,6 +602,7 @@ namespace MedievalCombat.EditorTools
             // Three metres of pole with a flag on it is for thrusting.
             so.FindProperty("swings").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.4f;
+            SetAgainstShields(so, 1.2f, 10f);
         }
 
         /// <summary>A model prefab WM_{name} from Models/Weapons/{name} at full size.</summary>
@@ -690,6 +703,7 @@ namespace MedievalCombat.EditorTools
             RaiseToTheEyes(so, height);
             so.FindProperty("blockHalfAngle").floatValue = 85f;
             so.FindProperty("blockStaminaCost").floatValue = 11f;
+            so.FindProperty("durability").floatValue = 140f;
             so.FindProperty("bashWindupTime").floatValue = 0.21f;
             so.FindProperty("bashRecoveryTime").floatValue = 0.55f;
         }
@@ -700,6 +714,7 @@ namespace MedievalCombat.EditorTools
             TallShield(so, 1.05f);
             so.FindProperty("blockHalfAngle").floatValue = 76f;
             so.FindProperty("blockStaminaCost").floatValue = 10f;
+            so.FindProperty("durability").floatValue = 110f;
         }
 
         private static void RoundShield(SerializedObject so)
@@ -707,6 +722,7 @@ namespace MedievalCombat.EditorTools
             RaiseToTheEyes(so, 0.8f);
             so.FindProperty("blockHalfAngle").floatValue = 72f;
             so.FindProperty("blockStaminaCost").floatValue = 12f;
+            so.FindProperty("durability").floatValue = 100f;
             so.FindProperty("bashWindupTime").floatValue = 0.15f;
             so.FindProperty("bashRecoveryTime").floatValue = 0.42f;
         }
@@ -748,6 +764,7 @@ namespace MedievalCombat.EditorTools
             SetBlade(so, OneHandGrip);
             SetSwing(so, windup: 0.36f, release: 0.26f, recovery: 0.42f, damage: 16f);
             SetThrust(so, windup: 0.34f, release: 0.17f, recovery: 0.42f, drawBack: 0.05f, extension: 0.55f, damage: 38f);
+            SetAgainstShields(so, 1f, 7f);
             SetGuard(so, new Vector3(0.26f, -0.32f, 0.22f), new Vector3(-0.05f, 0.1f, 1f));
             SetBodyGuard(so, new Vector3(0.27f, -0.76f, 0.08f), new Vector3(0f, 0.12f, 1f));
             // Held at mid-shaft, a swing sweeps the butt through the wielder's own head and chest.
@@ -764,6 +781,7 @@ namespace MedievalCombat.EditorTools
             SetBlade(so, TwoHandGrip);
             SetSwing(so, windup: 0.34f, release: 0.24f, recovery: 0.4f, damage: 22f);
             SetThrust(so, windup: 0.3f, release: 0.15f, recovery: 0.36f, drawBack: 0f, extension: 0.6f, damage: 46f);
+            SetAgainstShields(so, 1.1f, 9f);
             SetGuard(so, new Vector3(0.2f, -0.36f, 0.02f), new Vector3(-0.12f, 0.12f, 1f));
             // The right hand hangs by the hip, a little behind it, and the shaft runs forward and
             // across the body (left side leading), as a spearman stands: so the left hand, 0.45 m
