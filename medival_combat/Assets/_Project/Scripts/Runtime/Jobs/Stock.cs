@@ -29,5 +29,25 @@ namespace MedievalCombat.Jobs
         public WeaponCatalog Weapons => weapons;
         public MountRoster Mounts => mounts;
         public PropMaterials Materials => materials;
+
+        /// <summary>The body and the arms of this one, for a guard. False if he or what he carries is not there.</summary>
+        public static bool TryDress(Foe man, out GameObject look, out WeaponDefinition weapon, out ShieldDefinition shield)
+        {
+            (look, weapon, shield) = (null, null, null);
+            Stock stock = Found;
+            if (stock == null || stock.soldiers == null || stock.weapons == null)
+            {
+                return false;
+            }
+
+            int body = stock.soldiers.Find(man.Look), arm = stock.weapons.Find(man.Weapon);
+            if (body < 0 || arm < 0)
+            {
+                return false;
+            }
+
+            (look, weapon, shield) = (stock.soldiers.Prefabs[body], stock.weapons.Get(arm), stock.weapons.Shield(stock.weapons.FindShield(man.Shield)));
+            return true;
+        }
     }
 }

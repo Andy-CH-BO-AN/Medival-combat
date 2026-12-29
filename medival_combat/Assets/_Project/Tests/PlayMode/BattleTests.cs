@@ -8,6 +8,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Battles;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using MedievalCombat.Sieges;
@@ -293,8 +294,11 @@ namespace MedievalCombat.Tests
             Assert.That(posted.Min(p => p.y), Is.GreaterThan(FortressLayout.WallTop - 0.5f), "all are up on the walls and towers");
 
             Assert.That(match.Standing(true), Is.EqualTo(60), "the elite come on top of those who hold it");
-            IEnumerable<SoldierTier> guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).Select(m => m.GetComponentInChildren<SoldierStats>().Body.tier);
-            Assert.That(guards, Is.EqualTo(Enumerable.Repeat(SoldierTier.Elite, 10)));
+            MeleeCombatant[] guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).ToArray();
+            Assert.That(guards.Length, Is.EqualTo(10));
+            Assert.That(guards.Select(g => g.Tier), Is.All.GreaterThanOrEqualTo(SoldierTier.Elite));
+            int knight = Load<SoldierRoster>("Data/SoldierRoster.asset").Find(TownBook.Knight.Look);
+            Assert.That(guards.Select(g => g.GetComponent<SoldierBody>().LookIndex), Does.Contain(knight), "the knight stands among them");
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>

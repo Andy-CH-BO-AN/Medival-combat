@@ -46,6 +46,7 @@ namespace MedievalCombat.EditorTools
             ["DragonOathguard"] = Set(Plate, true, Mail, Leather, Plate, Leather, Leather),
             ["IronbloodWarlord"] = Set(None, false, Mail, Leather, Leather, Leather, Leather),
             ["ShadowWarden"] = Set(None, false, Leather, Leather, Leather, None, None),
+            ["PlateKnight"] = Set(Plate, false, Plate, Plate, Plate, Plate, Plate),
         };
 
         private static ArmourSet Set(ArmourMaterial head, bool openFace, ArmourMaterial torso, ArmourMaterial upperArm,
@@ -57,8 +58,8 @@ namespace MedievalCombat.EditorTools
         /// <summary>
         /// How strong each one is: who looks it, is. The Romans' officers last by plate and breath; the
         /// berserker is quick and hits hard, with next to nothing on him. The strongest of the North can break
-        /// down a man in iron, with a great axe or a spear. Anyone not listed is a common
-        /// soldier.
+        /// down a man in iron, with a great axe or a spear. The knight in plate from head to foot is beyond them all,
+        /// and costs as much. Anyone not listed is a common soldier.
         /// </summary>
         private static readonly Dictionary<string, BodyStats> Strengths = new Dictionary<string, BodyStats>
         {
@@ -75,6 +76,7 @@ namespace MedievalCombat.EditorTools
             ["VikingChampion"] = Body(SoldierTier.Hero, 135f, 125f, 1.1f, 1.68f),
             ["DragonOathguard"] = Body(SoldierTier.Hero, 130f, 115f, 1f, 1.62f),
             ["IronbloodWarlord"] = Body(SoldierTier.Hero, 145f, 120f, 1.03f, 1.75f),
+            ["PlateKnight"] = Body(SoldierTier.Hero, 160f, 135f, 1.05f, 1.8f),
         };
 
         private static BodyStats Body(SoldierTier tier, float health, float stamina, float speed, float strength) => new BodyStats
@@ -141,6 +143,7 @@ namespace MedievalCombat.EditorTools
             ("NordicWarrior", "北地平民"),
             ("ShadowWarden", "暗影守望者"),
             ("Bandit", "荒道劫匪"),
+            ("PlateKnight", "聖十字騎士"),
         };
 
         public static readonly string[] Names = Roster.Select(r => r.folder).ToArray();
@@ -211,6 +214,62 @@ namespace MedievalCombat.EditorTools
             GameObject[] prefabs = Names.Select(n => BuildOne(n, controller)).ToArray();
             BuildRoster(prefabs);
             return prefabs;
+        }
+
+        private static readonly string[] Fighters = { "Player", "Duelist", "SparringDummy", "TrainingMannequin" };
+
+        /// <summary>
+        /// Builds only those of <see cref="Roster"/> who have no prefab yet, and puts them at the end of the
+        /// menus' list and of the bodies the fighters' prefabs can wear. Everybody else stays as he is:
+        /// <see cref="Build"/> would write every file anew.
+        /// </summary>
+        [MenuItem("Medieval Combat/Add New Soldiers")]
+        public static void AddNew()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SoldierAnimationBuilder.ControllerPath);
+            if (controller == null)
+            {
+                throw new System.InvalidOperationException($"Missing {SoldierAnimationBuilder.ControllerPath}");
+            }
+
+            string[] added = Names.Where(n => AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Soldier_{n}.prefab") == null).ToArray();
+            foreach (string name in added)
+            {
+                BuildOne(name, controller);
+            }
+
+            GameObject[] prefabs = LoadPrefabs();
+            BuildRoster(prefabs);
+            foreach (string fighter in Fighters)
+            {
+                string path = $"Assets/_Project/Prefabs/{fighter}.prefab";
+                GameObject root = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    var body = new SerializedObject(root.GetComponentInChildren<SoldierBody>(true));
+                    SerializedProperty looks = body.FindProperty("looks");
+                    if (looks.arraySize == prefabs.Length)
+                    {
+                        continue;
+                    }
+
+                    looks.arraySize = prefabs.Length;
+                    for (int i = 0; i < prefabs.Length; i++)
+                    {
+                        looks.GetArrayElementAtIndex(i).objectReferenceValue = prefabs[i];
+                    }
+
+                    body.ApplyModifiedPropertiesWithoutUndo();
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[SoldiersBuilder] added: {(added.Length > 0 ? string.Join(", ", added) : "nobody")}");
         }
 
         public static SoldierRoster LoadRoster() => AssetDatabase.LoadAssetAtPath<SoldierRoster>(RosterPath);

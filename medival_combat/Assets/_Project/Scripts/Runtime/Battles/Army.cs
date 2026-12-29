@@ -105,7 +105,7 @@ namespace MedievalCombat.Battles
             }
         }
 
-        /// <summary>So many of the elite, each with a sword and a shield.</summary>
+        /// <summary>So many of the elite, each with a sword and a shield; the first is the knight whose fortress it is.</summary>
         public static List<FighterPick> Elite(int men, SoldierRoster soldiers, WeaponCatalog weapons, Random rng)
         {
             List<int> bodies = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Elite);
@@ -115,6 +115,11 @@ namespace MedievalCombat.Battles
                 FighterPick man = Arm(TroopKind.Sword, false, weapons, null, rng);
                 man.Look = bodies[rng.Next(bodies.Count)];
                 elite.Add(man);
+            }
+
+            if (men > 0 && soldiers.Find(TownBook.Knight.Look) >= 0)
+            {
+                elite[0] = TownBook.Knight.Pick(soldiers, weapons, null);
             }
 
             return elite;
