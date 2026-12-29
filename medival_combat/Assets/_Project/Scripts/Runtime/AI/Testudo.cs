@@ -7,8 +7,8 @@ namespace MedievalCombat.AI
     /// <summary>
     /// A squad that has closed up behind and under its shields. The front rank holds them before it, the men at
     /// either end turn outwards and walk sideways, everybody else has his over his head. It goes at a slow walk
-    /// and turns slowly. Who falls is replaced from behind; two gaps one soon after the other break it. Its back
-    /// is open.
+    /// and turns slowly. Who falls is replaced from behind, and whoever loses his shield in the front or at an end
+    /// changes places with one who still has his; two gaps one soon after the other break it. Its back is open.
     ///
     /// It knows the places and who has which; where the whole of it goes is the squad's affair
     /// (<see cref="Squad.March"/>), and how a man stands in it his own (DuelistBrain.Ranks.cs).
@@ -37,6 +37,8 @@ namespace MedievalCombat.AI
             public bool IsGuests;
             public bool WasDown;
             public float EmptySince;
+            /// <summary>Since when a shield is needed here and its man has none; 0: that is not so.</summary>
+            public float BareSince;
         }
 
         private readonly Squad _squad;
@@ -204,6 +206,7 @@ namespace MedievalCombat.AI
 
             Welcome();
             CloseUp();
+            Relieve();
             IsBroken |= shields < FewestShields;
         }
 
@@ -239,6 +242,55 @@ namespace MedievalCombat.AI
                 // He steps up, and the hole he leaves is filled at once by the one behind him.
                 (_places[i], _places[heir]) = (_places[heir], _places[i]);
             }
+        }
+
+        /// <summary>Whoever stands in the front or at an end without a shield changes places with one from under the others'.</summary>
+        private void Relieve()
+        {
+            for (int i = 0; i < _places.Count; i++)
+            {
+                Place place = _places[i];
+                if (place.Man == null || !IsOuter(i) || place.Man.Self.ShieldActive)
+                {
+                    place.BareSince = 0f;
+                    continue;
+                }
+
+                if (place.BareSince <= 0f)
+                {
+                    place.BareSince = Time.time;
+                }
+
+                int spare = Time.time < place.BareSince + ClosesUp ? -1 : SpareFor(i);
+                if (spare >= 0)
+                {
+                    place.BareSince = 0f;
+                    (_places[i], _places[spare]) = (_places[spare], place);
+                }
+            }
+        }
+
+        /// <summary>Of those in the middle who have a shield and are on their feet: the man right behind, or else the nearest; -1: nobody.</summary>
+        private int SpareFor(int place)
+        {
+            int nearest = -1;
+            float least = float.PositiveInfinity;
+            for (int i = 0; i < _places.Count; i++)
+            {
+                DuelistBrain man = _places[i].Man;
+                if (man == null || IsOuter(i) || !man.Self.ShieldActive || man.IsDown)
+                {
+                    continue;
+                }
+
+                float far = i == place + _files ? 0f : (At(i) - At(place)).sqrMagnitude;
+                if (far < least)
+                {
+                    (nearest, least) = (i, far);
+                }
+            }
+
+            return nearest;
         }
 
         /// <summary>The man right behind, if he has a shield or none is needed there; otherwise the last who has; -1: nobody.</summary>

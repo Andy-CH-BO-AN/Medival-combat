@@ -131,6 +131,36 @@ namespace MedievalCombat.Tests
             Assert.That(men.Where(m => !m.IsDead).Select(m => m.ShieldHold), Is.All.EqualTo(ShieldHold.AtHisSide), "their shields are their own again");
         }
 
+        [UnityTest]
+        public IEnumerator WhoLosesHisShieldInTheFrontRank_ChangesPlacesWithOneWhoHasHis()
+        {
+            var men = new List<MeleeCombatant>();
+            yield return Close(men);
+            Squad squad = men[0].GetComponent<DuelistBrain>().Squad;
+            int PlaceOf(MeleeCombatant man) => squad.Shell.PlaceOf(man.GetComponent<DuelistBrain>());
+            MeleeCombatant bare = men.Find(m => PlaceOf(m) == 1);
+            MeleeCombatant enemy = _world.Fighter(new Vector3(0f, 0f, 40f), 180f, "W_GreatAxe");
+            enemy.Side = Sides.Second;
+            for (int blows = 0; bare.ShieldActive; blows++)
+            {
+                Assert.That(blows, Is.LessThan(200), "his shield never breaks");
+                bare.ResolveShieldContact(enemy);
+            }
+
+            float end = Time.time + 4f;
+            MeleeCombatant now = bare;
+            while (now == null || now == bare || Off(squad, now) > 0.2f || now.ShieldHold != ShieldHold.High)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "nobody took his place with a shield");
+                yield return null;
+                Assert.That(squad.Shell, Is.Not.Null, "one broken shield does not break the ranks");
+                now = men.Find(m => PlaceOf(m) == 1);
+            }
+
+            Assert.That(PlaceOf(bare), Is.GreaterThanOrEqualTo(0), "he is still one of them");
+            Assert.That(squad.Shell.HoldOf(PlaceOf(bare)), Is.EqualTo(ShieldHold.Overhead), "in the middle, under the others' shields");
+        }
+
         /// <summary>They stand 60 m apart, in the open: the riders go through them side by side and gather again beyond.</summary>
         [UnityTest]
         public IEnumerator AWedge_ChargesTogetherWithoutCrowding_AndGathersAgainBeyondThem()
