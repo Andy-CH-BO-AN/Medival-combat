@@ -55,7 +55,7 @@ F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
 
 ## 城外的路
 
-開場（執行時 `gatesOpen` 的競技場）和入侵都會打開 `roadsOpen`，只有單挑不開。入侵另外多 `_stormed`（`Colosseum.OpenTheRoads()` 或 `OpensRoadsIn`）：沒有路人和觀眾、沙地的閘門通到走廊、城門換成撞得破的門板。五座門外各多一條走得上去的帶子，長 200 公尺、寬 44 公尺，過河的橋上縮到 7 公尺多。南邊三座門前再各多一塊空地給雲梯走（`InvasionRoads.HasField`）。
+開場、單挑和入侵都會打開 `roadsOpen`，只有會戰不開。入侵另外多 `_stormed`（`Colosseum.OpenTheRoads()` 或 `OpensRoadsIn`）：沒有路人和觀眾、沙地的閘門通到走廊、城門換成撞得破的門板。五座門外各多一條走得上去的帶子，長 200 公尺、寬 44 公尺，過河的橋上縮到 7 公尺多。南邊三座門前再各多一塊空地給雲梯走（`InvasionRoads.HasField`）。
 
 - `InvasionRoads` 算帶子在哪：每 4 公尺一站，`From(門, 離門幾公尺)` 給位置和進城的方向，`Ground` 是整場要算路的範圍。
 - `Colosseum.Invasion` 把畫好的地形、路面和橋面同時放進碰撞，所以腳踩的就是看到的；兩邊和盡頭是看不見的牆，玩家也走得出去。帶子裡不種樹、不蓋農莊。

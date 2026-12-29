@@ -230,7 +230,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>
-        /// Shut, the wall is whole at every gate, which is what holds a fight in. Open, one can step into
+        /// Shut, the wall is whole at every gate, which is what holds a battle in. Open, one can step into
         /// the passages as far as the doors (the gate under the Imperial box stays shut).
         /// </summary>
         private void BuildPodiumCollision(List<Opening> openings)

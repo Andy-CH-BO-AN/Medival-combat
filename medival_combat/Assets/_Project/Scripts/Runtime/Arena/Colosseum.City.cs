@@ -140,7 +140,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        /// <summary>Whoever climbs to the top of the stands can look out, in a duel too: then there has to be a city.</summary>
+        /// <summary>Whoever climbs to the top of the stands can look out, in a battle too: then there has to be a city.</summary>
         private void LateUpdate()
         {
             if (_city != null || _generated == null || !Application.isPlaying)

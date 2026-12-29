@@ -9,7 +9,7 @@ namespace MedievalCombat.Arena
     /// <summary>
     /// The stairs under the seats, where one can walk about there: from the inner corridor up to the doorways on the
     /// terrace, and from the outer one, twice as long, to those of the second tier. A doorway that has a way to the
-    /// sand right under it stays shut, and so do those of the top tier. (In a duel all have plank doors.)
+    /// sand right under it stays shut, and so do those of the top tier. (In a battle all have plank doors.)
     /// </summary>
     public sealed partial class Colosseum
     {
@@ -155,7 +155,7 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// The seats as ground for those on foot who step from one to the next: a slope over their edges, which is there
-        /// only for finding the way (<see cref="AI.NavGround"/> knows no step as high as a seat). Null in a duel.
+        /// only for finding the way (<see cref="AI.NavGround"/> knows no step as high as a seat). Null in a battle.
         /// </summary>
         public List<NavMeshBuildSource> SeatSlopes => _seatSlopes == null ? null : new List<NavMeshBuildSource>
         {

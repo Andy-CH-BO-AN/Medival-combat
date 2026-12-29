@@ -39,7 +39,7 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// The open tunnels: a brick vault on stone ribs all the way under the stands, low under the terrace
-        /// and higher under the seats. (Their mouths, and the doors that shut them for a duel, are with the
+        /// and higher under the seats. (Their mouths, and the doors that shut them for a battle, are with the
         /// gates and the outer wall.) Where there is a corridor they open into it, and go on behind it.
         /// </summary>
         private void BuildExitTunnels()

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
+using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
@@ -381,6 +382,38 @@ namespace MedievalCombat.Tests
             Assert.That(match.Player.IsDead, Is.True, "no respawn in a duel");
             Assert.That(vitals.RespawnCountdown, Is.EqualTo(0f));
             Assert.That(match.ShowingResult, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Duel_WalkingIntoAGateLoses_ButNotClimbingToTheSeats([Values(22.5f, 240f)] float degrees)
+        {
+            yield return Load(DuelPath);
+            yield return null;
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            Assert.That(colosseum.GatesOpen && colosseum.RingOpen, Is.True, "the arena one starts in");
+            match.CountdownSeconds = 0f;
+            yield return null;
+            yield return null;
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Fighting));
+            match.Opponent.enabled = false; // he does not get in the way
+
+            float theta = degrees * Mathf.Deg2Rad;
+            var motor = match.Player.GetComponent<FirstPersonMotor>();
+            foreach (Vector3 place in new[] { ColosseumLayout.Point(theta, -1f, 0.05f), ColosseumLayout.Point(theta, 1.5f, ColosseumLayout.PodiumHeight + 0.05f) })
+            {
+                motor.Teleport(place, 0f);
+                yield return null;
+                yield return null;
+                Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Fighting), $"still in it at {place}");
+            }
+
+            motor.Teleport(ColosseumLayout.Point(theta, 1f, 0.05f), 0f);
+            yield return null;
+            yield return null;
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
+            Assert.That((match.PlayerWon, match.PlayerLeft, match.Player.IsDead), Is.EqualTo((false, true, false)));
+            Assert.That(match.Player.GetComponent<PlayerInputReader>().Suppressed, Is.True, "he goes no further");
         }
 
         // ------------------------------------------------------------------ pause

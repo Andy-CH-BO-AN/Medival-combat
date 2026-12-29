@@ -87,9 +87,9 @@ namespace MedievalCombat.Arena
         [SerializeField] private bool braziersLit = true;
         [Tooltip("The public on the benches and those who stand about.")]
         [SerializeField] private bool crowd = true;
-        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into.")]
+        [Tooltip("The portcullises are up, except under the Imperial box: the gates can be walked into. In play they always are, but in a battle.")]
         [SerializeField] private bool gatesOpen;
-        [Tooltip("The roads to the city's five gates can be walked, and under the stands every arch is open, with the corridors and stairs behind them. With the gates open only; in play the arena one starts in has them open.")]
+        [Tooltip("The roads to the city's five gates can be walked, and under the stands every arch is open, with the corridors and stairs behind them. With the gates open only; in play they are, but in a battle.")]
         [SerializeField] private bool roadsOpen;
         /// <summary>The Germans come: everybody has fled, and the gates of the sand are ways through too. With the roads open only.</summary>
         private bool _stormed;
@@ -187,9 +187,9 @@ namespace MedievalCombat.Arena
             {
                 (gatesOpen, roadsOpen, _stormed) = (true, true, true);
             }
-            else if (Application.isPlaying && gatesOpen)
+            else if (Application.isPlaying && StaysShutIn != gameObject.scene.name)
             {
-                roadsOpen = true; // whoever can get out may look round everywhere
+                gatesOpen = roadsOpen = true; // the same arena to start in and to fight a duel in (DuelMatch)
             }
 
             Rebuild();
@@ -261,7 +261,7 @@ namespace MedievalCombat.Arena
             _collision = null;
             if (gatesOpen)
             {
-                FoundCity(); // in a duel nobody can get out: there it waits until somebody looks (LateUpdate)
+                FoundCity(); // in a battle nobody can get out: there it waits until somebody looks (LateUpdate)
             }
         }
 

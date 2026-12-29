@@ -10,7 +10,7 @@ namespace MedievalCombat.Arena
     /// vaulted corridor runs all the way round, and from it the two tunnels lead straight to the sand, across a second,
     /// narrower corridor further in. Stairs go up from both to the doorways among the seats (Colosseum.Stairways.cs).
     /// Every arch stands open but the one behind the Imperial box. On the day the Germans come the gates of the sand are
-    /// ways through as well; on others their doors are shut, for they lead to other places. (In a duel the arches are blind.)
+    /// ways through as well; on others their doors are shut, for they lead to other places. (In a battle the arches are blind.)
     /// </summary>
     public sealed partial class Colosseum
     {
