@@ -4,6 +4,7 @@ using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using UnityEngine;
 using L = MedievalCombat.Arena.MedievalTownLayout;
 
@@ -621,7 +622,7 @@ namespace MedievalCombat.Arena
         /// <summary>
         /// Explore-mode garrison for the medieval town (30 guards total):
         /// 4 mounted patrol + 8 gate + 3 watchtower archers + 4 gatehouse archers +
-        /// 3 bridge & watermill + 4 market + 2 church + 2 foot patrol. Two of those in the market and the two
+        /// 3 bridge & watermill + 4 market (one of them the knight) + 2 church + 2 foot patrol. Two of those in the market and the two
         /// at the church have bows: when the alarm is rung they join the archers on the gatehouses.
         /// </summary>
         private void BuildGuards()
@@ -645,9 +646,9 @@ namespace MedievalCombat.Arena
 
             const int totalGuards = 30;
 
-            Transform SpawnGuard(Vector3 pos, Vector3 facing, Arms arms, bool holdPost = false, bool snapGround = true)
+            Transform SpawnGuard(Vector3 pos, Vector3 facing, Arms arms, bool holdPost = false, bool snapGround = true, GameObject look = null)
             {
-                GameObject look = guardKit.soldiers[_guards.Count % guardKit.soldiers.Length];
+                look = look != null ? look : guardKit.soldiers[_guards.Count % guardKit.soldiers.Length];
                 if (look == null)
                 {
                     return null;
@@ -731,7 +732,14 @@ namespace MedievalCombat.Arena
             // 5. Market square guards (4): corners outside the duel clearing, beside the houses there and not in them.
             foreach ((float x, float z) in new[] { (-10.2f, -10.5f), (9.6f, -11.4f), (11.8f, 11.4f), (-14.4f, 10.4f) })
             {
-                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), x < 0f ? NextBow() : NextMelee());
+                Arms arms = x < 0f ? NextBow() : NextMelee();
+                GameObject look = null;
+                if (x > 0f && z < 0f && Stock.TryDress(TownBook.Knight, out look, out WeaponDefinition sword, out ShieldDefinition shield))
+                {
+                    arms = new Arms { weapon = sword, shield = shield }; // the knight watches over the market
+                }
+
+                SpawnGuard(new Vector3(x, 0f, z), new Vector3(-x, 0f, -z), arms, look: look);
             }
 
             // 6. Church & graveyard guards (2).

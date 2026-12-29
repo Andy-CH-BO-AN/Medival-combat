@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Combat;
+using MedievalCombat.Jobs;
 using MedievalCombat.Mounts;
 using UnityEngine;
 using L = MedievalCombat.Arena.FortressLayout;
@@ -51,6 +52,7 @@ namespace MedievalCombat.Arena
                 Post(side.At(along, -L.WallThick - 0.6f, L.WallTop), side.At(along, 30f));
             }
 
+            int knight = posts.Count; // one of the two before the keep's door
             foreach (float x in new[] { -3.1f, 1.1f })
             {
                 Post(L.Keep.ToWorld(x, 0f, -9.3f), L.Forecourt.ToWorld(0f, 0f, -12f));
@@ -69,7 +71,13 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < posts.Count; i++)
             {
                 Arms arms = kit.arms != null && kit.arms.Length > 0 ? kit.arms[i % kit.arms.Length] : default;
-                Man(root, kit.soldiers[i % kit.soldiers.Length], posts[i], arms, arms.weapon != null, total);
+                GameObject look = kit.soldiers[i % kit.soldiers.Length];
+                if (i == knight)
+                {
+                    DressKnight(ref look, ref arms);
+                }
+
+                Man(root, look, posts[i], arms, arms.weapon != null, total);
             }
 
             SpawnServants(root, total);
@@ -96,8 +104,16 @@ namespace MedievalCombat.Arena
                 : NextMelee();
             GameObject NextSoldier() => kit.soldiers[_garrison.Count % kit.soldiers.Length];
 
-            Transform Soldier(Vector3 at, Vector3 to, Arms arms, bool holdPost = false) =>
-                Man(root, NextSoldier(), (at, to), arms, arms.weapon != null, total, holdPost);
+            Transform Soldier(Vector3 at, Vector3 to, Arms arms, bool holdPost = false, bool knight = false)
+            {
+                GameObject look = NextSoldier();
+                if (knight)
+                {
+                    DressKnight(ref look, ref arms);
+                }
+
+                return Man(root, look, (at, to), arms, arms.weapon != null, total, holdPost);
+            }
 
             Vector3 OnGround(Vector3 p) => new Vector3(p.x, Ground(p.x, p.z), p.z);
 
@@ -140,7 +156,7 @@ namespace MedievalCombat.Arena
             Soldier(L.Forecourt.ToWorld(5.5f, 0f, 0.6f), L.Forecourt.ToWorld(0f, 0f, -2f), NextMelee());
             foreach (float x in new[] { -3.1f, 1.1f })
             {
-                Soldier(L.Keep.ToWorld(x, 0f, -9.3f), L.Forecourt.ToWorld(0f, 0f, -12f), NextMelee());
+                Soldier(L.Keep.ToWorld(x, 0f, -9.3f), L.Forecourt.ToWorld(0f, 0f, -12f), NextMelee(), knight: x < 0f);
             }
 
             Soldier(L.Keep.ToWorld(-5.2f, KeepGround, -5.7f), L.Keep.ToWorld(-1f, KeepGround, -6f), NextMelee());
@@ -236,6 +252,16 @@ namespace MedievalCombat.Arena
             }
 
             SpawnServants(root, total);
+        }
+
+        /// <summary>Makes this guard the knight who watches over the fortress; he stays who he is while there is no such knight.</summary>
+        private static void DressKnight(ref GameObject look, ref Arms arms)
+        {
+            if (Stock.TryDress(TownBook.Knight, out GameObject knight, out WeaponDefinition weapon, out ShieldDefinition shield))
+            {
+                look = knight;
+                arms = new Arms { weapon = weapon, shield = shield };
+            }
         }
 
         /// <summary>

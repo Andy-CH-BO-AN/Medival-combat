@@ -6,6 +6,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using NUnit.Framework;
@@ -142,6 +143,7 @@ namespace MedievalCombat.Tests
             Assert.That(armed.Length, Is.EqualTo(100), "explore fortress has 100 armed guards");
             Assert.That(armed.Count(b => b.GetComponent<MeleeCombatant>().HasBow && b.HoldsPost), Is.EqualTo(48), "48 elevated archers (16 tower + 8 keep roof + 16 wall + 8 gatehouse)");
             Assert.That(armed.Count(b => b.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(8), "8 mounted cavalry patrols");
+            Assert.That(armed.Count(b => b.name.EndsWith(TownBook.Knight.Look)), Is.EqualTo(1), "the knight watches over the fortress");
 
             Mount[] freeHorses = Mount.All.Where(h => h.Rider == null).ToArray();
             Assert.That(freeHorses.Length, Is.EqualTo(5), "three in the stable and two in the paddock");

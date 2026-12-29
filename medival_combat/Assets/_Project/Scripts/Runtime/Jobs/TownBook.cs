@@ -49,6 +49,9 @@ namespace MedievalCombat.Jobs
             Body = new Foe("Soldier_RomanStatesman", "W_Fists"), At = InRome(153.5f, 43f), Yaw = ToTheArena(153.5f),
         };
 
+        /// <summary>He watches over the medieval town and the fortress: one of their guards in each, and the first before the keep in a siege.</summary>
+        public static readonly Foe Knight = new Foe("Soldier_PlateKnight", "W_ArmingSword", "S_PaladinShield");
+
         public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan, Senator };
 
         private static Vector3 InRome(float degrees, float out0) => ColosseumLayout.Point(degrees * Mathf.Deg2Rad, out0);
@@ -104,7 +107,7 @@ namespace MedievalCombat.Jobs
             new Shop
             {
                 Name = "兵營管事", Scene = GameScenes.ExploreFortress, At = FortressLayout.Barracks[0].ToWorld(0f, 0f, -6.5f), Yaw = 147f, Keeper = "Soldier_RomanSoldierA", Kind = Goods.Soldier,
-                Ids = new[] { "Soldier_RomanSoldierA", "Soldier_ByzantineCataphract", "Soldier_MaskedRoman", "Soldier_ShadowWarden", "Soldier_IronbloodWarlord" },
+                Ids = new[] { "Soldier_RomanSoldierA", "Soldier_ByzantineCataphract", "Soldier_MaskedRoman", "Soldier_ShadowWarden", "Soldier_IronbloodWarlord", "Soldier_PlateKnight" },
             },
             new Shop
             {

@@ -23,7 +23,7 @@ namespace MedievalCombat.Jobs
             // Soldiers whose armour or strength is worth more or less than their rank; the others go by rank.
             ["Soldier_RomanSoldierB"] = 350, ["Soldier_VikingSoldierB"] = 350, ["Soldier_VikingInfantry"] = 350, ["Soldier_RomanInfantry"] = 600,
             ["Soldier_RomanCenturion"] = 1100, ["Soldier_MaskedRoman"] = 1200, ["Soldier_VarangianCaptain"] = 1500, ["Soldier_ByzantineCataphract"] = 1600,
-            ["Soldier_DragonOathguard"] = 2200, ["Soldier_IronbloodWarlord"] = 2200,
+            ["Soldier_DragonOathguard"] = 2200, ["Soldier_IronbloodWarlord"] = 2200, ["Soldier_PlateKnight"] = 4000,
         };
 
         public static int Of(Goods kind, string id, SoldierRoster soldiers) =>

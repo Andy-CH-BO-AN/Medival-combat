@@ -7,6 +7,7 @@ using MedievalCombat.App;
 using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using MedievalCombat.Raids;
@@ -471,6 +472,7 @@ namespace MedievalCombat.Tests
             Assert.That(guards.All(b => b != null && b.IsArmed && !b.IsProvoked), Is.True, "all 30 guards start armed and peaceful");
             Assert.That(guards.Count(b => b.GetComponent<MeleeCombatant>().HasBow && b.HoldsPost), Is.EqualTo(7), "3 watchtower + 4 gatehouse archers");
             Assert.That(guards.Count(b => b.GetComponent<MeleeCombatant>().Ride != null), Is.EqualTo(4), "4 mounted cavalry patrols");
+            Assert.That(guards.Count(b => b.name.EndsWith(TownBook.Knight.Look)), Is.EqualTo(1), "the knight watches over the town");
         }
 
         /// <summary>Patrols go straight from point to point, and guards are called to the gates: a house in the way holds them for good.</summary>

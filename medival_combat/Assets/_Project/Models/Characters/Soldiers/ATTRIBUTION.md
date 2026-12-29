@@ -1,6 +1,6 @@
 # Soldiers (bodies of the player and the NPCs)
 
-Seventeen characters. Thirteen of them are described under "The later thirteen" below.
+Eighteen characters. Thirteen of them are described under "The later thirteen" below, the last one under "The knight in plate".
 
 ## The first four
 
@@ -71,3 +71,16 @@ The owner's own Meshy models. SagaBurst's records say the owner supplied them fo
 - Dyed anew for the Germans who fall upon the Roman city (own work, in `Resources/Germans/`): `Undyed.jpg`, `Green.jpg` and `Madder.jpg` are the base colour of `NordicWarrior` (CC BY 4.0, as above) with other tunics, cloaks, hair and trousers; `Checked.jpg` and `Ochre.jpg` that of `VikingSoldierA`; `Mail.jpg` that of `VikingInfantry`.
 - `VarangianCaptain`: the shoulder ends of the sleeves follow the chest, under the cloak.
 - Unity imports each as Humanoid with an explicit bone map (`Scripts/Editor/SoldiersBuilder.cs`).
+
+## The knight in plate
+
+`PlateKnight`: generated with [Meshy](https://www.meshy.ai/) on its free plan and supplied by the repository owner (confirmed 2026-12-29), licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Credit: model generated with Meshy AI.
+
+- **Source:** `Meshy_AI_Knight_Armor_10k_20261229_texture_remesh_tri.fbx`, SHA-256 `3474b3b1ed73fad3f708748427dfd9c0dc3b316f12ade0ece507cb0f30f1cdd1`, with its four textures. It had no skeleton and no animation.
+
+### Changes
+
+- Skeleton, fingers and weights added (own work), with the bone names and joint places of the other soldiers. The inner skin of the armour follows the outer one, the helmet follows the head alone.
+- Edges cut across the fingers of the gauntlets, so that they can close: 10,792 triangles instead of 10,000.
+- Scaled to 1.58 m at the head joint. Eight faces got a back (`add_backs.py`).
+- Textures: base colour 2048²; metallic/smoothness (from the metallic and the roughness map) and normal map 1024².
