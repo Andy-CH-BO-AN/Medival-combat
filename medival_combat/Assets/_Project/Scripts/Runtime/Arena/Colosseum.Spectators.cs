@@ -16,8 +16,8 @@ namespace MedievalCombat.Arena
         /// <summary>Those of the seated public whom the player is near to; null in edit mode.</summary>
         public ColosseumNearPublic NearPublic => _nearPublic;
 
-        /// <summary>Somebody sits in the stands: on a day when riders come all of them have fled.</summary>
-        public bool HasPublic => crowd && !roadsOpen;
+        /// <summary>Somebody sits in the stands: on the day the Germans come all of them have fled.</summary>
+        public bool HasPublic => crowd && !_stormed;
 
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 

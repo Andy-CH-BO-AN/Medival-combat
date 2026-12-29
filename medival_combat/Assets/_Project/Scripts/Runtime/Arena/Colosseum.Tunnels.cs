@@ -15,7 +15,7 @@ namespace MedievalCombat.Arena
                 return false;
             }
 
-            foreach (float deg in roadsOpen ? WaysToTheSand : L.ExitTunnelDegrees)
+            foreach (float deg in OpenWays)
             {
                 float rad = deg * Mathf.Deg2Rad;
                 Vector3 origin = L.Point(rad, 0f);
@@ -71,7 +71,7 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            foreach (Opening opening in roadsOpen ? Openings() : new List<Opening>())
+            foreach (Opening opening in _stormed ? Openings() : new List<Opening>())
             {
                 if (opening.Tunnel || IsShut(opening))
                 {

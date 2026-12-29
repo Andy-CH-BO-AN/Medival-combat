@@ -259,7 +259,7 @@ namespace MedievalCombat.Arena
                     _collision.Quad(bay.At(s * half, 0f, -0.2f), bay.At(s * half, 0f, GateDepth), bay.At(s * half, height, GateDepth), bay.At(s * half, height, -0.2f), bay.Along * -s);
                 }
 
-                if (!roadsOpen) // else a way goes on from here
+                if (!_stormed) // else a way goes on from here
                 {
                     _collision.Quad(bay.At(-half, 0f, GateDepth), bay.At(half, 0f, GateDepth), bay.At(half, height, GateDepth), bay.At(-half, height, GateDepth), -bay.Out);
                 }
@@ -324,7 +324,7 @@ namespace MedievalCombat.Arena
             ArchLine arch = opening.Arch;
             Lining(bay, arch, 0.12f, GateDepth);
             PassageFloor(bay, arch.HalfWidth, -0.3f, GateDepth, 0.012f);
-            bool through = roadsOpen && !IsShut(opening);
+            bool through = _stormed && !IsShut(opening);
             Portcullis(bay, arch, 0.5f, through ? arch.Crown - 0.08f : gatesOpen && !IsShut(opening) ? arch.Crown - 0.3f : 0.02f);
             if (!through)
             {

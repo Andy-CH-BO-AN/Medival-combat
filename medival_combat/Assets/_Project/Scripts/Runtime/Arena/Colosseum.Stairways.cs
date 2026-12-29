@@ -7,9 +7,9 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// The stairs under the seats, on the day the Germans come: from the inner corridor up to the doorways on the
+    /// The stairs under the seats, where one can walk about there: from the inner corridor up to the doorways on the
     /// terrace, and from the outer one, twice as long, to those of the second tier. A doorway that has a way to the
-    /// sand right under it stays shut, and so do those of the top tier. (On other days all have plank doors.)
+    /// sand right under it stays shut, and so do those of the top tier. (In a duel all have plank doors.)
     /// </summary>
     public sealed partial class Colosseum
     {
@@ -23,7 +23,7 @@ namespace MedievalCombat.Arena
 
         private static ArchLine StairArch(float floor) => new ArchLine(StairWidth, floor, floor + StairSpring, StairRise);
 
-        /// <summary>The doorways one can go through then: the tier they open on, and the angle.</summary>
+        /// <summary>The doorways one can go through: the tier they open on, and the angle.</summary>
         public static IEnumerable<(int tier, float degrees)> Stairways
         {
             get
@@ -99,7 +99,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>
-        /// How high a man steps up where he is, on the day one can walk about under the stands: from seat to seat, but not
+        /// How high a man steps up where he is, when one can walk about under the stands: from seat to seat, but not
         /// under them. A body goes on as high as it could step up, so whoever steps as high as a seat strikes his
         /// head on every arch there. Null: as high as anywhere else.
         /// </summary>
@@ -155,7 +155,7 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// The seats as ground for those on foot who step from one to the next: a slope over their edges, which is there
-        /// only for finding the way (<see cref="AI.NavGround"/> knows no step as high as a seat). Null but in an invasion.
+        /// only for finding the way (<see cref="AI.NavGround"/> knows no step as high as a seat). Null in a duel.
         /// </summary>
         public List<NavMeshBuildSource> SeatSlopes => _seatSlopes == null ? null : new List<NavMeshBuildSource>
         {

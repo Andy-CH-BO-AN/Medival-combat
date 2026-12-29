@@ -44,7 +44,7 @@ namespace MedievalCombat.Arena
 
             Land();
 
-            // Nobody gets farther than a few steps out of the gates, unless riders are to come in there.
+            // Nobody gets farther than a few steps out of the gates, unless the roads are open.
             if (roadsOpen)
             {
                 FenceTheRoads();

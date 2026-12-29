@@ -262,8 +262,9 @@ namespace MedievalCombat.Arena
         /// <summary>Draws one lot, or takes it as it was drawn before, and makes objects of it.</summary>
         private IEnumerable<bool> PutUp(string name, int number, Action build, bool now = false)
         {
-            bool open = roadsOpen && (name == "Ground" || number >= 300 + WallStretches); // the country, where riders come over it
-            string key = $"{name}/{treeSeed}/{sectors}/{_peopleRead}/{open}";
+            bool open = roadsOpen && (name == "Ground" || name == "Plaza" || number >= 300 + WallStretches); // the country with its roads, and the plaza before the open arches
+            bool stormed = _stormed && number >= 300 && number < 300 + WallStretches; // the wall, whose gates have doors of their own then
+            string key = $"{name}/{treeSeed}/{sectors}/{_peopleRead}/{open}/{stormed}";
             if (!Lots.TryGetValue(key, out Lot lot) || lot.Lost)
             {
                 // Only plain numbers are touched while it is drawn, so that can go on beside the game.

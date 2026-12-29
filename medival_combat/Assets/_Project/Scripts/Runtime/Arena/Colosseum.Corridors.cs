@@ -6,11 +6,11 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// What is under the stands on the day the Germans come, after the real one: behind the arches of the outer wall a
-    /// vaulted corridor runs all the way round, and from it eight ways lead straight to the sand, across a second,
+    /// What is under the stands where one can walk about there, after the real one: behind the arches of the outer wall a
+    /// vaulted corridor runs all the way round, and from it the two tunnels lead straight to the sand, across a second,
     /// narrower corridor further in. Stairs go up from both to the doorways among the seats (Colosseum.Stairways.cs).
-    /// Every arch stands open but the one behind the Imperial box. (On other days the arches are blind and only the two
-    /// tunnels go through.)
+    /// Every arch stands open but the one behind the Imperial box. On the day the Germans come the gates of the sand are
+    /// ways through as well; on others their doors are shut, for they lead to other places. (In a duel the arches are blind.)
     /// </summary>
     public sealed partial class Colosseum
     {
@@ -53,10 +53,16 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>Those that are open now, the two tunnels always first.</summary>
+        private IEnumerable<float> OpenWays => _stormed ? WaysToTheSand : L.ExitTunnelDegrees;
+
+        /// <summary>How many of <see cref="WaysToTheSand"/>, from the first on, are open.</summary>
+        public int OpenWayCount => _stormed ? OpenGates.Length - 1 + L.ExitTunnelDegrees.Length : L.ExitTunnelDegrees.Length;
+
         /// <summary>One can walk about under the stands.</summary>
         public bool RingOpen => roadsOpen;
 
-        /// <summary>Under the seats, on the day one can walk about there.</summary>
+        /// <summary>Under the seats, where one can walk about there.</summary>
         /// <param name="from">So far in from the sand it begins (m).</param>
         /// <param name="beyond">And so far before the outer wall it ends (m).</param>
         public bool IsUnderTheStands(Vector3 local, float from = 0.5f, float beyond = 0f)
@@ -68,6 +74,19 @@ namespace MedievalCombat.Arena
 
             C.Locate(local.x, local.z, out _, out float d);
             return d > from && d < L.OuterD + beyond && (local.y < L.StandHeight(d) || IsBehindADoorway(local));
+        }
+
+        /// <summary>On the seats, the walks between them or the terrace, and not below in the corridors or on the stairs up from them.</summary>
+        public bool IsInTheStands(Vector3 local)
+        {
+            const float below = 1f; // he may still be stepping up to the next row
+            if (local.y < L.PodiumHeight - 0.6f)
+            {
+                return false;
+            }
+
+            C.Locate(local.x, local.z, out _, out float d);
+            return d > 0f && d < L.OuterD && (!RingOpen || (local.y > L.StandHeight(d) - below && !IsBehindADoorway(local)));
         }
 
         /// <summary>A tunnel or a way to the sand, where there is more room than under the terrace.</summary>
@@ -82,10 +101,10 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>The mouths of the ways to the sand and, with them, of the stairs to the doorways of a tier.</summary>
-        private static List<Mouth> Mouths(int stairsTo = -1)
+        private List<Mouth> Mouths(int stairsTo = -1)
         {
             var mouths = new List<Mouth>();
-            foreach (float degrees in WaysToTheSand)
+            foreach (float degrees in OpenWays)
             {
                 mouths.Add(new Mouth(degrees, HighVault));
             }

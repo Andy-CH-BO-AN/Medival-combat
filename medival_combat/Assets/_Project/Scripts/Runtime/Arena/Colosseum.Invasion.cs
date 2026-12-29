@@ -14,10 +14,10 @@ namespace MedievalCombat.Arena
         /// <summary>The scene whose arena opens the roads as it wakes, or null: building it once is enough.</summary>
         public static string OpensRoadsIn { get; set; }
 
-        /// <summary>Lets them in from the country, by all its gates, and builds it anew.</summary>
+        /// <summary>Lets the Germans in from the country, by all its gates, and builds it anew.</summary>
         public void OpenTheRoads()
         {
-            (gatesOpen, roadsOpen) = (true, true);
+            (gatesOpen, roadsOpen, _stormed) = (true, true, true);
             Rebuild();
         }
 
