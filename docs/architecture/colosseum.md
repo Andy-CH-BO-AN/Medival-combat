@@ -6,7 +6,7 @@
 | --- | --- |
 | `Colosseum.cs` | 沙地、矮牆、雕像、火盆、飄塵、反射探針（只看 `Arena` 層） |
 | `.Gates` `.Tunnels` | 閘門和鐵柵；兩條走得出去的隧道 |
-| `.Duel` | 單挑：`BarTheTunnels` 在隧道裡三公尺放看不見的牆，`HasLeftTheSand` 看人是不是走進閘門或看台底下。`DuelMatch` 用它判玩家敗北（`PlayerLeft`）；對手走進去不算 |
+| `.Duel` | 單挑：`BarTheTunnels` 在隧道裡三公尺放看不見的牆，`HasLeftTheSand` 看人是不是走進閘門或看台底下。`DuelMatch` 用它判走進去的人輸，雙方一樣（`PlayerLeft`、`OpponentLeft`） |
 | `.Corridors` `.Stairways` | 開場、單挑和日耳曼人入侵時（`roadsOpen`）：外牆拱門全開，看台下兩圈走廊、樓梯上看台。開場只有兩條隧道通沙地，沙地的閘門要去別的場地，門關著；入侵時八條路都通，見 [invasion.md](invasion.md) |
 | `.Cavea` `.Stairs` | 三層看台、走道、最上面的迴廊。迴廊的窗開在外牆上，看得到城 |
 | `.Facade` `.Pulvinar` `.Cloth` | 拱廊外牆和主門柱廊、皇帝包廂、遮陽篷和旗 |

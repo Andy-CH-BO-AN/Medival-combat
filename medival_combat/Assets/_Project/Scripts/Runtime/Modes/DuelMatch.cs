@@ -19,7 +19,7 @@ namespace MedievalCombat.Modes
     /// fall, 勝利 or 敗北 beside the scene of it: Enter (or A) is the same fight again, Esc (or B) goes
     /// back to where the game starts, to take something else.
     /// While the fight runs, Esc is the pause menu's.
-    /// In the colosseum the gates stand open: a player who walks into one gives up, and has lost.
+    /// In the colosseum the gates stand open: whoever walks into one gives up, and has lost.
     /// </summary>
     public sealed class DuelMatch : MonoBehaviour
     {
@@ -68,6 +68,8 @@ namespace MedievalCombat.Modes
         public bool PlayerWon { get; private set; }
         /// <summary>He lost because he walked out of the arena.</summary>
         public bool PlayerLeft { get; private set; }
+        /// <summary>The player won because his opponent did.</summary>
+        public bool OpponentLeft { get; private set; }
         public bool ShowingResult => Current == State.Over && Time.time >= _stateSince + resultDelay;
         public float CountdownRemaining => Current == State.Countdown ? Mathf.Max(0f, countdownSeconds - (Time.time - _stateSince)) : 0f;
         public Health Player => player;
@@ -78,7 +80,7 @@ namespace MedievalCombat.Modes
         /// <summary>On a job: what it paid, shown in place of the plain result. Set when it is decided.</summary>
         public Settlement Settlement { get; set; }
 
-        /// <summary>Raised once, when a death, or the player walking out, decides the duel (argument: the player won).</summary>
+        /// <summary>Raised once, when a death, or one of them walking out, decides the duel (argument: the player won).</summary>
         public event Action<bool> Decided;
 
         public float CountdownSeconds
@@ -256,11 +258,11 @@ namespace MedievalCombat.Modes
 
         private void OnOpponentDied(Health health, HitInfo hit) => Decide(true);
 
-        /// <summary>He walked out: both stand where they are, and nobody is struck any more.</summary>
-        private void GiveUp()
+        /// <summary>One of them walked out: both stand where they are, and nobody is struck any more.</summary>
+        private void GiveUp(bool isPlayer)
         {
-            PlayerLeft = true;
-            Decide(false);
+            (PlayerLeft, OpponentLeft) = (isPlayer, !isPlayer);
+            Decide(!isPlayer);
             opponent.enabled = false;
             SetPlayerCombat(false);
         }
@@ -328,7 +330,10 @@ namespace MedievalCombat.Modes
                     Enter(State.Fighting);
                     break;
                 case State.Fighting when _colosseum != null && _colosseum.HasLeftTheSand(player.transform.position):
-                    GiveUp();
+                    GiveUp(isPlayer: true);
+                    break;
+                case State.Fighting when _colosseum != null && _colosseum.HasLeftTheSand(opponent.transform.position):
+                    GiveUp(isPlayer: false);
                     break;
                 case State.Over when ShowingResult:
                     HoldPlayerForResult();
@@ -524,7 +529,7 @@ namespace MedievalCombat.Modes
             float y = MenuStyle.Height * 0.36f;
             MenuStyle.Word(new Rect(left + 22f, y - 146f, width, 80f), PlayerWon ? "勝利" : "敗北", MenuStyle.Name, PlayerWon ? MenuStyle.Gold : MenuStyle.Blood);
             MenuStyle.Word(new Rect(left + 24f, y - 62f, width, 34f),
-                PlayerWon ? "你擊敗了對手" : PlayerLeft ? "你走進閘門，離開了比賽" : $"你倒在了{Ground(gameObject.scene.name)}上", MenuStyle.Row, 0.8f);
+                OpponentLeft ? "對手走進閘門，離開了比賽" : PlayerWon ? "你擊敗了對手" : PlayerLeft ? "你走進閘門，離開了比賽" : $"你倒在了{Ground(gameObject.scene.name)}上", MenuStyle.Row, 0.8f);
             _result.Draw(left, y, width);
         }
     }

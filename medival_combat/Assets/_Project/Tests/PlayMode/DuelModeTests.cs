@@ -416,6 +416,22 @@ namespace MedievalCombat.Tests
             Assert.That(match.Player.GetComponent<PlayerInputReader>().Suppressed, Is.True, "he goes no further");
         }
 
+        [UnityTest]
+        public IEnumerator Duel_AnOpponentInAGateLoses()
+        {
+            yield return Load(DuelPath);
+            yield return null;
+            DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
+            match.CountdownSeconds = 0f;
+            yield return null;
+            yield return null;
+            match.Opponent.GetComponent<FirstPersonMotor>().Teleport(ColosseumLayout.Point(240f * Mathf.Deg2Rad, 1f, 0.05f), 0f);
+            yield return null;
+            yield return null;
+            Assert.That(match.Current, Is.EqualTo(DuelMatch.State.Over));
+            Assert.That((match.PlayerWon, match.OpponentLeft, match.PlayerLeft), Is.EqualTo((true, true, false)));
+        }
+
         // ------------------------------------------------------------------ pause
 
         [UnityTest]
