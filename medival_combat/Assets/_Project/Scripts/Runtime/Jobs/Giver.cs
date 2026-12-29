@@ -38,7 +38,7 @@ namespace MedievalCombat.Jobs
         public static Giver Build(Person person, Transform town, Stock stock, Action<Giver> talk)
         {
             Quaternion facing = Quaternion.Euler(0f, person.Yaw, 0f);
-            if (!FreeSpot.Find(person.At, facing, new Vector3(0.4f, 0.8f, 0.4f), out Vector3 at))
+            if (!FreeSpot.Find(person.At, facing, new Vector3(0.4f, 0.8f, 0.4f), out Vector3 at, Rounds.Here()))
             {
                 Debug.LogWarning($"[Giver] no room for {person.Name}");
             }

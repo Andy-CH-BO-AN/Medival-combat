@@ -50,7 +50,7 @@ namespace MedievalCombat.Jobs
             float[] places = Armoury.InARow(widths, out float width);
             Quaternion turn = Quaternion.Euler(0f, Yaw, 0f);
             var half = new Vector3(width * 0.5f + KeeperRoom, 0.8f, Depth * 0.5f);
-            if (!FreeSpot.Find(At, turn, half, out Vector3 at))
+            if (!FreeSpot.Find(At, turn, half, out Vector3 at, Rounds.Here()))
             {
                 Debug.LogWarning($"[Shop] no room for {Name}");
                 return null;
