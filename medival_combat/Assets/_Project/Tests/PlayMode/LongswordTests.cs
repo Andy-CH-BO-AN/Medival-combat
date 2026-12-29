@@ -68,7 +68,7 @@ namespace MedievalCombat.Tests
             Assert.That(_longsword.CanThrust, Is.True, "it cuts and thrusts");
             Assert.That(_longsword.SupportGrip, Is.GreaterThan(0f));
             Assert.That(_longsword.ModelPrefab, Is.Not.Null);
-            Assert.That(_longsword.ParryWindowScale, Is.GreaterThan(1f));
+            Assert.That(_longsword.ParryWindowScale, Is.GreaterThan(_sword.ParryWindowScale));
 
             MeleeCombatant f = Fighter("F", Vector3.zero, 0f, _sword);
             float swordReach = f.ApproximateReach;
@@ -90,8 +90,8 @@ namespace MedievalCombat.Tests
 
             Assert.That(withSword.TryStartBlock(), Is.True);
             Assert.That(withLongsword.TryStartBlock(), Is.True);
-            // Between the sword's window (0.25 s) and the longsword's (0.375 s).
-            yield return new WaitForSeconds(0.3f);
+            // The sword's window is over and the longsword's is not.
+            yield return new WaitForSeconds((withSword.CurrentParryWindow + withLongsword.CurrentParryWindow) * 0.5f);
             Assert.That(withSword.ResolveIncoming(a, bladeContact: true), Is.EqualTo(MeleeCombatant.DefenseResult.Blocked));
             Assert.That(withLongsword.ResolveIncoming(a, bladeContact: true), Is.EqualTo(MeleeCombatant.DefenseResult.Parried));
         }

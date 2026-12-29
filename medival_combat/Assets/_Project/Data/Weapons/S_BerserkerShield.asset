@@ -16,6 +16,7 @@ MonoBehaviour:
   modelPrefab: {fileID: 4677780252905910009, guid: c9411cb80bf194b65b7cd95917eaad0c, type: 3}
   blockHalfAngle: 72
   blockStaminaCost: 12
+  durability: 100
   bashWindupTime: 0.15
   bashReleaseTime: 0.14
   bashRecoveryTime: 0.42

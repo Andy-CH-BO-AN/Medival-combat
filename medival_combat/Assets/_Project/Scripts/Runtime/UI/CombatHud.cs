@@ -75,6 +75,7 @@ namespace MedievalCombat.UI
 
             _combatant.HitLanded += OnHitLanded;
             MeleeCombatant.AnyContact += OnContact;
+            MeleeCombatant.ShieldWorn += OnShieldWorn;
             HitReactions.AnyReaction += OnReaction;
             if (_health != null)
             {
@@ -85,6 +86,7 @@ namespace MedievalCombat.UI
         private void OnDestroy()
         {
             MeleeCombatant.AnyContact -= OnContact;
+            MeleeCombatant.ShieldWorn -= OnShieldWorn;
             HitReactions.AnyReaction -= OnReaction;
             if (_combatant != null)
             {
@@ -137,6 +139,14 @@ namespace MedievalCombat.UI
                 case ContactType.Environment:
                     Callout("砍到障礙物", new Color(0.8f, 0.8f, 0.8f));
                     break;
+            }
+        }
+
+        private void OnShieldWorn(MeleeCombatant bearer, float before, float now)
+        {
+            if (bearer == _combatant && now <= ShieldRules.Cracked && (now <= 0f || before > ShieldRules.Cracked))
+            {
+                Callout(now <= 0f ? "盾碎了！" : "盾快碎了", new Color(1f, 0.35f, 0.25f), 3);
             }
         }
 
@@ -322,6 +332,13 @@ namespace MedievalCombat.UI
                     tooLow ? CombatSigns.Strike : CombatSigns.Plain, tooLow);
             }
 
+            if (carried && _combatant.ShieldActive && _combatant.ShieldLeft < 1f)
+            {
+                bool cracked = _combatant.ShieldLeft <= ShieldRules.Cracked;
+                CombatSigns.Thin(new Rect(center.x - 42f, center.y + 82f, 84f, 3f), _combatant.ShieldLeft,
+                    cracked ? CombatSigns.Bad : CombatSigns.Plain, cracked);
+            }
+
             float y = MenuStyle.Height - 40f;
             if (signs && _health != null && _health.Current < _health.Max)
             {
@@ -494,7 +511,7 @@ namespace MedievalCombat.UI
 
                 if (_combatant.ShieldActive)
                 {
-                    text = $"{text}   ＋{_combatant.Shield.DisplayName}";
+                    text = $"{text}   ＋{_combatant.Shield.DisplayName} {Mathf.CeilToInt(_combatant.ShieldLeft * 100f)}%";
                 }
 
                 TextAnchor previous = _labelStyle.alignment;

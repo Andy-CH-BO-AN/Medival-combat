@@ -169,6 +169,7 @@ namespace MedievalCombat.Combat
         private bool _nextPunchLeft = true;
         private GameObject _model;
         private GameObject _shieldModel;
+        private float _shieldWear;    // shield damage taken so far
         private Pose _shieldPose;
         private Pose _shieldFrom;
         private readonly Dictionary<Health, (MeleeCombatant owner, Vector3 point)> _shieldContacts =
@@ -178,8 +179,12 @@ namespace MedievalCombat.Combat
         /// <summary>The shield carried, whether or not it is in use (a two-handed weapon puts it away).</summary>
         public ShieldDefinition Shield => shield;
         public Transform ShieldRig => shieldRig;
-        /// <summary>A shield is in the left hand: carried, and the weapon is one-handed.</summary>
-        public bool ShieldActive => shield != null && weapon != null && !weapon.IsTwoHanded;
+        /// <summary>A shield is in the left hand: carried, not broken, and the weapon is one-handed.</summary>
+        public bool ShieldActive => shield != null && !ShieldBroken && weapon != null && !weapon.IsTwoHanded;
+        /// <summary>The shield he carried has been broken: until <see cref="MendShield"/> he is like one who never had any.</summary>
+        public bool ShieldBroken => shield != null && _shieldWear >= shield.Durability;
+        /// <summary>How much of his shield is left: 1 whole, 0 broken (or none).</summary>
+        public float ShieldLeft => shield != null ? Mathf.Clamp01(1f - _shieldWear / shield.Durability) : 0f;
         /// <summary>From the saddle there is no bash, nor a kick.</summary>
         public bool CanBash => ShieldActive && CanAttack && Ride == null && ShieldHold == ShieldHold.AtHisSide;
         public bool CanKick => CanAttack && Ride == null;
@@ -414,6 +419,8 @@ namespace MedievalCombat.Combat
         public event Action KickStarted;
         /// <summary>An axe hooked a shield aside (attacker, shield bearer).</summary>
         public static event Action<MeleeCombatant, MeleeCombatant> ShieldHooked;
+        /// <summary>A blow wore a shield: its bearer, and how much of it was left before and is left now (0: it broke).</summary>
+        public static event Action<MeleeCombatant, float, float> ShieldWorn;
         /// <summary>A different weapon (or grip) was equipped.</summary>
         public event Action<WeaponDefinition> WeaponChanged;
 
@@ -466,6 +473,7 @@ namespace MedievalCombat.Combat
             {
                 _health.Damaged += OnDamaged;
                 _health.Died += OnDied;
+                _health.Revived += OnRevived;
             }
 
             HearLandings(true);
@@ -478,6 +486,7 @@ namespace MedievalCombat.Combat
             {
                 _health.Damaged -= OnDamaged;
                 _health.Died -= OnDied;
+                _health.Revived -= OnRevived;
             }
 
             HearLandings(false);
@@ -504,6 +513,7 @@ namespace MedievalCombat.Combat
             }
 
             shield = next;
+            _shieldWear = 0f;
             PunchingLeft = false;
             _nextPunchLeft = true;
             SpawnShieldModel();
@@ -517,6 +527,27 @@ namespace MedievalCombat.Combat
             return true;
         }
 
+        /// <summary>His shield is whole again, for the next fight. A spear that he took in both hands without it goes back to one.</summary>
+        public void MendShield()
+        {
+            bool wasBroken = ShieldBroken;
+            _shieldWear = 0f;
+            UpdateShieldVisibility();
+            if (!wasBroken || weapon == null || GripForShield(weapon) == weapon)
+            {
+                return;
+            }
+
+            if (CurrentPhase == Phase.Idle)
+            {
+                SetWeapon(GripForShield(weapon));
+            }
+            else
+            {
+                BeginChange(GripForShield(weapon), weapon.GripSwitchTime);
+            }
+        }
+
         /// <summary>With a shield, a weapon that has a one-handed grip is held in one hand.</summary>
         public WeaponDefinition GripForShield(WeaponDefinition next)
         {
@@ -525,8 +556,8 @@ namespace MedievalCombat.Combat
                 : next;
         }
 
-        /// <summary>A two-handed weapon needs the left hand: not while carrying a shield.</summary>
-        public bool AllowsWithShield(WeaponDefinition next) => shield == null || next == null || !next.IsTwoHanded;
+        /// <summary>A two-handed weapon needs the left hand: not while carrying a shield. A broken one leaves it free.</summary>
+        public bool AllowsWithShield(WeaponDefinition next) => shield == null || ShieldBroken || next == null || !next.IsTwoHanded;
 
         /// <summary>
         /// Puts another weapon in hand at once, for setting a fighter up (spawn, duel start):
@@ -706,7 +737,7 @@ namespace MedievalCombat.Combat
             UpdateShieldVisibility();
         }
 
-        /// <summary>A two-handed weapon needs both hands: the shield is put away meanwhile.</summary>
+        /// <summary>A two-handed weapon needs both hands: the shield is put away meanwhile. A broken one is gone.</summary>
         private void UpdateShieldVisibility()
         {
             if (_shieldModel != null)
@@ -990,7 +1021,7 @@ namespace MedievalCombat.Combat
 
             if (ShieldActive)
             {
-                return ShieldAbsorb(attacker.weapon, attacker.Press); // a shield soaks the blow but cannot parry
+                return ShieldAbsorb(attacker.weapon, attacker); // a shield soaks the blow but cannot parry
             }
 
             if (Time.time - _blockStartTime <= CurrentParryWindow)
@@ -1030,20 +1061,49 @@ namespace MedievalCombat.Combat
         /// </summary>
         public DefenseResult ResolveShieldContact(MeleeCombatant attacker)
         {
-            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb(attacker.weapon, attacker.Press);
+            return !ShieldActive || IsDead || attacker == null ? DefenseResult.None : ShieldAbsorb(attacker.weapon, attacker);
         }
 
-        /// <summary>The shield takes a blow: its block cost, scaled by the attacking weapon (an axe bites deeper).</summary>
-        private DefenseResult ShieldAbsorb(WeaponDefinition struckBy, float press = 1f)
+        /// <summary>
+        /// The shield takes a blow: its block cost, scaled by the attacking weapon (an axe bites deeper), and
+        /// some of its durability. The blow that breaks it is still stopped, but leaves him open.
+        /// </summary>
+        /// <param name="attacker">Null for an arrow.</param>
+        private DefenseResult ShieldAbsorb(WeaponDefinition struckBy, MeleeCombatant attacker = null)
         {
-            float scale = (struckBy != null ? struckBy.ShieldStaminaScale : 1f) * press;
-            if (_stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * Practice.ShieldCost * scale))
+            float scale = struckBy != null ? struckBy.ShieldStaminaScale : 1f, damage = struckBy != null ? struckBy.ShieldDamage : 0f;
+            if (attacker != null && attacker.CurrentAttack == AttackKind.Lance)
+            {
+                float closing = attacker.LanceSpeedAt(this); // the mounts drive it, not his arm
+                (scale, damage) = (ShieldRules.LanceStamina(closing), ShieldRules.LanceDamage(closing));
+            }
+            else if (attacker != null)
+            {
+                scale *= attacker.Press;
+            }
+
+            bool held = _stamina == null || _stamina.TrySpend(shield.BlockStaminaCost * Practice.ShieldCost * scale);
+            WearShield(damage);
+            if (held && !ShieldBroken)
             {
                 return DefenseResult.Blocked;
             }
 
             Stun(guardBreakStun * Practice.GuardBreak);
             return DefenseResult.GuardBroken;
+        }
+
+        private void WearShield(float damage)
+        {
+            if (damage <= 0f)
+            {
+                return;
+            }
+
+            float before = ShieldLeft;
+            _shieldWear += damage;
+            UpdateShieldVisibility();
+            ShieldWorn?.Invoke(this, before, ShieldLeft);
         }
 
         /// <summary>The blade as a world-space segment (base, tip) in its current pose.</summary>
@@ -1073,6 +1133,8 @@ namespace MedievalCombat.Combat
             _shieldHold = ShieldHold.AtHisSide;
             EnterPhase(Phase.Idle);
         }
+
+        private void OnRevived(Health health) => MendShield();
 
         // ------------------------------------------------------------------ phases and poses
 
@@ -2120,6 +2182,7 @@ namespace MedievalCombat.Combat
 
                 if (owner.TryGetComponent(out MeleeCombatant defender))
                 {
+                    SurfaceKind met = defender.ShieldActive ? SurfaceKind.Wood : SurfaceKind.Metal; // it may break
                     DefenseResult result = defender.ResolveIncoming(this, bladeContact: false);
                     if (result == DefenseResult.CrushedThrough)
                     {
@@ -2128,8 +2191,7 @@ namespace MedievalCombat.Combat
                     }
                     else if (result != DefenseResult.None)
                     {
-                        ApplyDefense(defender, result, candidate.Point, travelWorld,
-                            defender.ShieldActive ? SurfaceKind.Wood : SurfaceKind.Metal);
+                        ApplyDefense(defender, result, candidate.Point, travelWorld, met);
                         return true;
                     }
                 }
@@ -2166,6 +2228,12 @@ namespace MedievalCombat.Combat
                     type = ContactType.Parried;
                     break;
                 case DefenseResult.GuardBroken:
+                    if (CurrentAttack == AttackKind.Lance && defender._health != null)
+                    {
+                        // His shield kept the point off him, but not the weight behind it.
+                        Unseat(defender._health, new HitInfo(BodyZone.Torso, 0f, false, point, travelWorld, 0f, gameObject, weapon, AttackKind.Lance));
+                    }
+
                     Bounce();
                     type = ContactType.GuardBroken;
                     break;

@@ -137,5 +137,49 @@ namespace MedievalCombat.Tests
                 $"{blow.Zone} {blow.Damage:0} shaft {blow.ShaftHit}, last {target.GetComponent<HitReactions>().LastReaction.Tier}, health {HealthOf(target).Current:0}");
             Assert.That(trampled, Is.EqualTo(0));
         }
+
+        /// <summary>A shield keeps the point off him. If he is too tired to hold it, he is thrown down all the same.</summary>
+        [UnityTest]
+        public IEnumerator AShieldStopsIt_ButWhoeverCannotHoldItGoesDown([Values(true, false)] bool fresh)
+        {
+            MeleeCombatant rider = _world.Fighter(new Vector3(-0.9f, 0f, -35f), 0f, "W_Spear_TwoHand", 1);
+            MeleeCombatant target = _world.Fighter(Vector3.zero, 180f, shield: 2); // a tall one, that no single lance breaks
+            var reactions = target.GetComponent<HitReactions>();
+            int blows = 0, lances = 0;
+            ContactType met = default;
+            bool down = false;
+            float left = 1f;
+            void OnContact(CombatContact contact)
+            {
+                if (contact.Attacker == rider && contact.Defender == target && lances++ == 0)
+                {
+                    (met, down, left) = (contact.Type, reactions.IsDown, target.ShieldLeft);
+                }
+            }
+
+            MeleeCombatant.AnyContact += OnContact;
+            try
+            {
+                yield return null;
+                Assert.That(target.TryStartBlock(), Is.True);
+                if (!fresh)
+                {
+                    target.Stamina.SetCurrent(0f);
+                    target.Stamina.enabled = false; // he does not get his breath back while the horse is on its way
+                }
+
+                yield return Charge(rider, target, _ => blows++);
+            }
+            finally
+            {
+                MeleeCombatant.AnyContact -= OnContact;
+            }
+
+            Assert.That(lances, Is.GreaterThan(0), "the lance never met the shield");
+            Assert.That(blows, Is.Zero, "it went through the shield");
+            Assert.That(left, Is.InRange(0.01f, 0.99f), "it wears the shield");
+            Assert.That(met, Is.EqualTo(fresh ? ContactType.Blocked : ContactType.GuardBroken));
+            Assert.That(down, Is.EqualTo(!fresh));
+        }
     }
 }

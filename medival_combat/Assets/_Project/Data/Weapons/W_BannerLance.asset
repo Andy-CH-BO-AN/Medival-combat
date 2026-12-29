@@ -52,7 +52,8 @@ MonoBehaviour:
   thrustPreference: 0.7
   couchable: 1
   blockStaminaScale: 1.4
-  shieldStaminaScale: 1
+  shieldStaminaScale: 1.2
+  shieldDamage: 10
   hooksShield: 0
   hookStun: 0.7
   crushesOneHandBlock: 0

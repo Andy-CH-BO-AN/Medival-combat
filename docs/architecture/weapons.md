@@ -12,6 +12,7 @@
 - `canThrust`、`swings`、`risingSwings`（斧沒有由下往上的撩）
 - `isBow`、`bareHanded`、`axeHead`、`hooksShield`
 - `crushesOneHandBlock`、`piercesOneHandBlock`
+- `shieldStaminaScale`、`shieldDamage`：被盾擋下時，扣對方多少耐力、傷盾多少
 - `headHitKills`（拳頭關掉）
 - 雙手武器的副握點 `supportGrip`；大斧和長劍是右手在靠近頭部那端（`rightHandOnSupportGrip`）
 
@@ -28,6 +29,6 @@
 
 ## 盾
 
-`ShieldDefinition`：格擋半角、擋一下扣多少耐力、盾擊時間。六面：鷹徽、聖騎士、雙頭鷹、狂戰士、龍紋、月桂。舉盾比武器擋得寬，但不能 parry。
+`ShieldDefinition`：格擋半角、擋一下扣多少耐力、耐久、盾擊時間。六面：鷹徽、聖騎士、雙頭鷹、狂戰士、龍紋、月桂。舉盾比武器擋得寬，但不能 parry。
 
 模型路徑和授權見 [assets.md](assets.md)。測試：`ArmoryTests` 對模型和數值；鞘在 `MeleeAttackTests`；各武器特性在 `ShieldTests`、`AxeTests`、`SpearTests`、`LongswordTests`、`UnarmedKickTests`、`BowTests`。

@@ -82,8 +82,8 @@ namespace MedievalCombat.Tests
             Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.GuardBroken));
             Assert.That(b.IsBlocking, Is.False);
             Assert.That(b.IsStunned, Is.True, "the shield is dragged aside: an opening");
-            Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - _shield.BlockStaminaCost * 2f).Within(0.5f),
-                "the axe bites twice as deep into a shield");
+            Assert.That(b.Stamina.Current, Is.EqualTo(b.Stamina.Max - _shield.BlockStaminaCost * _handAxe.ShieldStaminaScale).Within(0.5f),
+                "the axe bites deeper into a shield");
             Assert.That(_hits, Is.Empty, "the blow itself was still stopped");
         }
 

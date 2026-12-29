@@ -94,6 +94,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float blockStaminaScale = 1f;
         [Tooltip("Multiplies the stamina a shield costs the defender to stop this weapon.")]
         [SerializeField, Min(0f)] private float shieldStaminaScale = 1f;
+        [Tooltip("What a blow stopped by a shield takes from the shield's durability. A couched lance goes by its speed instead (ShieldRules).")]
+        [SerializeField, Min(0f)] private float shieldDamage = 6f;
         [Tooltip("A blow stopped by a shield hooks it aside: the bearer is stunned for hookStun seconds.")]
         [SerializeField] private bool hooksShield;
         [SerializeField, Min(0f)] private float hookStun = 0.7f;
@@ -232,6 +234,7 @@ namespace MedievalCombat.Combat
         public bool Couchable => couchable;
         public float BlockStaminaScale => blockStaminaScale;
         public float ShieldStaminaScale => shieldStaminaScale;
+        public float ShieldDamage => shieldDamage;
         public bool HooksShield => hooksShield;
         public float HookStun => hookStun;
         public bool CrushesOneHandBlock => crushesOneHandBlock;

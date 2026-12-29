@@ -350,6 +350,13 @@ namespace MedievalCombat.Combat
                    < LanceAim * LanceAim;
         }
 
+        /// <summary>How fast his lance and this man come at each other, along the lance (m/s).</summary>
+        private float LanceSpeedAt(MeleeCombatant bearer)
+        {
+            GetBladeSegment(out Vector3 grip, out Vector3 tip);
+            return bearer._health != null ? RideSpeed(bearer._health, tip, tip - grip, thrust: true) : 0f;
+        }
+
         /// <summary>A lance throws whoever it hits: out of the saddle, or off his feet.</summary>
         private static void Unseat(Health owner, in HitInfo hit)
         {

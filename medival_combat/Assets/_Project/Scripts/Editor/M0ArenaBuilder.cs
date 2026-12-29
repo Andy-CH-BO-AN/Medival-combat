@@ -146,7 +146,13 @@ namespace MedievalCombat.EditorTools
             var sword = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(SwordPath);
             if (sword == null)
             {
-                sword = ScriptableObject.CreateInstance<WeaponDefinition>(); // defaults are the arming sword
+                sword = ScriptableObject.CreateInstance<WeaponDefinition>(); // most defaults are the arming sword's
+                var so = new SerializedObject(sword);
+                // Light in the hand: soon ready again, and good at turning a blade aside.
+                so.FindProperty("recoveryTime").floatValue = 0.28f;
+                so.FindProperty("thrustRecoveryTime").floatValue = 0.3f;
+                so.FindProperty("parryWindowScale").floatValue = 1.25f;
+                so.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(sword, SwordPath);
             }
 
