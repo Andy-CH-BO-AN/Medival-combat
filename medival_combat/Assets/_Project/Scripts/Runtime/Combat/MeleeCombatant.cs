@@ -2342,7 +2342,7 @@ namespace MedievalCombat.Combat
             contactSpeed = Mathf.Max(0f, contactSpeed + ride);
             float speedFactor = thrust ? weapon.ThrustSpeedFactor(contactSpeed) : weapon.SpeedFactor(contactSpeed);
             speedFactor *= RideDamageFactor(ride);
-            float baseDamage = thrust ? weapon.ThrustDamage : weapon.CutDamage;
+            float baseDamage = CurrentAttack == AttackKind.Lance ? weapon.LanceDamage : thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
             strength *= Practice.Damage(weapon, CurrentAttack, Ride != null);

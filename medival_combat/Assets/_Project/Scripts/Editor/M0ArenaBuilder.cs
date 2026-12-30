@@ -73,10 +73,11 @@ namespace MedievalCombat.EditorTools
             WeaponsBuilder.BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance);
             WeaponDefinition huntingBow = WeaponsBuilder.BuildHuntingBow(bow);
             WeaponDefinition heavyBow = WeaponsBuilder.BuildHeavyBow(bow);
+            WeaponDefinition holyLance = WeaponsBuilder.BuildHolyLance();
             WeaponsBuilder.BuildCatalog(WeaponsBuilder.BuildShields(), sword, spear, spear.AlternateGrip, handAxe, greatAxe, longsword, fists, bow,
-                partisan, bannerLance, huntingBow, heavyBow);
+                partisan, bannerLance, huntingBow, heavyBow, holyLance);
             s_soldierLooks = SoldiersBuilder.Build();
-            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow, heavyBow });
+            GameObject playerPrefab = BuildPlayerPrefab(palette, sword, new[] { sword, spear, handAxe, greatAxe, longsword, fists, bow, partisan, bannerLance, huntingBow, heavyBow, holyLance });
             GameObject dummyPrefab = BuildDummyPrefab(palette);
             GameObject sparringPrefab = BuildSparringPrefab(palette, sword);
             GameObject mannequinPrefab = BuildMannequinPrefab(palette);

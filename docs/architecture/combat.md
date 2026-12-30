@@ -25,7 +25,7 @@
 - 舉盾：盾吸收，不能 parry。盾放下時，真的砍到盾面也擋，一樣扣耐力。
 - 武器格擋：準心前方約 60°（盾約 80°，各盾不同）。
 - 剛按下格擋的 `ParryWindow` 內（乘武器的 `parryWindowScale`：長劍 1.5、單手劍 1.25、短劍 1.15）是 parry：不扣耐力，對方僵直，自己下一刀蓄力減半。
-- 單手死擋接不住大斧揮砍（`crushesOneHandBlock`）和長矛／長槍／軍旗槍的刺（`piercesOneHandBlock`）：破防，傷害乘 `crushThroughDamageScale`（0.5），而且這一下不致死。雙手武器、盾、準時 parry 仍擋得住。
+- 單手死擋接不住大斧揮砍（`crushesOneHandBlock`）和長矛／長槍／軍旗槍／聖騎槍的刺（`piercesOneHandBlock`）：破防，傷害乘 `crushThroughDamageScale`（0.5），而且這一下不致死。雙手武器、盾、準時 parry 仍擋得住。
   這是折衷：重武器和長槍要有分量，但技術（抓時機 parry）和裝備（雙手武器、盾）仍有解，所以穿透傷害減半、不致死。
 - 平舉騎槍：沒舉盾就擋不住，也不能 parry。
 - 空手只能擋空手，擋不住兵器，也不跟兵器拚刀。NPC 空手面對兵器時後退閃避，不舉手硬擋。

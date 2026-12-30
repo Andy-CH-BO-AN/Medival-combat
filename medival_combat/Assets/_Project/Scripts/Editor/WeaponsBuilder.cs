@@ -38,6 +38,7 @@ namespace MedievalCombat.EditorTools
         public const string HeavyBowPath = WeaponsFolder + "/W_HeavyBow.asset";
         private const float ArrowLength = 0.76f;
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
+        public const string HolyLancePath = WeaponsFolder + "/W_HolyLance.asset";
         public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
@@ -565,7 +566,7 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// Builds the partisan (two hands: a long broad blade that cuts as well as it thrusts) and
-        /// the banner lance (two hands: the longest reach there is, thrusts only). Created once,
+        /// the banner lance (two hands: a very long reach, thrusts only). Created once,
         /// then left to the Inspector; models and names are set on every run.
         /// </summary>
         public static void BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance)
@@ -603,6 +604,69 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("swings").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.4f;
             SetAgainstShields(so, 1.2f, 10f);
+        }
+
+        /// <summary>
+        /// The knight's lance: both hands behind its guard, thrusts only. Made for the charge: held level at a
+        /// gallop nothing hits harder; on foot it is a slow spear. Created once, then left to the Inspector.
+        /// </summary>
+        public static WeaponDefinition BuildHolyLance()
+        {
+            WeaponDefinition lance = LoadOrCreate(HolyLancePath, ConfigureHolyLance);
+            Link(lance, BuildModel("HolyLance"), Vector3.zero, null);
+            SetName(lance, "聖騎槍");
+            return lance;
+        }
+
+        private static void ConfigureHolyLance(SerializedObject so)
+        {
+            ConfigureTwoHand(so);
+            so.FindProperty("bladeEnd").floatValue = 2.55f;
+            so.FindProperty("edgeStart").floatValue = 2.05f;
+            so.FindProperty("supportGrip").floatValue = 0.4f; // the guard begins at 0.5
+            SetThrust(so, windup: 0.5f, release: 0.18f, recovery: 0.62f, drawBack: 0f, extension: 0.6f, damage: 45f);
+            so.FindProperty("lanceDamage").floatValue = 65f;
+            so.FindProperty("swings").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.4f;
+            SetAgainstShields(so, 1.2f, 10f);
+        }
+
+        /// <summary>
+        /// Builds the weapons that are not in the catalog yet, and puts them at the end of it and of what the
+        /// player's prefab carries. Everything else stays as it is: a full rebuild would write every file anew.
+        /// </summary>
+        [MenuItem("Medieval Combat/Add New Weapons")]
+        public static void AddNew()
+        {
+            WeaponCatalog catalog = LoadCatalog();
+            if (catalog.Find("W_HolyLance") >= 0)
+            {
+                Debug.Log("[WeaponsBuilder] added: nothing");
+                return;
+            }
+
+            WeaponDefinition lance = BuildHolyLance();
+            catalog.SetWeapons(catalog.Weapons.Append(lance).ToArray());
+            EditorUtility.SetDirty(catalog);
+
+            const string player = "Assets/_Project/Prefabs/Player.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(player);
+            try
+            {
+                var input = new SerializedObject(root.GetComponentInChildren<PlayerCombatInput>(true));
+                SerializedProperty loadout = input.FindProperty("loadout");
+                loadout.arraySize++;
+                loadout.GetArrayElementAtIndex(loadout.arraySize - 1).objectReferenceValue = lance;
+                input.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(root, player);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[WeaponsBuilder] added: " + lance.name);
         }
 
         /// <summary>A model prefab WM_{name} from Models/Weapons/{name} at full size.</summary>

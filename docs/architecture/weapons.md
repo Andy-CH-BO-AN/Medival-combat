@@ -9,6 +9,7 @@
 - 刃的 `bladeStart`／`bladeEnd`／`bladeRadius`，以及 `edgeStart`（刃從哪裡開始才算全額）
 - 蓄力／出手／收招、刺的時間、攻擊距離 `reach`
 - `cutDamage`、參考刃速、速度倍率範圍
+- `lanceDamage`：平舉騎槍時的傷害，0 就跟刺擊一樣（`LanceDamage`）。目前只有聖騎槍有設
 - `canThrust`、`swings`、`risingSwings`（斧沒有由下往上的撩）
 - `isBow`、`bareHanded`、`axeHead`、`hooksShield`
 - `crushesOneHandBlock`、`piercesOneHandBlock`
@@ -16,7 +17,7 @@
 - `headHitKills`（拳頭關掉）
 - 雙手武器的副握點 `supportGrip`；大斧和長劍是右手在靠近頭部那端（`rightHandOnSupportGrip`）
 
-目前 catalog 裡的武器：單手劍、單手矛、雙手矛、手斧、大斧、長劍、空手、弓、獵弓、闊刃長槍、軍旗槍、重型戰弓。帶盾時滾輪會跳過雙手武器。
+目前 catalog 裡的武器：單手劍、單手矛、雙手矛、手斧、大斧、長劍、空手、弓、獵弓、闊刃長槍、軍旗槍、重型戰弓、聖騎槍。帶盾時滾輪會跳過雙手武器。
 
 ## 鞘
 

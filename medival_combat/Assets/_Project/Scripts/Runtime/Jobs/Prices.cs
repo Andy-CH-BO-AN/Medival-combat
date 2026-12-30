@@ -15,7 +15,7 @@ namespace MedievalCombat.Jobs
         private static readonly Dictionary<string, int> Coins = new Dictionary<string, int>
         {
             ["W_ArmingSword"] = 80, ["W_Gladius"] = 70, ["W_HandAxe"] = 150, ["W_Spear_OneHand"] = 250, ["W_Spear_TwoHand"] = 250,
-            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 400, ["W_GreatAxe"] = 550, ["W_BannerLance"] = 420, ["W_HeavyBow"] = 520,
+            ["W_HuntingBow"] = 150, ["W_Longsword"] = 260, ["W_Bow"] = 280, ["W_Partisan"] = 400, ["W_GreatAxe"] = 550, ["W_BannerLance"] = 420, ["W_HolyLance"] = 800, ["W_HeavyBow"] = 520,
             ["A_Plain"] = 20, ["A_Bodkin"] = 50, // for a bundle
             ["S_BerserkerShield"] = 100, ["S_DragonShield"] = 100, ["S_Shield"] = 140, ["S_LaurelShield"] = 160, ["S_EagleShield"] = 220, ["S_PaladinShield"] = 220,
             ["Horse"] = 600, ["ArmouredHorse"] = 1500, ["Corgi"] = 500, ["BlackCat"] = 700, ["WhiteCat"] = 700, ["OrangeCat"] = 700,

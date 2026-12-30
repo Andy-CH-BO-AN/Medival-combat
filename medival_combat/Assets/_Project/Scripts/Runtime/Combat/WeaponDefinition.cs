@@ -88,6 +88,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 1f)] private float thrustPreference;
         [Tooltip("Long enough to hold level under the arm at a gallop.")]
         [SerializeField] private bool couchable;
+        [Tooltip("What it does held level at a gallop, in place of thrustDamage. 0: the same as a thrust.")]
+        [SerializeField, Min(0f)] private float lanceDamage;
 
         [Header("Against a defence")]
         [Tooltip("Multiplies the stamina a weapon block costs the defender (guard-breaking power).")]
@@ -232,6 +234,7 @@ namespace MedievalCombat.Combat
         public float ThrustReferenceSpeed => thrustReferenceSpeed;
         public float ThrustPreference => thrustPreference;
         public bool Couchable => couchable;
+        public float LanceDamage => lanceDamage > 0f ? lanceDamage : thrustDamage;
         public float BlockStaminaScale => blockStaminaScale;
         public float ShieldStaminaScale => shieldStaminaScale;
         public float ShieldDamage => shieldDamage;
