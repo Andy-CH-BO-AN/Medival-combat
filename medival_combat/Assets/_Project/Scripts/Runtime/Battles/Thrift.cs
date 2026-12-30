@@ -18,7 +18,8 @@ namespace MedievalCombat.Battles
     /// Those out of sight, behind the camera or behind a wall, move on only every second or third frame, fighting or
     /// not, by all the time that has gone by (see <see cref="Beat"/>).
     /// Their mounts are spared along with them, and those that run loose. The dead throw no shadow from afar either. Whoever a drawn bow is aimed at through the closed-in view counts as
-    /// so much nearer (<see cref="FarSight"/>). While the frames are long the physics takes fewer and longer steps.
+    /// so much nearer (<see cref="FarSight"/>). While the frames are long the physics takes fewer and longer steps, and
+    /// in a crowd whoever nothing comes near has his limbs out of it (<see cref="Mannequin.PutLimbsAway"/>).
     /// </summary>
     public sealed class Thrift : MonoBehaviour
     {
@@ -47,6 +48,8 @@ namespace MedievalCombat.Battles
         /// the falling go by it, and catching up with several steps a frame makes the frame longer still.
         /// </summary>
         private const float SlowFrame = 0.04f, QuickFrame = 0.03f, LongStep = 1f / 30f;
+        /// <summary>And no more than so many of them in a frame, as long as that does not make them longer than this (s): any longer and the limbs of the falling come apart.</summary>
+        private const float StepsAFrame = 3f, LongestStep = 1f / 15f;
 
         /// <summary>Out of sight and further off than this he moves on every second frame, or every third while they are shorter than so much (s); never while they are quick.</summary>
         private const float OutOfTouch = 12f, SeldomBelow = 0.05f, EveryFrameBelow = 1f / 55f;
@@ -56,6 +59,9 @@ namespace MedievalCombat.Battles
         private const float Beside = 1f, ComesForth = 0.25f, AboveHim = 2.8f;
         /// <summary>Whoever is spared is posed at most every so many frames afar and far off, also while they are long.</summary>
         private const float FramesAfar = 1.6f, FramesFarOff = 3.5f;
+        /// <summary>Among so many or more, nothing has come near his limbs for so long (s): he does without them. Of so many of those looked at in one frame, for it takes a moment.</summary>
+        private const int ManyMen = 80, PutAwayAFrame = 60;
+        private const float DoesWithoutAfter = 3f;
         /// <summary>A mount looks out for walls and feels for the slope so often (s).</summary>
         private const float MountLooks = 1f / 15f, MountFeels = 1f / 15f;
 
@@ -161,7 +167,7 @@ namespace MedievalCombat.Battles
         private readonly List<Mount> _gone = new List<Mount>();
         private float _frame, _usualStep;
         private Vector3 _eye, _eyeGoes; // where the camera is, and how far it moves until everybody has been looked at again
-        private int _turn;
+        private int _turn, _mayPutAway;
         private bool _wasOn = true;
 
         /// <summary>Off: everybody costs what he costs, to compare.</summary>
@@ -220,7 +226,8 @@ namespace MedievalCombat.Battles
         private void Update()
         {
             _frame = Mathf.Lerp(_frame, Time.deltaTime, 0.1f);
-            Time.fixedDeltaTime = On && _frame > (Time.fixedDeltaTime > _usualStep ? QuickFrame : SlowFrame) ? Mathf.Max(LongStep, _usualStep) : _usualStep;
+            Time.fixedDeltaTime = On && _frame > (Time.fixedDeltaTime > _usualStep ? QuickFrame : SlowFrame)
+                ? Mathf.Max(_usualStep, Mathf.Clamp(_frame / StepsAFrame, LongStep, LongestStep)) : _usualStep;
             Camera view = Camera.main;
             if (view == null)
             {
@@ -232,6 +239,7 @@ namespace MedievalCombat.Battles
                 if (_wasOn)
                 {
                     LeaveAllAlone();
+                    _men.ForEach(m => { if (m.Self != null && m.Limbs != null) { m.Limbs.Rouse(); } });
                 }
 
                 _wasOn = false;
@@ -251,6 +259,7 @@ namespace MedievalCombat.Battles
                 }
             }
 
+            _mayPutAway = MeleeCombatant.All.Count < ManyMen ? 0 : PutAwayAFrame;
             for (int i = _men.Count - 1 - _turn; i >= 0; i -= Turns)
             {
                 Man man = _men[i];
@@ -379,6 +388,11 @@ namespace MedievalCombat.Battles
                     often = far > (seen ? FarOff : OutOfTouch) ? Mathf.Min(often, PoseFarOff) : 0f;
                 }
 
+                if (_mayPutAway > 0 && man.Limbs != null && !man.Limbs.AreLimbsAway && Time.time > man.Limbs.NeededAt + DoesWithoutAfter)
+                {
+                    _mayPutAway -= man.Limbs.PutLimbsAway() ? 1 : 0;
+                }
+
                 man.Body.PoseEvery = often;
                 if (ride != null)
                 {
@@ -397,10 +411,10 @@ namespace MedievalCombat.Battles
         private static bool IsEnemyWithin(MeleeCombatant man, float metres)
         {
             Vector3 at = man.transform.position;
-            Crowd.Near(at, metres, Around);
+            Crowd.Foes(man, at, metres, Around);
             foreach (MeleeCombatant one in Around)
             {
-                if (!one.IsDead && Sides.AreEnemies(man, one) && (one.transform.position - at).sqrMagnitude < metres * metres)
+                if ((one.transform.position - at).sqrMagnitude < metres * metres)
                 {
                     return true;
                 }

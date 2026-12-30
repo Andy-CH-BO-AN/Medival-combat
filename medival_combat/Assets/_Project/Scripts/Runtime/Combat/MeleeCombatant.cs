@@ -426,6 +426,9 @@ namespace MedievalCombat.Combat
         /// <summary>A different weapon (or grip) was equipped.</summary>
         public event Action<WeaponDefinition> WeaponChanged;
 
+        /// <summary>A blow of his was blocked, parried or turned aside, broke a guard or struck a wall: what <see cref="AnyContact"/> tells everybody, for those who mind only him.</summary>
+        public event Action<CombatContact> BlowMet;
+
         /// <summary>Every landed hit by any fighter.</summary>
         public static event Action<MeleeCombatant, HitInfo, HitZone> AnyHitLanded;
         /// <summary>Every block, parry, guard break, clash or environment glance.</summary>
@@ -1549,6 +1552,7 @@ namespace MedievalCombat.Combat
         /// <returns>True once something was struck.</returns>
         private bool ShoveStrike(Vector3 from, Vector3 face, float radius, float damage, SurfaceKind surface)
         {
+            Mannequin.RouseAlong(from, face, radius, this);
             int count = Physics.OverlapCapsuleNonAlloc(from, face, radius, _overlaps, hitMask, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
@@ -1982,6 +1986,10 @@ namespace MedievalCombat.Combat
                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
         }
 
+        /// <summary>Where the eyes of everybody who can hold a weapon against another are this frame, and how far from there it ends (m).</summary>
+        private static readonly List<(MeleeCombatant one, Vector3 eyes, float reach)> Armed = new List<(MeleeCombatant one, Vector3 eyes, float reach)>();
+        private static int s_lookedAt = -1, s_armedOf;
+
         /// <summary>Somebody whose weapon this frame's blow might meet.</summary>
         private struct NearBlade
         {
@@ -1995,24 +2003,40 @@ namespace MedievalCombat.Combat
         /// <summary>More than hands, body and a pose pushed clear of the body ever hold a weapon from the eyes (m).</summary>
         private const float HeldWithin = 2.5f;
 
-        /// <summary>Called once before a sweep's steps: in a battle most are far too far away to meet his blade.</summary>
+        /// <summary>Called once before a sweep's steps: in a battle most are far too far away to meet his blade. Whoever is not has his limbs from now on.</summary>
         private void FindNearBlades()
         {
+            LookForTheArmed();
             NearBlades.Clear();
             Vector3 eyes = viewAnchor.position;
+            Mannequin.RouseAlong(eyes, eyes, weapon.BladeEnd + HeldWithin + _carried.magnitude, this);
             float reach = weapon.BladeEnd + HeldWithin * 2f + _carried.magnitude;
-            for (int i = 0; i < Active.Count; i++)
+            foreach ((MeleeCombatant other, Vector3 theirs, float ends) in Armed)
             {
-                MeleeCombatant other = Active[i];
-                if (other == this || other.weapon == null || other.viewAnchor == null)
-                {
-                    continue;
-                }
-
-                float near = reach + other.weapon.BladeEnd;
-                if ((other.viewAnchor.position - eyes).sqrMagnitude < near * near)
+                float near = reach + ends;
+                if ((theirs - eyes).sqrMagnitude < near * near && other != this)
                 {
                     NearBlades.Add(new NearBlade { Owner = other });
+                }
+            }
+        }
+
+        /// <summary>Once a frame for everybody's blows: they are struck one after another when all have moved, and hundreds may be on their way at once.</summary>
+        private static void LookForTheArmed()
+        {
+            if (s_lookedAt == Time.frameCount && s_armedOf == Active.Count)
+            {
+                return;
+            }
+
+            (s_lookedAt, s_armedOf) = (Time.frameCount, Active.Count);
+            Armed.Clear();
+            for (int i = 0; i < Active.Count; i++)
+            {
+                MeleeCombatant one = Active[i];
+                if (one.weapon != null && one.viewAnchor != null && !one.IsDead)
+                {
+                    Armed.Add((one, one.viewAnchor.position, one.weapon.BladeEnd));
                 }
             }
         }
@@ -2265,7 +2289,15 @@ namespace MedievalCombat.Combat
             Raise(new CombatContact(type, point, travelWorld, this, defender, surface));
         }
 
-        private static void Raise(in CombatContact contact) => AnyContact?.Invoke(contact);
+        private static void Raise(in CombatContact contact)
+        {
+            if (contact.Attacker != null)
+            {
+                contact.Attacker.BlowMet?.Invoke(contact);
+            }
+
+            AnyContact?.Invoke(contact);
+        }
 
         /// <summary>
         /// Samples the blade from base to tip and keeps the point nearest the collider; the first

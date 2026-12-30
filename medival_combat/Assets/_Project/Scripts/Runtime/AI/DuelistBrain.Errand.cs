@@ -53,6 +53,11 @@ namespace MedievalCombat.AI
         /// <summary>That there is a way to somebody he believes for so long (s).</summary>
         private const float KnowsTheWay = 2f;
 
+        /// <summary>What another has found out about the way to somebody holds for him too, if he could walk over to where that one stood (m).</summary>
+        private const float AsGoodAsThere = 6f;
+        private const int MostFindings = 512;
+        private static readonly Dictionary<MeleeCombatant, (Vector3 from, bool rides, bool there, float until)> Findings = new Dictionary<MeleeCombatant, (Vector3 from, bool rides, bool there, float until)>();
+
         private const int WaysInAFrame = 3;
         private static readonly List<(MeleeCombatant one, float cost, bool waits)> Nearest = new List<(MeleeCombatant one, float cost, bool waits)>();
         private static readonly List<MeleeCombatant> LookedAt = new List<MeleeCombatant>();
@@ -146,21 +151,27 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            if (_waysIn != Time.frameCount)
+            bool rides = Mine != null;
+            if (!IsKnown(one, at, rides, out bool there))
             {
-                (_waysIn, _ways) = (Time.frameCount, 0);
+                if (_waysIn != Time.frameCount)
+                {
+                    (_waysIn, _ways) = (Time.frameCount, 0);
+                }
+
+                if (_ways++ >= WaysInAFrame)
+                {
+                    return false;
+                }
+
+                Vector3 to = one.transform.position;
+                NavGround ground = NavGround.Current;
+                there = rides
+                    ? ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut && ground.IsReachable(at, beside, true)
+                    : ground.IsReachable(at, to, false);
+                Tell(one, at, rides, there);
             }
 
-            if (_ways++ >= WaysInAFrame)
-            {
-                return false;
-            }
-
-            Vector3 to = one.transform.position;
-            NavGround ground = NavGround.Current;
-            bool rides = Mine != null, there = rides
-                ? ground.TryPlace(to, true, out Vector3 beside, LeansOut + 1f) && Flat(beside - to).sqrMagnitude < LeansOut * LeansOut && ground.IsReachable(at, beside, true)
-                : ground.IsReachable(at, to, false);
             if (there)
             {
                 (_knowsTheWayTo, _knowsTheWayUntil) = (one, Time.time + KnowsTheWay);
@@ -174,19 +185,68 @@ namespace MedievalCombat.AI
             return there;
         }
 
+        /// <summary>There is a way to where this one is. Once found it is not asked for again at every look about him.</summary>
+        private bool HasAWayTo(MeleeCombatant one, Vector3 at)
+        {
+            if (one == _knowsTheWayTo && Time.time < _knowsTheWayUntil)
+            {
+                return true;
+            }
+
+            if (!IsKnown(one, at, Mine != null, out bool there))
+            {
+                there = NavGround.Current.IsReachable(at, one.transform.position, Mine != null);
+                Tell(one, at, Mine != null, there);
+            }
+
+            if (there)
+            {
+                (_knowsTheWayTo, _knowsTheWayUntil) = (one, Time.time + KnowsTheWay);
+            }
+
+            return there;
+        }
+
+        /// <summary>Somebody near him has only just found out whether there is a way to this one.</summary>
+        private static bool IsKnown(MeleeCombatant one, Vector3 at, bool rides, out bool there)
+        {
+            there = false;
+            if (!Findings.TryGetValue(one, out (Vector3 from, bool rides, bool there, float until) found) || found.rides != rides || Time.time >= found.until
+                || (found.from - at).sqrMagnitude > AsGoodAsThere * AsGoodAsThere || !NavGround.Current.IsStraight(at, found.from, rides, out _))
+            {
+                return false;
+            }
+
+            there = found.there;
+            return true;
+        }
+
+        private static void Tell(MeleeCombatant one, Vector3 at, bool rides, bool there)
+        {
+            if (Findings.Count >= MostFindings)
+            {
+                Findings.Clear();
+            }
+
+            Findings[one] = (at, rides, there, Time.time + KnowsTheWay);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ForgetFindings() => Findings.Clear();
+
         /// <summary>In the saddle: past those whom no horse gets to, to the nearest he can ride at. Everybody is weighed only once.</summary>
         private MeleeCombatant FirstHeCanRideAt(Vector3 at, float sight, out MeleeCombatant hidden, out bool waits, out bool hiddenWaits)
         {
             (hidden, waits, hiddenWaits) = (null, false, false);
             LookedAt.Clear();
-            for (float ring = Mathf.Min(sight, NearRing);; ring = sight)
+            for (float ring = Mathf.Min(sight, NearRing);; ring = Mathf.Min(sight, ring * 2f))
             {
                 bool all = ring >= sight;
-                Crowd.Near(at, ring, Around);
+                Crowd.Foes(_self, at, ring, Around);
                 Nearest.Clear();
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one.IsDead || LookedAt.Contains(one) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at) || IsLeftAlone(one, at))
+                    if (LookedAt.Contains(one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at) || IsLeftAlone(one, at))
                     {
                         continue;
                     }
@@ -198,7 +258,7 @@ namespace MedievalCombat.AI
                         place--;
                     }
 
-                    if (place < LooksAt && (all || cost <= NearRing - KeepsTo)) // somebody outside the ring may cost less than the rest
+                    if (place < LooksAt && (all || cost <= ring - KeepsTo)) // somebody outside the ring may cost less than the rest
                     {
                         Nearest.Insert(place, (one, cost, his));
                         if (Nearest.Count > LooksAt)

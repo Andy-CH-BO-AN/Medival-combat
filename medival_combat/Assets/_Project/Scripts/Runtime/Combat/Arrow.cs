@@ -106,6 +106,8 @@ namespace MedievalCombat.Combat
                 MeleeCombatant.SyncForArrows(); // strike the bodies where they are drawn this frame; all arrows fly after them
             }
 
+            const float falls = 0.5f; // below the straight line, in the longest frame (m)
+            Mannequin.RouseAlong(transform.position, transform.position + Velocity * dt, falls, Shooter);
             while (dt > 1e-6f && IsFlying)
             {
                 float step = Mathf.Min(dt, MaxStep);

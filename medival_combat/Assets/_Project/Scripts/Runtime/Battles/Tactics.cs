@@ -306,10 +306,15 @@ namespace MedievalCombat.Battles
 
         private static bool IsAnybodyNear(Squad squad, float within, bool afoot)
         {
-            Crowd.Near(squad.Centre, within, Around);
+            if (squad.Leader == null)
+            {
+                return false; // nobody left of it
+            }
+
+            Crowd.Foes(squad.Leader.Self, squad.Centre, within, Around);
             foreach (MeleeCombatant one in Around)
             {
-                if (one.Side != squad.Side && !one.IsDead && !(afoot && one.Ride != null) && Sides.AreEnemies(squad.Leader.Self, one))
+                if (one.Side != squad.Side && !(afoot && one.Ride != null))
                 {
                     return true;
                 }

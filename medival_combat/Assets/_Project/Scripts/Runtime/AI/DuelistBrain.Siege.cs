@@ -70,13 +70,13 @@ namespace MedievalCombat.AI
         private MeleeCombatant Attacker(float within)
         {
             Vector3 at = transform.position;
-            Crowd.Near(at, within, Around);
+            Crowd.Foes(_self, at, within, Around);
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
             foreach (MeleeCombatant one in Around)
             {
                 float far = (one.transform.position - at).sqrMagnitude;
-                if (!one.IsDead && far < least && Mathf.Abs(one.transform.position.y - at.y) < SameLevel && Sides.AreEnemies(_self, one))
+                if (far < least && Mathf.Abs(one.transform.position.y - at.y) < SameLevel)
                 {
                     least = far;
                     best = one;

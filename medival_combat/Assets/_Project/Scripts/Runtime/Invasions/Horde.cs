@@ -112,6 +112,8 @@ namespace MedievalCombat.Invasions
             /// <summary>Those who stand in the gate as a wall of shields, and how many are at them already, or at the gate.</summary>
             public Squad Shields;
             public int AtTheShields;
+            /// <summary>The same, as far as they have been counted this round.</summary>
+            public int Counted;
             /// <summary>Who stands on the wall beside the gate, and whether that is anybody, once it has settled.</summary>
             public readonly List<MeleeCombatant> Above = new List<MeleeCombatant>();
             public bool WallHeld;
@@ -217,6 +219,15 @@ namespace MedievalCombat.Invasions
         private bool _lostOneEarly;
         private float _chargedAt;
         private float _nextLook, _nextShout;
+        /// <summary>
+        /// So often everybody is gone through (s), band by band in turn, so that no single frame has all of it to bear;
+        /// and so fast when a gate has just given.
+        /// </summary>
+        private const float RoundTakes = 1f, HastyRound = 0.25f;
+        /// <summary>The bands whose turn has not come yet, and how many of them are due by now.</summary>
+        private readonly Queue<Band> _turns = new Queue<Band>();
+        private float _due, _turnsASecond;
+        private bool _hurries;
         private int _made;
 
         /// <summary>Everyone who has come so far; the fallen are taken out as they are cleared away.</summary>
@@ -465,8 +476,8 @@ namespace MedievalCombat.Invasions
             int near = 0;
             foreach (MeleeCombatant man in _men)
             {
-                near += man != null && !man.IsDead && (man.transform.position - place).sqrMagnitude < within * within && Mathf.Abs(man.transform.position.y - place.y) < above
-                    && (!inside || Garrison.IsWithin(man.transform.position)) ? 1 : 0;
+                near += man != null && !man.IsDead && man.transform.position is var at && (at - place).sqrMagnitude < within * within && Mathf.Abs(at.y - place.y) < above
+                    && (!inside || Garrison.IsWithin(at)) ? 1 : 0;
             }
 
             return near;
@@ -573,12 +584,30 @@ namespace MedievalCombat.Invasions
         private void Update()
         {
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
-            if (!_charges || Time.time < _nextLook)
+            if (!_charges)
             {
                 return;
             }
 
-            _nextLook = Time.time + 1f;
+            if (_hurries || (_turns.Count == 0 && Time.time >= _nextLook))
+            {
+                BeginRound();
+            }
+
+            for (_due += Time.deltaTime * _turnsASecond; _due >= 1f && _turns.Count > 0; _due -= 1f)
+            {
+                TakeTurn(_turns.Dequeue());
+                if (_turns.Count == 0)
+                {
+                    EndRound();
+                }
+            }
+        }
+
+        private void BeginRound()
+        {
+            float takes = _hurries ? HastyRound : RoundTakes;
+            (_nextLook, _hurries) = (Time.time + takes, false);
             foreach (Road road in _roads)
             {
                 LookUp(road);
@@ -590,21 +619,37 @@ namespace MedievalCombat.Invasions
                 Shout();
             }
 
-            LetThemLoose();
-            for (int i = _bands.Count - 1; i >= 0; i--)
+            LookRound();
+            _turns.Clear();
+            foreach (Band band in _bands)
             {
-                Band band = _bands[i];
-                if (band.Squad.Members.All(m => m == null || m.Self.IsDead))
-                {
-                    _levy.Host.Dismiss(band.Squad);
-                    _bands.RemoveAt(i);
-                }
-                else
-                {
-                    Lead(band);
-                }
+                _turns.Enqueue(band);
             }
 
+            // The first at once, and the last a little before the next round.
+            (_due, _turnsASecond) = (1f, _turns.Count / (takes * 0.9f));
+            if (_turns.Count == 0)
+            {
+                EndRound();
+            }
+        }
+
+        private void TakeTurn(Band band)
+        {
+            if (band.Squad.Members.All(m => m == null || m.Self.IsDead))
+            {
+                _levy.Host.Dismiss(band.Squad);
+                _bands.Remove(band);
+                return;
+            }
+
+            LetThemLoose(band);
+            Lead(band);
+        }
+
+        private void EndRound()
+        {
+            HaveCounted();
             _men.RemoveAll(m => m == null);
             ClearLooseHorses();
             Forget();
@@ -677,7 +722,7 @@ namespace MedievalCombat.Invasions
             Vector3 at = road.Doors.Place + Vector3.up * 2f;
             SiegeSounds.Play(SoundId.WoodCrash, at, 1f, 0.75f, matters: true);
             SiegeSounds.Play(SoundId.MobRoar, at + road.Doors.Outward * 6f, 1f, CueTuning.WarRoar, matters: true);
-            _nextLook = 0f;
+            _hurries = true;
         }
 
         /// <summary>It is its turn to go into the gate: once the doors have given, and those in armour or behind the ram a moment before the others.</summary>

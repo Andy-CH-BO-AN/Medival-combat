@@ -15,6 +15,8 @@ namespace MedievalCombat.Combat
         public const int Townsfolk = 3;
         /// <summary>Those who fall upon a town: enemies to whoever stands with anybody.</summary>
         public const int Raiders = 4;
+        /// <summary>All of these are below this.</summary>
+        internal const int Count = 5;
 
         private static bool IsArmy(int side) => side is First or Second;
 
@@ -28,9 +30,10 @@ namespace MedievalCombat.Combat
         /// Of two armies that fight each other, or raiders and anybody of another side. Otherwise townsfolk, and
         /// always who fights for himself, are looked for by nobody.
         /// </summary>
-        public static bool AreEnemies(MeleeCombatant a, MeleeCombatant b) =>
-            a.Side != b.Side && a.Side != None && b.Side != None
-            && (a.Side == Raiders || b.Side == Raiders || (IsArmy(a.Side) && IsArmy(b.Side)));
+        public static bool AreEnemies(MeleeCombatant a, MeleeCombatant b) => AreEnemies(a.Side, b.Side);
+
+        internal static bool AreEnemies(int a, int b) =>
+            a != b && a != None && b != None && (a == Raiders || b == Raiders || (IsArmy(a) && IsArmy(b)));
 
         /// <summary>The same for whoever this body belongs to; the rider for a mount.</summary>
         public static bool AreEnemies(MeleeCombatant a, Health b)

@@ -7,10 +7,13 @@ namespace MedievalCombat.Mounts
     public static class MountGround
     {
         private static readonly RaycastHit[] Hits = new RaycastHit[64];
-        private static int _solid;
+        private static int _limbs;
+
+        /// <summary>The limbs of those on their feet.</summary>
+        private static int Limbs => _limbs != 0 ? _limbs : _limbs = LayerMask.GetMask(Mannequin.LimbsLayerName);
 
         /// <summary>All but the limbs of those on their feet: eleven a man in a crowd, and none of them is ground or a wall.</summary>
-        internal static int Solid => _solid != 0 ? _solid : _solid = Physics.DefaultRaycastLayers & ~LayerMask.GetMask(Mannequin.LimbsLayerName);
+        internal static int Solid => Physics.DefaultRaycastLayers & ~Limbs;
 
         /// <summary>The ground below this point, looking from a little above it down as far as given.</summary>
         public static bool Below(Vector3 point, out Vector3 ground, float above = 1.2f, float down = 6f)
@@ -29,6 +32,25 @@ namespace MedievalCombat.Mounts
             }
 
             return !float.IsPositiveInfinity(best);
+        }
+
+        /// <summary>What is trodden on below this point: the nearest thing that is no part of a man or a mount.</summary>
+        internal static bool Underfoot(Vector3 from, float down, out RaycastHit ground)
+        {
+            int count = Physics.RaycastNonAlloc(from, Vector3.down, Hits, down, ~Limbs, QueryTriggerInteraction.Ignore);
+            int nearest = -1;
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = Hits[i].collider;
+                if ((nearest < 0 || Hits[i].distance < Hits[nearest].distance) && !other.TryGetComponent(out HitZone _)
+                    && other.GetComponentInParent<MeleeCombatant>() == null && other.GetComponentInParent<Mount>() == null)
+                {
+                    nearest = i;
+                }
+            }
+
+            ground = nearest >= 0 ? Hits[nearest] : default;
+            return nearest >= 0;
         }
     }
 }

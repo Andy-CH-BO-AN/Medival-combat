@@ -17,7 +17,7 @@ namespace MedievalCombat.AI
     {
         /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
         private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
-        /// <summary>Who sees further looks this far about him first (m); and his opponent may be so much further off than another before he turns to that one (m).</summary>
+        /// <summary>Who sees further looks this far about him first, then twice as far, and so on (m); and his opponent may be so much further off than another before he turns to that one (m).</summary>
         private const float NearRing = 14f, KeepsTo = 1.5f;
         /// <summary>How near his friends may come to him before he makes room (m).</summary>
         private const float ElbowRoom = 1.1f;
@@ -302,8 +302,7 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = transform.position;
-            bool all = sight <= NearRing; // whoever is this near costs less than anybody further off: mostly nobody need go through those
-            Crowd.Near(at, all ? sight : NearRing, Around);
+            float ring = Mathf.Min(sight, NearRing); // whoever is this near costs less than anybody further off: mostly nobody need go through those
             MeleeCombatant best = null, hidden = null, another = null;
             bool bestWaits = false, hiddenWaits = false;
             float least = float.PositiveInfinity;
@@ -313,6 +312,10 @@ namespace MedievalCombat.AI
             {
                 best = FirstHeCanRideAt(at, sight, out hidden, out bestWaits, out hiddenWaits);
             }
+            else
+            {
+                Crowd.Foes(_self, at, ring, Around);
+            }
 
             for (int look = 0; look < 3 && best == null && !ridesOn; look++)
             {
@@ -321,7 +324,7 @@ namespace MedievalCombat.AI
                 least = float.PositiveInfinity;
                 foreach (MeleeCombatant one in Around)
                 {
-                    if (one == null || one == hidden || one == another || one.IsDead || IsLeftAlone(one, at) || !Sides.AreEnemies(_self, one) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
+                    if (one == hidden || one == another || IsLeftAlone(one, at) || BeyondHisPost(one) || AcrossTheWall(one) || HasPassed(one, at))
                     {
                         continue;
                     }
@@ -335,11 +338,11 @@ namespace MedievalCombat.AI
                     }
                 }
 
-                if (!all && least > NearRing - KeepsTo)
+                if (ring < sight && least > ring - KeepsTo)
                 {
-                    all = true;
-                    Crowd.Near(at, sight, Around);
-                    look--; // the same again among all he sees
+                    ring = Mathf.Min(sight, ring * 2f);
+                    Crowd.Foes(_self, at, ring, Around);
+                    look--; // the same again among more of those he sees
                     continue;
                 }
 
@@ -390,7 +393,7 @@ namespace MedievalCombat.AI
 
             // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones. Nor does he sit in the saddle before a house.
             if (_behindSomething && _errand == null && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
-                && !NavGround.Current.IsReachable(at, hidden.transform.position, Mine != null))
+                && !HasAWayTo(hidden, at))
             {
                 LeaveAlone(hidden, ForgetsHim);
                 _behindSomething = false;

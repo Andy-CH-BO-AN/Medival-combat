@@ -227,6 +227,7 @@ namespace MedievalCombat.Combat
             met = null;
             Vector3 eye = viewAnchor.position;
             Vector3 line = viewAnchor.rotation * Sway * Vector3.forward;
+            Mannequin.RouseAlong(eye, eye + line * FarAim, 0f, pastFriends ? this : null);
             int count = Physics.RaycastNonAlloc(eye, line, AimHits, FarAim, hitMask, QueryTriggerInteraction.Collide);
             float distance = FarAim;
             for (int i = 0; i < count; i++)

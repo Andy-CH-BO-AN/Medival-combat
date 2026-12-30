@@ -289,9 +289,10 @@ namespace MedievalCombat.AI
                 blocked = NavMesh.Raycast(start, beside, out hit, For(riding)); // pressed against a wall he stands just off the ground known
             }
 
-            if (!blocked && Mathf.Abs(to.y - start.y) > OneFloor)
+            // Seen from above the line runs on under a wall-walk or an upper floor; the way there does not. It ends on the
+            // floor it has kept to, so only when that is not the one he wants to get to is there a whole way to be worked out.
+            if (!blocked && Mathf.Abs(to.y - hit.position.y) > OneFloor)
             {
-                // Seen from above the line runs on under a wall-walk or an upper floor; the way there does not.
                 if (!TryPlace(to, riding, out Vector3 end, 2f) || !NavMesh.CalculatePath(start, end, For(riding), _path))
                 {
                     until = start;

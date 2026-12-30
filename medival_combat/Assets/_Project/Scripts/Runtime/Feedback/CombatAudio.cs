@@ -190,7 +190,7 @@ namespace MedievalCombat.Feedback
             Breaths();
         }
 
-        /// <summary>Plays <paramref name="id"/> at <paramref name="position"/>; false when it has no clip or its kind is at its cap.</summary>
+        /// <summary>Plays <paramref name="id"/> at <paramref name="position"/>; false when it has no clip, its kind is at its cap or it is too far off to be heard.</summary>
         public bool Play(SoundId id, Vector3 position) => Play(id, position, 1f);
 
         /// <summary>
@@ -199,7 +199,8 @@ namespace MedievalCombat.Feedback
         /// </summary>
         public bool Play(SoundId id, Vector3 position, float volumeScale, float pitchScale = 1f, bool matters = false)
         {
-            if (library == null)
+            Kind kind = KindOf(id);
+            if (library == null || (!matters && FadesAway(kind) && !IsHeard(position)))
             {
                 return false;
             }
@@ -210,7 +211,6 @@ namespace MedievalCombat.Feedback
                 return false; // straw falls back to wood until it has a clip of its own
             }
 
-            Kind kind = KindOf(id);
             Voice voice = FreeVoice(kind) ?? (matters ? FarthestVoice(kind) : null);
             if (voice == null)
             {
@@ -756,7 +756,14 @@ namespace MedievalCombat.Feedback
             return Mathf.Clamp01(1f - left / CueTuning.BreathFrom);
         }
 
-        /// <summary>Near enough for a step to be heard. Asked before the ground is looked at: a cavalry has thousands of hoofs.</summary>
+        /// <summary>
+        /// The noise of a fight, which is all but gone at <see cref="audibleDistance"/>. With a thousand
+        /// at it over a whole town, such blows would hold every voice there is, and those beside him have none.
+        /// </summary>
+        private static bool FadesAway(Kind kind) =>
+            kind is Kind.Impact or Kind.Block or Kind.Whoosh or Kind.Cry or Kind.Step or Kind.Hoof;
+
+        /// <summary>Near enough to be heard. For a step it is asked before the ground is looked at: a cavalry has thousands of hoofs.</summary>
         private bool IsHeard(Vector3 at)
         {
             Camera ear = Camera.main;
@@ -767,30 +774,12 @@ namespace MedievalCombat.Feedback
         private static bool Ground(Vector3 feet, out SurfaceKind surface)
         {
             surface = SurfaceKind.Stone;
-            RaycastHit[] hits = Physics.RaycastAll(feet + Vector3.up * 0.5f, Vector3.down, GroundRay, ~0, QueryTriggerInteraction.Ignore);
-            float nearest = float.PositiveInfinity;
-            Collider ground = null;
-            foreach (RaycastHit hit in hits)
-            {
-                if (hit.collider.GetComponentInParent<MeleeCombatant>() != null || hit.collider.GetComponent<HitZone>() != null
-                    || hit.collider.GetComponentInParent<Mount>() != null)
-                {
-                    continue;
-                }
-
-                if (hit.distance < nearest)
-                {
-                    nearest = hit.distance;
-                    ground = hit.collider;
-                }
-            }
-
-            if (ground == null)
+            if (!MountGround.Underfoot(feet + Vector3.up * 0.5f, GroundRay, out RaycastHit hit))
             {
                 return false; // in the air
             }
 
-            surface = Surface.Of(ground);
+            surface = Surface.Of(hit.collider);
             return true;
         }
 
