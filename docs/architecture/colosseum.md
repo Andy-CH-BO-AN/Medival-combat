@@ -18,6 +18,8 @@
 
 單挑出生點在 `GameScenesBuilder.DuelPlayerSpawn` / `DuelOpponentSpawn`。開場 `MainMenu` 也用這座競技場，另外擺武器架、馬廄、閘門，見 [lobby.md](lobby.md)。執行時 `gatesOpen` 和 `roadsOpen` 都會打開，開場和單挑是同一座；只有會戰關著（`BattleMatch.Prepare` 寫好 `Colosseum.StaysShutIn`）。
 
+看台下走廊和隧道的火把也會發光，所以單挑的 `BrazierLights` 比會戰多很多，這是預期的：燈不投影子，用 Forward+ 算。2026-12-30 在 M1 Pro 上用 1080p 從沙地中央量四個方向，這些燈每格多花約 0.1 到 0.25 毫秒。
+
 貼圖與 HDRI 來源見 `Assets/_Project/Textures/Colosseum/ATTRIBUTION.md`、`Textures/Sky/ATTRIBUTION.md`、`Models/Statues/ATTRIBUTION.md`、`Models/Spectators/ATTRIBUTION.md`。
 
 改競技場形狀之後，若已烘焙 APV，要重烘，見 [../apv.md](../apv.md)。截圖比較見 [editor.md](editor.md)。
