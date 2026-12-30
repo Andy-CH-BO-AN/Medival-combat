@@ -289,7 +289,7 @@ namespace MedievalCombat.EditorTools
                     d.FindProperty("length").floatValue = 2.4f;
                     d.FindProperty("width").floatValue = 0.85f;
                     d.FindProperty("height").floatValue = 1.7f;
-                    d.FindProperty("foot").vector3Value = new Vector3(0.43f, -0.71f, 0.12f);
+                    d.FindProperty("foot").vector3Value = new Vector3(0.39f, -0.69f, 0.08f);
                     d.FindProperty("kneesOut").floatValue = 0.8f;
                 },
             },

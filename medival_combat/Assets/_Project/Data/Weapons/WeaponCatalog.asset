@@ -25,6 +25,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8479375294c494f20a4d41a4db78a832, type: 2}
   - {fileID: 11400000, guid: d41cb6a739238443ca7c28a4b070f4ca, type: 2}
   - {fileID: 11400000, guid: 9a6005712308e7b7676c9e0ea918f89e, type: 2}
+  - {fileID: 11400000, guid: 8822864b163554c9dbb1063a85e46c08, type: 2}
+  - {fileID: 11400000, guid: 279d4863321fe4f4c8a356b511cfd42c, type: 2}
   shields:
   - {fileID: 11400000, guid: 0beeca48e28f04b568ef5567729d730a, type: 2}
   - {fileID: 11400000, guid: b57c08d6181034973a9f904d1c5e2dbc, type: 2}
@@ -32,3 +34,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e0c5fb264dbb34b13bdda000e16d4f63, type: 2}
   - {fileID: 11400000, guid: 6bc03a88118c3477295eed3596d3a457, type: 2}
   - {fileID: 11400000, guid: 153fc2d2be189439cad533fb8c936e11, type: 2}
+  - {fileID: 11400000, guid: dc03a2778c7de4152a38424368f345fc, type: 2}

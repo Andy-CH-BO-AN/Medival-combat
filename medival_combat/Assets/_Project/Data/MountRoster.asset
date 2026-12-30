@@ -31,3 +31,5 @@ MonoBehaviour:
     prefab: {fileID: 3226035022699650688, guid: fd7b96e609f9b4f86945836bd0354d64, type: 3}
   - displayName: "\u67EF\u57FA"
     prefab: {fileID: 4842590452361809133, guid: c7baed3c8f1eb4198986edd9096dbd4e, type: 3}
+  - displayName: "\u8056\u9A0E\u6230\u99AC"
+    prefab: {fileID: 9064766665011619985, guid: 1dfe9867355814f298c85942d18c56ba, type: 3}
