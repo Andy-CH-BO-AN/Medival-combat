@@ -205,6 +205,16 @@ namespace MedievalCombat.Tests
             Fell(match.Men(false).First(m => m.AtWork != null));
             yield return Until(() => cart.Hands < cart.Places, 2f);
             yield return Until(() => cart.Hands == cart.Places, 25f); // another has taken his place
+
+            // Whoever comes late to the front used to push at the backs of the others until the bridge was laid: they are solid, and stay where they are.
+            Vector3 Seen(MeleeCombatant man) => cart.transform.InverseTransformPoint(man.transform.position);
+            MeleeCombatant[] hands = match.Men(false).Where(m => m.AtWork != null && !m.IsDead).OrderBy(m => Seen(m).z).ToArray(); // the row behind comes first
+            MeleeCombatant[] behind = hands.Take(cart.Places / 2).OrderByDescending(m => Seen(m).x).ToArray();
+            MeleeCombatant late = hands.Skip(cart.Places / 2).OrderByDescending(m => Seen(m).x).First();
+            Vector3 between = (behind[0].transform.position + behind[1].transform.position) * 0.5f;
+            late.GetComponent<FirstPersonMotor>().Teleport(between - cart.Forward * 0.6f + Vector3.up * 0.05f, late.transform.eulerAngles.y);
+            yield return Until(() => cart.Hands < cart.Places, 2f);
+            yield return Until(() => cart.Hands == cart.Places, 5f);
             yield return Until(() => cart.IsLaid, 40f);
 
             Ram ram = match.Siege.Rams.First();
@@ -220,40 +230,26 @@ namespace MedievalCombat.Tests
             yield return Until(() => match.Men(false).Except(crew).Any(m => !m.IsDead && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
-        /// <summary>He used to push at their backs until the bridge was laid: they are solid, and stay where they are.</summary>
-        [UnityTest]
-        public IEnumerator WhoComesLateToTheFrontOfACrew_DoesNotGetStuckBehindTheOthers()
-        {
-            yield return LoadBattle(DuelField.Fortress, 12);
-            TestClock.Fast();
-            BattleMatch match = BattleMatch.Active;
-            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
-            BridgeCart cart = match.Siege.Carts.First();
-            yield return Until(() => cart.Hands == cart.Places, 25f);
-
-            Vector3 Seen(MeleeCombatant man) => cart.transform.InverseTransformPoint(man.transform.position);
-            MeleeCombatant[] crew = match.Men(false).Where(m => m.AtWork != null).OrderBy(m => Seen(m).z).ToArray(); // the row behind comes first
-            MeleeCombatant[] behind = crew.Take(cart.Places / 2).OrderByDescending(m => Seen(m).x).ToArray();
-            MeleeCombatant late = crew.Skip(cart.Places / 2).OrderByDescending(m => Seen(m).x).First();
-            Vector3 between = (behind[0].transform.position + behind[1].transform.position) * 0.5f;
-            late.GetComponent<FirstPersonMotor>().Teleport(between - cart.Forward * 0.6f + Vector3.up * 0.05f, late.transform.eulerAngles.y);
-            yield return Until(() => cart.Hands < cart.Places, 2f);
-            yield return Until(() => cart.Hands == cart.Places, 5f);
-        }
-
         /// <summary>
         /// About a minute and a half of play: three crossings and three ladders have to be carried up from where
-        /// they stand. Yours stand still, so that nobody throws them down again.
+        /// they stand, and only then can anybody leave the ram for them. Yours on the wall stand still, so that
+        /// nobody throws the ladders down again.
         /// </summary>
         [UnityTest]
-        public IEnumerator AtABreach_LaddersGoUpSideBySide_AndMenGetOverTheWall()
+        public IEnumerator AtABreach_MenGetOverTheWallByLadders_WhileTheRamGoesOn_AndTheRidersWaitForTheGateToCharge()
         {
-            yield return LoadBattle(DuelField.Fortress, 25);
+            yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 }, theirs: new[] { 4, 0, 1, 0 });
             TestClock.Fast();
             BattleMatch match = BattleMatch.Active;
             yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
+            match.Player.Health.SetMax(100000f);
             Assert.That(match.Men(true).Any(OnTheWall), Is.True, "nobody guards the breach");
-            foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
+            DuelistBrain[] riders = match.Men(true).Where(m => m != match.Player && m.Ride != null).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
+            Assert.That(riders, Is.Not.Empty, "those who hold it have riders");
+            Assert.That(riders.Select(r => r.GetComponent<MeleeCombatant>().Weapon.Couchable), Is.All.True, "with something to couch");
+            Assert.That(match.Men(false).All(m => m.Ride == null), Is.True, "nobody rides up to the wall");
+            Squad guards = match.Host.Squads.First(s => s.GuardsGate && !s.Riding);
+            foreach (MeleeCombatant man in match.Men(true).Where(OnTheWall))
             {
                 man.GetComponent<DuelistBrain>().enabled = false;
             }
@@ -262,34 +258,20 @@ namespace MedievalCombat.Tests
             Assert.That(ladders, Has.Length.EqualTo(FortressLayout.LaddersEach));
             Squad[] attackers = match.Host.Squads.Where(s => s.Side == Sides.Second).ToArray();
             yield return Until(() => attackers.Any(s => s.Shell != null), 60f); // under their shields after the engines
+            Squad[] shells = attackers.Where(s => s.Shell != null).ToArray();
             yield return Until(() => ladders.All(l => l.Stands != null), 120f);
             yield return Until(() => ladders.Count(l => l.Stands.Climbers.Count > 0) > 1, 40f); // they do not all queue at one
             yield return Until(() => match.Men(false).Any(OnTheWall), 40f);
-            Assert.That(attackers[1].Shell, Is.Null, "those for whom there is a way in run for it");
-            Assert.That(Object.FindAnyObjectByType<Fortress>().Gates[0].IsOpen, Is.False, "they came in by the gate");
-        }
+            Assert.That(match.Siege.IsBreached, Is.True);
+            Assert.That(shells.Any(s => s.Shell == null), Is.True, "those for whom there is a way in run for it");
+            yield return Until(() => match.Men(false).Where(m => m.HasBow).Any(m => m.IsDead || m.GetComponent<DuelistBrain>().Station == null), 30f); // their archers follow
 
-        /// <summary>About a minute and a half of play: the ladders have to stand first, and then nobody may go away from the ram for a while.</summary>
-        [UnityTest]
-        public IEnumerator WithLaddersUpElsewhere_TheRamGoesOn_AndTheRidersWaitForTheGateToCharge()
-        {
-            yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 }, theirs: new[] { 4, 0, 1, 0 });
-            TestClock.Fast();
-            BattleMatch match = BattleMatch.Active;
-            yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
-            match.Player.Health.SetMax(100000f);
-            DuelistBrain[] riders = match.Men(true).Where(m => m != match.Player && m.Ride != null).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
-            Assert.That(riders, Is.Not.Empty, "those who hold it have riders");
-            Assert.That(riders.Select(r => r.GetComponent<MeleeCombatant>().Weapon.Couchable), Is.All.True, "with something to couch");
-            Assert.That(match.Men(false).All(m => m.Ride == null), Is.True, "nobody rides up to the wall");
-            Squad guards = match.Host.Squads.First(s => s.GuardsGate && !s.Riding);
-
-            yield return Until(() => match.Siege.IsBreached, 120f);
+            // The ram strikes on even now, so that its crew have not left it for the ladders.
             CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
-            yield return new WaitForSeconds(22f);
+            Ram ram = match.Siege.Rams.First();
+            int struck = ram.Blows;
+            yield return Until(() => ram.Blows >= struck + 2, 40f);
             Assert.That(gate.IsOpen, Is.False, "too soon to tell");
-            Assert.That(match.Men(false).Where(m => m.HasBow).Any(m => m.IsDead || m.GetComponent<DuelistBrain>().Station == null), Is.True, "their archers stay at their posts and do not attack");
-            Assert.That(match.Siege.Rams.First().Crew, Is.GreaterThan(0), "they left the ram for the ladders");
             Assert.That(guards.Members.Where(m => m.Station == null && !m.GetComponent<MeleeCombatant>().IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
             Assert.That(riders.Sum(r => r.LancesLevelled), Is.Zero, "they did not wait");
 

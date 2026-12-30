@@ -215,4 +215,4 @@
 - 找地面和牆時跳過 `Limbs` 圖層（`MountGround.Solid`），每個站著的人有 11 塊。
 - 物理的 Broadphase 是 Automatic Box Pruning，整個專案共用。這座城又大又平，碰撞體很多。
 
-測試：`InvasionTests`；城外的路在 `ColosseumTests`。
+測試：`InvasionTests`；城外的路在 `ColosseumTests`。騎兵和補人（`Riders`、`MadeUp`）現在關著，沒有測試；要再打開時先補測試。

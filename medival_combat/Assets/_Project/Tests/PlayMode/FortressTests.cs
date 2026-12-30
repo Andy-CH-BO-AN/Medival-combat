@@ -10,6 +10,7 @@ using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -23,6 +24,8 @@ namespace MedievalCombat.Tests
         private const string ExplorePath = "Assets/_Project/Scenes/Explore_Fortress.unity";
 
         private string _loaded;
+        /// <summary>Where the player is when the explore scene begins.</summary>
+        private Vector3 _start;
         private WeatherKind _savedWeather;
         private bool _savedRandom;
 
@@ -42,24 +45,73 @@ namespace MedievalCombat.Tests
             TestClock.Restore();
             WeatherSettings.Selected = _savedWeather;
             WeatherSettings.Random = _savedRandom;
-            if (_loaded != null)
+            ShowGarrison(true);
+            if (_loaded == null && TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed)
             {
-                Scene scene = SceneManager.GetSceneByPath(_loaded);
-                _loaded = null;
-                if (scene.isLoaded)
-                {
-                    yield return SceneManager.UnloadSceneAsync(scene);
-                }
+                _loaded = ExplorePath; // whoever comes next does not find it as this one left it
             }
+
+            yield return Unload(_loaded);
+            _loaded = null;
+        }
+
+        private static IEnumerator Unload(string path)
+        {
+            Scene scene = SceneManager.GetSceneByPath(path);
+            if (scene.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(scene);
+            }
+        }
+
+        [OneTimeTearDown]
+        public void LeaveTheScene()
+        {
+            Scene scene = SceneManager.GetSceneByPath(ExplorePath);
+            if (!scene.isLoaded)
+            {
+                return;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                root.SetActive(false); // it takes some frames to unload, and must not stand in the way of the next suite
+            }
+
+            SceneManager.UnloadSceneAsync(scene);
+        }
+
+        /// <summary>A hundred guards take many times as long as the one who walks, and he meets none of them. Those in the saddle stay there: switched off they would get down.</summary>
+        private static void ShowGarrison(bool shown)
+        {
+            var fortress = Object.FindAnyObjectByType<Fortress>();
+            if (fortress == null)
+            {
+                return;
+            }
+
+            foreach (Transform guard in fortress.Garrison.Where(g => g != null && (!g.TryGetComponent(out MeleeCombatant man) || man.Ride == null)))
+            {
+                guard.gameObject.SetActive(shown);
+            }
+        }
+
+        /// <summary>The player where the explore scene begins, with nobody else in the fortress. The test steers him.</summary>
+        private FirstPersonMotor Alone()
+        {
+            ShowGarrison(false);
+            FirstPersonMotor player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<FirstPersonMotor>();
+            player.GetComponent<PlayerInputReader>().enabled = false;
+            player.Teleport(_start, 0f);
+            return player;
         }
 
         /// <summary>About 25 s of play: from the bridge into every barracks, then through the keep's rooms and up both stairs onto its roof.</summary>
         [UnityTest]
         public IEnumerator ThePlayer_WalksIntoTheBarracks_AndThroughTheKeep_UpToTheRoof()
         {
-            yield return Load(ExplorePath);
-            FirstPersonMotor player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<FirstPersonMotor>();
-            player.GetComponent<PlayerInputReader>().enabled = false; // the test steers him
+            yield return Explore();
+            FirstPersonMotor player = Alone();
 
             FortressLayout.Gate gate = FortressLayout.MainGate;
             yield return Walk(player, "through the main gate", gate.Out(0f), gate.Out(-6f));
@@ -94,9 +146,8 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator ThePlayer_ClimbsTheTowers_FromTheYard_ToTheirTops()
         {
-            yield return Load(ExplorePath);
-            FirstPersonMotor player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<FirstPersonMotor>();
-            player.GetComponent<PlayerInputReader>().enabled = false; // the test steers him
+            yield return Explore();
+            FirstPersonMotor player = Alone();
             var fortress = Object.FindAnyObjectByType<Fortress>();
 
             Vector3[] To(Vector3 near) => fortress.TowerStairs.OrderBy(way => Vector3.Distance(way[0], near)).First();
@@ -137,7 +188,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator TheHorsesInTheStable_HaveNobodyOnThem_AndCanBeRidden()
         {
-            yield return Load(ExplorePath);
+            yield return Explore();
             var fortress = Object.FindAnyObjectByType<Fortress>();
             TownVillagerBrain[] armed = fortress.Garrison.Select(t => t.GetComponent<TownVillagerBrain>()).Where(b => b != null && b.IsArmed).ToArray();
             Assert.That(armed.Length, Is.EqualTo(100), "explore fortress has 100 armed guards");
@@ -159,6 +210,7 @@ namespace MedievalCombat.Tests
             Rider rider = Rider.Of(player);
             Mount found = rider.FindMount();
             Assert.That(freeHorses, Does.Contain(found));
+            (Vector3 stall, float yaw) = (found.transform.position, found.transform.eulerAngles.y);
             Assert.That(rider.Mount(found), Is.True);
             yield return new WaitForSeconds(1.2f);
             Assert.That(rider.IsRiding, Is.True);
@@ -172,11 +224,22 @@ namespace MedievalCombat.Tests
                     Assert.That(p.y, Is.GreaterThan(FortressLayout.WallTop - 0.2f), $"{g.name} fell off elevated post at {p}");
                 }
             }
+
+            Assert.That(rider.TryDismount(), Is.True); // the scene is not his alone
+            float down = Time.time + 3f;
+            while (player.Ride != null) // he is no longer riding while he swings his leg over
+            {
+                Assert.That(Time.time, Is.LessThan(down), "he does not get off");
+                yield return null;
+            }
+
+            found.Motor.Place(stall, yaw); // else it stands in the way of whoever goes up the stairs behind the stable
         }
 
         [UnityTest]
         public IEnumerator TheDuel_IsFoughtInTheYard_ByTwo_WhileTheGarrisonLooksOn()
         {
+            yield return Unload(ExplorePath); // there is only to be one fortress
             yield return Load(DuelPath);
             DuelMatch match = Object.FindAnyObjectByType<DuelMatch>();
             Assert.That(match, Is.Not.Null);
@@ -226,6 +289,19 @@ namespace MedievalCombat.Tests
 
             player.SetMoveInput(Vector2.zero, false);
             yield return null;
+        }
+
+        /// <summary>Loaded once for all who explore it, because nobody changes it for good: who gets on a horse gets off again.</summary>
+        private IEnumerator Explore()
+        {
+            if (SceneManager.GetSceneByPath(ExplorePath).isLoaded)
+            {
+                yield break;
+            }
+
+            yield return Load(ExplorePath);
+            _loaded = null; // it stays for the others
+            _start = Object.FindAnyObjectByType<PlayerCombatInput>().transform.position;
         }
 
         private IEnumerator Load(string path)

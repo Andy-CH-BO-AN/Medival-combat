@@ -53,11 +53,13 @@ namespace MedievalCombat.Tests
             DuelSettings.OpponentShield = 0;
             DuelSettings.PlayerLook = 0;
             DuelSettings.OpponentLook = -1;
+            TestClock.Fast();
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
             GamePause.Reset();
             DuelSettings.Difficulty = _savedDifficulty;
             DuelSettings.Field = _savedField;

@@ -349,6 +349,61 @@ namespace MedievalCombat.Tests
             Assert.That(struck.Count, Is.GreaterThanOrEqualTo(5));
         }
 
+        /// <summary>A house stands between them, so that they have to find each other round its corners first. Nobody falls, so that it does not end before the time is up.</summary>
+        [UnityTest]
+        public IEnumerator WithAnEnemyRoundTheCorner_NobodyStandsIdle()
+        {
+            const int each = 8;
+            const float idleAtMost = 3f;
+            _world.Box("House", new Vector3(0f, 2f, 9f), new Vector3(16f, 4f, 5f));
+            var men = new List<MeleeCombatant>();
+            for (int i = 0; i < each * 2; i++)
+            {
+                bool first = i < each;
+                men.Add(Fighter(first ? Sides.First : Sides.Second, new Vector3(i % each * 1.7f - 6f, 0f, first ? 0f : 18f), first ? 0f : 180f));
+                men[i].Health.SetMax(100000f);
+            }
+
+            NavGround.Build(new Bounds(Vector3.zero, new Vector3(120f, 20f, 80f)));
+            _host = new GameObject("Host");
+            var host = _host.AddComponent<Host>();
+            host.Enlist(Sides.First, men.Take(each).ToList());
+            host.Enlist(Sides.Second, men.Skip(each).ToList());
+            foreach (MeleeCombatant man in men)
+            {
+                var brain = man.GetComponent<DuelistBrain>();
+                brain.Seed = men.IndexOf(man) + 1;
+                brain.enabled = true;
+            }
+
+            yield return null;
+            var since = men.ToDictionary(m => m, m => (at: m.transform.position, from: Time.time));
+            var fought = new HashSet<MeleeCombatant>();
+            for (float end = Time.time + 10f; Time.time < end;)
+            {
+                foreach (MeleeCombatant man in men)
+                {
+                    Vector3 at = man.transform.position;
+                    bool fights = man.GetComponent<DuelistBrain>().Opponent != null;
+                    if (fights)
+                    {
+                        fought.Add(man);
+                    }
+
+                    if (fights || man.GetComponent<HitReactions>().IsDown || (since[man].at - at).sqrMagnitude > 0.25f)
+                    {
+                        since[man] = (at, Time.time);
+                    }
+
+                    Assert.That(Time.time - since[man].from, Is.LessThan(idleAtMost), $"man {men.IndexOf(man)} stands about at {at}");
+                }
+
+                yield return null;
+            }
+
+            Assert.That(fought.Count, Is.EqualTo(men.Count), "somebody never found an enemy");
+        }
+
         /// <summary>He was pushed up on a table in a room: his way leads over the floor of it, not down from the roof over his head.</summary>
         [Test]
         public void FromATableTop_TheWayLeadsAcrossTheRoom_NotFromTheRoof()

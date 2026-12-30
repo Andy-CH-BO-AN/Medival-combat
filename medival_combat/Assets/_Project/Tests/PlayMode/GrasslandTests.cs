@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Linq;
-using System.Reflection;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Arena;
@@ -36,11 +35,13 @@ namespace MedievalCombat.Tests
             DuelSettings.PlayerShield = DuelSettings.OpponentShield = 0;
             DuelSettings.PlayerMount = DuelSettings.OpponentMount = 0;
             DuelSettings.OpponentRandom = false;
+            TestClock.Fast();
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            TestClock.Restore();
             GamePause.Reset();
             DuelSettings.Field = _savedField;
             (DuelSettings.PlayerWeapon, DuelSettings.OpponentWeapon) = (_savedPlayerWeapon, _savedOpponentWeapon);
@@ -166,11 +167,29 @@ namespace MedievalCombat.Tests
                 Assert.That(end.y, Is.GreaterThan(GrasslandLayout.Height(end.x, end.z) - 0.1f), "through the ground");
             }
 
-            MethodInfo isEnvironment = typeof(MeleeCombatant).GetMethod("IsEnvironment", BindingFlags.NonPublic | BindingFlags.Static);
-            Collider wall = Object.FindAnyObjectByType<Grassland>().GetComponentInChildren<InvisibleWall>().GetComponent<Collider>();
+            // From where he was stopped last, an arrow flies on and sticks in the slope beyond.
+            Vector3 from = body.transform.position, outward = new Vector3(from.x, 0f, from.z).normalized;
+            WeaponDefinition bow = MountTestWorld.Load<WeaponDefinition>("Assets/_Project/Data/Weapons/W_Bow.asset");
+            Arrow arrow = Object.Instantiate(bow.ArrowPrefab);
+            try
+            {
+                arrow.Launch(null, bow, from + Vector3.up * 1.6f, (outward + Vector3.up * 0.2f).normalized * 50f);
+                float end = Time.time + 5f;
+                while (arrow.StuckIn == null)
+                {
+                    Assert.That(Time.time, Is.LessThan(end), $"it hits nothing, and is at {arrow.transform.position}");
+                    yield return null;
+                }
+
+                Vector3 at = arrow.transform.position;
+                Assert.That(GrasslandLayout.Reach(at.x, at.z), Is.GreaterThan(GrasslandLayout.PlayRadius + 2f), $"stopped by the wall nobody sees, in {arrow.StuckIn.name}");
+            }
+            finally
+            {
+                Object.Destroy(arrow.gameObject);
+            }
+
             var ground = Object.FindAnyObjectByType<Grassland>().GetComponentInChildren<TerrainCollider>();
-            Assert.That(isEnvironment.Invoke(null, new object[] { wall }), Is.False, "blades and arrows pass the invisible wall");
-            Assert.That(isEnvironment.Invoke(null, new object[] { ground }), Is.True);
             Assert.That(Surface.Of(ground), Is.EqualTo(SurfaceKind.Dirt), "soft underfoot");
         }
 
