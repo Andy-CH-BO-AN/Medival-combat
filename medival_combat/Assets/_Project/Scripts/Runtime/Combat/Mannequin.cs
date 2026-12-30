@@ -18,7 +18,7 @@ namespace MedievalCombat.Combat
     /// and getting up teleports the controller. Built by <see cref="MannequinFactory"/>.
     /// </summary>
     [DefaultExecutionOrder(110)] // after MeleeCombatant (100) has posed the weapon this frame
-    public sealed class Mannequin : MonoBehaviour
+    public sealed partial class Mannequin : MonoBehaviour
     {
         [SerializeField] private Rigidbody pelvis;
         [SerializeField] private Rigidbody chest;
@@ -87,8 +87,7 @@ namespace MedievalCombat.Combat
         {
             get
             {
-                Collider c = head.GetComponent<Collider>();
-                return c != null ? c.bounds.center : head.transform.position;
+                return head.TryGetComponent(out SphereCollider skull) ? head.transform.TransformPoint(skull.center) : head.transform.position;
             }
         }
         public int BoneCount => _bones?.Length ?? 0;
@@ -125,6 +124,7 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// The limbs of whoever is on his feet and has a capsule of his own: blades and arrows meet them, but
         /// nobody who walks does (see <see cref="FirstPersonMotor"/>). A limp body lies in the way as before.
+        /// What dead hands have let go of is on it too (<see cref="DroppedGear"/>).
         /// </summary>
         public const string LimbsLayerName = "Limbs";
 
@@ -187,6 +187,7 @@ namespace MedievalCombat.Combat
 
             _upperArmLength = Vector3.Distance(upperArmRight.transform.position, forearmRight.transform.position);
             _forearmLength = Vector3.Distance(forearmRight.transform.position, handRight.position);
+            _hung = Hanging();
             _limpLayer = gameObject.layer;
             _standingLayer = TryGetComponent(out CharacterController controller) ? LayerMask.NameToLayer(LimbsLayerName) : _limpLayer;
             SetKinematic(true);
@@ -233,6 +234,7 @@ namespace MedievalCombat.Combat
         public void GoLimp(Vector3 worldPush, float speed, Vector3 hitPoint, bool letGo = false)
         {
             IsGettingUp = false;
+            Rouse();
             if (letGo)
             {
                 DropGear(worldPush, speed);
@@ -241,7 +243,7 @@ namespace MedievalCombat.Combat
             if (!IsLimp)
             {
                 DetachWeapon();
-                Physics.SyncTransforms(); // it falls from where it is drawn, not from where the last physics step had it
+                PlaceInPhysics(); // it falls from where it is drawn
                 SetKinematic(false);
                 IsLimp = true;
             }
@@ -339,6 +341,7 @@ namespace MedievalCombat.Combat
 
         public void SnapToStand()
         {
+            Rouse();
             SetKinematic(true);
             IsLimp = false;
             IsGettingUp = false;

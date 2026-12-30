@@ -170,15 +170,15 @@ namespace MedievalCombat.AI
         /// <summary>One of the enemies is at him.</summary>
         private bool IsHeldUp()
         {
-            Crowd.Near(Mine.transform.position, HeldUpWithin, Around);
-            return Around.Exists(one => !one.IsDead && Sides.AreEnemies(_self, one));
+            Crowd.Foes(_self, Mine.transform.position, HeldUpWithin, Around);
+            return Around.Count > 0;
         }
 
         /// <summary>The one he will meet if everybody rides on like this; null: nobody yet.</summary>
         private MeleeCombatant Ahead(Vector3 facing)
         {
             Vector3 at = Mine.transform.position;
-            Crowd.Near(at, LanceSight, Around);
+            Crowd.Foes(_self, at, LanceSight, Around);
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
             foreach (MeleeCombatant one in Around)
@@ -187,7 +187,7 @@ namespace MedievalCombat.AI
                 float aside = Vector3.Angle(facing, to);
                 float cost = to.magnitude + aside * 0.4f;
                 cost += Crowd.BesiegersOf(one) * 4f; // each his own
-                if (!one.IsDead && aside < LanceAside && cost < least && !OnAnotherFloor(one) && Sides.AreEnemies(_self, one))
+                if (aside < LanceAside && cost < least && !OnAnotherFloor(one))
                 {
                     least = cost;
                     best = one;

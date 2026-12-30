@@ -16,8 +16,9 @@ namespace MedievalCombat.Feedback
     {
         [SerializeField] private ImpactEffectLibrary library;
 
-        private readonly Dictionary<ParticleSystem, List<ParticleSystem>> _pools =
-            new Dictionary<ParticleSystem, List<ParticleSystem>>();
+        /// <summary>The instances of each prefab, the one played longest ago first.</summary>
+        private readonly Dictionary<ParticleSystem, Queue<ParticleSystem>> _pools =
+            new Dictionary<ParticleSystem, Queue<ParticleSystem>>();
 
         public ImpactEffectLibrary Library
         {
@@ -27,8 +28,10 @@ namespace MedievalCombat.Feedback
 
         /// <summary>A mount faster than this throws up dust and clods (m/s).</summary>
         private const float DustFrom = 5f;
-        /// <summary>Nobody sees them further off than this (m).</summary>
-        private const float DustSeen = 70f;
+        /// <summary>Nobody sees dust, sparks or blood in the air further off than this (m).</summary>
+        private const float Seen = 70f;
+        /// <summary>So many of one kind at once; past that the oldest is cut short for the newest.</summary>
+        private const int MostOfAKind = 32;
 
         /// <summary>Number of effect instances started so far (for tests and debugging).</summary>
         public int PlayedCount { get; private set; }
@@ -61,7 +64,7 @@ namespace MedievalCombat.Feedback
 
             foreach (ParticleSystem prefab in library.For(SurfaceKind.Flesh))
             {
-                if (prefab == null || !_pools.TryGetValue(prefab, out List<ParticleSystem> pool))
+                if (prefab == null || !_pools.TryGetValue(prefab, out Queue<ParticleSystem> pool))
                 {
                     continue;
                 }
@@ -97,7 +100,7 @@ namespace MedievalCombat.Feedback
         {
             Camera eye = Camera.main;
             bool wet = WeatherController.Active != null && WeatherController.Active.CurrentPreset.SuppressDust;
-            if (library == null || wet || step.Speed < DustFrom || (eye != null && Vector3.Distance(eye.transform.position, step.Point) > DustSeen)
+            if (library == null || wet || step.Speed < DustFrom || (eye != null && Vector3.Distance(eye.transform.position, step.Point) > Seen)
                 || !Physics.Raycast(step.Point + Vector3.up * 0.25f, Vector3.down, out RaycastHit ground, 0.8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 || Surface.Of(ground.collider) != SurfaceKind.Dirt)
             {
@@ -158,7 +161,8 @@ namespace MedievalCombat.Feedback
 
         private void PlayAll(ParticleSystem[] prefabs, Vector3 point, Vector3 direction)
         {
-            if (prefabs == null)
+            Camera eye = Camera.main;
+            if (prefabs == null || (eye != null && FarSight.Seems(point - eye.transform.position, eye.transform.forward) > Seen))
             {
                 return;
             }
@@ -180,24 +184,25 @@ namespace MedievalCombat.Feedback
 
         private ParticleSystem Rent(ParticleSystem prefab)
         {
-            if (!_pools.TryGetValue(prefab, out List<ParticleSystem> pool))
+            if (!_pools.TryGetValue(prefab, out Queue<ParticleSystem> pool))
             {
-                pool = new List<ParticleSystem>();
+                pool = new Queue<ParticleSystem>();
                 _pools.Add(prefab, pool);
             }
 
-            foreach (ParticleSystem candidate in pool)
+            ParticleSystem instance;
+            if (pool.Count > 0 && (pool.Count >= MostOfAKind || !pool.Peek().IsAlive(true)))
             {
-                if (!candidate.IsAlive(true))
-                {
-                    candidate.Clear(true);
-                    return candidate;
-                }
+                instance = pool.Dequeue();
+                instance.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            else
+            {
+                instance = Instantiate(prefab, transform);
             }
 
-            ParticleSystem created = Instantiate(prefab, transform);
-            pool.Add(created);
-            return created;
+            pool.Enqueue(instance);
+            return instance;
         }
     }
 }

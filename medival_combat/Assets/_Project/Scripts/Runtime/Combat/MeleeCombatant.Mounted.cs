@@ -24,6 +24,9 @@ namespace MedievalCombat.Combat
 
         private static int s_synced = -1;
 
+        /// <summary>His body, once it has had its limbs put away; null: he has them.</summary>
+        internal Mannequin Limbs { get; set; }
+
         private float _saddleTurnGoal;
         private Vector3 _anchorBefore;
         private int _anchorFrame = -1;

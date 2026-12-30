@@ -330,8 +330,13 @@ namespace MedievalCombat.AI
 
         private bool IsAnybodyNear(Vector3 at, float within)
         {
-            Crowd.Near(at, within, Around);
-            return Around.Exists(one => one != null && !one.IsDead && Sides.AreEnemies(_riders[0].Self, one));
+            if (_riders.Count == 0)
+            {
+                return false;
+            }
+
+            Crowd.Foes(_riders[0].Self, at, within, Around);
+            return Around.Count > 0;
         }
     }
 }

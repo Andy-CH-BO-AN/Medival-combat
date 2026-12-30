@@ -280,6 +280,8 @@ namespace MedievalCombat.Mounts
                     continue;
                 }
 
+                _mannequin.Rouse(); // only of limbs that are there can the physics be told
+
                 foreach (Rigidbody bone in _mannequin.Bones)
                 {
                     foreach (Collider c in bone.GetComponents<Collider>())

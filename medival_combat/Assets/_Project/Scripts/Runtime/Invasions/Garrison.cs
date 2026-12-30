@@ -626,18 +626,27 @@ namespace MedievalCombat.Invasions
             _lost.Clear();
             _lost.AddRange(_held.Where(h => h.Lost));
             _need = Worst();
+            int busiest = _hunting.Count > 0 ? Busiest() : 0;
             for (int i = 0; i < _hunting.Count; i++)
             {
-                _hunting[i].Waits = Ready(i);
+                _hunting[i].Waits = Ready(i, busiest);
             }
         }
+
+        private static readonly List<MeleeCombatant> Around = new List<MeleeCombatant>();
 
         /// <summary>One of them is in the city so near to these (m).</summary>
         private bool IsAnybodyNear(Squad squad, float within)
         {
-            foreach (MeleeCombatant one in _horde.Men)
+            if (squad.Leader == null)
             {
-                if (one != null && !one.IsDead && Flat(one.transform.position - squad.Centre).sqrMagnitude < within * within && IsTheirs(one.transform.position))
+                return false;
+            }
+
+            Crowd.Foes(squad.Leader.Self, squad.Centre, within, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (IsTheirs(one.transform.position))
                 {
                     return true;
                 }
@@ -661,8 +670,8 @@ namespace MedievalCombat.Invasions
         private static bool IsAt(MeleeCombatant one, Vector3 place) =>
             one != null && !one.IsDead && Flat(one.transform.position - place).sqrMagnitude < Back * Back && Mathf.Abs(one.transform.position.y - place.y) < SameFloor;
 
-        /// <summary>At a place that is lost, or else behind the gate where most of the enemy are, each squad in another row across the street.</summary>
-        private Vector3 Ready(int number)
+        /// <summary>The gate where most of the enemy are.</summary>
+        private int Busiest()
         {
             int gate = 0;
             float most = float.NegativeInfinity;
@@ -675,6 +684,12 @@ namespace MedievalCombat.Invasions
                 }
             }
 
+            return gate;
+        }
+
+        /// <summary>At a place that is lost, or else behind the busiest gate, each squad in another row across the street.</summary>
+        private Vector3 Ready(int number, int gate)
+        {
             int picked = _picked.FindIndex(p => p.squad == _hunting[number]);
             if (picked >= 0 && _wentTo is int broken && Time.time < _wentAt + GetsThere)
             {

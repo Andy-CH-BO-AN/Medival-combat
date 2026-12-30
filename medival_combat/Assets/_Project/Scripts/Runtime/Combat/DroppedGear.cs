@@ -1,3 +1,4 @@
+using MedievalCombat.Mounts;
 using UnityEngine;
 
 namespace MedievalCombat.Combat
@@ -38,10 +39,15 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            // Something to step over, not to trip on.
-            foreach (CharacterController walker in FindObjectsByType<CharacterController>())
+            // Something to step over, not to trip on: nobody who walks meets what is on this layer, whoever he is
+            // and whenever he comes. In a battle a list of who passes by what would grow with every man who falls.
+            go.layer = LayerMask.NameToLayer(Mannequin.LimbsLayerName);
+            foreach (Mount mount in Mount.All)
             {
-                Physics.IgnoreCollision(collider, walker, true);
+                if (mount.TryGetComponent(out CharacterController walker))
+                {
+                    Physics.IgnoreCollision(collider, walker, true);
+                }
             }
 
             var body = go.AddComponent<Rigidbody>();

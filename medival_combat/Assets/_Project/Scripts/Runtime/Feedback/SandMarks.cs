@@ -32,6 +32,8 @@ namespace MedievalCombat.Feedback
         private const float FootprintWidth = 0.11f;
         private const float FootSpacing = 0.12f;
         private const float RefreshSeconds = 1f;
+        /// <summary>A sole seen from further off is a speck, and whoever leaves it there would only take it from under the player's eyes (m).</summary>
+        private const float PrintsSeen = 30f;
 
         private readonly Queue<Transform> _blood = new Queue<Transform>();
         private readonly Queue<Transform> _prints = new Queue<Transform>();
@@ -134,7 +136,7 @@ namespace MedievalCombat.Feedback
             if (Time.time >= _nextRefresh)
             {
                 _nextRefresh = Time.time + RefreshSeconds;
-                foreach (MeleeCombatant fighter in FindObjectsByType<MeleeCombatant>())
+                foreach (MeleeCombatant fighter in MeleeCombatant.All)
                 {
                     if (!_walkers.ContainsKey(fighter))
                     {
@@ -143,6 +145,8 @@ namespace MedievalCombat.Feedback
                 }
             }
 
+            Camera eye = Camera.main;
+            Vector3 seenFrom = eye != null ? eye.transform.position : default;
             _gone.Clear();
             foreach (KeyValuePair<MeleeCombatant, Walker> pair in _walkers)
             {
@@ -155,17 +159,18 @@ namespace MedievalCombat.Feedback
                 Vector3 position = pair.Key.transform.position;
                 Vector3 moved = position - pair.Value.LastStep;
                 moved.y = 0f;
-                if (moved.magnitude < stride)
+                if (moved.sqrMagnitude < stride * stride)
                 {
                     continue;
                 }
 
-                Vector3 heading = moved.normalized;
                 pair.Value.LastStep = position;
-                if (pair.Key.Ride != null)
+                if ((eye != null && (position - seenFrom).sqrMagnitude > PrintsSeen * PrintsSeen) || pair.Key.Ride != null)
                 {
-                    continue; // carried
+                    continue; // too far off to be seen, or carried
                 }
+
+                Vector3 heading = moved.normalized;
 
                 bool left = pair.Value.LeftNext;
                 pair.Value.LeftNext = !left;
@@ -229,28 +234,13 @@ namespace MedievalCombat.Feedback
             ground = default;
             up = Vector3.up;
             var origin = new Vector3(point.x, point.y + RaycastHeight, point.z);
-            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, RaycastHeight + 2.5f, ~0, QueryTriggerInteraction.Ignore);
-            float nearest = float.PositiveInfinity;
-            Collider nearestCollider = null;
-            foreach (RaycastHit hit in hits)
+            if (!Mounts.MountGround.Underfoot(origin, RaycastHeight + 2.5f, out RaycastHit hit))
             {
-                // Fighters' own colliders (hit zones) are skipped: only the ground counts.
-                if (hit.collider.GetComponent<HitZone>() != null || hit.collider.GetComponentInParent<MeleeCombatant>() != null
-                    || hit.collider.GetComponentInParent<Mounts.Mount>() != null)
-                {
-                    continue;
-                }
-
-                if (hit.distance < nearest)
-                {
-                    nearest = hit.distance;
-                    nearestCollider = hit.collider;
-                    ground = hit.point;
-                    up = hit.normal;
-                }
+                return false;
             }
 
-            return nearestCollider != null && Surface.Of(nearestCollider) == SurfaceKind.Dirt;
+            (ground, up) = (hit.point, hit.normal);
+            return Surface.Of(hit.collider) == SurfaceKind.Dirt;
         }
 
         private Transform Recycle(Queue<Transform> pool, int max, string name, Material material, Mesh mesh)
