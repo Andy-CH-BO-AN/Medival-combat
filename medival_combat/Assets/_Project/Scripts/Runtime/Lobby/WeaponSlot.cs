@@ -20,7 +20,7 @@ namespace MedievalCombat.Lobby
         public override bool IsMine => Has(Picks.Mine);
         public override bool IsTheirs => !Picks.Theirs.RandomGear && Has(Picks.Theirs);
         public override float Size => 0.24f;
-        public override float Reach => 7.8f; // from where he starts
+        public override float Reach => 9f; // from where he starts, to the ends of the rack
         public override float NameHeight => 0.45f;
 
         private bool Has(FighterPick pick) => Holds(pick.Weapon);

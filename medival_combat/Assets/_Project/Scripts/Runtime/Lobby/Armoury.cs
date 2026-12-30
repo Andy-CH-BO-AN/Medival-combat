@@ -16,7 +16,9 @@ namespace MedievalCombat.Lobby
     public static class Armoury
     {
         /// <summary>From the start: which way (degrees, to the right) and how far (m). The gates stand at ±73°.</summary>
-        private const float WeaponsWay = -46.5f, ShieldsWay = 55f, RackDistance = 6.5f;
+        private const float WeaponsWay = -48.7f, ShieldsWay = 55f, ShieldsDistance = 6.5f;
+        /// <summary>The weapons fill the room between the gate to the training ground and the first man of the line: with more of either, the rack has to stand farther off.</summary>
+        private const float WeaponsDistance = 7.7f;
         /// <summary>On the straight way from the start to the gate to the grassland, which goes through its middle.</summary>
         private static readonly Vector3 StablePlace = new Vector3(13.5f, 0f, -4.95f);
         private const float StableWay = 3.4f, StallWidth = 1.9f;
@@ -38,7 +40,7 @@ namespace MedievalCombat.Lobby
 
         private static void Weapons(Transform parent, Picks picks, PropMaterials materials)
         {
-            Transform rack = Stand(parent, "Weapon rack", FromStart(WeaponsWay, RackDistance));
+            Transform rack = Stand(parent, "Weapon rack", FromStart(WeaponsWay, WeaponsDistance));
             List<List<int>> kinds = Kinds(picks.Weapons);
             var models = new List<GameObject>();
             var turned = new List<Quaternion>();
@@ -147,7 +149,7 @@ namespace MedievalCombat.Lobby
 
         private static void Shields(Transform parent, Picks picks, PropMaterials materials)
         {
-            Transform rack = Stand(parent, "Shield rack", FromStart(ShieldsWay, RackDistance));
+            Transform rack = Stand(parent, "Shield rack", FromStart(ShieldsWay, ShieldsDistance));
             int count = picks.Weapons.Shields.Count, columns = (count + 1) / 2; // in two rows
             var models = new GameObject[count];
             var boxes = new Bounds[count];
