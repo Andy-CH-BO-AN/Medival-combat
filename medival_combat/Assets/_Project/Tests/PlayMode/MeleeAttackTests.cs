@@ -64,6 +64,36 @@ namespace MedievalCombat.Tests
             TestClock.Restore();
         }
 
+        [Test]
+        public void Health_HeadHitKillsFromFull_TorsoHitOnlyHurts()
+        {
+            var go = new GameObject("health");
+            try
+            {
+                var health = go.AddComponent<Health>();
+                int deaths = 0;
+                health.Died += (_, _) => deaths++;
+
+                health.ApplyHit(new HitInfo(BodyZone.Torso, 30f, false, Vector3.zero, Vector3.left, 10f, null, null));
+                Assert.That(health.Current, Is.EqualTo(health.Max - 30f));
+                Assert.That(health.IsDead, Is.False);
+
+                health.ApplyHit(new HitInfo(BodyZone.Head, float.PositiveInfinity, true, Vector3.zero, Vector3.left, 1f, null, null));
+                Assert.That(health.IsDead, Is.True);
+                Assert.That(deaths, Is.EqualTo(1));
+
+                health.ApplyHit(new HitInfo(BodyZone.Torso, 30f, false, Vector3.zero, Vector3.left, 10f, null, null));
+                Assert.That(deaths, Is.EqualTo(1), "a dead target is not hit again");
+
+                health.Revive();
+                Assert.That(health.Current, Is.EqualTo(health.Max));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [UnityTest]
         public IEnumerator HorizontalSwingAtChestHeight_HitsTorso_DamagesWithoutKilling()
         {

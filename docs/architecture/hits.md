@@ -53,4 +53,4 @@
 
 受力方向是刀的行進方向加上遠離攻擊者。玩家由 `PlayerVitals` 處理視角。訓練場可以重生；單挑和會戰不重生。
 
-測試：`ArmourTests`、`SoldierStatsTests`、`HitReactionTests`、`MeleeAttackTests`。
+測試：`ArmourTests`、`SoldierStatsTests`、`HitReactionTests`、`HitReactionRulesTests`、`MeleeAttackTests`。

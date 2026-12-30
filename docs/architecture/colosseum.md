@@ -24,4 +24,4 @@
 
 改競技場形狀之後，若已烘焙 APV，要重烘，見 [../apv.md](../apv.md)。截圖比較見 [editor.md](editor.md)。
 
-測試：`ColosseumTests`。
+測試：`ColosseumTests`，平面圖在 `LayoutTests`。

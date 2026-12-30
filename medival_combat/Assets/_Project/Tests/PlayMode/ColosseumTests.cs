@@ -39,28 +39,6 @@ namespace MedievalCombat.Tests
             WeatherSettings.Random = _savedRandom;
         }
 
-        [Test]
-        public void Layout_MatchesTheReferenceSection()
-        {
-            Assert.That(ColosseumLayout.GalleryY, Is.EqualTo(2.6f + 34 * 0.45f).Within(1e-3f), "34 rows of 0.45 m over the podium");
-            Assert.That(ColosseumLayout.OuterD, Is.EqualTo(38f).Within(1e-3f));
-            Assert.That(ColosseumLayout.ParapetTopY, Is.EqualTo(19f).Within(1e-3f));
-            float previous = 0f;
-            for (float d = 0f; d < ColosseumLayout.GalleryEndD; d += 0.4f)
-            {
-                float h = ColosseumLayout.StandHeight(d);
-                Assert.That(h, Is.GreaterThanOrEqualTo(previous), $"stands climb outward (d = {d})");
-                previous = h;
-            }
-
-            Vector3 p = ColosseumLayout.Point(Mathf.PI * 0.5f, 2f);
-            Assert.That(p.z, Is.EqualTo(22f).Within(1e-3f), "d is measured along the normal");
-            float[] even = ColosseumLayout.ArcParameters(0f, 64, 0f);
-            float first = Vector3.Distance(ColosseumLayout.Point(even[0], 0f), ColosseumLayout.Point(even[1], 0f));
-            float second = Vector3.Distance(ColosseumLayout.Point(even[1], 0f), ColosseumLayout.Point(even[2], 0f));
-            Assert.That(first, Is.EqualTo(second).Within(0.02f), "equal arc steps");
-        }
-
         [UnityTest]
         public IEnumerator Duel_ColosseumHasMarbleStatuesAndHoldsTheFightIn()
         {
