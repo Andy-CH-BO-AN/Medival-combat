@@ -71,7 +71,7 @@ namespace MedievalCombat.Tests
         {
             MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 6f), 180f);
             DuelistBrain brain = Duelist(Vector3.zero, 90f, target, Passive());
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(3f); // he walks up to it, and stays there
 
             Vector3 to = target.transform.position - brain.transform.position;
             to.y = 0f;
@@ -293,7 +293,7 @@ namespace MedievalCombat.Tests
             DuelistBrain brain = Duelist(Vector3.zero, 0f, target, Passive());
             var self = brain.GetComponent<MeleeCombatant>();
             Assert.That(self.Equip(Load<WeaponDefinition>(FistsPath)), Is.True);
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(3f); // he walks up to it, and stays there
 
             Assert.That(brain.PreferredDistance, Is.LessThan(brain.Profile.preferredDistance), "a short reach stands closer");
             Assert.That(Distance(brain, target), Is.LessThan(self.ApproximateReach), "inside its own reach");
@@ -306,7 +306,7 @@ namespace MedievalCombat.Tests
             DuelistBrain brain = Duelist(Vector3.zero, 0f, target, Passive());
             var self = brain.GetComponent<MeleeCombatant>();
             Assert.That(self.Equip(Load<WeaponDefinition>(SpearTwoHandPath)), Is.True);
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(3f); // he backs off, and stays there
 
             Assert.That(brain.PreferredDistance, Is.GreaterThan(brain.Profile.preferredDistance + 0.4f));
             Assert.That(Distance(brain, target), Is.GreaterThan(brain.Profile.preferredDistance + 0.3f), "backed off");

@@ -170,7 +170,6 @@ namespace MedievalCombat.Tests
             float hipsLookingAhead = OnSaddle();
             Object.Destroy(mount.gameObject);
 
-            Debug.Log($"neck behind the eyes: on foot {onFoot:0.000}, mounted {inTheSaddle:0.000}");
             Assert.That(inTheSaddle, Is.GreaterThan(onFoot - 0.05f), "as far back as on foot");
             Assert.That(hips, Is.EqualTo(hipsLookingAhead).Within(0.02f), "without sliding off the saddle");
         }
@@ -199,8 +198,7 @@ namespace MedievalCombat.Tests
             }
 
             Object.Destroy(mount.gameObject);
-            Debug.Log($"mount {number}: neck {lowest:0.000} to {highest:0.000} below the eyes");
-            Assert.That(highest - lowest, Is.LessThan(0.03f));
+            Assert.That(highest - lowest, Is.LessThan(0.03f), $"neck {lowest:0.000} to {highest:0.000} below the eyes");
         }
 
         /// <summary>His mount shot from under him at full speed, he flies on, and his eyes with him, not after him.</summary>

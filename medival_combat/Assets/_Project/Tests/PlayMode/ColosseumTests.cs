@@ -7,6 +7,7 @@ using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Invasions;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -20,6 +21,8 @@ namespace MedievalCombat.Tests
 
         private WeatherKind _savedWeather;
         private bool _savedRandom;
+        /// <summary>The scene is not as it was: whoever needs it next has it loaded anew.</summary>
+        private bool _spoilt;
 
         [SetUp]
         public void ClearWeather()
@@ -61,13 +64,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Duel_ColosseumHasMarbleStatuesAndHoldsTheFightIn()
         {
-#if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-#else
-            Assert.Ignore("needs the editor to load the scene by path");
-#endif
-            yield return null;
+            yield return Arena();
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
             Assert.That(colosseum, Is.Not.Null);
 
@@ -153,13 +150,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator City_IsDrawnAndMovesOnlyForWhoeverCanSeeIt()
         {
-#if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-#else
-            Assert.Ignore("needs the editor to load the scene by path");
-#endif
-            yield return null;
+            yield return Arena();
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
             colosseum.SetGatesOpen(true);
             colosseum.FinishCity();
@@ -186,16 +177,37 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator Public_AroundThePlayerArePeopleAndGoBackIntoTheCrowd()
+        {
+            yield return Arena();
+            ColosseumNearPublic near = Object.FindAnyObjectByType<Colosseum>().NearPublic;
+            Vector3 among = ColosseumLayout.Point(3.6f, 12f, ColosseumLayout.PodiumHeight + 6.5f);
+            near.Look(among, true);
+            Assert.That(near.Count, Is.GreaterThan(0), "someone sits there");
+            for (int frame = 0; frame < 2; frame++) // or they take turns from frame to frame
+            {
+                near.Folk.Advance(1f / 60f, among, ColosseumLayout.Normal(3.6f));
+                Assert.That(near.Folk.Whole, Is.GreaterThan(0), "the nearest is a whole model");
+            }
+
+            near.Look(among, false);
+            Assert.That(near.Count, Is.EqualTo(0));
+
+            var sand = new Vector3(0f, 1.7f, 0f);
+            Vector3 aim = (among - sand).normalized;
+            near.Look(sand, true, aim);
+            Assert.That(near.Count, Is.EqualTo(0), "from the middle of the sand nobody is near");
+            FarSight.Open(70f, 16f / 9f);
+            near.Look(sand, true, aim);
+            Assert.That(near.Count, Is.GreaterThan(0), "but whoever he looks at over his bow comes out");
+        }
+
+        [UnityTest]
         public IEnumerator Roads_BringRidersFromTheCountryToThePlazaAndTheSand()
         {
-#if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-#else
-            Assert.Ignore("needs the editor to load the scene by path");
-#endif
-            yield return null;
+            yield return Arena();
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            _spoilt = true; // the roads cannot be closed again
             colosseum.OpenTheRoads();
             colosseum.FinishCity();
             yield return null; // the old colliders are gone
@@ -245,48 +257,58 @@ namespace MedievalCombat.Tests
             }
         }
 
-        [UnityTest]
-        public IEnumerator Public_AroundThePlayerArePeopleAndGoBackIntoTheCrowd()
+        /// <summary>
+        /// Loaded once for all who need it. Whoever rebuilds the arena leaves it as it was, with its gates open; the two
+        /// fighters stand still, so that nobody falls meanwhile.
+        /// </summary>
+        private static IEnumerator Arena()
         {
-#if UNITY_EDITOR
-            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
-                new LoadSceneParameters(LoadSceneMode.Additive));
-#else
-            Assert.Ignore("needs the editor to load the scene by path");
-#endif
-            yield return null;
-            ColosseumNearPublic near = Object.FindAnyObjectByType<Colosseum>().NearPublic;
-            Vector3 among = ColosseumLayout.Point(3.6f, 12f, ColosseumLayout.PodiumHeight + 6.5f);
-            near.Look(among, true);
-            Assert.That(near.Count, Is.GreaterThan(0), "someone sits there");
-            for (int frame = 0; frame < 2; frame++) // or they take turns from frame to frame
+            if (!SceneManager.GetSceneByPath(DuelPath).isLoaded)
             {
-                near.Folk.Advance(1f / 60f, among, ColosseumLayout.Normal(3.6f));
-                Assert.That(near.Folk.Whole, Is.GreaterThan(0), "the nearest is a whole model");
+#if UNITY_EDITOR
+                yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
+                    new LoadSceneParameters(LoadSceneMode.Additive));
+#else
+                Assert.Ignore("needs the editor to load the scene by path");
+#endif
+                foreach (DuelistBrain brain in Object.FindObjectsByType<DuelistBrain>())
+                {
+                    brain.enabled = false;
+                }
             }
 
-            near.Look(among, false);
-            Assert.That(near.Count, Is.EqualTo(0));
-
-            var sand = new Vector3(0f, 1.7f, 0f);
-            Vector3 aim = (among - sand).normalized;
-            near.Look(sand, true, aim);
-            Assert.That(near.Count, Is.EqualTo(0), "from the middle of the sand nobody is near");
-            FarSight.Open(70f, 16f / 9f);
-            near.Look(sand, true, aim);
-            Assert.That(near.Count, Is.GreaterThan(0), "but whoever he looks at over his bow comes out");
+            yield return null;
         }
 
         [UnityTearDown]
-        public IEnumerator UnloadScene()
+        public IEnumerator TearDown()
         {
             FarSight.Close();
             NavGround.Clear();
             Scene scene = SceneManager.GetSceneByPath(DuelPath);
-            if (scene.isLoaded)
+            if (scene.isLoaded && (_spoilt || TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed))
             {
                 yield return SceneManager.UnloadSceneAsync(scene);
             }
+
+            _spoilt = false;
+        }
+
+        [OneTimeTearDown]
+        public void LeaveTheScene()
+        {
+            Scene scene = SceneManager.GetSceneByPath(DuelPath);
+            if (!scene.isLoaded)
+            {
+                return;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                root.SetActive(false); // it takes some frames to unload, and must not stand in the way of the next suite
+            }
+
+            SceneManager.UnloadSceneAsync(scene);
         }
     }
 }

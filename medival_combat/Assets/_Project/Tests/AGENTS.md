@@ -32,7 +32,7 @@
 1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。
 2. **空地上的一兩個戰士**：`[UnityTest]`，戰士用程式組出來。例：`MeleeDefenseTests`。
 3. **真的 prefab**：要測 AI、骨架、ragdoll 或輸入時才用。例：`DuelistBrainTests`；騎乘用 `MountTestWorld`，它自己會開關 `TestClock`。
-4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`、`MedievalTownTests`。
+4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`、`MedievalTownTests`；把場景改到回不去的 case 自己標記，結束後才重新載入，排在 suite 最後，例：`VikingTownTests`、`ColosseumTests`。開場設定相同的 case 也合成一個，前半段改到的東西不能影響後半段，例：`InvasionTests`。
 
 `[UnityTest]` 只在需要跨幀時用。目前全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
 
@@ -69,6 +69,7 @@ while (_contacts.Count == 0)
 }
 ```
 
+- 慢的過程看到開始有效就好，剩下的由測試補完。例：攻城槌撞到第二下，其餘的由測試直接打壞城門（`BattleTests`、`InvasionTests`）。
 - 要證明「某件事沒有發生」時才等固定秒數，等到剛好夠就好。
 - 新的 case 以 5 遊戲秒內為目標。超過 10 秒，在測試上註解為什麼需要這麼久。
 - 多個角色或坐騎做同一件事時，隔開站好、同時測，不要輪流。訊息要寫出是哪一個失敗。
@@ -147,6 +148,18 @@ python3 $M test                        # 全部：只在下面說的兩種情況
 - 新的 git worktree 先複製 `Library/` 再跑，見 `docs/architecture/editor.md` 的「新的 git worktree」。
 - 跑完會列出最慢的 15 個。新加的 case 如果在裡面，先縮小它。
 - PR 的 Validation 寫跑了哪些 suite、通過幾個、總共幾個、花多少秒。沒有在 Unity 跑過就直接寫沒跑過，不可以用型別檢查代替。
+
+## 9. 機器會檢查的
+
+`python3 scripts/lint-tests.py` 不用開 Unity，一秒內跑完。`muted_unity.py test` 會先跑它，有問題就不開 Unity；每個 PR 也會在 GitHub Actions 跑。它擋：
+
+- 跳過或重跑測試（`[Ignore]`、`[Retry]`、`[Explicit]`）、反射、改 `fixedDeltaTime`、把 `timeScale` 設成 1 以外。
+- 留下 `Debug.Log`。真的需要時，在同一行寫 `// lint-ok: 理由`。
+- `WaitForSeconds` 直接寫 2 秒以上，而且同一行沒有註解說明為什麼。
+- suite 不在第 7 節的表裡，或表裡的 suite 已經不存在。
+- suite 載入場景的次數變多。現在的次數記在腳本的 `LOADS`，只能往下改；不在裡面的 suite 最多一次。整個 suite 共用的那一次不算。
+
+不要為了通過而調高 `LOADS`，除非使用者同意。該不該寫這個測試、邏輯有沒有混進 e2e，它看不出來，還是要照下面問。
 
 ## Review 時問
 

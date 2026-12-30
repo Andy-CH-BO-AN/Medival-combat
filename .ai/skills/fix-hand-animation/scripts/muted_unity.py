@@ -105,6 +105,9 @@ def weight(cls):
 
 
 def test():
+    if subprocess.run([sys.executable, str(REPO / 'scripts/lint-tests.py')]).returncode:
+        print('Unity was not started: put that right first')
+        return False
     names = a.what or [pathlib.Path(f).stem for f in glob.glob(str(PROJECT / TESTS / '*Tests.cs'))]
     parts = [[] for _ in range(min(a.copies, len(names)))]
     load = [0.0] * len(parts)

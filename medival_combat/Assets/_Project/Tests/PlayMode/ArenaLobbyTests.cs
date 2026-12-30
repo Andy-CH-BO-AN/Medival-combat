@@ -830,7 +830,7 @@ namespace MedievalCombat.Tests
             FirstTimeHints.SetSeen(FirstTimeHints.Hint.Walk);
             yield return Load();
             var hints = _lobby.Player.GetComponent<FirstTimeHints>();
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(2f); // none is shown at once
             Assert.That(hints.Current, Is.EqualTo(FirstTimeHints.Hint.Swing), "the first one not known yet");
 
             yield return Until(() => _lobby.Player.TryStartAttack(SwingDirection.Right), "he never struck");

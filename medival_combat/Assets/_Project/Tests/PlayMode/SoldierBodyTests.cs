@@ -379,7 +379,7 @@ namespace MedievalCombat.Tests
             }
 
             Assert.That(swordsman.ShieldRig.GetComponentInParent<DroppedGear>(), Is.Not.Null, "so does the shield");
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(3f); // what they dropped comes to rest
             foreach (MeleeCombatant f in fighters)
             {
                 float tilt = Mathf.Abs(Mathf.Asin(f.WeaponRig.forward.y) * Mathf.Rad2Deg);

@@ -26,7 +26,7 @@ namespace MedievalCombat.Tests
 #else
             Assert.Ignore("needs the editor to load the scene by path");
 #endif
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(2f); // whatever goes wrong in the first moments of play
 
             var player = Object.FindAnyObjectByType<PlayerCombatInput>();
             Assert.That(player, Is.Not.Null);

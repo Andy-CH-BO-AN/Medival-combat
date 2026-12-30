@@ -1,0 +1,17 @@
+name: Lint tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5 # without the LFS files: only text is read
+      - run: python3 scripts/lint-tests.py
