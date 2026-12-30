@@ -383,8 +383,11 @@ namespace MedievalCombat.Sieges
 
         // ------------------------------------------------------------------ under their shields
 
-        /// <summary>This squad storms the fortress and is outside it still, where there is room to close up.</summary>
+        /// <summary>This squad may close up without being told: it storms the fortress and is outside it still.</summary>
         public bool MayCloseUp(Squad squad) => _goes.TryGetValue(squad, out Storm storm) && !MayGoIn(storm) && !IsWithin(squad.Centre);
+
+        /// <summary>Told to, a squad on foot of either side closes up wherever there is room, within the walls too. In a gateway it opens up, and closes up again beyond.</summary>
+        public static bool HasRoom(Squad squad) => !squad.Riding && FortressLayout.IsRoomy(squad.Mustered);
 
         /// <summary>It is one of those that go before the others under their shields.</summary>
         public bool WantsClosed(Squad squad) => _goes.TryGetValue(squad, out Storm storm) && storm.Shells.Contains(squad) && MayCloseUp(squad);
