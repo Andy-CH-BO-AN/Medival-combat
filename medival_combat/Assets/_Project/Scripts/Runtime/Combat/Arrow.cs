@@ -247,17 +247,17 @@ namespace MedievalCombat.Combat
                 point = shield != null ? shield.ClosestPoint(_from) : point;
             }
 
-            if (bearer.ShieldActive)
+            if (bearer.ShieldActive && bearer.ShieldSurface == SurfaceKind.Wood)
             {
                 Stick(shield, point, along, SurfaceKind.Wood);
             }
             else
             {
-                Glance(point, along, -along); // it broke the shield: nothing is left to stick in
+                Glance(point, along, -along); // it broke the shield, or that is iron: nothing to stick in
             }
 
             Contact(result == MeleeCombatant.DefenseResult.GuardBroken ? ContactType.GuardBroken : ContactType.Blocked,
-                point, along, bearer, SurfaceKind.Wood);
+                point, along, bearer, bearer.ShieldSurface);
             return true;
         }
 

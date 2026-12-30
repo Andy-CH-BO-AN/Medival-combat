@@ -665,8 +665,8 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
-        /// Builds the weapons that are not in the catalog yet, and puts them at the end of it and of what the
-        /// player's prefab carries. Everything else stays as it is: a full rebuild would write every file anew.
+        /// Builds the weapons and shields that are not in the catalog yet, and puts them at the end of it; the weapons
+        /// also at the end of what the player's prefab carries. Everything else stays as it is: a full rebuild would write every file anew.
         /// </summary>
         [MenuItem("Medieval Combat/Add New Weapons")]
         public static void AddNew()
@@ -674,9 +674,17 @@ namespace MedievalCombat.EditorTools
             WeaponCatalog catalog = LoadCatalog();
             WeaponDefinition[] added = new (string id, System.Func<WeaponDefinition> build)[] { ("W_HolyLance", BuildHolyLance), ("W_Mace", BuildMace) }
                 .Where(w => catalog.Find(w.id) < 0).Select(w => w.build()).ToArray();
+            if (catalog.FindShield("S_IronShield") == 0)
+            {
+                catalog.SetShields(catalog.Shields.Append(BuildIronShield()).ToArray());
+                EditorUtility.SetDirty(catalog);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[WeaponsBuilder] added: S_IronShield");
+            }
+
             if (added.Length == 0)
             {
-                Debug.Log("[WeaponsBuilder] added: nothing");
+                Debug.Log("[WeaponsBuilder] no new weapons");
                 return;
             }
 
@@ -758,7 +766,23 @@ namespace MedievalCombat.EditorTools
                 BuildShield("BerserkerShield", "狂戰士盾", RoundShield),
                 BuildShield("DragonShield", "龍紋盾", RoundShield),
                 BuildShield("LaurelShield", "月桂盾", KiteShield),
+                BuildIronShield(),
             };
+        }
+
+        private static ShieldDefinition BuildIronShield() => BuildShield("IronShield", "鐵壁盾", IronShield);
+
+        /// <summary>Iron all over: it outlasts every other, but tires whoever holds it, and is slow and hard to bash with.</summary>
+        private static void IronShield(SerializedObject so)
+        {
+            TallShield(so, 0.95f);
+            so.FindProperty("metal").boolValue = true;
+            so.FindProperty("durability").floatValue = 230f;
+            so.FindProperty("blockStaminaCost").floatValue = 14f;
+            so.FindProperty("bashWindupTime").floatValue = 0.26f;
+            so.FindProperty("bashRecoveryTime").floatValue = 0.68f;
+            so.FindProperty("bashStaminaCost").floatValue = 25f;
+            so.FindProperty("bashDamage").floatValue = 14f;
         }
 
         /// <summary>

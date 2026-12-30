@@ -102,7 +102,7 @@ namespace MedievalCombat.Jobs
             {
                 // By the yard, on the way in from the main gate, inside the round of the watch: before his own smithy the back of the stable hides him.
                 Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(17.1f, 0f, -6.1f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_HolyLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_HolyLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield", "S_IronShield" },
             },
             new Shop
             {

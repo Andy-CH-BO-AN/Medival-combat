@@ -99,6 +99,19 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator AShieldOfIron_IsStruckAsMetal()
+        {
+            _shield = Load<ShieldDefinition>("Assets/_Project/Data/Weapons/S_IronShield.asset");
+            MeleeCombatant a = Fighter("A", Vector3.zero, 0f);
+            MeleeCombatant b = Fighter("B", new Vector3(0f, 0f, 0.9f), 180f, withShield: true);
+            Assert.That(b.TryStartBlock(), Is.True);
+            Assert.That(a.TryStartAttack(SwingDirection.Left), Is.True);
+            yield return WaitForContact(1.5f);
+            Assert.That(_contacts[0].Type, Is.EqualTo(ContactType.Blocked));
+            Assert.That(_contacts[0].Surface, Is.EqualTo(SurfaceKind.Metal));
+        }
+
+        [UnityTest]
         public IEnumerator RaisedShield_CoversAWiderArc_ThanASword()
         {
             // The attacker stands 70° off to the side: outside a sword's block cone.

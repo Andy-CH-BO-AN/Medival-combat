@@ -181,6 +181,8 @@ namespace MedievalCombat.Combat
         public Transform ShieldRig => shieldRig;
         /// <summary>A shield is in the left hand: carried, not broken, and the weapon is one-handed.</summary>
         public bool ShieldActive => shield != null && !ShieldBroken && weapon != null && !weapon.IsTwoHanded;
+        /// <summary>What a blow meets on his shield.</summary>
+        public SurfaceKind ShieldSurface => shield != null ? shield.MadeOf : SurfaceKind.Wood;
         /// <summary>The shield he carried has been broken: until <see cref="MendShield"/> he is like one who never had any.</summary>
         public bool ShieldBroken => shield != null && _shieldWear >= shield.Durability;
         /// <summary>How much of his shield is left: 1 whole, 0 broken (or none).</summary>
@@ -1239,7 +1241,7 @@ namespace MedievalCombat.Combat
                     if (bash)
                     {
                         Vector3 face = shieldRig.TransformPoint(Vector3.forward * 0.05f);
-                        struck = ShoveStrike(face, face, shield.BashRadius, shield.BashDamage, SurfaceKind.Wood);
+                        struck = ShoveStrike(face, face, shield.BashRadius, shield.BashDamage, ShieldSurface);
                     }
                     else if (KickFoot != null && Beat.Every <= 1) // his foot is posed once a beat, the kick is over by then
                     {
@@ -1570,7 +1572,7 @@ namespace MedievalCombat.Combat
                 owner.TryGetComponent(out MeleeCombatant defender);
                 if (defender != null && defender.BearsOverhead(viewAnchor.position))
                 {
-                    Raise(new CombatContact(ContactType.Blocked, point, push, this, defender, SurfaceKind.Wood));
+                    Raise(new CombatContact(ContactType.Blocked, point, push, this, defender, defender.ShieldSurface));
                     return true;
                 }
 
@@ -2166,7 +2168,7 @@ namespace MedievalCombat.Combat
                 DefenseResult result = pair.Value.owner.ResolveShieldContact(this);
                 if (result != DefenseResult.None)
                 {
-                    ApplyDefense(pair.Value.owner, result, pair.Value.point, travelWorld, SurfaceKind.Wood);
+                    ApplyDefense(pair.Value.owner, result, pair.Value.point, travelWorld, pair.Value.owner.ShieldSurface);
                     return true;
                 }
             }
@@ -2182,7 +2184,7 @@ namespace MedievalCombat.Combat
 
                 if (owner.TryGetComponent(out MeleeCombatant defender))
                 {
-                    SurfaceKind met = defender.ShieldActive ? SurfaceKind.Wood : SurfaceKind.Metal; // it may break
+                    SurfaceKind met = defender.ShieldActive ? defender.ShieldSurface : SurfaceKind.Metal; // it may break
                     DefenseResult result = defender.ResolveIncoming(this, bladeContact: false);
                     if (result == DefenseResult.CrushedThrough)
                     {

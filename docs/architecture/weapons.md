@@ -30,6 +30,6 @@
 
 ## 盾
 
-`ShieldDefinition`：格擋半角、擋一下扣多少耐力、耐久、盾擊時間。六面：鷹徽、聖騎士、雙頭鷹、狂戰士、龍紋、月桂。舉盾比武器擋得寬，但不能 parry。
+`ShieldDefinition`：格擋半角、擋一下扣多少耐力、耐久、盾擊時間。七面：鷹徽、聖騎士、雙頭鷹、狂戰士、龍紋、月桂、鐵壁。鐵壁盾是全鐵的（`metal`）：被打是金屬聲和火花，箭彈開，不留刀痕。舉盾比武器擋得寬，但不能 parry。
 
 模型路徑和授權見 [assets.md](assets.md)。測試：`ArmoryTests` 對模型和數值；鞘在 `MeleeAttackTests`；各武器特性在 `ShieldTests`、`AxeTests`、`SpearTests`、`LongswordTests`、`UnarmedKickTests`、`BowTests`。
