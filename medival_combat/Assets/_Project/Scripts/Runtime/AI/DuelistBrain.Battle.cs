@@ -134,7 +134,14 @@ namespace MedievalCombat.AI
             else if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.35f, 0.6f, Roll());
-                Search();
+                if (RunsBehind)
+                {
+                    LooksOut();
+                }
+                else
+                {
+                    Search();
+                }
             }
 
             if (GetsOff())
@@ -174,6 +181,11 @@ namespace MedievalCombat.AI
                 }
 
                 _queues = false;
+                if (KeepsWithThem(dt))
+                {
+                    return false;
+                }
+
                 GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
@@ -296,7 +308,12 @@ namespace MedievalCombat.AI
             }
 
             float sight = Mine != null ? _errand is { Sight: > 0f } ? _errand.Sight : RidingSight : _self.HasBow ? BowSight : _errand != null ? ErrandSight : Mathf.Max(FootSight, Squad.Leash ?? 0f);
-            if (Squad.Engaged && Mine == null)
+            bool withThem = Pack is { Fights: true };
+            if (withThem)
+            {
+                sight = Mathf.Min(sight, Reaches(Pack.FightsWithin)); // the others would have to wait until he is back
+            }
+            else if (Squad.Engaged && Mine == null)
             {
                 sight *= 2f;
             }
@@ -398,6 +415,12 @@ namespace MedievalCombat.AI
                 LeaveAlone(hidden, ForgetsHim);
                 _behindSomething = false;
                 hidden = null;
+            }
+
+            _helps = null;
+            if (withThem && best == null && hidden == null)
+            {
+                best = Helps(at);
             }
 
             Engage(best != null ? best : hidden, best != null ? bestWaits : hiddenWaits);
@@ -541,6 +564,14 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            StepTo(to, facing, dt, hurry);
+        }
+
+        /// <summary>On foot straight there; once there he turns the way he is to face.</summary>
+        /// <param name="to">From where he stands, along the ground.</param>
+        private void StepTo(Vector3 to, Vector3 facing, float dt, bool hurry)
+        {
+            float left = to.magnitude;
             bool there = left < 0.5f;
             Vector3 look = there ? facing : to;
             float yaw = Vector3.SignedAngle(transform.forward, look, Vector3.up);
@@ -649,6 +680,11 @@ namespace MedievalCombat.AI
                     _sidestep = Roll() < 0.5f ? -1f : 1f;
                     _asksAnew |= Time.time > _askedAt + 4f; // on the old one until then: he does not stand and wait for it
                     SqueezePast(at);
+                    IsHeldUpOnTheTrail();
+                }
+                else
+                {
+                    _heldUp = 0;
                 }
 
                 _strayedFrom = at;

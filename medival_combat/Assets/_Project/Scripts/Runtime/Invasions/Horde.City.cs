@@ -15,7 +15,8 @@ namespace MedievalCombat.Invasions
     /// <summary>
     /// The same from the gate on: there is no band any more, each goes for himself (<see cref="Errand"/>). Whoever is
     /// before the open gate rides in and on up the street without waiting for anybody; in the city he takes on whom he
-    /// meets, and goes from one place to the next. And how they get on, in a file for whoever wants to know.
+    /// meets, and goes from one place to the next. On foot they run behind one of them (<see cref="Pack"/>), and only he
+    /// looks for the next enemy. And how they get on, in a file for whoever wants to know.
     /// </summary>
     public sealed partial class Horde
     {
@@ -33,7 +34,7 @@ namespace MedievalCombat.Invasions
         private sealed class Way : Errand
         {
             public Goal Goal;
-            /// <summary>On foot in the city it is one of the others he goes for.</summary>
+            /// <summary>On foot in the city it is one of the others he goes for; null for whoever runs behind another.</summary>
             public MeleeCombatant Prey;
             public float Since, ThereSince = float.PositiveInfinity;
             /// <summary>The road he comes in by, and how far to the right of its middle he rode when he set out (m).</summary>
@@ -89,6 +90,9 @@ namespace MedievalCombat.Invasions
         /// whom he is after himself so much nearer. Whom there is no way to he leaves alone for so long (s).
         /// </summary>
         private const float LooksRound = 3f, HigherIsFurther = 3f, OthersAreAfterHim = 1f, KeepsToHim = 6f, CannotGetAtHim = 20f;
+        /// <summary>He joins another who leads if that one is so near (m); one who has lost the trail makes for the others as long as they are no further than this (m).</summary>
+        private const float JoinsWithin = 10f, StaysWithin = 30f;
+        private readonly List<Pack> _packs = new List<Pack>();
         private readonly List<Hunted> _prey = new List<Hunted>();
         private readonly Dictionary<MeleeCombatant, Hunted> _hunted = new Dictionary<MeleeCombatant, Hunted>();
 
@@ -132,7 +136,7 @@ namespace MedievalCombat.Invasions
                     }
                     else if (man != null && !man.Self.IsDead && man.Errand is Way { Prey: { } prey } && _hunted.TryGetValue(prey, out Hunted hunted))
                     {
-                        hunted.After++;
+                        hunted.After += WhoComeWith(man);
                     }
                 }
             }
@@ -190,6 +194,7 @@ namespace MedievalCombat.Invasions
             {
                 if (way == null || !way.Leaves)
                 {
+                    man.Pack?.Leave(man);
                     man.Errand = way = new Way { Leaves = true };
                 }
 
@@ -214,6 +219,7 @@ namespace MedievalCombat.Invasions
 
                 if (way?.Goal != band.Gate)
                 {
+                    man.Pack?.Leave(man);
                     man.Errand = way = new Way { Goal = band.Gate, Since = Time.time, Before = band.Gate.Before, Place = band.Gate.Before, PushesOn = true, Road = rides ? road : null, Aside = InvasionRoads.AsideOf(road.Gate, at), Sight = SightOnTheRoad };
                 }
 
@@ -225,7 +231,7 @@ namespace MedievalCombat.Invasions
 
             if (!rides)
             {
-                Hunt(man, way, at);
+                Hunt(band, man, way, at);
                 return;
             }
 
@@ -241,10 +247,26 @@ namespace MedievalCombat.Invasions
             way.PushesOn = left < OutOfTheWay;
         }
 
-        /// <summary>On foot in the city he goes for whoever is nearest, by the shortest way, and when that one has fallen or cannot be got at for the next.</summary>
-        private void Hunt(DuelistBrain man, Way way, Vector3 at)
+        /// <summary>
+        /// On foot in the city he runs behind another; if there is nobody, or he is the one who leads, he goes for whoever
+        /// is nearest, by the shortest way, and when that one has fallen or cannot be got at for the next.
+        /// </summary>
+        private void Hunt(Band band, DuelistBrain man, Way way, Vector3 at)
         {
-            MeleeCombatant prey = way?.Prey;
+            if (way == null || way.Goal != null || way.Leaves)
+            {
+                man.Errand = way = new Way { OnFoot = true, Since = float.NegativeInfinity, Before = at, Place = at };
+            }
+
+            DuelistBrain leader = PackOf(band, man, at).Leader;
+            if (leader != man)
+            {
+                way.Prey = null;
+                way.Before = way.Place = leader.transform.position;
+                return;
+            }
+
+            MeleeCombatant prey = way.Prey;
             if (prey != null && man.HasNoWay)
             {
                 man.LeaveAlone(prey, CannotGetAtHim);
@@ -254,23 +276,26 @@ namespace MedievalCombat.Invasions
             if (prey == null || prey.IsDead || Time.time > way.Since + LooksRound)
             {
                 float least = float.PositiveInfinity;
+                int his = WhoComeWith(man);
                 Hunted next = null;
                 foreach (Hunted one in _prey)
                 {
                     Vector3 to = one.At - at;
-                    float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + one.After * OthersAreAfterHim - (ReferenceEquals(one.One, prey) ? KeepsToHim : 0f);
+                    bool isAfterHim = ReferenceEquals(one.One, prey);
+                    int others = one.After - (isAfterHim ? his : 0); // or he would run from one to the other because of his own men
+                    float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + others * OthersAreAfterHim - (isAfterHim ? KeepsToHim : 0f);
                     if (cost < least && !one.One.IsDead && !man.LeavesAlone(one.One))
                     {
                         (least, next) = (cost, one);
                     }
                 }
 
-                if (next == null || way?.Prey != next.One)
+                if (next == null || way.Prey != next.One)
                 {
                     man.Errand = way = new Way { Prey = next?.One, OnFoot = true };
                     if (next != null)
                     {
-                        next.After++;
+                        next.After += his;
                     }
                 }
 
@@ -278,6 +303,51 @@ namespace MedievalCombat.Invasions
             }
 
             way.Before = way.Place = prey != null ? prey.transform.position : at;
+        }
+
+        /// <summary>So many come to whomever he goes for: all who run behind him too, so that not every pack makes for the same man.</summary>
+        private static int WhoComeWith(DuelistBrain man) => man.Pack != null && man.Pack.Leader == man ? man.Pack.Men.Count : 1;
+
+        /// <summary>
+        /// Those he runs with. Whoever has nobody goes with the first of his own ten, if he gets on to where that one has
+        /// run, or else with another who leads close by; and if there is none he leads himself, so that nobody is
+        /// left standing. Nobody is taken away from a fight.
+        /// </summary>
+        private Pack PackOf(Band band, DuelistBrain man, Vector3 at)
+        {
+            Pack pack = man.Pack;
+            bool leads = pack != null && pack.Leader == man;
+            if (pack != null && (pack.Fights || (leads ? pack.Men.Count > 1 : man.IsOnTheTrail)))
+            {
+                return pack;
+            }
+
+            Pack his = band.Squad.Leader != null ? band.Squad.Leader.Pack : null;
+            if (his != null && his != pack && his.TryTake(man))
+            {
+                return his;
+            }
+
+            Pack nearest = null;
+            float least = JoinsWithin * JoinsWithin;
+            foreach (Pack other in _packs)
+            {
+                float far = other == pack || other.Leader == null ? float.PositiveInfinity : (other.Leader.transform.position - at).sqrMagnitude;
+                (least, nearest) = far < least ? (far, other) : (least, nearest);
+            }
+
+            if (nearest != null && nearest.TryTake(man))
+            {
+                return nearest;
+            }
+
+            if (leads || (pack != null && !man.HasNoWay && (pack.Leader.transform.position - at).sqrMagnitude < StaysWithin * StaysWithin))
+            {
+                return pack;
+            }
+
+            _packs.Add(pack = new Pack(man));
+            return pack;
         }
 
         /// <summary>There is nobody left there to look for, he has looked about there, or he does not get there.</summary>
@@ -328,7 +398,7 @@ namespace MedievalCombat.Invasions
         // ------------------------------------------------------------------ how they get on
 
         private const string FileName = "invasion-bands.csv";
-        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing,no_way,asking,ways,part_ways";
+        private const string Heading = "seconds,gate,kind,standing,riding,goal,metres,inside,fighting,idle,halted,why,doors_open_for,first_metres,first_speed,first_held_by,held_by_men,held_by_horses,queueing,no_way,asking,ways,part_ways,following,leading,packs_fighting";
         private const float WritesEvery = 5f;
         private float _nextWrite;
         private bool _hasFile;
@@ -355,7 +425,7 @@ namespace MedievalCombat.Invasions
 
             foreach (Band band in _bands)
             {
-                int standing = 0, riding = 0, fighting = 0, men = 0, horses = 0, queues = 0, noWay = 0;
+                int standing = 0, riding = 0, fighting = 0, men = 0, horses = 0, queues = 0, noWay = 0, follow = 0, lead = 0, inFight = 0;
                 DuelistBrain first = null;
                 float nearest = float.PositiveInfinity;
                 foreach (DuelistBrain man in band.Squad.Members)
@@ -366,6 +436,9 @@ namespace MedievalCombat.Invasions
                         riding += man.Self.Ride != null ? 1 : 0;
                         fighting += man.Opponent != null ? 1 : 0;
                         noWay += man.HasNoWay ? 1 : 0;
+                        lead += man.Pack != null && man.Pack.Leader == man ? 1 : 0;
+                        follow += man.Pack != null && man.Pack.Leader != man && !man.Pack.Fights ? 1 : 0;
+                        inFight += man.Pack != null && man.Pack.Fights ? 1 : 0;
                         string by = man.HeldUpBy;
                         men += by is "a man" or "shields" ? 1 : 0;
                         horses += by is "a horse" or "a loose horse" ? 1 : 0;
@@ -378,7 +451,7 @@ namespace MedievalCombat.Invasions
                 text.Append(FormattableString.Invariant($"{Time.time - _chargedAt:0},{band.Road.Gate},{band.Kind},{standing},{riding},{NameOf(band)},{Metres(band.Road.Gate, band.Squad.Centre):0},"))
                     .Append(FormattableString.Invariant($"{band.Inside},{fighting},{band.Idle},{(!band.IsIn && band.Squad.Halts ? 1 : 0)},{band.Why},"))
                     .Append(FormattableString.Invariant($"{(band.Road.Doors.IsOpen ? Mathf.Min(9999f, Time.time - band.Road.Doors.OpenedAt) : -1f):0},{(first != null ? nearest : 0f):0},"))
-                    .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues},{noWay},{_levy.Host.Asking},{_levy.Host.Ways},{_levy.Host.PartWays}")).Append('\n');
+                    .Append(FormattableString.Invariant($"{(first != null ? first.Speed : 0f):0.0},{(first != null ? first.HeldUpBy : string.Empty)},{men},{horses},{queues},{noWay},{_levy.Host.Asking},{_levy.Host.Ways},{_levy.Host.PartWays},{follow},{lead},{inFight}")).Append('\n');
             }
 
             try

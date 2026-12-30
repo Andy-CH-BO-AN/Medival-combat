@@ -140,18 +140,22 @@ namespace MedievalCombat.AI
         private void OnEnable()
         {
             _self.BlowMet += OnBlowMet;
+            _self.HitLanded += OnHitLanded;
             if (TryGetComponent(out Health health))
             {
                 health.Revived += OnRevived;
+                health.Damaged += OnDamaged;
             }
         }
 
         private void OnDisable()
         {
             _self.BlowMet -= OnBlowMet;
+            _self.HitLanded -= OnHitLanded;
             if (TryGetComponent(out Health health))
             {
                 health.Revived -= OnRevived;
+                health.Damaged -= OnDamaged;
             }
 
             if (Squad != null)
@@ -173,6 +177,7 @@ namespace MedievalCombat.AI
 
         private void OnBlowMet(CombatContact contact)
         {
+            StruckAt = contact.Defender != null ? Time.time : StruckAt;
             // Remember which of its directions the opponent just stopped, to try another next.
             if (contact.Defender == opponent &&
                 (contact.Type == ContactType.Blocked || contact.Type == ContactType.Parried))

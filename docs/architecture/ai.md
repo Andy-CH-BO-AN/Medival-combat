@@ -30,6 +30,7 @@ Partial：
 - `SparringPartner`：訓練場陪練，只攻不守。
 - `TownVillagerBrain` / `TownFighter` / `Host`：逛街時村民和守衛；被打會圍上來，玩家倒下後散去，見「記仇」。有 `NavGround` 時會繞過牆、從門進出（`.Ways`），沒有時走直線。
 - `Crowd`：誰在附近、附近有哪些敵人（`Foes`）、誰正在圍攻誰。每格排一次，找人都問它，不要自己掃 `MeleeCombatant.All`。
+- `Pack`：入侵時進了城的步兵，跟著一個人跑、一起打，見 [invasion.md](invasion.md)。人的部分在 `DuelistBrain.Pack.cs`。
 - `Squad`：會戰小隊走路，龜甲陣 `Testudo` 和錐形陣 `Wedge` 掛在它上面，見 [battles.md](battles.md)。
 - `NavGround`：場上能不能走。用 Unity 內建的 NavMesh，載入後照實際的碰撞體建，步行和騎乘各一份。它只給路線，走路仍由 `FirstPersonMotor`、`MountMotor` 做。沒有裝 `com.unity.ai.navigation`：執行時建路用內建的 `NavMeshBuilder` 就夠。
 - `Refuge`：強盜來襲時帶平民去躲，再帶回原位。
@@ -54,4 +55,4 @@ Partial：
 - **打架和躲避優先**：`TownVillagerBrain` 被惹到、或 `Refuge` 帶他去躲時，`RestingArms` 在四分之一秒內放手，工具收起來。平靜後回到原位再接著做。
 - **工具**：`ToolSet` 記每件事拿什麼。握的地方在工具的原點，工具朝 +Y。居民的 prefab 還沒有工具時（場景比程式舊），需要工具的事不做，改成站著，並在 log 提醒重建場景。
 
-測試：`DuelistBrainTests`；弓在 `BowTests`；騎兵在 `CavalryBrainTests`；小隊在 `SquadTests`。
+測試：`DuelistBrainTests`；弓在 `BowTests`；騎兵在 `CavalryBrainTests`；小隊在 `SquadTests`；跟隊在 `PackTests`。
