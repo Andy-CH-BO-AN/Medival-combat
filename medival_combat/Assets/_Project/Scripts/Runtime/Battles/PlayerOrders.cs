@@ -89,7 +89,8 @@ namespace MedievalCombat.Battles
         public bool AreAllArchers => Of(Selected).TrueForAll(IsArchers);
 
         private bool AreAllClosed(List<Squad> squads) => squads.Count > 0 && squads.TrueForAll(s => s.Formed == Forming.Close);
-        private bool CanForm(Squad squad) => !IsArchers(squad) && _tactics.Allows(squad);
+        /// <summary>One that has been told to close up can be told to open up anywhere.</summary>
+        private bool CanForm(Squad squad) => !IsArchers(squad) && (squad.Formed == Forming.Close || _tactics.Allows(squad));
 
         public static readonly Group[] Groups = { Group.All, Group.Foot, Group.Archers, Group.Riders, Group.Mine };
 

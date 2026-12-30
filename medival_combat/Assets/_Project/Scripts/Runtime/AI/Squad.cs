@@ -140,8 +140,28 @@ namespace MedievalCombat.AI
         /// <summary>Under their shields they stand still and turn this way, whatever comes from there; null: they go on.</summary>
         public Vector3? Braces { get; set; }
 
-        /// <summary>Free to go where the squad goes: he stands, on foot and on the ground, and has nothing else to do.</summary>
-        internal bool IsFree(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride == null && !man.Aloft && !man.HasOwnTask;
+        /// <summary>Free to go where the squad goes: he stands, on foot and on the ground, and has no post and nothing else to do.</summary>
+        internal bool IsFree(DuelistBrain man) => man != null && !man.Self.IsDead && man.Self.Ride == null && !man.Aloft && man.Station == null && !man.HasOwnTask;
+
+        /// <summary>The middle of those who are free to close up; there are none: of all of them.</summary>
+        public Vector3 Mustered
+        {
+            get
+            {
+                Vector3 sum = Vector3.zero;
+                int count = 0;
+                foreach (DuelistBrain man in _members)
+                {
+                    if (IsFree(man))
+                    {
+                        sum += man.transform.position;
+                        count++;
+                    }
+                }
+
+                return count > 0 ? sum / count : Centre;
+            }
+        }
 
         /// <summary>How many shields it could close up behind.</summary>
         public int Shields
@@ -170,7 +190,7 @@ namespace MedievalCombat.AI
 
             Facing = facing.normalized;
             _closedAt = Time.time;
-            Shell = new Testudo(this, _members.FindAll(IsFree), Centre, Facing, Abreast);
+            Shell = new Testudo(this, _members.FindAll(IsFree), Mustered, Facing, Abreast);
             _point = Shell.Point;
             _trail.Clear();
             _way.Clear(); // until its next plan
@@ -581,7 +601,8 @@ namespace MedievalCombat.AI
             }
 
             Vector3 to = _way.Count > 0 ? Flat(_way[0] - _point) : Vector3.zero;
-            bool steps = ordered && _way.Count == 1 && to.sqrMagnitude < SideStep * SideStep;
+            bool stays = ordered || (Target == null && Waits != null); // where it waits it does not turn its back to go a step
+            bool steps = stays && _way.Count == 1 && to.sqrMagnitude < SideStep * SideStep;
             Vector3 wanted = Braces ?? (_way.Count > 0 && !steps ? to : ordered ? _postFacing : Facing);
             float turn = Vector3.SignedAngle(Facing, wanted, Vector3.up);
             bool waits = Standing == 0 || _astray > PatienceInRanks;

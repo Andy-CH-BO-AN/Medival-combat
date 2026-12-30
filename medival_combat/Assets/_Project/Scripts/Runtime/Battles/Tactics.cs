@@ -11,7 +11,7 @@ namespace MedievalCombat.Battles
     /// <summary>
     /// When the squads of either side close up under their shields, and when they open up again. In the open they
     /// do so by themselves, under arrows or before a charge, but never more than half of those who could at once;
-    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>). In the arena only on your order
+    /// at a siege those do who follow the engines (<see cref="Siege.WantsClosed"/>), and whoever is told to where there is room (<see cref="Siege.HasRoom"/>). In the arena only on your order
     /// (but for those who know a charge when they see one, <see cref="Squad.KnowsTheCharge"/>), and in the streets of a town, where there is no room, not at all. The same goes for riders and their wedge:
     /// they charge whoever is nearest, no matter who that is: a wedge is there to break them.
     /// </summary>
@@ -84,7 +84,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>There is room here for this squad to close up, if it is told to.</summary>
-        public bool Allows(Squad squad) => _siege != null ? _siege.MayCloseUp(squad) : _room != Room.None && (_where == null || _where(squad));
+        public bool Allows(Squad squad) => _siege != null ? Siege.HasRoom(squad) : _room != Room.None && (_where == null || _where(squad));
 
         /// <summary>So many more shields it would need, or riders.</summary>
         public static int Missing(Squad squad) => squad.Riding ? Wedge.LeastRiders - squad.Riders : Testudo.LeastShields - squad.Shields;
@@ -178,7 +178,8 @@ namespace MedievalCombat.Battles
         private void Decide(Look look)
         {
             Squad squad = look.Squad;
-            if (!Allows(squad) || squad.Formed == Forming.Loose)
+            bool may = _siege != null && squad.Formed != Forming.Close ? _siege.MayCloseUp(squad) : Allows(squad);
+            if (!may || squad.Formed == Forming.Loose)
             {
                 squad.OpenUp(rush: squad.Shell != null && squad.Formed != Forming.Loose);
                 return;

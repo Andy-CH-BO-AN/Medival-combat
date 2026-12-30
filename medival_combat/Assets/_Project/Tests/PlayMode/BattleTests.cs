@@ -158,6 +158,21 @@ namespace MedievalCombat.Tests
             Assert.That((match.Current, match.Won), Is.EqualTo((BattleMatch.State.Over, true)));
         }
 
+        [Test]
+        public void AtTheFortress_ThereIsRoomToCloseUp_InTheYardAndTheFields_ButNotInAGatewayOrIndoors()
+        {
+            Assert.That(FortressLayout.IsRoomy(Vector3.zero), Is.True, "the middle of the yard");
+            Assert.That(FortressLayout.IsRoomy(SiegeLayout.Front(false, 0, 230).at), Is.True, "behind the main gate, where its guards stand");
+            Assert.That(FortressLayout.IsRoomy(SiegeLayout.Front(true, 0, 230).at), Is.True, "where the attackers are drawn up");
+            foreach (FortressLayout.Gate gate in FortressLayout.Gates)
+            {
+                Assert.That(FortressLayout.IsRoomy(gate.Position), Is.False, "in a gateway");
+                Assert.That(FortressLayout.IsRoomy(gate.Out(FortressLayout.DrawTo)), Is.False, "on its bridge");
+            }
+
+            Assert.That(FortressLayout.IsRoomy(FortressLayout.Keep.Position), Is.False, "in the keep");
+        }
+
         /// <summary>
         /// About 80 s of play, as long as it takes to push a bridge and a ram up to the gate; the test helps with
         /// the blows. Yours stand still, so that nothing but the engines decides it.
@@ -175,6 +190,11 @@ namespace MedievalCombat.Tests
             Assert.That(match.Men(false).Select(Outside), Is.All.GreaterThan(FortressLayout.DitchTo), "theirs are beyond the ditch");
             Vector3 theirs = match.Men(false)[0].transform.position;
             Assert.That(NavGround.Current.IsReachable(theirs, Vector3.zero, false), Is.False, "nobody gets in while the gates are shut");
+            bool AnyClosed() => match.Host.Squads.Any(s => s.Side == Sides.First && s.Shell != null);
+            Assert.That(match.Orders.Give(PlayerOrders.Command.Form), Is.True, match.Orders.Said);
+            yield return Until(AnyClosed, 2f); // in the yard, by those who hold it
+            Assert.That(match.Orders.Give(PlayerOrders.Command.Form), Is.True, match.Orders.Said);
+            yield return Until(() => !AnyClosed(), 2f);
             foreach (MeleeCombatant man in match.Men(true).Where(m => m != match.Player))
             {
                 man.GetComponent<DuelistBrain>().enabled = false;

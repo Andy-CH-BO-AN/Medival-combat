@@ -38,7 +38,7 @@
 | 草地 | 自己判斷，也聽命令 |
 | 競技場、入侵 | 只聽命令；錐形陣衝一次就散開打 |
 | 城鎮 | 不結 |
-| 堡壘 | 只有攻方步兵在城外，由 `Siege` 決定，見 [siege.md](siege.md) |
+| 堡壘 | 自己結的只有攻方步兵在城外（`Siege.MayCloseUp`）；玩家下令時兩邊步兵在空地都結（`Siege.HasRoom`），騎兵不結。見 [siege.md](siege.md) |
 
 **龜甲陣**（`AI/Testudo.cs`）：一隊一個。它只管位置：誰站哪裡、誰補上、幾個缺口算散。走去哪裡是 `Squad.MarchInRanks`，人在陣裡做什麼是 `DuelistBrain.Ranks.cs`。
 

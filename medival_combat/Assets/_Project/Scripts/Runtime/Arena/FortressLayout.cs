@@ -190,6 +190,17 @@ namespace MedievalCombat.Arena
         public static readonly Plot Training = new Plot(-22f, -15.6f, 0f, 11f, 11f);
         public static readonly Vector3 Well = new Vector3(12.4f, 0f, 3.6f);
 
+        /// <summary>Between so far within the wall and so far out from it, gateways, bridges and ditch included, there is no room for a squad in close ranks (m); nor this near to what stands in the yard.</summary>
+        private const float NarrowWithin = 6f, NarrowTo = 15f, BesideHouses = 1.5f;
+        private static readonly Plot[] Built = { Keep, Forecourt, Barracks[0], Barracks[1], Barracks[2], Stable, Paddock, Smithy, Store, Shed, Kitchen, Garden, Training };
+
+        /// <summary>A squad has room there to close up: in the open yard or the fields, on the ground, not in a gateway, on a wall or in a house.</summary>
+        public static bool IsRoomy(Vector3 at)
+        {
+            float gap = WallGap(at.x, at.z);
+            return gap > NarrowTo || (gap < -NarrowWithin && at.y < WallTop * 0.5f && !System.Array.Exists(Built, plot => plot.Holds(at, BesideHouses)));
+        }
+
         // ---- Ground ----
 
         private static readonly (Vector2 from, Vector2 to, float half)[] Ways = LayWays();
