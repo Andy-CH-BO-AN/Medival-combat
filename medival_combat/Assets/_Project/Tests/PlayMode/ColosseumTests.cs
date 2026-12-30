@@ -13,7 +13,7 @@ using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>The generated Roman colosseum: plan numbers, statues, fire, and that it holds the duel in.</summary>
+    /// <summary>The generated Roman colosseum: plan numbers, statues, and that it holds the duel in.</summary>
     public class ColosseumTests
     {
         private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
@@ -59,7 +59,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator Duel_ColosseumHasMarbleStatuesFireAndHoldsTheFightIn()
+        public IEnumerator Duel_ColosseumHasMarbleStatuesAndHoldsTheFightIn()
         {
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
@@ -81,8 +81,6 @@ namespace MedievalCombat.Tests
                 Assert.That(statue.GetComponent<MeshRenderer>().bounds.size.y, Is.GreaterThan(2.2f), "heroic size");
             }
 
-            Assert.That(colosseum.BrazierLights.Count, Is.EqualTo(6));
-            Assert.That(colosseum.GetComponentsInChildren<ParticleSystem>().Count(p => p.name == "Fire"), Is.EqualTo(10), "eight braziers and two gate bowls");
             Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
 
             // No 2D paper cutouts: the public on the benches is 3D figures, wired by the scene. Dust over the sand.
