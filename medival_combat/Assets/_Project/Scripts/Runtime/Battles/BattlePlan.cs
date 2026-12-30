@@ -14,7 +14,7 @@ namespace MedievalCombat.Battles
         public int MySize, TheirSize;
         /// <summary>The storming of the fortress: who comes, who holds it, and who lives in it.</summary>
         public int Attackers, Defenders, Civilians;
-        /// <summary>The elite who guard the door of the keep, besides the <see cref="Defenders"/>.</summary>
+        /// <summary>The knights who guard the door of the keep, besides the <see cref="Defenders"/>.</summary>
         public int KeepGuards;
         /// <summary>The player is one of those who storm it.</summary>
         public bool PlayerAttacks;

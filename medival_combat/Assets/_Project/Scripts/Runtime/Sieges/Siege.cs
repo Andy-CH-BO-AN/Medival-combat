@@ -11,8 +11,8 @@ namespace MedievalCombat.Sieges
     /// <summary>
     /// The storming of the fortress by an army. The gates are shut and the drawbridges up; until there is a way
     /// in, the attackers' squads wait out of the thick of the arrows while crews of theirs take the engines to
-    /// the wall and their archers shoot at the walls. The defenders' archers stand on walls and towers, ten of the
-    /// elite before the door of the keep, the others behind the gates, and go for whoever has got in.
+    /// the wall and their archers shoot at the walls. The defenders' archers stand on walls and towers, the
+    /// knights before the door of the keep, the others behind the gates, and go for whoever has got in.
     /// </summary>
     [DefaultExecutionOrder(-25)] // before the squads make their plans
     public sealed class Siege : MonoBehaviour
@@ -23,8 +23,8 @@ namespace MedievalCombat.Sieges
         private const float OthersFirst = 20f;
         /// <summary>Those before a gate give the ram much longer: it is only a matter of time until it is through (s).</summary>
         private const float RamFirst = 100f;
-        /// <summary>Behind a gate that is being battered they go only for whoever comes this near to their place, on foot and in the saddle (m), and for so long after the last blow that somebody could strike (s).</summary>
-        private const float GateLeash = 9f, RidersLeash = 14f, GateQuiet = 15f;
+        /// <summary>Behind a gate that is being battered they go only for whoever comes this near to their place (m), and for so long after the last blow that somebody could strike (s).</summary>
+        private const float GateLeash = 9f, GateQuiet = 15f;
         /// <summary>An archer on the wall goes down to the enemies in the yard once he has seen nobody to shoot at for this long (s).</summary>
         private const float ArcherWaits = 7f;
         /// <summary>No archer stands on the wall this near to the middle of a breach (m): the guards need the room.</summary>
@@ -37,8 +37,6 @@ namespace MedievalCombat.Sieges
         private const int GuardsEach = 10;
         /// <summary>Who guards a stretch of wall goes for whoever is this near to his place (m), and leaves it once nobody has come near for so long while there are enemies in the yard (s).</summary>
         private const float WallLeash = 7f, GuardWaits = 12f;
-        /// <summary>The ram has come so far into the yard that there is room to ride at those who push it (m from the wall's outer face).</summary>
-        private const float ComesIn = -12f;
         /// <summary>After so long the crews are at the engines, and it is plain who is left to close up behind them (s).</summary>
         private const float CrewsFirst = 3f;
         /// <summary>With so many squads who could close up at one place two of them do, otherwise one.</summary>
@@ -150,14 +148,12 @@ namespace MedievalCombat.Sieges
         {
             _player = player != null && player.Side == attackingSide ? player : null;
             _withPlayer = _player != null ? host.Squads.FirstOrDefault(s => s.Side == attackingSide) : null;
-            int drawnUp = 0, drawnUpWithin = 0, riders = 0;
-            List<Storm> gates = _storms.FindAll(s => s.Gate != null);
+            int drawnUp = 0, drawnUpWithin = 0;
             foreach (Squad squad in host.Squads)
             {
                 bool storms = squad.Side == attackingSide;
                 int number = storms ? drawnUp++ : drawnUpWithin++;
-                bool rides = !storms && squad.Members.Any(m => m.Self.Ride != null);
-                squad.Waits = rides ? SiegeLayout.RidersFront(riders, _number).at : SiegeLayout.Front(storms, number, _number).at;
+                squad.Waits = SiegeLayout.Front(storms, number, _number).at;
                 if (storms)
                 {
                     Storm storm = _storms[number % _storms.Count];
@@ -173,11 +169,10 @@ namespace MedievalCombat.Sieges
                 }
                 else
                 {
-                    Storm gate = rides ? gates[riders++ % gates.Count] : SiegeLayout.IsBehindAGate(number, _number) ? _storms[number % _storms.Count] : null;
+                    Storm gate = SiegeLayout.IsBehindAGate(number, _number) ? _storms[number % _storms.Count] : null;
                     squad.GuardsGate = gate != null;
                     Vector3 post = squad.Waits.Value;
-                    float leash = rides ? RidersLeash : GateLeash;
-                    squad.Ignores = at => (squad.Riding && at.y > AboveTheYard) || (Waits(squad, gate) && (at.y > AboveTheYard || Flat(at - post).sqrMagnitude > leash * leash));
+                    squad.Ignores = at => Waits(squad, gate) && (at.y > AboveTheYard || Flat(at - post).sqrMagnitude > GateLeash * GateLeash);
                     squad.WayTo = other => FirstWithin(other, squad.Centre, squad.Ignores);
                 }
 
@@ -324,7 +319,7 @@ namespace MedievalCombat.Sieges
             return seen;
         }
 
-        /// <summary>The elite hold the door of the keep to the last: nothing calls them away from there.</summary>
+        /// <summary>The knights hold the door of the keep to the last: nothing calls them away from there.</summary>
         public void GuardTheKeep(Host host, int side, IReadOnlyList<DuelistBrain> men)
         {
             if (men.Count == 0)
@@ -346,7 +341,7 @@ namespace MedievalCombat.Sieges
         /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
         private void PostGuardsOnTheWall(List<Squad> squads)
         {
-            var free = _defenders.Where(m => !m.Self.IsArcher && m.Station == null && m.Self.Ride == null).ToList();
+            var free = _defenders.Where(m => !m.Self.IsArcher && m.Station == null).ToList();
             int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
             for (int i = 0; i < _storms.Count; i++)
             {
@@ -432,18 +427,10 @@ namespace MedievalCombat.Sieges
 
         /// <summary>
         /// This squad of the defenders stays behind its gate, whatever goes on up on the wall: the ram is at it.
-        /// Those on foot do so until the ram is out of the gateway, where there is no room for anybody. The riders
-        /// wait for the same at any of the gates, and then charge all together at who comes in with it.
+        /// They do so until it is open.
         /// </summary>
-        private bool Waits(Squad squad, Storm gate)
-        {
-            if (gate == null || !squad.GuardsGate || Time.time > gate.WorkedAt + GateQuiet)
-            {
-                return false;
-            }
-
-            return squad.Riding ? !_storms.Exists(s => s.Gate != null && s.Gate.IsOpen && s.Ram.Out < ComesIn) : !gate.IsOpen;
-        }
+        private static bool Waits(Squad squad, Storm gate) =>
+            gate != null && squad.GuardsGate && !gate.IsOpen && Time.time <= gate.WorkedAt + GateQuiet;
 
         /// <summary>Within the walls, up on them too.</summary>
         private static bool IsWithin(Vector3 at) => FortressLayout.WallGap(at.x, at.z) < 0f;

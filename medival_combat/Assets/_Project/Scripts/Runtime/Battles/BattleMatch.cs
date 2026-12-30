@@ -264,8 +264,8 @@ namespace MedievalCombat.Battles
         {
             bool mine = side == 0;
             int number = _plan.Men(mine) - (mine ? 1 : 0);
-            int room = BattleSettings.MostRiders(_plan.Field, _plan.Storms(mine)) - (mine && playerRides ? 1 : 0);
-            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, lances: _siege != null);
+            int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
+            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, _plan.SharesOf(mine), room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng);
             if (!mine && _plan.AgainstBandits)
             {
                 Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
@@ -282,11 +282,11 @@ namespace MedievalCombat.Battles
                 PlacePlayer(ground, playerRides, taken);
             }
 
-            int made = 0, riders = 0;
+            int made = 0;
             for (int s = 0; s < squads.Count; s++)
             {
                 List<FighterPick> picks = squads[s];
-                (Vector3 front, Vector3 facing) = _siege != null && picks[0].Mount > 0 ? SiegeLayout.RidersFront(riders++, _plan.Attackers) : Front(mine, s, squads.Count);
+                (Vector3 front, Vector3 facing) = Front(mine, s, squads.Count);
                 List<Vector3> places = BattleGround.Ranks(ground, front, facing, towards, picks.Count, picks[0].Mount > 0, taken);
                 Squad squad = _host.Raise(mine ? Sides.First : Sides.Second);
                 for (int i = 0; i < picks.Count; i++)
@@ -315,11 +315,11 @@ namespace MedievalCombat.Battles
             return brain;
         }
 
-        /// <summary>The elite in the court before the door of the keep. They belong to those who hold the fortress.</summary>
+        /// <summary>The knights in the court before the door of the keep. They belong to those who hold the fortress.</summary>
         private void PostKeepGuards(NavGround ground, System.Random rng, List<Vector3> taken)
         {
             bool mine = !_plan.PlayerAttacks;
-            List<FighterPick> picks = Army.Elite(_plan.KeepGuards, _plan.Soldiers, _plan.Weapons, rng);
+            List<FighterPick> picks = Army.Knights(_plan.KeepGuards, _plan.Soldiers, _plan.Weapons);
             for (int i = 0; i < picks.Count; i++)
             {
                 (Vector3 at, Vector3 facing) = SiegeLayout.KeepGuard(i);

@@ -271,18 +271,15 @@ namespace MedievalCombat.Tests
 
         /// <summary>About a minute and a half of play: the ladders have to stand first, and then nobody may go away from the ram for a while.</summary>
         [UnityTest]
-        public IEnumerator WithLaddersUpElsewhere_TheRamGoesOn_AndTheRidersWaitForTheGateToCharge()
+        public IEnumerator WithLaddersUpElsewhere_TheRamGoesOn_AndTheGuardsWaitBehindTheGate()
         {
             yield return LoadBattle(DuelField.Fortress, 25, shares: new[] { 1, 0, 0, 1 }, theirs: new[] { 4, 0, 1, 0 });
             TestClock.Fast();
             BattleMatch match = BattleMatch.Active;
             yield return Until(() => match.Current == BattleMatch.State.Fighting, 10f);
             match.Player.Health.SetMax(100000f);
-            DuelistBrain[] riders = match.Men(true).Where(m => m != match.Player && m.Ride != null).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
-            Assert.That(riders, Is.Not.Empty, "those who hold it have riders");
-            Assert.That(riders.Select(r => r.GetComponent<MeleeCombatant>().Weapon.Couchable), Is.All.True, "with something to couch");
-            Assert.That(match.Men(false).All(m => m.Ride == null), Is.True, "nobody rides up to the wall");
-            Squad guards = match.Host.Squads.First(s => s.GuardsGate && !s.Riding);
+            Assert.That(match.Men(true).Concat(match.Men(false)).All(m => m.Ride == null), Is.True, "nobody rides, though riders were picked");
+            Squad guards = match.Host.Squads.First(s => s.GuardsGate);
 
             yield return Until(() => match.Siege.IsBreached, 120f);
             CastleGate gate = Object.FindAnyObjectByType<Fortress>().Gates[0];
@@ -291,21 +288,13 @@ namespace MedievalCombat.Tests
             Assert.That(match.Men(false).Where(m => m.HasBow).Any(m => m.IsDead || m.GetComponent<DuelistBrain>().Station == null), Is.True, "their archers stay at their posts and do not attack");
             Assert.That(match.Siege.Rams.First().Crew, Is.GreaterThan(0), "they left the ram for the ladders");
             Assert.That(guards.Members.Where(m => m.Station == null && !m.GetComponent<MeleeCombatant>().IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
-            Assert.That(riders.Sum(r => r.LancesLevelled), Is.Zero, "they did not wait");
-
-            while (!gate.IsOpen)
-            {
-                gate.Strike(100f);
-            }
-
-            yield return Until(() => riders.Count(r => r.LancesLevelled > 0) > 1, 45f);
         }
 
         /// <summary>So many archers that every post is taken: those on the roof of the keep used to be too far from the fight.</summary>
         [UnityTest]
-        public IEnumerator NoArcherStandsOnTheKeep_AndTenOfTheEliteGuardItsDoor()
+        public IEnumerator NoArcherStandsOnTheKeep_AndKnightsOnFootGuardItsDoor()
         {
-            yield return LoadBattle(DuelField.Fortress, 50, shares: new[] { 0, 0, 1, 0 }, keepGuards: 10);
+            yield return LoadBattle(DuelField.Fortress, 50, shares: new[] { 0, 0, 1, 0 }, keepGuards: 20);
             BattleMatch match = BattleMatch.Active;
             yield return Until(() => match.Current == BattleMatch.State.Countdown, 10f);
             Vector3[] posted = match.Men(true).Where(m => m.HasBow && m.GetComponent<DuelistBrain>()?.Station != null).Select(m => m.GetComponent<DuelistBrain>().Station.Place).ToArray();
@@ -313,12 +302,13 @@ namespace MedievalCombat.Tests
             Assert.That(posted.Any(p => FortressLayout.Keep.Holds(p)), Is.False, "somebody is on the keep");
             Assert.That(posted.Min(p => p.y), Is.GreaterThan(FortressLayout.WallTop - 0.5f), "all are up on the walls and towers");
 
-            Assert.That(match.Standing(true), Is.EqualTo(60), "the elite come on top of those who hold it");
+            Assert.That(match.Standing(true), Is.EqualTo(70), "the knights come on top of those who hold it");
             MeleeCombatant[] guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).ToArray();
-            Assert.That(guards.Length, Is.EqualTo(10));
-            Assert.That(guards.Select(g => g.Tier), Is.All.GreaterThanOrEqualTo(SoldierTier.Elite));
+            Assert.That(guards.Length, Is.EqualTo(20));
             int knight = Load<SoldierRoster>("Data/SoldierRoster.asset").Find(TownBook.Knight.Look);
-            Assert.That(guards.Select(g => g.GetComponent<SoldierBody>().LookIndex), Does.Contain(knight), "the knight stands among them");
+            Assert.That(guards.Select(g => g.GetComponent<SoldierBody>().LookIndex), Is.All.EqualTo(knight));
+            Assert.That(guards.Count(g => g.Weapon.HasMaceHead && g.Shield != null), Is.EqualTo(10), "half with a mace and a shield");
+            Assert.That(guards.Count(g => g.Weapon.IsTwoHanded && g.Shield == null), Is.EqualTo(10), "half with a sword for both hands");
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>

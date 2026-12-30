@@ -79,7 +79,7 @@ namespace MedievalCombat.Sieges
                 return (place.At(FirstSquad + here / 2 * SquadDeep, aside), -place.Outwards);
             }
 
-            // To either side behind the gates, a throw away from the doors: the way from the middle of the yard is left free for the riders. The rest stand there.
+            // To either side behind the gates, a throw away from the doors. The rest stand there.
             return IsBehindAGate(squad, attackers)
                 ? (place.At(-14f, here == 0 ? -7f : 7f), place.Outwards)
                 : (place.Outwards * (2f - here * 3f) + Vector3.right * (squad % places.Count * 2.5f), place.Outwards);
@@ -92,16 +92,8 @@ namespace MedievalCombat.Sieges
             return squad / places.Count < 2 && places[squad % places.Count].IsGate;
         }
 
-        /// <summary>The same for a squad of the defenders' riders: in the middle of the yard, a run-up away from a gate and straight before it.</summary>
-        public static (Vector3 at, Vector3 facing) RidersFront(int squad, int attackers)
-        {
-            List<Assault> gates = Of(attackers).FindAll(p => p.IsGate);
-            Assault gate = gates[squad % gates.Count];
-            return (gate.At(-36f - squad / gates.Count * 9f), gate.Outwards);
-        }
-
         /// <summary>
-        /// Where one of the elite stands in the court before the door of the keep: in two ranks to either side of
+        /// Where one of the knights stands in the court before the door of the keep: in two ranks to either side of
         /// the way from its gate to the door, which is left free for the civilians.
         /// </summary>
         public static (Vector3 at, Vector3 facing) KeepGuard(int number)
@@ -110,8 +102,11 @@ namespace MedievalCombat.Sieges
             FortressLayout.Plot court = FortressLayout.Forecourt;
             int pair = number / 2;
             float aside = (wayHalf + pair / 2 * apart + pair % 2 * apart * 0.5f) * (number % 2 == 0 ? -1f : 1f); // the second rank looks between the first
-            return (court.ToWorld(aside, 0f, pair % 2 == 0 ? -2.2f : -0.9f), court.Rotation * Vector3.back);
+            return (court.ToWorld(aside, 0f, IsInFrontRank(number) ? -2.2f : -0.9f), court.Rotation * Vector3.back);
         }
+
+        /// <summary>Of the knights before the keep: every other pair stands nearer to the gate of the court.</summary>
+        public static bool IsInFrontRank(int number) => number / 2 % 2 == 0;
 
         /// <summary>A place everybody of a side can walk to while the gates are shut.</summary>
         public static Vector3 Anchor(bool attacking) => attacking ? FortressLayout.MainGate.Out(FirstSquad) : Vector3.zero;
