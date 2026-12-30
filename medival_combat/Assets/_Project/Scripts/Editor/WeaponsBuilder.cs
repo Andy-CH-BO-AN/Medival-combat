@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.Combat;
 using UnityEditor;
@@ -370,33 +371,68 @@ namespace MedievalCombat.EditorTools
             var root = new GameObject("Quiver");
             try
             {
-                GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                tube.name = "Tube";
-                Object.DestroyImmediate(tube.GetComponent<Collider>());
-                tube.transform.SetParent(root.transform, false);
-                tube.transform.localPosition = Vector3.forward * 0.36f;
-                tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                tube.transform.localScale = new Vector3(0.085f, 0.29f, 0.085f);
-                tube.GetComponent<MeshRenderer>().sharedMaterial = leather;
-                for (int i = 0; i < 7; i++)
-                {
-                    float angle = i * 60f * Mathf.Deg2Rad;
-                    float out01 = i == 6 ? 0f : 0.024f;
-                    var arrow = new GameObject("Arrow");
-                    arrow.transform.SetParent(root.transform, false);
-                    arrow.transform.localPosition = new Vector3(Mathf.Cos(angle) * out01, Mathf.Sin(angle) * out01, 0.62f - 0.015f * (i % 3));
-                    arrow.transform.localRotation = Quaternion.Euler(0f, 0f, i * 47f);
-                    arrow.transform.localScale = new Vector3(1f, 1f, 0.8f);
-                    arrow.AddComponent<MeshFilter>().sharedMesh = arrowMesh;
-                    arrow.AddComponent<MeshRenderer>().sharedMaterials = arrowMaterials;
-                }
-
+                root.AddComponent<MeshFilter>().sharedMesh = QuiverMesh(arrowMesh);
+                root.AddComponent<MeshRenderer>().sharedMaterials = new[] { leather, arrowMaterials[0], arrowMaterials[2] };
                 return PrefabUtility.SaveAsPrefabAsset(root, ModelPrefabsFolder + "/Quiver.prefab");
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        /// <summary>
+        /// A tube with seven arrows in it, in one piece: hundreds of archers wear one, and an arrow by itself is drawn once
+        /// for each of its materials. Submeshes leather, wood, feathers; the heads are down in the tube where nobody sees them.
+        /// </summary>
+        private static Mesh QuiverMesh(Mesh arrow)
+        {
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var parts = new[] { new List<int>(), new List<int>(), new List<int>() };
+
+            void Add(int part, Mesh from, int submesh, Matrix4x4 at)
+            {
+                Vector3[] itsPoints = from.vertices, itsNormals = from.normals;
+                Matrix4x4 turned = at.inverse.transpose;
+                var taken = new Dictionary<int, int>();
+                foreach (int corner in from.GetTriangles(submesh))
+                {
+                    if (!taken.TryGetValue(corner, out int here))
+                    {
+                        taken[corner] = here = points.Count;
+                        points.Add(at.MultiplyPoint3x4(itsPoints[corner]));
+                        normals.Add(turned.MultiplyVector(itsNormals[corner]).normalized);
+                    }
+
+                    parts[part].Add(here);
+                }
+            }
+
+            GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Add(0, tube.GetComponent<MeshFilter>().sharedMesh, 0, Matrix4x4.TRS(Vector3.forward * 0.36f, Quaternion.Euler(90f, 0f, 0f), new Vector3(0.085f, 0.29f, 0.085f)));
+            Object.DestroyImmediate(tube);
+            for (int i = 0; i < 7; i++)
+            {
+                float angle = i * 60f * Mathf.Deg2Rad;
+                float out01 = i == 6 ? 0f : 0.024f;
+                Matrix4x4 at = Matrix4x4.TRS(new Vector3(Mathf.Cos(angle) * out01, Mathf.Sin(angle) * out01, 0.62f - 0.015f * (i % 3)),
+                    Quaternion.Euler(0f, 0f, i * 47f), new Vector3(1f, 1f, 0.8f));
+                Add(1, arrow, 0, at);
+                Add(2, arrow, 2, at);
+            }
+
+            return Kept("QuiverMesh", mesh =>
+            {
+                mesh.Clear();
+                mesh.SetVertices(points);
+                mesh.SetNormals(normals);
+                mesh.subMeshCount = parts.Length;
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    mesh.SetTriangles(parts[i], i);
+                }
+            });
         }
 
         /// <summary>The arrow in flight, with a faint streak behind it so it can be seen coming.</summary>
@@ -466,17 +502,20 @@ namespace MedievalCombat.EditorTools
         /// The arrow: tip at the origin, pointing along +Z; a wooden shaft, a steel head and three
         /// feathers (one submesh each).
         /// </summary>
-        private static Mesh ArrowMesh()
+        private static Mesh ArrowMesh() => Kept("ArrowMesh", mesh => ArrowModel.Fill(mesh, ArrowKind.Plain, ArrowLength));
+
+        /// <summary>A mesh made here, kept beside the prefabs that use it; made anew it stays the same asset.</summary>
+        private static Mesh Kept(string name, System.Action<Mesh> fill)
         {
-            string path = ModelPrefabsFolder + "/ArrowMesh.asset";
+            string path = $"{ModelPrefabsFolder}/{name}.asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool created = mesh == null;
             if (created)
             {
-                mesh = new Mesh { name = "ArrowMesh" };
+                mesh = new Mesh { name = name };
             }
 
-            ArrowModel.Fill(mesh, ArrowKind.Plain, ArrowLength);
+            fill(mesh);
             if (created)
             {
                 AssetDatabase.CreateAsset(mesh, path);
@@ -1063,6 +1102,7 @@ namespace MedievalCombat.EditorTools
                 importer.SaveAndReimport();
             }
 
+            SimplerMeshes.MakeFor(objPath);
             Mesh mesh = AssetDatabase.LoadAllAssetsAtPath(objPath).OfType<Mesh>().FirstOrDefault();
             if (mesh == null)
             {

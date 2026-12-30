@@ -159,6 +159,7 @@ namespace MedievalCombat.Combat
             made = (Instantiate(mesh), Instantiate(mesh));
             made.body.name = mesh.name + "_Headless";
             made.head.name = mesh.name + "_Head";
+            made.body.lodCount = made.head.lodCount = 1; // the simpler ones are not split
             int corners = AddInsideCorners(made.body);
             var kept = new List<int>();
             var cut = new List<int>();

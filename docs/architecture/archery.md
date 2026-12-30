@@ -23,6 +23,7 @@
 - 玩家按 F（手把 LB）換箭，`TryNock`，花的時間跟搭下一支箭差不多，拉著弓時不能換。選的那種射完會自動換另一種。
 - 玩家的箭由 `PlayerKit.Arm` 給：競技場和新兵訓練兩種都用不完；任務中是自己買的，見 [career.md](career.md)。
 - NPC 第一次思考時自己帶上（`Quiver.Of`）：一般 24 枝一般箭；菁英和英雄 16 枝一般箭加 8 枝錐頭箭，拉弓前看對手軀幹的盔甲挑比較痛的那種（`ArrowRules.BestAgainst`）。
+- 腰上的箭袋（`Quiver.prefab`）袋子和箭是同一個網格（`WeaponsBuilder.QuiverMesh`），看起來永遠是滿的。不要拆成一枝一枝：每枝箭每種材質都要多畫一次，幾百個弓手就是幾千次。
 
 ## NPC 的副武器
 

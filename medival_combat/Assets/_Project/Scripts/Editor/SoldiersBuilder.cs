@@ -310,6 +310,7 @@ namespace MedievalCombat.EditorTools
             string folder = $"{ModelsFolder}/{name}";
             string modelPath = $"{folder}/{name}.fbx";
             ConfigureImporter(modelPath);
+            SimplerMeshes.MakeFor(modelPath);
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null)
             {

@@ -15,6 +15,12 @@
 
 `ForearmTwist` 在開局替前臂加扭轉骨，不改模型檔。`HeadlessView`：把玩家的模型拆成「沒有頭的身體」和「頭」，另留一份只投影子的全身，見下一節。
 
+士兵、武器和盾匯入時由 `SimplerMeshes` 產生四段較簡單的網格（Unity Mesh LOD，跟原本的放在同一個 mesh 裡，每段約少一半三角形）。鏡頭依畫面上差幾個像素自己挑，人越遠越簡單，不用 `LODGroup`，兩者也不要一起用。
+
+- `mesh.triangles` 和 `GetTriangles` 只給最細的一段。
+- 用程式改過三角形的網格，要把 `lodCount` 設回 1，否則遠看會變回改之前的樣子（`HeadlessView`）。
+- 新的士兵和武器走 `SoldiersBuilder`、`WeaponsBuilder` 就會有。
+
 跑步動作的腳速約每秒 5 公尺，跑得更快時步伐跟著加快（`SoldierAnimation.StrideFor`），腳才不會滑。
 
 站著的人，手腳的碰撞體在圖層 `Limbs`，走路的人只被別人的膠囊擋住，不被手腳擋住。手腳每幀直接擺到新位置，會插進旁邊的人，`CharacterController` 為了脫離會把人往下壓穿地面。倒地的人不在這個圖層，照樣擋腳。`Limbs` 彼此不碰撞；刀、箭、視線的射線不受影響。死人掉在地上的武器和盾牌也在這個圖層，所以走路的人不會踢到；馬另外逐匹設定。人多時，沒有東西靠近的人這 11 塊會整組停用，見 [battles.md](battles.md) 的「人多時省著算」。
