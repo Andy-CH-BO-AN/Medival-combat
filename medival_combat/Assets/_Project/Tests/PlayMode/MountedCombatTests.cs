@@ -253,7 +253,7 @@ namespace MedievalCombat.Tests
             Assert.That(man.Ride, Is.Null);
             Assert.That(mount.IsDead, Is.False);
             Assert.That(mount.Rider, Is.Null);
-            yield return new WaitForSeconds(5f);
+            yield return new WaitForSeconds(5f); // it runs on without him, and must not start again
             Assert.That(mount.Motor.Speed, Is.EqualTo(0f).Within(0.05f), "it stands waiting");
         }
 

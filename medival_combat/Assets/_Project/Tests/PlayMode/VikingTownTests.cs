@@ -198,7 +198,7 @@ namespace MedievalCombat.Tests
             Villager[] walkers = folk.Where(v => v.Walks).ToArray();
             Assert.That(walkers.Length, Is.GreaterThan(5));
             Vector3[] before = walkers.Select(v => v.transform.position).ToArray();
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(2f); // time for each to walk more than a metre
 
             Assert.That(walkers.Where((v, i) => (v.transform.position - before[i]).magnitude > 1f).Count(), Is.GreaterThan(walkers.Length / 2), "people walk");
             foreach (Villager one in folk)

@@ -296,7 +296,7 @@ namespace MedievalCombat.Tests
             Vector3 post = squad.Centre;
             squad.Obey(SquadOrder.Hold, post, Vector3.forward);
             squad.HoldsFire = true;
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(3f); // nothing is to happen
             Assert.That(squad.Members.Sum(m => m.ShotsLoosed), Is.Zero, "they shot all the same");
 
             squad.HoldsFire = false;

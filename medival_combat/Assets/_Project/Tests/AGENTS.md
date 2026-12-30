@@ -149,6 +149,18 @@ python3 $M test                        # 全部：只在下面說的兩種情況
 - 跑完會列出最慢的 15 個。新加的 case 如果在裡面，先縮小它。
 - PR 的 Validation 寫跑了哪些 suite、通過幾個、總共幾個、花多少秒。沒有在 Unity 跑過就直接寫沒跑過，不可以用型別檢查代替。
 
+## 9. 機器會檢查的
+
+`python3 scripts/lint-tests.py` 不用開 Unity，一秒內跑完。`muted_unity.py test` 會先跑它，有問題就不開 Unity；每個 PR 也會在 GitHub Actions 跑。它擋：
+
+- 跳過或重跑測試（`[Ignore]`、`[Retry]`、`[Explicit]`）、反射、改 `fixedDeltaTime`、把 `timeScale` 設成 1 以外。
+- 留下 `Debug.Log`。真的需要時，在同一行寫 `// lint-ok: 理由`。
+- `WaitForSeconds` 直接寫 2 秒以上，而且同一行沒有註解說明為什麼。
+- suite 不在第 7 節的表裡，或表裡的 suite 已經不存在。
+- suite 載入場景的次數變多。現在的次數記在腳本的 `LOADS`，只能往下改；不在裡面的 suite 最多一次。整個 suite 共用的那一次不算。
+
+不要為了通過而調高 `LOADS`，除非使用者同意。該不該寫這個測試、邏輯有沒有混進 e2e，它看不出來，還是要照下面問。
+
 ## Review 時問
 
 1. 遊戲怎麼壞掉，這個測試才會紅？說不出來就不要加。

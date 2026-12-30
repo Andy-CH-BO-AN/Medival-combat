@@ -288,9 +288,9 @@ namespace MedievalCombat.Tests
 
             MeleeCombatant.AnyContact -= Contact;
             MeleeCombatant.AnyHitLanded -= Hit;
-            Debug.Log($"{pairing}: {clock:0} s, {(a.IsDead ? sides[1] : b.IsDead ? sides[0] : "nobody")} wins; attacks {first.AttacksStarted}/{second.AttacksStarted}, lances {first.LancesLevelled}/{second.LancesLevelled}, shots {first.ShotsLoosed}/{second.ShotsLoosed}, health {HealthOf(a).Current:0}/{HealthOf(b).Current:0}, riding {a.Ride != null}/{b.Ride != null}, stood {longestStill:0.0} s, blocked {blocked}, parried {parried}, hits{hits}");
-            Assert.That(a.IsDead || b.IsDead, Is.True, $"after {clock:0} s nobody has won");
-            Assert.That(longestStill, Is.LessThan(6f), "a mount stood stuck");
+            string told = $"{pairing}: {clock:0} s, {(a.IsDead ? sides[1] : b.IsDead ? sides[0] : "nobody")} wins; attacks {first.AttacksStarted}/{second.AttacksStarted}, lances {first.LancesLevelled}/{second.LancesLevelled}, shots {first.ShotsLoosed}/{second.ShotsLoosed}, health {HealthOf(a).Current:0}/{HealthOf(b).Current:0}, riding {a.Ride != null}/{b.Ride != null}, stood {longestStill:0.0} s, blocked {blocked}, parried {parried}, hits{hits}";
+            Assert.That(a.IsDead || b.IsDead, Is.True, "nobody has won: " + told);
+            Assert.That(longestStill, Is.LessThan(6f), "a mount stood stuck: " + told);
         }
     }
 }
