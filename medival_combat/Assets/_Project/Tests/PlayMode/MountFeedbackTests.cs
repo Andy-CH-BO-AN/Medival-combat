@@ -67,7 +67,6 @@ namespace MedievalCombat.Tests
                 float from = animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
                 yield return MountTestWorld.Drive(mount, 3f, drive, 0f, full);
                 float strides = animator.GetCurrentAnimatorStateInfo(0).normalizedTime - from;
-                Debug.Log($"ZZ {mount.name} {mount.Motor.Speed:0.0} m/s: {_steps.Count} steps in {strides:0.0} strides");
                 Assert.That(_steps.Count / strides, Is.EqualTo(4f).Within(0.8f), $"{mount.name} at {mount.Motor.Speed:0.0} m/s");
             }
         }
