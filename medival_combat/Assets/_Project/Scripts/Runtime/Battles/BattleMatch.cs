@@ -350,14 +350,14 @@ namespace MedievalCombat.Battles
                 looks = _plan.Soldiers.Prefabs;
             }
 
-            FortressLayout.Plot court = FortressLayout.Forecourt;
-            Vector3 facing = court.Rotation * Vector3.forward;
-            List<Vector3> places = BattleGround.Ranks(ground, court.ToWorld(0f, 0f, 3.2f), facing, SiegeLayout.Anchor(false), _plan.Civilians, false, taken);
             int sword = Army.OneHandedSword(_plan.Weapons);
-            for (int i = 0; i < places.Count; i++)
+            for (int i = 0; i < _plan.Civilians; i++)
             {
+                (Vector3 at, Vector3 facing) = SiegeLayout.CivilianSpot(i);
+                Vector3 place = ground.TryPlace(at, false, out Vector3 near, 1f) ? near : at;
+                taken.Add(place);
                 MeleeCombatant one = FighterPick.Dress(_plan.FighterPrefab, looks, i % looks.Length, "平民", transform,
-                    places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
+                    place + Vector3.up * 0.05f, Quaternion.LookRotation(facing));
                 Townsperson.Dress(one.gameObject, i / looks.Length + i % looks.Length);
                 one.GetComponent<SoldierBody>().Otherwise = s_civilian;
                 _plan.Weapons.Arm(one, sword, 0);

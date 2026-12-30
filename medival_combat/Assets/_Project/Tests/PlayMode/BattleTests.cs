@@ -276,7 +276,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator NoArcherStandsOnTheKeep_AndKnightsOnFootGuardItsDoor()
         {
-            yield return LoadBattle(DuelField.Fortress, 50, shares: new[] { 0, 0, 1, 0 }, keepGuards: 20);
+            yield return LoadBattle(DuelField.Fortress, 50, civilians: 30, shares: new[] { 0, 0, 1, 0 }, keepGuards: 20);
             BattleMatch match = BattleMatch.Active;
             yield return Until(() => match.Current == BattleMatch.State.Countdown, 10f);
             Vector3[] posted = match.Men(true).Where(m => m.HasBow && m.GetComponent<DuelistBrain>()?.Station != null).Select(m => m.GetComponent<DuelistBrain>().Station.Place).ToArray();
@@ -291,6 +291,22 @@ namespace MedievalCombat.Tests
             Assert.That(guards.Select(g => g.GetComponent<SoldierBody>().LookIndex), Is.All.EqualTo(knight));
             Assert.That(guards.Count(g => g.Weapon.HasMaceHead && g.Shield != null), Is.EqualTo(10), "half with a mace and a shield");
             Assert.That(guards.Count(g => g.Weapon.IsTwoHanded && g.Shield == null), Is.EqualTo(10), "half with a sword for both hands");
+
+            // The front rank seals the forecourt doorway (3.2 m wide at x = 0) with no gap in the middle,
+            // and the civilians gather behind the knights rather than in front of them.
+            FortressLayout.Plot court = FortressLayout.Forecourt;
+            Quaternion toLocal = Quaternion.Inverse(court.Rotation);
+            Vector3 Local(MeleeCombatant m) => toLocal * (m.transform.position - court.Position);
+            float[] frontX = guards.Where(g => g.Shield != null).Select(g => Local(g).x).OrderBy(x => x).ToArray();
+            Assert.That(frontX[0], Is.LessThan(-1.6f), "front rank covers the left side of the doorway");
+            Assert.That(frontX[^1], Is.GreaterThan(1.6f), "front rank covers the right side of the doorway");
+            for (int i = 1; i < frontX.Length; i++)
+            {
+                Assert.That(frontX[i] - frontX[i - 1], Is.LessThan(1.4f), "no gap in the front rank across the doorway");
+            }
+
+            float backGuardZ = guards.Max(g => Local(g).z);
+            Assert.That(match.Civilians.Select(c => Local(c).z), Is.All.GreaterThan(backGuardZ), "all civilians wait behind the knights");
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>
