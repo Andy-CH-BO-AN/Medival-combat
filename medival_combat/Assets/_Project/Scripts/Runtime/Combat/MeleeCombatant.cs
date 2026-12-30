@@ -1182,11 +1182,15 @@ namespace MedievalCombat.Combat
             int steps = Mathf.Max(1, Mathf.CeilToInt(dt / FinestBeat));
             for (int i = 0; i < steps; i++)
             {
-                Tick(dt / steps);
+                Tick(dt / steps, isLast: i == steps - 1);
             }
         }
 
-        private void Tick(float dt)
+        /// <summary>Whether his next step begins from where the weapon or the shield is held now, not only from how far the blow has come.</summary>
+        private bool GoesOnFromHeld => IsBodySwing || IsShove || HasBow || CurrentAttack == AttackKind.Lance;
+
+        /// <param name="isLast">False for a step nobody sees, with another to follow in the same frame.</param>
+        private void Tick(float dt, bool isLast = true)
         {
             if (weapon == null || viewAnchor == null)
             {
@@ -1408,10 +1412,15 @@ namespace MedievalCombat.Combat
                 }
             }
 
-            _heldPose = WithBodySwing(Shown(_currentPose));
-            ApplyPose(CarryWeapon != null ? WithBodySwing(Shown(CarryWeapon(_currentPose))) : _heldPose);
-            TickBowModel();
-            TickShield(settle);
+            bool isShown = isLast || GoesOnFromHeld;
+            if (isShown)
+            {
+                _heldPose = WithBodySwing(Shown(_currentPose));
+                ApplyPose(CarryWeapon != null ? WithBodySwing(Shown(CarryWeapon(_currentPose))) : _heldPose);
+                TickBowModel();
+            }
+
+            TickShield(settle, isShown);
         }
 
         /// <summary>
@@ -1483,7 +1492,7 @@ namespace MedievalCombat.Combat
         }
 
         /// <summary>Poses the shield for the phase: lowered, raised to block, or driven out in a bash.</summary>
-        private void TickShield(float settle)
+        private void TickShield(float settle, bool isShown)
         {
             if (!ShieldActive || shieldRig == null)
             {
@@ -1505,7 +1514,10 @@ namespace MedievalCombat.Combat
                 _shieldPose = SwingMath.Blend(_shieldPose, CurrentPhase == Phase.Block ? ShieldRaisedPose : ShieldRestPose, settle);
             }
 
-            ApplyShieldPose();
+            if (isShown)
+            {
+                ApplyShieldPose();
+            }
         }
 
         private Pose ShieldRestPose => ShieldStanceOverride != null ? ShieldStanceOverride.Rest : shield.RestPose;
@@ -1986,7 +1998,10 @@ namespace MedievalCombat.Combat
                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
         }
 
-        /// <summary>Where the eyes of everybody who can hold a weapon against another are this frame, and how far from there it ends (m).</summary>
+        /// <summary>
+        /// Where the eyes of everybody are whose weapon may be in a blow or a block this frame, and how far from there
+        /// it ends (m). Blows and blocks begin before anybody's weapon moves, so who has begun none by then is left out.
+        /// </summary>
         private static readonly List<(MeleeCombatant one, Vector3 eyes, float reach)> Armed = new List<(MeleeCombatant one, Vector3 eyes, float reach)>();
         private static int s_lookedAt = -1, s_armedOf;
 
@@ -2003,7 +2018,11 @@ namespace MedievalCombat.Combat
         /// <summary>More than hands, body and a pose pushed clear of the body ever hold a weapon from the eyes (m).</summary>
         private const float HeldWithin = 2.5f;
 
-        /// <summary>Called once before a sweep's steps: in a battle most are far too far away to meet his blade. Whoever is not has his limbs from now on.</summary>
+        /// <summary>
+        /// Called once before a sweep's steps: in a battle most are far too far away to meet his blade, and of the
+        /// others most are friends or have theirs down. Nobody begins a blow or a block in the middle of another's,
+        /// so who has none in the way now has none in any of the steps. Whoever is near has his limbs from now on.
+        /// </summary>
         private void FindNearBlades()
         {
             LookForTheArmed();
@@ -2014,7 +2033,7 @@ namespace MedievalCombat.Combat
             foreach ((MeleeCombatant other, Vector3 theirs, float ends) in Armed)
             {
                 float near = reach + ends;
-                if ((theirs - eyes).sqrMagnitude < near * near && other != this)
+                if ((theirs - eyes).sqrMagnitude < near * near && other != this && !Sides.AreFriends(this, other) && HasBladeInTheWay(other, out _))
                 {
                     NearBlades.Add(new NearBlade { Owner = other });
                 }
@@ -2034,11 +2053,20 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < Active.Count; i++)
             {
                 MeleeCombatant one = Active[i];
-                if (one.weapon != null && one.viewAnchor != null && !one.IsDead)
+                if (one.CurrentPhase is Phase.Windup or Phase.Release or Phase.Block && one.weapon != null && one.viewAnchor != null && !one.IsDead)
                 {
                     Armed.Add((one, one.viewAnchor.position, one.weapon.BladeEnd));
                 }
             }
+        }
+
+        /// <summary>Whether the other's weapon could stop this man's: in a blow of its own (swinging), or held up against it.</summary>
+        private bool HasBladeInTheWay(MeleeCombatant other, out bool swinging)
+        {
+            swinging = other.CurrentPhase == Phase.Release && !other.IsShove
+                && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance
+                && weapon.IsBareHanded == other.weapon.IsBareHanded;
+            return swinging || (other.CurrentPhase == Phase.Block && !other.ShieldActive && other.CanBlockWeapon(this));
         }
 
         private bool CheckBlades(Vector3 baseWorld, Vector3 tipWorld, Vector3 travelWorld)
@@ -2047,16 +2075,7 @@ namespace MedievalCombat.Combat
             {
                 NearBlade blade = NearBlades[i];
                 MeleeCombatant other = blade.Owner;
-                if (!other.IsReady || (other._health != null && (_hitThisSwing.Contains(other._health) || Sides.AreFriends(this, other._health))))
-                {
-                    continue;
-                }
-
-                bool swinging = other.CurrentPhase == Phase.Release && !other.IsShove
-                    && other.CurrentAttack is not (AttackKind.Shot or AttackKind.Lance) && CurrentAttack != AttackKind.Lance
-                    && weapon.IsBareHanded == other.weapon.IsBareHanded;
-                bool blocking = other.CurrentPhase == Phase.Block && !other.ShieldActive && other.CanBlockWeapon(this);
-                if (!swinging && !blocking)
+                if (!other.IsReady || !HasBladeInTheWay(other, out bool swinging) || (other._health != null && _hitThisSwing.Contains(other._health)))
                 {
                     continue;
                 }
