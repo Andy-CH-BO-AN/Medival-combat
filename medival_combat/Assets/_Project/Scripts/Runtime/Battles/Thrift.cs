@@ -57,8 +57,12 @@ namespace MedievalCombat.Battles
         private const float WallsFrom = 25f;
         /// <summary>He counts as hidden when a man this much to either side of him would be too (m), and as far as he comes in a moment (s).</summary>
         private const float Beside = 1f, ComesForth = 0.25f, AboveHim = 2.8f;
-        /// <summary>Whoever is spared is posed at most every so many frames afar and far off, also while they are long.</summary>
-        private const float FramesAfar = 1.6f, FramesFarOff = 3.5f;
+        /// <summary>
+        /// Whoever is spared is posed at most every so many frames afar, far off and out of sight, also while they are long;
+        /// and who stands still out of sight feels for the ground at most every so many. By the seconds alone it would come
+        /// round on every frame just when there is the most to do.
+        /// </summary>
+        private const float FramesAfar = 1.6f, FramesFarOff = 3.5f, FramesUnseen = 5.5f, FramesFeels = 5.5f;
         /// <summary>Among so many or more, nothing has come near his limbs for so long (s): he does without them. Of so many of those looked at in one frame, for it takes a moment.</summary>
         private const int ManyMen = 80, PutAwayAFrame = 60;
         private const float DoesWithoutAfter = 3f;
@@ -323,8 +327,10 @@ namespace MedievalCombat.Battles
             return looks;
         }
 
-        private float HowOften(float far, bool seen) => !seen && far > Close ? PoseUnseen
-            : far > FarOff ? Mathf.Max(PoseFarOff, FramesFarOff * _frame) : far > Afar ? Mathf.Max(PoseAfar, FramesAfar * _frame) : 0f;
+        private float HowOften(float far, bool seen) => !seen && far > Close ? Mathf.Max(PoseUnseen, FramesUnseen * _frame)
+            : far > FarOff ? OftenFarOff : far > Afar ? Mathf.Max(PoseAfar, FramesAfar * _frame) : 0f;
+
+        private float OftenFarOff => Mathf.Max(PoseFarOff, FramesFarOff * _frame);
 
         /// <summary>Every so many frames he moves on; a mount that is heard running at least every second one.</summary>
         private int Seldom(float far, bool seen, Mount ride) => seen || far < OutOfTouch || _frame < EveryFrameBelow ? 1
@@ -385,7 +391,7 @@ namespace MedievalCombat.Battles
                 if (often > 0f && IsEnemyWithin(man.Self, EnemyNear + (ride != null ? ComeTogether : ComesOn) * Turns * Mathf.Min(_frame, 0.1f)))
                 {
                     // Between two blows he may, where nobody can tell.
-                    often = far > (seen ? FarOff : OutOfTouch) ? Mathf.Min(often, PoseFarOff) : 0f;
+                    often = far > (seen ? FarOff : OutOfTouch) ? Mathf.Min(often, seen ? PoseFarOff : OftenFarOff) : 0f;
                 }
 
                 if (_mayPutAway > 0 && man.Limbs != null && !man.Limbs.AreLimbsAway && Time.time > man.Limbs.NeededAt + DoesWithoutAfter)
@@ -402,7 +408,7 @@ namespace MedievalCombat.Battles
                 bool waits = (!seen || far > Afar) && man.Brain.Opponent == null && !man.Brain.Squad.Engaged && ride == null
                     && man.Self.AtWork == null && man.Self.OnLadder == null && Flat(man.Motor.Velocity) < 0.01f && !IsEnemyWithin(man.Self, EnemyAbout);
                 man.Brain.ThinkEvery = waits ? man.Thinks * WaitingThinks : man.Thinks;
-                man.Motor.RestEvery = WaitingFeels;
+                man.Motor.RestEvery = seen ? WaitingFeels : Mathf.Max(WaitingFeels, FramesFeels * _frame);
             }
 
             man.Looks.From(far);
