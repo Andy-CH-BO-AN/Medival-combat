@@ -61,7 +61,8 @@ namespace MedievalCombat.Tests
 
         private IEnumerator Load(string path)
         {
-            _world.Clear(); // back on the wall clock too: the scenes run in real time
+            _world.Clear(); // the field, and its clock with it
+            TestClock.Fast();
             _loaded = path;
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
         }

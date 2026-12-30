@@ -29,12 +29,25 @@
 
 由上往下選，能用上面的就不要用下面的：
 
-1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。
+1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。能不開 Unity 就跑的，加進 `rules-tests/`（見下面）。
 2. **空地上的一兩個戰士**：`[UnityTest]`，戰士用程式組出來。例：`MeleeDefenseTests`。
 3. **真的 prefab**：要測 AI、骨架、ragdoll 或輸入時才用。例：`DuelistBrainTests`；騎乘用 `MountTestWorld`，它自己會開關 `TestClock`。
 4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`、`MedievalTownTests`；把場景改到回不去的 case 自己標記，結束後才重新載入，排在 suite 最後，例：`VikingTownTests`、`ColosseumTests`。開場設定相同的 case 也合成一個，前半段改到的東西不能影響後半段，例：`InvasionTests`。
 
-`[UnityTest]` 只在需要跨幀時用。目前全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
+`[UnityTest]` 只在需要跨幀時用。全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
+
+### 純規則不用開 Unity
+
+```bash
+dotnet test rules-tests   # 幾秒跑完，要有 .NET SDK 8 以上
+```
+
+`rules-tests/RulesTests.csproj` 直接編譯遊戲和 `PlayMode/` 裡的同一份檔案，不是複本，所以同一個測試在 Unity 裡也會跑。改這些規則時先跑它，每個 PR 也會在 GitHub Actions 跑。
+
+- 新的規則寫成不碰場景、`PlayerPrefs` 和 `Time` 的程式，自己一個檔，再把規則和測試的檔案都加進 csproj。類別裡有一部分要用 Unity 時，用 `partial` 拆成兩個檔，例：`MenuInput.cs` 和 `MenuInput.Devices.cs`。
+- 列進去的測試檔只能有 `[Test]`。要生出物件的 case 放到別的 suite。
+- `rules-tests/UnityMath.cs` 是照 Unity 文件寫的 `Vector3`、`Mathf` 等等，只有用得到的部分。缺什麼就補什麼，但不能確定跟 Unity 算出來一樣的不要補，例如 `Mathf.PerlinNoise`：用到它的規則只在 Unity 裡測。
+- 它通過不代表 Unity 裡也通過。`MenuInput`、`HitReactionRules` 這些改完，發 PR 前還是要在 Unity 跑負責的 suite。
 
 ### 邏輯和 e2e 分開
 
@@ -107,7 +120,7 @@ while (_contacts.Count == 0)
 
 | 行為 | suite |
 | --- | --- |
-| 揮砍方向、傷害倍率 | `CombatRulesTests` |
+| 揮砍方向、傷害倍率 | `CombatRulesTests`；血量、死亡和復活在 `MeleeAttackTests` |
 | 命中部位、攻擊階段、收在鞘裡的武器要先拔 | `MeleeAttackTests` |
 | 格擋、招架、拚刀、破防、擊中停頓 | `MeleeDefenseTests` |
 | 盾牌（含一直舉著不放）、踢擊、弓、各種武器的特性 | `ShieldTests`、`UnarmedKickTests`、`BowTests`、`AxeTests`、`SpearTests`、`LongswordTests` |
@@ -121,16 +134,16 @@ while (_contacts.Count == 0)
 | 日耳曼人入侵羅馬城：城門和雲梯、進城、計時、守軍和你的小隊、放棄、元老 | `InvasionTests`；城外的路在 `ColosseumTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
-| 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests` |
+| 踉蹌、擊倒、死亡、ragdoll、起身 | `HitReactionTests`；哪一種反應、往哪推的規則在 `HitReactionRulesTests` |
 | 步行 AI 的每個決定 | `DuelistBrainTests`；弓手和面對弓手在 `BowTests`，閃避騎兵在 `CavalryBrainTests` |
 | 騎乘的移動、戰鬥、長槍、AI、腳步聲；草地練武場（`MountTests`） | `MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests` |
 | 玩家移動、輸入（含爬梯子的按鍵）、第一人稱身體 | `FirstPersonMotorTests`、`PlayerCombatInputTests`、`FirstPersonBodyTests` |
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
-| 對戰流程、對戰設定記憶、暫停 | `DuelModeTests` |
+| 對戰流程、對戰設定和戰鬥提示的記憶、暫停 | `DuelModeTests` |
 | 傭兵：練滿後的血量、存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度 | `CareerTests`、`JobTests` |
 | 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人、從沙地問路到元老（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
-| 各場地的配置和接線、天氣 | `ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
+| 各場地的配置和接線、天氣 | `LayoutTests`（競技場和中世紀小鎮的平面圖）、`ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |
 
 ## 8. 跑測試和回報

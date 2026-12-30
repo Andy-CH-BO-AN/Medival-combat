@@ -62,3 +62,7 @@ crashlytics-build.properties
 
 # ---- Python ----
 __pycache__/
+
+# The rules tests that run without Unity
+!/rules-tests/*.csproj
+/rules-tests/bin/

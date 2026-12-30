@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The rules that need no Unity, with the same tests that Unity runs. See "純規則不用開 Unity" in Tests/AGENTS.md. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <Runtime>../medival_combat/Assets/_Project/Scripts/Runtime</Runtime>
+    <Tests>../medival_combat/Assets/_Project/Tests/PlayMode</Tests>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Runtime)/App/MenuInput.cs" />
+    <Compile Include="$(Runtime)/App/MenuList.cs" />
+    <Compile Include="$(Runtime)/Arena/CampSite.cs" />
+    <Compile Include="$(Runtime)/Arena/ColosseumLayout.cs" />
+    <Compile Include="$(Runtime)/Arena/MedievalTownLayout.cs" />
+    <Compile Include="$(Runtime)/Combat/BodyZone.cs" />
+    <Compile Include="$(Runtime)/Combat/HitReactionRules.cs" />
+    <Compile Include="$(Runtime)/Combat/SwingDirection.cs" />
+    <Compile Include="$(Runtime)/Combat/SwingMath.cs" />
+    <Compile Include="$(Runtime)/Lobby/Gaze.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(Tests)/CombatRulesTests.cs" />
+    <Compile Include="$(Tests)/GazeTests.cs" />
+    <Compile Include="$(Tests)/HitReactionRulesTests.cs" />
+    <Compile Include="$(Tests)/LayoutTests.cs" />
+    <Compile Include="$(Tests)/MenuListTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+</Project>

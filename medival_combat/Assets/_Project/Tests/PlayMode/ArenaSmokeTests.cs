@@ -20,6 +20,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Arena_LoadsAndRunsWithoutErrors()
         {
+            TestClock.Fast();
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Additive));
@@ -55,6 +56,7 @@ namespace MedievalCombat.Tests
         [UnityTearDown]
         public IEnumerator UnloadArena()
         {
+            TestClock.Restore();
             Scene arena = SceneManager.GetSceneByPath(ScenePath);
             if (arena.isLoaded)
             {

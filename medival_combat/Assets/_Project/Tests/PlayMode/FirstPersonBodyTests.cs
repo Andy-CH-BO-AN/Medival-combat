@@ -24,13 +24,13 @@ namespace MedievalCombat.Tests
         public void SetUp()
         {
             _floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            Time.captureFramerate = 60;
+            TestClock.Fast();
         }
 
         [TearDown]
         public void TearDown()
         {
-            Time.captureFramerate = 0;
+            TestClock.Restore();
             Object.Destroy(_floor);
             foreach (MeleeCombatant f in Object.FindObjectsByType<MeleeCombatant>())
             {

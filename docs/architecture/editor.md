@@ -62,4 +62,10 @@ scripts/build-macos.sh --smoke
 python3 .ai/skills/fix-hand-animation/scripts/muted_unity.py test BowTests ShieldTests
 ```
 
+純規則（揮砍方向、傷害、受擊反應、視線、選單、平面圖）不用開 Unity，幾秒跑完：
+
+```bash
+dotnet test rules-tests
+```
+
 哪個 suite 負責什麼、什麼時候才跑全部，見 `medival_combat/Assets/_Project/Tests/AGENTS.md`。

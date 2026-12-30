@@ -29,32 +29,10 @@ namespace MedievalCombat.Tests
 
         private readonly List<(TownVillagerBrain brain, Vector3 at, float yaw)> _homes = new List<(TownVillagerBrain, Vector3, float)>();
 
-        [Test]
-        public void Layout_PalisadeRiverAndTerrainAreValid()
-        {
-            // Market square is level ground for duels.
-            Assert.That(MedievalTownLayout.TerrainHeight(0f, 0f), Is.EqualTo(0f).Within(1e-3f));
-            Assert.That(MedievalTownLayout.TerrainHeight(0f, -8.2f), Is.EqualTo(0f).Within(1e-3f));
-            Assert.That(MedievalTownLayout.TerrainHeight(0f, 8.2f), Is.EqualTo(0f).Within(1e-3f));
-
-            // River carves below the water surface under the stone bridge.
-            Vector3 bridge = MedievalTownLayout.BridgeCenter;
-            Assert.That(MedievalTownLayout.TerrainHeight(bridge.x, bridge.z), Is.LessThan(MedievalTownLayout.WaterSurfaceY));
-
-            // Countryside hills rise beyond the village.
-            Assert.That(MedievalTownLayout.TerrainHeight(0f, 140f), Is.GreaterThan(4f));
-
-            // Four gate openings on the palisade oval.
-            Assert.That(MedievalTownLayout.Gates.Length, Is.EqualTo(4));
-            foreach (MedievalTownLayout.GateSpec gate in MedievalTownLayout.Gates)
-            {
-                Assert.That(MedievalTownLayout.InGateGap(gate.AngleDeg * Mathf.Deg2Rad), Is.True, gate.Name);
-            }
-        }
-
         [UnityTest]
         public IEnumerator DuelTown_HasArchitectureVillagersBridgeAndWalkableGround()
         {
+            TestClock.Fast();
             yield return Unload(ExploreTownPath); // there is only to be one town
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelTownPath,
