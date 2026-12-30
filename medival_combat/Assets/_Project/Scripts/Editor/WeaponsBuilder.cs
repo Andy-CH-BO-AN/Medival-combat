@@ -39,6 +39,7 @@ namespace MedievalCombat.EditorTools
         private const float ArrowLength = 0.76f;
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
         public const string HolyLancePath = WeaponsFolder + "/W_HolyLance.asset";
+        public const string MacePath = WeaponsFolder + "/W_Mace.asset";
         public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
@@ -632,6 +633,38 @@ namespace MedievalCombat.EditorTools
         }
 
         /// <summary>
+        /// The flanged mace: one hand, swings only. What a man with a shield takes against plate; on cloth a sword
+        /// does more. Created once, then left to the Inspector.
+        /// </summary>
+        public static WeaponDefinition BuildMace()
+        {
+            WeaponDefinition mace = LoadOrCreate(MacePath, ConfigureMace);
+            Link(mace, BuildModel("Mace"), Vector3.zero, null);
+            SetName(mace, "釘頭錘");
+            return mace;
+        }
+
+        private static void ConfigureMace(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
+            so.FindProperty("bladeStart").floatValue = 0.1f;
+            so.FindProperty("bladeEnd").floatValue = 0.6f;
+            so.FindProperty("bladeRadius").floatValue = 0.055f;
+            so.FindProperty("edgeStart").floatValue = 0.38f;
+            so.FindProperty("shaftDamageScale").floatValue = 0.3f;
+            SetSwing(so, windup: 0.36f, release: 0.22f, recovery: 0.46f, damage: 32f);
+            so.FindProperty("maceHead").boolValue = true;
+            so.FindProperty("windupAngle").floatValue = -100f;
+            so.FindProperty("followThroughAngle").floatValue = 70f;
+            so.FindProperty("reach").floatValue = 0.4f;
+            so.FindProperty("referenceSpeed").floatValue = 12f;
+            so.FindProperty("canThrust").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.3f;
+            SetAgainstShields(so, 1.5f, 12f);
+            so.FindProperty("risingSwings").boolValue = false;
+        }
+
+        /// <summary>
         /// Builds the weapons that are not in the catalog yet, and puts them at the end of it and of what the
         /// player's prefab carries. Everything else stays as it is: a full rebuild would write every file anew.
         /// </summary>
@@ -639,14 +672,15 @@ namespace MedievalCombat.EditorTools
         public static void AddNew()
         {
             WeaponCatalog catalog = LoadCatalog();
-            if (catalog.Find("W_HolyLance") >= 0)
+            WeaponDefinition[] added = new (string id, System.Func<WeaponDefinition> build)[] { ("W_HolyLance", BuildHolyLance), ("W_Mace", BuildMace) }
+                .Where(w => catalog.Find(w.id) < 0).Select(w => w.build()).ToArray();
+            if (added.Length == 0)
             {
                 Debug.Log("[WeaponsBuilder] added: nothing");
                 return;
             }
 
-            WeaponDefinition lance = BuildHolyLance();
-            catalog.SetWeapons(catalog.Weapons.Append(lance).ToArray());
+            catalog.SetWeapons(catalog.Weapons.Concat(added).ToArray());
             EditorUtility.SetDirty(catalog);
 
             const string player = "Assets/_Project/Prefabs/Player.prefab";
@@ -655,8 +689,12 @@ namespace MedievalCombat.EditorTools
             {
                 var input = new SerializedObject(root.GetComponentInChildren<PlayerCombatInput>(true));
                 SerializedProperty loadout = input.FindProperty("loadout");
-                loadout.arraySize++;
-                loadout.GetArrayElementAtIndex(loadout.arraySize - 1).objectReferenceValue = lance;
+                foreach (WeaponDefinition weapon in added)
+                {
+                    loadout.arraySize++;
+                    loadout.GetArrayElementAtIndex(loadout.arraySize - 1).objectReferenceValue = weapon;
+                }
+
                 input.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, player);
             }
@@ -666,7 +704,7 @@ namespace MedievalCombat.EditorTools
             }
 
             AssetDatabase.SaveAssets();
-            Debug.Log("[WeaponsBuilder] added: " + lance.name);
+            Debug.Log("[WeaponsBuilder] added: " + string.Join(", ", added.Select(w => w.name)));
         }
 
         /// <summary>A model prefab WM_{name} from Models/Weapons/{name} at full size.</summary>

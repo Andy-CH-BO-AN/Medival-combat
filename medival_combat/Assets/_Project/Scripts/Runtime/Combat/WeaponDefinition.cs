@@ -71,6 +71,8 @@ namespace MedievalCombat.Combat
         [SerializeField] private Vector2 speedFactorRange = new Vector2(0.6f, 1.2f);
         [Tooltip("Its cuts bite into armour like an axe's, not like a sword's.")]
         [SerializeField] private bool axeHead;
+        [Tooltip("Its head crushes: armour that turns an edge does little against it, and it leaves no cut.")]
+        [SerializeField] private bool maceHead;
 
         [Header("Thrust (point driven along the line of sight)")]
         [SerializeField] private bool canThrust = true;
@@ -224,6 +226,7 @@ namespace MedievalCombat.Combat
         public float ReferenceSpeed => referenceSpeed;
         public Vector2 SpeedFactorRange => speedFactorRange;
         public bool HasAxeHead => axeHead;
+        public bool HasMaceHead => maceHead;
         public bool CanThrust => canThrust;
         public float ThrustWindupTime => thrustWindupTime;
         public float ThrustReleaseTime => thrustReleaseTime;

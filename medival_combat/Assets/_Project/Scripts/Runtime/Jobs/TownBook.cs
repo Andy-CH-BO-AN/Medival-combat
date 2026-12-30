@@ -66,7 +66,7 @@ namespace MedievalCombat.Jobs
             {
                 // Before the merchant's house, beside its door.
                 Name = "武器商", Scene = GameScenes.TownExplore, At = new Vector3(-7.6f, 0f, 7.6f), Yaw = 156f, Keeper = "Soldier_RomanStatesman", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_HuntingBow", "A_Plain", "A_Bodkin", "S_Shield", "S_PaladinShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_Mace", "W_HuntingBow", "A_Plain", "A_Bodkin", "S_Shield", "S_PaladinShield" },
             },
             new Shop
             {

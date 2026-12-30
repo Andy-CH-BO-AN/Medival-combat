@@ -127,7 +127,7 @@ namespace MedievalCombat.Feedback
                 }
 
                 int levels = CueTuning.WoundLevels.Length;
-                bool cut = !blunt && hit.Kind == AttackKind.Swing;
+                bool cut = !blunt && hit.Kind == AttackKind.Swing && (hit.Weapon == null || !hit.Weapon.HasMaceHead);
                 Put(canvas, levels + canvas.Next, bone, hit.Point, face, hit.Direction, width, cut ? CueTuning.CutLength : 1f, SkinDeep, !blunt && !stopped);
                 canvas.Next = (canvas.Next + 1) % (Room - levels);
             }
@@ -212,7 +212,7 @@ namespace MedievalCombat.Feedback
         {
             GameObject shield = contact.Defender != null ? contact.Defender.ShieldModel : null;
             if (shield == null || !contact.Defender.ShieldActive || contact.Attacker == null || contact.Attacker.CurrentAttack is AttackKind.Bash or AttackKind.Kick
-                || contact.ByArrow || contact.Surface != SurfaceKind.Wood
+                || (contact.Attacker.Weapon != null && contact.Attacker.Weapon.HasMaceHead) || contact.ByArrow || contact.Surface != SurfaceKind.Wood
                 || contact.Type is not (ContactType.Blocked or ContactType.Parried or ContactType.GuardBroken))
             {
                 return;
