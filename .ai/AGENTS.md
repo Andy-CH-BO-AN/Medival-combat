@@ -1,6 +1,6 @@
 # Medival-combat — AI 協作指引
 
-第一人稱中古冷兵器戰鬥遊戲（Unity 6.7 LTS，URP）。玩家怎麼玩見 [README.md](../README.md)。
+第一人稱中古冷兵器戰鬥遊戲（Unity 6.7 LTS，URP）。專案簡介見 [README.md](../README.md)，完整玩法見 [docs/guide.md](../docs/guide.md)。
 
 ## 架構（按需載入）
 
