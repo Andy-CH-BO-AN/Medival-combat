@@ -49,6 +49,8 @@ namespace MedievalCombat.AI
         private const float ClosesUpAgain = 8f;
         /// <summary>Riders who have given up their wedge do not form one again sooner than this (s).</summary>
         private const float WedgeAgain = 5f;
+        /// <summary>From one corner of its way to the next it rises by more than this only up a ladder: nothing else is as steep (m).</summary>
+        private const float LadderRises = 1.8f;
         /// <summary>How fast those on foot go when they have broken out for a charge (m/s).</summary>
         private const float RushSpeed = 5.5f;
 
@@ -559,6 +561,15 @@ namespace MedievalCombat.AI
                 Vector3 to = _way[0] - _point;
                 float distance = to.magnitude;
                 _movedAt = distance > 0.5f ? Time.time : _movedAt; // it plans the way to where it stands again and again
+                if (to.y > LadderRises && to.y * to.y > Flat(to).sqrMagnitude)
+                {
+                    // The ground under a ladder would hold it back at the foot, and its men with it. It is up there at once, and they climb after it.
+                    (_point, height) = (_way[0], _way[0].y);
+                    _way.RemoveAt(0);
+                    _trail.Clear(); // nobody has his place below any more
+                    continue;
+                }
+
                 if (distance <= left)
                 {
                     _point = _way[0];
