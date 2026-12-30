@@ -145,6 +145,40 @@ namespace MedievalCombat.Tests
             Assert.That(man.Health.Current, Is.EqualTo(man.Health.Max), "getting over it hurt him");
         }
 
+        /// <summary>The enemy stands far along the wall, out of their sight, so that nobody goes up for having seen him.</summary>
+        [UnityTest]
+        public IEnumerator ASquadWhoseWayLeadsUpALadder_GoesUp_WithNoEnemyInSight()
+        {
+            Ladder.Plan plan = Fortress.WallLadder;
+            _world.Box("Wall", new Vector3(20f, plan.Walk * 0.5f, 1.4f), new Vector3(50f, plan.Walk, 2.8f));
+            _world.Box("Breastwork", new Vector3(20f, (plan.Deck + plan.Walk) * 0.5f, plan.Breastwork * 0.5f), new Vector3(50f, plan.Deck - plan.Walk, plan.Breastwork));
+            Ladder ladder = Ladder.Raise(null, Vector3.zero, Quaternion.identity, plan);
+            _made.Add(ladder.gameObject);
+            MeleeCombatant[] men = Enumerable.Range(0, 3).Select(i => _world.Fighter(new Vector3(i * 1.7f - 1.7f, 0f, -7f), 0f, look: i)).ToArray();
+            MeleeCombatant enemy = _world.Fighter(new Vector3(40f, plan.Walk + 0.05f, 1.6f), 180f);
+            yield return null;
+            NavGround.Build(new Bounds(new Vector3(20f, 2f, 0f), new Vector3(100f, 20f, 60f)));
+            NavGround.Current.AddClimb(ladder.Foot, ladder.Mouth, 1f);
+            var host = new GameObject("Host").AddComponent<Host>();
+            _made.Add(host.gameObject);
+            host.Enlist(Sides.First, men);
+            host.Enlist(Sides.Second, new[] { enemy });
+            foreach (MeleeCombatant man in men)
+            {
+                var brain = man.GetComponent<DuelistBrain>();
+                brain.Seed = System.Array.IndexOf(men, man) + 1;
+                brain.enabled = true;
+            }
+
+            // One behind the other, and the first is four metres up: some ten seconds for three.
+            float end = Time.time + 20f;
+            while (men.Any(m => m.OnLadder != null || m.transform.position.y < plan.Walk - 0.3f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "not up on the wall: " + string.Join(", ", men.Select(m => m.transform.position)));
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator AShieldOverheadTakesTheKickFromAbove()
         {

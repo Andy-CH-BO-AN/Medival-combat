@@ -123,6 +123,7 @@ namespace MedievalCombat.Tests
             Vector3 exteriorSpot = ColosseumLayout.Point(tunnelRad, ColosseumLayout.OuterD + 24f, 15f);
             Assert.That(Physics.Raycast(exteriorSpot, Vector3.down, out RaycastHit extHit, 25f), Is.True, "walkable exterior ground");
             Assert.That(extHit.point.y, Is.EqualTo(RomanCityLayout.Height(exteriorSpot.x, exteriorSpot.z)).Within(0.5f));
+            colosseum.BarTheTunnels(); // building it anew has taken the bars away
         }
 
         [UnityTest]
@@ -130,7 +131,6 @@ namespace MedievalCombat.Tests
         {
             yield return Arena();
             Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
-            colosseum.SetGatesOpen(true);
             colosseum.FinishCity();
             RomanCityView city = colosseum.City;
             Renderer bench = colosseum.Generated.Find("Public").GetComponentInChildren<MeshRenderer>(true);
@@ -236,8 +236,8 @@ namespace MedievalCombat.Tests
         }
 
         /// <summary>
-        /// Loaded once for all who need it. Whoever rebuilds the arena leaves it as it was, with its gates open; the two
-        /// fighters stand still, so that nobody falls meanwhile.
+        /// Loaded once for all who need it. Whoever rebuilds the arena leaves it as it was, with its gates open and its
+        /// tunnels barred; the two fighters stand still, so that nobody falls meanwhile.
         /// </summary>
         private static IEnumerator Arena()
         {

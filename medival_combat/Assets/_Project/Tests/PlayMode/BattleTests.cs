@@ -245,7 +245,9 @@ namespace MedievalCombat.Tests
             match.Player.Health.SetMax(100000f);
             Assert.That(match.Men(true).Any(OnTheWall), Is.True, "nobody guards the breach");
             Assert.That(match.Men(true).Concat(match.Men(false)).All(m => m.Ride == null), Is.True, "nobody rides, though riders were picked");
-            Squad guards = match.Host.Squads.First(s => s.GuardsGate);
+            // Some of the squad behind the gate are posted at the breach from the start. Those are not meant.
+            MeleeCombatant[] behindTheGate = match.Host.Squads.First(s => s.GuardsGate).Members.Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !OnTheWall(m)).ToArray();
+            Assert.That(behindTheGate, Is.Not.Empty, "nobody waits behind the gate");
             foreach (MeleeCombatant man in match.Men(true).Where(OnTheWall))
             {
                 man.GetComponent<DuelistBrain>().enabled = false;
@@ -269,7 +271,7 @@ namespace MedievalCombat.Tests
             int struck = ram.Blows;
             yield return Until(() => ram.Blows >= struck + 2, 40f);
             Assert.That(gate.IsOpen, Is.False, "too soon to tell");
-            Assert.That(guards.Members.Where(m => m.Station == null && !m.GetComponent<MeleeCombatant>().IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
+            Assert.That(behindTheGate.Where(m => !m.IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
         }
 
         /// <summary>So many archers that every post is taken: those on the roof of the keep used to be too far from the fight.</summary>

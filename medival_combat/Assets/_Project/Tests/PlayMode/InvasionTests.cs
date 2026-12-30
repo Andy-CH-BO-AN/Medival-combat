@@ -70,19 +70,33 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>The ladders are carried 126 m and the rams are pushed 110 m: more than a minute. The test helps with the blows, of which the doors take a dozen.</summary>
+        /// <summary>He is to stand there for as long as the test needs him. A clean hit on a bare head kills, however much health he has.</summary>
+        private static void MakeHardToKill(MeleeCombatant man)
+        {
+            man.Health.SetMax(1000000f);
+            foreach (HitZone head in man.GetComponentsInChildren<HitZone>().Where(z => z.Zone == BodyZone.Head))
+            {
+                head.Wear(ArmourMaterial.Plate);
+            }
+        }
+
+        /// <summary>
+        /// The ladders are carried 126 m and the rams are pushed 110 m: about a minute. The test helps with the blows, of which
+        /// the doors take a dozen. To each gate come ten for the ram and four for every ladder: with fewer, whoever has set one up
+        /// goes back for the next, and the doors give way before anybody climbs.
+        /// </summary>
         [UnityTest]
         public IEnumerator TheMenOnFoot_ClimbTheWallAndRamTheGateAtOnce_AndComeInWhenItBreaks()
         {
-            yield return LoadInvasion("wall", defended: false, climbers: 40);
+            yield return LoadInvasion("wall", defended: false, climbers: 100);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they set out");
-            invasion.Player.Health.SetMax(100000f);
+            MakeHardToKill(invasion.Player);
             Horde horde = invasion.Horde;
             Assert.That((horde.IsShut(0), horde.IsShut(1)), Is.EqualTo((true, true)));
             Vector3 gate = Posts.All[0].Place;
-            MeleeCombatant[] here = horde.Men.OrderBy(m => (m.transform.position - gate).sqrMagnitude).Take(20).ToArray();
+            MeleeCombatant[] here = horde.Men.OrderBy(m => (m.transform.position - gate).sqrMagnitude).Take(50).ToArray();
 
             yield return Until(() => here.Count(m => !m.IsDead && Colosseum.IsOnTheWalk(m.transform.position)) >= 3, 120f, "they climb to him");
             Assert.That(horde.RamOf(0).Out, Is.LessThan(60f), "meanwhile the ram has come up the road");
@@ -96,7 +110,11 @@ namespace MedievalCombat.Tests
             yield return Until(() => here.Where(m => !m.IsDead).All(m => m.OnLadder == null && D(m.transform.position) < RomanCityLayout.WallD - 3f), 90f, "down into the city, or in by the gate");
         }
 
-        /// <summary>The archers run 50 m to their places, and the player is the only one who holds the wall: whoever does not see him from there looks for another place.</summary>
+        /// <summary>
+        /// The archers run 50 m to their places, and the player is the only one who holds the wall: whoever does not see him from
+        /// there looks for another place. He stands beside the gate, where one of those who guard the ladders would. At his post,
+        /// 39 m along the wall, the battlements hide him from nearly all of their places.
+        /// </summary>
         [UnityTest]
         public IEnumerator BeforeTheRam_ArchersOnFootTakeTheirPlaces_AndShootAtTheWall()
         {
@@ -104,7 +122,8 @@ namespace MedievalCombat.Tests
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 60f, "they set out");
-            invasion.Player.Health.SetMax(1000000f);
+            MakeHardToKill(invasion.Player);
+            invasion.Player.GetComponent<FirstPersonMotor>().Teleport(Colosseum.BesideGate(0, 0, 3f).at + Vector3.up * 0.05f, 0f);
             Horde horde = invasion.Horde;
             Vector3 gate = Posts.All[0].Place;
             DuelistBrain[] archers = horde.Men.Where(m => m.HasBow && (m.transform.position - gate).sqrMagnitude < (m.transform.position - Posts.All[1].Place).sqrMagnitude).Select(m => m.GetComponent<DuelistBrain>()).ToArray();
@@ -235,10 +254,10 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(480));
 
-            // Who comes near a building has the men who hold it after him.
+            // Who comes near a building has the men who hold it after him. In the street before it: the houses across it are shut.
             MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead);
             one.Health.SetMax(100000f);
-            one.GetComponent<FirstPersonMotor>().Teleport(baths.Before + baths.Facing * 8f + Vector3.up * 0.05f, 0f);
+            one.GetComponent<FirstPersonMotor>().Teleport(baths.Before + Vector3.up * 0.05f, 0f);
             yield return Until(() => garrison.Places.First(p => p.Name == baths.Name).Squads[0].Members.Any(m => m != null && m.Opponent == one), 5f, "they go for him");
 
             // Without senators there is nothing left to hold out for.
