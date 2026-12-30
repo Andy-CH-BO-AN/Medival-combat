@@ -93,16 +93,42 @@ namespace MedievalCombat.Sieges
         }
 
         /// <summary>
-        /// Where one of the knights stands in the court before the door of the keep: in two ranks to either side of
-        /// the way from its gate to the door, which is left free for the civilians.
+        /// Where one of the knights stands in the court before the door of the keep: in two staggered ranks across
+        /// the doorway of the court so no gap is left in the middle.
         /// </summary>
         public static (Vector3 at, Vector3 facing) KeepGuard(int number)
         {
-            const float wayHalf = 1.8f, apart = 1.2f;
+            const float apart = 1.1f;
             FortressLayout.Plot court = FortressLayout.Forecourt;
-            int pair = number / 2;
-            float aside = (wayHalf + pair / 2 * apart + pair % 2 * apart * 0.5f) * (number % 2 == 0 ? -1f : 1f); // the second rank looks between the first
-            return (court.ToWorld(aside, 0f, IsInFrontRank(number) ? -2.2f : -0.9f), court.Rotation * Vector3.back);
+            int pair = number / 2, slot = pair / 2;
+            bool front = IsInFrontRank(number);
+            float aside;
+            if (front)
+            {
+                aside = (slot + 0.5f) * apart * (number % 2 == 0 ? -1f : 1f);
+            }
+            else
+            {
+                // The second rank looks between the first, starting dead-centre behind the middle gap.
+                int inRank = slot * 2 + number % 2;
+                aside = (inRank + 1) / 2 * apart * (inRank % 2 == 1 ? -1f : 1f);
+            }
+
+            return (court.ToWorld(aside, 0f, front ? -1.65f : -0.55f), court.Rotation * Vector3.back);
+        }
+
+        /// <summary>
+        /// Where a civilian waits in the court before the battle begins: in rows between the knights and the door of
+        /// the keep, so nobody has to push through the knights to get indoors.
+        /// </summary>
+        public static (Vector3 at, Vector3 facing) CivilianSpot(int number)
+        {
+            const int inRow = 13;
+            const float apart = 1.1f, front = 3.3f, rowDeep = 0.95f;
+            FortressLayout.Plot court = FortressLayout.Forecourt;
+            int row = number / inRow, col = number % inRow;
+            float aside = (col + 1) / 2 * apart * (col % 2 == 1 ? -1f : 1f);
+            return (court.ToWorld(aside, 0f, front - row * rowDeep), court.Rotation * Vector3.forward);
         }
 
         /// <summary>Of the knights before the keep: every other pair stands nearer to the gate of the court.</summary>
