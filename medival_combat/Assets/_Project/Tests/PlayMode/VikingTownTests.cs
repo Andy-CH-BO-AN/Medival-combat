@@ -7,7 +7,9 @@ using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Environment;
 using MedievalCombat.Modes;
+using MedievalCombat.Raids;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -20,7 +22,8 @@ namespace MedievalCombat.Tests
         private const string DuelPath = "Assets/_Project/Scenes/Duel_VikingTown.unity";
         private const string ExplorePath = "Assets/_Project/Scenes/Explore_VikingTown.unity";
 
-        private string _loaded;
+        /// <summary>The explore scene is not as it was: whoever needs it next has it loaded anew.</summary>
+        private bool _spoilt;
         private DuelField _savedField;
         private WeatherKind _savedWeather;
         private bool _savedRandom;
@@ -42,14 +45,37 @@ namespace MedievalCombat.Tests
             DuelSettings.Field = _savedField;
             WeatherSettings.Selected = _savedWeather;
             WeatherSettings.Random = _savedRandom;
-            if (_loaded != null)
+            yield return Unload(DuelPath);
+            if (_spoilt || TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed)
             {
-                Scene scene = SceneManager.GetSceneByPath(_loaded);
-                _loaded = null;
-                if (scene.isLoaded)
-                {
-                    yield return SceneManager.UnloadSceneAsync(scene);
-                }
+                _spoilt = false;
+                yield return Unload(ExplorePath);
+            }
+        }
+
+        [OneTimeTearDown]
+        public void LeaveTheScene()
+        {
+            Scene scene = SceneManager.GetSceneByPath(ExplorePath);
+            if (!scene.isLoaded)
+            {
+                return;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                root.SetActive(false); // it takes some frames to unload, and must not stand in the way of the next suite
+            }
+
+            SceneManager.UnloadSceneAsync(scene);
+        }
+
+        private static IEnumerator Unload(string path)
+        {
+            Scene scene = SceneManager.GetSceneByPath(path);
+            if (scene.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(scene);
             }
         }
 
@@ -124,6 +150,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Duel_HasTwoFighters_InsideAClosedRing()
         {
+            yield return Unload(ExplorePath); // there is only to be one town
             yield return Load(DuelPath);
             var town = Object.FindAnyObjectByType<VikingTown>();
             Assert.That(town.HasRing, Is.True);
@@ -153,7 +180,8 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator Explore_HasYouAndTheTownsfolk_AtPeace()
         {
-            yield return Load(ExplorePath);
+            yield return Explore();
+            TestClock.Fast();
             var town = Object.FindAnyObjectByType<VikingTown>();
             var player = Object.FindAnyObjectByType<PlayerCombatInput>();
             Assert.That(player, Is.Not.Null);
@@ -205,11 +233,26 @@ namespace MedievalCombat.Tests
             Assert.That(me.y, Is.EqualTo(town.GroundHeight(me)).Within(0.3f), "you stand on the snow");
         }
 
+        [UnityTest]
+        public IEnumerator Fires_BurnAtNight()
+        {
+            yield return Explore();
+            var town = Object.FindAnyObjectByType<VikingTown>();
+            Assert.That(town.BrazierLights.Count, Is.GreaterThan(3));
+            Assert.That(town.Sheltered(TownLayout.Hall.Position + Vector3.up), Is.True, "no snow falls in the hall");
+            Assert.That(town.Sheltered(Vector3.up), Is.False);
+            float day = RenderSettings.ambientIntensity;
+            Object.FindAnyObjectByType<WeatherController>().Apply(WeatherKind.Night);
+            yield return null;
+            Assert.That(RenderSettings.ambientIntensity, Is.LessThan(day));
+            Assert.That(town.BrazierLights.Any(l => l.isActiveAndEnabled && l.intensity > 0f), Is.True);
+        }
+
         /// <summary>A crowd presses men under the eaves. One behind a house of every height, at the same time.</summary>
         [UnityTest]
         public IEnumerator PressedUnderTheEaves_AManGetsOutAgain()
         {
-            yield return Load(ExplorePath);
+            yield return Explore();
             TestClock.Fast();
             var prefab = MountTestWorld.Load<GameObject>("Assets/_Project/Prefabs/Duelist.prefab");
             TownLayout.House[] houses = TownLayout.Houses.GroupBy(h => h.Wall).Select(g => g.First()).ToArray();
@@ -235,13 +278,21 @@ namespace MedievalCombat.Tests
 
                 yield return null;
             }
+
+            foreach (FirstPersonMotor man in men)
+            {
+                Object.Destroy(man.gameObject);
+            }
+
+            yield return null;
         }
 
         /// <summary>One blow, and those near come: the people with their fists, the guards with what they carry.</summary>
         [UnityTest]
         public IEnumerator StrikingAVillager_BringsTheTownDownOnYou_AndTheGuardsArmed()
         {
-            yield return Load(ExplorePath);
+            yield return Explore();
+            _spoilt = true; // half the town is up and about
             TestClock.Fast();
             var player = Object.FindAnyObjectByType<PlayerCombatInput>();
             TownVillagerBrain[] town = Object.FindObjectsByType<TownVillagerBrain>();
@@ -276,21 +327,6 @@ namespace MedievalCombat.Tests
             }
         }
 
-        [UnityTest]
-        public IEnumerator Town_LightsItsFiresAtNight()
-        {
-            yield return Load(ExplorePath);
-            var town = Object.FindAnyObjectByType<VikingTown>();
-            Assert.That(town.BrazierLights.Count, Is.GreaterThan(3));
-            Assert.That(town.Sheltered(TownLayout.Hall.Position + Vector3.up), Is.True, "no snow falls in the hall");
-            Assert.That(town.Sheltered(Vector3.up), Is.False);
-            float day = RenderSettings.ambientIntensity;
-            Object.FindAnyObjectByType<WeatherController>().Apply(WeatherKind.Night);
-            yield return null;
-            Assert.That(RenderSettings.ambientIntensity, Is.LessThan(day));
-            Assert.That(town.BrazierLights.Any(l => l.isActiveAndEnabled && l.intensity > 0f), Is.True);
-        }
-
         private static void AssertBuilt(string scene)
         {
 #if UNITY_EDITOR
@@ -298,12 +334,25 @@ namespace MedievalCombat.Tests
 #endif
         }
 
+        /// <summary>Loaded once for all who walk about in it; each finds it on a clear day, with nobody struck.</summary>
+        private IEnumerator Explore()
+        {
+            if (SceneManager.GetSceneByPath(ExplorePath).isLoaded)
+            {
+                Object.FindAnyObjectByType<WeatherController>().Apply(WeatherKind.Clear);
+                yield return null;
+                yield break;
+            }
+
+            yield return Load(ExplorePath);
+        }
+
         private IEnumerator Load(string path)
         {
 #if UNITY_EDITOR
-            _loaded = path;
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Additive));
             SceneManager.SetActiveScene(SceneManager.GetSceneByPath(path));
+            Object.DestroyImmediate(Object.FindAnyObjectByType<TownRaids>()); // before it begins to work out the ground; TownRaidTests has the raids
             yield return null;
             yield return null;
 #else

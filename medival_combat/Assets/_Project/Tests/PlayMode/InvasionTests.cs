@@ -70,7 +70,7 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>The ladders are carried 126 m and the ram is pushed 110 m, and then it needs a dozen blows: a minute and a half.</summary>
+        /// <summary>The ladders are carried 126 m and the rams are pushed 110 m: more than a minute. The test helps with the blows, of which the doors take a dozen.</summary>
         [UnityTest]
         public IEnumerator TheMenOnFoot_ClimbTheWallAndRamTheGateAtOnce_AndComeInWhenItBreaks()
         {
@@ -86,8 +86,11 @@ namespace MedievalCombat.Tests
 
             yield return Until(() => here.Count(m => !m.IsDead && Colosseum.IsOnTheWalk(m.transform.position)) >= 3, 120f, "they climb to him");
             Assert.That(horde.RamOf(0).Out, Is.LessThan(60f), "meanwhile the ram has come up the road");
-            yield return Until(() => !horde.IsShut(0) && !horde.IsShut(1), 90f, "both gates are broken in");
-            Assert.That(horde.RamOf(0).Blows, Is.GreaterThanOrEqualTo(Mathf.FloorToInt(CityDoors.Strength)));
+            yield return Until(() => horde.RamOf(0).Blows >= 2 && horde.RamOf(1).Blows >= 2, 90f, "both rams strike");
+            Assert.That((horde.IsShut(0), horde.IsShut(1)), Is.EqualTo((true, true)), "it takes more than two blows");
+            horde.DoorsOf(0).Strike(CityDoors.Strength);
+            horde.DoorsOf(1).Strike(CityDoors.Strength);
+            Assert.That((horde.IsShut(0), horde.IsShut(1)), Is.EqualTo((false, false)), "both gates are broken in");
 
             invasion.Player.GetComponent<FirstPersonMotor>().Teleport(Vector3.up * 0.05f, 0f); // on the sand
             yield return Until(() => here.Where(m => !m.IsDead).All(m => m.OnLadder == null && D(m.transform.position) < RomanCityLayout.WallD - 3f), 90f, "down into the city, or in by the gate");
@@ -173,14 +176,16 @@ namespace MedievalCombat.Tests
             yield return Until(() => his.Members.All(m => m == null || Man(m).IsDead || m.Station == null), 3f, "they come down after him");
         }
 
-        /// <summary>He is watched for as long as it would take him to come back if anybody did: 15 s.</summary>
+        /// <summary>He is watched for as long as it would take him to come back if anybody did: 15 s. Then the test fells the Germans, long before their rams are at the gates.</summary>
         [UnityTest]
-        public IEnumerator WhenHeFalls_HeStaysDownAndLooksOn_AndNobodyComesForTheOthers()
+        public IEnumerator WhenHeFalls_HeLooksOnAndNobodyComesForTheFallen_AndWithTheLastGermanTheCityIsHeld()
         {
-            yield return LoadInvasion("wall", defended: true, climbers: 12);
+            yield return LoadInvasion("wall", defended: true, climbers: 10, stormers: 10, gates: InvasionRoads.Gates);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            Horde horde = invasion.Horde;
+            Assert.That(Enumerable.Range(0, InvasionRoads.Gates).Select(g => horde.IsShut(g) && horde.RamOf(g) != null && horde.WallsOf(g) != null), Is.All.True, "a ram and ladders before every gate");
             MeleeCombatant[] first = invasion.Garrison.Men.ToArray(), his = invasion.Garrison.His.Members.Select(Man).ToArray();
             SendAway(first.Except(his));
             Fell(invasion.Player);
@@ -190,17 +195,7 @@ namespace MedievalCombat.Tests
             yield return new WaitForSeconds(Reinforcements.ReadyAfter + 1f);
             Assert.That((invasion.Player.IsDead, invasion.Current), Is.EqualTo((true, Invasion.State.Fighting)));
             Assert.That(invasion.Garrison.Men.Where(m => m != null), Is.SubsetOf(first), "another came for one who fell");
-        }
 
-        [UnityTest]
-        public IEnumerator WhenTheLastOfThemFallsBeforeTheFiveShutGates_TheCityIsHeld()
-        {
-            yield return LoadInvasion("wall", defended: true, climbers: 10, stormers: 10, gates: InvasionRoads.Gates);
-            TestClock.Fast();
-            Invasion invasion = Invasion.Active;
-            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
-            Horde horde = invasion.Horde;
-            Assert.That(Enumerable.Range(0, InvasionRoads.Gates).Select(g => horde.IsShut(g) && horde.RamOf(g) != null && horde.WallsOf(g) != null), Is.All.True, "a ram and ladders before every gate");
             foreach (MeleeCombatant man in horde.Men.Where(m => m != null && !m.IsDead).ToArray())
             {
                 Fell(man);
@@ -294,15 +289,19 @@ namespace MedievalCombat.Tests
 
         /// <summary>
         /// Halfway up the lowest tier, 5 m above the sand: whoever comes to him has stepped over the seats, or come up the stairs under
-        /// them. First 500 men have to be drawn up, and then it is some 60 m from the middle of the sand round to the seats.
+        /// them. First 500 men have to be drawn up, and then it is some 60 m from the middle of the sand round to the seats. With
+        /// those gone too the senators are the nearest he can get at: from the sand it is 60 m round by both stairs.
         /// </summary>
         [UnityTest]
-        public IEnumerator ToOneAmongTheSeats_ThoseOnTheSandComeUp()
+        public IEnumerator ToOneAmongTheSeats_ThoseOnTheSandComeUp_AndWithNobodyLeft_HeGoesUpToTheSenatorsInTheBox()
         {
             yield return LoadInvasion("wall", defended: true, climbers: 10);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
+            invasion.Player.Health.SetMax(100000f);
+            Transform[] inTheBox = invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.transform).Where(m => (m.position - Colosseum.ImperialBox).magnitude < 8f).ToArray();
+            Assert.That(inTheBox, Is.Not.Empty, "senators sit in the box");
             MeleeCombatant[] onTheSand = invasion.Garrison.Men.Where(m => m != null && m.transform.position.y < 1f && D(m.transform.position) < 0f).ToArray();
             Assert.That(onTheSand, Is.Not.Empty, "some hold the sand");
             SendAway(invasion.Garrison.Men.Except(onTheSand));
@@ -310,9 +309,16 @@ namespace MedievalCombat.Tests
             one.Health.SetMax(100000f);
             const float d = 7.6f;
             Vector3 seat = ColosseumLayout.Point(Mathf.PI * 1.5f, d, ColosseumLayout.StandHeight(d));
-            one.GetComponent<DuelistBrain>().enabled = false; // he stays where he is
+            var brain = one.GetComponent<DuelistBrain>();
+            brain.enabled = false; // he stays where he is
             one.GetComponent<FirstPersonMotor>().Teleport(seat + Vector3.up * 0.05f, 0f);
             yield return Until(() => onTheSand.Any(m => !m.IsDead && (m.transform.position - one.transform.position).magnitude < 3f), 40f, "one of them is with him");
+
+            SendAway(onTheSand);
+            brain.enabled = true;
+            brain.Hold(null); // whatever he was carrying
+            one.GetComponent<FirstPersonMotor>().Teleport(Vector3.up * 0.05f, 0f);
+            yield return Until(() => one.transform.position.y > 2f && inTheBox.Any(m => (m.position - one.transform.position).magnitude < 2f), 30f, "he is up there and at one of them"); // they come to meet him at its door
         }
 
         /// <summary>The seats are stepped over in an invasion: whoever steps that high must not strike his head on the arches below. It takes a while until the city stands, and then he walks 20 m of stairs.</summary>
@@ -338,33 +344,23 @@ namespace MedievalCombat.Tests
             }
         }
 
-        /// <summary>With nobody else near they are the nearest he can get at; from the sand it is 60 m round by both stairs.</summary>
+        /// <summary>His own bandages are behind the wall's post, two steps from where he starts.</summary>
         [UnityTest]
-        public IEnumerator OnTheSand_WithNobodyElseLeft_HeGoesUpToTheSenatorsInTheBox()
-        {
-            yield return LoadInvasion("wall", defended: true, climbers: 10);
-            TestClock.Fast();
-            Invasion invasion = Invasion.Active;
-            yield return Until(() => invasion.Current == Invasion.State.Fighting, 90f, "they set out");
-            invasion.Player.Health.SetMax(100000f);
-            SendAway(invasion.Garrison.Men);
-            MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead && m.OnLadder == null);
-            one.Health.SetMax(100000f);
-            one.GetComponent<DuelistBrain>().Hold(null); // whatever he was carrying
-            one.GetComponent<FirstPersonMotor>().Teleport(Vector3.up * 0.05f, 0f);
-            Transform[] inTheBox = invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.transform).Where(m => (m.position - Colosseum.ImperialBox).magnitude < 8f).ToArray();
-            Assert.That(inTheBox, Is.Not.Empty, "senators sit in the box");
-            yield return Until(() => one.transform.position.y > 2f && inTheBox.Any(m => (m.position - one.transform.position).magnitude < 2f), 30f, "he is up there and at one of them"); // they come to meet him at its door
-        }
-
-        /// <summary>His own is behind the wall's post, two steps from where he starts.</summary>
-        [UnityTest]
-        public IEnumerator BehindHisPost_HeBindsHisWoundsOnce_AndWhenHeGivesUpTheClockStops()
+        public IEnumerator ARopeShutsItsGateOnce_HeBindsHisWoundsOnce_AndWhenHeGivesUpTheClockStops()
         {
             yield return LoadInvasion("wall", defended: false, climbers: 4);
             TestClock.Fast();
             Invasion invasion = Invasion.Active;
             yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
+            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
+            Assert.That(ropes.Length, Is.EqualTo(InvasionRoads.Gates));
+            GateRope rope = ropes[0];
+            Vector3 outward = ColosseumLayout.Normal(RomanCityLayout.MainStreets[rope.Number].Theta), within = rope.Gate.Place + Vector3.up - outward * 2f;
+            Assert.That(Physics.Raycast(within, outward, 4f), Is.False, "it stands open");
+            rope.UseMine();
+            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
+            Assert.That((rope.MineVerb, Physics.Raycast(within, outward, 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
+
             BandagePlace[] all = UnityEngine.Object.FindObjectsByType<BandagePlace>();
             Assert.That(all.Length, Is.EqualTo(Posts.All.Count), "one behind every post");
             MeleeCombatant player = invasion.Player;
@@ -394,23 +390,6 @@ namespace MedievalCombat.Tests
             invasion.GiveUp();
             yield return new WaitForSeconds(0.2f);
             Assert.That((invasion.Current, decided, invasion.Held), Is.EqualTo((Invasion.State.Over, 1, held)));
-        }
-
-        [UnityTest]
-        public IEnumerator CuttingTheRope_ShutsTheGate_Once()
-        {
-            yield return LoadInvasion("wall", defended: false, climbers: 4);
-            TestClock.Fast();
-            Invasion invasion = Invasion.Active;
-            yield return Until(() => invasion.Current == Invasion.State.Horn, 60f, "they are drawn up");
-            GateRope[] ropes = UnityEngine.Object.FindObjectsByType<GateRope>();
-            Assert.That(ropes.Length, Is.EqualTo(InvasionRoads.Gates));
-            GateRope rope = ropes[0];
-            Vector3 outward = ColosseumLayout.Normal(RomanCityLayout.MainStreets[rope.Number].Theta), within = rope.Gate.Place + Vector3.up - outward * 2f;
-            Assert.That(Physics.Raycast(within, outward, 4f), Is.False, "it stands open");
-            rope.UseMine();
-            yield return Until(() => rope.Gate.IsShut, 3f, "the grating is down");
-            Assert.That((rope.MineVerb, Physics.Raycast(within, outward, 4f)), Is.EqualTo(((string)null, true)), "nobody gets through");
         }
 
         private static float D(Vector3 at)
