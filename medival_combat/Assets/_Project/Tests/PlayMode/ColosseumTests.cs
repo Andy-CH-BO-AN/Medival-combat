@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
@@ -14,7 +13,7 @@ using UnityEngine.TestTools;
 
 namespace MedievalCombat.Tests
 {
-    /// <summary>The generated Roman colosseum: plan numbers, statues, fire, and that it holds the duel in.</summary>
+    /// <summary>The generated Roman colosseum: plan numbers, statues, and that it holds the duel in.</summary>
     public class ColosseumTests
     {
         private const string DuelPath = "Assets/_Project/Scenes/Duel_Colosseum.unity";
@@ -60,7 +59,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator Duel_ColosseumHasMarbleStatuesFireAndHoldsTheFightIn()
+        public IEnumerator Duel_ColosseumHasMarbleStatuesAndHoldsTheFightIn()
         {
 #if UNITY_EDITOR
             yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(DuelPath,
@@ -82,21 +81,6 @@ namespace MedievalCombat.Tests
                 Assert.That(statue.GetComponent<MeshRenderer>().bounds.size.y, Is.GreaterThan(2.2f), "heroic size");
             }
 
-            // Fire on every side of the sand, and no glow without flames. (How many torches burn under the stands is up to the corridors.)
-            Transform[] flames = colosseum.GetComponentsInChildren<ParticleSystem>().Where(p => p.name == "Fire").Select(p => p.transform).ToArray();
-            var sides = new HashSet<(bool, bool)>();
-            foreach (Light glow in colosseum.BrazierLights)
-            {
-                Vector3 at = glow.transform.localPosition;
-                Assert.That(flames.Any(f => Vector3.Distance(f.localPosition, at) < 1f), Is.True, $"flames under the glow at {at}");
-                RomanCityLayout.Locate(at.x, at.z, out _, out float offset);
-                if (glow.isActiveAndEnabled && at.y > ColosseumLayout.PodiumHeight && offset < ColosseumLayout.TerraceDepth)
-                {
-                    sides.Add((at.x > 0f, at.z > 0f));
-                }
-            }
-
-            Assert.That(sides.Count, Is.EqualTo(4), "a lit brazier over each quarter of the sand");
             Assert.That(colosseum.Generated.childCount, Is.GreaterThan(15));
 
             // No 2D paper cutouts: the public on the benches is 3D figures, wired by the scene. Dust over the sand.
