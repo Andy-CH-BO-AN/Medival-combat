@@ -1,6 +1,6 @@
 # 坐騎
 
-`Scripts/Runtime/Mounts/`。九種定義在 `Data/Mounts/`，清單 `MountRoster.asset`。
+`Scripts/Runtime/Mounts/`。十種定義在 `Data/Mounts/`，清單 `MountRoster.asset`。
 
 | 元件 | 做什麼 |
 | --- | --- |
@@ -18,7 +18,7 @@
 
 馬上：相對速度加進近戰傷害；往正前方砍會偏到脖子旁。不能踢、不能盾擊。長矛／長槍／軍旗槍／聖騎槍在速度超過約 6 m/s 時按住 Q 平舉騎槍，命中把騎手打下馬、把步兵撞倒。盾擋得住，但很傷耐力和盾，見 [combat.md](combat.md)。
 
-撞人看動量：`MountDefinition.Weight`（連人帶裝備，公斤）× 速度。傷害跟動量成正比；撞到人後剩多少速度是 `Weight / (Weight + 190)`。重裝馬 800、雪豹 700、馬 500，貓和柯基 350–440。要調撞擊，先調體重和速度，不要每隻另外寫倍率。
+撞人看動量：`MountDefinition.Weight`（連人帶裝備，公斤）× 速度。傷害跟動量成正比；撞到人後剩多少速度是 `Weight / (Weight + 190)`。聖騎戰馬 900、重裝馬 800、雪豹 700、馬 500，貓和柯基 350–440。要調撞擊，先調體重和速度，不要每隻另外寫倍率。
 
 龜甲陣擋不住馬，照一般步兵撞倒。
 
@@ -31,6 +31,6 @@
 
 落馬：坐騎死、騎手被擊倒、或被騎槍打中。落馬扣一點血（`Rider.FallDamage`），勝負只看人。沒人騎的坐騎誰都能騎。
 
-重裝馬頭頸身體有鱗甲、腿沒有。雪豹頭頸身體有板甲；每條腿只有一個判定區，小腿又是裸的，所以整條腿算沒有甲，留一個打得倒牠的地方。
+坐騎都是 100 血，只有聖騎戰馬 150。重裝馬頭頸身體有鱗甲、腿沒有。聖騎戰馬同樣的地方是板甲，腿也沒有甲。雪豹頭頸身體有板甲；每條腿只有一個判定區，小腿又是裸的，所以整條腿算沒有甲，留一個打得倒牠的地方。
 
-編輯器：`MountsBuilder`。模型見 [assets.md](assets.md)。測試：`MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests`。坐騎測試用 `MountTestWorld`；其他測試由 `EverybodyOnFoot` 先改成步行。
+編輯器：`MountsBuilder`；只加清單裡還沒有的用 **Medieval Combat > Add New Mounts**。模型見 [assets.md](assets.md)。測試：`MountTests`、`MountedCombatTests`、`LanceTests`、`CavalryBrainTests`、`MountFeedbackTests`。坐騎測試用 `MountTestWorld`；其他測試由 `EverybodyOnFoot` 先改成步行。

@@ -113,7 +113,7 @@ namespace MedievalCombat.Jobs
             {
                 // By the paddock.
                 Name = "馬廄長", Scene = GameScenes.ExploreFortress, At = FortressLayout.Paddock.ToWorld(-8.5f, 0f, -1f), Yaw = 270f, Kind = Goods.Mount,
-                Ids = new[] { "Horse", "ArmouredHorse", "Serval", "BlackCat" },
+                Ids = new[] { "Horse", "ArmouredHorse", "HolyWarhorse", "Serval", "BlackCat" },
             },
             new Shop
             {

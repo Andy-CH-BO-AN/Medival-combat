@@ -157,7 +157,7 @@ namespace MedievalCombat.EditorTools
                     d.FindProperty("cruiseSpeed").floatValue = 5.8f;
                     d.FindProperty("topSpeed").floatValue = 10.5f;
                     d.FindProperty("acceleration").floatValue = 3.8f;
-                    d.FindProperty("weight").floatValue = 800f; // hits harder than any other
+                    d.FindProperty("weight").floatValue = 800f;
                     d.FindProperty("width").floatValue = 0.9f;
                     d.FindProperty("height").floatValue = 1.8f;
                     d.FindProperty("foot").vector3Value = new Vector3(0.58f, -0.66f, 0.12f);
@@ -272,7 +272,49 @@ namespace MedievalCombat.EditorTools
                 Feet = new[] { "corgi_front_paw_l", "corgi_front_paw_r", "corgi_rear_paw_l", "corgi_rear_paw_r" },
                 Data = Paws(hisses: false, weight: 440f, top: 12f, turn: 130f, length: 2.1f, width: 0.8f, height: 1.4f, foot: new Vector3(0.5f, -0.6f, 0.1f), kneesOut: 0.8f),
             },
+            new Recipe
+            {
+                Name = "HolyWarhorse", DisplayName = "聖騎戰馬", Gaits = HorseGaits, Feet = HorseFeet,
+                // Its bare legs show from the stifle down, higher than on the other horses.
+                Zones = AlsoCover(HorseZones, ("HindLegL", "horse_039"), ("HindLegR", "horse_034")),
+                Barding = ArmourMaterial.Plate, Barded = new[] { "Head", "Neck", "Trunk" },
+                Data = d =>
+                {
+                    d.FindProperty("health").floatValue = 150f; // the only one that is hardier than the rest
+                    d.FindProperty("cruiseSpeed").floatValue = 6f;
+                    d.FindProperty("topSpeed").floatValue = 11f;
+                    d.FindProperty("acceleration").floatValue = 4f;
+                    d.FindProperty("turnSpeed").floatValue = 100f;
+                    d.FindProperty("weight").floatValue = 900f; // hits harder than any other
+                    d.FindProperty("length").floatValue = 2.4f;
+                    d.FindProperty("width").floatValue = 0.85f;
+                    d.FindProperty("height").floatValue = 1.7f;
+                    d.FindProperty("foot").vector3Value = new Vector3(0.43f, -0.71f, 0.12f);
+                    d.FindProperty("kneesOut").floatValue = 0.8f;
+                },
+            },
         };
+
+        /// <summary>
+        /// Builds the mounts that are not in the roster yet and puts them at the end of it. Everything else
+        /// stays as it is: a full rebuild would write every file anew.
+        /// </summary>
+        [MenuItem("Medieval Combat/Add New Mounts")]
+        public static void AddNew()
+        {
+            MountRoster roster = LoadRoster();
+            Recipe[] missing = Recipes.Where(r => roster.Find(r.Name) == 0).ToArray();
+            if (missing.Length > 0)
+            {
+                var had = Enumerable.Range(1, roster.Count).Select(i => new MountRoster.Entry { displayName = roster.Name(i), prefab = roster.Prefab(i) });
+                var added = missing.Select(r => new MountRoster.Entry { displayName = r.DisplayName, prefab = BuildOne(r) });
+                roster.SetEntries(had.Concat(added).ToArray());
+                EditorUtility.SetDirty(roster);
+                AssetDatabase.SaveAssets();
+            }
+
+            Debug.Log("[MountsBuilder] added: " + (missing.Length > 0 ? string.Join(", ", missing.Select(r => r.Name)) : "nothing"));
+        }
 
         [MenuItem("Medieval Combat/Build Mounts")]
         public static void BuildAll()
