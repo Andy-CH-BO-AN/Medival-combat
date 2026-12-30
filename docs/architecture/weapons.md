@@ -17,11 +17,11 @@
 - `headHitKills`（拳頭關掉）
 - 雙手武器的副握點 `supportGrip`；大斧和長劍是右手在靠近頭部那端（`rightHandOnSupportGrip`）
 
-目前 catalog 裡的武器：單手劍、單手矛、雙手矛、手斧、大斧、長劍、空手、弓、獵弓、闊刃長槍、軍旗槍、重型戰弓、聖騎槍、釘頭錘。帶盾時滾輪會跳過雙手武器。
+目前 catalog 裡的武器：單手劍、單手矛、雙手矛、手斧、大斧、長劍、空手、弓、獵弓、闊刃長槍、軍旗槍、重型戰弓、聖騎槍、釘頭錘、短劍。帶盾時滾輪會跳過雙手武器。
 
 ## 鞘
 
-`WeaponDefinition.scabbardPrefab` 有東西的武器可以掛在腰上（目前只有羅馬短劍 `W_Gladius`，不在 catalog 裡，玩家選不到）。
+`WeaponDefinition.scabbardPrefab` 有東西的武器可以掛在腰上（目前只有羅馬短劍 `W_Gladius`；玩家拿的一直在手上，不收進鞘）。
 
 - 規則在 `MeleeCombatant.Sheath`：`Sheathe()`、`Unsheathe()`、`TakeInHand()`。`InHand` 從 0（在鞘裡）到 1（在手裡），拔 0.95 秒、收 1.2 秒；到 1 之前不能出手也不能擋。帶盾時不能收。
 - 樣子在 `SoldierBody.Sheath`：伸手去握、抽出、舉起。鞘掛在骨盆上，跟著走路擺。被打倒時還沒拔的留在鞘裡（`Mannequin`）。
