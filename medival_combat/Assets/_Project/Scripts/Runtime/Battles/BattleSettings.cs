@@ -30,14 +30,12 @@ namespace MedievalCombat.Battles
         public static readonly int[] AttackerNumbers = { 25, 50, 100, 150, 230, 300 }, DefenderNumbers = { 10, 25, 50, 100, 150 }, CivilianNumbers = { 10, 20, 30, 50 };
         /// <summary>The siege as it is meant to be: what is picked in the menu until something else is, and what the jobs are. So many storm every place there is.</summary>
         public const int FullAttackers = 230, FullDefenders = 100, FullCivilians = 30;
-        /// <summary>The elite before the door of the keep, over and above those who hold the fortress.</summary>
-        public const int KeepGuards = 10;
+        /// <summary>So many of the knights before the door of the keep come over and above those who hold the fortress, and at most so many more out of their number.</summary>
+        private const int ExtraKnights = 10, MostFromGarrison = 10;
         /// <summary>None, few, some, many.</summary>
         public const int MostShare = 3;
         /// <summary>There is room for no more riders than this a side in the colosseum.</summary>
         private const int ColosseumRiders = 5;
-        /// <summary>And in the yard of the fortress, for those who hold it.</summary>
-        private const int FortressRiders = 20;
 
         public static readonly TroopKind[] Kinds = { TroopKind.Sword, TroopKind.Spear, TroopKind.Bow, TroopKind.Rider };
 
@@ -144,11 +142,17 @@ namespace MedievalCombat.Battles
             var shares = new int[Kinds.Length];
             foreach (TroopKind kind in Kinds)
             {
-                shares[(int)kind] = kind == TroopKind.Rider && MostRiders(mine, field) == 0 ? 0 : Share(mine, kind);
+                shares[(int)kind] = kind == TroopKind.Rider && MostRiders(field) == 0 ? 0 : Share(mine, kind);
             }
 
             return shares;
         }
+
+        /// <summary>The knights before the door of the keep, when so many hold the fortress: every tenth of those is one.</summary>
+        public static int KeepGuards(int defenders) => ExtraKnights + Mathf.Min(MostFromGarrison, defenders / 10);
+
+        /// <summary>So many of these knights are counted among those who hold the fortress.</summary>
+        public static int FromGarrison(int keepGuards) => Mathf.Max(0, keepGuards - ExtraKnights);
 
         /// <summary>How many men this side has on this field.</summary>
         public static int Men(bool mine, DuelField field) => !IsSiege(field) ? Size(mine) : mine == PlayerAttacks ? Attackers : Defenders;
@@ -160,15 +164,11 @@ namespace MedievalCombat.Battles
             set => Save(HardcoreKey, value ? 1 : 0);
         }
 
-        /// <summary>Riders this side has on this field at most, as it is picked.</summary>
-        public static int MostRiders(bool mine, DuelField field) => MostRiders(field, IsSiege(field) && mine == PlayerAttacks);
-
-        /// <summary>Riders a side on this field at most.</summary>
-        /// <param name="storms">The side that storms the fortress: nobody rides up a wall or through a gate that is shut.</param>
-        public static int MostRiders(DuelField field, bool storms) => field switch
+        /// <summary>Riders a side on this field at most. Where the fortress is stormed everybody is on foot.</summary>
+        public static int MostRiders(DuelField field) => field switch
         {
             DuelField.Colosseum => ColosseumRiders,
-            DuelField.Fortress => storms ? 0 : FortressRiders,
+            DuelField.Fortress => 0,
             _ => int.MaxValue,
         };
 
