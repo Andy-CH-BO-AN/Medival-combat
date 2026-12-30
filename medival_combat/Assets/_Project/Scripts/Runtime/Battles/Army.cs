@@ -47,8 +47,7 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>The squads, the leader first in each: those on foot, then the archers, then the riders.</summary>
-        /// <param name="lances">Every rider has something to couch, for a charge all together.</param>
-        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng, bool lances = false)
+        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var foot = new List<FighterPick>();
             var archers = new List<FighterPick>();
@@ -58,7 +57,7 @@ namespace MedievalCombat.Battles
                 List<FighterPick> part = (TroopKind)kind switch { TroopKind.Bow => archers, TroopKind.Rider => riders, _ => foot };
                 for (int i = 0; i < counts[kind]; i++)
                 {
-                    part.Add(Arm((TroopKind)kind, (TroopKind)kind == TroopKind.Rider ? lances : i % 2 == 0, weapons, mounts, rng));
+                    part.Add(Arm((TroopKind)kind, i % 2 == 0, weapons, mounts, rng));
                 }
             }
 
@@ -105,24 +104,21 @@ namespace MedievalCombat.Battles
             }
         }
 
-        /// <summary>So many of the elite, each with a sword and a shield; the first is the knight whose fortress it is.</summary>
-        public static List<FighterPick> Elite(int men, SoldierRoster soldiers, WeaponCatalog weapons, Random rng)
+        /// <summary>
+        /// The knights who guard the keep, all on foot, in the order of <see cref="Sieges.SiegeLayout.KeepGuard"/>:
+        /// those of the front rank have a mace and a shield, those behind them a sword for both hands.
+        /// </summary>
+        public static List<FighterPick> Knights(int men, SoldierRoster soldiers, WeaponCatalog weapons)
         {
-            List<int> bodies = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Elite);
-            var elite = new List<FighterPick>();
+            FighterPick mace = TownBook.KnightWithMace.Pick(soldiers, weapons, null);
+            FighterPick sword = TownBook.KnightWithLongsword.Pick(soldiers, weapons, null);
+            var knights = new List<FighterPick>();
             for (int i = 0; i < men; i++)
             {
-                FighterPick man = Arm(TroopKind.Sword, false, weapons, null, rng);
-                man.Look = bodies[rng.Next(bodies.Count)];
-                elite.Add(man);
+                knights.Add(Sieges.SiegeLayout.IsInFrontRank(i) ? mace : sword);
             }
 
-            if (men > 0 && soldiers.Find(TownBook.Knight.Look) >= 0)
-            {
-                elite[0] = TownBook.Knight.Pick(soldiers, weapons, null);
-            }
-
-            return elite;
+            return knights;
         }
 
         private static List<int> Bodies(SoldierRoster soldiers, SoldierTier from, SoldierTier to)
@@ -145,7 +141,7 @@ namespace MedievalCombat.Battles
             return found;
         }
 
-        /// <param name="picked">Of the spearmen: every other one comes with a shield, and his spear in one hand. Of the riders: with a lance or a spear and nothing else.</param>
+        /// <param name="picked">Of the spearmen: every other one comes with a shield, and his spear in one hand.</param>
         private static FighterPick Arm(TroopKind kind, bool picked, WeaponCatalog weapons, MountRoster mounts, Random rng)
         {
             var pick = new FighterPick();
@@ -153,7 +149,7 @@ namespace MedievalCombat.Battles
             for (int i = 0; i < weapons.Count; i++)
             {
                 WeaponDefinition weapon = weapons.Get(i);
-                if (Suits(kind, weapon) && (kind != TroopKind.Spear || weapon.IsTwoHanded != picked) && (kind != TroopKind.Rider || !picked || weapon.Couchable))
+                if (Suits(kind, weapon) && (kind != TroopKind.Spear || weapon.IsTwoHanded != picked))
                 {
                     fitting.Add(i);
                 }

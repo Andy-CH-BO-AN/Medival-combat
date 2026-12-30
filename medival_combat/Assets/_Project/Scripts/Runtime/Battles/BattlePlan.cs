@@ -14,7 +14,7 @@ namespace MedievalCombat.Battles
         public int MySize, TheirSize;
         /// <summary>The storming of the fortress: who comes, who holds it, and who lives in it.</summary>
         public int Attackers, Defenders, Civilians;
-        /// <summary>The elite who guard the door of the keep, besides the <see cref="Defenders"/>.</summary>
+        /// <summary>The knights who guard the door of the keep. Some are of the <see cref="Defenders"/>, the others come besides (<see cref="BattleSettings.FromGarrison"/>).</summary>
         public int KeepGuards;
         /// <summary>The player is one of those who storm it.</summary>
         public bool PlayerAttacks;
@@ -52,7 +52,7 @@ namespace MedievalCombat.Battles
                 Field = field, Player = picks.Mine,
                 MySize = BattleSettings.Size(true), TheirSize = BattleSettings.Size(false),
                 MyShares = BattleSettings.Shares(true, field), TheirShares = BattleSettings.Shares(false, field),
-                Attackers = BattleSettings.Attackers, Defenders = BattleSettings.Defenders, Civilians = BattleSettings.Civilians, KeepGuards = BattleSettings.KeepGuards, PlayerAttacks = BattleSettings.PlayerAttacks,
+                Attackers = BattleSettings.Attackers, Defenders = BattleSettings.Defenders, Civilians = BattleSettings.Civilians, KeepGuards = BattleSettings.KeepGuards(BattleSettings.Defenders), PlayerAttacks = BattleSettings.PlayerAttacks,
                 FighterPrefab = fighterPrefab, Soldiers = picks.Soldiers, Weapons = picks.Weapons, Mounts = picks.Mounts,
             };
         }

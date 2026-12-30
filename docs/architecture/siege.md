@@ -17,12 +17,11 @@
 
 攻方人數決定打哪裡（`SiegeLayout.Of`）：先是正門，然後依序加上正門一側的城牆、東門、正門另一側的城牆。
 
-## 守門的人和騎兵
+## 守門的人和騎士
 
 - 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。槌車進了院子，或 15 秒沒人碰器械，就自己判斷。
-- 守方最多 20 個騎兵，全部拿能平舉的長槍或長矛，在院子中央對著城門等（`SiegeLayout.RidersFront`）。任何一扇門破了、槌車進到院子裡（`Siege.ComesIn`），就一起衝。他們不上牆、不進屋。
-- 玩家下令 3（進攻）會解除 `GuardsGate`。攻方沒有騎兵。
-- 主樓門口的前院另外有 10 個菁英劍盾兵，第一個是聖十字騎士（`TownBook.Knight`）（`BattlePlan.KeepGuards`、`SiegeLayout.KeepGuard`），不算在守軍人數裡。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
+- 玩家下令 3（進攻）會解除 `GuardsGate`。兩邊都沒有騎兵（`BattleSettings.MostRiders`），選單也不能選。
+- 主樓門口的前院有步行的聖十字騎士（`Army.Knights`、`BattleSettings.KeepGuards`、`SiegeLayout.KeepGuard`），前排拿釘頭錘和盾，後排拿雙手長劍，各約一半。10 個另外加，再從守軍裡抽十分之一（最多 10 個，頂替原本的騎兵，`BattleSettings.FromGarrison`），所以 100 個守軍時是 20 個騎士、總共 110 人。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
 
 ## 勝負和平民
 
