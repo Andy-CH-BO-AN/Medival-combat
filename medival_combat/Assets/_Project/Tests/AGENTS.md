@@ -32,7 +32,7 @@
 1. **純規則**：`[Test]`，不等任何一幀。例：`CombatRulesTests`。
 2. **空地上的一兩個戰士**：`[UnityTest]`，戰士用程式組出來。例：`MeleeDefenseTests`。
 3. **真的 prefab**：要測 AI、骨架、ragdoll 或輸入時才用。例：`DuelistBrainTests`；騎乘用 `MountTestWorld`，它自己會開關 `TestClock`。
-4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`。
+4. **載入場景**：只測場景接線和流程。每次載入都很貴，同一個場景能一次看完的接線放在同一個 case。很多 case 要用同一個大場景時，整個 suite 只載入一次，每個 case 重建自己會改到的部分，最後在 `[OneTimeTearDown]` 先關掉場景裡的物件再卸載，因為那裡不能等卸載完。例：`ArenaLobbyTests`、`MedievalTownTests`。
 
 `[UnityTest]` 只在需要跨幀時用。目前全部測試都在 `PlayMode` 這個組件，純規則也放這裡。
 
@@ -113,11 +113,11 @@ while (_contacts.Count == 0)
 | 武器和盾牌的模型與數值對得上 | `ArmoryTests` |
 | 盔甲擋下多少、頭盔和露臉、重量、AI 看盔甲出手 | `ArmourTests` |
 | 角色能力值：血量、力量、跑步的腳步 | `SoldierStatsTests` |
-| 陣營（打不到自己人）、小隊找路、聽令守住和停火、不站在別人頭上、擠成一團不會被壓到地下、窄路上互相錯身、圍攻不限人數 | `SquadTests` |
+| 陣營（打不到自己人）、小隊找路、隔著房子也會找到敵人、聽令守住和停火、不站在別人頭上、擠成一團不會被壓到地下、窄路上互相錯身、圍攻不限人數 | `SquadTests` |
 | 爬梯子、箭塔上的攻守、摔落受傷、弓手佔塔 | `LadderTests` |
 | 陣形：龜甲陣擋箭、補位、散陣、被馬撞、斧頭在陣中揮砍；錐形陣衝鋒、集合、衝龜甲陣 | `FormationTests` |
 | 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
-| 日耳曼人入侵羅馬城：騎兵進城、補人、計時、守軍和你的小隊、元老 | `InvasionTests`；城外的路在 `ColosseumTests` |
+| 日耳曼人入侵羅馬城：城門和雲梯、進城、計時、守軍和你的小隊、放棄、元老 | `InvasionTests`；城外的路在 `ColosseumTests` |
 | 進城的步兵跟著一個人跑：什麼時候全隊開打、互相幫忙、換人帶頭、窄門和樓梯 | `PackTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |

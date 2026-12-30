@@ -159,7 +159,7 @@ namespace MedievalCombat.App
             foreach (TroopKind kind in BattleSettings.Kinds)
             {
                 TroopKind of = kind;
-                if (of == TroopKind.Rider && BattleSettings.MostRiders(mine, BattleSettings.Field) == 0)
+                if (of == TroopKind.Rider && BattleSettings.MostRiders(BattleSettings.Field) == 0)
                 {
                     continue;
                 }
@@ -180,7 +180,8 @@ namespace MedievalCombat.App
         {
             DuelField field = BattleSettings.Field;
             bool youRide = mine && !_battleIsSiege && _picks.Mine.Mount > 0;
-            return Army.Count(BattleSettings.Men(mine, field) - (mine ? 1 : 0), BattleSettings.Shares(mine, field), BattleSettings.MostRiders(mine, field) - (youRide ? 1 : 0));
+            int knights = _battleIsSiege && mine != BattleSettings.PlayerAttacks ? BattleSettings.FromGarrison(BattleSettings.KeepGuards(BattleSettings.Defenders)) : 0;
+            return Army.Count(BattleSettings.Men(mine, field) - (mine ? 1 : 0) - knights, BattleSettings.Shares(mine, field), BattleSettings.MostRiders(field) - (youRide ? 1 : 0));
         }
 
         private string Summary(bool mine)
@@ -394,10 +395,10 @@ namespace MedievalCombat.App
             note = (all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "") + note;
             if (siege)
             {
-                return $"平民死光，攻方就贏。攻方步行，守方最多 {BattleSettings.MostRiders(field, storms: false)} 個騎兵。" + note;
+                return $"平民死光，攻方就贏。兩邊都步行，主樓門口有 {BattleSettings.KeepGuards(BattleSettings.Defenders)} 個騎士守著。" + note;
             }
 
-            int riders = BattleSettings.MostRiders(field, storms: false);
+            int riders = BattleSettings.MostRiders(field);
             return riders < Mathf.Max(BattleSettings.Size(true), BattleSettings.Size(false)) ? note + $"競技場每邊最多 {riders} 個騎兵。" : note;
         }
 

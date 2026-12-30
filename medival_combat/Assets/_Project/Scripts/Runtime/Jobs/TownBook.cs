@@ -49,8 +49,10 @@ namespace MedievalCombat.Jobs
             Body = new Foe("Soldier_RomanStatesman", "W_Fists"), At = InRome(153.5f, 43f), Yaw = ToTheArena(153.5f),
         };
 
-        /// <summary>He watches over the medieval town and the fortress: one of their guards in each, and the first before the keep in a siege.</summary>
+        /// <summary>He watches over the medieval town and the fortress: one of their guards in each.</summary>
         public static readonly Foe Knight = new Foe("Soldier_PlateKnight", "W_ArmingSword", "S_PaladinShield");
+        /// <summary>The knights on foot before the keep in a siege: half of them with a mace and a shield, the others with a sword for both hands.</summary>
+        public static readonly Foe KnightWithMace = new Foe(Knight.Look, "W_Mace", Knight.Shield), KnightWithLongsword = new Foe(Knight.Look, "W_Longsword");
 
         public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan, Senator };
 
