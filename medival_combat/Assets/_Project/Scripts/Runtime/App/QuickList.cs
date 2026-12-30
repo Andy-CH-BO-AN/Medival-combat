@@ -180,7 +180,8 @@ namespace MedievalCombat.App
         {
             DuelField field = BattleSettings.Field;
             bool youRide = mine && !_battleIsSiege && _picks.Mine.Mount > 0;
-            return Army.Count(BattleSettings.Men(mine, field) - (mine ? 1 : 0), BattleSettings.Shares(mine, field), BattleSettings.MostRiders(field) - (youRide ? 1 : 0));
+            int knights = _battleIsSiege && mine != BattleSettings.PlayerAttacks ? BattleSettings.FromGarrison(BattleSettings.KeepGuards(BattleSettings.Defenders)) : 0;
+            return Army.Count(BattleSettings.Men(mine, field) - (mine ? 1 : 0) - knights, BattleSettings.Shares(mine, field), BattleSettings.MostRiders(field) - (youRide ? 1 : 0));
         }
 
         private string Summary(bool mine)
@@ -394,7 +395,7 @@ namespace MedievalCombat.App
             note = (all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "") + note;
             if (siege)
             {
-                return $"平民死光，攻方就贏。兩邊都步行，主樓門口另有 {BattleSettings.KeepGuards} 個騎士守著。" + note;
+                return $"平民死光，攻方就贏。兩邊都步行，主樓門口有 {BattleSettings.KeepGuards(BattleSettings.Defenders)} 個騎士守著。" + note;
             }
 
             int riders = BattleSettings.MostRiders(field);

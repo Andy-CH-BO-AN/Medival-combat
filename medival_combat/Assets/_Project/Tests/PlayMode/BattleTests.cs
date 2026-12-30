@@ -302,7 +302,7 @@ namespace MedievalCombat.Tests
             Assert.That(posted.Any(p => FortressLayout.Keep.Holds(p)), Is.False, "somebody is on the keep");
             Assert.That(posted.Min(p => p.y), Is.GreaterThan(FortressLayout.WallTop - 0.5f), "all are up on the walls and towers");
 
-            Assert.That(match.Standing(true), Is.EqualTo(70), "the knights come on top of those who hold it");
+            Assert.That(match.Standing(true), Is.EqualTo(60), "ten of the knights are of those who hold it, ten come on top");
             MeleeCombatant[] guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).ToArray();
             Assert.That(guards.Length, Is.EqualTo(20));
             int knight = Load<SoldierRoster>("Data/SoldierRoster.asset").Find(TownBook.Knight.Look);

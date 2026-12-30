@@ -20,8 +20,8 @@
 ## 守門的人和騎士
 
 - 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。槌車進了院子，或 15 秒沒人碰器械，就自己判斷。
-- 玩家下令 3（進攻）會解除 `GuardsGate`。兩邊都沒有騎兵（`BattleSettings.MostRiders`），有人選了也改成劍盾兵。
-- 主樓門口的前院另外有 20 個步行的聖十字騎士（`Army.Knights`、`BattlePlan.KeepGuards`、`SiegeLayout.KeepGuard`），前排 10 個拿釘頭錘和盾，後排 10 個拿雙手長劍，不算在守軍人數裡。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
+- 玩家下令 3（進攻）會解除 `GuardsGate`。兩邊都沒有騎兵（`BattleSettings.MostRiders`），選單也不能選。
+- 主樓門口的前院有步行的聖十字騎士（`Army.Knights`、`BattleSettings.KeepGuards`、`SiegeLayout.KeepGuard`），前排拿釘頭錘和盾，後排拿雙手長劍，各約一半。10 個另外加，再從守軍裡抽十分之一（最多 10 個，頂替原本的騎兵，`BattleSettings.FromGarrison`），所以 100 個守軍時是 20 個騎士、總共 110 人。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
 
 ## 勝負和平民
 
