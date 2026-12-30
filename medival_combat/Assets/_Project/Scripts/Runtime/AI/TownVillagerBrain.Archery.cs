@@ -32,6 +32,9 @@ namespace MedievalCombat.AI
 
         private float _clearSince = float.PositiveInfinity;
 
+        /// <summary>He has room and arrows, and takes up his bow in a moment: running after his man he would lose that room again.</summary>
+        private bool IsAboutToTakeUpBow => _self.HasSlungBow && !float.IsPositiveInfinity(_clearSince);
+
         /// <summary>Which weapon is in his hand, and whether there are arrows for it.</summary>
         private void MindArrows()
         {

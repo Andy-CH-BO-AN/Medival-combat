@@ -549,7 +549,7 @@ namespace MedievalCombat.AI
             {
                 forward = 1f; // step in to kick or bash the guard open: only a blow that reaches lands
             }
-            else if (distance > preferred + 0.35f)
+            else if (distance > preferred + 0.35f && !IsAboutToTakeUpBow)
             {
                 forward = 1f;
                 // Rush through the stretch where only the longer weapon reaches.
