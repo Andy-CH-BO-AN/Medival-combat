@@ -183,7 +183,7 @@ namespace MedievalCombat.Battles
             for (int i = 0; i < weapons.Count; i++)
             {
                 WeaponDefinition weapon = weapons.Get(i);
-                if (!weapon.IsBareHanded && !weapon.HasAxeHead && Suits(TroopKind.Sword, weapon))
+                if (!weapon.IsBareHanded && !weapon.HasAxeHead && !weapon.HasMaceHead && Suits(TroopKind.Sword, weapon))
                 {
                     return i;
                 }

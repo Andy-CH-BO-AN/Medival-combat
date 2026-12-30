@@ -80,7 +80,7 @@ namespace MedievalCombat.Tests
             {
                 string name = _world.Mounts.Name(i);
                 Mount mount = _world.Mount(i, new Vector3(i * 6f, 0f, 0f));
-                Assert.That(mount.Health.Max, Is.EqualTo(100f), name + ": all alike for now");
+                Assert.That(mount.Health.Max, Is.EqualTo(mount.Definition.Health), name);
                 Assert.That(mount.Bulk, Is.Not.Null, name);
                 LOD[] levels = mount.GetComponent<LODGroup>().GetLODs();
                 Assert.That(levels.Length, Is.EqualTo(3), name);

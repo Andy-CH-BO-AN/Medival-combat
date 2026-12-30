@@ -38,6 +38,8 @@ namespace MedievalCombat.EditorTools
         public const string HeavyBowPath = WeaponsFolder + "/W_HeavyBow.asset";
         private const float ArrowLength = 0.76f;
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
+        public const string HolyLancePath = WeaponsFolder + "/W_HolyLance.asset";
+        public const string MacePath = WeaponsFolder + "/W_Mace.asset";
         public const string BannerLancePath = WeaponsFolder + "/W_BannerLance.asset";
 
         // The spear model (metres from the butt): 2.2 m long, spearhead from 1.82 m to the tip.
@@ -565,7 +567,7 @@ namespace MedievalCombat.EditorTools
 
         /// <summary>
         /// Builds the partisan (two hands: a long broad blade that cuts as well as it thrusts) and
-        /// the banner lance (two hands: the longest reach there is, thrusts only). Created once,
+        /// the banner lance (two hands: a very long reach, thrusts only). Created once,
         /// then left to the Inspector; models and names are set on every run.
         /// </summary>
         public static void BuildPolearms(out WeaponDefinition partisan, out WeaponDefinition bannerLance)
@@ -603,6 +605,114 @@ namespace MedievalCombat.EditorTools
             so.FindProperty("swings").boolValue = false;
             so.FindProperty("blockStaminaScale").floatValue = 1.4f;
             SetAgainstShields(so, 1.2f, 10f);
+        }
+
+        /// <summary>
+        /// The knight's lance: both hands behind its guard, thrusts only. Made for the charge: held level at a
+        /// gallop nothing hits harder; on foot it is a slow spear. Created once, then left to the Inspector.
+        /// </summary>
+        public static WeaponDefinition BuildHolyLance()
+        {
+            WeaponDefinition lance = LoadOrCreate(HolyLancePath, ConfigureHolyLance);
+            Link(lance, BuildModel("HolyLance"), Vector3.zero, null);
+            SetName(lance, "聖騎槍");
+            return lance;
+        }
+
+        private static void ConfigureHolyLance(SerializedObject so)
+        {
+            ConfigureTwoHand(so);
+            so.FindProperty("bladeEnd").floatValue = 2.55f;
+            so.FindProperty("edgeStart").floatValue = 2.05f;
+            so.FindProperty("supportGrip").floatValue = 0.4f; // the guard begins at 0.5
+            SetThrust(so, windup: 0.5f, release: 0.18f, recovery: 0.62f, drawBack: 0f, extension: 0.6f, damage: 45f);
+            so.FindProperty("lanceDamage").floatValue = 65f;
+            so.FindProperty("swings").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.4f;
+            SetAgainstShields(so, 1.2f, 10f);
+        }
+
+        /// <summary>
+        /// The flanged mace: one hand, swings only. What a man with a shield takes against plate; on cloth a sword
+        /// does more. Created once, then left to the Inspector.
+        /// </summary>
+        public static WeaponDefinition BuildMace()
+        {
+            WeaponDefinition mace = LoadOrCreate(MacePath, ConfigureMace);
+            Link(mace, BuildModel("Mace"), Vector3.zero, null);
+            SetName(mace, "釘頭錘");
+            return mace;
+        }
+
+        private static void ConfigureMace(SerializedObject so)
+        {
+            so.FindProperty("handedness").enumValueIndex = (int)Handedness.OneHanded;
+            so.FindProperty("bladeStart").floatValue = 0.1f;
+            so.FindProperty("bladeEnd").floatValue = 0.6f;
+            so.FindProperty("bladeRadius").floatValue = 0.055f;
+            so.FindProperty("edgeStart").floatValue = 0.38f;
+            so.FindProperty("shaftDamageScale").floatValue = 0.3f;
+            SetSwing(so, windup: 0.36f, release: 0.22f, recovery: 0.46f, damage: 32f);
+            so.FindProperty("maceHead").boolValue = true;
+            so.FindProperty("windupAngle").floatValue = -100f;
+            so.FindProperty("followThroughAngle").floatValue = 70f;
+            so.FindProperty("reach").floatValue = 0.4f;
+            so.FindProperty("referenceSpeed").floatValue = 12f;
+            so.FindProperty("canThrust").boolValue = false;
+            so.FindProperty("blockStaminaScale").floatValue = 1.3f;
+            SetAgainstShields(so, 1.5f, 12f);
+            so.FindProperty("risingSwings").boolValue = false;
+        }
+
+        /// <summary>
+        /// Builds the weapons and shields that are not in the catalog yet, and puts them at the end of it; the weapons
+        /// also at the end of what the player's prefab carries. Everything else stays as it is: a full rebuild would write every file anew.
+        /// </summary>
+        [MenuItem("Medieval Combat/Add New Weapons")]
+        public static void AddNew()
+        {
+            WeaponCatalog catalog = LoadCatalog();
+            WeaponDefinition[] added = new (string id, System.Func<WeaponDefinition> build)[] { ("W_HolyLance", BuildHolyLance), ("W_Mace", BuildMace) }
+                .Where(w => catalog.Find(w.id) < 0).Select(w => w.build()).ToArray();
+            if (catalog.FindShield("S_IronShield") == 0)
+            {
+                catalog.SetShields(catalog.Shields.Append(BuildIronShield()).ToArray());
+                EditorUtility.SetDirty(catalog);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[WeaponsBuilder] added: S_IronShield");
+            }
+
+            if (added.Length == 0)
+            {
+                Debug.Log("[WeaponsBuilder] no new weapons");
+                return;
+            }
+
+            catalog.SetWeapons(catalog.Weapons.Concat(added).ToArray());
+            EditorUtility.SetDirty(catalog);
+
+            const string player = "Assets/_Project/Prefabs/Player.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(player);
+            try
+            {
+                var input = new SerializedObject(root.GetComponentInChildren<PlayerCombatInput>(true));
+                SerializedProperty loadout = input.FindProperty("loadout");
+                foreach (WeaponDefinition weapon in added)
+                {
+                    loadout.arraySize++;
+                    loadout.GetArrayElementAtIndex(loadout.arraySize - 1).objectReferenceValue = weapon;
+                }
+
+                input.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(root, player);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[WeaponsBuilder] added: " + string.Join(", ", added.Select(w => w.name)));
         }
 
         /// <summary>A model prefab WM_{name} from Models/Weapons/{name} at full size.</summary>
@@ -656,7 +766,23 @@ namespace MedievalCombat.EditorTools
                 BuildShield("BerserkerShield", "狂戰士盾", RoundShield),
                 BuildShield("DragonShield", "龍紋盾", RoundShield),
                 BuildShield("LaurelShield", "月桂盾", KiteShield),
+                BuildIronShield(),
             };
+        }
+
+        private static ShieldDefinition BuildIronShield() => BuildShield("IronShield", "鐵壁盾", IronShield);
+
+        /// <summary>Iron all over: it outlasts every other, but tires whoever holds it, and is slow and hard to bash with.</summary>
+        private static void IronShield(SerializedObject so)
+        {
+            TallShield(so, 0.95f);
+            so.FindProperty("metal").boolValue = true;
+            so.FindProperty("durability").floatValue = 230f;
+            so.FindProperty("blockStaminaCost").floatValue = 14f;
+            so.FindProperty("bashWindupTime").floatValue = 0.26f;
+            so.FindProperty("bashRecoveryTime").floatValue = 0.68f;
+            so.FindProperty("bashStaminaCost").floatValue = 25f;
+            so.FindProperty("bashDamage").floatValue = 14f;
         }
 
         /// <summary>

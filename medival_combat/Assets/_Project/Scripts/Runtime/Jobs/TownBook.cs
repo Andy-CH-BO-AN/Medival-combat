@@ -66,7 +66,7 @@ namespace MedievalCombat.Jobs
             {
                 // Before the merchant's house, beside its door.
                 Name = "武器商", Scene = GameScenes.TownExplore, At = new Vector3(-7.6f, 0f, 7.6f), Yaw = 156f, Keeper = "Soldier_RomanStatesman", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_HuntingBow", "A_Plain", "A_Bodkin", "S_Shield", "S_PaladinShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Longsword", "W_Mace", "W_HuntingBow", "A_Plain", "A_Bodkin", "S_Shield", "S_PaladinShield" },
             },
             new Shop
             {
@@ -102,7 +102,7 @@ namespace MedievalCombat.Jobs
             {
                 // By the yard, on the way in from the main gate, inside the round of the watch: before his own smithy the back of the stable hides him.
                 Name = "城堡鐵匠", Scene = GameScenes.ExploreFortress, At = new Vector3(17.1f, 0f, -6.1f), Yaw = 320f, Keeper = "Soldier_RomanInfantry", Kind = Goods.Weapon,
-                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield" },
+                Ids = new[] { "W_ArmingSword", "W_Spear_OneHand", "W_Partisan", "W_BannerLance", "W_HolyLance", "W_Bow", "W_HeavyBow", "A_Plain", "A_Bodkin", "S_EagleShield", "S_IronShield" },
             },
             new Shop
             {
@@ -113,7 +113,7 @@ namespace MedievalCombat.Jobs
             {
                 // By the paddock.
                 Name = "馬廄長", Scene = GameScenes.ExploreFortress, At = FortressLayout.Paddock.ToWorld(-8.5f, 0f, -1f), Yaw = 270f, Kind = Goods.Mount,
-                Ids = new[] { "Horse", "ArmouredHorse", "Serval", "BlackCat" },
+                Ids = new[] { "Horse", "ArmouredHorse", "HolyWarhorse", "Serval", "BlackCat" },
             },
             new Shop
             {

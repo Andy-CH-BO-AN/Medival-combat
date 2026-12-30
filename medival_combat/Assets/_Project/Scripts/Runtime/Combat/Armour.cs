@@ -94,7 +94,8 @@ namespace MedievalCombat.Combat
         /// The share of a blow's damage that this material lets through. Shoves, falls and hooves are
         /// felt in full. A fist or the haft of a spear has neither point nor edge: no better than a cut.
         /// Swords and arrows do next to nothing to scales and plate; it takes the weight of a great axe
-        /// or a spear's long shaft. A hand axe is too light, and glances off. A bodkin arrow is made for mail;
+        /// or a spear's long shaft. A hand axe is too light, and glances off;
+        /// a mace need not bite, and is felt through all of them. A bodkin arrow is made for mail;
         /// good plate stops that too.
         /// </summary>
         /// <param name="arrow">Of a shot: what the arrow has at its tip.</param>
@@ -116,6 +117,7 @@ namespace MedievalCombat.Combat
                 AttackKind.Swing when !blunt && weapon != null && weapon.HasAxeHead => weapon.IsTwoHanded
                     ? Pick(material, 0.9f, 0.7f, 0.65f, 0.6f, 0.35f)
                     : Pick(material, 0.9f, 0.35f, 0.25f, 0.2f, 0.1f),
+                AttackKind.Swing when !blunt && weapon != null && weapon.HasMaceHead => Pick(material, 0.95f, 0.8f, 0.7f, 0.65f, 0.4f),
                 AttackKind.Swing or AttackKind.Thrust => Pick(material, 0.85f, 0.3f, 0.15f, 0.1f, 0.05f),
                 _ => 1f,
             };

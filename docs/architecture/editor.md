@@ -34,7 +34,9 @@ fi
 | 選單 | 程式 |
 | --- | --- |
 | Build All Scenes | `GameScenesBuilder.BuildAll`（也會先跑坐騎等 builder） |
+| Add New Weapons | `WeaponsBuilder.AddNew`：只建 `WeaponCatalog` 裡還沒有的武器和盾，加進清單（武器也加進玩家的 prefab），不重寫其他檔案 |
 | Add New Soldiers | `SoldiersBuilder.AddNew`：只建 `Roster` 裡還沒有 prefab 的角色，加進名冊和四個戰鬥角色的外觀清單，不重寫其他檔案 |
+| Add New Mounts | `MountsBuilder.AddNew`：只建 `MountRoster` 裡還沒有的坐騎，加在清單最後，不重寫其他檔案 |
 | Capture Comparison Shots | `ComparisonShots`：五個固定視角 1600×900 PNG，存到 `medival_combat/Screenshots/<日期時間>/`（不進 git）。只在編輯模式。截圖用 SMAA，遊戲是 TAA；不含動態模糊和景深 |
 | Lighting > Bake APV | `ApvBake`，見 [../apv.md](../apv.md) |
 

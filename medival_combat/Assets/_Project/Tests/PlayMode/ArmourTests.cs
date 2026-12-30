@@ -98,7 +98,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnlyLongShaftsAndGreatAxesRockTheHeavyHorseman()
+        public IEnumerator OnlyLongShaftsGreatAxesAndMacesRockTheHeavyHorseman()
         {
             MeleeCombatant heavy = Soldier("ByzantineCataphract", Vector3.zero);
             yield return null;
@@ -118,6 +118,7 @@ namespace MedievalCombat.Tests
             Assert.That(Force("W_HandAxe", AttackKind.Swing), Is.LessThan(rocks), "a hand axe glances off");
             Assert.That(Force("W_GreatAxe", AttackKind.Swing), Is.GreaterThan(rocks), "a great axe");
             Assert.That(Force("W_Spear_TwoHand", AttackKind.Thrust), Is.GreaterThan(rocks), "a spear");
+            Assert.That(Force("W_Mace", AttackKind.Swing), Is.GreaterThan(rocks), "a mace");
         }
 
         [UnityTest]

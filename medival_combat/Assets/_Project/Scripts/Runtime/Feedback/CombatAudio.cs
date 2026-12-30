@@ -331,13 +331,14 @@ namespace MedievalCombat.Feedback
         /// <summary>A shield cracks when little of it is left, and breaks with a crash.</summary>
         private void OnShieldWorn(MeleeCombatant bearer, float before, float now)
         {
+            bool iron = bearer.ShieldSurface == SurfaceKind.Metal;
             if (now <= 0f)
             {
-                Play(SoundId.WoodCrash, bearer.ShieldRig.position, 0.55f, 1.35f, IsPlayer(bearer));
+                Play(iron ? SoundId.HitMetal : SoundId.WoodCrash, bearer.ShieldRig.position, iron ? 1f : 0.55f, iron ? 0.5f : 1.35f, IsPlayer(bearer));
             }
             else if (before > ShieldRules.Cracked && now <= ShieldRules.Cracked)
             {
-                Play(SoundId.HitWood, bearer.ShieldRig.position, 1f, 0.6f, IsPlayer(bearer));
+                Play(iron ? SoundId.HitMetal : SoundId.HitWood, bearer.ShieldRig.position, 1f, 0.6f, IsPlayer(bearer));
             }
         }
 

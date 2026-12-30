@@ -22,6 +22,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Min(0f)] private float blockStaminaCost = 12f;
         [Tooltip("How much shield damage it takes before it breaks. It is whole again in the next fight.")]
         [SerializeField, Min(1f)] private float durability = 120f;
+        [Tooltip("Iron all over: it rings and sparks, arrows glance off, and blades leave no cut in it.")]
+        [SerializeField] private bool metal;
 
         [Header("Bash")]
         [SerializeField, Min(0.01f)] private float bashWindupTime = 0.18f;
@@ -48,6 +50,7 @@ namespace MedievalCombat.Combat
         public float BlockHalfAngle => blockHalfAngle;
         public float BlockStaminaCost => blockStaminaCost;
         public float Durability => durability;
+        public SurfaceKind MadeOf => metal ? SurfaceKind.Metal : SurfaceKind.Wood;
         public float BashWindupTime => bashWindupTime;
         public float BashReleaseTime => bashReleaseTime;
         public float BashRecoveryTime => bashRecoveryTime;

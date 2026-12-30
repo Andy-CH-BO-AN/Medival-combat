@@ -1755,6 +1755,7 @@ MonoBehaviour:
   - {fileID: 8543780722455409307, guid: 68c522465e9044e41b89799839e97f3d, type: 3}
   - {fileID: 7069988107645059053, guid: 8ce65da8d68af45bbb98b91251b43b14, type: 3}
   - {fileID: 3951883786435347977, guid: 30213336253cb4d7d832e0b118996e93, type: 3}
+  - {fileID: 829355686438132146, guid: 4b3b8532738cc46fa93e49208e22e6b2, type: 3}
   look: -1
   firstPerson: 0
   maxShoulderSlide: 0.45

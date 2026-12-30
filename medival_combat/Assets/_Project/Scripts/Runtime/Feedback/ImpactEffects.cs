@@ -107,12 +107,12 @@ namespace MedievalCombat.Feedback
             PlayAll(library.Hoof, ground.point, Vector3.up * 1.2f - step.Mount.transform.forward);
         }
 
-        /// <summary>Splinters fly when a shield breaks.</summary>
+        /// <summary>Splinters fly when a shield breaks; sparks from an iron one.</summary>
         private void OnShieldWorn(MeleeCombatant bearer, float before, float now)
         {
             for (int i = 0; i < 3 && now <= 0f; i++)
             {
-                PlaySurface(SurfaceKind.Wood, bearer.ShieldRig.position, bearer.ShieldRig.forward);
+                PlaySurface(bearer.ShieldSurface, bearer.ShieldRig.position, bearer.ShieldRig.forward);
             }
         }
 

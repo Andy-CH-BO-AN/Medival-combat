@@ -71,6 +71,8 @@ namespace MedievalCombat.Combat
         [SerializeField] private Vector2 speedFactorRange = new Vector2(0.6f, 1.2f);
         [Tooltip("Its cuts bite into armour like an axe's, not like a sword's.")]
         [SerializeField] private bool axeHead;
+        [Tooltip("Its head crushes: armour that turns an edge does little against it, and it leaves no cut.")]
+        [SerializeField] private bool maceHead;
 
         [Header("Thrust (point driven along the line of sight)")]
         [SerializeField] private bool canThrust = true;
@@ -88,6 +90,8 @@ namespace MedievalCombat.Combat
         [SerializeField, Range(0f, 1f)] private float thrustPreference;
         [Tooltip("Long enough to hold level under the arm at a gallop.")]
         [SerializeField] private bool couchable;
+        [Tooltip("What it does held level at a gallop, in place of thrustDamage. 0: the same as a thrust.")]
+        [SerializeField, Min(0f)] private float lanceDamage;
 
         [Header("Against a defence")]
         [Tooltip("Multiplies the stamina a weapon block costs the defender (guard-breaking power).")]
@@ -222,6 +226,7 @@ namespace MedievalCombat.Combat
         public float ReferenceSpeed => referenceSpeed;
         public Vector2 SpeedFactorRange => speedFactorRange;
         public bool HasAxeHead => axeHead;
+        public bool HasMaceHead => maceHead;
         public bool CanThrust => canThrust;
         public float ThrustWindupTime => thrustWindupTime;
         public float ThrustReleaseTime => thrustReleaseTime;
@@ -232,6 +237,7 @@ namespace MedievalCombat.Combat
         public float ThrustReferenceSpeed => thrustReferenceSpeed;
         public float ThrustPreference => thrustPreference;
         public bool Couchable => couchable;
+        public float LanceDamage => lanceDamage > 0f ? lanceDamage : thrustDamage;
         public float BlockStaminaScale => blockStaminaScale;
         public float ShieldStaminaScale => shieldStaminaScale;
         public float ShieldDamage => shieldDamage;
