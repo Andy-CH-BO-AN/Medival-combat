@@ -139,7 +139,7 @@ namespace MedievalCombat.AI
 
         private void OnEnable()
         {
-            MeleeCombatant.AnyContact += OnContact;
+            _self.BlowMet += OnBlowMet;
             if (TryGetComponent(out Health health))
             {
                 health.Revived += OnRevived;
@@ -148,7 +148,7 @@ namespace MedievalCombat.AI
 
         private void OnDisable()
         {
-            MeleeCombatant.AnyContact -= OnContact;
+            _self.BlowMet -= OnBlowMet;
             if (TryGetComponent(out Health health))
             {
                 health.Revived -= OnRevived;
@@ -171,10 +171,10 @@ namespace MedievalCombat.AI
             _nextAttackAt = Time.time + Range(profile.attackInterval);
         }
 
-        private void OnContact(CombatContact contact)
+        private void OnBlowMet(CombatContact contact)
         {
             // Remember which of its directions the opponent just stopped, to try another next.
-            if (contact.Attacker == _self && contact.Defender == opponent &&
+            if (contact.Defender == opponent &&
                 (contact.Type == ContactType.Blocked || contact.Type == ContactType.Parried))
             {
                 _lastBlockedThrust = _self.CurrentAttack == AttackKind.Thrust;

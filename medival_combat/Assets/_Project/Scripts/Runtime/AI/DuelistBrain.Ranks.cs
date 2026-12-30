@@ -111,14 +111,14 @@ namespace MedievalCombat.AI
         private MeleeCombatant BeforeHim(Vector3 facing, float aside)
         {
             Vector3 at = transform.position;
-            Crowd.Near(at, ReachInRanks + SeesRiders, Around);
+            Crowd.Foes(_self, at, ReachInRanks + SeesRiders, Around);
             float near = ReachInRanks + 1.5f;
             MeleeCombatant best = null;
             float least = float.PositiveInfinity;
             foreach (MeleeCombatant one in Around)
             {
                 Vector3 to = Flat(one.transform.position - at);
-                if (!one.IsDead && to.sqrMagnitude < least && (one.Ride != null || to.sqrMagnitude < near * near) && Sides.AreEnemies(_self, one)
+                if (to.sqrMagnitude < least && (one.Ride != null || to.sqrMagnitude < near * near)
                     && Mathf.Abs(one.transform.position.y - at.y) < OutOfReach && Vector3.Angle(facing, to) < aside)
                 {
                     least = to.sqrMagnitude;

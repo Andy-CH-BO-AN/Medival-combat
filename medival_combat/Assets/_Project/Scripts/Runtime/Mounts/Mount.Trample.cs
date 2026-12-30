@@ -150,6 +150,7 @@ namespace MedievalCombat.Mounts
             float half = Definition.Length * 0.5f;
             Vector3 size = new Vector3(Definition.Width * 0.5f + TrampleBeside, Definition.Height * 0.5f, (half + TrampleAhead + Stride) * 0.5f);
             Vector3 middle = transform.position + transform.forward * size.z + Vector3.up * (size.y + 0.1f);
+            Mannequin.RouseAlong(transform.position, transform.position + transform.forward * (size.z * 2f), size.x + further);
             return Physics.OverlapBoxNonAlloc(middle, size + Vector3.one * further, Ahead, transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
         }
 

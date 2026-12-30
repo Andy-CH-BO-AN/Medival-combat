@@ -47,9 +47,12 @@ namespace MedievalCombat.Tests
 
         private static bool Hurt(MeleeCombatant one) => one.Health.Current < one.Health.Max;
 
-        /// <summary>The same blow, arrow and horse for a friend and for an enemy, each in a lane of his own.</summary>
+        /// <summary>
+        /// The same blow, arrow and horse for a friend and for an enemy, each in a lane of his own. In a crowd those whom
+        /// nothing comes near have their limbs out of the physics: nothing may go through them for that.
+        /// </summary>
         [UnityTest]
-        public IEnumerator BladeArrowAndHorse_HurtAnEnemy_AndNotAFriend()
+        public IEnumerator BladeArrowAndHorse_HurtAnEnemy_AndNotAFriend([Values(false, true)] bool limbsAway)
         {
             MeleeCombatant[] Pair(float x, float z) => new[]
             {
@@ -67,6 +70,12 @@ namespace MedievalCombat.Tests
             MeleeCombatant archer = Fighter(Sides.First, new Vector3(0f, 0f, -20f), 0f, "W_Bow");
             yield return null;
             yield return null;
+            float standsBy = Time.time + 2f;
+            while (limbsAway && !cut.Concat(shot).Concat(ridden).All(m => m.GetComponent<Mannequin>().PutLimbsAway()))
+            {
+                Assert.That(Time.time, Is.LessThan(standsBy), "somebody who only stands there keeps his limbs");
+                yield return null;
+            }
 
             // Straight from in front of the chest: no bow and no aim in it.
             var arrows = new List<Arrow>();
@@ -97,6 +106,35 @@ namespace MedievalCombat.Tests
 
             Assert.That(new[] { Hurt(cut[0]), Hurt(shot[0]), Hurt(ridden[0]) }, Is.All.False, "a friend was hurt (blade, arrow, horse)");
             Assert.That(new[] { Hurt(cut[1]), Hurt(shot[1]), Hurt(ridden[1]) }, Is.All.True, "an enemy was not hurt (blade, arrow, horse)");
+        }
+
+        /// <summary>Whoever looks for an enemy passes over the ground where none stands: he must not pass over one who does.</summary>
+        [UnityTest]
+        public IEnumerator LookingForEnemies_FindsThemAll_AndNobodyElse()
+        {
+            yield return null; // nobody has asked in this frame yet
+            var dice = new System.Random(3);
+            var men = new List<MeleeCombatant>();
+            for (int i = 0; i < 80; i++)
+            {
+                var one = new GameObject("Man " + i).AddComponent<MeleeCombatant>();
+                _made.Add(one.gameObject);
+                one.Side = dice.Next(3); // some are on no side at all
+                one.transform.position = new Vector3(dice.Next(-60, 60), dice.Next(0, 9), dice.Next(-60, 60));
+                men.Add(one);
+            }
+
+            var found = new List<MeleeCombatant>();
+            foreach (MeleeCombatant one in men.Take(20))
+            {
+                foreach (float far in new[] { 3f, 14f, 45f })
+                {
+                    Vector3 at = one.transform.position;
+                    Crowd.Foes(one, at, far, found);
+                    Assert.That(found, Is.EquivalentTo(men.Where(m => Sides.AreEnemies(one, m) && new Vector2(m.transform.position.x - at.x, m.transform.position.z - at.z).magnitude <= far)),
+                        $"side {one.Side} at {at}, within {far} m");
+                }
+            }
         }
 
         /// <summary>More of them behind the wall than he looks at in one go: he used to give up after the nearest four.</summary>

@@ -103,8 +103,10 @@ namespace MedievalCombat.Invasions
         /// <summary>How many stand about in a gate or close behind it, with nobody to fight.</summary>
         public int IdleInTheGate { get; private set; }
 
-        /// <summary>Everybody of them who is in the city, or about to ride in, gets his own errand; whoever is out again goes with his band.</summary>
-        private void LetThemLoose()
+        private int _idleSoFar;
+
+        /// <summary>Before the bands take their turns: who of the others is in the city, how many are after him or on their way to each place, and who holds the gates.</summary>
+        private void LookRound()
         {
             _boundFor.Clear();
             _hunted.Clear();
@@ -137,30 +139,42 @@ namespace MedievalCombat.Invasions
 
             foreach (Road road in _roads)
             {
-                (road.Shields, road.AtTheShields) = (ShieldsIn(Posts.All[road.Gate].Place), 0);
+                (road.Shields, road.Counted) = (ShieldsIn(Posts.All[road.Gate].Place), 0);
             }
 
-            IdleInTheGate = 0;
-            foreach (Band band in _bands)
-            {
-                bool isIn = band.Squad.Standing > 0;
-                (band.Inside, band.Idle) = (0, 0);
-                foreach (DuelistBrain man in band.Squad.Members)
-                {
-                    if (man == null || man.Self.IsDead)
-                    {
-                        continue;
-                    }
+            _idleSoFar = 0;
+        }
 
-                    Vector3 at = man.transform.position;
-                    C.Locate(at.x, at.z, out _, out float d);
-                    Send(band, man, at, d);
-                    isIn &= man.IsOnHisOwn;
-                    band.Inside += d < C.WallD - C.WallHalf ? 1 : 0;
-                    Follow(band, man, at, d);
+        /// <summary>Everybody of this band who is in the city, or about to ride in, gets his own errand; whoever is out again goes with his band.</summary>
+        private void LetThemLoose(Band band)
+        {
+            bool isIn = band.Squad.Standing > 0;
+            (band.Inside, band.Idle) = (0, 0);
+            foreach (DuelistBrain man in band.Squad.Members)
+            {
+                if (man == null || man.Self.IsDead)
+                {
+                    continue;
                 }
 
-                band.IsIn = isIn;
+                Vector3 at = man.transform.position;
+                C.Locate(at.x, at.z, out _, out float d);
+                Send(band, man, at, d);
+                isIn &= man.IsOnHisOwn;
+                band.Inside += d < C.WallD - C.WallHalf ? 1 : 0;
+                Follow(band, man, at, d);
+            }
+
+            band.IsIn = isIn;
+        }
+
+        /// <summary>When the last band has had its turn: what all of them have added to counts now.</summary>
+        private void HaveCounted()
+        {
+            IdleInTheGate = _idleSoFar;
+            foreach (Road road in _roads)
+            {
+                road.AtTheShields = road.Counted;
             }
         }
 
@@ -205,7 +219,7 @@ namespace MedievalCombat.Invasions
 
                 way.Road = rides ? road : null;
                 way.MeetsShields = road.Shields != null;
-                road.AtTheShields += left < RoomToCharge && man.Self.Ride != null ? 1 : 0;
+                road.Counted += left < RoomToCharge && man.Self.Ride != null ? 1 : 0;
                 return;
             }
 
@@ -245,7 +259,7 @@ namespace MedievalCombat.Invasions
                 {
                     Vector3 to = one.At - at;
                     float cost = Flat(to).magnitude + Mathf.Abs(to.y) * HigherIsFurther + one.After * OthersAreAfterHim - (ReferenceEquals(one.One, prey) ? KeepsToHim : 0f);
-                    if (cost < least && !man.LeavesAlone(one.One))
+                    if (cost < least && !one.One.IsDead && !man.LeavesAlone(one.One))
                     {
                         (least, next) = (cost, one);
                     }
@@ -298,7 +312,7 @@ namespace MedievalCombat.Invasions
             else if (Time.time > track.Since + StandsAbout)
             {
                 band.Idle++;
-                IdleInTheGate += d < C.WallD + C.WallHalf && at.y < Overhead && Flat(at - band.Gate.Place).sqrMagnitude < 30f * 30f ? 1 : 0;
+                _idleSoFar += d < C.WallD + C.WallHalf && at.y < Overhead && Flat(at - band.Gate.Place).sqrMagnitude < 30f * 30f ? 1 : 0;
             }
         }
 
