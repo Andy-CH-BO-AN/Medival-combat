@@ -589,6 +589,7 @@ namespace MedievalCombat.Invasions
                 return;
             }
 
+            _packs.RemoveAll(p => !p.Tick());
             if (_hurries || (_turns.Count == 0 && Time.time >= _nextLook))
             {
                 BeginRound();

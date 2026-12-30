@@ -81,6 +81,10 @@ namespace MedievalCombat.AI
 
                 _errand = value;
                 _hasNoWay = _askedTheWay = false;
+                if (value == null)
+                {
+                    Pack?.Leave(this);
+                }
             }
         }
 
