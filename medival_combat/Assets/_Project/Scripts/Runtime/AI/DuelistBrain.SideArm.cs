@@ -17,6 +17,9 @@ namespace MedievalCombat.AI
         private float _clearSince = float.PositiveInfinity;
         private float _nextClose;
 
+        /// <summary>He has room and arrows, and takes up his bow in a moment: running after his man he would lose that room again.</summary>
+        private bool IsAboutToTakeUpBow => _self.HasSlungBow && !float.IsPositiveInfinity(_clearSince);
+
         /// <summary>He is brought new arrows where he stands.</summary>
         private bool IsSupplied => Station is { Rooted: true } || Station?.Tower != null || (Mine != null && Squad != null && Squad.Skirmishes);
 
@@ -48,6 +51,7 @@ namespace MedievalCombat.AI
                 }
                 else
                 {
+                    _clearSince = float.PositiveInfinity;
                     if (_self.HasBow && !IsLoosing)
                     {
                         _self.TryDrawSideArm();

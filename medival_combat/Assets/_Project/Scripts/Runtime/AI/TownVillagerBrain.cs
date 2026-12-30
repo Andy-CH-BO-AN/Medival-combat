@@ -532,7 +532,7 @@ namespace MedievalCombat.AI
             Vector3 toTarget = FlatToTarget();
             float distance = toTarget.magnitude;
 
-            if (_self.IsAttacking && _self.CurrentAttack == AttackKind.Kick)
+            if ((_self.IsAttacking && _self.CurrentAttack == AttackKind.Kick) || IsAboutToTakeUpBow)
             {
                 _motor.SetMoveInput(Vector2.zero, false);
                 return;

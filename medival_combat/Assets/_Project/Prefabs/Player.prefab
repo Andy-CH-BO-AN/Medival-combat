@@ -1934,6 +1934,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9a6005712308e7b7676c9e0ea918f89e, type: 2}
   - {fileID: 11400000, guid: 8822864b163554c9dbb1063a85e46c08, type: 2}
   - {fileID: 11400000, guid: 279d4863321fe4f4c8a356b511cfd42c, type: 2}
+  - {fileID: 11400000, guid: 26bb7baa80344d88b8775ecca04b8919, type: 2}
   scrollPerWeapon: 1
   scrollCooldown: 0.3
   scrollForget: 0.25

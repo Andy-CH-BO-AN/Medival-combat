@@ -16,6 +16,7 @@ namespace MedievalCombat.Tests
     public class BowTests
     {
         private const string Weapons = "Assets/_Project/Data/Weapons/";
+        private const string Soldiers = "Assets/_Project/Prefabs/Soldiers/";
         private const string DuelistPath = "Assets/_Project/Prefabs/Duelist.prefab";
 
         private readonly List<Object> _spawned = new List<Object>();
@@ -469,7 +470,8 @@ namespace MedievalCombat.Tests
         public IEnumerator AnArcher_MeetsWhoeverGetsClose_WithHisSword_AndTakesUpHisBowAgain()
         {
             MeleeCombatant target = Fighter("Target", new Vector3(0f, 0f, 1.5f), 180f, _bow);
-            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, DuelistProfile.Hard, "W_Bow");
+            // The fastest there is: he would be upon his man again before he had the bow in his hand.
+            DuelistBrain brain = Duelist(Vector3.zero, 0f, target, DuelistProfile.Hard, "W_Bow", "Soldier_ShadowWarden");
             MeleeCombatant archer = brain.GetComponent<MeleeCombatant>();
             yield return Until(() => archer.Weapon == _bow.SideArm, 3f, "his sword is out");
             target.transform.position = brain.transform.position + brain.transform.forward * 15f;
@@ -554,10 +556,13 @@ namespace MedievalCombat.Tests
 
         private static void AimAt(MeleeCombatant archer, Vector3 point) => archer.ViewAnchor.LookAt(point);
 
-        private DuelistBrain Duelist(Vector3 feet, float yaw, MeleeCombatant opponent, DuelistProfile profile, string weapon)
+        private DuelistBrain Duelist(Vector3 feet, float yaw, MeleeCombatant opponent, DuelistProfile profile, string weapon,
+            string soldier = "Soldier_RomanInfantry")
         {
             var go = Object.Instantiate(Load<GameObject>(DuelistPath), feet, Quaternion.Euler(0f, yaw, 0f));
             _spawned.Add(go);
+            // Always the same man: left to chance, how fast he runs would change from run to run.
+            Assert.That(go.GetComponent<SoldierBody>().Wear(new[] { Load<GameObject>(Soldiers + soldier + ".prefab") }, 0), Is.True);
             var brain = go.GetComponent<DuelistBrain>();
             brain.Opponent = opponent;
             brain.Profile = profile;

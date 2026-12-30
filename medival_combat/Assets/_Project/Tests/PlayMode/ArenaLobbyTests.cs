@@ -877,7 +877,9 @@ namespace MedievalCombat.Tests
             Assert.That(colosseum.HasPublic, Is.True);
             (int tier, float degrees) = Colosseum.Stairways.First(stairs => stairs.tier == 1);
             (float foot, float high) = Colosseum.FootOfTier(tier);
-            (Vector3 country, _) = InvasionRoads.From(0, InvasionRoads.Length - 10f);
+            // By the gate nearest to him: from one end of the city to the country beyond the other is more than one search for a way looks through.
+            Vector3 country = Enumerable.Range(0, InvasionRoads.Gates).Select(gate => InvasionRoads.From(gate, InvasionRoads.Length - 10f).at)
+                .OrderBy(at => (at - player.transform.position).sqrMagnitude).First();
             foreach ((Vector3 place, string what) in new[]
             {
                 (ColosseumLayout.Point(Mathf.PI * 0.5f, (Colosseum.RingIn + Colosseum.RingOut) * 0.5f), "the corridor behind the arches"),

@@ -18,7 +18,7 @@ namespace MedievalCombat.Lobby
         /// <summary>From the start: which way (degrees, to the right) and how far (m). The gates stand at ±73°.</summary>
         private const float WeaponsWay = -48.7f, ShieldsWay = 55f, ShieldsDistance = 6.5f;
         /// <summary>The weapons fill the room between the gate to the training ground and the first man of the line: with more of either, the rack has to stand farther off.</summary>
-        private const float WeaponsDistance = 7.7f;
+        private const float WeaponsDistance = 8.3f;
         /// <summary>On the straight way from the start to the gate to the grassland, which goes through its middle.</summary>
         private static readonly Vector3 StablePlace = new Vector3(13.5f, 0f, -4.95f);
         private const float StableWay = 3.4f, StallWidth = 1.9f;

@@ -37,6 +37,7 @@ namespace MedievalCombat.EditorTools
         public const string HuntingBowPath = WeaponsFolder + "/W_HuntingBow.asset";
         public const string HeavyBowPath = WeaponsFolder + "/W_HeavyBow.asset";
         private const float ArrowLength = 0.76f;
+        public const string GladiusPath = WeaponsFolder + "/W_Gladius.asset";
         public const string PartisanPath = WeaponsFolder + "/W_Partisan.asset";
         public const string HolyLancePath = WeaponsFolder + "/W_HolyLance.asset";
         public const string MacePath = WeaponsFolder + "/W_Mace.asset";
