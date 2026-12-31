@@ -37,7 +37,7 @@
 
 `Jobs/DefenceRun`。接下任務會重新載入城鎮，所以一定是完整的城鎮，按「繼續」回來時也是。
 
-- 只留 `Job.Guards` 個守衛（含給任務的人），強盜有 `Job.Raiders` 個，只從 `Job.Gates` 這幾道門進來（`TownRaids.Through`）。數值改在 `RaidSettings` 的複本上。
+- 守衛全部留下，給任務的人也一起守（中世紀 32、維京 51）。強盜有 `Job.Raiders` 個，不隨守衛人數變，只從 `Job.Gates` 這幾道門進來（`TownRaids.Through`）。數值改在 `RaidSettings` 的複本上。
 - 勝負由 `TownRaids.Decided` 說，規則就是上面第 4 點：剩四分之一或時間到算守住，守衛全倒一陣子算淪陷。玩家和守衛都倒下時馬上算淪陷。
 - 玩家倒下不會重生，改用會戰的 `Spectator` 看守衛作戰。守住了還是有完成獎勵，只是沒有存活獎勵。
 

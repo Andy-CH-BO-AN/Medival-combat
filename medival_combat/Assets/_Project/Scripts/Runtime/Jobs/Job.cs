@@ -66,8 +66,8 @@ namespace MedievalCombat.Jobs
         public Foe Foe;
         /// <summary>Of a tournament: whom he meets in each round, in place of <see cref="Foe"/>.</summary>
         public Foe[] Rounds;
-        /// <summary>Of a defence: how many come, how many guards there are, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
-        public int Raiders, Guards;
+        /// <summary>Of a defence: how many come, and through which gates (numbers of the <see cref="Raids.RaidPlan"/>).</summary>
+        public int Raiders;
         public int[] Gates;
         /// <summary>Of a camp and a patrol: who goes with him, beside the one who gave the job. On a camp <see cref="Foe"/> is the chief.</summary>
         public Foe[] Party;

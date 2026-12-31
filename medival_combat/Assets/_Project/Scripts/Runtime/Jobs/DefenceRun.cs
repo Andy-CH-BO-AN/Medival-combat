@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Battles;
@@ -10,14 +9,12 @@ using UnityEngine;
 namespace MedievalCombat.Jobs
 {
     /// <summary>
-    /// A raid as a job: the <see cref="TownRaids"/> of the town with fewer guards, a number of raiders to fit, and
+    /// A raid as a job: the <see cref="TownRaids"/> of the town with all its guards, a number of raiders of its own, and
     /// an end. Whoever gave the job fights along and can fall. A player who falls watches the others.
     /// </summary>
     public sealed class DefenceRun : MonoBehaviour
     {
         private const float WatchAfter = 2.5f, TellSeconds = 12f;
-        /// <summary>Of the guards who stay, this many at most stand on the towers.</summary>
-        private const int Archers = 2;
 
         private MeleeCombatant _player;
         private TownRaids _raids;
@@ -42,7 +39,6 @@ namespace MedievalCombat.Jobs
             _raids = FindAnyObjectByType<TownRaids>();
             Job job = Duty.Job;
             _settings = Instantiate(_raids.Settings);
-            _settings.raidersPerGuard = (float)job.Raiders / job.Guards;
             _raids.Settings = _settings;
             _raids.Through = job.Gates;
             _raids.Decided += OnDecided;
@@ -53,17 +49,16 @@ namespace MedievalCombat.Jobs
                 yield return null; // the town is built, and its people are out
             }
 
-            var givers = new List<MeleeCombatant>();
             foreach (Giver.Person person in TownBook.People)
             {
                 if (person.Scene == gameObject.scene.name)
                 {
-                    givers.Add(Giver.Build(person, _raids.transform, Stock.Found, null).GetComponent<MeleeCombatant>());
+                    Giver.Build(person, _raids.transform, Stock.Found, null);
                 }
             }
 
-            SendAway(givers, job.Guards);
             yield return null;
+            _settings.raidersPerGuard = (float)job.Raiders / Mathf.Max(1, CountGuards());
             _raids.RaidNow();
             _ready = true;
         }
@@ -78,32 +73,16 @@ namespace MedievalCombat.Jobs
             Destroy(_settings);
         }
 
-        /// <summary>Most guards are out of town today. Those who stay are the ones nearest to its middle.</summary>
-        private void SendAway(List<MeleeCombatant> givers, int stay)
+        /// <summary>All who will take up arms when the bell rings, those who give the jobs among them.</summary>
+        private int CountGuards()
         {
-            var guards = new List<MeleeCombatant>();
+            int guards = 0;
             foreach (TownVillagerBrain one in _raids.GetComponentsInChildren<TownVillagerBrain>())
             {
-                var man = one.GetComponent<MeleeCombatant>();
-                if (one.IsArmed && !givers.Contains(man))
-                {
-                    guards.Add(man);
-                }
+                guards += one.IsArmed ? 1 : 0;
             }
 
-            guards.Sort((a, b) => a.transform.position.sqrMagnitude.CompareTo(b.transform.position.sqrMagnitude));
-            int left = stay - givers.Count, archers = Archers;
-            foreach (MeleeCombatant man in guards)
-            {
-                if (left > 0 && (!man.IsArcher || archers-- > 0))
-                {
-                    left--;
-                }
-                else
-                {
-                    FighterPick.Remove(man);
-                }
-            }
+            return guards;
         }
 
         private void OnPlayerDied(Health health, HitInfo hit) => _fellAt = Time.time;

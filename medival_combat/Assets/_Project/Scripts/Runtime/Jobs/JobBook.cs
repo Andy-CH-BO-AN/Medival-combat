@@ -37,15 +37,15 @@ namespace MedievalCombat.Jobs
             new Job
             {
                 Id = "defend_town", Easy = true, Title = "守護小鎮", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
-                Raiders = 12, Guards = 8, Gates = new[] { 0, 1 },
-                Brief = new[] { "探子說有一幫強盜今天要來，大約十二個人，從南邊兩道門進來。", "我大部分的人在外面，城裡連我只有八個。鐘一響就跟我們一起守。", "守衛全倒下，小鎮就沒了；殺到他們逃跑，或撐過六分鐘就算贏。" },
+                Raiders = 40, Gates = new[] { 0, 1 },
+                Brief = new[] { "探子說有一幫強盜今天要來，大約四十個人，從南邊兩道門進來。", "我把人都留在城裡了，連我三十來個。鐘一響就跟我們一起守。", "守衛全倒下，小鎮就沒了；殺到他們逃跑，或撐過六分鐘就算贏。" },
                 Completion = 120, Survival = 40,
             },
             new Job
             {
                 Id = "defend_town_2", Title = "守護小鎮：大舉來襲", Giver = Captain, Kind = JobKind.Defence, Field = DuelField.MedievalTown,
-                Raiders = 28, Guards = 14, Gates = new[] { 0, 1, 2, 3 },
-                Brief = new[] { "上次逃掉的人找來了幫手，四道門都會有人。", "我這次留了十四個人，還是一個要打兩個。" },
+                Raiders = 60, Gates = new[] { 0, 1, 2, 3 },
+                Brief = new[] { "上次逃掉的人找來了幫手，大約六十個，四道門都會有人。", "我的人一個都沒少，但要分開守四道門，還是一個要打兩個。" },
                 Completion = 260, Survival = 80,
             },
 
@@ -91,8 +91,8 @@ namespace MedievalCombat.Jobs
             new Job
             {
                 Id = "defend_viking", Title = "守護維京城鎮", Giver = Jarl, Kind = JobKind.Defence, Field = DuelField.VikingTown,
-                Raiders = 24, Guards = 14, Gates = new[] { 0, 1 },
-                Brief = new[] { "林子裡有煙，不是我們的人生的火。大約二十四個。", "船都出海了，我手上只有十四個人。跟我守住寨門。" },
+                Raiders = 85, Gates = new[] { 0, 1 },
+                Brief = new[] { "林子裡有煙，不是我們的人生的火。大概八十幾個。", "我留了五十個人沒出海，他們還是比我們多。跟我守住寨門。" },
                 Completion = 220, Survival = 70,
             },
 
