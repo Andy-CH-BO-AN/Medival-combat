@@ -18,11 +18,20 @@ namespace MedievalCombat.Jobs
         public const int PerSenator = 2;
         /// <summary>For them no more than this: as much as for all thirty in twenty minutes. Else it would pay to sit still behind the others.</summary>
         public const int MostForSenators = 1200;
+        /// <summary>
+        /// For a kill of those who went with him, and hit points of theirs for one coin; both together never more than
+        /// the job itself pays. If all of them come back, <see cref="OfCompletion"/> of what the job pays; if half do, half of that.
+        /// </summary>
+        public const int PerMatesKill = 3;
+        public const float MatesDamagePerCoin = 50f, OfCompletion = 0.5f;
 
         public readonly int Damage, Kills, Senators, Completion, Survival;
+        /// <summary>For those who went with him and are alive, for whom they killed and for what else they did.</summary>
+        public readonly int MatesAlive, MatesKills, MatesDamage;
 
-        private Payslip(int damage, int kills, int senators, int completion, int survival)
+        private Payslip(int damage, int kills, int senators, int completion, int survival, (int alive, int kills, int damage) mates)
         {
+            (MatesAlive, MatesKills, MatesDamage) = mates;
             Damage = damage;
             Kills = kills;
             Senators = senators;
@@ -30,12 +39,25 @@ namespace MedievalCombat.Jobs
             Survival = survival;
         }
 
-        public int Total => Damage + Kills + Senators + Completion + Survival;
+        public int Total => Damage + Kills + Senators + Completion + Survival + MatesAlive + MatesKills + MatesDamage;
 
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
             Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
-            done ? job.Completion : 0, done && alive && score.Damage > 0f ? job.Survival : 0);
+            done ? job.Completion : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
+            done && score.Damage > 0f ? ForMates(job.Completion, score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage) : default);
+
+        /// <summary>What the others are worth on a job that pays so much. Only if it is done, and he has not stood idle behind them.</summary>
+        public static (int alive, int kills, int damage) ForMates(int completion, int mates, int standing, int kills, float damage)
+        {
+            if (mates == 0)
+            {
+                return default;
+            }
+
+            int forKills = Mathf.Min(completion, kills * PerMatesKill);
+            return (Mathf.FloorToInt(completion * OfCompletion * standing / mates), forKills, Mathf.Min(completion - forKills, Mathf.FloorToInt(damage / MatesDamagePerCoin)));
+        }
     }
 
     /// <summary>The end of a job: how it went, what it paid, and the way back. Drawn by whoever shows the result.</summary>
@@ -46,6 +68,8 @@ namespace MedievalCombat.Jobs
         /// <summary>As it was when it was decided; he may still strike at those who run.</summary>
         private readonly float _damage;
         private readonly int _kills;
+        private readonly int _mates, _matesStanding, _matesKills;
+        private readonly float _matesDamage;
         /// <summary>Points for the senators; null: it was not about them.</summary>
         private readonly int? _senators;
         private readonly Payslip _pay;
@@ -60,6 +84,7 @@ namespace MedievalCombat.Jobs
             _good = good;
             _damage = score.Damage;
             _kills = score.Kills;
+            (_mates, _matesStanding, _matesKills, _matesDamage) = (score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage);
             _senators = Duty.Job?.Kind == JobKind.Invasion ? score.Senators : (int?)null;
             _pay = pay;
             _money = PlayerCareer.Current.Money;
@@ -136,6 +161,13 @@ namespace MedievalCombat.Jobs
 
             Line("完成任務", _pay.Completion, "守住，或撐滿五分鐘");
             Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival, "算完成，打到最後你還站著");
+            if (_mates > 0)
+            {
+                Line($"友軍活著　{_matesStanding} / {_mates} 人", _pay.MatesAlive, $"算完成，全部活著加 {Duty.Job.Completion * Payslip.OfCompletion:0} 枚");
+                Line($"隊友殺敵　{_matesKills} 人", _pay.MatesKills, $"算完成，每人 {Payslip.PerMatesKill} 枚");
+                Line($"隊友傷害　{Mathf.FloorToInt(_matesDamage)}", _pay.MatesDamage, $"算完成，每 {Payslip.MatesDamagePerCoin:0} 點 1 枚");
+            }
+
             y += 12f;
             Line(_soFar ? "目前累積" : "報酬", _pay.Total, whole: true);
             Line("現在有", _money, whole: true);

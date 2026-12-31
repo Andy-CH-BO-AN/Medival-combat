@@ -89,6 +89,9 @@ namespace MedievalCombat.Jobs
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
 
+        /// <summary>Others fight beside him, and what becomes of them is paid for (<see cref="Payslip.ForMates"/>).</summary>
+        public bool HasMates => Kind is JobKind.Defence or JobKind.Battle or JobKind.Camp or JobKind.Patrol or JobKind.Invasion;
+
         /// <summary>The scene it is done in.</summary>
         public string Scene => Kind switch
         {

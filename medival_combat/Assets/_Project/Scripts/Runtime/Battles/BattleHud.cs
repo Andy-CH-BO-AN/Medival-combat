@@ -1,6 +1,7 @@
 using MedievalCombat.App;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using UnityEngine;
 
@@ -93,6 +94,11 @@ namespace MedievalCombat.Battles
             if (CueSettings.Style != CueStyle.Body || !SoundSettings.Enabled || AsksForCounts)
             {
                 DrawCounts(words);
+                Score score = words && Duty.Job != null ? Duty.Score : null;
+                if (score != null && score.Mates.Count > 0)
+                {
+                    Say($"友軍 {score.MatesStanding} / {score.Mates.Count}　隊友殺敵 {score.MatesKills}", new Color(1f, 1f, 1f, 0.8f), _small, 70f, 30f);
+                }
             }
 
             if (_match.Current == BattleMatch.State.Countdown && FightSignals.WritesCountdown)

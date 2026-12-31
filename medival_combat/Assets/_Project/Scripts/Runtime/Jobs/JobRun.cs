@@ -58,7 +58,8 @@ namespace MedievalCombat.Jobs
             _invasion = Invasion.Active;
             if (_invasion != null)
             {
-                gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second);
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second)
+                    .With(() => _invasion.Current == Invasion.State.DrawingUp ? null : _invasion.Garrison.His.Members.Select(brain => brain.GetComponent<MeleeCombatant>()));
                 _invasion.Decided += OnInvasionOver;
                 if (pause != null)
                 {
@@ -71,7 +72,8 @@ namespace MedievalCombat.Jobs
             _battle = BattleMatch.Active;
             if (_battle != null)
             {
-                gameObject.AddComponent<Tally>().Keep(Duty.Score, _battle.Player, IsSoldierOfTheirs);
+                gameObject.AddComponent<Tally>().Keep(Duty.Score, _battle.Player, IsSoldierOfTheirs)
+                    .With(() => _battle.Current == BattleMatch.State.DrawingUp ? null : _battle.Men(true));
                 _battle.Decided += OnBattleDecided;
                 return;
             }

@@ -149,6 +149,41 @@ namespace MedievalCombat.Tests
             Assert.That(Payslip.For(job, score, false, false).Total - failed.Total, Is.EqualTo(score.Senators * Payslip.PerSenator), "coins a minute for every senator alive");
         }
 
+        /// <summary>Those who went with him are paid for when the job is done, and he has not only looked on; a stranger's blows are nobody's.</summary>
+        [UnityTest]
+        public IEnumerator WhatHisMatesDo_AndHowManyComeBack_IsPaidForOnTop_ButOnlyWhenDone()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant player = _world.Fighter(Vector3.zero, 0f), enemy = _world.Fighter(new Vector3(0f, 0f, 6f), 180f), mate = _world.Fighter(new Vector3(3f, 0f, 0f), 0f),
+                other = _world.Fighter(new Vector3(6f, 0f, 0f), 0f), stranger = _world.Fighter(new Vector3(9f, 0f, 0f), 0f);
+            _tally = new GameObject("Tally");
+            var score = new Score();
+            _tally.AddComponent<Tally>().Keep(score, player, man => man == enemy).With(() => new[] { player, mate, other });
+            yield return null;
+            yield return null;
+            Assert.That(score.Mates, Is.EquivalentTo(new[] { mate, other }), "he is not his own mate");
+
+            Health man = enemy.Health;
+            float all = man.Current;
+            man.ApplyHit(Blow(stranger, 5f, false));
+            float left = man.Current;
+            man.ApplyHit(Blow(mate, float.PositiveInfinity, true));
+            Assert.That(left, Is.LessThan(all));
+            Assert.That((score.MatesKills, score.Kills, score.Damage), Is.EqualTo((1, 0, 0f)), "none of it is his");
+            Assert.That(score.MatesDamage, Is.EqualTo(left).Within(0.01f), "and the stranger's is not theirs");
+
+            Job job = JobBook.Find("field_battle");
+            Assert.That(Payslip.For(job, score, true, true).Total, Is.EqualTo(job.Completion), "he has only looked on");
+            score.Damage = 10f;
+            other.Health.ApplyHit(Blow(enemy, float.PositiveInfinity, true));
+            Payslip done = Payslip.For(job, score, true, true), failed = Payslip.For(job, score, false, true);
+            Assert.That(done.MatesAlive, Is.EqualTo(job.Completion / 4), "half of them, half of the half");
+            Assert.That(failed.MatesAlive + failed.MatesKills + failed.MatesDamage, Is.Zero);
+            Assert.That(Payslip.ForMates(180, 14, 10, 10, 1000f), Is.EqualTo((64, 30, 20)));
+            (int _, int kills, int damage) = Payslip.ForMates(180, 14, 10, 50, 5000f);
+            Assert.That(kills + damage, Is.EqualTo(180), "never more than the job itself");
+        }
+
         /// <summary>Straight through the wall is what he would have tried himself.</summary>
         [UnityTest]
         public IEnumerator TheFootprints_LeadRoundAWall_ToWhomHeAskedFor()

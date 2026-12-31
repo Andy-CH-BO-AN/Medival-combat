@@ -42,7 +42,7 @@ namespace MedievalCombat.Jobs
             _raids.Settings = _settings;
             _raids.Through = job.Gates;
             _raids.Decided += OnDecided;
-            gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => man.Side == Sides.Raiders);
+            gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => man.Side == Sides.Raiders).With(() => _ready ? _raids.Defenders : null);
 
             for (int i = 0; i < 3; i++)
             {
