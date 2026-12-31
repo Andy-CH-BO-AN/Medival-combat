@@ -202,6 +202,9 @@ namespace MedievalCombat.Combat
         public Vector3 RightGripPoint => _right != null ? _right.GripWorld : transform.position;
         public Vector3 LeftGripPoint => _left != null ? _left.GripWorld : transform.position;
 
+        /// <summary>The name of the look he wears, as the roster knows it; empty before he has one.</summary>
+        public string LookName => looks != null && LookIndex >= 0 && LookIndex < looks.Length && looks[LookIndex] != null ? looks[LookIndex].name : string.Empty;
+
         /// <summary>Chooses the look before Awake (code-built bodies, tests).</summary>
         public void Configure(GameObject[] lookPrefabs, int index)
         {

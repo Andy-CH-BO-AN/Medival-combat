@@ -7,6 +7,7 @@ using MedievalCombat.Career;
 using MedievalCombat.Combat;
 using MedievalCombat.Invasions;
 using MedievalCombat.Jobs;
+using MedievalCombat.Modes;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -73,7 +74,7 @@ namespace MedievalCombat.Tests
                 CheckMan(person.Body);
             }
 
-            foreach (Foe man in Germans.Each().Concat(Romans.Each()))
+            foreach (Foe man in Germans.Each().Concat(Romans.Each()).Concat(Bouts.Each()))
             {
                 CheckMan(man);
             }
@@ -182,6 +183,19 @@ namespace MedievalCombat.Tests
             Assert.That(Payslip.ForMates(180, 14, 10, 10, 1000f), Is.EqualTo((64, 30, 20)));
             (int _, int kills, int damage) = Payslip.ForMates(180, 14, 10, 50, 5000f);
             Assert.That(kills + damage, Is.EqualTo(180), "never more than the job itself");
+        }
+
+        /// <summary>A stake is no way to lose what one has not got, and who has beaten a man once earns less with him.</summary>
+        [Test]
+        public void BoxingForMoney_OnlyPaysWhoWins_AndNobodyIsPaidForWoundsAmongFriends()
+        {
+            Job job = Bouts.Brawl("MedievalTown", Bouts.Boxers[3], 60, false), again = Bouts.Brawl("MedievalTown", Bouts.Boxers[3], 60, true);
+            var score = new Score { Damage = 500f, Kills = 3 };
+            Assert.That(Payslip.For(job, score, false, false).Total, Is.Zero, "his stake is gone");
+            Assert.That(Payslip.For(job, score, true, true).Total, Is.EqualTo(60 + Bouts.Winnings(60, Bouts.Boxers[3].Odds, false)));
+            Assert.That(again.Completion, Is.LessThan(job.Completion).And.GreaterThan(60));
+            Job spar = Bouts.Spar(DuelField.Grassland, 3, null, null, new[] { "Soldier_Bandit" }, new Foe("Soldier_RomanInfantry", "W_Gladius"), new System.Random(1));
+            Assert.That((spar.Bout.Mates.Length, spar.Bout.Rivals.Length, spar.Bout.Rivals[0].Look), Is.EqualTo((2, 3, "Soldier_RomanInfantry")));
         }
 
         /// <summary>Straight through the wall is what he would have tried himself.</summary>

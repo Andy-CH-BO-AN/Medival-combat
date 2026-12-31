@@ -8,6 +8,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
+using MedievalCombat.Jobs;
 using MedievalCombat.Modes;
 using MedievalCombat.Mounts;
 using MedievalCombat.Sieges;
@@ -37,6 +38,8 @@ namespace MedievalCombat.Battles
         private const float CountdownSeconds = 3f, ResultDelay = 2f, ReadSeconds = 0.4f;
         /// <summary>From his death until he sees through others' eyes (s).</summary>
         private const float WatchAfter = 2.5f;
+        /// <summary>After a <see cref="FriendlyBout"/>: they get up before the result is shown (s), and how far from its middle people stand (m).</summary>
+        private const float UpAfter = 1.3f, OnlookersStand = 10.5f;
         /// <summary>Men put on the field in one frame.</summary>
         private const int PerFrame = 6;
 
@@ -54,6 +57,8 @@ namespace MedievalCombat.Battles
         private Strays _strays;
         private Siege _siege;
         private Spectator _spectator;
+        private Onlookers _onlookers;
+        private bool _isUp;
         private PlayerOrders _orders;
         private MeleeCombatant _player;
         private PlayerInputReader _reader;
@@ -210,7 +215,7 @@ namespace MedievalCombat.Battles
 
             yield return null; // the place has been built
             ClearTheField(); // again: a town builds itself anew at the start
-            Fortress fortress = _plan.Field == DuelField.Fortress ? FindAnyObjectByType<Fortress>() : null;
+            Fortress fortress = _plan.IsSiege ? FindAnyObjectByType<Fortress>() : null;
             if (fortress != null)
             {
                 _siege = gameObject.AddComponent<Siege>();
@@ -242,6 +247,12 @@ namespace MedievalCombat.Battles
             }
 
             Count();
+            if (_plan.Bout != null && _plan.Field != DuelField.Colosseum) // there the public is in its seats
+            {
+                _onlookers = gameObject.AddComponent<Onlookers>();
+                _onlookers.Gather(ground, _plan.Bout.Centre, OnlookersStand, _plan.Soldiers, Looks(), Stock.Found.Materials.Shadow);
+            }
+
             _orders = gameObject.AddComponent<PlayerOrders>();
             _orders.Take(_host, _player, gameObject.AddComponent<Tactics>().Take(_host, _plan.Field, _siege, _player)); // before the civilians get squads of their own: nobody orders them about
             gameObject.AddComponent<OrdersHud>().Show(_orders, () => ShowingResult);
@@ -269,6 +280,9 @@ namespace MedievalCombat.Battles
             Enter(State.Countdown);
         }
 
+        /// <summary>Those of the kind who fight: they are of the same place.</summary>
+        private int[] Looks() => _plan.Bout.Rivals.Concat(_plan.Bout.Mates).Select(foe => _plan.Soldiers.Find(foe.Look)).Where(look => look >= 0).Append(_plan.Soldiers.Find(Career.CareerData.FirstSoldier)).Distinct().ToArray();
+
         private IEnumerator DrawUp(NavGround ground, int side, bool playerRides, System.Random rng, List<Vector3> taken)
         {
             bool mine = side == 0;
@@ -285,6 +299,16 @@ namespace MedievalCombat.Battles
 
             int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
             List<List<FighterPick>> squads = Army.Muster(Army.Count(number, shares, room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, garrison);
+            if (_plan.Bout != null)
+            {
+                squads = new List<List<FighterPick>>();
+                Foe[] men = mine ? _plan.Bout.Mates : _plan.Bout.Rivals;
+                if (men.Length > 0)
+                {
+                    squads.Add(men.Select(foe => foe.Pick(_plan.Soldiers, _plan.Weapons, null)).ToList());
+                }
+            }
+
             if (!mine && _plan.AgainstBandits)
             {
                 Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
@@ -312,7 +336,7 @@ namespace MedievalCombat.Battles
                 {
                     MeleeCombatant man = picks[i].Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform,
                         places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing), _plan.Mounts);
-                    squad.Add(Brief(man, squad.Side, DuelSettings.Difficulty, rng));
+                    squad.Add(Brief(man, squad.Side, mine ? DuelSettings.Difficulty : _plan.Bout?.Difficulty ?? DuelSettings.Difficulty, rng));
                     _men[side].Add(man);
                     if (++made % PerFrame == 0)
                     {
@@ -383,7 +407,8 @@ namespace MedievalCombat.Battles
         private static readonly BodyStats s_civilian = new BodyStats { tier = SoldierTier.Civilian, health = 80f, stamina = 80f, speed = 0.95f, strength = 0.85f };
 
         private (Vector3 at, Vector3 facing) Front(bool mine, int squad, int squads) =>
-            _siege != null ? SiegeLayout.Front(_plan.Storms(mine), squad, _plan.Attackers) : BattleGround.Front(_plan.Field, mine, squad, squads);
+            _plan.Bout != null ? (_plan.Bout.Centre - _plan.Bout.Facing * (mine ? _plan.Bout.Apart : -_plan.Bout.Apart), mine ? _plan.Bout.Facing : -_plan.Bout.Facing)
+            : _siege != null ? SiegeLayout.Front(_plan.Storms(mine), squad, _plan.Attackers) : BattleGround.Front(_plan.Field, mine, squad, squads);
 
         private Vector3 Middle(bool mine) => Front(mine, 0, 1).at;
 
@@ -394,11 +419,16 @@ namespace MedievalCombat.Battles
         private void PlacePlayer(NavGround ground, bool rides, List<Vector3> taken)
         {
             (Vector3 front, Vector3 facing) = Front(true, 0, 1);
-            Vector3 place = BattleGround.Ranks(ground, front + facing * (rides ? 5f : 3f), facing, Towards(true), 3, rides, new List<Vector3>(taken))[2];
+            Vector3 place = BattleGround.Ranks(ground, front + facing * (rides ? 5f : _plan.Bout != null ? 0f : 3f), facing, Towards(true), 3, rides, new List<Vector3>(taken))[2];
             taken.Add(place);
             _player.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
             _player.Side = Sides.First;
             PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
+            if (_plan.Bout != null && _plan.Bout.Fists)
+            {
+                _combatInput.Loadout = new[] { _plan.Weapons.Get(_plan.Player.Weapon) }; // nobody draws a blade here
+            }
+
             if (rides)
             {
                 _plan.Mounts.GiveMount(_player, _plan.Player.Mount);
@@ -449,7 +479,7 @@ namespace MedievalCombat.Battles
                 _playerFell = Time.time;
                 _orders.Dismiss(); // nobody is left to tell them anything else
             }
-            else
+            else if (_plan.Bout == null)
             {
                 _fallen.Add(man);
             }
@@ -517,6 +547,35 @@ namespace MedievalCombat.Battles
             return count > 0 ? sum / count + Vector3.up * 2f : transform.position;
         }
 
+        /// <summary>It was only a trial of strength: all are on their feet again, and nobody is anybody's enemy.</summary>
+        private void GetUp()
+        {
+            _isUp = true;
+            if (_spectator.enabled)
+            {
+                _spectator.Stop();
+            }
+
+            foreach (MeleeCombatant man in _men[0].Concat(_men[1]))
+            {
+                man.Side = Sides.None;
+                if (man.TryGetComponent(out DuelistBrain brain))
+                {
+                    brain.enabled = false;
+                }
+
+                if (man.IsDead)
+                {
+                    man.Health.Revive();
+                }
+            }
+
+            if (_onlookers != null)
+            {
+                _onlookers.Shout(1f);
+            }
+        }
+
         private void HoldPlayer(bool held)
         {
             _combatInput.Suppressed = held;
@@ -539,9 +598,14 @@ namespace MedievalCombat.Battles
                 Enter(State.Fighting);
             }
 
-            if (!_spectator.enabled && Time.time >= _playerFell + WatchAfter && (_standing[0] > 0 || (GuardsCivilians && CiviliansStanding > 0)))
+            if (!_spectator.enabled && !_isUp && Time.time >= _playerFell + WatchAfter && (_standing[0] > 0 || (GuardsCivilians && CiviliansStanding > 0)))
             {
                 _spectator.Watch(this);
+            }
+
+            if (Current == State.Over && _plan.Bout != null && !_isUp && SinceState >= UpAfter)
+            {
+                GetUp();
             }
 
             if (ShowingResult)

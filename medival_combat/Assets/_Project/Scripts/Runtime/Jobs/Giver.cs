@@ -19,6 +19,8 @@ namespace MedievalCombat.Jobs
         public sealed class Person
         {
             public string Id, Name, Scene;
+            /// <summary>He has no jobs but boxing (<see cref="Bouts.Tavern"/>).</summary>
+            public bool KeepsTavern;
             /// <summary>What he says first, a line each.</summary>
             public string[] Greeting;
             public Foe Body;
@@ -70,7 +72,7 @@ namespace MedievalCombat.Jobs
         public override float NameHeight => 0.7f;
         public override bool NeedsSight => true;
         public override string Title => _person.Name;
-        public override string Trait => _self.IsDead ? "死了" : _brain.IsProvoked ? "他現在不想跟你說話" : "有工作給你";
+        public override string Trait => _self.IsDead ? "死了" : _brain.IsProvoked ? "他現在不想跟你說話" : _person.KeepsTavern ? "後面有人在打拳" : "有工作給你";
         public override string MineVerb => Listens ? "談談" : null;
         public override void UseMine() => _talk(this);
 
@@ -91,8 +93,18 @@ namespace MedievalCombat.Jobs
                 answers.Add(MenuRow.Do($"{job.Title}　{(job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival)} 枚起{done}", () => Explain(person, one, show, leave)));
             }
 
+            if (person.KeepsTavern)
+            {
+                answers.Add(MenuRow.Do("拳賽　赤手空拳，下注", () => Bouts.Tavern(person, show, leave)));
+            }
+            else
+            {
+                bool grass = person.Id == JobBook.Drill;
+                answers.Add(MenuRow.Do($"{(grass ? "到草地上切磋" : "切磋")}　不傷性命，可以多對多", () => Bouts.Ask("切磋", person.Scene, grass, null, show, leave)));
+            }
+
             answers.Add(MenuRow.Do("先不用", leave, apart: true));
-            string[] says = jobs.Count > 0 ? person.Greeting : new[] { "目前沒有工作給你，過陣子再來。" };
+            string[] says = jobs.Count > 0 || person.KeepsTavern ? person.Greeting : new[] { "目前沒有工作給你，過陣子再來。" };
             for (int i = 0; i < jobs.Count; i++) // the one he has not done yet
             {
                 if (!PlayerCareer.Current.HasDone(jobs[i].Id))

@@ -95,6 +95,36 @@ namespace MedievalCombat.Career
             }
         }
 
+        /// <summary>Puts so much down. False, and nothing paid, when he has not got it.</summary>
+        public bool TryPay(int price)
+        {
+            if (price < 0 || _data.money < price)
+            {
+                return false;
+            }
+
+            _data.money -= price;
+            Save();
+            return true;
+        }
+
+        /// <summary>He has beaten one of these in a trial of strength: they think well of him.</summary>
+        public bool HasBeaten(string soldier) => _data.beaten != null && _data.beaten.Contains(soldier);
+
+        public void Beat(IEnumerable<string> soldiers)
+        {
+            _data.beaten ??= new List<string>();
+            foreach (string soldier in soldiers)
+            {
+                if (!string.IsNullOrEmpty(soldier) && !_data.beaten.Contains(soldier))
+                {
+                    _data.beaten.Add(soldier);
+                }
+            }
+
+            Save();
+        }
+
         /// <summary>The best he has done at this place; null: he has never held it.</summary>
         public HeldPost BestAt(string post) => _data.held?.Find(one => one.post == post);
 

@@ -89,6 +89,11 @@ namespace MedievalCombat.Jobs
             }
 
             Givers = givers.ToArray();
+            if (town != null)
+            {
+                Challenge.Among(town, foe => Bouts.Ask("切磋", scene, false, foe, Show, Close));
+            }
+
             foreach ((Shop shop, Transform stand) in stands)
             {
                 _guide.Add(shop, stand);

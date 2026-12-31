@@ -24,6 +24,8 @@ namespace MedievalCombat.Jobs
         Patrol,
         /// <summary>The Germans ride into the Roman city, and he holds a place of his choice for as long as he can.</summary>
         Invasion,
+        /// <summary>A few against as many, to nobody's death (see <see cref="Bouts"/>).</summary>
+        Bout,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -86,6 +88,12 @@ namespace MedievalCombat.Jobs
         public bool Once;
         /// <summary>One of the first a beginner gets: whoever he meets on it fights as on the easy setting, whatever is picked.</summary>
         public bool Easy;
+        /// <summary>Who meets whom, where nobody is to die of it.</summary>
+        public FriendlyBout Bout;
+        /// <summary>He has put down so much of his own when he took it. It is gone if he loses; what he wins has it in it.</summary>
+        public int Stake;
+        /// <summary>Nobody pays for wounds and killed men here.</summary>
+        public bool IsFriendly => Bout != null;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
 
@@ -98,7 +106,7 @@ namespace MedievalCombat.Jobs
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Invasion => InvasionPlan.Scene,
-            JobKind.Battle => BattleSettings.SceneOf(Field),
+            JobKind.Battle or JobKind.Bout => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }

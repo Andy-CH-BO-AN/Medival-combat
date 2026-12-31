@@ -8,6 +8,10 @@
 
 兩邊各有自己的人數（5、10、25、50、100）和兵種比例（劍盾、長矛、弓、騎兵）：`BattleSettings.Size(mine)`、`Shares(mine, field)`，進場後是 `BattlePlan.Men(mine)`、`SharesOf(mine)`。敵方沒調過就跟我方一樣，`TheirsArePicked` 之後才分開存。兩邊加起來超過 50 人選單會提醒可能很卡。
 
+## 切磋和拳賽
+
+`BattlePlan.Bout`（`FriendlyBout`）不是 null 時，同一套 `BattleMatch` 改打友誼賽：人選照 `Mates`、`Rivals`，在 `Centre` 面對面開打，堡壘也不算攻城。血量歸零算出局，屍體不交給 `Fallen`，分出勝負 1.3 秒後 `GetUp` 讓所有人（和玩家）復活並變成中立。競技場以外由 `Onlookers` 圍一圈人，有人倒下就歡呼。`Fists` 時大家用 `W_Fists`，玩家滾輪也換不到武器。任務那一側見 [career.md](career.md) 的 `Bouts`。
+
 ## 編隊與陣營
 
 `Army` 生出兩邊的人：步兵、弓手、騎兵各自成隊，順序也是這樣，列隊時步兵在中間，騎兵在外側或後排（`BattleGround.Line`）。長矛兵每兩個有一個帶盾、單手拿矛。`Squad` 約十人一隊，有一個帶隊的點沿路線走，隊員站在自己的位置；碰上敵人就打，打完歸隊。一隊只算一條路，窄的地方變成一路縱隊；離隊太遠的人才自己找路，每幀能算幾條由 `Host` 分配。敵我只在 `Sides` 判斷，近戰、箭、坐騎衝撞、AI 選目標都問它：自己人的武器和箭直接穿過，坐騎把自己人推到旁邊。

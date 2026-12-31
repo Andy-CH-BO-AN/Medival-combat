@@ -1,5 +1,6 @@
 using MedievalCombat.App;
 using MedievalCombat.Arena;
+using MedievalCombat.Battles;
 using MedievalCombat.Career;
 using UnityEngine;
 
@@ -49,12 +50,26 @@ namespace MedievalCombat.Jobs
             Body = new Foe("Soldier_RomanStatesman", "W_Fists"), At = InRome(153.5f, 43f), Yaw = ToTheArena(153.5f),
         };
 
+        public static readonly Giver.Person Innkeeper = new Giver.Person
+        {
+            Id = JobBook.Innkeeper, Name = "酒館老闆", Scene = GameScenes.TownExplore, KeepsTavern = true,
+            Greeting = new[] { "要喝酒就坐，要打架就到外面。", "我這裡每天都有人想試試自己的拳頭。" },
+            Body = new Foe("Soldier_Bandit", "W_Mace"), At = new Vector3(10.4f, 0f, -16.2f), Yaw = 215f, // before his door, beside the one who hires men out
+        };
+
+        public static readonly Giver.Person RomanInnkeeper = new Giver.Person
+        {
+            Id = JobBook.RomanInnkeeper, Name = "羅馬的酒館老闆", Scene = GameScenes.MainMenu, KeepsTavern = true,
+            Greeting = new[] { "競技場沒比賽的日子，人們來我這裡找樂子。", "晚上他們把沙地借給我，只准用拳頭。" },
+            Body = new Foe("Soldier_RomanSoldierA", FriendlyBout.BareHands), At = InRome(RomanCityLayout.TavernDoor - 3.5f, 60.5f), Yaw = ToTheArena(RomanCityLayout.TavernDoor - 3.5f),
+        };
+
         /// <summary>He watches over the medieval town and the fortress: one of their guards in each.</summary>
         public static readonly Foe Knight = new Foe("Soldier_PlateKnight", "W_ArmingSword", "S_PaladinShield");
         /// <summary>The knights on foot before the keep in a siege: half of them with a mace and a shield, the others with a sword for both hands.</summary>
         public static readonly Foe KnightWithMace = new Foe(Knight.Look, "W_Mace", Knight.Shield), KnightWithLongsword = new Foe(Knight.Look, "W_Longsword");
 
-        public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan, Senator };
+        public static readonly Giver.Person[] People = { Captain, Drill, Jarl, Castellan, Senator, Innkeeper, RomanInnkeeper };
 
         private static Vector3 InRome(float degrees, float out0) => ColosseumLayout.Point(degrees * Mathf.Deg2Rad, out0);
 
