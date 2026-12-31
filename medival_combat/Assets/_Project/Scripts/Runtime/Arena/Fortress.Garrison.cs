@@ -356,13 +356,13 @@ namespace MedievalCombat.Arena
             const float gateMiddle = (-L.WallThick + 2.9f) * 0.5f;
             foreach (L.Gate gate in L.Gates)
             {
-                float spread = gate.TowerHalf > 2.1f ? 1.1f : 0.95f;
+                float spread = gate.TowerHalf > 2.1f ? 0.95f : 0.8f;
                 foreach (float side in new[] { -1f, 1f })
                 {
                     float cx = side * (gate.ClearHalf + gate.TowerHalf);
                     foreach (float ox in new[] { 0f, -spread, spread })
                     {
-                        Vector3 at = gate.Position + gate.Rotation * new Vector3(cx + ox, gate.TowerTop + 0.04f, gateMiddle + 1.65f);
+                        Vector3 at = gate.Position + gate.Rotation * new Vector3(cx + ox, gate.TowerTop + 0.04f, gateMiddle + 1.25f);
                         yield return (at, gate.Rotation * Vector3.forward, gate.Side);
                     }
                 }
@@ -385,8 +385,8 @@ namespace MedievalCombat.Arena
                     bool square = corner.Tower == L.Tower.Square;
                     Vector3 center = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? SquareOut : RoundOut);
                     float floorY = square ? 9.64f : 8.4f + i % 3 * 0.55f + 0.22f;
-                    const float r = 2.55f;
-                    foreach (float deg in new[] { 0f, -38f, 38f })
+                    const float r = 2.2f;
+                    foreach (float deg in new[] { 0f, -42f, 42f })
                     {
                         Vector3 dir = turn * Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
                         yield return (center + dir * r + Vector3.up * floorY, dir, gate.Side);

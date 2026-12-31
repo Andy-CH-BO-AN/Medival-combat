@@ -258,16 +258,17 @@ namespace MedievalCombat.Sieges
         {
             var gateSides = new HashSet<int>(FortressLayout.Gates.Select(g => g.Side));
             var stormedSides = new HashSet<int>(_storms.Select(s => s.Place.Side));
-            var posts = new List<(Vector3 at, Vector3 facing)>();
+            var posts = new List<(Vector3 at, Vector3 facing, bool tower)>();
 
             // 1. Gatehouse flanking towers and adjacent corner watchtowers (stormed gates first).
+            //    Narrow spiral tower stairs do not always bake into the yard NavMesh, so tower decks do not require IsReachable.
             foreach (var p in _fortress.GateTowerArcherPosts()
                 .OrderBy(p => stormedSides.Contains(p.side) ? 0 : 1)
                 .ThenBy(p => FromTheStorms(p.at)))
             {
-                if (!posts.Exists(o => (o.at - p.at).sqrMagnitude < 0.8f * 0.8f))
+                if (!posts.Exists(o => (o.at - p.at).sqrMagnitude < 0.7f * 0.7f))
                 {
-                    posts.Add((p.at, p.facing));
+                    posts.Add((p.at, p.facing, true));
                 }
             }
 
@@ -283,22 +284,46 @@ namespace MedievalCombat.Sieges
             {
                 if (!posts.Exists(o => (o.at - p.at).sqrMagnitude < ArchersApart * ArchersApart))
                 {
-                    posts.Add((p.at, p.facing));
+                    posts.Add((p.at, p.facing, false));
                 }
             }
 
+            var used = new List<Vector3>();
             int next = 0;
             foreach (DuelistBrain man in _defenders)
             {
                 while (man.Self.IsArcher && next < posts.Count)
                 {
-                    (Vector3 at, Vector3 facing) = posts[next++];
-                    if (!NavGround.Current.TryPlace(at, false, out Vector3 place, 0.8f)
+                    (Vector3 at, Vector3 facing, bool tower) = posts[next++];
+                    Vector3 place;
+                    if (tower)
+                    {
+                        // Stand on the tower deck itself, even if NavMesh shrinks away from the parapet or spiral stairs.
+                        if (NavGround.Current.TryPlace(at, false, out Vector3 near, 1.2f) && Mathf.Abs(near.y - at.y) < 0.6f)
+                        {
+                            place = near;
+                        }
+                        else if (Physics.Raycast(at + Vector3.up * 0.8f, Vector3.down, out RaycastHit hit, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                        {
+                            place = hit.point;
+                        }
+                        else
+                        {
+                            continue;
+                        }
+
+                        if (used.Exists(u => (u - place).sqrMagnitude < 0.7f * 0.7f))
+                        {
+                            continue;
+                        }
+                    }
+                    else if (!NavGround.Current.TryPlace(at, false, out place, 0.8f)
                         || !NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
                     {
                         continue; // nobody could ever get at him there
                     }
 
+                    used.Add(place);
                     man.Hold(new Station { Place = place, Facing = facing, Rooted = true });
                     // He is up there already.
                     man.GetComponent<Characters.FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
@@ -766,7 +791,8 @@ namespace MedievalCombat.Sieges
 
                 if (man.Station.Rooted)
                 {
-                    if (intruders && man.Opponent == null && man.SeesNobodyFor > ArcherWaits)
+                    if (intruders && man.Opponent == null && man.SeesNobodyFor > ArcherWaits
+                        && NavGround.Current.IsReachable(man.transform.position, SiegeLayout.Anchor(false), false))
                     {
                         man.Hold(null);
                     }
