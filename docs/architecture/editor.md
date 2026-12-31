@@ -54,6 +54,8 @@ scripts/build-macos.sh --smoke
 
 產出 `medival_combat/Builds/macOS/MedievalCombat.app`（不進 git）。`--smoke` 無畫面跑 8 秒，log 有錯就失敗。細節見 skill `build-macos-app`。
 
+打包版用 IL2CPP（`ProjectSettings` 的 Standalone scripting backend），不用 Mono：人多時最花時間的是腳本，IL2CPP 跑得快很多。所以建置的電腦要裝 Unity 的「Mac Build Support (IL2CPP)」模組和 Apple 的 Command Line Tools，不用完整的 Xcode；缺了腳本會停下來說怎麼裝。編輯器裡還是 Mono，不裝也能玩和跑測試。要量效能，以打包版為準。IL2CPP 會去掉沒人用到的程式，用反射（reflection）找型別或方法的寫法可能在打包版裡找不到。
+
 ## 測試
 
 靜音跑測試，只跑跟改動相關的 suite：

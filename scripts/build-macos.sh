@@ -15,7 +15,8 @@
 # without the game in it, even if Unity reports success.
 # The Unity version comes from ProjectSettings/ProjectVersion.txt; set UNITY to
 # another editor binary to override it. The project must not be open in the
-# editor (batch mode cannot share it).
+# editor (batch mode cannot share it). The game's code is built with IL2CPP: that needs
+# Unity's module "Mac Build Support (IL2CPP)" and Apple's Command Line Tools.
 set -euo pipefail
 
 SMOKE=0
@@ -24,7 +25,7 @@ for arg in "$@"; do
   case "$arg" in
     --smoke) SMOKE=1 ;;
     --scenes) SCENES=1 ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -42,6 +43,21 @@ UNITY="${UNITY:-/Applications/Unity/Hub/Editor/$VERSION/Unity.app/Contents/MacOS
 if [ ! -x "$UNITY" ]; then
   echo "Unity $VERSION not found at $UNITY (install it with Unity Hub or set UNITY=...)" >&2
   exit 1
+fi
+
+# With IL2CPP the game's scripts take far less time than with Mono, but Unity does not bring it along.
+if sed -n '/^  scriptingBackend:/,/^  [a-z]/p' "$PROJECT/ProjectSettings/ProjectSettings.asset" | grep -q "Standalone: 1"; then
+  PLAYERS="$(dirname "$UNITY")/../../../PlaybackEngines/MacStandaloneSupport/Variations"
+  if ! ls -d "$PLAYERS"/*_il2cpp >/dev/null 2>&1; then
+    echo "Unity $VERSION has no \"Mac Build Support (IL2CPP)\" (about 0.8 GB to download)." >&2
+    echo "Add it in Unity Hub (Installs > $VERSION > Add modules), or with Unity's command line tool:" >&2
+    echo "  unity install-modules --editor-version $VERSION -m mac-il2cpp" >&2
+    exit 1
+  fi
+  if ! xcode-select -p >/dev/null 2>&1; then
+    echo "IL2CPP needs Apple's compiler. Install it with: xcode-select --install" >&2
+    exit 1
+  fi
 fi
 
 if lsof "$PROJECT/Temp/UnityLockfile" >/dev/null 2>&1; then
@@ -71,9 +87,15 @@ show_hidden_files() {
 # app, one line each; prints nothing when it is whole. An empty app can still have
 # RuntimeInitializeOnLoads.json and one level file per scene, so this looks inside them.
 missing_from_app() {
-  local data="$APP/Contents/Resources/Data" dll="MedievalCombat.Runtime.dll" scenes levels
+  local data="$APP/Contents/Resources/Data" code="MedievalCombat.Runtime" scenes levels
+  local il2cpp="$data/il2cpp_data/Metadata/global-metadata.dat"
   grep -oE "folder 'Assets/[^']*' can't be found" "$LOG" | sort -u | sed 's/^/in the Unity log: /' || true
-  [ -f "$data/Managed/$dll" ] || echo "the game's code is missing: Managed/$dll"
+  if [ -f "$il2cpp" ]; then
+    grep -qa "$code" "$il2cpp" || echo "the game's code is missing: global-metadata.dat does not name $code"
+    [ -f "$APP/Contents/Frameworks/GameAssembly.dylib" ] || echo "the game's code is missing: GameAssembly.dylib"
+  elif [ ! -f "$data/Managed/$code.dll" ]; then
+    echo "the game's code is missing: Managed/$code.dll"
+  fi
   if [ ! -f "$data/RuntimeInitializeOnLoads.json" ]; then
     echo "RuntimeInitializeOnLoads.json is missing"
   elif ! grep -q "MedievalCombat" "$data/RuntimeInitializeOnLoads.json"; then

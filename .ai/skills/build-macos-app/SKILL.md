@@ -26,6 +26,10 @@ mode, producing `medival_combat/Builds/macOS/MedievalCombat.app` (git-ignored).
 3. **In a new git worktree, clone `Library/` first.** Without it Unity imports
    every asset again before it builds. The commands are under 「新的 git worktree」
    in `docs/architecture/editor.md`.
+4. **IL2CPP.** The app is built with IL2CPP, not Mono. It needs Unity's module
+   "Mac Build Support (IL2CPP)" for this Unity version and Apple's Command Line
+   Tools (not all of Xcode). The script stops and says how to add what is missing.
+   Ask the user before installing either.
 
 ## Build
 
@@ -51,7 +55,10 @@ scripts/build-macos.sh --smoke
 - Logs: `medival_combat/Logs/build-macos.log` (build),
   `medival_combat/Logs/build-scenes.log` (`--scenes`) and
   `medival_combat/Logs/smoke-macos.log` (headless run). Read them when it fails.
-- With `Library/` in place a build takes a minute or two; run it in the foreground with a long timeout.
+- With `Library/` in place a build takes a few minutes, most of it compiling the C++ that
+  IL2CPP writes. Run it in the background and wait for it.
+- `MedievalCombat_BackUpThisFolder_ButDontShipItWithYourGame` next to the app only helps to read
+  crash logs. It is not needed to play and is not handed over.
 
 ## After building
 
