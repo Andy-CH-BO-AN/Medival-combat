@@ -90,6 +90,12 @@ namespace MedievalCombat.Tests
                 Assert.That(squad.Skip(1).Select(man => soldiers.Stats(man.Look).tier), Is.All.InRange(SoldierTier.Soldier, SoldierTier.Veteran));
             }
 
+            foreach (List<FighterPick> squad in Army.Muster(few, soldiers, weapons, mounts, new System.Random(1), garrison: true))
+            {
+                Assert.That(soldiers.Stats(squad[0].Look).tier, Is.EqualTo(SoldierTier.Hero), "heroes lead those who hold the fortress");
+                Assert.That(squad.Skip(1).Select(man => soldiers.Stats(man.Look).tier), Is.All.InRange(SoldierTier.Veteran, SoldierTier.Elite), "no common soldier holds the fortress");
+            }
+
             List<FighterPick> spears = Army.Muster(new[] { 0, 10, 0, 0 }, soldiers, weapons, mounts, new System.Random(1)).SelectMany(squad => squad).ToList();
             Assert.That(spears.Count(man => man.Shield > 0), Is.EqualTo(5), "every other spearman has a shield");
             Assert.That(spears.Select(man => weapons.Get(man.Weapon).IsTwoHanded == (man.Shield == 0)), Is.All.True, "the others need both hands");

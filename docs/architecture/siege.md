@@ -20,6 +20,7 @@
 ## 守門的人和騎士
 
 - 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推且門還沒破時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。門一破掉就立刻進攻，不等槌車推進院子；15 秒沒人碰器械也會自己判斷。
+- 守軍的素質比攻方高一級（`Army.Muster` 的 `garrison`）：一般兵從老兵和菁英抽，隊長一定是英雄。攻方跟其他會戰一樣，一般兵從士兵和老兵抽，隊長是菁英或英雄。
 - 玩家下令 3（進攻）會解除 `GuardsGate`。兩邊都沒有騎兵（`BattleSettings.MostRiders`），選單也不能選。
 - 步行的聖十字騎士（`Army.Knights`、`BattleSettings.KeepGuards`、`SiegeLayout.KeepGuard`）一半拿釘頭錘和盾、一半拿雙手長劍。10 個另外加，再從守軍裡抽十分之一（最多 10 個，頂替原本的騎兵，`BattleSettings.FromGarrison`），所以 100 個守軍時是 20 個騎士、總共 110 人。有雲梯進攻點時，一半上城牆擋雲梯（補在缺口中央，其餘缺口空位再由步兵補齊），另一半交錯排兩列封住正門門口，正門一破就跟著進攻（`Siege.GuardTheKeep`）。
 
