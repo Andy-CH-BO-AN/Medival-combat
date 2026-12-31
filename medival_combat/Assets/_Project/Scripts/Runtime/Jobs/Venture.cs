@@ -127,9 +127,12 @@ namespace MedievalCombat.Jobs
             PlayerKit.Arm(Player, stock.Weapons, own);
             if (rides)
             {
-                stock.Mounts.GiveMount(Player, own.Mount > 0 ? own.Mount : stock.Mounts.Find(LentMount));
+                stock.Mounts.GiveMount(Player, own.Mount > 0 && OnHisOwnMount ? own.Mount : stock.Mounts.Find(LentMount));
             }
         }
+
+        /// <summary>He rides what he owns, if he owns something. No: everybody rides the same.</summary>
+        protected virtual bool OnHisOwnMount => true;
 
         /// <summary>The way they look when they set out.</summary>
         protected Vector3 Ahead => new Vector3(Country.Facing.x, 0f, Country.Facing.y);

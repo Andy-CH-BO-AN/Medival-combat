@@ -2284,6 +2284,12 @@ namespace MedievalCombat.Combat
         private void ApplyDefense(MeleeCombatant defender, DefenseResult result, Vector3 point, Vector3 travelWorld,
             SurfaceKind surface = SurfaceKind.Metal)
         {
+            if (CurrentAttack == AttackKind.Lance && Blunt != null && defender._health != null)
+            {
+                Blunt(defender._health, new HitInfo(BodyZone.Arm, 0f, false, point, travelWorld, 0f, gameObject, weapon, AttackKind.Lance)); // caught on what he holds before him
+                result = DefenseResult.Blocked;
+            }
+
             ContactType type;
             switch (result)
             {
@@ -2425,6 +2431,12 @@ namespace MedievalCombat.Combat
                 ? float.PositiveInfinity
                 : baseDamage * (shaft ? weapon.ShaftDamageScale : 1f) * verdict.Multiplier * speedFactor * strength
                     * (crushed ? crushThroughDamageScale : 1f) * heart;
+            bool blunt = CurrentAttack == AttackKind.Lance && Blunt != null;
+            if (blunt)
+            {
+                (damage, lethal) = (0f, false);
+            }
+
             var hit = new HitInfo(zone, damage, lethal, candidate.Point, travelWorld,
                 contactSpeed, gameObject, weapon, CurrentAttack, shaft, verdict.Armour, strength * heart);
 
@@ -2435,7 +2447,7 @@ namespace MedievalCombat.Combat
             }
 
             owner.ApplyHit(hit);
-            if (CurrentAttack == AttackKind.Lance)
+            if (CurrentAttack == AttackKind.Lance && (!blunt || Blunt(owner, hit)))
             {
                 Unseat(owner, hit);
             }

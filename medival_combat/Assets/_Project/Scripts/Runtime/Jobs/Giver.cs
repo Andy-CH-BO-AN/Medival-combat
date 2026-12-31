@@ -156,6 +156,10 @@ namespace MedievalCombat.Jobs
                 float? best = PlayerCareer.Current.BestTime(job.Id);
                 small = best.HasValue ? $"你在這裡最快 {RaceRun.Written(best.Value)}。" : null;
             }
+            else if (job.Kind == JobKind.Joust)
+            {
+                small = $"四場全贏 {job.Completion} 枚，中途輸了照贏的場數給。";
+            }
             else
             {
                 says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");

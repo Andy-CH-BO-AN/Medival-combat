@@ -84,6 +84,17 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "想練帶騎兵？草地夠大，對手你自己挑。", "這不是演戲，他們是真的來殺你的。" },
                 Completion = 200, Survival = 66,
             },
+            new Job
+            {
+                Id = "joust", Title = "騎槍比武", Giver = Drill, Kind = JobKind.Joust, Field = DuelField.Grassland,
+                Brief = new[]
+                {
+                    "草地上架好了欄杆，四個人排隊等著被撞下馬。馬、盾牌和鈍頭的長槍都借你，沒有人會受傷。",
+                    "一場三趟。刺中盾一分，身體兩分，頭三分；撞下馬直接贏。平手就加賽。",
+                    "刺到馬扣一分，第二次就算輸。跑得越快，撞得越重，頭最容易把人撞下去。",
+                },
+                Completion = 400, Survival = 0,
+            },
             Race(true, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
             Race(false, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
 
