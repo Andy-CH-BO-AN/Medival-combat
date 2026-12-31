@@ -21,6 +21,14 @@ namespace MedievalCombat.Jobs
         private BattleMatch _battle;
         private Invasion _invasion;
 
+        private void Awake()
+        {
+            if (Duty.Job.IsVenture)
+            {
+                Venture.TakeTheField(Duty.Job);
+            }
+        }
+
         private void Start()
         {
             var controls = FindAnyObjectByType<PlayerCombatInput>();
@@ -46,6 +54,12 @@ namespace MedievalCombat.Jobs
             if (Duty.Job.Kind == JobKind.Patrol)
             {
                 gameObject.AddComponent<PatrolRun>();
+                return;
+            }
+
+            if (Duty.Job.Kind == JobKind.Race)
+            {
+                gameObject.AddComponent<RaceRun>();
                 return;
             }
 

@@ -269,31 +269,8 @@ namespace MedievalCombat.Jobs
             }
             else if (goal != null)
             {
-                Mark(goal.Value);
+                Waymark.Draw(goal.Value, Player.transform.position, _line);
             }
-        }
-
-        /// <summary>Where to go, over the place itself; at the edge of the picture when it is not in it.</summary>
-        private void Mark(Vector3 goal)
-        {
-            Camera eyes = Camera.main;
-            if (eyes == null)
-            {
-                return;
-            }
-
-            Vector3 seen = eyes.WorldToScreenPoint(goal + Vector3.up * 2.6f);
-            Vector2 at = MenuStyle.FromScreen(seen);
-            if (seen.z < 0f)
-            {
-                at = new Vector2(at.x < MenuStyle.Width * 0.5f ? MenuStyle.Width : 0f, MenuStyle.Height * 0.5f); // behind him: turn this way
-            }
-
-            at.x = Mathf.Clamp(at.x, 90f, MenuStyle.Width - 90f);
-            at.y = Mathf.Clamp(at.y, 110f, MenuStyle.Height - 140f);
-            float far = Flat(goal - Player.transform.position).magnitude;
-            MenuStyle.Word(new Rect(at.x - 100f, at.y - 34f, 200f, 32f), "◆", _line, MenuStyle.Gold);
-            MenuStyle.Word(new Rect(at.x - 100f, at.y - 6f, 200f, 32f), $"{far:0} m", _line, 0.85f);
         }
     }
 }

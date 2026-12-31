@@ -542,20 +542,20 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                bool presses = PushesOn, halts = Station != null || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
+                bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
                 if (left < 3f && _straight && halts)
                 {
                     _self.LowerLance();
                     StandInPlace(facing);
                 }
-                else if ((left < 3f && _straight) || left < 0.1f || (!alone && (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left))))
+                else if ((left < 3f && _straight) || left < 0.1f || (!alone && !races && (presses ? BehindAFriend(to / left, WaitsHisTurn) : BehindAFriend(to / left))))
                 {
                     StopRiding();
                     _stuckFor = presses ? 0f : _stuckFor;
                 }
                 else
                 {
-                    Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
+                    Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (races && left > 3f) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
                         // to where he is to stand he comes so that he can stop there
                         Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }

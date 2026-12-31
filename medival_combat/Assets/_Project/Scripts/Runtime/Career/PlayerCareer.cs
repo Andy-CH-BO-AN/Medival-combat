@@ -145,6 +145,26 @@ namespace MedievalCombat.Career
             return longer;
         }
 
+        /// <summary>His best time in this race (s); null: he has never come home from it.</summary>
+        public float? BestTime(string race) => _data.raced?.Find(one => one.race == race)?.seconds;
+
+        /// <summary>He has come home from this race in so many seconds.</summary>
+        /// <returns>True: faster than ever before, and not for the first time.</returns>
+        public bool RememberTime(string race, float seconds)
+        {
+            _data.raced ??= new List<RaceTime>();
+            RaceTime best = _data.raced.Find(one => one.race == race);
+            bool faster = best != null && seconds < best.seconds;
+            if (best == null)
+            {
+                _data.raced.Add(best = new RaceTime { race = race, seconds = seconds });
+            }
+
+            best.seconds = Math.Min(best.seconds, seconds);
+            Save();
+            return faster;
+        }
+
         public bool HasDone(string job) => _data.done.Contains(job);
 
         public int Level(Skill skill) => Skills.LevelAt(Points(skill));

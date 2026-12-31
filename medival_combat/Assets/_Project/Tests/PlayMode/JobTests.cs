@@ -74,7 +74,7 @@ namespace MedievalCombat.Tests
                 CheckMan(person.Body);
             }
 
-            foreach (Foe man in Germans.Each().Concat(Romans.Each()).Concat(Bouts.Each()))
+            foreach (Foe man in Germans.Each().Concat(Romans.Each()).Concat(Bouts.Each()).Concat(RaceRun.Each()))
             {
                 CheckMan(man);
             }

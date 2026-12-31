@@ -19,6 +19,8 @@ namespace MedievalCombat.AI
         public bool Rooted;
         /// <summary>It is his place in what his whole squad has been told to do: he still does as it is told.</summary>
         public bool WithHisSquad;
+        /// <summary>He is on his way through and does not stop there: he rides as fast as he can, and waits for nobody in front of him.</summary>
+        public bool Races;
         /// <summary>What he works at there with others, if anything; the place then goes along with it, this fast (m/s).</summary>
         public Handhold Work;
         public Vector3 Velocity;

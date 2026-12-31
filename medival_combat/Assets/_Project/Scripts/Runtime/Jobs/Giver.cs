@@ -86,11 +86,31 @@ namespace MedievalCombat.Jobs
         {
             List<Job> jobs = JobBook.From(person.Id, PlayerCareer.Current);
             var answers = new MenuList();
-            foreach (Job job in jobs)
+            List<Job> races = jobs.FindAll(job => job.Kind == JobKind.Race);
+            jobs.RemoveAll(races.Contains);
+            void List(MenuList under, IEnumerable<Job> which, Action back)
             {
-                Job one = job;
-                string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "";
-                answers.Add(MenuRow.Do($"{job.Title}　{(job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival)} 枚起{done}", () => Explain(person, one, show, leave)));
+                foreach (Job job in which)
+                {
+                    Job one = job;
+                    string done = PlayerCareer.Current.HasDone(job.Id) ? "（做過）" : "", from = job.Kind == JobKind.Race ? "第一名 " : "", on = job.Kind == JobKind.Race ? "" : "起";
+                    int pays = job.Kind == JobKind.Invasion ? job.Completion : job.Completion + job.Survival;
+                    under.Add(MenuRow.Do($"{job.Title}　{from}{pays} 枚{on}{done}", () => Explain(person, one, show, back, leave)));
+                }
+            }
+
+            List(answers, jobs, () => Offer(person, show, leave));
+            if (races.Count > 0)
+            {
+                void Races()
+                {
+                    var which = new MenuList();
+                    List(which, races, Races);
+                    which.Add(MenuRow.Do("回上一頁", () => Offer(person, show, leave), apart: true));
+                    show("比賽", new[] { "從廣場跑到城外很遠的地方，再跑回來。路上不太平。" }, which);
+                }
+
+                answers.Add(MenuRow.Do("比賽　騎坐騎，或自己跑", Races));
             }
 
             if (person.KeepsTavern)
@@ -117,7 +137,7 @@ namespace MedievalCombat.Jobs
             show(person.Name, says, answers);
         }
 
-        private static void Explain(Person person, Job job, Page show, Action leave)
+        private static void Explain(Person person, Job job, Page show, Action back, Action leave)
         {
             var says = new List<string>(job.Brief);
             string small = null;
@@ -128,6 +148,12 @@ namespace MedievalCombat.Jobs
             else if (job.Kind == JobKind.Invasion)
             {
                 small = $"守住 {job.Completion} 枚，殺敵和保住元老另計。"; // the rest is on the page of the result
+            }
+            else if (job.Kind == JobKind.Race)
+            {
+                says.Add($"第一名 {job.Completion} 枚，第二名一半，第三名四分之一；每殺一人 {Payslip.PerKill} 枚，沒跑完也照給。");
+                float? best = PlayerCareer.Current.BestTime(job.Id);
+                small = best.HasValue ? $"你在這裡最快 {RaceRun.Written(best.Value)}。" : null;
             }
             else
             {
@@ -151,7 +177,7 @@ namespace MedievalCombat.Jobs
                     leave();
                     Duty.Accept(job);
                 }))
-                .Add(MenuRow.Do(job.No, () => Offer(person, show, leave))), small);
+                .Add(MenuRow.Do(job.No, back)), small);
         }
 
         /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
@@ -184,7 +210,7 @@ namespace MedievalCombat.Jobs
                 }
                 else
                 {
-                    Explain(person, job, show, leave);
+                    Explain(person, job, show, () => Offer(person, show, leave), leave);
                 }
             }, apart: true));
             show(gates ? "守哪一道門？" : "你要守哪裡？", new[] { $"他們{JobBook.Spoken(InvasionRoads.Gates)}座門一起攻，每一座都一樣多人。" }, answers);

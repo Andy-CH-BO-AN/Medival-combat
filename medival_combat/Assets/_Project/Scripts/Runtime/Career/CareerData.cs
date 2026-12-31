@@ -14,6 +14,15 @@ namespace MedievalCombat.Career
         public int kills;
     }
 
+    /// <summary>The best time he has run or ridden one of the races in.</summary>
+    [Serializable]
+    public sealed class RaceTime
+    {
+        /// <summary>The race (<see cref="Jobs.Job.Id"/>).</summary>
+        public string race = "";
+        public float seconds;
+    }
+
     /// <summary>
     /// What a career comes to, as it is written to disk. Things are named by their assets (a soldier's prefab,
     /// a weapon's definition), never by their place in a list, so lists may be put in another order; an asset
@@ -56,6 +65,8 @@ namespace MedievalCombat.Career
         public int[] practice = new int[Skills.Count];
         /// <summary>The best he has done at each place he has held against the Germans.</summary>
         public List<HeldPost> held = new List<HeldPost>();
+        /// <summary>His best time in each race he has come home from.</summary>
+        public List<RaceTime> raced = new List<RaceTime>();
         /// <summary>Soldiers he has beaten in a trial of strength, by the names of their bodies.</summary>
         public List<string> beaten = new List<string>();
         /// <summary>The messenger has been to see him.</summary>

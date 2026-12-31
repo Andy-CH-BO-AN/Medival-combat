@@ -77,7 +77,7 @@ namespace MedievalCombat.Modes
                 PlayerKit.Arm(player.GetComponent<MeleeCombatant>(), weapons, PlayerKit.Pick(soldiers, weapons, mounts), strolls);
             }
 
-            if (mounts != null && player != null)
+            if (mounts != null && player != null && Duty.Job?.IsVenture != true) // else he gets it in the square, or none
             {
                 _player = player.GetComponent<MeleeCombatant>();
                 _mount = mounts.GiveMount(_player, PlayerKit.Pick(soldiers, weapons, mounts).Mount);

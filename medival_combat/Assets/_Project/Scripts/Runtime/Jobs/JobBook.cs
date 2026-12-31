@@ -70,6 +70,11 @@ namespace MedievalCombat.Jobs
                 Completion = 200, Survival = 70,
             },
 
+            Race(true, Captain, DuelField.MedievalTown, "town", 5, 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
+            Race(false, Captain, DuelField.MedievalTown, "town", 5, 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
+            Race(true, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
+            Race(false, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
+
             Lesson(0, "sword", "新兵訓練：刀劍", 60, "去訓練場把木樁砍倒。百夫長會教你怎麼揮。"),
             Lesson(1, "bow", "新兵訓練：弓箭", 60, "去訓練場射中一個靶。弓在架上，借你用。"),
             Lesson(2, "lance", "新兵訓練：騎槍", 80, "騎上馬，放平長槍撞倒一個草人。馬和長槍都借你。"),
@@ -116,6 +121,11 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "煙是從西北邊的樹林來的，結冰的小溪旁邊。連頭子十六個。", "我帶四個人。順著雪地上的路走進去，先殺頭子。" },
                 Completion = 280, Survival = 90,
             },
+
+            Race(true, Jarl, DuelField.VikingTown, "viking", 5, 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
+            Race(false, Jarl, DuelField.VikingTown, "viking", 5, 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
+            Race(true, Castellan, DuelField.Fortress, "fortress", 5, 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
+            Race(false, Castellan, DuelField.Fortress, "fortress", 5, 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
 
             new Job
             {
@@ -176,6 +186,9 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 800, Survival = 200,
             },
+            Race(true, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
+            Race(false, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
+
             new Job
             {
                 Id = "germanic_invasion", Title = "日耳曼人來了", Giver = Senator, Kind = JobKind.Invasion, Field = DuelField.Colosseum,
@@ -218,6 +231,18 @@ namespace MedievalCombat.Jobs
         {
             Id = "lesson_" + id, Title = title, Giver = Drill, Kind = JobKind.Lesson, Lesson = number, Once = true, Easy = true,
             Brief = new[] { brief }, Completion = pays, Survival = 0,
+        };
+
+        /// <summary>The same way in the saddle and on foot; who has no mount is lent a horse.</summary>
+        private static Job Race(bool riding, string giver, DuelField field, string id, int against, int pays, string brief) => new Job
+        {
+            Id = (riding ? "ride_" : "run_") + id, Title = riding ? "坐騎比賽" : "路跑比賽", Giver = giver, Kind = JobKind.Race, Field = field, OnFoot = !riding, Racers = against,
+            Brief = new[]
+            {
+                brief, $"{Spoken(against)}個人跟你比。每個檢查點都要到，那裡都有散兵，他們見人就打。",
+                riding ? "馬快就跑得贏，但越快的越不耐打。坐騎死了就用跑的，或搶一匹沒人騎的。沒有坐騎，我借你一匹馬。" : "全程用跑的。穿得重跑得慢，穿得輕挨不了幾刀。",
+            },
+            Completion = pays, Survival = 0,
         };
 
         public static Job Find(string id) => Array.Find(All, job => job.Id == id);
