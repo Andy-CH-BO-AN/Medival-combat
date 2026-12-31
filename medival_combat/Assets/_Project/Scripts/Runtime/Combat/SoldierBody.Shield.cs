@@ -56,13 +56,34 @@ namespace MedievalCombat.Combat
         private float _shieldTipped, _shieldLifted;
         private float _shieldAside;   // carried towards the shoulder, for the arm to reach it
         private float _shieldFront;   // how far in front of the eyes the grip must be to clear the body
+        private bool _shieldLeft;     // he held it without looking to his body
+
+        /// <summary>
+        /// Nobody sees him and he is some way off (he moves on only every few frames): he holds it where he means to, whether
+        /// a thigh goes through it or not. To look at every spot of the body behind it takes longer than all the rest he does
+        /// with his weapons. As with the hands (<see cref="LeavesHands"/>), not when the camera is just turning to him.
+        /// </summary>
+        private bool LeavesShield => !firstPerson && _combatant.Beat.Every > 1 && !Glance.FallsOn(transform.position);
 
         /// <summary>Called by the fighter once this frame's animation has posed the body, before the arms reach.</summary>
         /// <param name="pose">Where the fighter would hold it (view space).</param>
         private Pose HoldShieldClear(Pose pose)
         {
             Pose plain = _combatant.BodyClearance.InLeftReach(pose);
-            if (Time.time > _shieldPosedAt + _elapsed * 1.5f)
+            if (LeavesShield)
+            {
+                _shieldLeft = true;
+                return plain;
+            }
+
+            // Seen again he has it clear of him at once, and does not first take it up.
+            bool atOnce = _shieldLeft;
+            _shieldLeft = false;
+            if (atOnce)
+            {
+                _shieldTaken = 1f;
+            }
+            else if (Time.time > _shieldPosedAt + _elapsed * 1.5f)
             {
                 _shieldTaken = 0f; // he was down, or had both hands on another weapon
             }
@@ -99,7 +120,7 @@ namespace MedievalCombat.Combat
             // Held no higher than when it is raised to block: his eyes stay over the rim.
             float mostLift = Mathf.Max(0f, shieldRaisedPosition.y - pose.position.y) * (1f - _high);
             float at = Vector3.Dot(grip - eyes, ahead);
-            if (_shieldTaken <= 0f)
+            if (_shieldTaken <= 0f || atOnce)
             {
                 (_shieldTip, _shieldLift, _shieldTipped, _shieldLifted, _shieldAside, _shieldFront) = (0, 0, 0f, 0f, 0f, at);
                 _shieldChosenAt = Time.time - ChooseEvery * Mathf.Repeat(transform.position.x, 1f); // not a whole army in one frame
@@ -108,13 +129,13 @@ namespace MedievalCombat.Combat
             float outNow = Mathf.Max(0f, _shieldFront - at);
             Vector3 aheadInShield = Quaternion.Inverse(rotation) * ahead;
             Vector3 upInShield = Quaternion.Inverse(rotation) * up;
-            if (Time.time >= _shieldChosenAt + ChooseEvery)
+            if (atOnce || Time.time >= _shieldChosenAt + ChooseEvery)
             {
                 _shieldChosenAt = Time.time;
                 ChooseShieldHold(back, grip, shoulder, reach, mostLift, outNow, aheadInShield, upInShield);
             }
 
-            float dt = _elapsed;
+            float dt = atOnce ? 10f : _elapsed;
             _shieldTipped = GiveWay(_shieldTipped, ShieldTips[_shieldTip], ShieldTipSpeed * dt, ShieldUntipSpeed * dt);
             _shieldLifted = GiveWay(_shieldLifted, ShieldLifts[_shieldLift], ShieldLiftSpeed * dt, ShieldLowerSpeed * dt);
             float lifted = Mathf.Min(_shieldLifted, mostLift);

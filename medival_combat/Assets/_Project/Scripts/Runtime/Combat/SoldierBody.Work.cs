@@ -57,6 +57,18 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>An arm on a bar he only just gets to is stretched so far (share of its length).</summary>
+        private const float NearlyStraight = 0.95f;
+
+        /// <summary>The least way along a bar to a place on it that is within reach of the shoulder; where none is, to the nearest.</summary>
+        private static float AlongToReach(Vector3 toShoulder, Vector3 bar, float reach)
+        {
+            float nearest = Vector3.Dot(toShoulder, bar);
+            float aside = toShoulder.sqrMagnitude - nearest * nearest;
+            float within = Mathf.Sqrt(Mathf.Max(0f, reach * reach - aside));
+            return Mathf.Clamp(0f, nearest - within, nearest + within);
+        }
+
         private void HandsAtWork()
         {
             Handhold hold = _combatant.AtWork;
@@ -72,6 +84,12 @@ namespace MedievalCombat.Combat
                 if (Vector3.Dot(handle, transform.right + transform.forward * 0.5f) < 0f)
                 {
                     handle = -handle; // thumbs inwards, whichever side of it he stands on
+                }
+
+                if (_keepsPose)
+                {
+                    // It has gone on and he has not yet: he has hold of it as far along as he gets.
+                    at += handle * AlongToReach(arm.Shoulder - at, handle, arm.Length * NearlyStraight);
                 }
 
                 arm.Clip = default;

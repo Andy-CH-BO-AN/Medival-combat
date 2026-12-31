@@ -568,7 +568,7 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// He is posed this often (s) while he only stands or walks about; 0: every frame. For those who are seen
         /// from far away or not at all. In between he keeps the pose he has, and whoever fights, falls or climbs
-        /// is posed every frame whatever this says.
+        /// is posed every frame whatever this says; but see <see cref="IsUnminded"/>.
         /// </summary>
         public float PoseEvery { get; set; }
 
@@ -582,10 +582,24 @@ namespace MedievalCombat.Combat
         private int _posedIn, _posedBefore; // the frame in which he was last posed, and the one before that
 
         /// <summary>Nothing about him has to be right to the frame.</summary>
-        private bool IsCalm => !firstPerson && !_climbs && !_works && _slung <= 0f && _animWeight >= 1f && _upperWeight <= 0f && _kickWeight <= 0f
+        private bool IsCalm => !firstPerson && !_climbs && _animWeight >= 1f && _kickWeight <= 0f
             && !_mannequin.IsLimp && !_mannequin.IsGettingUp && _mannequin.CurrentLeanDegrees <= 0.01f && _combatant != null && !_combatant.IsDead
-            && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.BodySwingWeight <= 0f
-            && SitsOrStands && _combatant.OnLadder == null && _combatant.AtWork == null && !_combatant.HandlesScabbard;
+            && (IsIdle || (IsUnminded && (IsHardAtWork || IsShooting)))
+            && _combatant.BodySwingWeight <= 0f && SitsOrStands && _combatant.OnLadder == null && !_combatant.HandlesScabbard;
+
+        private bool IsIdle => !_works && _slung <= 0f && _upperWeight <= 0f && _combatant.CurrentPhase == MeleeCombatant.Phase.Idle && _combatant.AtWork == null;
+
+        /// <summary>
+        /// Nobody sees him, and nothing is near enough to meet his limbs (<see cref="Mannequin.PutLimbsAway"/>). The engine he
+        /// pushes and the arrows he looses go their way without his body, so it need not keep up with them.
+        /// </summary>
+        private bool IsUnminded => _mannequin.AreLimbsAway && _combatant.Beat.Every > 1;
+
+        /// <summary>His hands have been on it for a while.</summary>
+        private bool IsHardAtWork => _works && _slung >= 1f && _stoop >= 1f && _combatant.AtWork != null;
+
+        private bool IsShooting => !_works && _slung <= 0f && _combatant.HasBow && _combatant.AtWork == null
+            && (_combatant.CurrentPhase == MeleeCombatant.Phase.Idle || (_combatant.IsAttacking && _combatant.CurrentAttack == AttackKind.Shot));
 
         /// <summary>Not getting on or off, and what he rides is alive.</summary>
         private bool SitsOrStands => _combatant.Ride == null || (!_combatant.Ride.IsDead && _combatant.Ride.Rider != null && _combatant.Ride.Rider.Seated >= 1f);
@@ -755,8 +769,15 @@ namespace MedievalCombat.Combat
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Poses);
             if (_keepsPose)
             {
-                if (_handsLeft && Glance.FallsOn(transform.position))
+                bool leftShield = _shieldLeft && _combatant.ShieldActive;
+                if ((_handsLeft || leftShield) && !_mannequin.IsLimp && !_mannequin.IsGettingUp && Glance.FallsOn(transform.position))
                 {
+                    if (leftShield)
+                    {
+                        _combatant.PlaceShield(); // before the hand that holds it
+                    }
+
+                    LookForWork(standing: true); // he may have let go of it since he was last posed
                     TakeUpHands();
                     ReachOut();
                     LeadMannequin();
@@ -1127,11 +1148,11 @@ namespace MedievalCombat.Combat
         /// <summary>
         /// Nobody sees him and he is some way off (he moves on only every few frames): his arms stay as the animation has
         /// them and do not reach for his weapon, which takes longer than all the rest of his pose. The weapon does not hang
-        /// on them, it goes its way all the same. Not on a ladder, at work or with his shield overhead, nor on the way from
-        /// one to the other; nor when the camera is just turning to him.
+        /// on them, it goes its way all the same. Not on a ladder or with his shield overhead, nor on the way from one to the
+        /// other or to his work; nor when the camera is just turning to him.
         /// </summary>
-        private bool LeavesHands(bool standing) => standing && _combatant != null && _combatant.Beat.Every > 1 && !_climbs && !_works
-            && _slung <= 0f && _overhead <= 0f && Time.time > _handsChanged + HandsChange && !_combatant.HandlesScabbard
+        private bool LeavesHands(bool standing) => standing && _combatant != null && _combatant.Beat.Every > 1 && !_climbs
+            && (_works ? _slung >= 1f : _slung <= 0f) && _overhead <= 0f && Time.time > _handsChanged + HandsChange && !_combatant.HandlesScabbard
             && !Glance.FallsOn(transform.position);
 
         /// <summary>Seen again he takes hold afresh, and not from where he had his hands before.</summary>

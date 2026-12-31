@@ -1538,6 +1538,15 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>His body is only now asked to hold it clear of itself (see <see cref="HoldShield"/>).</summary>
+        internal void PlaceShield()
+        {
+            if (ShieldActive)
+            {
+                ApplyShieldPose();
+            }
+        }
+
         private void ApplyShieldPose()
         {
             if (shieldRig != null && !WeaponPoseSuspended)
