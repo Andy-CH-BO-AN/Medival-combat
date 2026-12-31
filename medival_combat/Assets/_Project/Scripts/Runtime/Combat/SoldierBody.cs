@@ -755,6 +755,13 @@ namespace MedievalCombat.Combat
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Poses);
             if (_keepsPose)
             {
+                if (_handsLeft && Glance.FallsOn(transform.position))
+                {
+                    TakeUpHands();
+                    ReachOut();
+                    LeadMannequin();
+                }
+
                 return;
             }
 
@@ -833,7 +840,16 @@ namespace MedievalCombat.Combat
             LookAlongArrow(bowAiming);
             TurnBehindSpear(standing && !_climbs && !_works);
             MeasureShoulders();
-            ReachOut();
+            if (LeavesHands(standing))
+            {
+                _handsLeft = true;
+            }
+            else
+            {
+                TakeUpHands();
+                ReachOut();
+            }
+
             if (standing)
             {
                 LeadMannequin();
@@ -1100,6 +1116,29 @@ namespace MedievalCombat.Combat
                 ? Mathf.Max(0f, transform.InverseTransformPoint(chest.position).z - _chestRestZ)
                 : 0f;
             MeasureCarry(clearance, view);
+        }
+
+        private bool _handsLeft;
+
+        /// <summary>
+        /// Nobody sees him and he is some way off (he moves on only every few frames): his arms stay as the animation has
+        /// them and do not reach for his weapon, which takes longer than all the rest of his pose. The weapon does not hang
+        /// on them, it goes its way all the same. Not on a ladder, at work or with his shield overhead, nor on the way from
+        /// one to the other; nor when the camera is just turning to him.
+        /// </summary>
+        private bool LeavesHands(bool standing) => standing && _combatant != null && _combatant.Beat.Every > 1 && !_climbs && !_works
+            && _slung <= 0f && _overhead <= 0f && Time.time > _handsChanged + HandsChange && !_combatant.HandlesScabbard
+            && !Glance.FallsOn(transform.position);
+
+        /// <summary>Seen again he takes hold afresh, and not from where he had his hands before.</summary>
+        private void TakeUpHands()
+        {
+            if (_handsLeft)
+            {
+                _handsLeft = false;
+                _right?.ResetGrip();
+                _left?.ResetGrip();
+            }
         }
 
         private void PlaceHands()
