@@ -153,6 +153,69 @@ namespace MedievalCombat.Tests
             Assert.That(peak - startY, Is.GreaterThan(0.6f), "well off the ground: at 60 frames a second it is 1.1 m");
         }
 
+        /// <summary>In a crowd whoever stands still does without his controller (Thrift): nobody may walk through him for that.</summary>
+        [UnityTest]
+        public IEnumerator WhoHasTakenRoot_StillBarsTheWay()
+        {
+            yield return TakeRoot();
+            var walker = new GameObject("Walker").AddComponent<CharacterController>();
+            try
+            {
+                (walker.height, walker.radius, walker.center) = (1.8f, 0.3f, Vector3.up * 0.9f);
+                walker.enabled = false;
+                walker.transform.position = _player.transform.position + Vector3.back * 1.5f;
+                walker.enabled = true;
+                for (int i = 0; i < 40; i++)
+                {
+                    walker.Move(Vector3.forward * 0.1f);
+                    yield return null;
+                }
+
+                Assert.That(_motor.IsRooted, Is.True, "he stood there all the time");
+                Assert.That(_player.transform.position.z - walker.transform.position.z, Is.GreaterThan(0.5f), "the other one came to a stop before him");
+            }
+            finally
+            {
+                Object.Destroy(walker.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WhoHasTakenRoot_WalksWhenHeWantsTo_AndFallsWhenTheGroundGoes()
+        {
+            yield return TakeRoot();
+            Vector3 start = _player.transform.position;
+            Press(_keyboard.wKey);
+            float end = Time.time + 1f;
+            while (_player.transform.position.z < start.z + 0.5f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he does not get away from where he stood");
+                yield return null;
+            }
+
+            Release(_keyboard.wKey);
+            yield return TakeRoot();
+            _floor.SetActive(false);
+            end = Time.time + 1.5f;
+            while (_player.transform.position.y > start.y - 0.5f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he hangs in the air");
+                yield return null;
+            }
+        }
+
+        private IEnumerator TakeRoot()
+        {
+            yield return SettleOnGround();
+            (_motor.RestEvery, _motor.MayTakeRoot) = (0.2f, true);
+            float end = Time.time + 3f;
+            while (!_motor.IsRooted)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "he stands still and does not take root");
+                yield return null;
+            }
+        }
+
         [UnityTest]
         public IEnumerator MouseDelta_TurnsBodyAndPitchesCameraOnly()
         {

@@ -235,6 +235,11 @@ namespace MedievalCombat.Combat
         {
             IsGettingUp = false;
             Rouse();
+            if (TryGetComponent(out FirstPersonMotor motor))
+            {
+                motor.Uproot(); // his limbs know to pass by his controller, not by what stands in for it
+            }
+
             if (letGo)
             {
                 DropGear(worldPush, speed);

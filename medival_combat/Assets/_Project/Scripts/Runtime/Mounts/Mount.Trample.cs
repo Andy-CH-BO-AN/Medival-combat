@@ -234,6 +234,11 @@ namespace MedievalCombat.Mounts
 
         private void LetThrough(Health who, bool pass)
         {
+            if (pass && who.TryGetComponent(out Characters.FirstPersonMotor motor))
+            {
+                motor.Uproot();
+            }
+
             foreach (Collider theirs in who.GetComponentsInChildren<Collider>(true))
             {
                 if (theirs.isTrigger)

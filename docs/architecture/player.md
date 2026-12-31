@@ -2,7 +2,7 @@
 
 ## 移動
 
-`FirstPersonMotor`（`Scripts/Runtime/Characters/`）用 `CharacterController`。它不讀裝置：玩家的 `PlayerInputReader` 和 NPC 的 `DuelistBrain` 都呼叫 `SetMoveInput`、`AddLook`、`RequestJump`。
+`FirstPersonMotor`（`Scripts/Runtime/Characters/`）用 `CharacterController`。它不讀裝置：玩家的 `PlayerInputReader` 和 NPC 的 `DuelistBrain` 都呼叫 `SetMoveInput`、`AddLook`、`RequestJump`。人多時，站著不動的 NPC 暫時不用它，見 [battles.md](battles.md) 的「人多時省著算」。
 
 Yaw 轉全身，pitch 只轉眼睛上的鏡頭錨點。預設走路 4 m/s、衝刺 6.5 m/s，跳躍高度 1.1 m。盔甲和 `SoldierStats` 的速度倍率乘在步行速度上；騎馬時速度看坐騎。
 

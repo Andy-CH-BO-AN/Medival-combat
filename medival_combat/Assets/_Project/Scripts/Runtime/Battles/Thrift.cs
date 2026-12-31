@@ -19,7 +19,8 @@ namespace MedievalCombat.Battles
     /// not, by all the time that has gone by (see <see cref="Beat"/>).
     /// Their mounts are spared along with them, and those that run loose. The dead throw no shadow from afar either. Whoever a drawn bow is aimed at through the closed-in view counts as
     /// so much nearer (<see cref="FarSight"/>). While the frames are long the physics takes fewer and longer steps, and
-    /// in a crowd whoever nothing comes near has his limbs out of it (<see cref="Mannequin.PutLimbsAway"/>).
+    /// in a crowd whoever nothing comes near has his limbs out of it (<see cref="Mannequin.PutLimbsAway"/>), and whoever
+    /// stands still takes root (<see cref="FirstPersonMotor.MayTakeRoot"/>).
     /// </summary>
     public sealed class Thrift : MonoBehaviour
     {
@@ -409,6 +410,8 @@ namespace MedievalCombat.Battles
                     && man.Self.AtWork == null && man.Self.OnLadder == null && Flat(man.Motor.Velocity) < 0.01f && !IsEnemyWithin(man.Self, EnemyAbout);
                 man.Brain.ThinkEvery = waits ? man.Thinks * WaitingThinks : man.Thinks;
                 man.Motor.RestEvery = seen ? WaitingFeels : Mathf.Max(WaitingFeels, FramesFeels * _frame);
+                man.Motor.MayTakeRoot = MeleeCombatant.All.Count >= ManyMen && ride == null && man.Self.AtWork == null && man.Self.OnLadder == null
+                    && !man.Brain.InTestudo && !man.Brain.IsPassing && !(man.Limbs != null && (man.Limbs.IsLimp || man.Limbs.IsGettingUp));
             }
 
             man.Looks.From(far);
@@ -443,6 +446,7 @@ namespace MedievalCombat.Battles
             man.Body.PoseEvery = 0f;
             man.Brain.ThinkEvery = man.Thinks;
             man.Motor.RestEvery = 0f;
+            man.Motor.Uproot();
             man.Looks.Shade(true);
             man.Looks.Smooth(true);
         }
