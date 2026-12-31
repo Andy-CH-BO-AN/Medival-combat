@@ -138,6 +138,7 @@ namespace MedievalCombat.Jobs
         private Func<bool> _hides;
 
         /// <summary>Those who came along; the fallen too.</summary>
+        public Squad Squad { get; private set; }
         public List<MeleeCombatant> Men { get; } = new List<MeleeCombatant>();
 
         /// <summary>How this one goes into the field.</summary>
@@ -170,7 +171,7 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>Puts all of them behind him, in a squad of their own that follows him until he says otherwise. Null when he has hired nobody.</summary>
-        /// <param name="hides">Something else is on the screen.</param>
+        /// <param name="hides">Something else is on the screen. Null: somebody else sees to it that they get his orders.</param>
         public static Company Muster(Host host, NavGround ground, MeleeCombatant player, bool rides, Vector3 facing, List<Vector3> taken, Fallen fallen, System.Random rng, Func<bool> hides)
         {
             IReadOnlyList<HiredMan> hired = PlayerCareer.Current.Hired;
@@ -190,7 +191,12 @@ namespace MedievalCombat.Jobs
                 Came(hired[i], brain.Self);
             }
 
-            company.Obey(host, player, squad, hides);
+            company.Squad = squad;
+            if (hides != null)
+            {
+                company.Obey(host, player, squad, hides);
+            }
+
             return company;
         }
 
@@ -206,7 +212,7 @@ namespace MedievalCombat.Jobs
 
         private void Update()
         {
-            if (_orders.enabled && _player.IsDead)
+            if (_orders != null && _orders.enabled && _player.IsDead)
             {
                 _orders.Dismiss(); // they fight as they see fit
             }
@@ -214,7 +220,7 @@ namespace MedievalCombat.Jobs
 
         private void OnGUI()
         {
-            if (Time.time > _since + TellSeconds || MenuInput.UsingPad || _hides() || GamePause.IsPaused || Event.current.type != EventType.Repaint)
+            if (_orders == null || Time.time > _since + TellSeconds || MenuInput.UsingPad || _hides() || GamePause.IsPaused || Event.current.type != EventType.Repaint)
             {
                 return;
             }

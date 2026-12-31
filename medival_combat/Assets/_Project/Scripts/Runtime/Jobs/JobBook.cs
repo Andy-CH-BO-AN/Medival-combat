@@ -70,8 +70,20 @@ namespace MedievalCombat.Jobs
                 Completion = 200, Survival = 70,
             },
 
+            new Job
+            {
+                Id = "scouts_town", Title = "掃蕩：城外的騎馬強盜", Giver = Captain, Kind = JobKind.Scouts, Field = DuelField.MedievalTown, Mine = 15, Theirs = 20,
+                Brief = new[] { "騎馬的強盜在城外繞，分成好幾隊，專搶商隊。", "我撥一隊騎兵給你，從廣場出發。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
+                Completion = 220, Survival = 73,
+            },
             Race(true, Captain, DuelField.MedievalTown, "town", 5, 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
             Race(false, Captain, DuelField.MedievalTown, "town", 5, 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
+            new Job
+            {
+                Id = "scouts_grass", Title = "騎兵演練：草地", Giver = Drill, Kind = JobKind.Scouts, Field = DuelField.Grassland, Mine = 15, Theirs = 20,
+                Brief = new[] { "想練帶騎兵？草地夠大，對手你自己挑。", "這不是演戲，他們是真的來殺你的。" },
+                Completion = 200, Survival = 66,
+            },
             Race(true, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
             Race(false, Drill, DuelField.Grassland, "grass", 5, 120, "練武的草地，繞著外圍一整圈，回到中間。"),
 
@@ -122,8 +134,20 @@ namespace MedievalCombat.Jobs
                 Completion = 280, Survival = 90,
             },
 
+            new Job
+            {
+                Id = "scouts_viking", Title = "掃蕩：山裡下來的強盜", Giver = Jarl, Kind = JobKind.Scouts, Field = DuelField.VikingTown, Mine = 15, Theirs = 20,
+                Brief = new[] { "雪地上有馬蹄印，很多。他們從山上下來探路。", "帶我的人騎出去，一隊一隊收拾掉。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
+                Completion = 240, Survival = 80,
+            },
             Race(true, Jarl, DuelField.VikingTown, "viking", 5, 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
             Race(false, Jarl, DuelField.VikingTown, "viking", 5, 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
+            new Job
+            {
+                Id = "scouts_fortress", Title = "掃蕩：敵方斥候", Giver = Castellan, Kind = JobKind.Scouts, Field = DuelField.Fortress, Mine = 15, Theirs = 20,
+                Brief = new[] { "有人在數我的城牆有幾座塔。他們騎馬，分成好幾隊。", "帶騎士出去，一個都別放回去。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
+                Completion = 240, Survival = 80,
+            },
             Race(true, Castellan, DuelField.Fortress, "fortress", 5, 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
             Race(false, Castellan, DuelField.Fortress, "fortress", 5, 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
 
@@ -185,6 +209,12 @@ namespace MedievalCombat.Jobs
                     new Foe("Soldier_IronbloodWarlord", "W_ArmingSword", "S_DragonShield"),
                 },
                 Completion = 800, Survival = 200,
+            },
+            new Job
+            {
+                Id = "scouts_rome", Title = "掃蕩：日耳曼斥候", Giver = Senator, Kind = JobKind.Scouts, Field = DuelField.Colosseum, Mine = 15, Theirs = 20,
+                Brief = new[] { "日耳曼人的騎兵在山坡上看我們的城門什麼時候開。", "帶一隊騎兵出去，讓他們看清楚。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
+                Completion = 320, Survival = 106,
             },
             Race(true, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
             Race(false, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),

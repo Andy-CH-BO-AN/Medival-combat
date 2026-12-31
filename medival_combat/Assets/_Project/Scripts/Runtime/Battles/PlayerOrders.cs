@@ -129,8 +129,8 @@ namespace MedievalCombat.Battles
             List<Squad> standing = _squads.FindAll(s => s.Standing > 0);
             return group switch
             {
-                Group.Riders => standing.FindAll(s => s.Riding),
-                Group.Archers => standing.FindAll(s => !s.Riding && IsArchers(s)),
+                Group.Riders => standing.FindAll(s => s.Riding && !IsArchers(s)),
+                Group.Archers => standing.FindAll(IsArchers),
                 Group.Foot => standing.FindAll(s => !s.Riding && !IsArchers(s)),
                 Group.Mine when _squads.Count > 0 && _squads[0].Standing == 0 =>
                     standing.OrderBy(s => (s.Centre - _player.transform.position).sqrMagnitude).Take(1).ToList(),

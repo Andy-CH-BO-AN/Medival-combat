@@ -162,6 +162,18 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ men
 
+        /// <summary>Those he has hired, close behind him in a squad of their own; null: nobody. They have no orders yet.</summary>
+        protected Company JoinsHim()
+        {
+            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, Ahead, Taken, _fallen, Rng, null);
+            if (hired != null)
+            {
+                _mates.AddRange(hired.Men);
+            }
+
+            return hired;
+        }
+
         /// <summary>One man with his arms, and his mount if he has one, in this squad.</summary>
         protected DuelistBrain Raise(Squad squad, Foe who, Vector3 place, Vector3 facing, string name = null)
         {
