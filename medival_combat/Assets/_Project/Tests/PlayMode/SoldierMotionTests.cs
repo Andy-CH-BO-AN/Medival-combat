@@ -526,6 +526,106 @@ namespace MedievalCombat.Tests
             Assert.That(runners.Max(f => f.transform.position.z), Is.LessThan(56f), "they ran");
         }
 
+        /// <summary>In a crowd those out of sight do not keep their shields clear of their legs: they must be in the first picture they are in.</summary>
+        [UnityTest]
+        public IEnumerator WhoeverRunsOutOfSight_HasHisShieldClearOfHim_AsSoonAsTheCameraTurnsToHim()
+        {
+            IReadOnlyList<ShieldDefinition> shields = Load<WeaponCatalog>("Assets/_Project/Data/Weapons/WeaponCatalog.asset").Shields;
+            var runners = new List<MeleeCombatant>();
+            for (int i = 0; i < shields.Count; i++)
+            {
+                MeleeCombatant f = Spawn(0, "W_ArmingSword", false, i);
+                f.SetShield(shields[i]);
+                f.Beat.Every = 3;
+                runners.Add(f);
+            }
+
+            var bodies = runners.Select(WithoutArms).ToArray();
+            var eye = new GameObject("Eye") { tag = "MainCamera" }.AddComponent<Camera>();
+            _spawned.Add(eye.gameObject);
+            eye.transform.SetPositionAndRotation(runners[shields.Count / 2].transform.position + new Vector3(0f, 1.6f, 30f), Quaternion.identity); // they run away from it
+            float start = Time.time;
+            float Through(int i) => BodyThroughShield(runners[i], bodies[i], out _);
+            while (Time.time < start + 0.4f || Enumerable.Range(0, runners.Count).Max(Through) < 0.05f)
+            {
+                Assert.That(Time.time, Is.LessThan(start + 1.4f), "their shields still give way to their legs though nobody sees it");
+                runners.ForEach(f => f.GetComponent<FirstPersonMotor>().SetMoveInput(Vector2.up, true));
+                yield return null;
+            }
+
+            eye.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            yield return null;
+            for (int i = 0; i < runners.Count; i++)
+            {
+                Assert.That(Through(i), Is.LessThan(0.02f), $"{shields[i].name}: his body is in front of it");
+                float off = Vector3.Distance(runners[i].GetComponent<SoldierBody>().LeftGripPoint, runners[i].ShieldRig.position);
+                Assert.That(off, Is.LessThan(0.03f), $"{shields[i].name}: his hand is not on it");
+            }
+        }
+
+        /// <summary>
+        /// Out of sight the crew of a ladder lets its hands be, and the ladder goes on while they keep their pose: in the first
+        /// picture they are in, their hands are on it. One of them has let go of it in that very frame.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WhoeverCarriesALadderOutOfSight_HasHisHandsOnIt_AsSoonAsTheCameraTurnsToHim()
+        {
+            var crew = new List<MeleeCombatant>();
+            for (int i = 0; i <= Soldiers.Length; i++)
+            {
+                MeleeCombatant f = Spawn(i % Soldiers.Length, "W_ArmingSword", false, i);
+                var rail = new GameObject("Rail").transform;
+                _spawned.Add(rail.gameObject);
+                rail.SetPositionAndRotation(f.transform.TransformPoint(0.12f, 1f, 0f), f.transform.rotation);
+                f.TakeHold(new Handhold { On = rail, Bar = Vector3.forward, Left = new Vector3(0f, 0f, 0.3f), Right = new Vector3(0f, 0f, 0.45f), Radius = 0.045f });
+                crew.Add(f);
+            }
+
+            var eye = new GameObject("Eye") { tag = "MainCamera" }.AddComponent<Camera>();
+            _spawned.Add(eye.gameObject);
+            eye.transform.SetPositionAndRotation(crew[crew.Count / 2].transform.position + new Vector3(0f, 1.6f, 40f), Quaternion.identity);
+            float OffTheRail(MeleeCombatant f, bool right)
+            {
+                SoldierBody body = f.GetComponent<SoldierBody>();
+                Vector3 hand = right ? body.RightGripPoint : body.LeftGripPoint;
+                return Vector3.Cross(hand - f.AtWork.At(right), f.AtWork.Along).magnitude;
+            }
+
+            float end = Time.time + 2f;
+            while (crew.Any(f => OffTheRail(f, true) > 0.03f || OffTheRail(f, false) > 0.03f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "they never took hold of it");
+                yield return null;
+            }
+
+            foreach (MeleeCombatant f in crew)
+            {
+                f.Beat.Every = 3;
+                f.GetComponent<SoldierBody>().PoseEvery = 0.1f;
+                Assert.That(f.GetComponent<Mannequin>().PutLimbsAway(), Is.True, "nothing comes near his limbs");
+            }
+
+            end = Time.time + 2f;
+            while (crew.Any(f => OffTheRail(f, true) < 0.1f))
+            {
+                Assert.That(Time.time, Is.LessThan(end), "their hands still reach for it though nobody sees it");
+                yield return null;
+            }
+
+            crew.ForEach(f => f.GetComponent<SoldierBody>().PoseEvery = 10f);
+            yield return null;
+            Assert.That(crew.All(f => f.GetComponent<SoldierBody>().KeepsPose), Is.True, "they are not posed in the frame in which the camera turns");
+            crew.ForEach(f => f.AtWork.On.position += f.transform.forward * 0.4f);
+            crew[^1].LetGoOfWork();
+            eye.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            yield return null;
+            foreach (MeleeCombatant f in crew.Where(f => f.AtWork != null))
+            {
+                Assert.That(OffTheRail(f, true), Is.LessThan(0.03f), $"{Soldiers[crew.IndexOf(f)].name}: his right hand is not on the rail");
+                Assert.That(OffTheRail(f, false), Is.LessThan(0.03f), $"{Soldiers[crew.IndexOf(f)].name}: his left hand is not on the rail");
+            }
+        }
+
         [UnityTest]
         public IEnumerator TwoHandedBlock_KeepsEachHandOnItsOwnSide_EdgeToTheEnemy()
         {

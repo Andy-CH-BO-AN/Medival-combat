@@ -29,7 +29,7 @@ namespace MedievalCombat.Battles
         /// <summary>Out of sight he is posed as he should be at least this near, for his shadow and for who turns round (m).</summary>
         private const float Close = 8f;
         /// <summary>How often then (s): afar, far off and out of sight.</summary>
-        private const float PoseAfar = 1f / 15f, PoseFarOff = 1f / 8f, PoseUnseen = 0.25f;
+        private const float PoseAfar = 1f / 15f, PoseFarOff = 1f / 8f, PoseUnseen = 0.25f, PoseUnminded = 0.5f;
         /// <summary>Beyond this he throws no shadow (m), and his skin follows two bones instead of four; a little nearer it all comes back.</summary>
         private const float ShadowsTo = 45f, FineSkinTo = 30f, ComesBack = 4f;
         /// <summary>An enemy this near keeps him wide awake (m).</summary>
@@ -63,7 +63,7 @@ namespace MedievalCombat.Battles
         /// and who stands still out of sight feels for the ground at most every so many. By the seconds alone it would come
         /// round on every frame just when there is the most to do.
         /// </summary>
-        private const float FramesAfar = 1.6f, FramesFarOff = 3.5f, FramesUnseen = 5.5f, FramesFeels = 5.5f;
+        private const float FramesAfar = 1.6f, FramesFarOff = 3.5f, FramesUnseen = 5.5f, FramesUnminded = 11f, FramesFeels = 5.5f;
         /// <summary>Among so many or more, nothing has come near his limbs for so long (s): he does without them. Of so many of those looked at in one frame, for it takes a moment.</summary>
         private const int ManyMen = 80, PutAwayAFrame = 60;
         private const float DoesWithoutAfter = 3f;
@@ -393,6 +393,10 @@ namespace MedievalCombat.Battles
                 {
                     // Between two blows he may, where nobody can tell.
                     often = far > (seen ? FarOff : OutOfTouch) ? Mathf.Min(often, seen ? PoseFarOff : OftenFarOff) : 0f;
+                }
+                else if (!seen && far > OutOfTouch && ride == null && man.Limbs != null && man.Limbs.AreLimbsAway)
+                {
+                    often = Mathf.Max(PoseUnminded, FramesUnminded * _frame); // not even a blade or an arrow finds out how he stands
                 }
 
                 if (_mayPutAway > 0 && man.Limbs != null && !man.Limbs.AreLimbsAway && Time.time > man.Limbs.NeededAt + DoesWithoutAfter)
