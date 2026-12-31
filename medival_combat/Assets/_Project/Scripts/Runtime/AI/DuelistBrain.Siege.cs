@@ -160,5 +160,10 @@ namespace MedievalCombat.AI
 
         /// <summary>For so long he has seen nobody to shoot at from his place (s).</summary>
         internal float SeesNobodyFor => Time.time - _lastTarget;
+
+        private float _hadUseAt;
+
+        /// <summary>For so long he has not drawn his bow at anybody he sees, though he may (s): to catch sight of somebody for a moment does not count.</summary>
+        internal float OfNoUseFor => Time.time - _hadUseAt;
     }
 }

@@ -111,7 +111,7 @@ namespace MedievalCombat.Invasions
         {
             foreach (DuelistBrain man in _squad.Members)
             {
-                if (man != null && !man.Self.IsDead && man.SeesNobodyFor < NobodyFor)
+                if (man != null && !man.Self.IsDead && man.OfNoUseFor < NobodyFor)
                 {
                     return false;
                 }
