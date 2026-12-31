@@ -250,23 +250,43 @@ namespace MedievalCombat.Sieges
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
         /// <summary>
-        /// On walls, towers and gatehouses, the nearest to where the wall is stormed first. Nobody stands on the keep,
-        /// where the civilians hide: his place is on the wall-walk. Who finds no place up there stays with his squad.
+        /// Concentrates the defenders' archers on the two gates' watchtowers and battlements (gatehouse towers first,
+        /// then the flanking corner watchtowers, then the crenels along the two gate walls), overflowing to the nearest
+        /// other wall crenels only when those are full. Nobody stands on the keep.
         /// </summary>
         private void PostTheDefendersArchers()
         {
-            // Seen from where they come: whoever stands on the other side of the fortress is of no use.
-            List<(Vector3 at, Vector3 facing)> posts = _fortress.ArcherPosts().OrderBy(p => FromTheStorms(p.at)).ToList();
-            List<(Vector3 at, Vector3 facing)> instead = OnTheWallInstead(posts);
-            for (int i = 0, taken = 0; i < posts.Count; i++)
+            var gateSides = new HashSet<int>(FortressLayout.Gates.Select(g => g.Side));
+            var stormedSides = new HashSet<int>(_storms.Select(s => s.Place.Side));
+            var posts = new List<(Vector3 at, Vector3 facing)>();
+
+            // 1. Gatehouse flanking towers and adjacent corner watchtowers (stormed gates first).
+            foreach (var p in _fortress.GateTowerArcherPosts()
+                .OrderBy(p => stormedSides.Contains(p.side) ? 0 : 1)
+                .ThenBy(p => FromTheStorms(p.at)))
             {
-                if (FortressLayout.Keep.Holds(posts[i].at) && taken < instead.Count)
+                if (!posts.Exists(o => (o.at - p.at).sqrMagnitude < 0.8f * 0.8f))
                 {
-                    posts[i] = instead[taken++];
+                    posts.Add((p.at, p.facing));
                 }
             }
 
-            posts.RemoveAll(p => FortressLayout.Keep.Holds(p.at));
+            // 2. Battlements (crenels) on the two gate walls first, then overflow to other walls if needed.
+            var crenels = _fortress.CrenelPosts()
+                .Where(p => !_storms.Exists(s => !s.Place.IsGate && s.Place.Side == p.side && Mathf.Abs(s.Place.Along - p.along) < GuardsHalf)
+                    && NavGround.Current.TryPlace(p.at, false, out Vector3 place, 0.8f) && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
+                .OrderBy(p => gateSides.Contains(p.side) ? 0 : 1)
+                .ThenBy(p => stormedSides.Contains(p.side) ? 0 : 1)
+                .ThenBy(p => FromTheStorms(p.at) - SeesOfTheField(p.at) * SightIsWorth)
+                .ToList();
+            foreach (var p in crenels)
+            {
+                if (!posts.Exists(o => (o.at - p.at).sqrMagnitude < ArchersApart * ArchersApart))
+                {
+                    posts.Add((p.at, p.facing));
+                }
+            }
+
             int next = 0;
             foreach (DuelistBrain man in _defenders)
             {
@@ -288,15 +308,6 @@ namespace MedievalCombat.Sieges
         }
 
         private float FromTheStorms(Vector3 at) => _storms.Min(s => Vector3.Distance(at, s.Place.At(14f)));
-
-        /// <summary>Behind the gaps between the merlons, clear of the archers there already and of the guards at a breach: first where one sees most of the ground the attackers come over, and near to it.</summary>
-        private List<(Vector3 at, Vector3 facing)> OnTheWallInstead(List<(Vector3 at, Vector3 facing)> others) =>
-            _fortress.CrenelPosts()
-                .Where(p => !_storms.Exists(s => !s.Place.IsGate && s.Place.Side == p.side && Mathf.Abs(s.Place.Along - p.along) < GuardsHalf)
-                    && !others.Exists(o => (o.at - p.at).sqrMagnitude < ArchersApart * ArchersApart)
-                    && NavGround.Current.TryPlace(p.at, false, out Vector3 place, 0.8f) && NavGround.Current.IsReachable(SiegeLayout.Anchor(false), place, false))
-                .OrderBy(p => FromTheStorms(p.at) - SeesOfTheField(p.at) * SightIsWorth)
-                .Select(p => (p.at, p.facing)).ToList();
 
         /// <summary>From one archer on the wall to the next (m), at least.</summary>
         private const float ArchersApart = 1.3f;
