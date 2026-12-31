@@ -91,6 +91,7 @@ namespace MedievalCombat.AI
         {
             Vector3 off = Station.Place - transform.position;
             bool there = Flat(off).sqrMagnitude < InStep * InStep && Mathf.Abs(off.y) < 1.2f;
+            bool looks = false;
             if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.5f, 0.9f, Roll());
@@ -102,7 +103,11 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
-                Engage(there ? BestBelow(null) : null);
+                looks = there;
+                if (!there)
+                {
+                    Engage(null);
+                }
             }
             else if (Apart < TooNear)
             {
@@ -119,6 +124,23 @@ namespace MedievalCombat.AI
             }
 
             _motor.SpeedScale = _self.MoveScale;
+            if (looks)
+            {
+                LookBelow(null, thenShootsFor: dt);
+            }
+            else
+            {
+                ShootOrLookOut(dt);
+            }
+
+            Vector3 step = transform.InverseTransformDirection(Vector3.ClampMagnitude(Flat(off) * 1.5f, 0.6f));
+            _motor.SetMoveInput(Flat(off).sqrMagnitude < 0.04f ? Vector2.zero : new Vector2(step.x, step.z), false);
+            return true;
+        }
+
+        /// <summary>At his place: shoots at the one he has, or looks out over the field.</summary>
+        private void ShootOrLookOut(float dt)
+        {
             if (opponent == null || opponent.IsDead)
             {
                 _self.CancelDraw();
@@ -134,10 +156,6 @@ namespace MedievalCombat.AI
                 Face(_self.Beat.DeltaTime);
                 Shoot();
             }
-
-            Vector3 step = transform.InverseTransformDirection(Vector3.ClampMagnitude(Flat(off) * 1.5f, 0.6f));
-            _motor.SetMoveInput(Flat(off).sqrMagnitude < 0.04f ? Vector2.zero : new Vector2(step.x, step.z), false);
-            return true;
         }
 
         /// <summary>For so long he has seen nobody to shoot at from his place (s).</summary>

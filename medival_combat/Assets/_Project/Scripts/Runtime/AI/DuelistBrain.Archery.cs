@@ -70,14 +70,33 @@ namespace MedievalCombat.AI
                 _opponentVelocity = Vector3.Lerp(_opponentVelocity, velocity, 1f - Mathf.Exp(-8f * dt));
             }
 
+            bool isNew = !_opponentKnown;
             _opponentWas = now;
             _opponentKnown = true;
             if (_self.HasBow && Time.time >= _nextLook)
             {
                 _nextLook = Time.time + 0.15f;
                 Vector3 eye = Eye;
-                _inSight = !Blocked(eye, Chest(opponent) - eye);
+                Vector3 way = Chest(opponent) - eye;
+                if (isNew)
+                {
+                    _inSight = !Blocked(eye, way);
+                }
+                else
+                {
+                    Sights.Ask(this, opponent, eye, way);
+                }
+
                 _friendInWay = FriendBefore(eye, now - eye);
+            }
+        }
+
+        /// <summary>Told at the end of the frame, with all the other archers, whether anything stands between him and this one.</summary>
+        internal void EndWatch(MeleeCombatant one, bool isFree)
+        {
+            if (one == opponent)
+            {
+                _inSight = isFree;
             }
         }
 
@@ -92,14 +111,13 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>Anything that is not a fighter stands on the way (for a walk, the edge of the field too).</summary>
-        private bool Blocked(Vector3 from, Vector3 way, bool walking = false)
+        internal static bool Blocked(Vector3 from, Vector3 way, bool walking = false)
         {
             int count = Physics.RaycastNonAlloc(from, way.normalized, SightHits, way.magnitude, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 Collider other = SightHits[i].collider;
-                if ((walking && other.TryGetComponent(out Arena.InvisibleWall _))
-                    || (MeleeCombatant.IsEnvironment(other) && other.GetComponentInParent<MeleeCombatant>() == null))
+                if ((walking && other.TryGetComponent(out Arena.InvisibleWall _)) || BarsTheWay(other))
                 {
                     return true;
                 }
@@ -107,6 +125,9 @@ namespace MedievalCombat.AI
 
             return false;
         }
+
+        /// <summary>Scenery, and nothing that anybody rides, wears or is.</summary>
+        internal static bool BarsTheWay(Collider other) => MeleeCombatant.IsEnvironment(other) && other.GetComponentInParent<MeleeCombatant>() == null;
 
         /// <summary>Where it looks (world): the opponent's chest, or where an arrow has to be aimed to reach it.</summary>
         private Vector3 AimTarget()

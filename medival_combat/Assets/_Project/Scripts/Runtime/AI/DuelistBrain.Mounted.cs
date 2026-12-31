@@ -326,7 +326,7 @@ namespace MedievalCombat.AI
             if ((opponent != null && opponent.IsDead) || Time.time >= _nextSearch) // with nobody in sight not all of them every time either
             {
                 _nextSearch = Time.time + Mathf.Lerp(0.5f, 0.9f, Roll());
-                Engage(BestBelow(null));
+                LookBelow(null);
             }
 
             (_behindSomething, _pass, _breakingOff) = (false, Pass.Charge, false);

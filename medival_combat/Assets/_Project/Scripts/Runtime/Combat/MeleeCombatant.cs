@@ -1903,12 +1903,20 @@ namespace MedievalCombat.Combat
             FindNearBlades();
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxSweepStepDegrees)));
 
+            BladeWay.Clear();
             for (int step = 1; step <= steps; step++)
             {
-                float angle = Mathf.Lerp(fromAngle, toAngle, step / (float)steps);
-                if (CheckBladeAt(travel, angle, angularSpeed, CarryAt(step, steps)))
+                BladeWay.Add(BladeAt(travel, Mathf.Lerp(fromAngle, toAngle, step / (float)steps), CarryAt(step, steps)));
+            }
+
+            LookAlongTheWay();
+            foreach (BladeStep step in BladeWay)
+            {
+                if (CheckBlades(step.Base, step.Tip, step.Travel)
+                    || (MayMeet(step) && CheckBodiesAndEnvironment(step.Base, step.Tip, SwingRadius + weapon.BladeStart, SwingRadius + weapon.BladeEnd,
+                        step.Travel, angularSpeed, 0f)))
                 {
-                    stoppedAt = angle;
+                    stoppedAt = step.At;
                     return true;
                 }
             }
@@ -1939,17 +1947,23 @@ namespace MedievalCombat.Combat
             Vector3 travelWorld = (tipTravel.sqrMagnitude > 1e-8f ? tipTravel : baseTravel).normalized;
             FindNearBlades();
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(travelled / maxThrustStep)));
+            BladeWay.Clear();
             for (int step = 1; step <= steps; step++)
             {
-                Pose pose = SwingMath.Blend(from, to, step / (float)steps);
+                float share = step / (float)steps;
+                Pose pose = SwingMath.Blend(from, to, share);
                 Vector3 carry = CarryAt(step, steps);
-                Vector3 baseWorld = Along(pose, weapon.BladeStart) + carry;
-                Vector3 tipWorld = Along(pose, weapon.BladeEnd) + carry;
-                if (CheckBlades(baseWorld, tipWorld, travelWorld)
-                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, weapon.BladeStart, weapon.BladeEnd, travelWorld,
-                        perMetre, baseSpeed - perMetre * weapon.BladeStart))
+                BladeWay.Add(new BladeStep(share, Along(pose, weapon.BladeStart) + carry, Along(pose, weapon.BladeEnd) + carry, travelWorld));
+            }
+
+            LookAlongTheWay();
+            foreach (BladeStep step in BladeWay)
+            {
+                if (CheckBlades(step.Base, step.Tip, step.Travel)
+                    || (MayMeet(step) && CheckBodiesAndEnvironment(step.Base, step.Tip, weapon.BladeStart, weapon.BladeEnd, step.Travel,
+                        perMetre, baseSpeed - perMetre * weapon.BladeStart)))
                 {
-                    stoppedAt = pose;
+                    stoppedAt = SwingMath.Blend(from, to, step.At);
                     return true;
                 }
             }
@@ -1972,19 +1986,24 @@ namespace MedievalCombat.Combat
             int steps = WithCarry(Mathf.Max(1, Mathf.CeilToInt(Mathf.Abs(delta) / maxThrustStep)));
             Vector3 along = ThrustDirection;
             Vector3 travelWorld = viewAnchor.TransformDirection(along).normalized;
+            BladeWay.Clear();
             for (int step = 1; step <= steps; step++)
             {
                 float extension = Mathf.Lerp(fromExtension, toExtension, step / (float)steps);
-                float startRadius = extension + weapon.BladeStart;
-                float endRadius = extension + weapon.BladeEnd;
                 Pose pose = Shown(ThrustPose(extension));
                 Vector3 carry = CarryAt(step, steps);
-                Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeStart) + carry;
-                Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd) + carry;
-                if (CheckBlades(baseWorld, tipWorld, travelWorld)
-                    || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, 0f, speed))
+                BladeWay.Add(new BladeStep(extension, viewAnchor.TransformPoint(pose.position + along * weapon.BladeStart) + carry,
+                    viewAnchor.TransformPoint(pose.position + along * weapon.BladeEnd) + carry, travelWorld));
+            }
+
+            LookAlongTheWay();
+            foreach (BladeStep step in BladeWay)
+            {
+                if (CheckBlades(step.Base, step.Tip, step.Travel)
+                    || (MayMeet(step) && CheckBodiesAndEnvironment(step.Base, step.Tip, step.At + weapon.BladeStart, step.At + weapon.BladeEnd,
+                        step.Travel, 0f, speed)))
                 {
-                    stoppedAt = extension;
+                    stoppedAt = step.At;
                     return true;
                 }
             }
@@ -1992,19 +2011,15 @@ namespace MedievalCombat.Combat
             return false;
         }
 
-        private bool CheckBladeAt(Vector2 travel, float angle, float angularSpeed, Vector3 carry)
+        /// <summary>The blade where it is held: the same pose the model shows, kept out of the body.</summary>
+        private BladeStep BladeAt(Vector2 travel, float angle, Vector3 carry)
         {
-            // The blade where it is held: the same pose the model shows, kept out of the body.
             Pose pose = Shown(SwingMath.GripPose(travel, angle, SwingPivot(travel), SwingRadius));
             Vector3 blade = pose.rotation * Vector3.forward;
-            float startRadius = SwingRadius + weapon.BladeStart;
-            float endRadius = SwingRadius + weapon.BladeEnd;
             Vector3 baseWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeStart) + carry;
             Vector3 tipWorld = viewAnchor.TransformPoint(pose.position + blade * weapon.BladeEnd) + carry;
             Vector3 travelWorld = Quaternion.AngleAxis(SaddleTurn, Vector3.up) * viewAnchor.TransformDirection(SwingMath.EdgeDirection(travel, angle)).normalized;
-
-            return CheckBlades(baseWorld, tipWorld, travelWorld)
-                   || CheckBodiesAndEnvironment(baseWorld, tipWorld, startRadius, endRadius, travelWorld, angularSpeed, 0f);
+            return new BladeStep(angle, baseWorld, tipWorld, travelWorld);
         }
 
         /// <summary>
@@ -2156,16 +2171,15 @@ namespace MedievalCombat.Combat
             for (int i = 0; i < count; i++)
             {
                 Collider other = _overlaps[i];
-                if (IsOwn(other.transform))
+                if (!Matters(other, out ShieldFace face, out HitZone zone))
                 {
                     continue;
                 }
 
-                if (other.TryGetComponent(out ShieldFace face))
+                if (face != null)
                 {
                     MeleeCombatant bearer = face.Owner;
-                    if (bearer != null && bearer != this && bearer._health != null && !_hitThisSwing.Contains(bearer._health)
-                        && !Sides.AreFriends(this, bearer._health) && bearer.ShieldActive)
+                    if (bearer.ShieldActive)
                     {
                         _shieldContacts[bearer._health] = (bearer, other.ClosestPoint(Vector3.Lerp(baseWorld, tipWorld, 0.5f)));
                     }
@@ -2173,35 +2187,31 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                if (!other.TryGetComponent(out HitZone zone))
+                if (zone == null)
                 {
-                    if (IsEnvironment(other))
+                    Vector3 envPoint;
+                    float envDistance;
+                    if (HasClosestPoint(other))
                     {
-                        Vector3 envPoint;
-                        float envDistance;
-                        if (HasClosestPoint(other))
-                        {
-                            ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out envPoint, out envDistance, out _, out _);
-                        }
-                        else
-                        {
-                            MeshContact(other, baseWorld, tipWorld, travelWorld, out envPoint, out envDistance);
-                        }
+                        ClosestContact(other, baseWorld, tipWorld, startRadius, endRadius, out envPoint, out envDistance, out _, out _);
+                    }
+                    else
+                    {
+                        MeshContact(other, baseWorld, tipWorld, travelWorld, out envPoint, out envDistance);
+                    }
 
-                        if (envDistance < environmentDistance)
-                        {
-                            environment = other;
-                            environmentDistance = envDistance;
-                            environmentPoint = envPoint;
-                        }
+                    if (envDistance < environmentDistance)
+                    {
+                        environment = other;
+                        environmentDistance = envDistance;
+                        environmentPoint = envPoint;
                     }
 
                     continue;
                 }
 
                 Health owner = zone.Owner;
-                if (owner == null || owner.IsDead || _hitThisSwing.Contains(owner) || Sides.AreFriends(this, owner)
-                    || (CurrentAttack == AttackKind.Lance && IsAimedOver(owner, tipWorld, travelWorld)))
+                if (CurrentAttack == AttackKind.Lance && IsAimedOver(owner, tipWorld, travelWorld))
                 {
                     continue;
                 }

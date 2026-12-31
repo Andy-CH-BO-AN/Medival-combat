@@ -271,7 +271,7 @@ namespace MedievalCombat.AI
                     if (opponent == null || opponent.IsDead || Time.time >= _nextSearch)
                     {
                         _nextSearch = Time.time + Mathf.Lerp(0.4f, 0.8f, Roll());
-                        Engage(BestBelow(deck));
+                        LookBelow(deck);
                     }
                 }
 
@@ -383,64 +383,147 @@ namespace MedievalCombat.AI
         /// <summary>Whom he could not hit since he last had somebody to shoot at, or had looked at everyone.</summary>
         private readonly HashSet<MeleeCombatant> _passedOver = new HashSet<MeleeCombatant>();
 
+        /// <summary>Whom he looks at in this frame, the best first, and whom he was aiming at when he did.</summary>
+        private readonly List<MeleeCombatant> _looksAt = new List<MeleeCombatant>();
+        private MeleeCombatant _aimedAt;
+        private bool _mayKeep;
+        private float? _thenShootsFor;
+
+        private static readonly List<float> Costs = new List<float>();
+        private static readonly List<(Vector3 from, Vector3 way)> Lines = new List<(Vector3 from, Vector3 way)>();
+
         /// <summary>
-        /// Who can be hit from the rail: the nearest, sooner one with a bow, on a ladder or at work on an engine, sooner the
-        /// one he has. Of those right under the wall and of those behind his back a battlement mostly hides everybody: they
-        /// come last. Null: none of those he has got round to yet; asked again he goes on until he has tried everyone in
-        /// range, and then begins anew.
+        /// Looks for who can be hit from the rail: the nearest, sooner one with a bow, on a ladder or at work on an engine,
+        /// sooner the one he has. Of those right under the wall and of those behind his back a battlement mostly hides
+        /// everybody: they come last. What stands in the way he is told at the end of the frame, with all the other archers
+        /// (<see cref="EndLook"/>), and until then he goes on with the one he has.
         /// </summary>
         /// <param name="deck">Null: from where he stands.</param>
-        private MeleeCombatant BestBelow(Ladder deck)
+        /// <param name="thenShootsFor">From his place, as soon as he is told, for so long (s); null: not before he thinks again.</param>
+        private void LookBelow(Ladder deck, float? thenShootsFor = null)
         {
+            _thenShootsFor = thenShootsFor;
+            if (opponent != null && opponent.IsDead)
+            {
+                Engage(null);
+            }
+
             Vector3 at = transform.position;
             Crowd.Foes(_self, at, BowSight * 1.4f, Around);
-            Around.RemoveAll(one => _passedOver.Contains(one) || IsNotHisToShoot(one));
             Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
-            for (int look = 0; look < LooksAtOnce; look++)
+            _looksAt.Clear();
+            Costs.Clear();
+            foreach (MeleeCombatant one in Around)
             {
-                MeleeCombatant best = null;
-                float least = float.PositiveInfinity;
-                foreach (MeleeCombatant one in Around)
+                Vector3 to = one.transform.position - at;
+                float far = Flat(to).magnitude;
+                float cost = far - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f) - (one.AtWork != null || one.OnLadder != null ? 10f : 0f)
+                    + ((one.GetHashCode() ^ Seed) & 7); // not all of them at the same man
+                if (outwards is Vector3 way)
                 {
-                    Vector3 to = one.transform.position - at;
-                    float far = Flat(to).magnitude;
-                    float cost = far - (one == opponent ? 6f : 0f) - (one.HasBow ? 8f : 0f) - (one.AtWork != null || one.OnLadder != null ? 10f : 0f)
-                        + ((one.GetHashCode() ^ Seed) & 7); // not all of them at the same man
-                    if (outwards is Vector3 way)
-                    {
-                        cost += (to.y < -3f && -to.y > far * TooSteep ? 60f : 0f) + (Vector3.Dot(to, way) < 0f ? 60f : 0f);
-                    }
-
-                    if (cost < least)
-                    {
-                        least = cost;
-                        best = one;
-                    }
+                    cost += (to.y < -3f && -to.y > far * TooSteep ? 60f : 0f) + (Vector3.Dot(to, way) < 0f ? 60f : 0f);
                 }
 
-                if (best == null || CanHit(best))
+                int place = Costs.Count;
+                while (place > 0 && cost < Costs[place - 1])
+                {
+                    place--;
+                }
+
+                if (place >= LooksAtOnce || _passedOver.Contains(one) || IsNotHisToShoot(one))
+                {
+                    continue;
+                }
+
+                Costs.Insert(place, cost);
+                _looksAt.Insert(place, one);
+                if (Costs.Count > LooksAtOnce)
+                {
+                    Costs.RemoveAt(LooksAtOnce);
+                    _looksAt.RemoveAt(LooksAtOnce);
+                }
+            }
+
+            _aimedAt = opponent;
+            if (_looksAt.Count == 0)
+            {
+                EndLook(null, 0);
+                return;
+            }
+
+            _mayKeep = opponent != null && !IsNotHisToShoot(opponent) && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f;
+            Lines.Clear();
+            foreach (MeleeCombatant one in _looksAt)
+            {
+                Lines.Add(LineTo(deck, one));
+            }
+
+            if (_mayKeep)
+            {
+                Lines.Add(LineTo(deck, opponent));
+            }
+
+            Sights.Ask(this, Lines);
+
+            bool IsNotHisToShoot(MeleeCombatant one) => Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position);
+        }
+
+        /// <param name="free">What nothing stands in the way of, his from the first on: those he looked at, then the one he had.</param>
+        internal void EndLook(List<bool> free, int first)
+        {
+            if (opponent == _aimedAt) // he has not thought of something else since
+            {
+                Engage(BestOf(free, first));
+            }
+
+            if (_thenShootsFor is float dt && Station != null)
+            {
+                ShootOrLookOut(dt);
+            }
+        }
+
+        /// <summary>
+        /// The best of those he looked at whom nothing hides. Null: none of them; asked again he goes on until he has tried
+        /// everyone in range, and then begins anew.
+        /// </summary>
+        private MeleeCombatant BestOf(List<bool> free, int first)
+        {
+            for (int i = 0; i < _looksAt.Count; i++)
+            {
+                MeleeCombatant one = _looksAt[i];
+                if (free[first + i] && CanShootAt(one))
                 {
                     _passedOver.Clear(); // the next time from the nearest on again
-                    return best;
+                    return one;
                 }
 
-                _passedOver.Add(best);
-                Around.Remove(best);
+                _passedOver.Add(one);
+            }
+
+            if (_looksAt.Count < LooksAtOnce)
+            {
+                _passedOver.Clear();
+                return null;
             }
 
             // Nobody better so far: he does not let go of the one he is aiming at.
-            bool keeps = opponent != null && !opponent.IsDead && !IsNotHisToShoot(opponent) && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f && CanHit(opponent);
-            return keeps ? opponent : null;
+            return _mayKeep && free[first + _looksAt.Count] && CanShootAt(opponent) ? opponent : null;
 
-            bool IsNotHisToShoot(MeleeCombatant one) => Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position);
-            bool CanHit(MeleeCombatant one) => Sees(deck, one) && !(Mine != null && IsAmongHisOwn(one));
+            bool CanShootAt(MeleeCombatant one) => one != null && !one.IsDead && !(Mine != null && IsAmongHisOwn(one));
         }
 
         /// <summary>From the place at the rail nearest to him nothing stands in the way of an arrow.</summary>
         private bool Sees(Ladder deck, MeleeCombatant one)
         {
+            (Vector3 eye, Vector3 way) = LineTo(deck, one);
+            return !Blocked(eye, way);
+        }
+
+        /// <summary>From his eye, at the place at the rail nearest to him, to what he would aim at.</summary>
+        private (Vector3 eye, Vector3 way) LineTo(Ladder deck, MeleeCombatant one)
+        {
             Vector3 eye = deck != null ? deck.AtTheRail(one.transform.position, _self) + Vector3.up * EyeHeight : Eye;
-            return !Blocked(eye, (Mine != null ? Chest(one) : one.transform.position + Vector3.up * aimHeight) - eye);
+            return (eye, (Mine != null ? Chest(one) : one.transform.position + Vector3.up * aimHeight) - eye);
         }
 
         /// <summary>Friends of his are at this one, or on the ladder that leads up to him: from below he would shoot them in the back.</summary>
