@@ -410,7 +410,8 @@ namespace MedievalCombat.Battles
                     && man.Self.AtWork == null && man.Self.OnLadder == null && Flat(man.Motor.Velocity) < 0.01f && !IsEnemyWithin(man.Self, EnemyAbout);
                 man.Brain.ThinkEvery = waits ? man.Thinks * WaitingThinks : man.Thinks;
                 man.Motor.RestEvery = seen ? WaitingFeels : Mathf.Max(WaitingFeels, FramesFeels * _frame);
-                man.Motor.MayTakeRoot = MeleeCombatant.All.Count >= ManyMen && ride == null && man.Self.AtWork == null && man.Self.OnLadder == null
+                // A crew steps to and fro with its engine all the time and never takes root where it is seen; unseen it goes lightly.
+                man.Motor.MayTakeRoot = MeleeCombatant.All.Count >= ManyMen && ride == null && (man.Self.AtWork == null || !seen) && man.Self.OnLadder == null
                     && !man.Brain.InTestudo && !man.Brain.IsPassing && !(man.Limbs != null && (man.Limbs.IsLimp || man.Limbs.IsGettingUp));
             }
 

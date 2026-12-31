@@ -68,15 +68,17 @@
 - 一格超過 40 ms 時，物理一步從 0.02 秒放長到 1/30 秒，回到 30 ms 以下才還原。只有倒下的人和掉落的武器靠它，不放長的話，慢的一格要補算好幾步，會越來越慢。一格超過 67 ms 時再放長，讓一格最多 2 步，但不超過 1/15 秒：再長，倒下的人手腳會散開。
 - 80 人以上時，3 秒沒有東西靠近的人，身上 11 塊受擊區整組停用（`Mannequin.PutLimbsAway`，每次輪到時由 `Thrift` 收）。人多時，物理的時間大半花在這些剛體上。
 - 80 人以上時，站著不動滿 1 秒的人，走路用的 `CharacterController` 換成一個同樣大小的 `CapsuleCollider`（`FirstPersonMotor.MayTakeRoot`，由 `Thrift` 決定誰可以）。任何人走一步，Unity 都要看過場上每一個開著的 `CharacterController`，所以少一個，大家的每一步都便宜一點。
-- 看不到的人連走路也用膠囊（`FirstPersonMotor.Lightly.cs`）：看前面有沒有東西、腳下有沒有地，然後直接移過去。前面有牆或器械、旁邊有馬、高低差超過 0.35 m、被推或跳起的那一步，才換回 `CharacterController`。
+- 看不到的人連走路也用膠囊（`FirstPersonMotor.Lightly.cs`）：問前面有沒有東西、腳下有沒有地，沒問題就直接移過去。前面有牆或器械、旁邊有馬、高低差超過 0.35 m、被推或跳起的那一步，才換回 `CharacterController`。推器械的人看不到時也一樣。
+- 這些問題不是每個人自己問，而是全部人都走完後由 `Strides` 一次問，Unity 會分給所有核心算。站著的人探地也一起問。`CharacterController.Move` 只能在主執行緒跑，分不出去，所以要省走路的時間，就是讓更少人用到它。
 
 **受擊區收起來的人，要先叫醒才打得到。** 不預測誰快被打，而是由要打人的那一方先叫：揮砍（`FindNearBlades`）、盾擊和踢（`ShoveStrike`）、箭（`Arrow`）、拉弓瞄準（`Sight`）、馬撞人（`LookAhead`）在問物理之前都先呼叫 `Mannequin.RouseAlong`。以後新增會問到受擊區的射線或範圍檢查，也要先叫，不然會穿過去。`SquadTests` 的 `BladeArrowAndHorse_…(True)` 測這件事。叫醒時先擺回站姿再啟用，因為關節會把啟用那一刻的姿勢當成伸直。身上插著箭或掛著東西的人不收，不然那些東西會跟著不見。箭袋不算：它掛在畫出來的身體的骨盆上（`HangQuiverOn`），不掛在受擊區上，不然每個弓箭手的受擊區都收不起來。
 
 **換成膠囊的人不用叫醒。** 別人照樣撞得到他。看得到的人自己一動就換回來，看不到的人遇到複雜的一步才換。改到這裡時要注意：
 
 - 問「這是不是一個人的身體」用 `FirstPersonMotor.IsSomebody`，不要只問 `is CharacterController`。
-- `Physics.IgnoreCollision` 是記在 `CharacterController` 上的，膠囊不知道。要讓誰穿過他之前先呼叫 `Uproot`；龜甲陣裡、推器械、正在讓路、倒地和爬起來的人都不換。
+- `Physics.IgnoreCollision` 是記在 `CharacterController` 上的，膠囊不知道。要讓誰穿過他之前先呼叫 `Uproot`；龜甲陣裡、正在讓路、倒地和爬起來的人都不換，推器械的人看得到時也不換。
 - 看不到的人移動後，物理要到下次對齊才知道。所以人群裡走一步之前，先用 `Crowd.Near` 照每個人現在的位置繞開（`RoundOthers`），用 `CharacterController` 走的那一步也一樣。只問物理的話，兩個人會疊在一起。
+- `Strides` 的答案晚一點才來（執行順序 10，在所有人走完之後、坐騎之前）。等答案時他已經站在新位置，後面的人才會繞開他；不能走就退回原地，再用 `CharacterController` 走。上次被退回的人（多半頂著牆）等答案時留在原地，不然別人會占走他的位置。要在這中間搬動一個人，用 `Teleport` 或先 `Uproot`，不要直接改 `transform`。
 - 站著時只往下探地。腳下的地動了，或有器械、城門碰到他，就換回來讓他自己站開。站在台階邊或倒下的人身上的也不換：那個人之後會被清掉，他會停在半空中。
 
 被省略的 `Animator` 在要擺姿勢的那一格才打開，用 `speed` 補回時間。不要自己呼叫 `Animator.Update`，那會變成單執行緒。
