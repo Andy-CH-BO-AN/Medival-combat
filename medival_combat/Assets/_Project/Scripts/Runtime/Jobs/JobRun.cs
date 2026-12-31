@@ -69,6 +69,12 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.March)
+            {
+                gameObject.AddComponent<MarchRun>();
+                return;
+            }
+
             if (Duty.Job.Kind == JobKind.Joust)
             {
                 gameObject.AddComponent<JoustRun>();

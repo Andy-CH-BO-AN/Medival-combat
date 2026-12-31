@@ -47,6 +47,8 @@ namespace MedievalCombat.Battles
         private const float TurnsAfter = 2f;
         private const float SightMetres = 220f, NothingInSight = 60f;
         private const int Abreast = 3;
+        /// <summary>As many files as a squad has where there is room.</summary>
+        private const int FilesInTheOpen = 6;
         /// <summary>Where nobody can stand at what he points at, they stand up to this much nearer to him (m).</summary>
         private const float ShortOf = 14f;
 
@@ -91,6 +93,18 @@ namespace MedievalCombat.Battles
         private bool AreAllClosed(List<Squad> squads) => squads.Count > 0 && squads.TrueForAll(s => s.Formed == Forming.Close);
         /// <summary>One that has been told to close up can be told to open up anywhere.</summary>
         private bool CanForm(Squad squad) => !IsArchers(squad) && (squad.Formed == Forming.Close || _tactics.Allows(squad));
+
+        /// <summary>Those who follow ride or walk two by two, one squad behind the other: through a street and a gate.</summary>
+        public bool InColumn
+        {
+            get => _inColumn;
+            set
+            {
+                _inColumn = value;
+                _squads.ForEach(s => s.FilesAtMost = value ? 2 : FilesInTheOpen);
+            }
+        }
+        private bool _inColumn;
 
         public static readonly Group[] Groups = { Group.All, Group.Foot, Group.Archers, Group.Riders, Group.Mine };
 
@@ -306,7 +320,7 @@ namespace MedievalCombat.Battles
             _nextFollow = Time.time + FollowEvery;
             List<Squad> squads = Of(Group.All).FindAll(s => s.Order == SquadOrder.Follow || (more != null && more.Contains(s)));
             Vector3 at = _player.transform.position;
-            foreach ((Squad squad, float aside, float back) in Rows(squads))
+            foreach ((Squad squad, float aside, float back) in Rows(squads, _inColumn ? 1 : Abreast))
             {
                 float gap = squad.Riding || _player.Ride != null ? RidingBehind : Behind;
                 if (squad.Shell != null && _player.Ride == null && Mathf.Approximately(back, 0f) && Mathf.Abs(aside) < 1f)
@@ -328,7 +342,7 @@ namespace MedievalCombat.Battles
             facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : _player.transform.forward;
             Vector3 aimed = InSight(eye);
             bool any = false;
-            foreach ((Squad squad, float aside, float back) in Rows(squads))
+            foreach ((Squad squad, float aside, float back) in Rows(squads, Abreast))
             {
                 if (!Before(aimed, facing, squad, out Vector3 middle) || !Reach(middle, Beside(middle, facing, aside, back), squad.Riding, out Vector3 place))
                 {
@@ -400,16 +414,16 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>Side by side, those on foot before the archers and the riders last, a few to a row.</summary>
-        private static List<(Squad squad, float aside, float back)> Rows(List<Squad> squads)
+        private static List<(Squad squad, float aside, float back)> Rows(List<Squad> squads, int abreast)
         {
             var places = new List<(Squad, float, float)>();
             float back = 0f;
             foreach (IGrouping<int, Squad> kind in squads.GroupBy(s => s.Riding ? 2 : IsArchers(s) ? 1 : 0).OrderBy(g => g.Key))
             {
                 List<Squad> all = kind.ToList();
-                for (int first = 0; first < all.Count; first += Abreast)
+                for (int first = 0; first < all.Count; first += abreast)
                 {
-                    List<Squad> row = all.GetRange(first, Mathf.Min(Abreast, all.Count - first));
+                    List<Squad> row = all.GetRange(first, Mathf.Min(abreast, all.Count - first));
                     float apart = row.Max(s => s.Width) + 2f;
                     for (int i = 0; i < row.Count; i++)
                     {
