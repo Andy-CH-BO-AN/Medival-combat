@@ -14,6 +14,7 @@ namespace MedievalCombat.Mounts
 
         /// <summary>All but the limbs of those on their feet: eleven a man in a crowd, and none of them is ground or a wall.</summary>
         internal static int Solid => Physics.DefaultRaycastLayers & ~Limbs;
+        internal static int AllButLimbs => ~Limbs;
 
         /// <summary>The ground below this point, looking from a little above it down as far as given.</summary>
         public static bool Below(Vector3 point, out Vector3 ground, float above = 1.2f, float down = 6f)
@@ -37,7 +38,7 @@ namespace MedievalCombat.Mounts
         /// <summary>What is trodden on below this point: the nearest thing that is no part of a man or a mount.</summary>
         internal static bool Underfoot(Vector3 from, float down, out RaycastHit ground)
         {
-            int count = Physics.RaycastNonAlloc(from, Vector3.down, Hits, down, ~Limbs, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(from, Vector3.down, Hits, down, AllButLimbs, QueryTriggerInteraction.Ignore);
             int nearest = -1;
             for (int i = 0; i < count; i++)
             {
