@@ -236,7 +236,15 @@ namespace MedievalCombat.Tests
             Assert.That(garrison.Men.Select(m => m.Side), Is.All.EqualTo(Sides.First));
             Garrison.Held[] gates = garrison.Places.Take(InvasionRoads.Gates).ToArray();
             Assert.That(garrison.Places.Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(8), "gates, buildings and the arena are held");
-            Assert.That(garrison.Men.Count(m => m.HasBow && D(m.transform.position) < ColosseumLayout.OuterD && m.transform.position.y > 2f), Is.GreaterThan(30), "archers over the sand, on the terrace and in the seats");
+            Vector3[] archers = garrison.Men.Where(m => m.HasBow).Select(m => m.transform.position).ToArray();
+            for (int gate = 0; gate < InvasionRoads.Gates; gate++)
+            {
+                foreach (Colosseum.Lookout place in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
+                {
+                    Assert.That(archers.Any(a => (a - place.Country.at).sqrMagnitude < 1f), Is.True, $"nobody shoots from {place.Country.at} in the gatehouse or on the roof of gate {gate}");
+                }
+            }
+
             Assert.That(garrison.Reserve?.Members.Count, Is.EqualTo(10), "the gladiators");
             Assert.That(garrison.Men.Count, Is.GreaterThan(500), "there was room for all of them");
 

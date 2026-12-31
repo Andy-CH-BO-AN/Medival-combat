@@ -17,7 +17,7 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// Those who hold the city beside the player: at each of the five gates a shield wall in the passage,
-    /// and archers and swordsmen on the wall above, where the ladders come; men in every great building, two squads of picked men on the plaza, who go to
+    /// archers in the gatehouse and on its roof (Garrison.Gatehouse.cs) and swordsmen on the wall beside it, where the ladders come; men in every great building, two squads of picked men on the plaza, who go to
     /// the gate that breaks first, those in the arena (Garrison.Arena.cs), the gladiators, who run to where it goes worst, the citizens who have taken up swords, and the player's own squad, which does as he
     /// says: archers if he holds the wall (<see cref="WallArchers"/>). Places are not filled again; if the plan says so (<see cref="InvasionPlan.MadeUp"/>) another comes out of the arena for every soldier and gladiator who falls, and goes for the nearest enemy (<see cref="Reinforcements"/>).
     /// Nobody waits for the fight to come to him: as soon as an enemy is in the city not far from them the men of a building,
@@ -28,7 +28,7 @@ namespace MedievalCombat.Invasions
     {
         private const int WallOfShields = 17, InABuilding = 18, InTheBasilica = 24, Picked = 25, Gladiators = 10, HisSquad = 10, Women = 12, PerFrame = 6;
         /// <summary>
-        /// On the wall, on either flank of a gate: before which gaps in the battlements the archers stand, and before
+        /// On the wall, on either flank of a gate: before which gaps in the battlements those archers stand for whom there is no room in the gatehouse (Garrison.Gatehouse.cs), and before
         /// which the others, on both sides of the ladders (<see cref="Escalade.Gaps"/>), and behind which more of them, a step further in (m), where the climbers
         /// get off; fewer at a gate that has only one way through it. One stands behind the archers of the first flank.
         /// These go no further from there than this (m).
@@ -233,14 +233,11 @@ namespace MedievalCombat.Invasions
 
             Squad above = _levy.Host.Raise(Sides.First);
             held.Squads.Add(above);
-            (float[] before, float[] behind) = Colosseum.WaysOf(gate).Skip(1).Any() ? GuardsOfABroadGate : GuardsOfANarrowGate;
+            bool broad = Colosseum.WaysOf(gate).Skip(1).Any();
+            yield return PostTheArchers(gate, above, broad ? ArchersOfABroadGate : ArchersOfANarrowGate);
+            (float[] before, float[] behind) = broad ? GuardsOfABroadGate : GuardsOfANarrowGate;
             for (int flank = 0; flank < Escalade.Flanks; flank++)
             {
-                foreach (float gap in ArchersGaps)
-                {
-                    PostOnTheWall(above, Colosseum.BesideGate(gate, flank, gap), true);
-                }
-
                 foreach (float gap in before)
                 {
                     PostOnTheWall(above, Colosseum.BesideGate(gate, flank, gap), false);
@@ -281,21 +278,24 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        private void PostOnTheWall(Squad squad, (Vector3 at, Vector3 facing) gap, bool shoots)
+        /// <returns>Null: there is no room, or the player stands there.</returns>
+        private DuelistBrain PostOnTheWall(Squad squad, (Vector3 at, Vector3 facing) gap, bool shoots)
         {
             const float hisRoom = 1.5f;
             if ((gap.at - _levy.Plan.Post.Place).sqrMagnitude > hisRoom * hisRoom && _levy.Ground.TryPlace(gap.at, false, out Vector3 stand, 0.8f)) // not where the player stands
             {
                 _takenGaps.Add(stand);
-                Post(squad, new Station { Place = stand, Facing = gap.facing, Leash = WallLeash, Rooted = shoots }, shoots ? () => Romans.Archer(_levy.Random) : (System.Func<Jobs.Foe>)OneOfThem);
+                return Post(squad, new Station { Place = stand, Facing = gap.facing, Leash = WallLeash, Rooted = shoots }, shoots ? () => Romans.Archer(_levy.Random) : (System.Func<Jobs.Foe>)OneOfThem);
             }
+
+            return null;
         }
 
         /// <summary>A common soldier, not the one who leads.</summary>
         private Jobs.Foe OneOfThem() => Romans.Soldier(_levy.Random.Next(1, 100), _levy.Random);
 
         /// <summary>One man who has his own place in what is held.</summary>
-        private void Post(Squad squad, Station station, System.Func<Jobs.Foe> who) =>
+        private DuelistBrain Post(Squad squad, Station station, System.Func<Jobs.Foe> who) =>
             Put(squad, station, (where, way, with) => _levy.Stand(who(), with, where, way, transform), station.Place, station.Facing);
 
         /// <summary>Men who keep to a building: as many as there is room for behind its door, and the others before it.</summary>
@@ -354,12 +354,12 @@ namespace MedievalCombat.Invasions
 
         /// <summary>One of them, where he belongs at first. When he falls another like him comes out of the arena.</summary>
         /// <param name="station">His own place; null: he goes with his squad.</param>
-        private void Put(Squad squad, Station station, System.Func<Vector3, Vector3, Squad, DuelistBrain> stand, Vector3 place, Vector3 facing)
+        private DuelistBrain Put(Squad squad, Station station, System.Func<Vector3, Vector3, Squad, DuelistBrain> stand, Vector3 place, Vector3 facing)
         {
             DuelistBrain man = stand(place, facing, squad);
             if (man == null)
             {
-                return;
+                return null;
             }
 
             if (station != null)
@@ -369,6 +369,7 @@ namespace MedievalCombat.Invasions
 
             _more.Give(new Reinforcements.Part { IsHis = squad == _his, Stand = stand }, man);
             _men.Add(man.Self);
+            return man;
         }
 
         private IEnumerator CallTheGladiators()
@@ -599,6 +600,7 @@ namespace MedievalCombat.Invasions
                 }
             }
 
+            TurnTheArchers();
             if (_wentTo == null)
             {
                 SendThePicked();
