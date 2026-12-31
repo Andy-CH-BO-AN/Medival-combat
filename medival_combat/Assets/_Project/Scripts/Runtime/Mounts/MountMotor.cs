@@ -320,7 +320,7 @@ namespace MedievalCombat.Mounts
                 return true;
             }
 
-            return c is CharacterController
+            return Characters.FirstPersonMotor.IsSomebody(c)
                 ? (Speed < definition.TrampleFrom && !(_mount != null && _mount.Shoves))
                 : MeleeCombatant.IsEnvironment(c) || c.TryGetComponent(out Arena.InvisibleWall _);
         }

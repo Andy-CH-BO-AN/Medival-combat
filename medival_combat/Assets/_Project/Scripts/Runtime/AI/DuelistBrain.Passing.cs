@@ -23,6 +23,9 @@ namespace MedievalCombat.AI
 
         private CharacterController Body => _body != null ? _body : _body = GetComponent<CharacterController>();
 
+        /// <summary>He is letting somebody through.</summary>
+        internal bool IsPassing => _passing.Count > 0 || _passingMounts.Count > 0;
+
         /// <summary>He has got no further for a while: he lets those through who come towards him or stand before him, and they him.</summary>
         private void SqueezePast(Vector3 at)
         {
@@ -47,6 +50,7 @@ namespace MedievalCombat.AI
             {
                 if (mount.Rider == null && !mount.IsDead && !_passingMounts.Contains(mount) && Mathf.Abs(mount.transform.position.y - at.y) < 1f && IsBeside(mount, at, Touches))
                 {
+                    _motor.Uproot();
                     _passingMounts.Add(mount);
                     Ignore(mount, true);
                 }
@@ -57,6 +61,8 @@ namespace MedievalCombat.AI
         {
             if (through)
             {
+                _motor.Uproot();
+                other._motor.Uproot();
                 _passing.Add(other);
             }
             else

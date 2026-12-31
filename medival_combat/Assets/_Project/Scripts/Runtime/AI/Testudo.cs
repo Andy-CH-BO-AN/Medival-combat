@@ -389,6 +389,11 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            if (man.TryGetComponent(out Characters.FirstPersonMotor motor))
+            {
+                motor.Uproot(); // nobody in it takes root again (see Thrift)
+            }
+
             _bodies.ForEach(other => Ignore(body, other, true));
             Ignore(body, _guestBody, true);
             _bodies.Add(body);
