@@ -21,12 +21,12 @@ namespace MedievalCombat.Arena
             Rebuild();
         }
 
-        /// <summary>The land drawn between these four corners bears whoever comes over it, if it is near a road.</summary>
+        /// <summary>The land drawn between these four corners bears whoever comes over it, if anybody can.</summary>
         private void BearRiders(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             const float beside = 10f; // no corner of a large piece need lie on the road
             Vector3 middle = (a + b + c + d) * 0.25f;
-            if (!OnTheRoads(middle, beside) && !OnTheRoads(a, beside) && !OnTheRoads(b, beside) && !OnTheRoads(c, beside) && !OnTheRoads(d, beside))
+            if (!CountryOpen && !OnTheRoads(middle, beside) && !OnTheRoads(a, beside) && !OnTheRoads(b, beside) && !OnTheRoads(c, beside) && !OnTheRoads(d, beside))
             {
                 return;
             }
@@ -35,7 +35,8 @@ namespace MedievalCombat.Arena
             _collision.Triangle(a, c, d, Vector3.up);
         }
 
-        private bool OnTheRoads(Vector3 p, float beside) => roadsOpen && InvasionRoads.Holds(new Vector2(p.x, p.z), beside);
+        /// <summary>On the way of those who come at the city: nothing grows or is built there. Else nobody comes.</summary>
+        private bool OnTheRoads(Vector3 p, float beside) => _stormed && InvasionRoads.Holds(new Vector2(p.x, p.z), beside);
 
         /// <summary>
         /// The ring where the way out is barred, open where a road goes through, and a wall along both sides of

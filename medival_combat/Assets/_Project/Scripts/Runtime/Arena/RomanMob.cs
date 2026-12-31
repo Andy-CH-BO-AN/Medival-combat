@@ -97,7 +97,7 @@ namespace MedievalCombat.Arena
         private PlayerVitals _vitals;
         private System.Random _luck = new System.Random(4711);
         private NavGround _ground;
-        private bool _preparing, _quits;
+        private bool _preparing, _far, _quits;
         private int _built;
         private float _nextLook, _nextShout, _nextRoar, _blowUntil;
 
@@ -171,6 +171,11 @@ namespace MedievalCombat.Arena
                 StartCoroutine(LearnTheGround());
             }
 
+            if (d > C.OuterD && !_far && _ground != null && !_preparing && _colosseum.CountryOpen)
+            {
+                StartCoroutine(LearnTheCountry());
+            }
+
             if (near)
             {
                 Muster();
@@ -227,6 +232,17 @@ namespace MedievalCombat.Arena
 
             bounds.center = _space.TransformPoint(bounds.center);
             yield return NavGround.Prepare(bounds, onFootOnly: true, grain: 0.19f, onFoot: _colosseum.SeatSlopes);
+            _preparing = false;
+            _ground = NavGround.Current;
+        }
+
+        /// <summary>He is on his way out, and nothing bars it: all the land out there, which takes longer. Until then what is known has to do.</summary>
+        private IEnumerator LearnTheCountry()
+        {
+            _far = _preparing = true;
+            Bounds bounds = C.Country;
+            bounds.center = _space.TransformPoint(bounds.center);
+            yield return NavGround.Prepare(bounds, onFootOnly: true, grain: 0.19f, onFoot: _colosseum.SeatSlopes, meanwhile: true);
             _preparing = false;
             _ground = NavGround.Current;
         }

@@ -44,8 +44,12 @@ namespace MedievalCombat.Arena
 
             Land();
 
-            // Nobody gets farther than a few steps out of the gates, unless the roads are open.
-            if (roadsOpen)
+            // Nobody gets farther than a few steps out of the gates, unless the country is open, or the roads in it.
+            if (CountryOpen)
+            {
+                Sweep(_unseen, C.OpenD, -20f, C.OpenD, 200f, Vector2.left);
+            }
+            else if (roadsOpen)
             {
                 FenceTheRoads();
             }
@@ -68,53 +72,62 @@ namespace MedievalCombat.Arena
 
         /// <summary>
         /// The land outside, in rings that widen towards the horizon. Its colours are what TownGround reads: bare
-        /// earth, dug soil, wet and dry. Fields lie on it in patches, each its own colour.
+        /// earth, dug soil, wet and dry. Fields lie on it in patches, each its own colour. Where one can walk all
+        /// over it the rings stay narrow, and only the nearest are laid here (<see cref="BuildLand"/>).
         /// </summary>
         private void Land()
         {
-            TownMesh ground = Grown(Part.Grass);
-            const int around = 176;
+            if (CountryOpen)
+            {
+                Land(NarrowRings, LandAround, 0, FirstRings, 0, LandAround);
+                return;
+            }
+
             var rings = new List<float> { 158f, C.PlateauD };
             for (float d = C.PlateauD + 8f; d < C.LandRadius; d += Mathf.Max(8f, (d - 150f) * 0.085f))
             {
                 rings.Add(d);
             }
 
-            var points = new Vector3[rings.Count, around + 1];
-            for (int r = 0; r < rings.Count; r++)
-            {
-                for (int i = 0; i < around; i++)
-                {
-                    Vector3 p = L.Point(i * Mathf.PI * 2f / around, rings[r]);
-                    p.y = C.Height(p.x, p.z, rings[r]) - (r == 0 ? 0.05f : 0.02f);
-                    points[r, i] = p;
-                }
+            Land(rings, 176, 0, rings.Count - 1, 0, 176);
+        }
 
-                points[r, around] = points[r, 0];
+        /// <summary>The land between two of these rings and two of the <paramref name="around"/> spokes.</summary>
+        private void Land(IReadOnlyList<float> rings, int around, int r0, int r1, int i0, int i1)
+        {
+            TownMesh ground = Grown(Part.Grass);
+            int inner = Mathf.Max(0, r0 - 1), outer = Mathf.Min(rings.Count - 1, r1 + 1);
+            var points = new Vector3[outer - inner + 1, i1 - i0 + 3]; // and one more all round, for the slope at the edges
+            for (int r = inner; r <= outer; r++)
+            {
+                for (int i = i0 - 1; i <= i1 + 1; i++)
+                {
+                    Vector3 p = L.Point((i + around) % around * Mathf.PI * 2f / around, rings[r]);
+                    p.y = C.Height(p.x, p.z, rings[r]) - (r == 0 ? 0.05f : 0.02f);
+                    points[r - inner, i - i0 + 1] = p;
+                }
             }
 
-            int first = ground.VertexCount;
-            for (int r = 0; r < rings.Count; r++)
+            Vector3 At(int r, int i) => points[Mathf.Clamp(r, inner, outer) - inner, i - i0 + 1];
+            int first = ground.VertexCount, wide = i1 - i0 + 1;
+            for (int r = r0; r <= r1; r++)
             {
-                for (int i = 0; i <= around; i++)
+                for (int i = i0; i <= i1; i++)
                 {
-                    Vector3 p = points[r, i];
-                    Vector3 along = points[r, (i + 1) % around] - points[r, (i + around - 1) % around], outward = points[Mathf.Min(r + 1, rings.Count - 1), i] - points[Mathf.Max(r - 1, 0), i];
-                    Vector3 n = Vector3.Cross(outward, along).normalized;
+                    Vector3 p = At(r, i), n = Vector3.Cross(At(r + 1, i) - At(r - 1, i), At(r, i + 1) - At(r, i - 1)).normalized;
                     n = n.y < 0f ? -n : n;
                     ground.Vertex(p, n, new Vector2(p.x, p.z), LandColour(p, rings[r], n));
                 }
             }
 
-            int wide = around + 1;
-            for (int r = 0; r < rings.Count - 1; r++)
+            for (int r = r0; r < r1; r++)
             {
-                for (int i = 0; i < around; i++)
+                for (int i = i0; i < i1; i++)
                 {
-                    int a = first + r * wide + i;
+                    int a = first + (r - r0) * wide + i - i0;
                     ground.Triangle(a, a + 1, a + wide + 1);
                     ground.Triangle(a, a + wide + 1, a + wide);
-                    BearRiders(points[r, i], points[r, i + 1], points[r + 1, i + 1], points[r + 1, i]);
+                    BearRiders(At(r, i), At(r, i + 1), At(r + 1, i + 1), At(r + 1, i));
                 }
             }
         }
