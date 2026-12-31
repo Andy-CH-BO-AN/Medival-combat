@@ -264,7 +264,7 @@ namespace MedievalCombat.Tests
             // One is in the street behind the south gate, which nobody attacks: its archers see him from no window, and come down for him.
             MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead);
             MakeHardToKill(one);
-            DuelistBrain[] above = gates[3].Squads[1].Members.Where(m => m != null && m.Self.HasBow).ToArray();
+            DuelistBrain[] above = gates[3].Squads[1].Members.Where(m => m != null && Man(m).HasBow).ToArray();
             one.GetComponent<FirstPersonMotor>().Teleport(ColosseumLayout.Point(RomanCityLayout.MainStreets[3].Theta, 125f, 0.05f), 0f);
             yield return Until(() => above.Any(m => m.Station == null && m.transform.position.y < 5f), 30f, "they come down for him");
 
