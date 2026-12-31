@@ -10,15 +10,11 @@ namespace MedievalCombat.Invasions
     /// <summary>
     /// The player's squad when he holds the wall. As long as it is up on the walk each of them stands at a gap in the
     /// battlements and shoots down from there: about the place they have been told to hold, or about the player when
-    /// they follow him; told to go for the enemy they stay as long as they can shoot at him from up there, and once they
-    /// have gone down to him they do not come back up, unless they are told to.
-    /// Anywhere else they are archers like all others.
+    /// they follow him. Told to attack, and anywhere else, they are archers like all others.
     /// </summary>
     public sealed class WallArchers : MonoBehaviour
     {
         private const float LooksEvery = 0.5f;
-        /// <summary>After so long without anybody to shoot at they come down, if told to go for the enemy (s).</summary>
-        private const float NobodyFor = 8f;
         /// <summary>So far along the wall they spread at most (m), and leave this much room for the player.</summary>
         private const float Spread = 40f, HisRoom = 1.3f;
         /// <summary>No more gaps than this are theirs: the nearest.</summary>
@@ -35,13 +31,10 @@ namespace MedievalCombat.Invasions
         private Levy _levy;
         private List<Vector3> _theirs;
         private Vector3? _about;
-        private Func<Vector3, Vector3> _below;
         private float _nextLook;
-        private bool _attacks; // down there, until they are given another order
 
         /// <param name="theirs">The places of a gate's own archers, whether anybody stands there just now or not.</param>
-        /// <param name="below">Where in the city, near to this place, they stand ready when there is nobody left to go for.</param>
-        public void Take(Squad squad, Levy levy, List<Vector3> theirs, Func<Vector3, Vector3> below) => (_squad, _levy, _theirs, _below) = (squad, levy, theirs, below);
+        public void Take(Squad squad, Levy levy, List<Vector3> theirs) => (_squad, _levy, _theirs) = (squad, levy, theirs);
 
         private void Update()
         {
@@ -86,55 +79,11 @@ namespace MedievalCombat.Invasions
 
             if (_squad.Order != SquadOrder.None)
             {
-                _attacks = false;
                 Vector3 at = _squad.Order == SquadOrder.Hold ? _squad.Post : _levy.Player.transform.position;
                 return Colosseum.IsOnTheWalk(at) ? at : (Vector3?)null;
             }
 
-            // Told to go for the enemy: from the wall, as long as they see any; then down to those who are in the city.
-            if (_about != null && !(SeesNobody() && IsAnybodyInTheCity()))
-            {
-                return _about;
-            }
-
-            if (_attacks || _about != null || _squad.Target != null || !Colosseum.IsOnTheWalk(_squad.Leader.transform.position))
-            {
-                if (!_attacks)
-                {
-                    _attacks = true;
-                    _squad.Waits = _below(_squad.Leader.transform.position); // not up on the wall again
-                }
-
-                return null;
-            }
-
-            return _squad.Waits is Vector3 post && Colosseum.IsOnTheWalk(post) ? post : _squad.Leader.transform.position;
-        }
-
-        private bool SeesNobody()
-        {
-            foreach (DuelistBrain man in _squad.Members)
-            {
-                if (man != null && !man.Self.IsDead && man.OfNoUseFor < NobodyFor)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        private bool IsAnybodyInTheCity()
-        {
-            foreach (Squad other in _levy.Host.Squads)
-            {
-                if (other.Side != _squad.Side && other.Standing > 0 && _squad.WayTo(other) != null)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return null; // told to attack they go and look for the enemy like all others
         }
 
         private void FindGaps(Vector3 about)

@@ -60,7 +60,7 @@ namespace MedievalCombat.Invasions
             yield return null;
         }
 
-        /// <summary>Whichever archer of a gate has nobody left to shoot at leaves his place to attack, and does not come back. As long as none of them is in the city he waits behind a gate with the others who attack.</summary>
+        /// <summary>Whichever archer of a gate has nobody left to shoot at leaves his place to attack, and does not come back.</summary>
         private void SendTheArchers()
         {
             for (int gate = 0; gate < _cameAt.Length; gate++)
@@ -94,7 +94,26 @@ namespace MedievalCombat.Invasions
                 man.Hold(null);
                 down.Count(); // at once: with nobody standing it would be taken for one that has fallen
                 Hunt(down);
+                (down.Ignores, down.WayTo) = (null, WayToThem); // the others who attack stay in the city
             }
+        }
+
+        /// <summary>For whoever attacks: the nearest enemies are his, in the city or before it. As long as no gate lets him out he goes to the one that is nearest to them.</summary>
+        private Vector3? WayToThem(Squad enemy)
+        {
+            Vector3 at = enemy.Centre;
+            int nearest = 0;
+            for (int gate = 0; gate < InvasionRoads.Gates; gate++)
+            {
+                if (!_horde.IsBarred(gate))
+                {
+                    return at;
+                }
+
+                nearest = (_held[gate].Place - at).sqrMagnitude < (_held[nearest].Place - at).sqrMagnitude ? gate : nearest;
+            }
+
+            return IsWithin(at) || Colosseum.IsOnTheWalk(at) ? at : _held[nearest].Rally;
         }
     }
 }

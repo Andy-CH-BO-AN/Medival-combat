@@ -274,6 +274,9 @@ namespace MedievalCombat.Invasions
         /// <summary>Its doors still hold.</summary>
         public bool IsShut(int gate) => gate < _roads.Count && !_roads[gate].Doors.IsOpen;
 
+        /// <summary>Nobody gets through it, in or out.</summary>
+        public bool IsBarred(int gate) => gate >= _roads.Count || _roads[gate].IsBarred;
+
         /// <param name="refuges">Where those hide whom they have come for.</param>
         /// <param name="gratings">Of each gate that is attacked.</param>
         /// <param name="doors">The same. They are shut where there is a ram to break them.</param>
