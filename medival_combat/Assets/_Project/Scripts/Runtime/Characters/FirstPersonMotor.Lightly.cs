@@ -9,7 +9,8 @@ namespace MedievalCombat.Characters
     /// How one of a crowd walks while nobody sees him: his root (see <see cref="MayTakeRoot"/>) is simply put a step
     /// further, round whoever stands in the way. A step of a CharacterController takes many times as long, and in a
     /// melee most of them end at somebody. Whatever is not as simple as that, a wall, a horse, somebody who lies there,
-    /// a ledge, a shove, is for his controller: he has it back for that step.
+    /// a ledge, a shove, is for his controller: he has it back for that step. What he has to know for it he asks along
+    /// with all the others (<see cref="Strides"/>).
     /// </summary>
     public sealed partial class FirstPersonMotor
     {
@@ -27,46 +28,93 @@ namespace MedievalCombat.Characters
         private const float AnotherFloor = 1.7f;
 
         private static readonly List<MeleeCombatant> Others = new List<MeleeCombatant>();
-        private static readonly RaycastHit[] InTheWay = new RaycastHit[32];
+
+        private bool _isUnderWay;
+        private bool _wasSentBack; // the last time he set out
+        private Vector3 _setOutFrom;
+        private float _setOutFor; // s
 
         /// <summary>Nobody sees him: he moves on only every few frames.</summary>
         private bool MayGoLightly => MayTakeRoot && Beat != null && Beat.Every > 1;
 
-        /// <returns>False: this step is for his controller, and he has not moved.</returns>
-        private bool StepLightly(Vector3 way)
+        /// <summary>
+        /// He stands where his step takes him, as everybody who walks after him in this frame goes round him there. Whether
+        /// he may he is told when all of them have set out (<see cref="EndStride"/>). Who was sent back the last time, at
+        /// a wall mostly, will be again: he waits where he is, or somebody would take his place.
+        /// </summary>
+        private void SetOut(Vector3 way, float dt)
         {
             Vector3 from = transform.position;
-            float far = way.magnitude;
-            if (far > 1e-4f)
+            if (!_wasSentBack)
             {
-                float radius = _root.radius - Narrower;
-                int count = Physics.CapsuleCastNonAlloc(from + Vector3.up * (MeetsFrom + radius), from + Vector3.up * (MeetsTo - radius), radius,
-                    way / far, InTheWay, far + Ahead, Mounts.MountGround.Solid, QueryTriggerInteraction.Ignore);
-                if (count == InTheWay.Length)
-                {
-                    return false; // more than can be told
-                }
-
-                for (int i = 0; i < count; i++)
-                {
-                    if (!InTheWay[i].collider.TryGetComponent(out FirstPersonMotor _))
-                    {
-                        return false;
-                    }
-                }
+                transform.position = from + way;
             }
 
-            Vector3 to = from + way;
-            if (!Mounts.MountGround.Below(to, out Vector3 ground, GroundAbove, GroundBelow) || Mathf.Abs(ground.y - _rootedOn) > LightStep)
+            float radius = _root.radius - Narrower;
+            Ask(from, way, dt, false, radius, MeetsFrom + radius, MeetsTo - radius);
+        }
+
+        /// <summary>
+        /// He stands, and asks whether the ground is where it was and nothing that moves (an engine, a gate) has come
+        /// into him: that is for his controller to get clear of.
+        /// </summary>
+        private void FeelRoundHim(float dt) => Ask(transform.position, Vector3.zero, dt, true, HollowRadius, HollowFrom, HollowTo);
+
+        private void Ask(Vector3 from, Vector3 way, float dt, bool rests, float radius, float low, float high)
+        {
+            (_setOutFrom, _setOutFor, _isUnderWay) = (from, dt, true);
+            Strides.Take(new Strides.Stride
             {
-                return false;
+                Who = this, From = from, Way = way, Rests = rests, Radius = radius, Low = low, High = high, Ahead = Ahead,
+            });
+        }
+
+        /// <param name="ground">How high the ground is where he goes; null: there is none, or something solid is in his way.</param>
+        internal void EndStride(in Strides.Stride stride, float? ground)
+        {
+            if (!_isUnderWay)
+            {
+                return; // he has his controller back since
             }
 
-            to.y = ground.y + (from.y - _rootedOn);
-            transform.position = to;
-            _rootedOn = ground.y;
-            _highest = to.y;
-            return true;
+            _isUnderWay = false;
+            if (ground is float height && Mathf.Abs(height - _rootedOn) <= (stride.Rests ? GroundMoves : LightStep))
+            {
+                if (!stride.Rests)
+                {
+                    Vector3 to = stride.From + stride.Way;
+                    to.y = height + (stride.From.y - _rootedOn);
+                    transform.position = to;
+                    _rootedOn = height;
+                    _highest = to.y;
+                    _wasSentBack = false;
+                }
+
+                return;
+            }
+
+            if (stride.Rests)
+            {
+                Walk(_setOutFor, pressed: true);
+                return;
+            }
+
+            // Those who set out after him may have counted on his being gone, and one of them may stand there now.
+            _wasSentBack = true;
+            transform.position = stride.From;
+            Vector3 way = _planarVelocity * _setOutFor;
+            RoundOthers(ref way);
+            StepByController(way, _setOutFor);
+        }
+
+        /// <summary>Somebody wants his controller before he has been told whether he may go: he is back where he set out from.</summary>
+        private void TurnBack()
+        {
+            if (_isUnderWay)
+            {
+                _isUnderWay = false;
+                transform.position = _setOutFrom;
+            }
         }
 
         /// <summary>

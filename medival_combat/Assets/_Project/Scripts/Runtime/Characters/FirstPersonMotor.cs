@@ -37,14 +37,13 @@ namespace MedievalCombat.Characters
         private const float SlideOff = 2.5f;
         /// <summary>Who has stood still for so long (s) may take root.</summary>
         private const float RootsAfter = 1f;
-        /// <summary>The ground is looked for from so far above his feet to so far below them (m); when it has moved by more than this (m) he stands on it no more.</summary>
-        private const float GroundAbove = 0.5f, GroundBelow = 0.5f, GroundMoves = 0.03f;
+        /// <summary>The ground is looked for from so far above his feet to so far below them (m); when it has moved by more than the third (m) he stands on it no more.</summary>
+        internal const float GroundAbove = 0.5f, GroundBelow = 0.5f;
+        private const float GroundMoves = 0.03f;
         /// <summary>Only who has his feet no higher than this above the ground under his middle (m) takes root.</summary>
         private const float OnTheGround = 0.1f;
         /// <summary>Between these heights (m), this far around his middle (m), nothing solid is in him unless it has come there.</summary>
         private const float HollowFrom = 0.6f, HollowTo = 1.5f, HollowRadius = 0.2f;
-
-        private static readonly Collider[] InHim = new Collider[16];
 
         private CharacterController _controller;
         private CapsuleCollider _root; // what the others bump into while he has taken root
@@ -193,7 +192,7 @@ namespace MedievalCombat.Characters
         /// bump into the one just as into the other, but with every controller there is a step of anybody takes longer.
         /// Only while he feels for the ground now and then (<see cref="RestEvery"/>). Not for him who lets somebody through
         /// or lies on the ground: that is between the others and his controller. As soon as he moves he has it back, unless
-        /// nobody sees him: then he walks without it too, as far as that is simple (<see cref="StepLightly"/>).
+        /// nobody sees him: then he walks without it too, as far as that is simple (<see cref="SetOut"/>).
         /// </summary>
         public bool MayTakeRoot { get; set; }
 
@@ -213,6 +212,7 @@ namespace MedievalCombat.Characters
 
         private void PullUp()
         {
+            TurnBack();
             if (!IsRooted)
             {
                 return;
@@ -243,28 +243,6 @@ namespace MedievalCombat.Characters
             _root.enabled = true;
         }
 
-        /// <summary>The ground is where it was, and nothing that moves (an engine, a gate) has come into him: that is for his controller to get clear of.</summary>
-        private bool StandsAsHeDid()
-        {
-            Vector3 at = transform.position;
-            if (!MayTakeRoot || !Mounts.MountGround.Below(at, out Vector3 ground, GroundAbove, GroundBelow) || Mathf.Abs(ground.y - _rootedOn) > GroundMoves)
-            {
-                return false;
-            }
-
-            int count = Physics.OverlapCapsuleNonAlloc(at + Vector3.up * HollowFrom, at + Vector3.up * HollowTo, HollowRadius, InHim,
-                Mounts.MountGround.Solid, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                if (MeleeCombatant.IsEnvironment(InHim[i]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
         /// <summary>How often he moves on, when not every frame.</summary>
         public Beat Beat { get; set; }
 
@@ -286,7 +264,7 @@ namespace MedievalCombat.Characters
                 return;
             }
 
-            bool grounded = IsGrounded, still = StandsStill, pressed = false;
+            bool still = StandsStill, pressed = false;
             if (!still)
             {
                 _stillSince = Time.time;
@@ -303,17 +281,29 @@ namespace MedievalCombat.Characters
                 _nextFeel = Time.time + RestEvery;
                 if (still && IsRooted)
                 {
-                    if (StandsAsHeDid())
+                    if (MayTakeRoot)
                     {
                         IsSprinting = false;
+                        FeelRoundHim(dt);
                         return;
                     }
 
-                    _stillSince = Time.time;
-                    pressed = true; // his controller sees to it
+                    pressed = true;
                 }
             }
 
+            Walk(dt, pressed);
+        }
+
+        /// <param name="pressed">He has taken root, and something has come into him or the ground has gone: his controller sees to it.</param>
+        private void Walk(float dt, bool pressed)
+        {
+            if (pressed)
+            {
+                _stillSince = Time.time;
+            }
+
+            bool grounded = IsGrounded;
             _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + AtMost(dt, coyoteTime);
 
             UpdatePlanarVelocity(grounded, dt);
@@ -321,11 +311,17 @@ namespace MedievalCombat.Characters
             _timeSinceJumpRequested += AtMost(dt, jumpBufferTime);
 
             Vector3 way = _planarVelocity * dt;
-            if (MayGoLightly && RoundOthers(ref way) && IsRooted && !pressed && _verticalVelocity <= 0f && _knockback.sqrMagnitude < 1e-6f && StepLightly(way))
+            if (MayGoLightly && RoundOthers(ref way) && IsRooted && !pressed && _verticalVelocity <= 0f && _knockback.sqrMagnitude < 1e-6f)
             {
+                SetOut(way, dt);
                 return;
             }
 
+            StepByController(way, dt);
+        }
+
+        private void StepByController(Vector3 way, float dt)
+        {
             PullUp();
             Vector3 shove = Vector3.zero;
             if (_knockback.sqrMagnitude > 1e-6f)
