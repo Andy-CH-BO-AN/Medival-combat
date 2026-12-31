@@ -186,6 +186,15 @@ namespace MedievalCombat.Battles
                 }
             }
 
+            foreach (Fortress fortress in FindObjectsByType<Fortress>())
+            {
+                Transform garrison = fortress.Generated != null ? fortress.Generated.Find("Garrison") : null;
+                if (garrison != null)
+                {
+                    garrison.gameObject.SetActive(false);
+                }
+            }
+
             foreach (TownVillagerBrain villager in FindObjectsByType<TownVillagerBrain>())
             {
                 villager.gameObject.SetActive(false);
