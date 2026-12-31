@@ -9,17 +9,19 @@ namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// The archers of a gate. They fill the windows of the chamber over it first, then the battlements on its roof, and
-    /// only those who are left stand on the wall beside it. Once the enemy is in the streets behind it, whoever in the gatehouse sees
+    /// only those who are left stand on the wall beside it. Once the enemy has come to the gate, whoever in the gatehouse sees
     /// nobody any more is told to attack: he comes down, and goes for one enemy after the other with his bow.
     /// </summary>
     public sealed partial class Garrison
     {
         private const int ArchersOfABroadGate = 15, ArchersOfANarrowGate = 13;
-        /// <summary>With nobody to shoot at for so long he attacks (s), if one of them is in the city so near to the gate (m). He joins those who have gone down before him if they are no further off than this (m).</summary>
-        private const float AttacksAfter = 5f, InTheStreets = 60f, JoinsThem = 30f;
+        /// <summary>With nobody to shoot at for so long he attacks (s), wherever the enemy is; but that counts only from when the first of them has been so near to the gate (m), or all would leave before anybody has come. He joins those who have gone down before him if they are no further off than this (m).</summary>
+        private const float AttacksAfter = 5f, HasCome = 60f, JoinsThem = 30f;
 
         /// <summary>The archers in and on each gatehouse who are still at their places, and of each gate the squad of those who went down last.</summary>
         private readonly List<(DuelistBrain man, int gate)> _inTheGatehouses = new List<(DuelistBrain man, int gate)>();
+        /// <summary>When the enemy first came to each gate (s).</summary>
+        private readonly float?[] _cameAt = new float?[InvasionRoads.Gates];
         private readonly Squad[] _wentDown = new Squad[InvasionRoads.Gates];
 
         private IEnumerator PostTheArchers(int gate, Squad squad, int count)
@@ -53,9 +55,14 @@ namespace MedievalCombat.Invasions
             yield return null;
         }
 
-        /// <summary>Whoever in a gatehouse has nobody left to shoot at leaves it for those in the city, and does not come back.</summary>
+        /// <summary>Whoever in a gatehouse has nobody left to shoot at leaves it to attack, and does not come back. As long as none of them is in the city he waits behind a gate with the others who attack.</summary>
         private void SendTheArchers()
         {
+            for (int gate = 0; gate < _cameAt.Length; gate++)
+            {
+                _cameAt[gate] ??= _horde.Near(_held[gate].Place, HasCome) > 0 ? Time.time : (float?)null;
+            }
+
             for (int i = _inTheGatehouses.Count - 1; i >= 0; i--)
             {
                 (DuelistBrain man, int gate) = _inTheGatehouses[i];
@@ -65,7 +72,7 @@ namespace MedievalCombat.Invasions
                     continue;
                 }
 
-                if (!man.AtStation || man.SeesNobodyFor < AttacksAfter || _horde.Near(_held[gate].Place, InTheStreets, inside: true) == 0)
+                if (!man.AtStation || man.SeesNobodyFor < AttacksAfter || !(Time.time >= _cameAt[gate] + AttacksAfter))
                 {
                     continue;
                 }
