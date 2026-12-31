@@ -274,7 +274,8 @@ namespace MedievalCombat.Battles
             bool mine = side == 0;
             int number = _plan.Men(mine) - (mine ? 1 : 0);
             int[] shares = _plan.SharesOf(mine);
-            if (_plan.IsSiege && !_plan.Storms(mine))
+            bool garrison = _plan.IsSiege && !_plan.Storms(mine);
+            if (garrison)
             {
                 // The knights before the keep are there in place of the riders.
                 number -= BattleSettings.FromGarrison(_plan.KeepGuards);
@@ -283,7 +284,7 @@ namespace MedievalCombat.Battles
             }
 
             int room = BattleSettings.MostRiders(_plan.Field) - (mine && playerRides ? 1 : 0);
-            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, shares, room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng);
+            List<List<FighterPick>> squads = Army.Muster(Army.Count(number, shares, room), _plan.Soldiers, _plan.Weapons, _plan.Mounts, rng, garrison);
             if (!mine && _plan.AgainstBandits)
             {
                 Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);

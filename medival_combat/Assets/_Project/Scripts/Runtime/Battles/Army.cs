@@ -9,7 +9,8 @@ namespace MedievalCombat.Battles
 {
     /// <summary>
     /// Who takes the field on one side: squads of about ten, foot, archers and riders apart, men of a kind
-    /// together. Soldiers and veterans, and one of the elite or a hero to lead each squad.
+    /// together. Soldiers and veterans, and one of the elite or a hero to lead each squad; those who hold the
+    /// fortress are better men: veterans and the elite, led by heroes.
     /// </summary>
     public static class Army
     {
@@ -47,7 +48,8 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>The squads, the leader first in each: those on foot, then the archers, then the riders.</summary>
-        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng)
+        /// <param name="garrison">They hold the fortress: few against many, so every man is a step better.</param>
+        public static List<List<FighterPick>> Muster(IReadOnlyList<int> counts, SoldierRoster soldiers, WeaponCatalog weapons, MountRoster mounts, Random rng, bool garrison = false)
         {
             var foot = new List<FighterPick>();
             var archers = new List<FighterPick>();
@@ -61,8 +63,8 @@ namespace MedievalCombat.Battles
                 }
             }
 
-            List<int> men = Bodies(soldiers, SoldierTier.Soldier, SoldierTier.Veteran);
-            List<int> leaders = Bodies(soldiers, SoldierTier.Elite, SoldierTier.Hero);
+            List<int> men = garrison ? Bodies(soldiers, SoldierTier.Veteran, SoldierTier.Elite) : Bodies(soldiers, SoldierTier.Soldier, SoldierTier.Veteran);
+            List<int> leaders = Bodies(soldiers, garrison ? SoldierTier.Hero : SoldierTier.Elite, SoldierTier.Hero);
             var squads = new List<List<FighterPick>>();
             foreach (List<FighterPick> part in new[] { foot, archers, riders })
             {
