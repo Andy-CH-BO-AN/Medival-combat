@@ -409,7 +409,7 @@ namespace MedievalCombat.AI
             }
 
             Vector3 at = transform.position;
-            Crowd.Foes(_self, at, BowSight * 1.4f, Around);
+            Crowd.Foes(_self, at, BowSightDown, Around);
             Vector3? outwards = deck == null && Station != null ? Station.Facing : (Vector3?)null;
             _looksAt.Clear();
             Costs.Clear();
@@ -430,7 +430,7 @@ namespace MedievalCombat.AI
                     place--;
                 }
 
-                if (place >= LooksAtOnce || _passedOver.Contains(one) || IsNotHisToShoot(one))
+                if (place >= LooksAtOnce || far > SightTo(one, at) || _passedOver.Contains(one) || IsNotHisToShoot(one))
                 {
                     continue;
                 }
@@ -451,7 +451,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            _mayKeep = opponent != null && !IsNotHisToShoot(opponent) && Flat(opponent.transform.position - at).magnitude < BowSight * 1.4f;
+            _mayKeep = opponent != null && !IsNotHisToShoot(opponent) && Flat(opponent.transform.position - at).magnitude < SightTo(opponent, at);
             Lines.Clear();
             foreach (MeleeCombatant one in _looksAt)
             {
@@ -466,6 +466,13 @@ namespace MedievalCombat.AI
             Sights.Ask(this, Lines);
 
             bool IsNotHisToShoot(MeleeCombatant one) => Station?.Only != null && (deck == null || IsPostedOn(deck)) && !Station.Only(one.transform.position);
+        }
+
+        /// <summary>How far off he shoots at this one (m): further from a wall or a tower.</summary>
+        private static float SightTo(MeleeCombatant one, Vector3 at)
+        {
+            const float aFloor = 3f;
+            return at.y - one.transform.position.y > aFloor ? BowSightDown : BowSight;
         }
 
         /// <param name="free">What nothing stands in the way of, his from the first on: those he looked at, then the one he had.</param>
