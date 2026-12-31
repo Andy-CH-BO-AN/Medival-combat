@@ -347,6 +347,54 @@ namespace MedievalCombat.Arena
             }
         }
 
+        /// <summary>
+        /// High-ground archer posts on the two gates' flanking towers and the corner watchtowers beside those two
+        /// walls, for a siege: 3 along the front parapet of each gatehouse tower, then 3 on each flanking corner tower.
+        /// </summary>
+        public IEnumerable<(Vector3 at, Vector3 facing, int side)> GateTowerArcherPosts()
+        {
+            const float gateMiddle = (-L.WallThick + 2.9f) * 0.5f;
+            foreach (L.Gate gate in L.Gates)
+            {
+                float spread = gate.TowerHalf > 2.1f ? 0.95f : 0.8f;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float cx = side * (gate.ClearHalf + gate.TowerHalf);
+                    foreach (float ox in new[] { 0f, -spread, spread })
+                    {
+                        Vector3 at = gate.Position + gate.Rotation * new Vector3(cx + ox, gate.TowerTop + 0.04f, gateMiddle + 1.25f);
+                        yield return (at, gate.Rotation * Vector3.forward, gate.Side);
+                    }
+                }
+            }
+
+            var seenCorners = new HashSet<int>();
+            foreach (L.Gate gate in L.Gates)
+            {
+                int[] corners = { gate.Side, (gate.Side + 1) % L.Corners.Length };
+                foreach (int i in corners)
+                {
+                    L.Corner corner = L.Corners[i];
+                    if (corner.Tower == L.Tower.None || !seenCorners.Add(i))
+                    {
+                        continue;
+                    }
+
+                    Quaternion a = L.Sides[i].Rotation, b = L.Sides[(i + L.Sides.Length - 1) % L.Sides.Length].Rotation;
+                    Quaternion turn = Quaternion.Slerp(a, b, 0.5f);
+                    bool square = corner.Tower == L.Tower.Square;
+                    Vector3 center = new Vector3(corner.At.x, 0f, corner.At.y) + turn * Vector3.forward * (square ? SquareOut : RoundOut);
+                    float floorY = square ? 9.64f : 8.4f + i % 3 * 0.55f + 0.22f;
+                    const float r = 2.2f;
+                    foreach (float deg in new[] { 0f, -42f, 42f })
+                    {
+                        Vector3 dir = turn * Quaternion.Euler(0f, deg, 0f) * Vector3.forward;
+                        yield return (center + dir * r + Vector3.up * floorY, dir, gate.Side);
+                    }
+                }
+            }
+        }
+
         private void SpawnCavalry(Transform root, Vector3[] route, int start, bool loop, GameObject look, Arms arms, GameObject mountPrefab, int total)
         {
             int next = loop ? (start + 1) % route.Length : Mathf.Min(start + 1, route.Length - 1);

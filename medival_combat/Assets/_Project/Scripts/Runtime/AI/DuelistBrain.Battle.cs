@@ -190,7 +190,7 @@ namespace MedievalCombat.AI
                 return false;
             }
 
-            if (_behindSomething && (Distance > 2f || OnAnotherFloor(opponent)))
+            if (_behindSomething && (Distance > 2f || OnAnotherFloor(opponent) || Blocked(Eye, Chest(opponent) - Eye)))
             {
                 GoTo(WayTo(opponent), transform.forward, dt, hurry: true);
                 return false;
@@ -408,9 +408,8 @@ namespace MedievalCombat.AI
                 hidden = null; // on the other side of a house: the squad will come to him
             }
 
-            // Up on a wall that nobody can get on to yet: he does not stand at its foot and strike at the stones. Nor does he sit in the saddle before a house.
-            if (_behindSomething && _errand == null && TowerOf(hidden) == null && (OnAnotherFloor(hidden) || ((Mine != null || Squad.Restless) && !sentForHim))
-                && !HasAWayTo(hidden, at))
+            // Behind a wall or shut gate that nobody can get round yet: he does not stand at its foot and strike at the stones.
+            if (_behindSomething && _errand == null && TowerOf(hidden) == null && !sentForHim && !HasAWayTo(hidden, at))
             {
                 LeaveAlone(hidden, ForgetsHim);
                 _behindSomething = false;

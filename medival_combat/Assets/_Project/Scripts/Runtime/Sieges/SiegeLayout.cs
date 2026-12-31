@@ -79,10 +79,15 @@ namespace MedievalCombat.Sieges
                 return (place.At(FirstSquad + here / 2 * SquadDeep, aside), -place.Outwards);
             }
 
-            // To either side behind the gates, a throw away from the doors. The rest stand there.
-            return IsBehindAGate(squad, attackers)
-                ? (place.At(-14f, here == 0 ? -7f : 7f), place.Outwards)
-                : (place.Outwards * (2f - here * 3f) + Vector3.right * (squad % places.Count * 2.5f), place.Outwards);
+            // To either side behind the gates, a throw away from the doors. Behind the east gate stay south of the paddock and stable.
+            if (IsBehindAGate(squad, attackers))
+            {
+                return place.Gate == 1
+                    ? (place.At(here == 0 ? -16f : -14f, here == 0 ? 1.5f : 9f), place.Outwards)
+                    : (place.At(-14f, here == 0 ? -7f : 7f), place.Outwards);
+            }
+
+            return (place.Outwards * (2f - here * 3f) + Vector3.right * (squad % places.Count * 2.5f), place.Outwards);
         }
 
         /// <summary>This squad of the defenders on foot stands behind a gate that will be stormed.</summary>
@@ -93,28 +98,27 @@ namespace MedievalCombat.Sieges
         }
 
         /// <summary>
-        /// Where one of the knights stands in the court before the door of the keep: in two staggered ranks across
-        /// the doorway of the court so no gap is left in the middle.
+        /// Where one of the knights at the main gate stands: in two staggered ranks directly across the gateway
+        /// behind the gatehouse so no gap is left in the middle.
         /// </summary>
         public static (Vector3 at, Vector3 facing) KeepGuard(int number)
         {
             const float apart = 1.1f;
-            FortressLayout.Plot court = FortressLayout.Forecourt;
+            Assault gate = InOrder[0];
             int pair = number / 2, slot = pair / 2;
             bool front = IsInFrontRank(number);
             float aside;
             if (front)
             {
-                aside = (slot + 0.5f) * apart * (number % 2 == 0 ? -1f : 1f);
-            }
-            else
-            {
-                // The second rank looks between the first, starting dead-centre behind the middle gap.
                 int inRank = slot * 2 + number % 2;
                 aside = (inRank + 1) / 2 * apart * (inRank % 2 == 1 ? -1f : 1f);
             }
+            else
+            {
+                aside = (slot + 0.5f) * apart * (number % 2 == 0 ? -1f : 1f);
+            }
 
-            return (court.ToWorld(aside, 0f, front ? -1.65f : -0.55f), court.Rotation * Vector3.back);
+            return (gate.At(front ? -4.2f : -5.4f, aside), gate.Outwards);
         }
 
         /// <summary>

@@ -19,9 +19,9 @@
 
 ## 守門的人和騎士
 
-- 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。槌車進了院子，或 15 秒沒人碰器械，就自己判斷。
+- 城門後兩側各有一隊步兵（`Squad.GuardsGate`）。槌車還有人推且門還沒破時，他們不管城牆上的事，只打來到 9 m 內的人（`Squad.Ignores`）。門一破掉就立刻進攻，不等槌車推進院子；15 秒沒人碰器械也會自己判斷。
 - 玩家下令 3（進攻）會解除 `GuardsGate`。兩邊都沒有騎兵（`BattleSettings.MostRiders`），選單也不能選。
-- 主樓門口的前院有步行的聖十字騎士（`Army.Knights`、`BattleSettings.KeepGuards`、`SiegeLayout.KeepGuard`），前排拿釘頭錘和盾，後排拿雙手長劍，各約一半。10 個另外加，再從守軍裡抽十分之一（最多 10 個，頂替原本的騎兵，`BattleSettings.FromGarrison`），所以 100 個守軍時是 20 個騎士、總共 110 人。他們只打來到 9 m 內的人，不聽命令，也不會被叫去別的地方（`Siege.GuardTheKeep`）。
+- 步行的聖十字騎士（`Army.Knights`、`BattleSettings.KeepGuards`、`SiegeLayout.KeepGuard`）一半拿釘頭錘和盾、一半拿雙手長劍。10 個另外加，再從守軍裡抽十分之一（最多 10 個，頂替原本的騎兵，`BattleSettings.FromGarrison`），所以 100 個守軍時是 20 個騎士、總共 110 人。有雲梯進攻點時，一半上城牆擋雲梯（補在缺口中央，其餘缺口空位再由步兵補齊），另一半交錯排兩列封住正門門口，正門一破就跟著進攻（`Siege.GuardTheKeep`）。
 
 ## 勝負和平民
 
@@ -50,7 +50,7 @@
 
 ## 弓手
 
-守方弓手先站離攻擊點最近的塔、城門樓和城牆（`Fortress.ArcherPosts`）。平民躲的主樓不站弓手：輪到主樓屋頂的人改站城牆垛口後（`Fortress.CrenelPosts`），先挑看得到最多攻方來路的位置，雲梯會架上來的地方留給步兵。攻方弓手站在木樁外。兩邊一開始都用 `Station.Rooted`：站在原地，看得到誰就射誰。最近的射不到就往更遠的找，一次看 8 個，直到範圍內每個敵人都看過（`DuelistBrain.BestBelow`，塔上的弓手也一樣）。
+守方弓手集中在兩個城門（正門與東門）的城門樓、兩側角樓瞭望塔以及兩座城門所在的城牆城垛（`Fortress.GateTowerArcherPosts`、`Fortress.CrenelPosts`），居高臨下射擊攻方；人太多站滿時才往相鄰城牆溢出，主樓屋頂不站弓手，雲梯會架上來的地方留給步兵。攻方弓手站在木樁外。兩邊一開始都用 `Station.Rooted`：站在原地，看得到誰就射誰。最近的射不到就往更遠的找，一次看 8 個，直到範圍內每個敵人都看過（`DuelistBrain.BestBelow`，塔上的弓手也一樣）。
 
 預設是進攻，不會一直釘在原地：攻方弓手在自己那一處有路進去時，馬上跟小隊一起進去，邊走邊射；城門前的弓手不等槌車，別處有路進去 20 秒後就從那裡進去（`Siege.SendTheArchersIn`）。守方弓手 7 秒沒有人可射、院子裡又有敵人時，就下牆去找（`Siege.CallTheGuardsDown`）。
 
