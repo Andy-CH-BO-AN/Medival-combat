@@ -567,7 +567,7 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            TurnTheArchers();
+            SendTheArchers();
             if (_wentTo == null)
             {
                 SendThePicked();

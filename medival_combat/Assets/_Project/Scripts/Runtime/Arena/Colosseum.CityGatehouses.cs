@@ -26,43 +26,32 @@ namespace MedievalCombat.Arena
         /// <summary>The battlement to the town reaches so far to either side: beyond it the stairs come up.</summary>
         private static float RoofBackHalf(float half) => half - RoofStairIn - UpperLanding;
 
-        /// <summary>A place for an archer in a gatehouse, looking to the country; and one near it from where he looks into the town, if there is any.</summary>
-        public readonly struct Lookout
-        {
-            public readonly (Vector3 at, Vector3 facing) Country;
-            public readonly (Vector3 at, Vector3 facing)? Town;
-
-            public Lookout((Vector3 at, Vector3 facing) country, (Vector3 at, Vector3 facing)? town) => (Country, Town) = (country, town);
-        }
-
-        /// <summary>At the windows of the chamber over a gate, but for those behind the windlass.</summary>
-        public static List<Lookout> InTheGatehouse(int gate)
+        /// <summary>Where archers stand at the windows of the chamber over a gate, looking to the country; not behind the windlass.</summary>
+        public static List<(Vector3 at, Vector3 facing)> InTheGatehouse(int gate)
         {
             const float wall = 0.6f;
             Bay bay = AtWall(C.MainStreets[gate].Theta);
-            var all = new List<Lookout>();
+            var all = new List<(Vector3 at, Vector3 facing)>();
             foreach (Hole window in Windows(GateWide(gate), true))
             {
                 if (Mathf.Abs(window.X) > WindlassHalf)
                 {
-                    all.Add(new Lookout((bay.At(window.X, WalkY, GateFront + wall + BehindIt), -bay.Out), (bay.At(window.X, WalkY, GateBack - wall - BehindIt), bay.Out)));
+                    all.Add((bay.At(window.X, WalkY, GateFront + wall + BehindIt), -bay.Out));
                 }
             }
 
             return all;
         }
 
-        /// <summary>At the gaps in the battlements on the roof of a gate, from the middle outwards.</summary>
-        public static List<Lookout> OnTheGatehouse(int gate)
+        /// <summary>The same at the gaps in the battlements on its roof, from the middle outwards.</summary>
+        public static List<(Vector3 at, Vector3 facing)> OnTheGatehouse(int gate)
         {
             float half = GateWide(gate);
             Bay bay = AtWall(C.MainStreets[gate].Theta);
-            List<float> country = RoofGaps(half), town = RoofGaps(RoofBackHalf(half));
-            var all = new List<Lookout>();
-            for (int i = 0; i < country.Count; i++)
+            var all = new List<(Vector3 at, Vector3 facing)>();
+            foreach (float gap in RoofGaps(half))
             {
-                all.Add(new Lookout((bay.At(country[i], GateRoof, GateFront + RoofWallThick + BehindIt), -bay.Out),
-                    i < town.Count ? (bay.At(town[i], GateRoof, GateBack - RoofWallThick - BehindIt), bay.Out) : ((Vector3, Vector3)?)null));
+                all.Add((bay.At(gap, GateRoof, GateFront + RoofWallThick + BehindIt), -bay.Out));
             }
 
             return all;

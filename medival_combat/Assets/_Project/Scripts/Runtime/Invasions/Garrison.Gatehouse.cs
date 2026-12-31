@@ -2,51 +2,40 @@ using System.Collections;
 using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Arena;
+using MedievalCombat.Combat;
 using UnityEngine;
 
 namespace MedievalCombat.Invasions
 {
     /// <summary>
     /// The archers of a gate. They fill the windows of the chamber over it first, then the battlements on its roof, and
-    /// only those who are left stand on the wall beside it. Once the enemy is in the city, whoever in the gatehouse sees
-    /// nobody any more goes over to the side of the town and shoots from there.
+    /// only those who are left stand on the wall beside it. Once the enemy is in the streets behind it, whoever in the gatehouse sees
+    /// nobody any more is told to attack: he comes down, and goes for one enemy after the other with his bow.
     /// </summary>
     public sealed partial class Garrison
     {
         private const int ArchersOfABroadGate = 15, ArchersOfANarrowGate = 13;
-        /// <summary>With nobody to shoot at for so long he looks on the other side (s): on that of the town only if one of them is in the city so near to the gate (m).</summary>
-        private const float LooksAcross = 5f, InTheStreets = 60f;
+        /// <summary>With nobody to shoot at for so long he attacks (s), if one of them is in the city so near to the gate (m). He joins those who have gone down before him if they are no further off than this (m).</summary>
+        private const float AttacksAfter = 5f, InTheStreets = 60f, JoinsThem = 30f;
 
-        /// <summary>An archer who has a place on either side of a gatehouse.</summary>
-        private sealed class Watch
-        {
-            public DuelistBrain Man;
-            public int Gate;
-            public Vector3 Country, Town, Outward;
-            public bool LooksIn;
-            public float Since;
-        }
-
-        private readonly List<Watch> _watches = new List<Watch>();
+        /// <summary>The archers in and on each gatehouse who are still at their places, and of each gate the squad of those who went down last.</summary>
+        private readonly List<(DuelistBrain man, int gate)> _inTheGatehouses = new List<(DuelistBrain man, int gate)>();
+        private readonly Squad[] _wentDown = new Squad[InvasionRoads.Gates];
 
         private IEnumerator PostTheArchers(int gate, Squad squad, int count)
         {
-            List<Colosseum.Lookout> places = Colosseum.InTheGatehouse(gate);
+            List<(Vector3 at, Vector3 facing)> places = Colosseum.InTheGatehouse(gate);
             places.AddRange(Colosseum.OnTheGatehouse(gate));
             for (int i = 0; i < places.Count && count > 0; i++)
             {
-                DuelistBrain man = PostOnTheWall(squad, places[i].Country, true);
+                DuelistBrain man = PostOnTheWall(squad, places[i], true);
                 if (man == null)
                 {
                     continue;
                 }
 
                 count--;
-                if (places[i].Town is { } town && _levy.Ground.TryPlace(town.at, false, out Vector3 stand, 0.8f))
-                {
-                    _watches.Add(new Watch { Man = man, Gate = gate, Country = man.Station.Place, Town = stand, Outward = places[i].Country.facing });
-                }
-
+                _inTheGatehouses.Add((man, gate));
                 if (++_made % PerFrame == 0)
                 {
                     yield return null;
@@ -64,19 +53,35 @@ namespace MedievalCombat.Invasions
             yield return null;
         }
 
-        private void TurnTheArchers()
+        /// <summary>Whoever in a gatehouse has nobody left to shoot at leaves it for those in the city, and does not come back.</summary>
+        private void SendTheArchers()
         {
-            _watches.RemoveAll(w => w.Man == null || w.Man.Self.IsDead);
-            foreach (Watch one in _watches)
+            for (int i = _inTheGatehouses.Count - 1; i >= 0; i--)
             {
-                if (!one.Man.AtStation || one.Man.SeesNobodyFor < LooksAcross || Time.time < one.Since + LooksAcross
-                    || (!one.LooksIn && _horde.Near(_held[one.Gate].Place, InTheStreets, inside: true) == 0))
+                (DuelistBrain man, int gate) = _inTheGatehouses[i];
+                if (man == null || man.Self.IsDead)
+                {
+                    _inTheGatehouses.RemoveAt(i);
+                    continue;
+                }
+
+                if (!man.AtStation || man.SeesNobodyFor < AttacksAfter || _horde.Near(_held[gate].Place, InTheStreets, inside: true) == 0)
                 {
                     continue;
                 }
 
-                (one.LooksIn, one.Since) = (!one.LooksIn, Time.time);
-                one.Man.Hold(new Station { Place = one.LooksIn ? one.Town : one.Country, Facing = one.LooksIn ? -one.Outward : one.Outward, Leash = WallLeash, Rooted = true });
+                _inTheGatehouses.RemoveAt(i);
+                Squad down = _wentDown[gate];
+                if (down == null || down.Standing == 0 || (down.Centre - man.transform.position).sqrMagnitude > JoinsThem * JoinsThem)
+                {
+                    _wentDown[gate] = down = _levy.Host.Raise(Sides.First);
+                }
+
+                man.Squad.Remove(man);
+                down.Add(man);
+                man.Hold(null);
+                down.Count(); // at once: with nobody standing it would be taken for one that has fallen
+                Hunt(down);
             }
         }
     }
