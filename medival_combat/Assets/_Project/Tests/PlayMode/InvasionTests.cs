@@ -235,7 +235,7 @@ namespace MedievalCombat.Tests
             Garrison garrison = invasion.Garrison;
             Assert.That(garrison.Men.Select(m => m.Side), Is.All.EqualTo(Sides.First));
             Garrison.Held[] gates = garrison.Places.Take(InvasionRoads.Gates).ToArray();
-            Assert.That(garrison.Places.Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(8), "gates, buildings and the arena are held");
+            Assert.That(garrison.Places.Where(p => p.Squads.Count > 0).Select(p => p.Quota), Is.All.GreaterThanOrEqualTo(8), "the gates and the arena are held");
             Vector3[] archers = garrison.Men.Where(m => m.HasBow).Select(m => m.transform.position).ToArray();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
@@ -258,15 +258,14 @@ namespace MedievalCombat.Tests
             Assert.That(invasion.Host.Squads.Where(s => s.Order == SquadOrder.Follow), Is.EqualTo(new[] { garrison.His }), "nobody else is his to order about");
 
             yield return Until(() => gates.All(g => g.Squads[0].Shell != null && g.Squads[0].Shell.Width > 3f), 15f, "a shield wall across every gate");
-            Post baths = Posts.Of("baths");
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(480));
 
-            // Who comes near a building has the men who hold it after him. In the street before it: the houses across it are shut.
+            // Who comes on to the plaza has the reserve after him, though no gate is broken.
             MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead);
             one.Health.SetMax(100000f);
-            one.GetComponent<FirstPersonMotor>().Teleport(baths.Before + Vector3.up * 0.05f, 0f);
-            yield return Until(() => garrison.Places.First(p => p.Name == baths.Name).Squads[0].Members.Any(m => m != null && m.Opponent == one), 5f, "they go for him");
+            one.GetComponent<FirstPersonMotor>().Teleport(garrison.ReserveMen[0].place + garrison.ReserveMen[0].facing * 8f + Vector3.up * 0.05f, 0f);
+            yield return Until(() => garrison.ReserveMen[0].squad.Members.Any(m => m != null && m.Opponent == one), 5f, "they go for him");
 
             // Without senators there is nothing left to hold out for.
             foreach (MeleeCombatant senator in invasion.Senators.Refuges.SelectMany(r => r.Senators.Members).Select(m => m.GetComponent<MeleeCombatant>()).Where(m => !m.IsDead).ToArray())
@@ -298,7 +297,7 @@ namespace MedievalCombat.Tests
 
         /// <summary>The ram needs a minute and a half: the doors are struck in at once instead. The plaza is 90 m from the gate, and more for those who have to go round the arena.</summary>
         [UnityTest]
-        public IEnumerator ToTheGateThatBreaksFirst_ThePickedMenGo()
+        public IEnumerator ToTheGateThatBreaksFirst_ThePickedMenGo_AndToTheSecond_TheReserve()
         {
             yield return LoadInvasion("temple", defended: true, stormers: 20);
             TestClock.Fast();
@@ -307,11 +306,16 @@ namespace MedievalCombat.Tests
             invasion.Player.Health.SetMax(1000000f);
             Garrison garrison = invasion.Garrison;
             MeleeCombatant[] picked = garrison.PickedMen.SelectMany(p => p.squad.Members).Select(Man).ToArray();
-            SendAway(garrison.Men.Except(picked).Except(garrison.Places[1].Squads.SelectMany(s => s.Members).Select(Man)));
+            MeleeCombatant[] reserve = garrison.ReserveMen.SelectMany(p => p.squad.Members).Select(Man).ToArray();
+            Assert.That(reserve.Length, Is.GreaterThan(70), "there was room for them on the plaza");
+            SendAway(garrison.Men.Except(picked).Except(reserve).Except(garrison.Places[1].Squads.SelectMany(s => s.Members).Select(Man)));
             invasion.Horde.DoorsOf(1).Strike(CityDoors.Strength);
-            Vector3 gate = Posts.All[1].Place;
-            int There() => picked.Count(m => m != null && (m.transform.position - gate).magnitude < 45f);
-            yield return Until(() => There() >= 25, 75f, "half of them and more are behind it");
+            int There(MeleeCombatant[] men, int gate) => men.Count(m => m != null && (m.transform.position - Posts.All[gate].Place).magnitude < 45f);
+            yield return Until(() => There(picked, 1) >= 25, 75f, "half of them and more are behind it");
+            Assert.That(There(reserve, 0) + There(reserve, 1), Is.Zero, "the others wait for a second gate to break");
+
+            invasion.Horde.DoorsOf(0).Strike(CityDoors.Strength);
+            yield return Until(() => There(reserve, 0) >= reserve.Length / 3, 90f, "they run to that one");
         }
 
         /// <summary>
