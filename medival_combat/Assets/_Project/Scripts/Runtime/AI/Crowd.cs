@@ -100,8 +100,8 @@ namespace MedievalCombat.AI
         {
             Sort();
             into.Clear();
-            Vector2Int from = CellOf(at - new Vector3(radius, 0f, radius)), to = CellOf(at + new Vector3(radius, 0f, radius));
-            float most = radius * radius, mayBe = (radius + _moved) * (radius + _moved);
+            float wide = radius + _moved, most = radius * radius, mayBe = wide * wide;
+            Vector2Int from = CellOf(at - new Vector3(wide, 0f, wide)), to = CellOf(at + new Vector3(wide, 0f, wide));
             for (int x = from.x; x <= to.x; x++)
             {
                 for (int z = from.y; z <= to.y; z++)

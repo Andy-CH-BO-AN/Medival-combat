@@ -11,7 +11,7 @@ namespace MedievalCombat.Characters
     /// Yaw turns the whole body; pitch only turns the camera anchor at the eyes.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public sealed class FirstPersonMotor : MonoBehaviour
+    public sealed partial class FirstPersonMotor : MonoBehaviour
     {
         [Header("View")]
         [SerializeField] private Transform cameraAnchor;
@@ -192,7 +192,8 @@ namespace MedievalCombat.Characters
         /// One of a crowd who stands still may take root: a plain capsule stands where his CharacterController did. Others
         /// bump into the one just as into the other, but with every controller there is a step of anybody takes longer.
         /// Only while he feels for the ground now and then (<see cref="RestEvery"/>). Not for him who lets somebody through
-        /// or lies on the ground: that is between the others and his controller. As soon as he moves he has it back.
+        /// or lies on the ground: that is between the others and his controller. As soon as he moves he has it back, unless
+        /// nobody sees him: then he walks without it too, as far as that is simple (<see cref="StepLightly"/>).
         /// </summary>
         public bool MayTakeRoot { get; set; }
 
@@ -265,7 +266,7 @@ namespace MedievalCombat.Characters
         }
 
         /// <summary>How often he moves on, when not every frame.</summary>
-        internal Beat Beat { get; set; }
+        public Beat Beat { get; set; }
 
         private void Update()
         {
@@ -285,7 +286,7 @@ namespace MedievalCombat.Characters
                 return;
             }
 
-            bool grounded = IsGrounded, still = StandsStill;
+            bool grounded = IsGrounded, still = StandsStill, pressed = false;
             if (!still)
             {
                 _stillSince = Time.time;
@@ -309,16 +310,23 @@ namespace MedievalCombat.Characters
                     }
 
                     _stillSince = Time.time;
+                    pressed = true; // his controller sees to it
                 }
             }
 
-            PullUp();
             _timeSinceGrounded = grounded ? 0f : _timeSinceGrounded + AtMost(dt, coyoteTime);
 
             UpdatePlanarVelocity(grounded, dt);
             UpdateVerticalVelocity(grounded, dt);
             _timeSinceJumpRequested += AtMost(dt, jumpBufferTime);
 
+            Vector3 way = _planarVelocity * dt;
+            if (MayGoLightly && RoundOthers(ref way) && IsRooted && !pressed && _verticalVelocity <= 0f && _knockback.sqrMagnitude < 1e-6f && StepLightly(way))
+            {
+                return;
+            }
+
+            PullUp();
             Vector3 shove = Vector3.zero;
             if (_knockback.sqrMagnitude > 1e-6f)
             {
@@ -335,10 +343,10 @@ namespace MedievalCombat.Characters
                 _controller.stepOffset = StepAt(transform.position) ?? _ownStep;
             }
 
-            _controller.Move((_planarVelocity + Vector3.up * rises) * dt + shove);
+            _controller.Move(way + Vector3.up * (rises * dt) + shove);
             _wasRooted = false;
             WatchTheFall();
-            if (MayTakeRoot && RestEvery > 0f && StandsStill && Time.time > _stillSince + RootsAfter)
+            if (MayTakeRoot && RestEvery > 0f && (MayGoLightly ? IsGrounded && _knockback.sqrMagnitude < 1e-6f : StandsStill && Time.time > _stillSince + RootsAfter))
             {
                 TakeRoot();
             }

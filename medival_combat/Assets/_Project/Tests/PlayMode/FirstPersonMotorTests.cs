@@ -204,6 +204,41 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>Who is not seen in a crowd is put a step further instead of walking there: not through a wall for that.</summary>
+        [UnityTest]
+        public IEnumerator WhoWalksUnseen_GetsOn_AndStopsAtAWall()
+        {
+            yield return TakeRoot();
+            _motor.Beat = new Beat { Every = 3 };
+            Vector3 start = _player.transform.position;
+            GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                wall.transform.localScale = new Vector3(6f, 3f, 0.2f);
+                wall.transform.position = start + new Vector3(0f, 1.5f, 4f);
+                Physics.SyncTransforms();
+                Press(_keyboard.wKey);
+                float end = Time.time + 1.8f, furthest = 0f;
+                bool lightly = false;
+                while (Time.time < end)
+                {
+                    float before = _player.transform.position.z;
+                    yield return null;
+                    float now = _player.transform.position.z;
+                    lightly |= _motor.IsRooted && now > before + 0.01f;
+                    furthest = Mathf.Max(furthest, now - start.z);
+                }
+
+                Assert.That(lightly, Is.True, "he went without his controller");
+                Assert.That(furthest, Is.InRange(3.3f, 3.7f), "up to the wall and no further");
+                Assert.That(_player.transform.position.y, Is.EqualTo(start.y).Within(0.05f), "on the ground");
+            }
+            finally
+            {
+                Object.Destroy(wall);
+            }
+        }
+
         private IEnumerator TakeRoot()
         {
             yield return SettleOnGround();
