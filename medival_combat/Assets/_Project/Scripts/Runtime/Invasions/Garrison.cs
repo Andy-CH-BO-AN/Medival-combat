@@ -498,6 +498,7 @@ namespace MedievalCombat.Invasions
             }
 
             _nextLook = Time.time + LooksEvery;
+            _countedAt = Time.time;
         }
 
         /// <summary>The enemy comes: the archers on the wall may shoot.</summary>
@@ -516,7 +517,7 @@ namespace MedievalCombat.Invasions
         public void Leave()
         {
             StopAllCoroutines();
-            _nextLook = float.PositiveInfinity; // no more horns
+            _nextLook = _countedAt = float.PositiveInfinity; // no more horns
             if (_more != null)
             {
                 _more.End();
@@ -531,6 +532,11 @@ namespace MedievalCombat.Invasions
         private void Update()
         {
             using FrameCosts.Span cost = FrameCosts.Of(FrameCosts.Part.Squads);
+            if (Time.time >= _countedAt + CountsEvery)
+            {
+                SendTheArchers();
+            }
+
             if (Time.time < _nextLook)
             {
                 return;
@@ -578,7 +584,6 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            SendTheArchers();
             if (_wentTo == null)
             {
                 SendThePicked();

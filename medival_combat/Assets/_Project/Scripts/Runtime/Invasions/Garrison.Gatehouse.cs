@@ -15,11 +15,14 @@ namespace MedievalCombat.Invasions
     public sealed partial class Garrison
     {
         private const int ArchersOfABroadGate = 15, ArchersOfANarrowGate = 13;
-        /// <summary>With nobody to shoot at for so long he attacks (s), wherever the enemy is; but that counts only from when the first of them has been so near to the gate (m), or all would leave before anybody has come. He joins those who have gone down before him if they are no further off than this (m).</summary>
+        /// <summary>With nobody to shoot at for so long in all he attacks (s), wherever the enemy is: while he has somebody it stands still, and never begins anew. But it counts only from when the first of them has been so near to the gate (m), or all would leave before anybody has come. He joins those who have gone down before him if they are no further off than this (m).</summary>
         private const float AttacksAfter = 5f, HasCome = 60f, JoinsThem = 30f;
+        /// <summary>So often it is seen who of them has nobody (s): with the others, every two seconds, a short moment would count as much as a long one.</summary>
+        private const float CountsEvery = 0.5f;
 
-        /// <summary>The archers of each gate who are still at their places, on the wall too, and of each gate the squad of those who went down last.</summary>
-        private readonly List<(DuelistBrain man, int gate)> _atTheGates = new List<(DuelistBrain man, int gate)>();
+        /// <summary>The archers of each gate who are still at their places, on the wall too, and how long each has had nobody to shoot at (s); and of each gate the squad of those who went down last.</summary>
+        private readonly List<(DuelistBrain man, int gate, float idle)> _atTheGates = new List<(DuelistBrain man, int gate, float idle)>();
+        private float _countedAt = float.PositiveInfinity; // until they are all there
         /// <summary>When the enemy first came to each gate (s).</summary>
         private readonly float?[] _cameAt = new float?[InvasionRoads.Gates];
         private readonly Squad[] _wentDown = new Squad[InvasionRoads.Gates];
@@ -37,7 +40,7 @@ namespace MedievalCombat.Invasions
                 }
 
                 count--;
-                _atTheGates.Add((man, gate));
+                _atTheGates.Add((man, gate, 0f));
                 if (++_made % PerFrame == 0)
                 {
                     yield return null;
@@ -52,7 +55,7 @@ namespace MedievalCombat.Invasions
                     if (man != null)
                     {
                         count--;
-                        _atTheGates.Add((man, gate));
+                        _atTheGates.Add((man, gate, 0f));
                     }
                 }
             }
@@ -68,17 +71,27 @@ namespace MedievalCombat.Invasions
                 _cameAt[gate] ??= _horde.Near(_held[gate].Place, HasCome) > 0 ? Time.time : (float?)null;
             }
 
+            float since = Time.time - _countedAt;
+            _countedAt = Time.time;
             for (int i = _atTheGates.Count - 1; i >= 0; i--)
             {
-                (DuelistBrain man, int gate) = _atTheGates[i];
+                (DuelistBrain man, int gate, float idle) = _atTheGates[i];
                 if (man == null || man.Self.IsDead)
                 {
                     _atTheGates.RemoveAt(i);
                     continue;
                 }
 
-                if (!man.AtStation || man.OfNoUseFor < AttacksAfter || !(Time.time >= _cameAt[gate] + AttacksAfter))
+                // Between two arrows he is not idle, unless he gets none off at the one he sees.
+                if (!man.AtStation || !(Time.time - since >= _cameAt[gate]) || (man.SeesHisOpponent && man.OfNoUseFor < AttacksAfter))
                 {
+                    continue;
+                }
+
+                idle += since;
+                if (idle < AttacksAfter)
+                {
+                    _atTheGates[i] = (man, gate, idle);
                     continue;
                 }
 
@@ -94,6 +107,7 @@ namespace MedievalCombat.Invasions
                 man.Hold(null);
                 down.Count(); // at once: with nobody standing it would be taken for one that has fallen
                 Hunt(down);
+                down.Waits ??= _held[gate].Rally; // until they are told where to stand ready
             }
         }
     }

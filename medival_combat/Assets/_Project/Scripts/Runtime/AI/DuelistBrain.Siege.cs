@@ -165,5 +165,8 @@ namespace MedievalCombat.AI
 
         /// <summary>For so long he has not drawn his bow at anybody he sees, though he may (s): to catch sight of somebody for a moment does not count.</summary>
         internal float OfNoUseFor => Time.time - _hadUseAt;
+
+        /// <summary>There is somebody whom he sees from where he is.</summary>
+        internal bool SeesHisOpponent => opponent != null && !opponent.IsDead && _inSight;
     }
 }
