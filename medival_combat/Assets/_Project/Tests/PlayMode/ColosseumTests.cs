@@ -223,9 +223,9 @@ namespace MedievalCombat.Tests
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
                 Vector3 street = ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 140f);
-                foreach (Colosseum.Lookout place in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
+                foreach ((Vector3 at, _) in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
                 {
-                    Assert.That(NavGround.Current.TryPlace(place.Country.at, false, out Vector3 stand, 0.8f), Is.True, $"no room at {place.Country.at} over gate {gate}");
+                    Assert.That(NavGround.Current.TryPlace(at, false, out Vector3 stand, 0.8f), Is.True, $"no room at {at} over gate {gate}");
                     Assert.That(NavGround.Current.IsReachable(street, stand, riding: false), Is.True, $"no way up to {stand} over gate {gate}");
                 }
 

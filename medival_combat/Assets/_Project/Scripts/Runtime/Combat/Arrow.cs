@@ -51,6 +51,7 @@ namespace MedievalCombat.Combat
         public Vector3 Velocity { get; private set; }
         public bool IsFlying { get; private set; }
         public float Length => length;
+        public float Drag => drag;
         /// <summary>What it stuck in; null while it flies.</summary>
         public Collider StuckIn { get; private set; }
 
@@ -85,6 +86,24 @@ namespace MedievalCombat.Combat
         {
             float t = distance / Mathf.Max(1f, speed);
             return 0.5f * 9.81f * t * t;
+        }
+
+        /// <summary>
+        /// Straight above or below a place: where an arrow at this speed has to be aimed to come down there, though the air
+        /// slows it. Good to some 150 m; further off than it can fly it is aimed at half a right angle.
+        /// </summary>
+        public static Vector3 AimFor(Vector3 from, Vector3 at, float speed, float drag)
+        {
+            const int tries = 6; // the steeper it leaves the longer it flies, and falls the more
+            float far = Mathf.Max(0.1f, new Vector2(at.x - from.x, at.z - from.z).magnitude), straight = (at.y - from.y) / far, slope = straight;
+            for (int i = 0; i < tries; i++)
+            {
+                float steep = slope * slope, slowed = 2f * drag * far * (1f + 0.3f * steep);
+                float falls = 9.81f * far * far * (1f + steep) / (speed * speed) * (0.5f + slowed * (1f / 6f + slowed * (1f / 24f + slowed / 120f)));
+                slope = Mathf.Min(straight + falls / far, Mathf.Max(1f, straight));
+            }
+
+            return new Vector3(at.x, from.y + slope * far, at.z);
         }
 
         private void LateUpdate()

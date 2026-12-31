@@ -143,8 +143,9 @@ namespace MedievalCombat.AI
             Vector3 eye = _self.ViewAnchor.position;
             float speed = _self.Weapon.ArrowSpeedRange.y;
             float distance = Vector3.Distance(eye, chest);
-            chest += _opponentVelocity * (profile.aimLead * distance / speed);
-            chest += Vector3.up * Arrow.Drop(speed, distance);
+            float drag = _self.Weapon.ArrowPrefab != null ? _self.Weapon.ArrowPrefab.Drag : 0f;
+            chest += _opponentVelocity * (profile.aimLead * distance / speed * (1f + drag * distance * 0.5f)); // the air slows it on the way
+            chest = Arrow.AimFor(eye, chest, speed, drag);
             Vector3 way = chest - eye;
             Quaternion facing = Quaternion.LookRotation(way);
             return eye + facing * Quaternion.Euler(-_aimError.y, _aimError.x, 0f) * Vector3.forward * way.magnitude;
@@ -173,6 +174,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            const float hides = 32f; // from no further off does the rail of a tower hide anybody (m)
             bool up = Above != null;
             float far = Squad != null ? BattleRange : archerFar, near = archerNear;
             if (up)
@@ -183,7 +185,7 @@ namespace MedievalCombat.AI
             float forward = 0f;
             if (!_inSight && up)
             {
-                forward = distance < far ? -0.8f : 0f; // the rail hides him from close by
+                forward = distance < hides ? -0.8f : 0f; // the rail hides him from close by
             }
             else if (!_inSight || distance > far || (_kickPlanned && distance > _self.ApproximateKickReach - 0.25f))
             {

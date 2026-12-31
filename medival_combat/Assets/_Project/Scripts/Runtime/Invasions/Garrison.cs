@@ -156,6 +156,7 @@ namespace MedievalCombat.Invasions
                 _his.Waits = post.Place;
                 _his.WayTo = enemy => IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
                 gameObject.AddComponent<WallArchers>().Take(_his, levy, _takenGaps);
+                _his.HoldsFire = true;
             }
 
             foreach (Post one in Posts.All)
@@ -233,6 +234,7 @@ namespace MedievalCombat.Invasions
 
             Squad above = _levy.Host.Raise(Sides.First);
             held.Squads.Add(above);
+            above.HoldsFire = true; // the enemy draws up within bowshot: hit, he would not wait for the end of the horn
             bool broad = Colosseum.WaysOf(gate).Skip(1).Any();
             yield return PostTheArchers(gate, above, broad ? ArchersOfABroadGate : ArchersOfANarrowGate);
             (float[] before, float[] behind) = broad ? GuardsOfABroadGate : GuardsOfANarrowGate;
@@ -498,6 +500,15 @@ namespace MedievalCombat.Invasions
             _nextLook = Time.time + LooksEvery;
         }
 
+        /// <summary>The enemy comes: the archers on the wall may shoot.</summary>
+        public void LetFly()
+        {
+            foreach (Squad squad in _held.SelectMany(h => h.Squads).Append(_his).Where(s => s != null))
+            {
+                squad.HoldsFire = false;
+            }
+        }
+
         /// <summary>He has fallen and does not come back: his squad goes for the enemy as it sees fit.</summary>
         public void LoseLeader() => Orders.Dismiss();
 
@@ -567,7 +578,7 @@ namespace MedievalCombat.Invasions
                 }
             }
 
-            TurnTheArchers();
+            SendTheArchers();
             if (_wentTo == null)
             {
                 SendThePicked();

@@ -218,6 +218,7 @@ namespace MedievalCombat.Invasions
             {
                 Enter(State.Fighting);
                 _horde.Charge();
+                _garrison.LetFly();
             }
 
             if (Time.time >= _watchesFrom)

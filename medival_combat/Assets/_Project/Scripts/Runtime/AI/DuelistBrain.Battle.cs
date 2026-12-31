@@ -15,14 +15,14 @@ namespace MedievalCombat.AI
     /// </summary>
     public sealed partial class DuelistBrain
     {
-        /// <summary>How far he looks for an enemy (m): on foot, with a bow and in the saddle.</summary>
-        private const float FootSight = 16f, BowSight = 45f, RidingSight = 60f;
+        /// <summary>How far he looks for an enemy (m): on foot, with a bow, with one at somebody a floor or more below him, and in the saddle.</summary>
+        private const float FootSight = 16f, BowSight = 100f, BowSightDown = 150f, RidingSight = 60f;
         /// <summary>Who sees further looks this far about him first, then twice as far, and so on (m); and his opponent may be so much further off than another before he turns to that one (m).</summary>
         private const float NearRing = 14f, KeepsTo = 1.5f;
         /// <summary>How near his friends may come to him before he makes room (m).</summary>
         private const float ElbowRoom = 1.1f;
         /// <summary>An archer in a battle walks closer than this (m).</summary>
-        private const float BattleRange = 32f;
+        private const float BattleRange = BowSight;
         /// <summary>A rider stays with the one he picked this long, unless he has ridden past him (s).</summary>
         private const float RiderKeeps = 8f;
         /// <summary>One who stands more than this above or below him is on another floor (m), and he sooner goes for one on his own who is so much further away (m).</summary>
@@ -313,7 +313,7 @@ namespace MedievalCombat.AI
             {
                 sight = Mathf.Min(sight, Reaches(Pack.FightsWithin)); // the others would have to wait until he is back
             }
-            else if (Squad.Engaged && Mine == null)
+            else if (Squad.Engaged && Mine == null && !_self.HasBow) // further than that he does not shoot
             {
                 sight *= 2f;
             }

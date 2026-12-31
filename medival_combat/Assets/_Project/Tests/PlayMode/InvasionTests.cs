@@ -239,9 +239,9 @@ namespace MedievalCombat.Tests
             Vector3[] archers = garrison.Men.Where(m => m.HasBow).Select(m => m.transform.position).ToArray();
             for (int gate = 0; gate < InvasionRoads.Gates; gate++)
             {
-                foreach (Colosseum.Lookout place in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
+                foreach ((Vector3 at, _) in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
                 {
-                    Assert.That(archers.Any(a => (a - place.Country.at).sqrMagnitude < 1f), Is.True, $"nobody shoots from {place.Country.at} in the gatehouse or on the roof of gate {gate}");
+                    Assert.That(archers.Any(a => (a - at).sqrMagnitude < 1f), Is.True, $"nobody shoots from {at} in the gatehouse or on the roof of gate {gate}");
                 }
             }
 
@@ -261,9 +261,14 @@ namespace MedievalCombat.Tests
             yield return Until(() => invasion.Horde.Men.Any(m => m == null || m.IsDead), 40f, "the first of them fell");
             Assert.That(garrison.Standing, Is.GreaterThan(480));
 
-            // Who comes on to the plaza has the reserve after him, though no gate is broken.
+            // One is in the street behind the south gate, which nobody attacks: its archers see him from no window, and come down for him.
             MeleeCombatant one = invasion.Horde.Men.First(m => m != null && !m.IsDead);
-            one.Health.SetMax(100000f);
+            MakeHardToKill(one);
+            DuelistBrain[] above = gates[3].Squads[1].Members.Where(m => m != null && m.Self.HasBow).ToArray();
+            one.GetComponent<FirstPersonMotor>().Teleport(ColosseumLayout.Point(RomanCityLayout.MainStreets[3].Theta, 125f, 0.05f), 0f);
+            yield return Until(() => above.Any(m => m.Station == null && m.transform.position.y < 5f), 30f, "they come down for him");
+
+            // Who comes on to the plaza has the reserve after him, though no gate is broken.
             one.GetComponent<FirstPersonMotor>().Teleport(garrison.ReserveMen[0].place + garrison.ReserveMen[0].facing * 8f + Vector3.up * 0.05f, 0f);
             yield return Until(() => garrison.ReserveMen[0].squad.Members.Any(m => m != null && m.Opponent == one), 5f, "they go for him");
 

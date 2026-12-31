@@ -25,6 +25,12 @@
 - NPC 第一次思考時自己帶上（`Quiver.Of`）：一般 24 枝一般箭；菁英和英雄 16 枝一般箭加 8 枝錐頭箭，拉弓前看對手軀幹的盔甲挑比較痛的那種（`ArrowRules.BestAgainst`）。
 - 腰上的箭袋（`Quiver.prefab`）袋子和箭是同一個網格（`WeaponsBuilder.QuiverMesh`），看起來永遠是滿的。不要拆成一枝一枝：每枝箭每種材質都要多畫一次，幾百個弓手就是幾千次。
 
+## NPC 射多遠
+
+- 地面 100 公尺（`DuelistBrain.BowSight`），射比自己低 3 公尺以上的人 150 公尺（`BowSightDown`）。所有模式、兩邊的弓手都一樣；單挑時照舊走到 15 公尺內，城鎮守衛（`TownVillagerBrain`）和騎馬時另外算。
+- 遠的用 `Arrow.AimFor` 瞄：算進空氣阻力和仰角。`Arrow.Drop` 沒算，獵弓射 100 公尺會低 5 公尺，150 公尺低約 20 公尺。獵弓最遠大概就是 150 多公尺，要再遠得先加快箭速。
+- 準度是角度（`DuelistProfile.aimSpread`），所以越遠越常射偏。
+
 ## NPC 的副武器
 
 弓的 `sideArm`（現在都是單手劍）。`DuelistBrain.SideArm.cs` 和 `TownVillagerBrain.Archery.cs` 用同一套規則：

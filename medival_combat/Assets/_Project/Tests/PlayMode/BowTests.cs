@@ -211,6 +211,27 @@ namespace MedievalCombat.Tests
             Assert.That(_contacts[0].ByArrow, Is.True);
         }
 
+        /// <summary>As far as archers shoot: on level ground, and down from a wall. With the bow that flies the least far.</summary>
+        [UnityTest]
+        public IEnumerator AimedAtSomethingFarOff_ItComesDownThere([Values(100f, 150f)] float distance)
+        {
+            var bow = Load<WeaponDefinition>(Weapons + "W_HuntingBow.asset");
+            MeleeCombatant archer = Fighter("Archer", Vector3.zero, 0f, bow);
+            GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            board.transform.position = new Vector3(0f, distance > 100f ? -8f : 0f, distance);
+            board.transform.localScale = new Vector3(2f, 2f, 0.5f);
+            _spawned.Add(board);
+            Physics.SyncTransforms();
+            yield return null;
+            Vector3 from = new Vector3(0f, 1.42f, 0.5f);
+            float speed = bow.ArrowSpeedRange.y;
+            Arrow arrow = Object.Instantiate(bow.ArrowPrefab);
+            _arrows.Add(arrow);
+            arrow.Launch(archer, bow, from, (Arrow.AimFor(from, board.transform.position, speed, arrow.Drag) - from).normalized * speed);
+            yield return Landed();
+            Assert.That(arrow.StuckIn, Is.EqualTo(board.GetComponent<Collider>()));
+        }
+
         [UnityTest]
         public IEnumerator NeverPassesThroughAThinBoard_EvenAtALowFrameRate()
         {
