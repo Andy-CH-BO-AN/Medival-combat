@@ -84,6 +84,8 @@ namespace MedievalCombat.Raids
         private bool _now;
 
         public State Current { get; private set; } = State.Quiet;
+        /// <summary>All who fight in the raid that goes on; null before the first.</summary>
+        public Host Host => _host;
         public RaidSettings Settings { get => settings; set => settings = value; }
         /// <summary>How many came this time, and how many of them still stand.</summary>
         public int Raiders => _raiders.Count;

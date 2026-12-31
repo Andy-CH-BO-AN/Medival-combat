@@ -23,6 +23,16 @@ namespace MedievalCombat.Career
         public float seconds;
     }
 
+    /// <summary>Somebody who goes with him for the money he has had.</summary>
+    [Serializable]
+    public sealed class HiredMan
+    {
+        /// <summary>What he is (<see cref="Jobs.Company.Kind.Id"/>), and what he is called.</summary>
+        public string kind = "", name = "";
+        /// <summary>What he has been bought to ride; empty: nothing.</summary>
+        public string mount = "";
+    }
+
     /// <summary>
     /// What a career comes to, as it is written to disk. Things are named by their assets (a soldier's prefab,
     /// a weapon's definition), never by their place in a list, so lists may be put in another order; an asset
@@ -69,6 +79,9 @@ namespace MedievalCombat.Career
         public List<RaceTime> raced = new List<RaceTime>();
         /// <summary>Soldiers he has beaten in a trial of strength, by the names of their bodies.</summary>
         public List<string> beaten = new List<string>();
+        /// <summary>Who goes with him, and how many he has hired in all.</summary>
+        public List<HiredMan> hired = new List<HiredMan>();
+        public int hiredSoFar;
         /// <summary>The messenger has been to see him.</summary>
         public bool called;
         /// <summary>He has been told of the senator in the Roman city.</summary>

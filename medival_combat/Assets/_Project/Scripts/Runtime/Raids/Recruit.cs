@@ -36,10 +36,24 @@ namespace MedievalCombat.Raids
                 : Man(name, parent, place, facing, Sides.Raiders, look, arms.weapon, arms.shield, fallen);
         }
 
+        /// <summary>One with all he fights and rides with, in this squad; he goes at it at once.</summary>
+        public static DuelistBrain Stand(Foe who, string name, Host host, Squad squad, Vector3 place, Vector3 facing, Fallen fallen, System.Random rng)
+        {
+            Stock stock = Stock.Found;
+            MeleeCombatant man = who.Pick(stock.Soldiers, stock.Weapons, stock.Mounts)
+                .Stand(stock.FighterPrefab, stock.Soldiers, stock.Weapons, host.transform, place + Vector3.up * 0.05f, Quaternion.LookRotation(facing), stock.Mounts);
+            man.name = name ?? man.name;
+            man.Side = squad.Side;
+            man.Health.Died += (_, _) => fallen.Add(man);
+            DuelistBrain brain = Enlist(man, host, squad, rng);
+            brain.enabled = true;
+            return brain;
+        }
+
         /// <summary>Into this squad, with a head of his own.</summary>
         public static DuelistBrain Enlist(MeleeCombatant man, Host host, Squad squad, System.Random rng)
         {
-            var brain = man.gameObject.AddComponent<DuelistBrain>();
+            DuelistBrain brain = man.TryGetComponent(out DuelistBrain own) ? own : man.gameObject.AddComponent<DuelistBrain>();
             brain.Host = host;
             brain.Seed = rng.Next(1, int.MaxValue);
             brain.Profile = DuelSettings.Profile(man.Side == Sides.Raiders ? Duty.Difficulty : DuelSettings.Difficulty);

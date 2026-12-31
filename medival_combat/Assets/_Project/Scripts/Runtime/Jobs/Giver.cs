@@ -72,7 +72,7 @@ namespace MedievalCombat.Jobs
         public override float NameHeight => 0.7f;
         public override bool NeedsSight => true;
         public override string Title => _person.Name;
-        public override string Trait => _self.IsDead ? "死了" : _brain.IsProvoked ? "他現在不想跟你說話" : _person.KeepsTavern ? "後面有人在打拳" : "有工作給你";
+        public override string Trait => _self.IsDead ? "死了" : _brain.IsProvoked ? "他現在不想跟你說話" : _person.KeepsTavern ? "有人打拳，也有人等工作" : "有工作給你";
         public override string MineVerb => Listens ? "談談" : null;
         public override void UseMine() => _talk(this);
 
@@ -116,6 +116,7 @@ namespace MedievalCombat.Jobs
             if (person.KeepsTavern)
             {
                 answers.Add(MenuRow.Do("拳賽　赤手空拳，下注", () => Bouts.Tavern(person, show, leave)));
+                answers.Add(MenuRow.Do($"雇人　跟你一起出任務（{PlayerCareer.Current.Hired.Count} / {Company.Most}）", () => Company.Ask(person, show, () => Offer(person, show, leave), leave)));
             }
             else
             {

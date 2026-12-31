@@ -145,6 +145,47 @@ namespace MedievalCombat.Career
             return longer;
         }
 
+        /// <summary>Those who go with him.</summary>
+        public IReadOnlyList<HiredMan> Hired => _data.hired ??= new List<HiredMan>();
+        public int HiredSoFar => _data.hiredSoFar;
+
+        /// <summary>Pays him, and has him from now on. False, and nothing paid, without the money.</summary>
+        public bool TryHire(string kind, string name, int fee)
+        {
+            if (!TryPay(fee))
+            {
+                return false;
+            }
+
+            _data.hired ??= new List<HiredMan>();
+            _data.hired.Add(new HiredMan { kind = kind, name = name });
+            _data.hiredSoFar++;
+            Save();
+            return true;
+        }
+
+        /// <summary>Buys him something to ride.</summary>
+        public bool TryMount(HiredMan man, string mount, int price)
+        {
+            if (!TryPay(price))
+            {
+                return false;
+            }
+
+            man.mount = mount;
+            Save();
+            return true;
+        }
+
+        /// <summary>He has fallen, or been sent away.</summary>
+        public void Part(HiredMan man)
+        {
+            if (_data.hired != null && _data.hired.Remove(man))
+            {
+                Save();
+            }
+        }
+
         /// <summary>His best time in this race (s); null: he has never come home from it.</summary>
         public float? BestTime(string race) => _data.raced?.Find(one => one.race == race)?.seconds;
 

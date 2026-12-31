@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using MedievalCombat.App;
 using MedievalCombat.Battles;
 using MedievalCombat.Career;
@@ -121,8 +122,11 @@ namespace MedievalCombat.Jobs
                 }
             }
 
+            bool company = job.Kind == JobKind.Battle && job.Field != DuelField.Fortress;
+            HiredMan[] hired = company ? PlayerCareer.Current.Hired.ToArray() : null;
             return new BattlePlan
             {
+                Hired = hired?.Select(man => Company.Dressed(man, null)).ToArray(), HiredCame = company ? (i, body) => Company.Came(hired[i], body) : (Action<int, Combat.MeleeCombatant>)null,
                 Field = job.Field, Player = player, Bout = job.Bout,
                 MySize = job.Bout != null ? job.Bout.Mates.Length + 1 : job.Mine, TheirSize = job.Bout != null ? job.Bout.Rivals.Length : job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
                 Attackers = job.Attacks ? job.Mine : job.Theirs, Defenders = job.Attacks ? job.Theirs : job.Mine,
@@ -139,6 +143,7 @@ namespace MedievalCombat.Jobs
                 return; // on the way already
             }
 
+            Company.CountTheFallen(); // he may have given up when they were dead
             if (_from != null)
             {
                 (_place, _from) = (_from, null);

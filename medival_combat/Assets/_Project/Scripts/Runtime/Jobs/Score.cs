@@ -20,6 +20,8 @@ namespace MedievalCombat.Jobs
         /// <summary>What they have done between them, counted as his own is.</summary>
         public float MatesDamage;
         public int MatesKills;
+        /// <summary>Whom he has hired and brought along, each with his body in the field.</summary>
+        public readonly List<(HiredMan man, MeleeCombatant body)> Hired = new List<(HiredMan, MeleeCombatant)>();
         /// <summary>How much of what the job pays he has earned: the winner of a race all of it.</summary>
         public float Share = 1f;
         /// <summary>Of an invasion: for every minute he held out, as many as there were senators alive.</summary>
