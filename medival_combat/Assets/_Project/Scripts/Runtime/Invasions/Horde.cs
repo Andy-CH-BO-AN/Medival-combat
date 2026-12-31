@@ -845,7 +845,7 @@ namespace MedievalCombat.Invasions
             }
         }
 
-        /// <summary>Along the wall from where the ladder comes up to the last of those who hold it on this flank, so that there is room behind the first who get up; where there is none on this flank, to the nearest on the other.</summary>
+        /// <summary>Along the wall from where the ladder comes up to the last of those who hold it on this flank, so that there is room behind the first who get up; where there is none on this flank, to the nearest in the gatehouse or on its roof, and then on the other.</summary>
         private static Vector3 FarthestAbove(Road road, int flank, Vector3 top)
         {
             Vector3 gate = L.Point(C.MainStreets[road.Gate].Theta, C.WallD), along = L.Tangent(C.MainStreets[road.Gate].Theta) * (flank == 0 ? 1f : -1f);
@@ -860,7 +860,7 @@ namespace MedievalCombat.Invasions
 
                 float far = Flat(one.transform.position - top).magnitude;
                 bool here = Vector3.Dot(one.transform.position - gate, along) > 0f;
-                float worth = here ? far : -1000f - far;
+                float worth = Colosseum.IsAtTheGatehouse(road.Gate, one.transform.position) ? -500f - far : here ? far : -1000f - far;
                 if (worth > most)
                 {
                     (most, best) = (worth, one.transform.position);

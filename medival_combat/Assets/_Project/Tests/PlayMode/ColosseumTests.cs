@@ -222,6 +222,20 @@ namespace MedievalCombat.Tests
 
             for (int gate = 0; gate < InvasionRoads.All.Count; gate++)
             {
+                Vector3 street = ColosseumLayout.Point(RomanCityLayout.MainStreets[gate].Theta, 140f);
+                foreach (Colosseum.Lookout place in Colosseum.InTheGatehouse(gate).Concat(Colosseum.OnTheGatehouse(gate)))
+                {
+                    Assert.That(NavGround.Current.TryPlace(place.Country.at, false, out Vector3 stand, 0.8f), Is.True, $"no room at {place.Country.at} over gate {gate}");
+                    Assert.That(NavGround.Current.IsReachable(street, stand, riding: false), Is.True, $"no way up to {stand} over gate {gate}");
+                }
+
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    (Vector3 foot, Vector3 top) = Colosseum.StairsToTheRoof(gate, side);
+                    Assert.That(NavGround.Current.IsReachable(street, foot, riding: false), Is.True, $"no door to the stairs on side {side} of gate {gate}");
+                    Assert.That(NavGround.Current.IsStraight(foot, top, riding: false, out Vector3 until), Is.True, $"the stairs on side {side} to the roof of gate {gate} end at {until}");
+                }
+
                 for (int flank = 0; InvasionRoads.HasField(gate) && flank < Escalade.Flanks; flank++)
                 {
                     foreach (float metres in new[] { 4f, 60f, 118f }) // before the wall, on the way, and where the last of them start

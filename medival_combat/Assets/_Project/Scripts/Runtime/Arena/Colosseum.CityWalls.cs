@@ -7,7 +7,7 @@ namespace MedievalCombat.Arena
 {
     /// <summary>
     /// The city wall. One can climb it by the stairs beside each gate and walk along it, through the guard
-    /// rooms in the towers and the chamber over each gate, all the way round but for the forum side.
+    /// rooms in the towers and the chamber over each gate, all the way round but for the forum side, and up on to the roof of each gate (Colosseum.CityGatehouses.cs).
     /// Places on it are given by a bay whose x runs along the wall and whose depth runs from the country (minus) into the town.
     /// </summary>
     public sealed partial class Colosseum
@@ -154,11 +154,17 @@ namespace MedievalCombat.Arena
             return near;
         }
 
-        /// <summary>He is up on the walk along the city's wall.</summary>
+        /// <summary>He is up on the walk along the city's wall, or on the roof of a gate.</summary>
         public static bool IsOnTheWalk(Vector3 at)
         {
+            const float about = 1.2f;
+            if (at.y < WalkY - about || at.y > GateRoof + about)
+            {
+                return false;
+            }
+
             C.Locate(at.x, at.z, out _, out float d);
-            return Mathf.Abs(at.y - WalkY) < 1.2f && Mathf.Abs(d - C.WallD) < C.WallHalf + 1f;
+            return Mathf.Abs(d - C.WallD) < C.WallHalf + (at.y < WalkY + about ? 1f : 1.5f); // the battlement of a gate stands farther out
         }
 
         private static int Gaps(Run run) => MerlonsAlong(Length(run, out float x0, out _, out _) - x0);
@@ -312,28 +318,35 @@ namespace MedievalCombat.Arena
             Solid(Part.Facade, up.At(0f, WalkY * 0.5f, climb + 0.85f), new Vector3(half * 2f, WalkY, 1.72f), up.FacingOut);
             Mesh(Part.Facade).Tint = Color.white;
             _lot.OnFoot.Add(new RomanCityView.Box(up.At(0f, WalkY * 0.5f + 1f, climb * 0.5f + 1f), up.FacingOut, new Vector3(half * 2f, WalkY + 2f, climb + 1.6f)));
-            // A low wall on its open side, stepping up with it.
+            Banister(up, bay.Out, half, 0f, WalkY, climb);
+        }
+
+        /// <summary>A low wall on the open side of stairs along a wall, stepping up with them, and round the landing at their top.</summary>
+        /// <param name="open">The way to that side.</param>
+        private void Banister(Bay up, Vector3 open, float half, float y0, float y1, float climb)
+        {
             MeshBuilder stone = Mesh(Part.Trim);
-            Vector3 aside = bay.Out * (half - 0.07f); // a hair proud of the steps
-            Vector3 foot = up.At(0f, 0.75f, 0.2f) + aside, head = up.At(0f, WalkY + 0.75f, climb) + aside;
+            Vector3 aside = open * (half - 0.07f); // a hair proud of the steps
+            Vector3 foot = up.At(0f, y0 + 0.75f, 0.2f) + aside, head = up.At(0f, y1 + 0.75f, climb) + aside;
             stone.Tint = Tufa;
-            Vector3 thick = bay.Out * 0.09f, tall = Vector3.up * 0.28f, deep = Vector3.down * 0.95f; // down into the steps
+            Vector3 thick = open * 0.09f, tall = Vector3.up * 0.28f, deep = Vector3.down * 0.95f; // down into the steps
             stone.Block(foot - thick + deep, foot + thick + deep, foot + thick + tall, foot - thick + tall, head - thick + deep, head + thick + deep, head + thick + tall, head - thick + tall);
-            stone.Box(up.At(0f, WalkY + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
-            stone.Box(up.At(0f, WalkY + 0.55f, climb + 1.65f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
+            stone.Box(up.At(0f, y1 + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
+            stone.Box(up.At(0f, y1 + 0.55f, climb + 1.65f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
             stone.Tint = Color.white;
-            _collision.Box(up.At(0f, WalkY + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
-            _collision.Box(up.At(0f, WalkY + 0.55f, climb + 1.63f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
+            _collision.Box(up.At(0f, y1 + 0.55f, climb + 0.85f) + aside, new Vector3(0.18f, 1.1f, 1.72f), up.FacingOut);
+            _collision.Box(up.At(0f, y1 + 0.55f, climb + 1.63f), new Vector3(half * 2f, 1.1f, 0.18f), up.FacingOut);
             Vector3 low = Vector3.up * 0.1f + aside, high = Vector3.up * 1.05f + aside;
-            _collision.Quad(up.At(0f, 0f, 0.2f) + low, up.At(0f, WalkY, climb) + low, up.At(0f, WalkY, climb) + high, up.At(0f, 0f, 0.2f) + high, -bay.Out);
-            _collision.Quad(up.At(0f, 0f, 0.2f) + low, up.At(0f, WalkY, climb) + low, up.At(0f, WalkY, climb) + high, up.At(0f, 0f, 0.2f) + high, bay.Out);
+            _collision.Quad(up.At(0f, y0, 0.2f) + low, up.At(0f, y1, climb) + low, up.At(0f, y1, climb) + high, up.At(0f, y0, 0.2f) + high, -open);
+            _collision.Quad(up.At(0f, y0, 0.2f) + low, up.At(0f, y1, climb) + low, up.At(0f, y1, climb) + high, up.At(0f, y0, 0.2f) + high, open);
         }
 
         /// <summary>
         /// A square tower: solid up to the walk, there a guard room the walk goes through, and a battlement on
         /// top. <paramref name="x"/> is its middle along the bay.
         /// </summary>
-        private void Tower(Bay wallBay, float x, int number, float roof = TowerRoof)
+        /// <param name="stairs">Of a gate's tower: the side away from the gate (1 or -1), where a door leads to the stairs to the gate's roof. 0: none.</param>
+        private void Tower(Bay wallBay, float x, int number, float roof = TowerRoof, float stairs = 0f)
         {
             var bay = new Bay(wallBay.At(x, 0f, 0f), wallBay.Along, wallBay.Out);
             MeshBuilder stone = Mesh(Part.Facade), trim = Mesh(Part.Trim);
@@ -354,12 +367,19 @@ namespace MedievalCombat.Arena
             var slits = new[] { new Hole(-1.7f, 0.5f, WalkY + 1.1f, WalkY + 2.1f, 0.2f), new Hole(0f, 0.5f, WalkY + 1.1f, WalkY + 2.1f, 0.2f), new Hole(1.7f, 0.5f, WalkY + 1.1f, WalkY + 2.1f, 0.2f) };
             Wall(front, -TowerHalf, TowerHalf, WalkY, roof, WallThick, slits, Part.Facade, shade, plaster);
             var back = new Bay(bay.At(0f, 0f, TowerBack), -bay.Along, -bay.Out);
-            Wall(back, -TowerHalf, TowerHalf, WalkY, roof, WallThick, new[] { new Hole(0f, 1.0f, WalkY + 1.0f, WalkY + 2.0f, 0.45f) }, Part.Facade, shade, plaster);
+            float door = stairs != 0f ? 1.6f : 1.25f; // at a gate many come through, and the wall bends there: a narrower one is a gap in the ground known on foot (NavGround)
+            var openings = new List<Hole> { new Hole(0f, 1.0f, WalkY + 1.0f, WalkY + 2.0f, 0.45f) };
+            if (stairs != 0f)
+            {
+                openings.Insert(stairs > 0f ? 0 : 1, new Hole(-stairs * RoofDoorAside, door, WalkY, WalkY + 2.0f, 0.5f)); // seen from the town left is right
+            }
+
+            Wall(back, -TowerHalf, TowerHalf, WalkY, roof, WallThick, openings, Part.Facade, shade, plaster);
             float walk = -mid; // the middle of the walk, measured from the middle of the tower's side
             foreach (float s in new[] { -1f, 1f })
             {
                 var side = new Bay(bay.At(s * TowerHalf, 0f, mid), bay.Out * -s, bay.Along * -s);
-                Wall(side, -deep * 0.5f + WallThick, deep * 0.5f - WallThick, WalkY, roof, WallThick, new[] { new Hole(walk * -s + 0f, 1.25f, WalkY, WalkY + 2.0f, 0.5f) }, Part.Facade, shade, plaster);
+                Wall(side, -deep * 0.5f + WallThick, deep * 0.5f - WallThick, WalkY, roof, WallThick, new[] { new Hole(walk * -s + 0f, door, WalkY, WalkY + 2.0f, 0.5f) }, Part.Facade, shade, plaster);
             }
 
             Floor(Part.Walkway, new Color(0.60f, 0.56f, 0.5f), Part.Wood, OldOak * 0.5f, bay.At(-TowerHalf, WalkY + 0.012f, TowerFront), bay.At(TowerHalf, WalkY + 0.012f, TowerFront), bay.At(TowerHalf, WalkY + 0.012f, TowerBack), bay.At(-TowerHalf, WalkY + 0.012f, TowerBack), 0.01f);
@@ -368,11 +388,12 @@ namespace MedievalCombat.Arena
             trim.Box(bay.At(0f, roof - 0.12f, mid), new Vector3(TowerHalf * 2f + 0.4f, 0.26f, deep + 0.4f), bay.FacingOut);
             trim.Tint = Color.white;
             Battlement(bay, TowerHalf, TowerFront, TowerBack, roof, shade);
-            For(Detail.Inside, () => GuardRoom(bay, number));
+            (float rack, float brazier) = stairs != 0f ? (-1.85f * stairs, 0.45f * stairs) : (-1.85f, 2.2f); // not before the door
+            For(Detail.Inside, () => GuardRoom(bay, rack, brazier));
             _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, mid), bay.FacingOut, new Vector3(TowerHalf * 2f, 4f, deep)));
             if (number % 3 == 0)
             {
-                _lot.Fires.Add((bay.At(2.2f, WalkY + 1.02f, 0.9f), 0.2f, true));
+                _lot.Fires.Add((bay.At(brazier, WalkY + 1.02f, 0.9f), 0.2f, true));
             }
         }
 
@@ -401,7 +422,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>A table with dice and a jug, a bunk, spears in a rack, a brazier.</summary>
-        private void GuardRoom(Bay bay, int number)
+        private void GuardRoom(Bay bay, float rack, float brazier)
         {
             MeshBuilder wood = Mesh(Part.Wood), iron = Mesh(Part.Iron), cloth = Mesh(Part.Cloth), bronze = Mesh(Part.Bronze);
             var room = new Bay(bay.At(0f, WalkY + 0.02f, 0f), bay.Along, bay.Out);
@@ -422,23 +443,23 @@ namespace MedievalCombat.Arena
             // Spears and shields along the back wall.
             foreach (float y in new[] { 0.5f, 1.35f })
             {
-                wood.Box(room.At(-1.85f, y, 1.22f), new Vector3(1.5f, 0.08f, 0.1f), bay.FacingOut);
+                wood.Box(room.At(rack, y, 1.22f), new Vector3(1.5f, 0.08f, 0.1f), bay.FacingOut);
             }
 
             for (int i = 0; i < 5; i++)
             {
-                Vector3 foot = room.At(-2.45f + i * 0.3f, 0f, 1.0f), tip = room.At(-2.45f + i * 0.3f, 2.1f, 1.18f);
+                Vector3 foot = room.At(rack - 0.6f + i * 0.3f, 0f, 1.0f), tip = room.At(rack - 0.6f + i * 0.3f, 2.1f, 1.18f);
                 wood.Cylinder(foot, tip - foot, 0.018f, 0.016f, Vector3.Distance(foot, tip), 5, caps: false);
                 iron.Cylinder(tip, tip - foot, 0.03f, 0f, 0.24f, 5);
             }
 
             wood.Tint = Color.white;
-            bronze.Cylinder(room.At(2.2f, 0f, 0.9f), Vector3.up, 0.24f, 0.05f, 0.7f, 8);
-            bronze.Cylinder(room.At(2.2f, 0.7f, 0.9f), Vector3.up, 0.1f, 0.3f, 0.24f, 10);
-            Mesh(Part.Opening).Cylinder(room.At(2.2f, 0.9f, 0.9f), Vector3.up, 0.24f, 0.2f, 0.06f, 8);
+            bronze.Cylinder(room.At(brazier, 0f, 0.9f), Vector3.up, 0.24f, 0.05f, 0.7f, 8);
+            bronze.Cylinder(room.At(brazier, 0.7f, 0.9f), Vector3.up, 0.1f, 0.3f, 0.24f, 10);
+            Mesh(Part.Opening).Cylinder(room.At(brazier, 0.9f, 0.9f), Vector3.up, 0.24f, 0.2f, 0.06f, 8);
             _collision.Box(room.At(-0.9f, 0.4f, -2.6f), new Vector3(1.5f, 0.8f, 0.8f), bay.FacingOut);
             _collision.Box(room.At(1.75f, 0.25f, -2.9f), new Vector3(1.9f, 0.5f, 0.85f), bay.FacingOut);
-            _collision.Box(room.At(2.2f, 0.5f, 0.9f), new Vector3(0.5f, 1f, 0.5f), bay.FacingOut);
+            _collision.Box(room.At(brazier, 0.5f, 0.9f), new Vector3(0.5f, 1f, 0.5f), bay.FacingOut);
         }
 
         // ------------------------------------------------------------------ gates
@@ -451,10 +472,10 @@ namespace MedievalCombat.Arena
         {
             C.Street street = C.MainStreets[gate];
             Bay bay = AtWall(street.Theta);
-            float half = street.Width * 0.5f + 0.4f, front = GateFront, back = 2.1f;
+            float half = GateWide(gate), front = GateFront, back = GateBack;
             foreach (float s in new[] { -1f, 1f })
             {
-                Tower(bay, s * (half + TowerHalf), gate * 7 + (s > 0f ? 3 : 0), TowerRoof + 1.3f);
+                Tower(bay, s * (half + TowerHalf), gate * 7 + (s > 0f ? 3 : 0), TowerRoof + 1.3f, stairs: s);
             }
 
             List<Hole> holes = WaysThrough(half);
@@ -511,8 +532,9 @@ namespace MedievalCombat.Arena
             {
                 foreach (float y in new[] { WalkY - 0.35f, WalkY + 3.7f })
                 {
-                    trim.Box(bay.At(0f, y, depth + n * 0.14f), new Vector3(half * 2f, 0.3f, 0.34f), bay.FacingOut);
-                    trim.Box(bay.At(0f, y + 0.2f, depth + n * 0.2f), new Vector3(half * 2f, 0.12f, 0.5f), bay.FacingOut);
+                    float wide = (n > 0f && y > WalkY ? RoofBackHalf(half) : half) * 2f; // up there the stairs come in at both ends
+                    trim.Box(bay.At(0f, y, depth + n * 0.14f), new Vector3(wide, 0.3f, 0.34f), bay.FacingOut);
+                    trim.Box(bay.At(0f, y + 0.2f, depth + n * 0.2f), new Vector3(wide, 0.12f, 0.5f), bay.FacingOut);
                 }
             }
 
@@ -537,18 +559,7 @@ namespace MedievalCombat.Arena
             stone.Tint = Color.white;
             Floor(Part.Walkway, new Color(0.62f, 0.58f, 0.52f), Part.Wood, OldOak * 0.5f, bay.At(-half, WalkY + 0.012f, front), bay.At(half, WalkY + 0.012f, front), bay.At(half, WalkY + 0.012f, back), bay.At(-half, WalkY + 0.012f, back), 0.02f);
             Floor(Part.Walkway, new Color(0.74f, 0.70f, 0.64f), Part.Wood, OldOak * 0.55f, bay.At(-half, WalkY + 3.9f, front), bay.At(half, WalkY + 3.9f, front), bay.At(half, WalkY + 3.9f, back), bay.At(-half, WalkY + 3.9f, back), 0.3f);
-            stone.Tint = Tufa;
-            foreach (float depth in new[] { front + 0.24f, back - 0.24f })
-            {
-                int count = Mathf.RoundToInt(half * 2f / 1.75f);
-                stone.Box(bay.At(0f, WalkY + 4.22f, depth), new Vector3(half * 2f, 0.64f, 0.46f), bay.FacingOut);
-                for (int i = 0; i < count; i++)
-                {
-                    stone.Box(bay.At(Mathf.Lerp(-half, half, (i + 0.5f) / count), WalkY + 4.9f, depth), new Vector3(0.95f, 0.75f, 0.46f), bay.FacingOut);
-                }
-            }
-
-            stone.Tint = Color.white;
+            GateRoofTop(bay, half);
             For(Detail.Inside, () => Windlass(bay, front, ropes: !_stormed)); // elsewhere they are there to be cut
             _lot.Rooms.Add(new RomanCityView.Box(bay.At(0f, WalkY + 1.8f, (front + back) * 0.5f), bay.FacingOut, new Vector3(half * 2f, 4f, back - front)));
             foreach (float s in new[] { -1f, 1f })

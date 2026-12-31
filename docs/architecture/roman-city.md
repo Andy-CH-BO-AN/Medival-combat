@@ -12,6 +12,7 @@
 | `.CityStreets` `.CityHouses` `.CityMasonry` | 地面、廣場、攤位、房屋、牆和開口 |
 | `.CityForum` | 凱旋門、大神廟、小神廟、會堂、柱廊 |
 | `.CityWalls` | 城牆、走道、塔、城門、絞盤室 |
+| `.CityGatehouses` | 城門屋頂的垛牆、上去的兩座樓梯、弓手站的窗口和垛口。從走道進塔樓的守衛室，走後門出去，樓梯沿著塔樓背面上去，左右各一座 |
 | `.CityRooms` | 進得去的六棟：中庭住宅、酒館（有二樓）、角鬥士學校、浴場、大神廟、會堂 |
 | `.CityCountry` | 地形、樹、河、水道、農莊 |
 | `.CityPeople` `RomanStreetFolk` | 誰站哪、誰走哪條路。遠處的人是錄好的頂點，沒有 Animator |
