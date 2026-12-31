@@ -39,7 +39,7 @@
 
 ### 建置 macOS 執行檔
 
-執行前請先關閉 Unity 編輯器（batch mode 無法與開啟中的編輯器共用專案）：
+執行前請先關閉 Unity 編輯器（batch mode 無法與開啟中的編輯器共用專案）。另外要在 Unity Hub 為這個版本加裝 **Mac Build Support (IL2CPP)** 模組，並裝好 Command Line Tools（`xcode-select --install`）：
 
 ```bash
 scripts/build-macos.sh          # 僅建置
