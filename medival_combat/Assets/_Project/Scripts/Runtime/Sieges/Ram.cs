@@ -39,6 +39,7 @@ namespace MedievalCombat.Sieges
         private float _beat;       // how far into this blow
         private bool _struck;
         private bool _rests;
+        private NavMeshObstacle[] _shell;
 
         /// <summary>The way to the gate has been laid.</summary>
         public bool Goes { get; set; }
@@ -79,7 +80,47 @@ namespace MedievalCombat.Sieges
         {
             var ram = parts.Root.gameObject.AddComponent<Ram>();
             (ram._parts, ram._gate) = (parts, gate);
+            // U-shaped carving obstacles along the sides and front: bystanders route around the ram while crew can still walk in from the open back.
+            ram._shell = new[]
+            {
+                AddObstacle(ram.transform, "ObstacleLeft", new Vector3(-1.15f, 1f, -Fortress.RamLength * 0.5f), new Vector3(0.45f, 2f, Fortress.RamLength)),
+                AddObstacle(ram.transform, "ObstacleRight", new Vector3(1.15f, 1f, -Fortress.RamLength * 0.5f), new Vector3(0.45f, 2f, Fortress.RamLength)),
+                AddObstacle(ram.transform, "ObstacleFront", new Vector3(0f, 1f, -0.1f), new Vector3(2.3f, 2f, 0.6f)),
+            };
             return ram;
+        }
+
+        private static NavMeshObstacle AddObstacle(Transform parent, string name, Vector3 center, Vector3 size)
+        {
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(parent, false);
+            var obs = go.AddComponent<NavMeshObstacle>();
+            obs.shape = NavMeshObstacleShape.Box;
+            obs.center = center;
+            obs.size = size;
+            obs.carving = true;
+            obs.carveOnlyStationary = false;
+            obs.carvingMoveThreshold = 0.25f;
+            return obs;
+        }
+
+        private void SealObstacle()
+        {
+            if (_shell != null)
+            {
+                foreach (NavMeshObstacle obs in _shell)
+                {
+                    if (obs != null)
+                    {
+                        Destroy(obs.gameObject);
+                    }
+                }
+
+                _shell = null;
+            }
+
+            var inTheWay = gameObject.AddComponent<NavMeshObstacle>();
+            (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, new Vector3(0f, 1f, -Fortress.RamLength * 0.5f), new Vector3(2.9f, 2f, Fortress.RamLength + 0.4f), true);
         }
 
         private Handhold[] Holds()
@@ -132,6 +173,7 @@ namespace MedievalCombat.Sieges
             if (there && _gate.IsOpen && _beat == 0f)
             {
                 _rests = true;
+                SealObstacle();
                 ComeToRest(() => IsThrough = true);
                 return;
             }
@@ -161,8 +203,7 @@ namespace MedievalCombat.Sieges
             _rests = true;
             DismissCrew();
             // Cut out of the ground where it stands: to work all of that out again would take too long for so small a thing.
-            var inTheWay = gameObject.AddComponent<NavMeshObstacle>();
-            (inTheWay.shape, inTheWay.center, inTheWay.size, inTheWay.carving) = (NavMeshObstacleShape.Box, new Vector3(0f, 1f, -Fortress.RamLength * 0.5f), new Vector3(2.9f, 2f, Fortress.RamLength + 0.4f), true);
+            SealObstacle();
         }
 
         /// <summary>One blow after the other: slowly back, all together forward, and a moment to get their breath.</summary>

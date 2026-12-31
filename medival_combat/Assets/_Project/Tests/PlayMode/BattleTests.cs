@@ -227,6 +227,11 @@ namespace MedievalCombat.Tests
                 gate.Strike(100f);
             }
 
+            Assert.That(ram.IsThrough, Is.False, "ram has not pushed into the yard yet");
+            Squad gateGuards = match.Host.Squads.First(s => s.GuardsGate);
+            Squad attackers = match.Host.Squads.First(s => s.Side == Sides.Second);
+            Assert.That(gateGuards.WayTo(attackers), Is.Not.Null, "gate guards attack as soon as the gate breaks");
+
             yield return Until(() => match.Men(false).Except(crew).Any(m => !m.IsDead && Outside(m) < -FortressLayout.WallThick), 60f);
         }
 
@@ -274,6 +279,22 @@ namespace MedievalCombat.Tests
             Assert.That(behindTheGate.Where(m => !m.IsDead).Select(m => m.transform.position.y), Is.All.LessThan(2f), "those behind the gate went up on the wall");
         }
 
+        [Test]
+        public void EastGateGuards_StandClearOfTheStableAndPaddock()
+        {
+            for (int squad = 0; squad < 12; squad++)
+            {
+                if (!SiegeLayout.IsBehindAGate(squad, 100))
+                {
+                    continue;
+                }
+
+                (Vector3 at, Vector3 _) = SiegeLayout.Front(false, squad, 100);
+                Assert.That(FortressLayout.Stable.Holds(at, 1.5f), Is.False, $"squad {squad} stands in the stable");
+                Assert.That(FortressLayout.Paddock.Holds(at, 1.5f), Is.False, $"squad {squad} stands in the paddock");
+            }
+        }
+
         /// <summary>So many archers that every post is taken: those on the roof of the keep used to be too far from the fight.</summary>
         [UnityTest]
         public IEnumerator NoArcherStandsOnTheKeep_AndKnightsOnFootGuardItsDoor()
@@ -287,28 +308,31 @@ namespace MedievalCombat.Tests
             Assert.That(posted.Min(p => p.y), Is.GreaterThan(FortressLayout.WallTop - 0.5f), "all are up on the walls and towers");
 
             Assert.That(match.Standing(true), Is.EqualTo(60), "ten of the knights are of those who hold it, ten come on top");
-            MeleeCombatant[] guards = match.Men(true).Where(m => FortressLayout.Forecourt.Holds(m.transform.position)).ToArray();
-            Assert.That(guards.Length, Is.EqualTo(20));
             int knight = Load<SoldierRoster>("Data/SoldierRoster.asset").Find(TownBook.Knight.Look);
-            Assert.That(guards.Select(g => g.GetComponent<SoldierBody>().LookIndex), Is.All.EqualTo(knight));
-            Assert.That(guards.Count(g => g.Weapon.HasMaceHead && g.Shield != null), Is.EqualTo(10), "half with a mace and a shield");
-            Assert.That(guards.Count(g => g.Weapon.IsTwoHanded && g.Shield == null), Is.EqualTo(10), "half with a sword for both hands");
+            MeleeCombatant[] knights = match.Men(true).Where(m => !m.HasBow && m.GetComponent<SoldierBody>().LookIndex == knight).ToArray();
+            Assert.That(knights.Length, Is.EqualTo(20));
+            Assert.That(knights.Count(g => g.Weapon.HasMaceHead && g.Shield != null), Is.EqualTo(10), "half with a mace and a shield");
+            Assert.That(knights.Count(g => g.Weapon.IsTwoHanded && g.Shield == null), Is.EqualTo(10), "half with a sword for both hands");
 
-            // The front rank seals the forecourt doorway (3.2 m wide at x = 0) with no gap in the middle,
-            // and the civilians gather behind the knights rather than in front of them.
-            FortressLayout.Plot court = FortressLayout.Forecourt;
-            Quaternion toLocal = Quaternion.Inverse(court.Rotation);
-            Vector3 Local(MeleeCombatant m) => toLocal * (m.transform.position - court.Position);
-            float[] frontX = guards.Where(g => g.Shield != null).Select(g => Local(g).x).OrderBy(x => x).ToArray();
-            Assert.That(frontX[0], Is.LessThan(-1.6f), "front rank covers the left side of the doorway");
-            Assert.That(frontX[^1], Is.GreaterThan(1.6f), "front rank covers the right side of the doorway");
+            // Half the knights guard the ladder breach on the wall; the other half seal the main gate doorway.
+            MeleeCombatant[] wallKnights = knights.Where(OnTheWall).ToArray();
+            MeleeCombatant[] gateKnights = knights.Where(k => !OnTheWall(k)).ToArray();
+            Assert.That(wallKnights.Length, Is.EqualTo(10), "half of the knights stand on the wall to block ladders");
+            Assert.That(gateKnights.Length, Is.EqualTo(10), "half of the knights stand behind the main gate");
+            Assert.That(knights.Any(k => FortressLayout.Forecourt.Holds(k.transform.position)), Is.False, "no knights left in the keep forecourt");
+
+            FortressLayout.Gate main = FortressLayout.MainGate;
+            Quaternion toGate = Quaternion.Inverse(main.Rotation);
+            float[] frontX = gateKnights.Where(g => g.Shield != null).Select(g => (toGate * (g.transform.position - main.Position)).x).OrderBy(x => x).ToArray();
+            Assert.That(frontX.Length, Is.EqualTo(5), "five shield knights in the front rank at the main gate");
+            Assert.That(frontX[0], Is.LessThan(-main.ClearHalf + 0.1f), "front rank covers the left side of the main gate");
+            Assert.That(frontX[^1], Is.GreaterThan(main.ClearHalf - 0.1f), "front rank covers the right side of the main gate");
             for (int i = 1; i < frontX.Length; i++)
             {
-                Assert.That(frontX[i] - frontX[i - 1], Is.LessThan(1.4f), "no gap in the front rank across the doorway");
+                Assert.That(frontX[i] - frontX[i - 1], Is.LessThan(1.4f), "no gap in the front rank across the main gate");
             }
 
-            float backGuardZ = guards.Max(g => Local(g).z);
-            Assert.That(match.Civilians.Select(c => Local(c).z), Is.All.GreaterThan(backGuardZ), "all civilians wait behind the knights");
+            Assert.That(match.Civilians.All(c => FortressLayout.Forecourt.Holds(c.transform.position)), Is.True, "civilians wait inside the forecourt");
         }
 
         private static bool OnTheWall(MeleeCombatant man) =>

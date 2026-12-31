@@ -29,8 +29,6 @@ namespace MedievalCombat.Sieges
         private const float ArcherWaits = 7f;
         /// <summary>No archer stands on the wall this near to the middle of a breach (m): the guards need the room.</summary>
         private const float GuardsHalf = 5.4f;
-        /// <summary>The guards before the keep go for whoever is this near to their places (m).</summary>
-        private const float KeepLeash = 9f;
         /// <summary>A bridge cart that has come no nearer than this does not hinder those who come out of the gate (m).</summary>
         private const float OutOfTheWay = 14f;
         /// <summary>At most so many guard a breach.</summary>
@@ -86,6 +84,8 @@ namespace MedievalCombat.Sieges
 
         private readonly List<Storm> _storms = new List<Storm>();
         private readonly List<DuelistBrain> _attackers = new List<DuelistBrain>(), _defenders = new List<DuelistBrain>();
+        private readonly List<DuelistBrain> _gateKnights = new List<DuelistBrain>();
+        private List<Squad> _defenderSquads = new List<Squad>();
         private readonly Dictionary<Squad, Storm> _goes = new Dictionary<Squad, Storm>();
         /// <summary>The attackers' squads that are all archers.</summary>
         private readonly HashSet<Squad> _archers = new HashSet<Squad>();
@@ -153,7 +153,12 @@ namespace MedievalCombat.Sieges
             {
                 bool storms = squad.Side == attackingSide;
                 int number = storms ? drawnUp++ : drawnUpWithin++;
-                squad.Waits = SiegeLayout.Front(storms, number, _number).at;
+                (Vector3 frontAt, Vector3 frontFacing) = SiegeLayout.Front(storms, number, _number);
+                squad.Waits = frontAt;
+                if (!storms)
+                {
+                    squad.WaitsFacing = frontFacing;
+                }
                 if (storms)
                 {
                     Storm storm = _storms[number % _storms.Count];
@@ -173,7 +178,7 @@ namespace MedievalCombat.Sieges
                     squad.GuardsGate = gate != null;
                     Vector3 post = squad.Waits.Value;
                     squad.Ignores = at => Waits(squad, gate) && (at.y > AboveTheYard || Flat(at - post).sqrMagnitude > GateLeash * GateLeash);
-                    squad.WayTo = other => FirstWithin(other, squad.Centre, squad.Ignores);
+                    squad.WayTo = other => gate != null && gate.Gate.IsOpen ? NearestOf(other, squad.Centre) : FirstWithin(other, squad.Centre, squad.Ignores);
                 }
 
                 foreach (DuelistBrain man in squad.Members)
@@ -182,9 +187,9 @@ namespace MedievalCombat.Sieges
                 }
             }
 
+            _defenderSquads = host.Squads.Where(s => s.Side != attackingSide).ToList();
             PostTheAttackersArchers();
             PostTheDefendersArchers();
-            PostGuardsOnTheWall(host.Squads.Where(s => s.Side != attackingSide).ToList());
         }
 
         /// <summary>The fight is on.</summary>
@@ -319,27 +324,136 @@ namespace MedievalCombat.Sieges
             return seen;
         }
 
-        /// <summary>The knights hold the door of the keep to the last: nothing calls them away from there.</summary>
+        /// <summary>
+        /// Splits the knights between the main gate doorway and the ladder breaches on the wall (half to each when
+        /// there are breaches, otherwise all at the main gate), then fills any remaining breach slots with garrison infantry.
+        /// </summary>
         public void GuardTheKeep(Host host, int side, IReadOnlyList<DuelistBrain> men)
         {
-            if (men.Count == 0)
+            var breachKnights = new Dictionary<Storm, int>();
+            if (men.Count > 0)
+            {
+                List<Storm> breaches = _storms.Where(s => s.Gate == null).ToList();
+                var front = men.Where(m => m.Self.Shield != null).ToList();
+                var back = men.Where(m => m.Self.Shield == null).ToList();
+                int wallFront = breaches.Count > 0 ? front.Count / 2 : 0;
+                int wallBack = breaches.Count > 0 ? back.Count / 2 : 0;
+
+                List<DuelistBrain> gateKnights = InterleavePairs(front.Skip(wallFront).ToList(), back.Skip(wallBack).ToList());
+                PostGateKnights(host, side, _storms[0], gateKnights);
+
+                if (breaches.Count > 0)
+                {
+                    List<DuelistBrain> wallFrontMen = front.Take(wallFront).ToList();
+                    List<DuelistBrain> wallBackMen = back.Take(wallBack).ToList();
+                    Squad wallSquad = host.Raise(side);
+                    wallSquad.WayTo = other => FirstWithin(other, wallSquad.Centre, null);
+                    for (int b = 0; b < breaches.Count; b++)
+                    {
+                        var hereFront = new List<DuelistBrain>();
+                        for (int i = b; i < wallFrontMen.Count; i += breaches.Count)
+                        {
+                            hereFront.Add(wallFrontMen[i]);
+                        }
+
+                        var hereBack = new List<DuelistBrain>();
+                        for (int i = b; i < wallBackMen.Count; i += breaches.Count)
+                        {
+                            hereBack.Add(wallBackMen[i]);
+                        }
+
+                        List<DuelistBrain> here = InterleavePairs(hereFront, hereBack);
+                        foreach (DuelistBrain man in here)
+                        {
+                            wallSquad.Add(man);
+                            _defenders.Add(man);
+                        }
+
+                        PostOnTheWall(here, breaches[b].Place);
+                        breachKnights[breaches[b]] = here.Count;
+                    }
+
+                    wallSquad.Waits = breaches[0].Place.At(-1.5f);
+                }
+            }
+
+            PostGuardsOnTheWall(_defenderSquads, breachKnights);
+            HoldWhereTheyStand(_defenderSquads);
+        }
+
+        /// <summary>Each defender squad waits where its remaining ground men already stand, instead of marching across the yard at the start.</summary>
+        private static void HoldWhereTheyStand(List<Squad> squads)
+        {
+            foreach (Squad squad in squads)
+            {
+                Vector3 sum = Vector3.zero;
+                int count = 0;
+                foreach (DuelistBrain man in squad.Members)
+                {
+                    if (man != null && !man.Self.IsDead && man.Station == null)
+                    {
+                        sum += man.transform.position;
+                        count++;
+                    }
+                }
+
+                if (count > 0)
+                {
+                    squad.Waits = sum / count;
+                }
+            }
+        }
+
+        /// <summary>Orders front-rank and back-rank knights in alternating pairs (2 front, 2 back) to match <see cref="SiegeLayout.IsInFrontRank"/> and <see cref="PostOnTheWall"/>.</summary>
+        private static List<DuelistBrain> InterleavePairs(List<DuelistBrain> front, List<DuelistBrain> back)
+        {
+            var result = new List<DuelistBrain>(front.Count + back.Count);
+            int fi = 0, bi = 0;
+            while (fi < front.Count || bi < back.Count)
+            {
+                for (int k = 0; k < 2 && fi < front.Count; k++)
+                {
+                    result.Add(front[fi++]);
+                }
+
+                for (int k = 0; k < 2 && bi < back.Count; k++)
+                {
+                    result.Add(back[bi++]);
+                }
+            }
+
+            return result;
+        }
+
+        private void PostGateKnights(Host host, int side, Storm mainGate, List<DuelistBrain> knights)
+        {
+            if (knights.Count == 0)
             {
                 return;
             }
 
             Squad squad = host.Raise(side);
-            foreach (DuelistBrain man in men)
-            {
-                squad.Add(man);
-                man.Hold(new Station { Place = man.transform.position, Facing = man.transform.forward, Leash = KeepLeash });
-            }
+            squad.GuardsGate = true;
+            Vector3 post = mainGate.Place.At(-4.8f);
+            squad.Waits = post;
+            squad.Ignores = at => Waits(squad, mainGate) && (at.y > AboveTheYard || Flat(at - post).sqrMagnitude > GateLeash * GateLeash);
+            squad.WayTo = other => mainGate.Gate.IsOpen ? NearestOf(other, squad.Centre) : FirstWithin(other, squad.Centre, squad.Ignores);
 
-            squad.WayTo = _ => null; // they go for nobody of themselves
-            squad.Waits = men[0].transform.position;
+            for (int i = 0; i < knights.Count; i++)
+            {
+                DuelistBrain man = knights[i];
+                (Vector3 at, Vector3 facing) = SiegeLayout.KeepGuard(i);
+                Vector3 stand = NavGround.Current.TryPlace(at, false, out Vector3 near, 1f) ? near : at;
+                squad.Add(man);
+                _defenders.Add(man);
+                _gateKnights.Add(man);
+                man.Hold(new Station { Place = stand, Facing = facing, Leash = GateLeash });
+                man.GetComponent<Characters.FirstPersonMotor>().Teleport(stand + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
+            }
         }
 
         /// <summary>Some to every breach, from the squad that was drawn up for it if it has enough who are no archers. Others stay in the yard.</summary>
-        private void PostGuardsOnTheWall(List<Squad> squads)
+        private void PostGuardsOnTheWall(List<Squad> squads, Dictionary<Storm, int> alreadyPosted)
         {
             var free = _defenders.Where(m => !m.Self.IsArcher && m.Station == null).ToList();
             int each = Mathf.Min(GuardsEach, free.Count / _storms.Count);
@@ -350,18 +464,25 @@ namespace MedievalCombat.Sieges
                     continue;
                 }
 
+                alreadyPosted.TryGetValue(_storms[i], out int taken);
+                int need = Mathf.Max(0, Mathf.Min(each, GuardsEach - taken));
+                if (need == 0)
+                {
+                    continue;
+                }
+
                 Squad own = squads.ElementAtOrDefault(i);
-                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : m.Squad.GuardsGate ? 2 : 1).Take(each).ToList();
-                PostOnTheWall(guards, _storms[i].Place);
+                List<DuelistBrain> guards = free.OrderBy(m => m.Squad == own ? 0 : m.Squad.GuardsGate ? 2 : 1).Take(need).ToList();
+                PostOnTheWall(guards, _storms[i].Place, taken);
                 free.RemoveAll(guards.Contains);
             }
         }
 
         /// <summary>In two ranks along the wall-walk where the ladders will come.</summary>
-        private static void PostOnTheWall(List<DuelistBrain> guards, Assault place)
+        private static void PostOnTheWall(List<DuelistBrain> guards, Assault place, int start = 0)
         {
             const float apart = 0.95f, front = 1.05f, back = 1.95f;
-            int posted = 0;
+            int posted = start;
             foreach (DuelistBrain man in guards)
             {
                 float aside = (posted % 2 == 0 ? 1f : -1f) * ((posted + 1) / 2) * apart;
@@ -427,10 +548,10 @@ namespace MedievalCombat.Sieges
 
         /// <summary>
         /// This squad of the defenders stays behind its gate, whatever goes on up on the wall: the ram is at it.
-        /// They do so until it is open.
+        /// They do so until the gate breaks.
         /// </summary>
         private static bool Waits(Squad squad, Storm gate) =>
-            gate != null && squad.GuardsGate && !gate.IsOpen && Time.time <= gate.WorkedAt + GateQuiet;
+            gate != null && squad.GuardsGate && !gate.IsOpen && !(gate.Gate != null && gate.Gate.IsOpen) && Time.time <= gate.WorkedAt + GateQuiet;
 
         /// <summary>Within the walls, up on them too.</summary>
         private static bool IsWithin(Vector3 at) => FortressLayout.WallGap(at.x, at.z) < 0f;
@@ -627,6 +748,11 @@ namespace MedievalCombat.Sieges
                     continue;
                 }
 
+                if (!man.Station.Rooted && man.Station.Place.y < AboveTheYard)
+                {
+                    continue; // posted at a gate on the ground, not on the wall
+                }
+
                 if (man.Station.Rooted)
                 {
                     if (intruders && man.Opponent == null && man.SeesNobodyFor > ArcherWaits)
@@ -706,6 +832,16 @@ namespace MedievalCombat.Sieges
             if (gate.IsOpen)
             {
                 NavGround.Current?.Refresh(); // whoever takes a fallen man's place at the ram has to get through
+                if (_storms.Count > 0 && _storms[0].Gate == gate)
+                {
+                    foreach (DuelistBrain man in _gateKnights)
+                    {
+                        if (man != null && !man.Self.IsDead && man.Station != null)
+                        {
+                            man.Hold(null);
+                        }
+                    }
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ using MedievalCombat.Arena;
 using MedievalCombat.Combat;
 using MedievalCombat.Feedback;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace MedievalCombat.Sieges
 {
@@ -24,6 +25,8 @@ namespace MedievalCombat.Sieges
         private float _height;
         private Quaternion _tilt;
         private float _dropsAt = float.PositiveInfinity;
+        private BoxCollider _blocker;
+        private NavMeshObstacle _obstacle;
 
         /// <summary>It lies across the ditch, and one can walk over it.</summary>
         public bool IsLaid { get; private set; }
@@ -47,6 +50,17 @@ namespace MedievalCombat.Sieges
 
             cart.Set(side, along, from, holds);
             cart.StandOn(length * Fortress.CartAxle, length + 1f);
+            // Block movement and pathfinding while rolling; removed once laid flat across the ditch.
+            cart._blocker = cart.gameObject.AddComponent<BoxCollider>();
+            cart._blocker.center = new Vector3(0f, (Fortress.CartTop + 0.4f) * 0.5f, -length * 0.5f);
+            cart._blocker.size = new Vector3(half * 2f, Fortress.CartTop + 0.4f, length);
+            cart._obstacle = cart.gameObject.AddComponent<NavMeshObstacle>();
+            cart._obstacle.shape = NavMeshObstacleShape.Box;
+            cart._obstacle.center = new Vector3(0f, (Fortress.CartTop + 0.6f) * 0.5f, -length * 0.5f);
+            cart._obstacle.size = new Vector3(half * 2f, Fortress.CartTop + 0.6f, length);
+            cart._obstacle.carving = true;
+            cart._obstacle.carveOnlyStationary = false;
+            cart._obstacle.carvingMoveThreshold = 0.25f;
             return cart;
         }
 
@@ -98,6 +112,16 @@ namespace MedievalCombat.Sieges
             if (t >= 1f)
             {
                 IsLaid = true;
+                if (_blocker != null)
+                {
+                    Destroy(_blocker);
+                }
+
+                if (_obstacle != null)
+                {
+                    Destroy(_obstacle);
+                }
+
                 _parts.Poles.gameObject.SetActive(false);
                 SiegeSounds.Play(SoundId.WoodCrash, At(_across + _length * 0.5f, 0f), 0.8f, 0.85f);
                 ComeToRest();

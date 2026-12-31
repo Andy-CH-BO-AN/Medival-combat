@@ -132,11 +132,15 @@ namespace MedievalCombat.Arena
                 Vector3 slope = new Vector3(x * eave * 0.5f, (low + ridge) * 0.5f + 0.06f, (back + 0.1f) * 0.5f);
                 float lean = Mathf.Atan2(ridge - low, eave) * Mathf.Rad2Deg, half = new Vector2(ridge - low, eave).magnitude * 0.5f;
                 Within(slope, Quaternion.Euler(0f, 0f, -x * lean), () => Solid(_colWood, new Vector3(-half, -0.05f, back * 0.5f - 0.2f), new Vector3(half, 0.05f, -back * 0.5f + 0.2f)));
+                // Side walls along the frame keep soldiers from walking through the ram while leaving the interior clear for the crew.
+                Solid(_colWood, new Vector3(x * sill - 0.12f, 0.1f, back), new Vector3(x * sill + 0.12f, plate, 0.05f));
                 foreach (float z in new[] { -0.9f, back + 0.9f })
                 {
                     Solid(_colWood, new Vector3(x * 1.2f - 0.08f, 0.02f, z - RamWheel), new Vector3(x * 1.2f + 0.08f, RamWheel * 2f, z + RamWheel));
                 }
             }
+
+            Solid(_colWood, new Vector3(-sill, 0.35f, -0.18f), new Vector3(sill, 0.78f, 0.05f));
 
             Beam(new Vector3(0f, ridge - 0.08f, back - 0.2f), new Vector3(0f, ridge - 0.08f, 0.32f), 0.16f, 0.18f, Vector3.up, Tone(0.9f));
             foreach (float z in new[] { -0.9f, back + 0.9f })

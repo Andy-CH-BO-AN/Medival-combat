@@ -395,7 +395,7 @@ namespace MedievalCombat.App
             note = (all > 2 * BattleSettings.SmoothUpTo ? $"共 {all} 人，可能會很卡。" : "") + note;
             if (siege)
             {
-                return $"平民死光，攻方就贏。兩邊都步行，主樓門口有 {BattleSettings.KeepGuards(BattleSettings.Defenders)} 個騎士守著。" + note;
+                return $"平民死光，攻方就贏。兩邊都步行，正門和城牆有 {BattleSettings.KeepGuards(BattleSettings.Defenders)} 個騎士守著。" + note;
             }
 
             int riders = BattleSettings.MostRiders(field);
