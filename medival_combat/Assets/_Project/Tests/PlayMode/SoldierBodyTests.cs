@@ -169,6 +169,31 @@ namespace MedievalCombat.Tests
             }
         }
 
+        /// <summary>In a crowd the hands of those out of sight are not brought to their weapons: they must be there in the first picture he is in.</summary>
+        [UnityTest]
+        public IEnumerator WhoWasOutOfSight_HasHisSwordInHisFist_AsSoonAsTheCameraTurnsToHim()
+        {
+            MeleeCombatant npc = Spawn(0, "W_ArmingSword", false);
+            yield return null;
+            yield return null;
+            var body = npc.GetComponent<SoldierBody>();
+            float Off() => Vector3.Distance(body.RightGripPoint, npc.WeaponRig.position);
+            var eye = new GameObject("Eye") { tag = "MainCamera" }.AddComponent<Camera>();
+            eye.transform.SetParent(npc.transform); // goes with him
+            eye.transform.SetPositionAndRotation(npc.transform.position + new Vector3(0f, 1.6f, -14f), Quaternion.Euler(0f, 180f, 0f));
+            npc.Beat.Every = 3;
+            float end = Time.time + 1f;
+            while (Off() < 0.05f)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "his hand still follows the sword though nobody sees it");
+                yield return null;
+            }
+
+            eye.transform.rotation = Quaternion.identity;
+            yield return null;
+            Assert.That(Off(), Is.LessThan(0.02f), "fist on the grip");
+        }
+
         /// <summary>A thumb folded at its last joints to reach the handle looks broken: it lies round the handle instead.</summary>
         [UnityTest]
         public IEnumerator EveryLook_LaysTheThumbRoundTheHandle([Values("W_ArmingSword", "W_GreatAxe")] string weapon)
