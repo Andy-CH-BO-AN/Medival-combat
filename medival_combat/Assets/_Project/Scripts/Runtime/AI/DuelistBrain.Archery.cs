@@ -238,6 +238,11 @@ namespace MedievalCombat.AI
         {
             float distance = Apart;
             bool holdsFire = Squad != null && Squad.HoldsFire;
+            if (_inSight && (holdsFire || _self.Draw > 0.5f))
+            {
+                _hadUseAt = Time.time;
+            }
+
             if (_self.IsDrawing)
             {
                 if (holdsFire)

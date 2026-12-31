@@ -152,9 +152,7 @@ namespace MedievalCombat.Invasions
             yield return Fill(_his, onTheWall ? BesideHim(post.Place) : levy.Places(HisSquadsPlace, post.Facing, HisSquad, 1.5f, taken), post.Facing, 0f, onTheWall ? _ => Romans.Archer(levy.Random) : (System.Func<int, Jobs.Foe>)null);
             if (onTheWall)
             {
-                // Told to go for the enemy they do not run out through a gate to him, but come back up when there is nobody left.
-                _his.Waits = post.Place;
-                _his.WayTo = enemy => IsWithin(enemy.Centre) ? enemy.Centre : (Vector3?)null;
+                _his.WayTo = WayToThem;
                 gameObject.AddComponent<WallArchers>().Take(_his, levy, _takenGaps);
                 _his.HoldsFire = true;
             }
