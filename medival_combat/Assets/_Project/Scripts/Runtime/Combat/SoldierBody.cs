@@ -853,6 +853,10 @@ namespace MedievalCombat.Combat
             if (standing)
             {
                 LeadMannequin();
+                if (_combatant != null)
+                {
+                    _combatant.HangQuiverOn(_hips, stepsBack: false); // now that the two are in the same place
+                }
             }
         }
 

@@ -50,7 +50,7 @@ namespace MedievalCombat.Battles
         /// </summary>
         private const float SlowFrame = 0.04f, QuickFrame = 0.03f, LongStep = 1f / 30f;
         /// <summary>And no more than so many of them in a frame, as long as that does not make them longer than this (s): any longer and the limbs of the falling come apart.</summary>
-        private const float StepsAFrame = 3f, LongestStep = 1f / 15f;
+        private const float StepsAFrame = 2f, LongestStep = 1f / 15f;
 
         /// <summary>Out of sight and further off than this he moves on every second frame, or every third while they are shorter than so much (s); never while they are quick.</summary>
         private const float OutOfTouch = 12f, SeldomBelow = 0.05f, EveryFrameBelow = 1f / 55f;

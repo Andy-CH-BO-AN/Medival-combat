@@ -363,12 +363,13 @@ namespace MedievalCombat.Combat
         /// Moves the quiver from the mannequin's hips to the drawn body's, so it stays with a body
         /// that steps back from its own eyes; the hand then goes where the quiver is.
         /// </summary>
-        public void HangQuiverOn(Transform hips)
+        /// <param name="stepsBack">False: the drawn body stands where the mannequin does. The quiver only must not go with his limbs when they are put away.</param>
+        public void HangQuiverOn(Transform hips, bool stepsBack = true)
         {
             if (_quiver != null && _quiver.transform.parent != hips)
             {
                 _quiver.transform.SetParent(hips, true);
-                _quiverOnBody = true;
+                _quiverOnBody = stepsBack;
             }
         }
 

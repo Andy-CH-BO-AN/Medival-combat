@@ -71,11 +71,13 @@ namespace MedievalCombat.Tests
             yield return null;
             yield return null;
             float standsBy = Time.time + 2f;
-            while (limbsAway && !cut.Concat(shot).Concat(ridden).All(m => m.GetComponent<Mannequin>().PutLimbsAway()))
+            while (limbsAway && !cut.Concat(shot).Concat(ridden).Append(archer).All(m => m.GetComponent<Mannequin>().PutLimbsAway()))
             {
                 Assert.That(Time.time, Is.LessThan(standsBy), "somebody who only stands there keeps his limbs");
                 yield return null;
             }
+
+            Assert.That(archer.GetComponentsInChildren<Renderer>().Any(r => r.name.StartsWith("Quiver")), Is.True, "his quiver is gone with his limbs");
 
             // Straight from in front of the chest: no bow and no aim in it.
             var arrows = new List<Arrow>();
