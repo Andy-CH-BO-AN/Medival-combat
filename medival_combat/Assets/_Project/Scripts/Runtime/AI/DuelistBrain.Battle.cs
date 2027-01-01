@@ -186,6 +186,11 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
+                if (LetsItCome(place))
+                {
+                    return false;
+                }
+
                 GoTo(place, Station != null ? Station.Facing : _errand != null && _errand.Facing != Vector3.zero ? _errand.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
@@ -481,6 +486,31 @@ namespace MedievalCombat.AI
         }
 
         // ------------------------------------------------------------------ on the way
+
+        /// <summary>
+        /// In the saddle behind somebody: his place moves and changes sides whenever that one turns. As long as it lies close behind him he
+        /// reins in until it has come up, and where he stands near enough to it he stays: a horse would have to go round in a circle for it.
+        /// </summary>
+        private bool LetsItCome(Vector3 place)
+        {
+            const float comesUp = 25f, nearEnough = 8f, stands = 1.5f;
+            if (Mine == null || Station != null || _errand != null || Squad.Order != SquadOrder.Follow)
+            {
+                return false;
+            }
+
+            Vector3 to = Flat(place - Mine.transform.position);
+            float far = to.magnitude, speed = Mine.Motor.Speed;
+            if (!(far < nearEnough && speed < stands) && !(far < comesUp && Vector3.Angle(Mine.transform.forward, to) > 90f))
+            {
+                return false;
+            }
+
+            Mine.Motor.Steer(speed > 1f ? -1f : 0f, 0f, false);
+            _self.LowerLance();
+            _stuckFor = 0f;
+            return true;
+        }
 
         /// <summary>He comes to his place in a line no faster than this (m/s): at a gallop he rode past it and had to come round again.</summary>
         private const float TakesHisPlaceAt = 5.5f;

@@ -321,6 +321,21 @@ namespace MedievalCombat.AI
         }
 
         /// <summary>
+        /// How far one gets from here that way, up and down the slopes (m). Not by <see cref="IsStraight"/>: that takes the far end of a
+        /// level line, which lies high over the foot of a slope or deep in it, for a place on another floor, and says that there is no way at all.
+        /// </summary>
+        public float ClearFor(Vector3 start, Vector3 way, float far, bool riding)
+        {
+            if (!NavMesh.Raycast(start, start + way * far, out NavMeshHit hit, For(riding)))
+            {
+                return far;
+            }
+
+            float x = hit.position.x - start.x, z = hit.position.z - start.z;
+            return Mathf.Min(far, Mathf.Sqrt(x * x + z * z));
+        }
+
+        /// <summary>
         /// A step from one place on the ground to another beside it, no farther than the next wall or edge. For
         /// those who have no body to bump into things with. Off the known ground it is refused.
         /// </summary>

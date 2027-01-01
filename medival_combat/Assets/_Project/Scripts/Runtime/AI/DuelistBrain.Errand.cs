@@ -90,7 +90,7 @@ namespace MedievalCombat.AI
                 }
 
                 _errand = value;
-                _hasNoWay = _askedTheWay = false;
+                _hasNoWay = _askedTheWay = _queues = false;
                 if (value == null)
                 {
                     Pack?.Leave(this);
