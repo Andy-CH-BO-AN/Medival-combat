@@ -17,13 +17,19 @@ namespace MedievalCombat.Arena
 
             foreach (float deg in OpenWays)
             {
+                bool tunnel = IsTunnel(deg);
+                if (local.y > (tunnel ? L.TunnelVaultHeight : L.WayVaultHeight) + 0.5f)
+                {
+                    continue;
+                }
+
                 float rad = deg * Mathf.Deg2Rad;
                 Vector3 origin = L.Point(rad, 0f);
                 Vector3 n = L.Normal(rad), t = L.Tangent(rad);
                 Vector3 rel = local - origin;
                 float along = Vector3.Dot(rel, n);
                 float across = Mathf.Abs(Vector3.Dot(rel, t));
-                if (along >= -0.5f && along <= L.OuterD + 0.5f && across <= L.TunnelHalfWidth + 0.3f)
+                if (along >= (tunnel ? L.PortalFront : -0.5f) && along <= L.OuterD + 0.5f && across <= (tunnel ? L.TunnelHalfWidth : L.WayHalfWidth) + 0.3f)
                 {
                     return true;
                 }
@@ -38,8 +44,7 @@ namespace MedievalCombat.Arena
         private const float StepBend = 0.12f;
 
         /// <summary>
-        /// The open tunnels: a brick vault on stone ribs all the way under the stands, low under the terrace
-        /// and higher under the seats. (Their mouths, and the doors that shut them for a battle, are with the
+        /// The open tunnels: a brick vault on stone ribs all the way under the stands, as high at the sand as behind it. (Their mouths, and the doors that shut them for a battle, are with the
         /// gates and the outer wall.) Where there is a corridor they open into it, and go on behind it.
         /// </summary>
         private void BuildExitTunnels()
@@ -49,23 +54,22 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            const float splitD = 4.4f; // low under the terrace (2.45 m), taller under the seating (3.25 m)
+            const float ribsFrom = 4.4f;
             foreach (float deg in L.ExitTunnelDegrees)
             {
                 var opening = new Opening(deg, true);
                 var bay = new Bay(opening.Theta, 0f);
-                Portcullis(bay, opening.Arch, 0.5f, opening.Arch.Crown - (roadsOpen ? 0.08f : 0.3f)); // drawn up all the way for riders
+                Portcullis(bay, opening.Arch, 0.5f, opening.Arch.Crown - 0.08f); // drawn up all the way for riders
                 WayFloor(bay, L.TunnelHalfWidth, -0.4f, roadsOpen ? InnerRingIn : L.OuterD + 0.4f); // the stone runs out a little onto the sand and the apron
-                BuildWay(opening, 0.12f, splitD, roadsOpen ? RingIn - JambDepth : L.OuterD - 0.1f);
-                TunnelCollision(bay, 0f, splitD, L.TunnelHalfWidth, L.TunnelPodiumHeight);
-                TunnelCollision(bay, splitD, roadsOpen ? InnerRingIn : L.OuterD, L.TunnelHalfWidth, L.TunnelVaultHeight);
+                BuildWay(opening, 0.12f, ribsFrom, roadsOpen ? RingIn - JambDepth : L.OuterD - 0.1f);
+                TunnelCollision(bay, L.PortalFront, roadsOpen ? InnerRingIn : L.OuterD, L.TunnelHalfWidth, L.TunnelVaultHeight);
                 if (roadsOpen)
                 {
                     WayFloor(bay, L.TunnelHalfWidth, InnerRingOut, RingIn);
                     TunnelCollision(bay, InnerRingOut, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
                     WayFloor(bay, L.TunnelHalfWidth, RingOut, L.OuterD + 0.4f);
                     Mesh(Part.Brick).Tint = Color.white * 0.62f;
-                    Passage(Mesh(Part.Brick), bay, HighVault, RingOut - 0.05f, L.OuterD - 0.1f);
+                    Passage(Mesh(Part.Brick), bay, TunnelVault, RingOut - 0.05f, L.OuterD - 0.1f);
                     Mesh(Part.Brick).Tint = Color.white;
                     TunnelCollision(bay, RingOut, L.OuterD, L.TunnelHalfWidth, L.TunnelVaultHeight);
                 }
@@ -81,13 +85,13 @@ namespace MedievalCombat.Arena
                 // Behind the gate's own passage; where it gets higher it also gets broader.
                 var bay = new Bay(opening.Theta, 0f);
                 WayFloor(bay, opening.Arch.HalfWidth, GateDepth - 0.1f, LowUntil - StepBend);
-                WayFloor(bay, L.TunnelHalfWidth, LowUntil - StepBend, InnerRingIn);
-                WayFloor(bay, L.TunnelHalfWidth, InnerRingOut, RingIn);
+                WayFloor(bay, L.WayHalfWidth, LowUntil - StepBend, InnerRingIn);
+                WayFloor(bay, L.WayHalfWidth, InnerRingOut, RingIn);
                 BuildWay(opening, GateDepth, LowUntil, RingIn - JambDepth);
                 TunnelCollision(bay, GateDepth, LowUntil, opening.Arch.HalfWidth, opening.Arch.Crown);
-                TunnelCollision(bay, LowUntil, InnerRingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
-                TunnelCollision(bay, InnerRingOut, RingIn, L.TunnelHalfWidth, L.TunnelVaultHeight);
-                WallWithArch(_collision, opening.Theta, LowUntil, Along(opening.Theta, -L.TunnelHalfWidth, LowUntil), Along(opening.Theta, L.TunnelHalfWidth, LowUntil), 0f, L.TunnelVaultHeight, opening.Arch, 1f, 4);
+                TunnelCollision(bay, LowUntil, InnerRingIn, L.WayHalfWidth, L.WayVaultHeight);
+                TunnelCollision(bay, InnerRingOut, RingIn, L.WayHalfWidth, L.WayVaultHeight);
+                WallWithArch(_collision, opening.Theta, LowUntil, Along(opening.Theta, -L.WayHalfWidth, LowUntil), Along(opening.Theta, L.WayHalfWidth, LowUntil), 0f, L.WayVaultHeight, opening.Arch, 1f, 4);
             }
         }
 
@@ -103,13 +107,13 @@ namespace MedievalCombat.Arena
             _collision.Quad(a, b, c, d, Vector3.up);
         }
 
-        /// <summary>The vault of a way from one depth under the stands to another, as low as its gate up to <paramref name="split"/>, and its ribs and torches.</summary>
+        /// <summary>The vault of a way from one depth under the stands to another, of a gate's way as low as the gate up to <paramref name="split"/>, and its ribs and torches from there on.</summary>
         private void BuildWay(Opening opening, float begin, float split, float end)
         {
             MeshBuilder trim = Mesh(Part.Trim), brick = Mesh(Part.Brick), bronze = Mesh(Part.Bronze);
-            const float hw = L.TunnelHalfWidth;
+            ArchLine low = opening.Arch, high = opening.Tunnel ? TunnelVault : WayVault;
+            float hw = high.HalfWidth;
             var bay = new Bay(opening.Theta, 0f);
-            ArchLine low = opening.Arch, high = HighVault;
 
             // Darkest in the middle, where no daylight reaches from either end.
             float Shade(float at) => 0.38f + 0.42f * Mathf.Exp(-Mathf.Min(at, end - at) / 3.5f);
@@ -134,15 +138,7 @@ namespace MedievalCombat.Arena
             // The step up between the two vaults.
             brick.Tint = Color.white * Shade(split);
             brick.NewPiece();
-            if (opening.Tunnel)
-            {
-                for (int i = 0; i < 10; i++)
-                {
-                    Vector2 l0 = low.Head(i / 10f), l1 = low.Head((i + 1) / 10f), h0 = high.Head(i / 10f), h1 = high.Head((i + 1) / 10f);
-                    brick.Quad(bay.At(l0.x, l0.y, split), bay.At(l1.x, l1.y, split), bay.At(h1.x, h1.y, split), bay.At(h0.x, h0.y, split), bay.Out);
-                }
-            }
-            else
+            if (!opening.Tunnel)
             {
                 WallWithArch(brick, opening.Theta, split, Along(opening.Theta, -hw - 0.05f, split), Along(opening.Theta, hw + 0.05f, split), 0f, high.Crown + 0.05f, low, 1f);
             }
@@ -182,6 +178,86 @@ namespace MedievalCombat.Arena
             }
 
             trim.Tint = Color.white;
+        }
+
+        // ------------------------------------------------------------------ their mouths on the sand
+
+        /// <summary>The wall, the terrace and the rows end inside the masonry on both sides of a tunnel: so far from its middle at the edge of the sand, and further up (m).</summary>
+        private const float BesideTheTunnel = 3.1f, BesideTheRows = 3.35f;
+
+        private static readonly (float from, float to)[] None = new (float from, float to)[0];
+
+        /// <summary>The pieces of the curve this far from the sand that the blocks over the tunnels take up (angles).</summary>
+        private static (float from, float to)[] TunnelGaps(float d)
+        {
+            float half = d > 0f ? BesideTheRows : BesideTheTunnel;
+            return System.Array.ConvertAll(L.ExitTunnelDegrees, degrees => (Along(degrees * Mathf.Deg2Rad, -half, d), Along(degrees * Mathf.Deg2Rad, half, d)));
+        }
+
+        /// <summary>And the pieces between them, all the way round.</summary>
+        private static IEnumerable<(float from, float to)> BetweenTunnels(float d)
+        {
+            (float from, float to)[] gaps = TunnelGaps(d);
+            for (int i = 0; i < gaps.Length; i++)
+            {
+                yield return (gaps[i].to, i + 1 < gaps.Length ? gaps[i + 1].from : gaps[0].from + Mathf.PI * 2f);
+            }
+        }
+
+        /// <summary>No parapet stands here along the terrace: the stairs come up, or the block over a tunnel has its own.</summary>
+        private static bool NoBalustrade(float theta)
+        {
+            const float within = BesideTheTunnel + 0.3f; // a whole sector at a time, which ends inside the masonry
+            foreach (float degrees in L.ExitTunnelDegrees)
+            {
+                if (Vector3.Distance(L.Point(theta, 0f), L.Point(degrees * Mathf.Deg2Rad, 0f)) < within)
+                {
+                    return true;
+                }
+            }
+
+            return SkipStairLandings(theta);
+        }
+
+        /// <summary>
+        /// Where a tunnel comes out on the sand: a block of masonry across the terrace and the first rows, as high as riders
+        /// with their lances need it, with columns before it. One gets on to its flat top from the row behind it.
+        /// </summary>
+        private void TunnelPortal(Opening opening)
+        {
+            const float half = L.PortalHalf, front = L.PortalFront, back = L.PortalBack, top = L.PortalTop, deep = back - front, middle = (front + back) * 0.5f;
+            const float jamb = half - L.TunnelHalfWidth, rail = 0.95f, thick = 0.3f, columns = 3.42f, plinth = 0.9f, capital = 4.64f;
+            MeshBuilder wall = Mesh(Part.Facade), stone = Mesh(Part.Trim);
+            var bay = new Bay(opening.Theta, 0f);
+            ArchLine arch = opening.Arch;
+            wall.NewPiece();
+            Panel(wall, bay, -half, half, 0f, top, new[] { new Hole(0f, arch.HalfWidth * 2f, 0f, arch.Spring, arch.Rise) }, front, steps: 10);
+            stone.Tint = Color.white * 0.8f;
+            Passage(stone, bay, arch, front, 0.12f);
+            stone.Tint = Color.white;
+            ArchStones(stone, new Bay(bay.At(0f, 0f, front), bay.Along, bay.Out), arch, 0f, 0.12f, 0.3f, 15);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                wall.Quad(bay.At(s * half, 0f, front), bay.At(s * half, 0f, back), bay.At(s * half, top, back), bay.At(s * half, top, front), bay.Along * s);
+                _collision.Box(bay.At(s * (half - jamb * 0.5f), top * 0.5f, middle), new Vector3(jamb, top, deep), bay.FacingOut);
+
+                // A column on a pedestal on each side, under one entablature.
+                stone.Box(bay.At(s * columns, plinth * 0.5f, front - 0.28f), new Vector3(0.7f, plinth, 0.62f), bay.FacingOut);
+                stone.Box(bay.At(s * columns, plinth - 0.05f, front - 0.28f), new Vector3(0.78f, 0.1f, 0.7f), bay.FacingOut);
+                Column(bay.At(s * columns, plinth, front - 0.28f), 0.2f, capital - plinth, 1, YellowMarble, bay.FacingIn);
+                _collision.Box(bay.At(s * columns, capital * 0.5f, front - 0.28f), new Vector3(0.7f, capital, 0.62f), bay.FacingOut);
+
+                // The low wall along the side of its top, as far as the row one comes from.
+                float along = deep - L.RowRun;
+                Solid(Part.Trim, bay.At(s * (half - thick * 0.5f), top + rail * 0.5f, front + along * 0.5f), new Vector3(thick, rail, along), bay.FacingOut);
+            }
+
+            Entablature(bay, half, capital, front - 0.5f, front + 0.05f, 0.7f, PurpleMarble);
+            Solid(Part.Trim, bay.At(0f, top + rail * 0.5f, front + thick * 0.5f), new Vector3(half * 2f, rail, thick), bay.FacingOut);
+            stone.Box(bay.At(0f, top + rail + 0.05f, front + thick * 0.5f), new Vector3(half * 2f + 0.1f, 0.1f, thick + 0.14f), bay.FacingOut);
+            Wreath(Mesh(Part.Gold), bay.At(0f, top + rail * 0.5f, front - 0.03f), bay.Along, -bay.Out, 0.34f);
+            Mesh(Part.Walkway).Box(bay.At(0f, top, middle), new Vector3(half * 2f, 0.04f, deep), bay.FacingOut);
+            _collision.Box(bay.At(0f, (arch.Crown + top + 0.02f) * 0.5f, middle), new Vector3(L.TunnelHalfWidth * 2f, top + 0.02f - arch.Crown, deep), bay.FacingOut);
         }
 
         private void TunnelCollision(Bay bay, float d0, float d1, float hw, float h)

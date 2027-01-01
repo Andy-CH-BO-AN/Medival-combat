@@ -296,6 +296,7 @@ namespace MedievalCombat.Arena
                 C.Locate(to.x, to.z, out float theta, out float d);
                 d = Mathf.Clamp(d, 0.7f, L.GalleryEndD - 0.7f);
                 Vector3 on = L.Point(theta, d, L.StandHeight(d));
+                on.y = L.IsAtAPortal(on) ? Mathf.Max(on.y, L.PortalTop) : on.y; // over the block above a tunnel, not through it
                 on.y = Mathf.MoveTowards(at.y, on.y, 3.5f * dt); // up a row, not through it
                 return on;
             }
