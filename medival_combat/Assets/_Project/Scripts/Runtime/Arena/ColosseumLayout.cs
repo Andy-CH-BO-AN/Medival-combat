@@ -126,6 +126,9 @@ namespace MedievalCombat.Arena
             return GalleryY;
         }
 
+        /// <summary>From one angle to another, both this far from the sand (m).</summary>
+        public static float Distance(float a, float b, float d) => Vector3.Distance(Point(a, d), Point(b, d));
+
         /// <summary>This place lies within the block round a tunnel's mouth, or so near beside it (m).</summary>
         public static bool IsAtAPortal(Vector3 place, float beside = 0f)
         {

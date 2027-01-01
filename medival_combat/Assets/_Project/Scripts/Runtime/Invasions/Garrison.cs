@@ -246,7 +246,7 @@ namespace MedievalCombat.Invasions
             float theta = C.MainStreets[gate].Theta;
             Vector3 outward = L.Normal(theta), place = L.Point(theta, C.WallD + InThePassage);
             Held held = Take(Posts.All[gate].Name, place, outward);
-            (held.Rally, held.Abreast) = (L.Point(theta, C.WallD - 8f), 6);
+            (held.Rally, held.Abreast) = (L.Point(theta, C.WallD - 8f), Colosseum.WaysOf(gate).Max(w => w.Wide) > 6f ? 8 : 6); // nobody gets past them at the sides
             Squad wall = _levy.Host.Raise(Sides.First);
             held.Squads.Add(wall);
             int moreAtTheDoors = NarrowWays(gate).Sum(way => InADoor(way) - 2); // they come from the wall: a gate has as many men however broad its ways are

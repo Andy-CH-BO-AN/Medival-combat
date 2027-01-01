@@ -29,7 +29,7 @@ namespace MedievalCombat.Arena
                 Vector3 rel = local - origin;
                 float along = Vector3.Dot(rel, n);
                 float across = Mathf.Abs(Vector3.Dot(rel, t));
-                if (along >= -0.5f && along <= L.OuterD + 0.5f && across <= (tunnel ? L.TunnelHalfWidth : L.WayHalfWidth) + 0.3f)
+                if (along >= (tunnel ? L.PortalFront : -0.5f) && along <= L.OuterD + 0.5f && across <= (tunnel ? L.TunnelHalfWidth : L.WayHalfWidth) + 0.3f)
                 {
                     return true;
                 }

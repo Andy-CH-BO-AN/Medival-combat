@@ -14,7 +14,7 @@ namespace MedievalCombat.Jobs
     {
         /// <summary>The street of the gate they leave by.</summary>
         public const int Street = 0;
-        /// <summary>So far to either side of the middle each of the two lanes runs (m): the arch is 4.6 m wide.</summary>
+        /// <summary>So far to either side of the middle each of the two lanes runs (m), both through the broad way in the middle of the arch and of the gate.</summary>
         public const float Lane = 1f;
         /// <summary>On the plaza the line goes round so far from the sand; so far before the street it begins to turn into it; and it ends outside the gate (m).</summary>
         private const float RingD = 46f, Turn = 12f, EndD = RomanCityLayout.WallD + 25f;

@@ -51,13 +51,13 @@ namespace MedievalCombat.Arena
             public float Theta => Degrees * Mathf.Deg2Rad;
         }
 
+        /// <summary>On both sides of the middle of the first street there is a way of its own for riders through the triumphal arch and the gate: so far from the middle, and so broad (m).</summary>
+        public const float SideWay = 7f, SideWayWide = 3.4f;
+
         /// <summary>
         /// The streets that lead to a gate. The two that meet the arena's exit tunnels go on in the line of the
         /// tunnel, so whoever comes out looks down a street.
         /// </summary>
-        /// <summary>On both sides of the middle of the first street there is a way of its own for riders through the triumphal arch and the gate: so far from the middle, and so broad (m).</summary>
-        public const float SideWay = 7f, SideWayWide = 3.4f;
-
         public static readonly Street[] MainStreets =
         {
             new Street(22.5f, 22f, colonnade: true),

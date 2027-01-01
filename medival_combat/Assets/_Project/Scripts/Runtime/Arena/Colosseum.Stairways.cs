@@ -213,6 +213,12 @@ namespace MedievalCombat.Arena
                 }
 
                 Sweep(slopes, past, At(past), end, At(end), Vector2.up);
+                foreach (float degrees in tier == 0 ? L.ExitTunnelDegrees : new float[0])
+                {
+                    // Behind the block over a tunnel it goes on down to its flat top.
+                    const float roof = L.PortalBack - L.RowRun, within = L.PortalHalf - 0.5f;
+                    Sweep(slopes, roof, At(roof), past, At(past), Vector2.up, Along(degrees * Mathf.Deg2Rad, -within, d), Along(degrees * Mathf.Deg2Rad, within, d));
+                }
             }
 
             _seatSlopes = slopes.ToMesh("Colosseum_SeatSlopes", tangents: false);

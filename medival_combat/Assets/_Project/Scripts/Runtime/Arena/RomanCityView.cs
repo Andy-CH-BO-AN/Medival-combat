@@ -183,7 +183,7 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < ways.Length; i++)
             {
                 float theta = Ways[i] * Mathf.Deg2Rad;
-                var through = new Cone(theta, eye, ring ? Colosseum.RingIn : L.OuterD);
+                var through = new Cone(theta, eye, ring ? Colosseum.RingIn : L.OuterD, i < L.ExitTunnelDegrees.Length ? L.TunnelHalfWidth : L.WayHalfWidth);
                 _facing[i] = through.Open && _colosseum.GatesOpen && Shows(through, theta, d, _facing[i]);
                 ways[i] = _facing[i] ? through : default;
                 anyWay |= ways[i].Open;
@@ -362,14 +362,15 @@ namespace MedievalCombat.Arena
         /// <summary>What can be seen through an exit tunnel, seen from above: a fan of directions.</summary>
         private readonly struct Cone
         {
-            private const float Half = L.TunnelHalfWidth + 0.15f;
             public readonly bool Open;
             private readonly Vector3 _eye, _out, _along;
             private readonly float _from, _to, _sign, _past;
 
             /// <param name="outer">So far from the edge of the sand it ends (m).</param>
-            public Cone(float theta, Vector3 eye, float outer)
+            /// <param name="half">Half its width (m).</param>
+            public Cone(float theta, Vector3 eye, float outer, float half)
             {
+                half += 0.15f;
                 (_eye, _out, _along) = (eye, L.Normal(theta), L.Tangent(theta));
                 Vector3 off = eye - L.Point(theta, 0f);
                 float at = Vector3.Dot(off, _out), aside = Vector3.Dot(off, _along);
@@ -383,13 +384,13 @@ namespace MedievalCombat.Arena
 
                 // The two mouths lie at these distances ahead; the view has to pass both (one, from inside).
                 float first = _sign > 0f ? -at : at - outer, last = _sign > 0f ? outer - at : at;
-                float from = (-Half - aside) / Mathf.Max(0.3f, last), to = (Half - aside) / Mathf.Max(0.3f, last);
+                float from = (-half - aside) / Mathf.Max(0.3f, last), to = (half - aside) / Mathf.Max(0.3f, last);
                 if (first > 0.01f)
                 {
-                    from = Mathf.Max(from, (-Half - aside) / first);
-                    to = Mathf.Min(to, (Half - aside) / first);
+                    from = Mathf.Max(from, (-half - aside) / first);
+                    to = Mathf.Min(to, (half - aside) / first);
                 }
-                else if (Mathf.Abs(aside) > Half + 0.5f)
+                else if (Mathf.Abs(aside) > half + 0.5f)
                 {
                     return; // beside the tunnel, in the thick of the stands
                 }
