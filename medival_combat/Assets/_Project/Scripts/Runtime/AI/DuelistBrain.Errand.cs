@@ -27,6 +27,8 @@ namespace MedievalCombat.AI
         public float Pace = float.PositiveInfinity;
         /// <summary>His lane winds between walls and is known to be clear: he looks no further ahead than its next point, or he would turn away from what lies beyond the bend.</summary>
         public bool Winds;
+        /// <summary>On the road he does not wait behind this one, and his horse goes by him however narrow it is. Null: nobody.</summary>
+        public MeleeCombatant PassesBy;
 
         /// <summary>He rides along a road with others before and behind him: the next point of his lane from here. False: straight to where he wants to go.</summary>
         public virtual bool TryLead(Vector3 at, out Vector3 next)
@@ -354,7 +356,7 @@ namespace MedievalCombat.AI
             Crowd.Near(mount.position, length + 4f + speed, Around);
             foreach (MeleeCombatant one in Around)
             {
-                if (one == _self || one.Ride == null || !Sides.AreFriends(_self, one))
+                if (one == _self || one.Ride == null || one == _errand?.PassesBy || !Sides.AreFriends(_self, one))
                 {
                     continue;
                 }

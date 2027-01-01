@@ -124,7 +124,7 @@ namespace MedievalCombat.Jobs
 
         private void FallIn(DuelistBrain man, Squad squad, int number)
         {
-            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, Winds = true, PushesOn = true };
+            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, Winds = true, PushesOn = true, PassesBy = Player };
             _column.Add((man, squad));
             _riding.Add((man, squad));
         }
@@ -244,6 +244,11 @@ namespace MedievalCombat.Jobs
                 bool told = r.squad.Order == SquadOrder.Follow || (r.squad.Order == SquadOrder.Hold && !_waiting.Concat(_outside).Any(s => s.squad == r.squad && Keeps(s)));
                 if (rides && !told && FarOf(PlaceOf(r.man.Self)) < FromTheGateD)
                 {
+                    if (Player.Ride != null && r.man.Self.Ride != null && Apart(PlaceOf(r.man.Self), PlaceOf(Player)) < MindsWithin)
+                    {
+                        r.man.Self.Ride.GoBy(Player.Ride.Health); // he stands in the gate, and they have to get out
+                    }
+
                     return false;
                 }
 
@@ -312,7 +317,7 @@ namespace MedievalCombat.Jobs
         private Vector3 Around(Vector3 from, Vector3 to)
         {
             const int looks = 16;
-            const float keepsOff = 20f, roundD = RomanCityLayout.WallD + 50f, step = 35f;
+            const float keepsOff = 10f, roundD = RomanCityLayout.WallD + 22f, step = 27f, north = 90f; // on the road that goes round the wall, which has none in the north: there is the river
             if (FarOf(from) < RomanCityLayout.WallD)
             {
                 return Gate;
@@ -331,8 +336,8 @@ namespace MedievalCombat.Jobs
 
             RomanCityLayout.Locate(from.x, from.z, out float here, out _);
             RomanCityLayout.Locate(to.x, to.z, out float there, out _);
-            float left = Mathf.DeltaAngle(here * Mathf.Rad2Deg, there * Mathf.Rad2Deg);
-            for (float turn = step; turn < Mathf.Abs(left) + step; turn += step * 0.5f)
+            float left = Mathf.Repeat(there * Mathf.Rad2Deg - north, 360f) - Mathf.Repeat(here * Mathf.Rad2Deg - north, 360f);
+            for (float turn = step; turn < Mathf.Abs(left); turn += step * 0.5f)
             {
                 Vector3 at = L.Point(here + Mathf.Sign(left) * turn * Mathf.Deg2Rad, roundD);
                 if (Country.TryPlace(Ground, new Vector2(at.x, at.z), true, out Vector3 place))

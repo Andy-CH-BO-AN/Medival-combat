@@ -141,6 +141,9 @@ namespace MedievalCombat.Mounts
             }
         }
 
+        /// <summary>It goes by that horse or that man without bumping into him, until it is past.</summary>
+        internal void GoBy(Health who) => Pass(who);
+
         private void Pass(Health who)
         {
             _trampled[who] = Time.time;

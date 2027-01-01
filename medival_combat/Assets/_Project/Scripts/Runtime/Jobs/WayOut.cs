@@ -25,6 +25,9 @@ namespace MedievalCombat.Jobs
         /// <summary>A rider makes for a point of it so far ahead (m), and looks no further along it for where he is.</summary>
         private const int LooksAhead = 6, LooksFor = 12;
 
+        /// <summary>So far before him he begins to go round the player, and leaves so much room between them, from middle to middle (m).</summary>
+        private const float SeesHim = 14f, Berth = 2f;
+
         /// <summary>A point for every metre, and the one where the turn begins.</summary>
         private static List<Vector3> _line;
         private static int _corner;
@@ -74,8 +77,27 @@ namespace MedievalCombat.Jobs
 
             int ahead = Mathf.Min(_at + LooksAhead, _line.Count - 1);
             next = _line[ahead] + RightAt(ahead) * _aside;
+            if (PassesBy != null)
+            {
+                next = RoundHim(at, next, RightAt(_at));
+            }
+
             next.y = at.y;
             return true;
+        }
+
+        /// <summary>The player stands in the lane: a little to the side of him, if there is room.</summary>
+        private Vector3 RoundHim(Vector3 at, Vector3 next, Vector3 right)
+        {
+            Vector3 way = Vector3.Cross(right, Vector3.up), him = PassesBy.transform.position - at;
+            float ahead = Vector3.Dot(him, way), aside = Vector3.Dot(PassesBy.transform.position - _line[_at], right);
+            if (ahead < -SeesHim * 0.25f || ahead > SeesHim || Mathf.Abs(aside - _aside) > Berth)
+            {
+                return next;
+            }
+
+            Vector3 round = next + right * (aside + Mathf.Sign(_aside - aside) * Berth - _aside);
+            return NavGround.Current == null || NavGround.Current.IsStraight(at, round, true, out _) ? round : next;
         }
 
         private static Vector3 WayAt(int i)
