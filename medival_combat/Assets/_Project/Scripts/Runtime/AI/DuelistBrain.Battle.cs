@@ -484,6 +484,9 @@ namespace MedievalCombat.AI
 
         /// <summary>He comes to his place in a line no faster than this (m/s): at a gallop he rode past it and had to come round again.</summary>
         private const float TakesHisPlaceAt = 5.5f;
+        /// <summary>Once he has come to it he stands, though his horse runs on a little: for so few metres he does not ride round in a circle.</summary>
+        private const float NearEnoughToStand = 6.5f;
+        private Vector3 _stoodFor = Vector3.positiveInfinity;
 
         /// <summary>Goes there, round what stands in between; once there he turns the way the others face.</summary>
         private void GoTo(Vector3 goal, Vector3 facing, float dt, bool hurry)
@@ -546,8 +549,11 @@ namespace MedievalCombat.AI
             if (riding)
             {
                 bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (_errand != null && _errand.Facing != Vector3.zero) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
-                if (left < 3f && _straight && halts)
+                bool inLine = (_errand != null && _errand.Facing != Vector3.zero) || (_errand == null && Squad != null && Squad.ComesInOneByOne);
+                halts |= inLine;
+                if (left < (inLine && (goal - _stoodFor).sqrMagnitude < 1f ? NearEnoughToStand : 3f) && _straight && halts)
                 {
+                    _stoodFor = goal;
                     _self.LowerLance();
                     StandInPlace(facing);
                 }
