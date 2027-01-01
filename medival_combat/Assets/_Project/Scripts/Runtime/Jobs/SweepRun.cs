@@ -83,7 +83,7 @@ namespace MedievalCombat.Jobs
             return Enumerable.Range(0, bands).Select(i => round[Mathf.RoundToInt((i + 0.5f) * (round.Length - 1) / bands)]); // not the last: it lies before the gate
         }
 
-        /// <summary>They stay where they are until somebody comes, and do not ride to and fro.</summary>
+        /// <summary>They stay where they are until somebody comes, and do not ride to and fro; and they fight to the last man.</summary>
         protected virtual bool Camps => false;
 
         protected override IEnumerator Prepare()
@@ -249,7 +249,7 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
-            if (pack != Last && Last.Standing > 0 && standing <= pack.First * RunsAt)
+            if (!Camps && pack != Last && Last.Standing > 0 && standing <= pack.First * RunsAt)
             {
                 pack.Beaten = true;
                 Tell("剩下的逃去報信了！追上他們，不然下一隊會有更多人", 6f);

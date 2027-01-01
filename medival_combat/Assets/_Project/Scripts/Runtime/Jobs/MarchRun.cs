@@ -51,6 +51,9 @@ namespace MedievalCombat.Jobs
         /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
         private const float StaysWith = 150f;
         private Pack _camp;
+        /// <summary>On their way back: the place each squad has in the end, and the one it makes for now.</summary>
+        private readonly List<(Squad squad, Vector3 place, Vector3 goes, Vector3 facing)> _homing = new List<(Squad, Vector3, Vector3, Vector3)>();
+        private float _nextHome;
         private int _sent;
         private float _sentAt;
         /// <summary>Those who stand in the column yet, the foremost first; and all who have not got to the gate.</summary>
@@ -168,7 +171,7 @@ namespace MedievalCombat.Jobs
                     }
                 }
 
-                squad.WayTo = other => GoesAt(squad, other) ? other.Centre : (Vector3?)null; // whenever they see to it themselves
+                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other.Centre) : (Vector3?)null; // whenever they see to it themselves
                 _waiting.Add((squad, squad.Post));
             }
 
@@ -184,6 +187,7 @@ namespace MedievalCombat.Jobs
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
             SendOut();
             LeadThemselves(far);
+            RideHome();
             if (!Player.IsDead && (_inTown ? far > RomanCityLayout.WallD + Clear && AreAllOut() : far < RomanCityLayout.WallD + ComesBack))
             {
                 RideInColumn(!_inTown);
@@ -272,6 +276,8 @@ namespace MedievalCombat.Jobs
             if (!HasSetOut && _waiting.Count == 0 && (AreDrawnUp || Time.time > _sentAt + LostAfter) && far > RomanCityLayout.WallD - AtTheGate && !Player.IsDead)
             {
                 HasSetOut = true;
+                _camp = null; // the nearest from here, not from the plaza
+                ChooseCamp();
                 foreach ((Squad squad, Vector3 post) his in _outside.Where(Keeps).ToList())
                 {
                     his.squad.Gallops = true; // it is a long way
@@ -283,17 +289,80 @@ namespace MedievalCombat.Jobs
                 Tell("出征！他們自己一個一個營地打　　1 跟我走　2 守準心指的地方　3 讓他們自己打　4 楔形陣　Tab 換一群人", 18f);
             }
 
-            if (_camp != null && _camp.Standing > 0 && !_camp.Beaten)
+            if (_camp != null && _camp.Standing > 0)
             {
                 return;
             }
 
             bool hadOne = _camp != null;
-            Vector3 from = Middle();
-            _camp = Packs.Where(pack => pack.Standing > 0).OrderBy(pack => pack.Beaten ? 2 : pack == Packs[^1] ? 1 : 0).ThenBy(pack => Apart(pack.Squad.Centre, from)).FirstOrDefault();
-            if (hadOne && HasSetOut && _camp != null && !_camp.Beaten && Troop.Any(LeadsItself))
+            ChooseCamp();
+            if (hadOne && HasSetOut && _camp != null && Troop.Any(LeadsItself))
             {
                 Tell(_camp == Packs[^1] ? "這個營地清掉了，他們往最後一個去，頭子在那裡" : "這個營地清掉了，他們往下一個去", 8f);
+            }
+        }
+
+        private void ChooseCamp()
+        {
+            Vector3 from = Middle();
+            _camp = Packs.Where(pack => pack.Standing > 0).OrderBy(pack => pack == Packs[^1] ? 1 : 0).ThenBy(pack => Apart(pack.Squad.Centre, from)).FirstOrDefault();
+        }
+
+        /// <summary>From one place outside to another: where to ride first, so that they keep round the city and do not go in at one gate and out at another.</summary>
+        private Vector3 Around(Vector3 from, Vector3 to)
+        {
+            const int looks = 16;
+            const float keepsOff = 20f, roundD = RomanCityLayout.WallD + 50f, step = 35f;
+            if (FarOf(from) < RomanCityLayout.WallD)
+            {
+                return Gate;
+            }
+
+            bool crosses = false;
+            for (int i = 1; i < looks && !crosses; i++)
+            {
+                crosses = FarOf(Vector3.Lerp(from, to, (float)i / looks)) < RomanCityLayout.WallD + keepsOff;
+            }
+
+            if (!crosses || FarOf(to) < RomanCityLayout.WallD)
+            {
+                return to;
+            }
+
+            RomanCityLayout.Locate(from.x, from.z, out float here, out _);
+            RomanCityLayout.Locate(to.x, to.z, out float there, out _);
+            float left = Mathf.DeltaAngle(here * Mathf.Rad2Deg, there * Mathf.Rad2Deg);
+            for (float turn = step; turn < Mathf.Abs(left) + step; turn += step * 0.5f)
+            {
+                Vector3 at = L.Point(here + Mathf.Sign(left) * turn * Mathf.Deg2Rad, roundD);
+                if (Country.TryPlace(Ground, new Vector2(at.x, at.z), true, out Vector3 place))
+                {
+                    return place;
+                }
+            }
+
+            return to;
+        }
+
+        /// <summary>When all is done they ride back to their places before the gate, round the city as well.</summary>
+        private void RideHome()
+        {
+            if (Time.time < _nextHome)
+            {
+                return;
+            }
+
+            _nextHome = Time.time + 2f;
+            _homing.RemoveAll(h => h.squad.Standing == 0 || h.squad.Order != SquadOrder.Hold || Flat(h.squad.Post - h.goes).sqrMagnitude > 1f);
+            for (int i = 0; i < _homing.Count; i++)
+            {
+                (Squad squad, Vector3 place, Vector3 goes, Vector3 facing) = _homing[i];
+                Vector3 next = Around(squad.Centre, place);
+                if (Apart(next, goes) > 10f)
+                {
+                    squad.Obey(SquadOrder.Hold, next, facing);
+                    _homing[i] = (squad, place, next, facing);
+                }
             }
         }
 
@@ -360,7 +429,9 @@ namespace MedievalCombat.Jobs
                 foreach (Squad squad in Troop.Where(LeadsItself))
                 {
                     (Vector3 at, Vector3 facing) = Outside(place++);
-                    squad.Obey(SquadOrder.Hold, at, facing);
+                    Vector3 goes = Around(squad.Centre, at);
+                    squad.Obey(SquadOrder.Hold, goes, facing);
+                    _homing.Add((squad, at, goes, facing));
                 }
 
                 Tell("都打完了，他們自己騎回東北門。你也回城裡，讓大家看看你們", 12f);
