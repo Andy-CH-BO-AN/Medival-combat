@@ -112,6 +112,11 @@ namespace MedievalCombat.Jobs
             SetOut(job);
             yield return Prepare();
             IsReady = true;
+            if (TellsSides)
+            {
+                AllegianceLight.OnAll(gameObject, Player, Stock.Found.Soldiers.AllegianceLight);
+            }
+
             Hold(false);
             Begin();
         }
@@ -147,6 +152,9 @@ namespace MedievalCombat.Jobs
             Vector3 front = Country.On(Country.Square) - Ahead * back;
             return BattleGround.Ranks(Ground, front, Ahead, Country.On(Country.Square), count, riding, Taken);
         }
+
+        /// <summary>It is a fight of many: his own and the others glow, each in the colour of their side (<see cref="AllegianceLight"/>).</summary>
+        protected virtual bool TellsSides => false;
 
         /// <summary>Puts everybody where he belongs.</summary>
         protected abstract IEnumerator Prepare();

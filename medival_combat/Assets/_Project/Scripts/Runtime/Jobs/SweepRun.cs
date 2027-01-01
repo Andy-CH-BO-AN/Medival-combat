@@ -50,6 +50,7 @@ namespace MedievalCombat.Jobs
         private float _fell = float.PositiveInfinity, _tellsUntil;
         private string _tells;
 
+        protected override bool TellsSides => true;
         protected IReadOnlyList<Pack> Packs => _packs;
         protected PlayerOrders Orders => _orders;
         protected List<Squad> Troop { get; } = new List<Squad>();
