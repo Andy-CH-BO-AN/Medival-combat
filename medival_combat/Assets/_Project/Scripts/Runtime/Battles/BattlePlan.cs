@@ -23,6 +23,8 @@ namespace MedievalCombat.Battles
         /// <summary>How much of each <see cref="TroopKind"/> there is on each side.</summary>
         public int[] MyShares, TheirShares;
         public FighterPick Player;
+        /// <summary>No battle but a trial of strength among friends; null: a battle.</summary>
+        public FriendlyBout Bout;
         public GameObject FighterPrefab;
         public SoldierRoster Soldiers;
         public WeaponCatalog Weapons;
@@ -32,7 +34,7 @@ namespace MedievalCombat.Battles
 
         public string Scene => BattleSettings.SceneOf(Field);
         /// <summary>A fortress is stormed: the sides are not of a size, and it is decided otherwise.</summary>
-        public bool IsSiege => BattleSettings.IsSiege(Field);
+        public bool IsSiege => Bout == null && BattleSettings.IsSiege(Field);
 
         /// <summary>This side storms the fortress.</summary>
         public bool Storms(bool mine) => IsSiege && mine == PlayerAttacks;

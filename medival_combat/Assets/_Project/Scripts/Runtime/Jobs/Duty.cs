@@ -16,7 +16,7 @@ namespace MedievalCombat.Jobs
     public static class Duty
     {
         private static string _awaited;
-        private static (Vector3 at, float yaw)? _place;
+        private static (Vector3 at, float yaw)? _place, _from;
 
         /// <summary>The job he is on; null while he only walks about.</summary>
         public static Job Job { get; private set; }
@@ -56,7 +56,7 @@ namespace MedievalCombat.Jobs
         {
             PlayerCareer.OnDuty = false;
             Job = null;
-            _place = null;
+            _place = _from = null;
             Await(null);
         }
 
@@ -70,7 +70,8 @@ namespace MedievalCombat.Jobs
             Round = 0;
             Score = new Score();
             _place = Expedition.StartOf(job);
-            if (job.Kind == JobKind.Battle)
+            _from = job.IsFriendly ? WhereHeStands() : null;
+            if (job.Kind is JobKind.Battle or JobKind.Bout)
             {
                 BattleMatch.Prepare(Plan(job));
             }
@@ -99,13 +100,31 @@ namespace MedievalCombat.Jobs
             GoTo(Job.Scene);
         }
 
+        /// <summary>From a fight among friends he comes back to where he was asked.</summary>
+        private static (Vector3 at, float yaw)? WhereHeStands()
+        {
+            var player = UnityEngine.Object.FindAnyObjectByType<Combat.PlayerCombatInput>();
+            return player != null ? (player.transform.position, player.transform.eulerAngles.y) : null;
+        }
+
         private static BattlePlan Plan(Job job)
         {
             Stock stock = Stock.Found;
+            FighterPick player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts);
+            if (job.Bout != null)
+            {
+                player.Mount = 0; // on their own feet, all of them
+                if (job.Bout.Fists)
+                {
+                    player.TakeWeapon(stock.Weapons, Mathf.Max(0, stock.Weapons.Find(FriendlyBout.BareHands)));
+                    player.Shield = 0;
+                }
+            }
+
             return new BattlePlan
             {
-                Field = job.Field, Player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts),
-                MySize = job.Mine, TheirSize = job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
+                Field = job.Field, Player = player, Bout = job.Bout,
+                MySize = job.Bout != null ? job.Bout.Mates.Length + 1 : job.Mine, TheirSize = job.Bout != null ? job.Bout.Rivals.Length : job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
                 Attackers = job.Attacks ? job.Mine : job.Theirs, Defenders = job.Attacks ? job.Theirs : job.Mine,
                 Civilians = job.Civilians, KeepGuards = BattleSettings.KeepGuards(job.Attacks ? job.Theirs : job.Mine), PlayerAttacks = job.Attacks, AgainstBandits = job.Bandits,
                 FighterPrefab = stock.FighterPrefab, Soldiers = stock.Soldiers, Weapons = stock.Weapons, Mounts = stock.Mounts,
@@ -118,6 +137,11 @@ namespace MedievalCombat.Jobs
             if (Job == null || _awaited != null)
             {
                 return; // on the way already
+            }
+
+            if (_from != null)
+            {
+                (_place, _from) = (_from, null);
             }
 
             Job = null;

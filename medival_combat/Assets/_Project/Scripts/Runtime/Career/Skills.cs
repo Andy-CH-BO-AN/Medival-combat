@@ -96,7 +96,7 @@ namespace MedievalCombat.Career
             AttackKind.Bash => Skill.Shield,
             AttackKind.Lance or AttackKind.Trample => Skill.Riding,
             AttackKind.Kick or AttackKind.Fall => null,
-            _ => weapon == null ? null : weapon.IsBow ? Skill.Bow : weapon.IsTwoHanded ? Skill.TwoHanded : Skill.OneHanded,
+            _ => weapon == null || weapon.IsBareHanded ? null : weapon.IsBow ? Skill.Bow : weapon.IsTwoHanded ? Skill.TwoHanded : Skill.OneHanded,
         };
 
         /// <param name="level">The level of each skill.</param>

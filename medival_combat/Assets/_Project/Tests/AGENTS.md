@@ -132,6 +132,7 @@ while (_contacts.Count == 0)
 | 陣形：龜甲陣擋箭、補位、散陣、被馬撞、斧頭在陣中揮砍；錐形陣衝鋒、集合、衝龜甲陣 | `FormationTests` |
 | 會戰：編隊、從整隊到分出勝負、倒下後旁觀、敵我光和鐵血模式；攻城：器械、城門、雲梯、平民 | `BattleTests`；選單那一頁在 `ArenaLobbyTests` |
 | 日耳曼人入侵羅馬城：城門和雲梯、進城、計時、守軍和你的小隊、放棄、元老 | `InvasionTests`；城外的路在 `ColosseumTests` |
+| 切磋和拳賽：面對面開打，倒下的人只是出局，打完都站起來 | `FriendlyBoutTests` |
 | 進城的步兵跟著一個人跑：什麼時候全隊開打、互相幫忙、換人帶頭、窄門和樓梯 | `PackTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |
@@ -142,7 +143,7 @@ while (_contacts.Count == 0)
 | 士兵的骨架、動畫、動作 | `SoldierBodyTests`、`SoldierAnimationTests`、`SoldierMotionTests` |
 | 聲音、沙地痕跡、身上的傷口和疲態 | `CombatAudioTests`、`SandMarksTests`、`WoundsTests` |
 | 對戰流程、對戰設定和戰鬥提示的記憶、暫停 | `DuelModeTests` |
-| 傭兵：練滿後的血量、存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度 | `CareerTests`、`JobTests` |
+| 傭兵：練滿後的血量、存檔、擁有和攜帶的東西、不影響競技場的選擇；報酬、任務和商店的資料；問路的腳印會繞過牆；強盜營地的位置和坡度；拳賽的賭注 | `CareerTests`、`JobTests` |
 | 開場的競技場、第一次的提示、視線選取、清單；打了羅馬城的路人、從沙地問路到元老（`ArenaLobbyTests`） | `ArenaLobbyTests`、`GazeTests`、`MenuListTests` |
 | 各場地的配置和接線、天氣 | `LayoutTests`（競技場和中世紀小鎮的平面圖）、`ArenaSmokeTests`、`ColosseumTests`、`GrasslandTests`、`MedievalTownTests`、`VikingTownTests`、`FortressTests`、`WeatherTests` |
 | 程式產生的網格、動畫檢視室 | `MeshBuilderTests`、`AnimationStudioTests` |

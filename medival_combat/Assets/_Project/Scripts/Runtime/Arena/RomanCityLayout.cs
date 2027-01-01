@@ -146,6 +146,8 @@ namespace MedievalCombat.Arena
         /// <summary>The town house one can go into, and the tenement with the tavern; both open on the plaza.</summary>
         public static int VillaBlock => Pick(270f, 0);
         public static int TavernBlock => Pick(318f, 1);
+        /// <summary>The angle at which the tavern's door is (degrees).</summary>
+        public static float TavernDoor => (Blocks[TavernBlock].Theta0 + Blocks[TavernBlock].Theta1) * 0.5f * Mathf.Rad2Deg;
 
         /// <summary>The inner block so many places on from a main street (its angle).</summary>
         private static int Pick(float from, int place)

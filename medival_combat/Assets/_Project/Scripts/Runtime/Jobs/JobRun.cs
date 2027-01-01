@@ -73,7 +73,7 @@ namespace MedievalCombat.Jobs
             if (_battle != null)
             {
                 gameObject.AddComponent<Tally>().Keep(Duty.Score, _battle.Player, IsSoldierOfTheirs)
-                    .With(() => _battle.Current == BattleMatch.State.DrawingUp ? null : _battle.Men(true));
+                    .With(() => !Duty.Job.HasMates || _battle.Current == BattleMatch.State.DrawingUp ? null : _battle.Men(true));
                 _battle.Decided += OnBattleDecided;
                 return;
             }
@@ -174,6 +174,20 @@ namespace MedievalCombat.Jobs
         private void OnBattleDecided(bool won)
         {
             bool alive = !_battle.Player.IsDead;
+            if (Duty.Job.IsFriendly)
+            {
+                bool fists = _battle.Plan.Bout.Fists;
+                if (won && !fists)
+                {
+                    PlayerCareer.Current.Beat(_battle.Plan.Bout.Rivals.Select(foe => foe.Look));
+                }
+
+                _battle.Settlement = Settlement.Of(won, alive, won ? "你們贏了" : "你們輸了", fists
+                    ? won ? "酒館裡的人又叫又跳，有人請你喝一杯" : "你躺在地上，聽見別人在數你的賭注"
+                    : won ? "他們拍拍身上的土站起來，記住了你的名字" : "有人伸手把你拉起來：「再練練。」");
+                return;
+            }
+
             _battle.Settlement = Settlement.Of(won, alive, won ? "任務完成" : "任務失敗",
                 !won ? "我方打輸了" : alive ? $"我方贏了，還有 {_battle.Standing(true)} 人站著" : "你倒下了，但我方贏了");
         }

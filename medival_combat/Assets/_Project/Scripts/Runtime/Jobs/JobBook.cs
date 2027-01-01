@@ -12,7 +12,7 @@ namespace MedievalCombat.Jobs
     /// <summary>Every job there is, in the order they are offered. None waits for another: who is stuck on one can take the next.</summary>
     public static class JobBook
     {
-        public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan", Senator = "senator";
+        public const string Captain = "captain", Drill = "drill", Jarl = "jarl", Castellan = "castellan", Senator = "senator", Innkeeper = "innkeeper", RomanInnkeeper = "innkeeper_rome";
 
         public static readonly Job[] All =
         {

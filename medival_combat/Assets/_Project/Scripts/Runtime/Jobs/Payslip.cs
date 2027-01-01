@@ -43,9 +43,9 @@ namespace MedievalCombat.Jobs
 
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
-            Mathf.FloorToInt(score.Damage / DamagePerCoin), score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
+            job.IsFriendly ? 0 : Mathf.FloorToInt(score.Damage / DamagePerCoin), job.IsFriendly ? 0 : score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
             done ? job.Completion : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
-            done && score.Damage > 0f ? ForMates(job.Completion, score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage) : default);
+            done && job.HasMates && score.Damage > 0f ? ForMates(job.Completion, score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage) : default);
 
         /// <summary>What the others are worth on a job that pays so much. Only if it is done, and he has not stood idle behind them.</summary>
         public static (int alive, int kills, int damage) ForMates(int completion, int mates, int standing, int kills, float damage)
@@ -73,6 +73,9 @@ namespace MedievalCombat.Jobs
         /// <summary>Points for the senators; null: it was not about them.</summary>
         private readonly int? _senators;
         private readonly Payslip _pay;
+        /// <summary>What the whole job pays, and what he had staked on it; null: it was no fight among friends.</summary>
+        private readonly int _completion;
+        private readonly int? _stake;
         private readonly int _money;
         private string _learnt;
         private bool _soFar;
@@ -87,6 +90,8 @@ namespace MedievalCombat.Jobs
             (_mates, _matesStanding, _matesKills, _matesDamage) = (score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage);
             _senators = Duty.Job?.Kind == JobKind.Invasion ? score.Senators : (int?)null;
             _pay = pay;
+            _completion = Duty.Job?.Completion ?? 0;
+            _stake = Duty.Job != null && Duty.Job.IsFriendly ? Duty.Job.Stake : (int?)null;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));
             Go = Duty.GoHome;
@@ -152,6 +157,14 @@ namespace MedievalCombat.Jobs
             MenuStyle.Word(new Rect(left + 22f, y, width, 80f), _title, MenuStyle.Name, _good ? MenuStyle.Gold : MenuStyle.Blood);
             y += 84f;
             y += MenuStyle.Paragraph(left + 24f, y, 820f, _says, MenuStyle.Speech, 0.8f) + 32f;
+            if (_stake.HasValue)
+            {
+                Line($"打倒　{_kills} 人", 0);
+                Line(_stake > 0 ? $"賭注 {_stake} 枚，連彩金" : "彩頭", _pay.Completion);
+                Finish();
+                return;
+            }
+
             Line($"造成傷害　{Mathf.FloorToInt(_damage)}", _pay.Damage, $"每 {Payslip.DamagePerCoin:0} 點 1 枚");
             Line($"殺敵　{_kills} 人", _pay.Kills, $"每人 {Payslip.PerKill} 枚");
             if (_senators.HasValue)
@@ -163,21 +176,26 @@ namespace MedievalCombat.Jobs
             Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival, "算完成，打到最後你還站著");
             if (_mates > 0)
             {
-                Line($"友軍活著　{_matesStanding} / {_mates} 人", _pay.MatesAlive, $"算完成，全部活著加 {Duty.Job.Completion * Payslip.OfCompletion:0} 枚");
+                Line($"友軍活著　{_matesStanding} / {_mates} 人", _pay.MatesAlive, $"算完成，全部活著加 {_completion * Payslip.OfCompletion:0} 枚");
                 Line($"隊友殺敵　{_matesKills} 人", _pay.MatesKills, $"算完成，每人 {Payslip.PerMatesKill} 枚");
                 Line($"隊友傷害　{Mathf.FloorToInt(_matesDamage)}", _pay.MatesDamage, $"算完成，每 {Payslip.MatesDamagePerCoin:0} 點 1 枚");
             }
 
-            y += 12f;
-            Line(_soFar ? "目前累積" : "報酬", _pay.Total, whole: true);
-            Line("現在有", _money, whole: true);
-            if (_learnt != null)
-            {
-                MenuStyle.Word(new Rect(left + 24f, y + 6f, width, line), _learnt, MenuStyle.Row, MenuStyle.Gold);
-                y += line + 6f;
-            }
+            Finish();
 
-            Answers.Draw(left, y + 24f, 700f);
+            void Finish()
+            {
+                y += 12f;
+                Line(_soFar ? "目前累積" : "報酬", _pay.Total, whole: true);
+                Line("現在有", _money, whole: true);
+                if (_learnt != null)
+                {
+                    MenuStyle.Word(new Rect(left + 24f, y + 6f, width, line), _learnt, MenuStyle.Row, MenuStyle.Gold);
+                    y += line + 6f;
+                }
+
+                Answers.Draw(left, y + 24f, 700f);
+            }
 
             // The invasion is taken without a word on how it is paid, so it is said here.
             void Line(string what, int coins, string rate = null, bool whole = false)

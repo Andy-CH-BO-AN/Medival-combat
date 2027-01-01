@@ -22,6 +22,9 @@
 - 強盜營地（`CampRun`）和巡邏（`PatrolRun`）都是 `Expedition`：在逛街的城鎮場景外面打，玩家用 `Duty` 的位置直接站在出發點。給任務的人和 `Job.Party` 跟著玩家（`Squad.Obey(Follow)`），一開打就自己打。強盜的外觀和武器用 `RaidSettings`。玩家倒下後看同伴打，三分鐘內沒分出勝負算失敗。
   - 營地：站位是 `CampSite.Posts`，第一個是頭子（`Job.Foe`），瞭望台上多一個弓手。平常只管靠近的人（瞭望台用 `Station.Only`），一有人動手就全部過來。城外騎馬巡邏的守衛會先移走，免得他們先打起來。頭子死了而且剩四分之一以下就贏，其他人逃走。
   - 巡邏：`Job.Stops` 第一個是起點，走完全部而且埋伏的人都死了才算完成。埋伏在中間哪一站是隨機的。
+- 切磋和拳賽（`Bouts`，`JobKind.Bout`）是 `BattleMatch` 的友誼賽（[battles.md](battles.md)），傷害和擊殺沒有錢，也不會激怒城鎮，打完回到原來站的地方（`Duty.WhereHeStands`）。
+  - 切磋：每個給任務的人都有，看著鎮上步行的守衛也能按 E（`Challenge`，他就是第一個對手）。同伴和對手從那座城的雇人商店挑（`Bouts.MenOf`），老教官的在草地上打，元老的在競技場。贏過的人記在 `CareerData.beaten`。
+  - 拳賽：`Giver.Person.KeepsTavern` 的人開。賭注在接下時先扣（`Job.Stake`、`PlayerCareer.TryPay`），`Completion` 含本金。對手照順序開放，贏過的彩金減半，贏過拳王才有大亂鬥。`Sides` 只有兩軍，所以大亂鬥是三對三。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
 - 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，巡邏、路人和馬車的路線它會自己避開（`Rounds`：步行留 0.9 公尺，騎馬和馬車留 1.4 公尺），附近真的沒有別的空地才會放在路上，並在 log 留警告。攤位加貨會變寬，加完看一下位置

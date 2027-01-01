@@ -56,6 +56,8 @@ namespace MedievalCombat.Career
         public int[] practice = new int[Skills.Count];
         /// <summary>The best he has done at each place he has held against the Germans.</summary>
         public List<HeldPost> held = new List<HeldPost>();
+        /// <summary>Soldiers he has beaten in a trial of strength, by the names of their bodies.</summary>
+        public List<string> beaten = new List<string>();
         /// <summary>The messenger has been to see him.</summary>
         public bool called;
         /// <summary>He has been told of the senator in the Roman city.</summary>
