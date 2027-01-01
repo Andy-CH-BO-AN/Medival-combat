@@ -511,7 +511,7 @@ namespace MedievalCombat.Jobs
                 int rank = 0;
                 foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
                 {
-                    man.Errand = new LongRide(corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = HomePace, Sight = MindsWithin, PushesOn = true }; // past the horses that are left without a rider
+                    man.Errand = new LongRide(corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = HomePace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true }; // past the horses that are left without a rider
                     _homing.Add((man, squad, place));
                 }
             }
