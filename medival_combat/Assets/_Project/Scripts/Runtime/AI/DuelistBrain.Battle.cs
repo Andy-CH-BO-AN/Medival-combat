@@ -506,6 +506,16 @@ namespace MedievalCombat.AI
                 return false;
             }
 
+            const float makesRoom = 7f;
+            Crowd.Near(Mine.transform.position, makesRoom, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one != _self && one.Ride != null && Sides.AreFriends(_self, one) && !one.TryGetComponent(out DuelistBrain _))
+                {
+                    return false; // the one he follows wants to get through here
+                }
+            }
+
             Mine.Motor.Steer(speed > 1f ? -1f : 0f, 0f, false);
             _self.LowerLance();
             _stuckFor = 0f;

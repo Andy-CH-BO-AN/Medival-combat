@@ -110,6 +110,8 @@ namespace MedievalCombat.AI
         public SquadOrder Order { get; private set; }
         /// <summary>Under no orders its riders have no places in it: between one errand and the next each rides straight on, and does not turn round for a point behind him.</summary>
         public bool EachForHimself { get; set; }
+        /// <summary>Behind somebody in the saddle its point stays with him and does not wait for its riders: they rein in when it is behind them, and each would wait for the other.</summary>
+        private bool KeepsUp => Riding && Order == SquadOrder.Follow && Shell == null;
         /// <summary>Its archers do not draw their bows.</summary>
         public bool HoldsFire { get; set; }
         /// <summary>Where it has been told to stand: the middle of its front rank.</summary>
@@ -288,6 +290,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            bool follows = order == SquadOrder.Follow && Order != order && Riding;
             Order = order;
             _post = place;
             if (Standing == 0)
@@ -295,7 +298,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (isNew && Engaged)
+            if ((isNew && Engaged) || follows)
             {
                 StartFromTheLeader();
             }
@@ -503,7 +506,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if ((_point - Centre).sqrMagnitude > 900f)
+            if (!KeepsUp && (_point - Centre).sqrMagnitude > 900f)
             {
                 StartFromTheLeader(); // it has lost its men
             }
@@ -552,7 +555,7 @@ namespace MedievalCombat.AI
 
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow || Gallops ? 2f : 1f) * Patience; // further ahead of them, so that they run
             // Storming a place it waits for nobody, or its foremost would hold up everybody behind them in the gate; it only does not lose them.
-            bool waits = Presses ? Flat(_point - Centre).sqrMagnitude > GoesBefore * GoesBefore : _astray > patience;
+            bool waits = Presses ? Flat(_point - Centre).sqrMagnitude > GoesBefore * GoesBefore : _astray > patience && !KeepsUp;
             if (Standing == 0 || _nobodyFollows || (Engaged && !ordered && !GoesOn) || waits)
             {
                 _movedAt = Engaged ? _movedAt : Time.time; // it waits for its men, who are to run
