@@ -20,10 +20,19 @@ namespace MedievalCombat.Tests
     public class SweepTests
     {
         private Scene _scene;
+        private bool _hardcore;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _hardcore = BattleSettings.Hardcore;
+            BattleSettings.Hardcore = false;
+        }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            BattleSettings.Hardcore = _hardcore;
             TestClock.Restore();
             GamePause.Reset();
             Duty.End();
@@ -47,6 +56,9 @@ namespace MedievalCombat.Tests
             Assert.That((sweep.Bands, sweep.EnemiesStanding, sweep.Mates.Count), Is.EqualTo((2, job.Theirs, job.Mine - 1)));
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
             Assert.That(sweep.Mates.Concat(sweep.Enemies).Append(player).Select(man => man.Ride), Is.All.Not.Null, "all of them ride");
+            var light = sweep.GetComponent<AllegianceLight>();
+            yield return null;
+            Assert.That(sweep.Mates.Any(man => light.IsLit(man, friend: true)), Is.True, "nobody tells him which riders are his");
 
             MeleeCombatant[] first = sweep.Enemies.Take(job.Theirs / sweep.Bands).ToArray();
             MeleeCombatant runs = first[^1];

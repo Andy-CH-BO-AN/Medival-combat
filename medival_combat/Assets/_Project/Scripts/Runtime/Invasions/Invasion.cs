@@ -167,7 +167,7 @@ namespace MedievalCombat.Invasions
             yield return null;
             yield return NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true, onFoot: city.SeatSlopes);
             var thrift = gameObject.AddComponent<Thrift>();
-            var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight), gameObject.AddComponent<Fallen>(), city);
+            var levy = new Levy(_plan, NavGround.Current, _host, _player, thrift, gameObject.AddComponent<AllegianceLight>().Take(_plan.Soldiers.AllegianceLight, _player), gameObject.AddComponent<Fallen>(), city);
             if (_plan.Defended)
             {
                 Citizens citizens = gameObject.AddComponent<Citizens>().Take(levy, city);

@@ -50,7 +50,7 @@
   - 景深和動態模糊淡掉（`EffectSettings.LookFar`），玩家的開關不變。
   - 解析度從 pipeline asset 的 0.75 變成 1，在拉近到一半時換，看不出那一格。平常每格就超過 1/45 秒時不換。放開後寫回原本的值。
   - 樹、草、道具用 `LODGroup`，看的是畫面上的大小，視野一窄就自己變細。
-  - 自己用距離決定粗細的系統，距離一律問 `FarSight.Seems(...)`：在拉近的畫面裡的東西算近 2.5 倍，旁邊和背後的不變。現在有 `Thrift`、`RomanCityView`、`RomanStreetFolk`、`ColosseumNearPublic`、`RomanMob`、`SeenFromNear`、`Wounds`、`BodyLanguage`。故意不改的有敵我光（`AllegianceLight`，30 公尺是規則不是省效能）和呼吸的白氣（`Breath`）。**新增依距離省略細節的東西時，也要問它**，不然拉近只會看到放大的粗糙版。
+  - 自己用距離決定粗細的系統，距離一律問 `FarSight.Seems(...)`：在拉近的畫面裡的東西算近 2.5 倍，旁邊和背後的不變。現在有 `Thrift`、`RomanCityView`、`RomanStreetFolk`、`ColosseumNearPublic`、`RomanMob`、`SeenFromNear`、`Wounds`、`BodyLanguage`。故意不改的有敵我光（`AllegianceLight`，30 公尺是規則不是省效能；它的亮度會跟著拉近變淡，那是 shader 自己算的）和呼吸的白氣（`Breath`）。**新增依距離省略細節的東西時，也要問它**，不然拉近只會看到放大的粗糙版。
 
 準心晃動照角度換算，拉近後一樣指著箭的方向。沒有另外減少手抖。
 

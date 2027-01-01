@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Linq;
 using MedievalCombat.AI;
+using MedievalCombat.Battles;
+using MedievalCombat.Characters;
 using MedievalCombat.Climbing;
 using MedievalCombat.Combat;
 using MedievalCombat.Raids;
@@ -18,10 +20,19 @@ namespace MedievalCombat.Tests
 
         private Scene _scene;
         private RaidSettings _settings;
+        private bool _hardcore;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _hardcore = BattleSettings.Hardcore;
+            BattleSettings.Hardcore = false;
+        }
 
         [TearDown]
         public void TearDown()
         {
+            BattleSettings.Hardcore = _hardcore;
             TestClock.Restore();
             NavGround.Clear();
             Object.Destroy(_settings);
@@ -66,6 +77,14 @@ namespace MedievalCombat.Tests
             Assert.That(called.Count(b => b.Station.Tower != null), Is.EqualTo(11), "seven archers on the towers and four who go up");
             MeleeCombatant[] raiders = MeleeCombatant.All.Where(m => m.Side == Sides.Raiders).ToArray();
             Assert.That(raiders.Length, Is.EqualTo(15));
+
+            player.GetComponent<FirstPersonMotor>().Teleport(raiders[0].transform.position + Vector3.right * 6f, 0f);
+            var light = raids.GetComponent<AllegianceLight>();
+            for (float until = Time.time + 1f; !light.IsLit(raiders[0], friend: false);)
+            {
+                Assert.That(Time.time, Is.LessThan(until), "nobody tells the player that this is a raider");
+                yield return null;
+            }
 
             foreach (MeleeCombatant raider in raiders)
             {
