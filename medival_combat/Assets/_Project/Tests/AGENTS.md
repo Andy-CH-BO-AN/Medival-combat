@@ -138,6 +138,7 @@ while (_contacts.Count == 0)
 | 騎槍比武：誰得幾分、第二次刺到馬就輸、沒人受傷 | `JoustTests` |
 | 羅馬騎兵出征：三種騎兵、全打倒後要回到城門才算贏 | `MarchTests` |
 | 大亂鬥：每個人都是每個人的敵人，站到最後才贏 | `FreeForAllTests` |
+| 雇來的同伴參加守城：在玩家那一隊，每個人都記到 | `HiredInSiegeTests` |
 | 進城的步兵跟著一個人跑：什麼時候全隊開打、互相幫忙、換人帶頭、窄門和樓梯 | `PackTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |

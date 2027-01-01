@@ -79,10 +79,12 @@ namespace MedievalCombat.Jobs
             else if (job.Kind == JobKind.Invasion)
             {
                 Stock stock = Stock.Found;
+                (Foe[] hired, Action<int, Combat.MeleeCombatant> came) = Company.Called(false);
                 Invasion.Prepare(new InvasionPlan
                 {
                     Post = post ?? Posts.All[0], Player = PlayerCareer.Current.Pick(stock.Soldiers, stock.Weapons, stock.Mounts), Difficulty = Difficulty,
                     FighterPrefab = stock.FighterPrefab, Soldiers = stock.Soldiers, Weapons = stock.Weapons, Mounts = stock.Mounts,
+                    Hired = hired, HiredCame = came,
                 });
             }
 
@@ -122,11 +124,10 @@ namespace MedievalCombat.Jobs
                 }
             }
 
-            bool company = job.Kind == JobKind.Battle && job.Field != DuelField.Fortress;
-            HiredMan[] hired = company ? PlayerCareer.Current.Hired.ToArray() : null;
+            (Foe[] hired, Action<int, Combat.MeleeCombatant> came) = job.Kind == JobKind.Battle ? Company.Called(job.Field == DuelField.Fortress ? false : null) : (null, null);
             return new BattlePlan
             {
-                Hired = hired?.Select(man => Company.Dressed(man, null)).ToArray(), HiredCame = company ? (i, body) => Company.Came(hired[i], body) : (Action<int, Combat.MeleeCombatant>)null,
+                Hired = hired, HiredCame = came,
                 Field = job.Field, Player = player, Bout = job.Bout,
                 MySize = job.Bout != null ? job.Bout.Mates.Length + 1 : job.Mine, TheirSize = job.Bout != null ? job.Bout.Rivals.Length : job.Theirs, MyShares = job.Shares, TheirShares = job.Shares,
                 Attackers = job.Attacks ? job.Mine : job.Theirs, Defenders = job.Attacks ? job.Theirs : job.Mine,

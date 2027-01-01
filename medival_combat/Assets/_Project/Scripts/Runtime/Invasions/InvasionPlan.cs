@@ -36,6 +36,9 @@ namespace MedievalCombat.Invasions
         public float Warning = 45f;
         /// <summary>When a chief of theirs has fallen, the defenders have the upper hand for so long (s).</summary>
         public float Heartened = 60f;
+        /// <summary>Whom the player has hired: a squad of their own that goes with him. Null: nobody. And who is told, by number, when one of them stands there.</summary>
+        public Jobs.Foe[] Hired;
+        public System.Action<int, MeleeCombatant> HiredCame;
         public DuelDifficulty Difficulty = DuelDifficulty.Normal;
         public GameObject FighterPrefab;
         public SoldierRoster Soldiers;

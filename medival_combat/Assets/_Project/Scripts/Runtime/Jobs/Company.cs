@@ -98,7 +98,7 @@ namespace MedievalCombat.Jobs
 
             answers.Add(MenuRow.Do("回上一頁", back, apart: true));
             show("雇人", new[] { full ? "兩個夠你管了。再多，我怕你自己先被搶。" : "付一次錢，他們就跟你跟到死。真的死了，錢也不退。" }, answers,
-                $"你有 {career.Money} 枚。最多雇 {Most} 個。巡邏、營地、守城鎮、草地會戰和斥候戰他們會一起去；單挑、錦標賽和比賽不會。切磋贏過的人打八折。");
+                $"你有 {career.Money} 枚。最多雇 {Most} 個。有別人跟你一起打的任務他們都會去，攻城和守城也會；單挑、錦標賽和比賽不會。切磋贏過的人打八折。");
         }
 
         private static void Speak(HiredMan man, Giver.Page show, Action back)
@@ -126,7 +126,7 @@ namespace MedievalCombat.Jobs
                 back();
             }));
             answers.Add(MenuRow.Do("回上一頁", back, apart: true));
-            show(man.name, new[] { man.mount.Length > 0 ? "馬我餵得好好的。什麼時候出發？" : "我走路。你騎馬的話，別騎太快。" }, answers, "有馬的人在草地會戰會騎馬。要騎馬的任務，沒有馬的人會借到一匹。");
+            show(man.name, new[] { man.mount.Length > 0 ? "馬我餵得好好的。什麼時候出發？" : "我走路。你騎馬的話，別騎太快。" }, answers, "有馬的人在草地會戰會騎馬，攻城和守城都用走的。要騎馬的任務，沒有馬的人會借到一匹。");
         }
 
         // ------------------------------------------------------------------ in the field
@@ -152,6 +152,18 @@ namespace MedievalCombat.Jobs
 
         /// <summary>This one is there in the flesh: whether he comes back is seen at the end (<see cref="CountTheFallen"/>).</summary>
         public static void Came(HiredMan man, MeleeCombatant body) => Duty.Score.Hired.Add((man, body));
+
+        /// <summary>All of them as they go into a fight that somebody else draws up, and who is to be told when one of them, by number, stands there.</summary>
+        /// <param name="rides">See <see cref="Dressed"/>.</param>
+        public static (Foe[] men, Action<int, MeleeCombatant> came) Called(bool? rides)
+        {
+            HiredMan[] hired = PlayerCareer.Current.Hired.ToArray();
+            return (hired.Select(man => Dressed(man, rides)).ToArray(), (i, body) =>
+            {
+                body.name = hired[i].name;
+                Came(hired[i], body);
+            });
+        }
 
         /// <summary>Who has fallen is no longer his. In words, who; null: nobody.</summary>
         public static string CountTheFallen()
