@@ -32,7 +32,7 @@ namespace MedievalCombat.Jobs
         Scouts,
         /// <summary>With blunt lances along a rail, against one after the other (see <see cref="JoustRun"/>).</summary>
         Joust,
-        /// <summary>At the head of the Roman cavalry, from the plaza to the camps far outside and home again (see <see cref="MarchRun"/>).</summary>
+        /// <summary>At the head of the Roman cavalry, thirty to ninety of them, from the plaza to the camps far outside and home again (see <see cref="MarchRun"/>).</summary>
         March,
     }
 
