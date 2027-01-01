@@ -26,6 +26,8 @@ namespace MedievalCombat.Jobs
         Invasion,
         /// <summary>A few against as many, to nobody's death (see <see cref="Bouts"/>).</summary>
         Bout,
+        /// <summary>From the square far outside and back, against others, past those who lie in wait (see <see cref="RaceRun"/>).</summary>
+        Race,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -92,6 +94,12 @@ namespace MedievalCombat.Jobs
         public FriendlyBout Bout;
         /// <summary>He has put down so much of his own when he took it. It is gone if he loses; what he wins has it in it.</summary>
         public int Stake;
+        /// <summary>Of a race: everybody goes on his own feet.</summary>
+        public bool OnFoot;
+        /// <summary>And how many run against him.</summary>
+        public int Racers;
+        /// <summary>It sets out from the square of a place into all of its country (<see cref="Venture"/>).</summary>
+        public bool IsVenture => Kind is JobKind.Race;
         /// <summary>Nobody pays for wounds and killed men here.</summary>
         public bool IsFriendly => Bout != null;
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
@@ -106,7 +114,7 @@ namespace MedievalCombat.Jobs
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Invasion => InvasionPlan.Scene,
-            JobKind.Battle or JobKind.Bout => BattleSettings.SceneOf(Field),
+            JobKind.Battle or JobKind.Bout or JobKind.Race => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }
