@@ -29,6 +29,8 @@ namespace MedievalCombat.Jobs
         private const float FromTheHouses = 1.9f, Apiece = 2.4f;
         private const float CheersEvery = 3.2f, IsHome = 16f;
         private const int PerCamp = 15;
+        /// <summary>On the plaza the first squads look across so much of it from the middle of the street, the next stand so far behind them, and this far out from the sand (m).</summary>
+        private const float FirstBeside = 11f, NextBeside = 12f, DrawnUpD = 49f;
 
         private Onlookers _crowd;
         private float _nextCheer;
@@ -63,8 +65,13 @@ namespace MedievalCombat.Jobs
 
         protected override bool Camps => true;
 
-        /// <summary>The arena lies behind him: they fill the plaza to both sides.</summary>
-        protected override float BackAtMost => 6f;
+        /// <summary>The arena lies behind him: they stand on the plaza to both sides of the street by turns, and look at it. The mouth of the street stays clear.</summary>
+        protected override (Vector3 front, Vector3 facing)? DrawnUpAt(int number)
+        {
+            float side = number % 2 == 0 ? 1f : -1f, street = RomanCityLayout.MainStreets[Street].Theta;
+            float theta = RomanCityLayout.Step(street, side * (FirstBeside + number / 2 * NextBeside), DrawnUpD);
+            return (Country.On(new Vector2(L.Point(theta, DrawnUpD).x, L.Point(theta, DrawnUpD).z)), L.Tangent(theta) * -side);
+        }
 
         /// <summary>From one camp to the next is a long way.</summary>
         protected override float WithoutHim => 900f;
@@ -81,8 +88,8 @@ namespace MedievalCombat.Jobs
 
         protected override void Begin()
         {
+            RideInColumn(true); // before they are told to follow
             base.Begin();
-            RideInColumn(true);
             SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
             Tell("帶他們從大街出東北門　　1 跟我走　2 守準心指的地方　3 進攻　4 楔形陣　Tab 分開指揮騎兵和弓手", 18f);
         }
@@ -93,12 +100,13 @@ namespace MedievalCombat.Jobs
         {
             Vector3 at = PlaceOf(Player);
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
-            if (!Player.IsDead && far < RomanCityLayout.WallD + Clear != _inTown)
+            bool near = far < RomanCityLayout.WallD + Clear;
+            if (!Player.IsDead && (_inTown ? !near && AreAllOut() : near))
             {
                 RideInColumn(!_inTown);
             }
 
-            if (_inTown && far > RomanCityLayout.PlazaD - 10f && far < RomanCityLayout.WallD && Time.time > _nextCheer)
+            if (_inTown && far < RomanCityLayout.WallD && far > RomanCityLayout.PlazaD - 10f && Time.time > _nextCheer)
             {
                 _nextCheer = Time.time + CheersEvery;
                 _crowd.Shout(1f);
@@ -106,6 +114,13 @@ namespace MedievalCombat.Jobs
 
             base.Look();
         }
+
+        /// <summary>Nobody who follows him is still in the street or the gate.</summary>
+        private bool AreAllOut() => Troop.All(squad =>
+        {
+            RomanCityLayout.Locate(squad.Centre.x, squad.Centre.z, out _, out float far);
+            return squad.Standing == 0 || squad.Order != SquadOrder.Follow || far > RomanCityLayout.WallD + squad.DepthIn(2);
+        });
 
         /// <summary>Through the street and the gate two by two; outside they spread, and the heavy ones close up in a wedge.</summary>
         private void RideInColumn(bool column)

@@ -55,8 +55,8 @@ namespace MedievalCombat.Jobs
         protected List<Squad> Troop { get; } = new List<Squad>();
         /// <summary>Those of them who are to break a line.</summary>
         protected List<Squad> Heavy { get; } = new List<Squad>();
-        /// <summary>The last of his own stand no further than this behind him before they set out (m), and to the sides if there is no room.</summary>
-        protected virtual float BackAtMost => float.PositiveInfinity;
+        /// <summary>Where this squad of his, by number, is drawn up, and which way it looks. Null: behind the one before it.</summary>
+        protected virtual (Vector3 front, Vector3 facing)? DrawnUpAt(int number) => null;
         /// <summary>How many bands there are, and how many still have somebody.</summary>
         public int Bands => _packs.Count;
         public int BandsLeft => _packs.Count(pack => pack.Standing > 0);
@@ -144,6 +144,7 @@ namespace MedievalCombat.Jobs
 
             (int melee, int archers, int heavy) = Shares(men);
             float back = 6f;
+            int number = 0;
             foreach ((int count, Foe[] kinds) in new[] { (heavy, who.Heavy), (melee, who.Melee), (archers, who.Archers) })
             {
                 int squads = Mathf.CeilToInt(count / 10f);
@@ -151,14 +152,16 @@ namespace MedievalCombat.Jobs
                 {
                     int from = count * s / squads, size = count * (s + 1) / squads - from;
                     Squad squad = Host.Raise(Sides.Townsfolk);
-                    List<Vector3> places = Rank(size, true, Mathf.Min(back, BackAtMost));
+                    (Vector3 front, Vector3 facing)? own = DrawnUpAt(number++);
+                    List<Vector3> places = own is var (front, facing) ? BattleGround.Ranks(Ground, front, facing, PlaceOf(Player), size, true, Taken) : Rank(size, true, back);
+                    Vector3 looks = own?.facing ?? Ahead;
                     for (int i = 0; i < size; i++)
                     {
-                        Raise(squad, kinds[(from + i) % kinds.Length], places[i], Ahead);
+                        Raise(squad, kinds[(from + i) % kinds.Length], places[i], looks);
                         yield return null;
                     }
 
-                    squad.Obey(SquadOrder.Hold, places[0], Ahead);
+                    squad.Obey(SquadOrder.Hold, own?.front ?? places[0], looks);
                     Troop.Add(squad);
                     if (kinds == who.Heavy)
                     {
