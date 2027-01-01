@@ -35,6 +35,7 @@
   - 騎兵斥候戰（`SweepRun`，`JobKind.Scouts`）：接任務時選連自己 10、15 或 20 騎（`Job.With` 會照比例改敵人和報酬，草地還能選對手），誰騎什麼在 `Cavalry`。敵人分二到四隊，在 `Country.Round` 的角落來回巡邏（`Squad.Obey(Hold)`），75 公尺內看到人就放開去打。一隊剩三分之一以下時，剩下的用 `Station.Races` 逃到最後一隊，每到一個人就多兩騎。`PlayerOrders` 的「弓手」包括騎弓兵，「騎兵」只剩近戰的。玩家倒下後同伴自己打，五分鐘內沒打完算失敗。
   - 羅馬騎兵出征（`MarchRun : SweepRun`，`JobKind.March`）：連自己 30 到 90 騎，一半近戰、三分之一騎弓、六分之一重騎兵。敵人紮三到五個營，不巡邏（`Camps`），順序不限，最後一個有頭子。出發前他們在廣場上沿著要走的路線排成兩騎一排的長列，繞著競技場往後排（`StandsAt`），玩家在大街口另一邊看他們出發。開始後各隊不跟玩家，自己一隊接一隊走大街出城：大街口的凱旋門只有 4.6 公尺寬，照隊形走會塞，所以每人一個 `Errand`（`WayOut`），兩騎一排各走各的車道，前面的先走。兩邊的人在門前匯合會互相讓路讓到死，所以一開始就排好，不要改回從兩邊進來，在門外三隊一排列陣（`SendOut`、`Outside`），途中玩家下了別的命令就照他的。玩家到門口、全員也列好陣後（`LeadThemselves`；走失的最多等 90 秒）他們自己一起打最近的營地，打完再打下一個，有頭子的最後；做法是 `Squad.Release` 加上 `Squad.WayTo` 只認目前的營地，要繞過城的路先走城外的中繼點（`Around`），不然會從這個城門進、那個城門出。營地的人不逃，打到最後一個。路上誰都不等誰（`RideToTheCamp`）：每人一個 `Errand`（`LongRide`），各隊並排直直騎到離所有敵人 115 公尺以上的集合點（`FindGathering`），排成一長列；八成五的人到了、一半的人到了 20 秒、第一個人等了 60 秒，或被敵人發現，就吹號一起衝（`AreCharging`），各打各的，不排楔形。這些隊沒有隊形裡的位置（`Squad.EachForHimself`）：整隊走時位置會跑到馬後面，馬就一直繞圈。下 1 或 2 的隊照玩家的（跟隨時位置在身後 25 公尺內就勒馬等它上來，不掉頭：`LetsItCome`），下 3 又回去自己打。全部打完後他們自己騎回門外，也是每人一個 `Errand`（`LongRide`），整隊走會在城牆轉角互相擋住。玩家在城裡叫人跟上時（例如凱旋）用 `PlayerOrders.InColumn` 兩騎一排：各隊沿著玩家走過的路跟上，還沒輪到的留在原地，不會往回騎去排隊。人都出了城門才散開，重騎兵排楔形。群眾用 `Onlookers.Line` 站在大街兩邊。全部倒下後要騎回城門裡（`Home`）才結束。
   - 騎槍比武（`JoustRun`，`JobKind.Joust`）：目前只在草地。一道矮欄杆，兩個人左手邊對左手邊衝過來，一場三趟，平手加賽，連打四個人（`JoustRun.Knights`）。`MeleeCombatant.Blunt` 設了以後騎槍不傷人，由裁判（`Judge`）算分並決定會不會落馬：兩匹馬的相對速度，刺身體乘 0.8，跟 `Knight.Sits`、`Throws` 比。騎槍本來是雙手武器，`WeaponDefinition.InOneHand` 做一份單手的，才能同時拿盾。對手不用 `DuelistBrain`，由 `Jouster` 騎。中途輸了照贏的場數給錢。
+  - 護送商隊（`EscortRun`，`JobKind.Escort`）：從廣場沿 `Country.Round` 走前半圈，到了就結束。`CartWay` 把 `NavGround` 找到的路移到中間、轉角磨圓（純規則，`CartWayTests`），`Wagon` 照著它走：馬在路線上，車軸跟在後面，不用物理。停車的理由都在 `WhyTheyStand`；強盜在 40 公尺內但 25 秒都沒人靠近時，車會繼續走，免得卡在到不了的人。埋伏在出城後平均分三段，每段一種（`Trap`），被發現或車到了才出來。偷貨的用 `Errand.Leaves`，扛走的箱子在 `Robber.Crate`，離車 75 公尺就算丟了。貨剩多少決定 `Score.Share`。商人和護衛用會移動的 `Station` 跟著車。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
 - 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，巡邏、路人和馬車的路線它會自己避開（`Rounds`：步行留 0.9 公尺，騎馬和馬車留 1.4 公尺），附近真的沒有別的空地才會放在路上，並在 log 留警告。攤位加貨會變寬，加完看一下位置
@@ -53,6 +54,12 @@
 - 射箭時不寫檔，換場景、離開遊戲或存別的東西時才一起存。
 - 放棄任務，射掉的箭也不會回來。
 - 新兵訓練的弓是借的，箭不算。
+
+## 食物和背包
+
+- `Career/Food`：四種食物（麵包、烤肉、麥酒、蜂蜜酒），每種最多帶 `FoodRules.Room` 份，份數存在 `CareerData.food`。用 `Goods.Food` 在 `Shop` 賣，價錢在 `Prices`。
+- `Career/Nourishment`：吃喝後的效果和酒量，是純規則（`NourishmentTests`，不用開 Unity）。換場景會帶著走，`Duty.End` 清掉。`Jobs/Fed` 每幀把它套到玩家身上：補血、`Stamina.Fed`、`MeleeCombatant.Fare`、`HitReactions.Nerve`，喝多了鏡頭會晃。
+- `Jobs/Backpack`：背包是世界裡真的東西，不是選單，遊戲也不會暫停。`PlayerKit.Arm` 在接活時發給玩家。打開時用 `MeleeCombatant.Work` 的 `Handhold`（`Stoop`、`Crouch`）讓人蹲下、手伸過去；東西擺在哪裡由 `PackModel.PlaceOf` 決定，位置固定，缺的留空圈。模型都是程式算的（`PackModel`、`Victuals`）。
 
 ## 技能
 
