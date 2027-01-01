@@ -37,6 +37,31 @@ namespace MedievalCombat.Battles
             }
         }
 
+        /// <summary>Puts them along both sides of a way, looking across it: so far from its middle, and from one to the next (m).</summary>
+        public void Line(NavGround ground, Vector3 from, Vector3 to, float aside, float apart, SoldierRoster soldiers, int[] looks, Material shadow)
+        {
+            _centre = (from + to) * 0.5f;
+            Vector3 way = Vector3.ProjectOnPlane(to - from, Vector3.up), right = Vector3.Cross(Vector3.up, way.normalized);
+            int number = 0;
+            for (float at = 0f; at <= way.magnitude; at += apart)
+            {
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    number++;
+                    Vector3 middle = from + way.normalized * (at + 0.3f * apart * Mathf.Sin(number * 3.7f)), wanted = middle + right * (side * (aside + 0.5f * Mathf.Sin(number * 7.1f)));
+                    if (!ground.TryPlace(BattleGround.Above(wanted), false, out Vector3 place, 1f))
+                    {
+                        continue;
+                    }
+
+                    var one = new GameObject("Onlooker").transform;
+                    one.SetParent(transform, false);
+                    one.SetPositionAndRotation(place, Quaternion.LookRotation(-right * side));
+                    Opponents.Figure(soldiers, looks[number % looks.Length], one, shadow, number);
+                }
+            }
+        }
+
         private void OnEnable() => Health.AnyDamaged += OnDamaged;
 
         private void OnDisable() => Health.AnyDamaged -= OnDamaged;

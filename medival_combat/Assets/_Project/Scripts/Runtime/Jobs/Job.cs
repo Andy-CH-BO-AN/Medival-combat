@@ -30,6 +30,8 @@ namespace MedievalCombat.Jobs
         Race,
         /// <summary>With a troop of riders after those who roam outside (see <see cref="SweepRun"/>).</summary>
         Scouts,
+        /// <summary>With blunt lances along a rail, against one after the other (see <see cref="JoustRun"/>).</summary>
+        Joust,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -101,7 +103,7 @@ namespace MedievalCombat.Jobs
         /// <summary>And how many run against him.</summary>
         public int Racers;
         /// <summary>It sets out from the square of a place into all of its country (<see cref="Venture"/>).</summary>
-        public bool IsVenture => Kind is JobKind.Race or JobKind.Scouts;
+        public bool IsVenture => Kind is JobKind.Race or JobKind.Scouts or JobKind.Joust;
         /// <summary>Nobody pays for wounds and killed men here.</summary>
         public bool IsFriendly => Bout != null;
         /// <summary>Of a troop of riders: whom it rides against; null: whoever roams about there. Those who give it let him pick how many ride with him (<see cref="With"/>).</summary>
@@ -128,7 +130,7 @@ namespace MedievalCombat.Jobs
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Invasion => InvasionPlan.Scene,
-            JobKind.Battle or JobKind.Bout or JobKind.Race or JobKind.Scouts => BattleSettings.SceneOf(Field),
+            JobKind.Battle or JobKind.Bout or JobKind.Race or JobKind.Scouts or JobKind.Joust => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }

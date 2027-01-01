@@ -69,6 +69,12 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.Joust)
+            {
+                gameObject.AddComponent<JoustRun>();
+                return;
+            }
+
             if (Duty.Job.Kind == JobKind.Lesson)
             {
                 TakeLesson();

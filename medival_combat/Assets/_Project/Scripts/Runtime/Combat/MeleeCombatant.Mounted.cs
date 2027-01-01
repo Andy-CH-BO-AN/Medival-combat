@@ -360,6 +360,9 @@ namespace MedievalCombat.Combat
             return bearer._health != null ? RideSpeed(bearer._health, tip, tip - grip, thrust: true) : 0f;
         }
 
+        /// <summary>His lance is blunt and hurts nobody. Asked for whoever it strikes, man or mount, whether it throws him; null: it is a lance of war.</summary>
+        public System.Func<Health, HitInfo, bool> Blunt { get; set; }
+
         /// <summary>A lance throws whoever it hits: out of the saddle, or off his feet.</summary>
         private static void Unseat(Health owner, in HitInfo hit)
         {

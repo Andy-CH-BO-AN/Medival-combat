@@ -198,6 +198,15 @@ namespace MedievalCombat.Combat
         public GameObject ScabbardPrefab => scabbardPrefab;
         public float SupportGrip => supportGrip;
         public bool IsTwoHanded => handedness == Handedness.TwoHanded;
+        /// <summary>Another of the same to be held in one hand, with a shield in the other. Whoever makes it destroys it.</summary>
+        public WeaponDefinition InOneHand()
+        {
+            WeaponDefinition other = Instantiate(this);
+            other.name = name;
+            other.handedness = Handedness.OneHanded;
+            return other;
+        }
+
         public WeaponDefinition AlternateGrip => alternateGrip;
         public float GripSwitchTime => gripSwitchTime;
         public bool OverrideGuard => overrideGuard;

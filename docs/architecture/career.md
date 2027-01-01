@@ -29,6 +29,7 @@
 - **從廣場出發的任務**都是 `Venture`（`Job.IsVenture`）。`Country` 記每個場地的廣場、朝向、城外繞一圈的路（`Round`，X、Z）和地形高度，五個場地都有。它負責準備 `NavGround`（兩個小鎮用 `TownRaids` 的，羅馬算整片鄉間）、把玩家放在隊伍前面、給他坐騎（沒有就借馬）、放人（`Raise`，步行和騎馬都行）、畫 ◆（`Waymark`，跟 `Expedition` 共用）和倒下後的旁觀。場地是草地或競技場時用單挑的場景，`JobRun.Awake` 先把單挑收掉。
   - 比賽（`RaceRun`，`JobKind.Race`）：同一條路分騎坐騎和路跑（`Job.OnFoot`）兩個任務。每個角落有二到五個散兵。對手用 `Station.Races` 跑：不在站點停下，騎馬時全速，也不等前面的自己人。名次決定 `Score.Share`，前三名拿全部、一半、四分之一。最快時間存在 `CareerData.raced`。走不到的角落會跳過並在 log 留警告。
   - 騎兵斥候戰（`SweepRun`，`JobKind.Scouts`）：接任務時選連自己 10、15 或 20 騎（`Job.With` 會照比例改敵人和報酬，草地還能選對手），誰騎什麼在 `Cavalry`。敵人分二到四隊，在 `Country.Round` 的角落來回巡邏（`Squad.Obey(Hold)`），75 公尺內看到人就放開去打。一隊剩三分之一以下時，剩下的用 `Station.Races` 逃到最後一隊，每到一個人就多兩騎。`PlayerOrders` 的「弓手」包括騎弓兵，「騎兵」只剩近戰的。玩家倒下後同伴自己打，五分鐘內沒打完算失敗。
+  - 騎槍比武（`JoustRun`，`JobKind.Joust`）：目前只在草地。一道矮欄杆，兩個人左手邊對左手邊衝過來，一場三趟，平手加賽，連打四個人（`JoustRun.Knights`）。`MeleeCombatant.Blunt` 設了以後騎槍不傷人，由裁判（`Judge`）算分並決定會不會落馬：兩匹馬的相對速度，刺身體乘 0.8，跟 `Knight.Sits`、`Throws` 比。騎槍本來是雙手武器，`WeaponDefinition.InOneHand` 做一份單手的，才能同時拿盾。對手不用 `DuelistBrain`，由 `Jouster` 騎。中途輸了照贏的場數給錢。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。
 - 商店和給任務的人的位置只是大概，`FreeSpot` 會找最近的平坦空地。商店放不下就不放，人還是站在原來的位置，兩種都在 log 留一行警告。樹叢沒有碰撞體，`FreeSpot` 看不到，選位置時要自己避開，巡邏、路人和馬車的路線它會自己避開（`Rounds`：步行留 0.9 公尺，騎馬和馬車留 1.4 公尺），附近真的沒有別的空地才會放在路上，並在 log 留警告。攤位加貨會變寬，加完看一下位置

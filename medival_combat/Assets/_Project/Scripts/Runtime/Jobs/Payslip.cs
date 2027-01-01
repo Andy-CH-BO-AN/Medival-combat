@@ -44,7 +44,7 @@ namespace MedievalCombat.Jobs
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
             job.IsFriendly ? 0 : Mathf.FloorToInt(score.Damage / DamagePerCoin), job.IsFriendly ? 0 : score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
-            done ? Mathf.FloorToInt(job.Completion * score.Share) : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
+            done || job.Kind == JobKind.Joust ? Mathf.FloorToInt(job.Completion * score.Share) : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
             done && job.HasMates && score.Damage > 0f ? ForMates(job.Completion, score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage) : default);
 
         /// <summary>What the others are worth on a job that pays so much. Only if it is done, and he has not stood idle behind them.</summary>
@@ -75,7 +75,7 @@ namespace MedievalCombat.Jobs
         private readonly Payslip _pay;
         /// <summary>What the whole job pays, and what he had staked on it; null: it was no fight among friends.</summary>
         private readonly int _completion;
-        private readonly bool _race;
+        private readonly bool _race, _joust;
         private readonly int? _stake;
         private readonly int _money;
         private string _learnt;
@@ -92,7 +92,7 @@ namespace MedievalCombat.Jobs
             _senators = Duty.Job?.Kind == JobKind.Invasion ? score.Senators : (int?)null;
             _pay = pay;
             _completion = Duty.Job?.Completion ?? 0;
-            _race = Duty.Job?.Kind == JobKind.Race;
+            (_race, _joust) = (Duty.Job?.Kind == JobKind.Race, Duty.Job?.Kind == JobKind.Joust);
             _stake = Duty.Job != null && Duty.Job.IsFriendly ? Duty.Job.Stake : (int?)null;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));
@@ -175,8 +175,8 @@ namespace MedievalCombat.Jobs
                 Line($"元老　{_senators.Value} 分", _pay.Senators, $"活著的每位每分鐘 {Payslip.PerSenator} 枚，最多 {Payslip.MostForSenators} 枚");
             }
 
-            Line(_race ? "名次獎金" : "完成任務", _pay.Completion, "守住，或撐滿五分鐘");
-            if (!_race)
+            Line(_joust ? "比武獎金" : _race ? "名次獎金" : "完成任務", _pay.Completion, "守住，或撐滿五分鐘");
+            if (!_race && !_joust)
             {
                 Line(_senators.HasValue ? "站到最後" : "活著回來", _pay.Survival, "算完成，打到最後你還站著");
             }
