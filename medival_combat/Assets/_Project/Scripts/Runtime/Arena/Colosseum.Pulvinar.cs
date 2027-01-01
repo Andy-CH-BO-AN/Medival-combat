@@ -13,6 +13,8 @@ namespace MedievalCombat.Arena
 
         /// <summary>The middle of the Imperial box, on its floor.</summary>
         public static Vector3 ImperialBox => new Vector3(0f, BoxFloor, (BoxFront + BoxBack) * 0.5f);
+        /// <summary>Behind its railing, where somebody stands who speaks to the arena.</summary>
+        public static Vector3 Rostrum => new Vector3(0f, BoxFloor, BoxFront + 0.75f);
 
         private void BuildPulvinar()
         {

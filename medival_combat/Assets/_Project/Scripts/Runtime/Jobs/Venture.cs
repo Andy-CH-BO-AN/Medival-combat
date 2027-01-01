@@ -34,7 +34,8 @@ namespace MedievalCombat.Jobs
         private PlayerInputReader _reader;
         private PlayerCombatInput _hands;
         private GUIStyle _line;
-        private float _fellAt;
+        private float _fellAt, _tellsUntil;
+        private string _tells;
 
         protected readonly System.Random Rng = new System.Random();
         protected Country Country { get; private set; }
@@ -179,9 +180,10 @@ namespace MedievalCombat.Jobs
         // ------------------------------------------------------------------ men
 
         /// <summary>Those he has hired, close behind him in a squad of their own; null: nobody. They have no orders yet.</summary>
-        protected Company JoinsHim()
+        /// <param name="facing">The way they look; null: as all do who set out.</param>
+        protected Company JoinsHim(Vector3? facing = null)
         {
-            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, Ahead, Taken, _fallen, Rng, null);
+            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, facing ?? Ahead, Taken, _fallen, Rng, null);
             if (hired != null)
             {
                 _mates.AddRange(hired.Men);
@@ -240,9 +242,16 @@ namespace MedievalCombat.Jobs
         /// <summary>It is decided, and he is paid.</summary>
         protected void End(bool won, string title, string says) => _screen.Show(Settlement.Of(won, !Player.IsDead, title, says));
 
+        /// <summary>A line under the first one, for so long (s).</summary>
+        protected void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
+
         /// <summary>More on the screen than the line above.</summary>
         protected virtual void Draw(GUIStyle line)
         {
+            if (Time.time < _tellsUntil)
+            {
+                MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), _tells, line, 0.75f);
+            }
         }
 
         private readonly List<Vector3> _goals = new List<Vector3>();
