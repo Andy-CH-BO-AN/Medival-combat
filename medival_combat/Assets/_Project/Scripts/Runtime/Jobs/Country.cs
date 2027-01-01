@@ -29,6 +29,8 @@ namespace MedievalCombat.Jobs
         public Vector2 Facing { get; private set; }
         /// <summary>A long way round outside and back, corner by corner; the square is not among them.</summary>
         public Vector2[] Round { get; private set; }
+        /// <summary>The gates of the place; none where there is no wall.</summary>
+        public Vector2[] Gates { get; private set; } = System.Array.Empty<Vector2>();
 
         private System.Func<float, float, float> _height;
         private Bounds _bounds;
@@ -40,17 +42,19 @@ namespace MedievalCombat.Jobs
             {
                 Field = DuelField.MedievalTown, Name = "小鎮", Town = GameScenes.TownExplore, Square = Vector2.zero, Facing = new Vector2(-0.4f, -1f).normalized,
                 Round = new[] { new Vector2(-62f, -92f), new Vector2(-150f, -152f), new Vector2(-95.5f, -172f), new Vector2(0f, -165f), new Vector2(108f, -118f), new Vector2(46f, -88f) },
+                Gates = MedievalTownLayout.Gates.Select(gate => Flat(MedievalTownLayout.PalisadePoint(gate.AngleDeg * Mathf.Deg2Rad))).ToArray(),
                 _height = MedievalTownLayout.TerrainHeight,
             },
             new Country
             {
                 Field = DuelField.VikingTown, Name = "維京城鎮", Town = GameScenes.ExploreVikingTown, Square = Vector2.zero, Facing = Vector2.left,
                 Round = new[] { new Vector2(-150f, -2f), new Vector2(-137f, 36f), new Vector2(-171f, 146f), new Vector2(-202f, 178.5f), new Vector2(-106f, 119f), new Vector2(-32f, 118f) },
-                _height = TownLayout.Height,
+                Gates = TownLayout.Gates, _height = TownLayout.Height,
             },
             new Country
             {
                 Field = DuelField.Fortress, Name = "堡壘", Town = GameScenes.ExploreFortress, Square = Vector2.zero, Facing = Flat(FortressLayout.MainGate.Position).normalized,
+                Gates = FortressLayout.Gates.Select(gate => Flat(gate.Position)).ToArray(),
                 Round = RoundTheFortress(), _bounds = BattleGround.Of(DuelField.Fortress),
             },
             new Country
@@ -64,6 +68,7 @@ namespace MedievalCombat.Jobs
                 Field = DuelField.Colosseum, Name = "羅馬城", Town = GameScenes.MainMenu, Square = InRome(48f), Facing = (InRome(100f) - InRome(48f)).normalized,
                 // Out by the north-eastern gate, 600 metres from the arena, and home by the south-eastern one.
                 Round = new[] { RomanCityLayout.Roads[0][2], RomanCityLayout.Roads[0][4], new Vector2(590f, 60f), RomanCityLayout.Roads[4][4], RomanCityLayout.Roads[4][2] },
+                Gates = RomanCityLayout.MainStreets.Select(street => Flat(ColosseumLayout.Point(street.Theta, RomanCityLayout.WallD))).ToArray(),
                 _height = RomanCityLayout.Height, _bounds = RomanCityLayout.Country,
             },
         };

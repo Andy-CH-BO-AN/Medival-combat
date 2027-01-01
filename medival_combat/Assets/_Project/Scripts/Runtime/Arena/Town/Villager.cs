@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MedievalCombat.AI;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
@@ -32,6 +33,8 @@ namespace MedievalCombat.Arena
         private float _speed;
 
         public bool Walks => _way != null;
+        /// <summary>The road he walks up and down (X and Z), or null.</summary>
+        public IReadOnlyList<Vector2> Way => _way;
         public Animator Animator => _animator;
 
         public void Stand(VikingTown town, float phase, Chore chore = Chore.None)

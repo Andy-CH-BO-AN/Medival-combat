@@ -68,9 +68,10 @@ namespace MedievalCombat.Arena
         /// <summary>He can be bumped into where he stands or sits.</summary>
         public void Stand(RomanStreetFolk.Person person)
         {
-            if (_solid.enabled != (person != null))
+            bool solid = person != null && person.Home == null;
+            if (_solid.enabled != solid)
             {
-                _solid.enabled = person != null;
+                _solid.enabled = solid;
             }
 
             if (person == null)
