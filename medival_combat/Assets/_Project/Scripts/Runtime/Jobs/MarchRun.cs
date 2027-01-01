@@ -46,8 +46,8 @@ namespace MedievalCombat.Jobs
         /// <summary>Those who still wait on the plaza for their turn, with the place they keep, and those who are on their way or stand outside already.</summary>
         private readonly List<(Squad squad, Vector3 post)> _waiting = new List<(Squad, Vector3)>();
         private readonly List<(Squad squad, Vector3 post)> _outside = new List<(Squad, Vector3)>();
-        /// <summary>He is at the gate this near to the wall (m).</summary>
-        private const float AtTheGate = 10f;
+        /// <summary>He is at the gate this near to the wall (m); and for one who got lost on the way out they do not wait longer than this after the last has set out (s).</summary>
+        private const float AtTheGate = 10f, LostAfter = 90f;
         /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
         private const float StaysWith = 150f;
         private Pack _camp;
@@ -259,10 +259,6 @@ namespace MedievalCombat.Jobs
                 (Vector3 place, Vector3 facing) = Outside(_sent++);
                 his.squad.Obey(SquadOrder.Hold, place, facing, oneByOne: true);
                 _outside.Add((his.squad, place));
-                if (HasSetOut)
-                {
-                    LetGo(his.squad); // the others are on their way already: straight after them
-                }
             }
 
             _riding.RemoveAll(r =>
@@ -300,12 +296,12 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>
-        /// Once he is at the gate they go for the nearest camp, whoever is out at once and the rest straight after them, and when that is down for
+        /// Once he is at the gate and they stand in line they go for the nearest camp, all of them together, and when that is down for
         /// the next, the one with the chief last. Whoever gets an order from him does that, until he is told to attack again.
         /// </summary>
         private void LeadThemselves(float far)
         {
-            if (!HasSetOut && far > RomanCityLayout.WallD - AtTheGate && !Player.IsDead)
+            if (!HasSetOut && _waiting.Count == 0 && (AreDrawnUp || Time.time > _sentAt + LostAfter) && far > RomanCityLayout.WallD - AtTheGate && !Player.IsDead)
             {
                 HasSetOut = true;
                 _camp = null; // the nearest from here, not from the plaza

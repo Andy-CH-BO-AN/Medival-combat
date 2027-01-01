@@ -273,6 +273,7 @@ namespace MedievalCombat.AI
 
         /// <summary>The places of its men are where it is to stand, from the start, also of those who are still on an errand: nobody's place moves as they come in one by one.</summary>
         private bool _comesInOneByOne;
+        internal bool ComesInOneByOne => _comesInOneByOne && Order == SquadOrder.Hold;
 
         /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
         /// <param name="oneByOne">Its men come there each by himself, and not behind its point.</param>

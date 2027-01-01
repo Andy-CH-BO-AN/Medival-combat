@@ -482,6 +482,9 @@ namespace MedievalCombat.AI
 
         // ------------------------------------------------------------------ on the way
 
+        /// <summary>He comes to his place in a line no faster than this (m/s): at a gallop he rode past it and had to come round again.</summary>
+        private const float TakesHisPlaceAt = 5.5f;
+
         /// <summary>Goes there, round what stands in between; once there he turns the way the others face.</summary>
         private void GoTo(Vector3 goal, Vector3 facing, float dt, bool hurry)
         {
@@ -557,7 +560,7 @@ namespace MedievalCombat.AI
                 {
                     Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (races && left > 3f) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
                         // to where he is to stand he comes so that he can stop there
-                        Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
+                        Mathf.Min(Mathf.Min(SpeedToTurnTo(to, left), Squad != null && _errand == null && Squad.ComesInOneByOne ? TakesHisPlaceAt : float.PositiveInfinity), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }
 
                 return;
