@@ -51,9 +51,10 @@ namespace MedievalCombat.Jobs
         /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
         private const float StaysWith = 150f;
         private Pack _camp;
-        /// <summary>On their way back: the place each squad has in the end, and the one it makes for now.</summary>
-        private readonly List<(Squad squad, Vector3 place, Vector3 goes, Vector3 facing)> _homing = new List<(Squad, Vector3, Vector3, Vector3)>();
-        private float _nextHome;
+        /// <summary>Those on their way back, and the place of their squad.</summary>
+        private readonly List<(DuelistBrain man, Squad squad, Vector3 place)> _homing = new List<(DuelistBrain, Squad, Vector3)>();
+        /// <summary>They ride back this fast (m/s), three abreast so far apart, and this near to his squad's place each looks for his own (m).</summary>
+        private const float HomePace = 9f, HomeLanes = 2.4f, HomeFrom = 22f;
         private int _sent;
         private float _sentAt;
         /// <summary>Those who stand in the column yet, the foremost first; and all who have not got to the gate.</summary>
@@ -349,27 +350,64 @@ namespace MedievalCombat.Jobs
             return to;
         }
 
-        /// <summary>When all is done they ride back to their places before the gate, round the city as well.</summary>
-        private void RideHome()
+        /// <summary>When all is done they ride back to their places before the gate, each for himself along the way of his squad.</summary>
+        private void SendHome()
         {
-            if (Time.time < _nextHome)
+            int number = 0;
+            foreach (Squad squad in Troop.FindAll(LeadsItself))
             {
-                return;
-            }
-
-            _nextHome = Time.time + 2f;
-            _homing.RemoveAll(h => h.squad.Standing == 0 || h.squad.Order != SquadOrder.Hold || Flat(h.squad.Post - h.goes).sqrMagnitude > 1f);
-            for (int i = 0; i < _homing.Count; i++)
-            {
-                (Squad squad, Vector3 place, Vector3 goes, Vector3 facing) = _homing[i];
-                Vector3 next = Around(squad.Centre, place);
-                if (Apart(next, goes) > 10f)
+                (Vector3 place, Vector3 facing) = Outside(number++);
+                List<Vector3> corners = CornersTo(squad.Centre, place);
+                squad.Obey(SquadOrder.Hold, place, facing);
+                int rank = 0;
+                foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
                 {
-                    squad.Obey(SquadOrder.Hold, next, facing);
-                    _homing[i] = (squad, place, next, facing);
+                    man.Errand = new WayHome(corners, (rank++ % 3 - 1) * HomeLanes) { Pace = HomePace, Sight = MindsWithin };
+                    _homing.Add((man, squad, place));
                 }
             }
         }
+
+        /// <summary>All the corners of the way there, round the city.</summary>
+        private List<Vector3> CornersTo(Vector3 from, Vector3 place)
+        {
+            const int legs = 16;
+            var corners = new List<Vector3>();
+            var way = new List<Vector3>();
+            for (int i = 0; i < legs; i++)
+            {
+                Vector3 next = Around(from, place);
+                if (Ground.TryFindWay(from, next, true, way))
+                {
+                    corners.AddRange(way);
+                }
+
+                from = next;
+                if (Apart(next, place) < 1f)
+                {
+                    break;
+                }
+            }
+
+            corners.Add(place);
+            return corners;
+        }
+
+        private void RideHome() => _homing.RemoveAll(h =>
+        {
+            bool rides = h.man != null && IsStanding(h.man.Self);
+            if (rides && Keeps((h.squad, h.place)) && Apart(PlaceOf(h.man.Self), h.place) > HomeFrom)
+            {
+                return false;
+            }
+
+            if (rides)
+            {
+                h.man.Errand = null; // he takes his place among the others, or does as he has been told
+            }
+
+            return true;
+        });
 
         private static bool LeadsItself(Squad squad) => squad.Standing > 0 && squad.Order == SquadOrder.None;
 
@@ -430,15 +468,7 @@ namespace MedievalCombat.Jobs
             else if (!_goesHome)
             {
                 _goesHome = true;
-                int place = 0;
-                foreach (Squad squad in Troop.Where(LeadsItself))
-                {
-                    (Vector3 at, Vector3 facing) = Outside(place++);
-                    Vector3 goes = Around(squad.Centre, at);
-                    squad.Obey(SquadOrder.Hold, goes, facing);
-                    _homing.Add((squad, at, goes, facing));
-                }
-
+                SendHome();
                 Tell("都打完了，他們自己騎回東北門。你也回城裡，讓大家看看你們", 12f);
             }
         }
