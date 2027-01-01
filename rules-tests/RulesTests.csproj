@@ -23,10 +23,12 @@
     <Compile Include="$(Runtime)/Combat/HitReactionRules.cs" />
     <Compile Include="$(Runtime)/Combat/SwingDirection.cs" />
     <Compile Include="$(Runtime)/Combat/SwingMath.cs" />
+    <Compile Include="$(Runtime)/Jobs/CartWay.cs" />
     <Compile Include="$(Runtime)/Jobs/RaceLane.cs" />
     <Compile Include="$(Runtime)/Lobby/Gaze.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="$(Tests)/CartWayTests.cs" />
     <Compile Include="$(Tests)/CombatRulesTests.cs" />
     <Compile Include="$(Tests)/GazeTests.cs" />
     <Compile Include="$(Tests)/HitReactionRulesTests.cs" />

@@ -75,6 +75,12 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.Escort)
+            {
+                gameObject.AddComponent<EscortRun>();
+                return;
+            }
+
             if (Duty.Job.Kind == JobKind.Joust)
             {
                 gameObject.AddComponent<JoustRun>();

@@ -178,10 +178,11 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ men
 
-        /// <summary>Those he has hired, close behind him in a squad of their own; null: nobody. They have no orders yet.</summary>
-        protected Company JoinsHim()
+        /// <summary>Those he has hired, close behind him in a squad of their own; null: nobody.</summary>
+        /// <param name="hides">They are his to order about, and this tells when there is nothing to be seen of that; null: they have no orders yet.</param>
+        protected Company JoinsHim(System.Func<bool> hides = null)
         {
-            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, Ahead, Taken, _fallen, Rng, null);
+            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, Ahead, Taken, _fallen, Rng, hides);
             if (hired != null)
             {
                 _mates.AddRange(hired.Men);
