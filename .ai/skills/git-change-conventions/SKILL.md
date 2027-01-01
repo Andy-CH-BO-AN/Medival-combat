@@ -1,6 +1,6 @@
 ---
 name: git-change-conventions
-description: Use when creating or naming branches, commits, or pull requests in the Medival-combat Unity repo. Every change goes through a typed branch and a ready-for-review PR; covers PR title prefixes, detailed commit messages, Unity file hygiene (.meta, Library, LFS), and the PR body with Unity validation.
+description: Use when creating or naming branches, commits, or pull requests in the Medival-combat Unity repo. Every change goes through a typed branch and a ready-for-review PR; covers PR title prefixes, PR text in Traditional Chinese by default, detailed commit messages, Unity file hygiene (.meta, Library, LFS), and the PR body with Unity validation.
 ---
 
 # Git Change Conventions (Medival-combat)
@@ -33,6 +33,15 @@ Use this skill whenever the task includes:
 4. **One topic per PR.** Unrelated work (a docs change found while doing a
    milestone, editor-generated noise) goes in its own branch/PR or stays unstaged.
 
+## PR language
+
+Write the PR title summary, the PR body and your replies on the PR in
+**Traditional Chinese (繁體中文)** by default. Use another language only when the
+user asks for it.
+
+Keep as they are: the `<TYPE>:` prefix, branch names, code, commands, file names
+and identifiers. This rule is about PRs only, not commit messages.
+
 ## PR title format
 
 Pull request titles must use this exact format:
@@ -52,7 +61,7 @@ Allowed `<TYPE>` values:
 - `CI:` continuous integration configuration or scripts
 
 When a PR delivers (part of) a milestone (planned in a GitHub issue), put the milestone
-first in the summary: `FEATURE: M0 first-person controller and test arena`.
+first in the summary: `FEATURE: M0 第一人稱控制器與測試場地`.
 
 ## Branch format
 
@@ -127,27 +136,27 @@ The Unity project lives in `medival_combat/`.
 git push -u origin <type>/<summary>
 gh pr create \
   --base main \
-  --title "TYPE: summary" \
-  --body "## Summary
-<what this PR does; milestone if any>
+  --title "TYPE: 中文摘要" \
+  --body "## 摘要
+<這個 PR 做了什麼；有 milestone 就寫上>
 
-## Why
-<why the change was needed>
+## 原因
+<為什麼需要這個改動>
 
-## Changes
-- <file/area>: <description>
+## 變更
+- <檔案或範圍>：<說明>
 
-## Validation
-- [x] Unity <version> batchmode: project opens/compiles with no errors
-- [x] PlayMode / EditMode tests: <suite> passed (<n> tests)
-- [ ] Manual check in the editor: <what the user should try>
+## 驗證
+- [x] Unity <版本> batchmode：專案可開啟、編譯無錯誤
+- [x] PlayMode / EditMode 測試：<suite> 通過（<n> 個測試）
+- [ ] 在編輯器手動確認：<使用者要試什麼>
 
-## Notes
-<follow-ups, known gaps, assets that still need replacing>"
+## 備註
+<後續工作、已知缺口、還要替換的資產>"
 ```
 
 - Do not use `--draft`. Every PR is created ready for review.
-- Validation must say what was actually run. Anything only the user can check
+- 驗證 (validation) must say what was actually run. Anything only the user can check
   (feel, visuals in Play mode) stays an unchecked box with clear steps.
 - Add `--label <label>` when matching labels exist in the repo.
 
