@@ -32,9 +32,23 @@ namespace MedievalCombat.Jobs
         /// <summary>On the plaza the first squads look across so much of it from the middle of the street, the next stand so far behind them, and this far out from the sand (m).</summary>
         private const float FirstBeside = 11f, NextBeside = 12f, DrawnUpD = 49f;
 
+        /// <summary>Outside they draw up so many squads abreast, from the middle of one to the next, from one row to the next, and the first this far from the sand (m).</summary>
+        private const int AbreastOutside = 3;
+        private const float ApartOutside = 28f, RowsOutside = 15f, FrontD = 232f;
+        /// <summary>Back in town he is once he is as near to the wall as this; and a squad stands where it is to when it is this close (m).</summary>
+        private const float ComesBack = 15f, InPlace = 8f;
+
+        /// <summary>Those who still wait on the plaza for their turn, with the place they keep, and those who are on their way or stand outside already.</summary>
+        private readonly List<(Squad squad, Vector3 post)> _waiting = new List<(Squad, Vector3)>();
+        private readonly List<(Squad squad, Vector3 post)> _outside = new List<(Squad, Vector3)>();
+        private int _sent;
+        private bool _saidSo;
         private Onlookers _crowd;
         private float _nextCheer;
         private bool _inTown, _goesHome;
+
+        /// <summary>All who went out by themselves stand in their ranks before the gate.</summary>
+        public bool AreDrawnUp => _waiting.Count == 0 && _outside.Count > 0 && _outside.All(s => !Keeps(s) || Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f);
 
         /// <summary>Within the gate, where the crowd waits for them.</summary>
         public Vector3 Home => Country.On(InTheStreet(125f));
@@ -88,10 +102,20 @@ namespace MedievalCombat.Jobs
 
         protected override void Begin()
         {
-            RideInColumn(true); // before they are told to follow
-            base.Begin();
+            RideInColumn(true);
+            Orders.enabled = true;
+            foreach (Squad squad in Troop)
+            {
+                if (squad.Order != SquadOrder.Hold)
+                {
+                    squad.Obey(SquadOrder.Hold, squad.Centre, Ahead); // whom he has hired
+                }
+
+                _waiting.Add((squad, squad.Post));
+            }
+
             SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
-            Tell("帶他們從大街出東北門　　1 跟我走　2 守準心指的地方　3 進攻　4 楔形陣　Tab 分開指揮騎兵和弓手", 18f);
+            Tell("各隊自己走大街出東北門，在門外列陣等你", 14f);
         }
 
         // ------------------------------------------------------------------ while it goes on
@@ -100,8 +124,8 @@ namespace MedievalCombat.Jobs
         {
             Vector3 at = PlaceOf(Player);
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
-            bool near = far < RomanCityLayout.WallD + Clear;
-            if (!Player.IsDead && (_inTown ? !near && AreAllOut() : near))
+            SendOut();
+            if (!Player.IsDead && (_inTown ? far > RomanCityLayout.WallD + Clear && AreAllOut() : far < RomanCityLayout.WallD + ComesBack))
             {
                 RideInColumn(!_inTown);
             }
@@ -115,12 +139,67 @@ namespace MedievalCombat.Jobs
             base.Look();
         }
 
-        /// <summary>Nobody who follows him is still in the street or the gate.</summary>
-        private bool AreAllOut() => Troop.All(squad =>
+        /// <summary>He still does as he was told when they set out, and nothing else since.</summary>
+        private static bool Keeps((Squad squad, Vector3 post) his) =>
+            his.squad.Standing > 0 && his.squad.Order == SquadOrder.Hold && Flat(his.squad.Post - his.post).sqrMagnitude < 1f;
+
+        private static float FarOf(Squad squad)
         {
             RomanCityLayout.Locate(squad.Centre.x, squad.Centre.z, out _, out float far);
-            return squad.Standing == 0 || squad.Order != SquadOrder.Follow || far > RomanCityLayout.WallD + squad.DepthIn(2);
-        });
+            return far;
+        }
+
+        /// <summary>
+        /// One squad after the other rides down the street two by two and out at the gate, without him, and draws up there. The
+        /// next sets out when the one before it is in the street. Whoever gets another order from him does that instead.
+        /// </summary>
+        private void SendOut()
+        {
+            _waiting.RemoveAll(s => !Keeps(s));
+            if (_waiting.Count > 0 && (_outside.Count == 0 || !Keeps(_outside[^1]) || FarOf(_outside[^1].squad) > RomanCityLayout.PlazaD))
+            {
+                Squad next = _waiting[0].squad;
+                _waiting.RemoveAt(0);
+                (Vector3 place, Vector3 facing) = Outside(_sent++);
+                next.FilesAtMost = 2;
+                next.Obey(SquadOrder.Hold, place, facing);
+                _outside.Add((next, place));
+            }
+
+            foreach ((Squad squad, Vector3 post) his in _outside)
+            {
+                if (Keeps(his) && his.squad.FilesAtMost == 2 && FarOf(his.squad) > RomanCityLayout.WallD + his.squad.DepthIn(2))
+                {
+                    his.squad.FilesAtMost = 6;
+                }
+            }
+
+            if (!_saidSo && AreDrawnUp)
+            {
+                _saidSo = true;
+                Tell("門外列好陣了　　1 跟我走　2 守準心指的地方　3 進攻　4 楔形陣　Tab 分開指揮騎兵和弓手", 18f);
+            }
+        }
+
+        /// <summary>The place of this squad, by number, in the line before the gate: the first in the middle of the front, then right and left of it, then the next row.</summary>
+        private (Vector3 place, Vector3 facing) Outside(int number)
+        {
+            Vector2 gate = InTheStreet(RomanCityLayout.WallD), front = InTheStreet(FrontD), on = (front - gate).normalized;
+            int place = number % AbreastOutside;
+            float aside = (place + 1) / 2 * (place % 2 == 0 ? -1f : 1f) * ApartOutside;
+            Vector2 wanted = front - on * (number / AbreastOutside * RowsOutside) + new Vector2(on.y, -on.x) * aside;
+            if (!Country.TryPlace(Ground, wanted, true, out Vector3 at))
+            {
+                Debug.LogWarning($"[{GetType().Name}] no squad can stand at {wanted} before the gate");
+                at = Country.On(front);
+            }
+
+            return (at, new Vector3(on.x, 0f, on.y));
+        }
+
+        /// <summary>Nobody who follows him or is on his way out is still in the street or the gate.</summary>
+        private bool AreAllOut() => _waiting.Count == 0 && Troop.All(squad =>
+            squad.Standing == 0 || (squad.Order != SquadOrder.Follow && !_outside.Any(s => s.squad == squad && Keeps(s))) || FarOf(squad) > RomanCityLayout.WallD + squad.DepthIn(2));
 
         /// <summary>Through the street and the gate two by two; outside they spread, and the heavy ones close up in a wedge.</summary>
         private void RideInColumn(bool column)

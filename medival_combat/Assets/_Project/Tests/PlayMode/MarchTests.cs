@@ -39,7 +39,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheyRideOutBehindHim_AndWhenAllCampsAreDown_ItIsDoneOnlyOnceHeIsHome()
+        public IEnumerator TheyDrawUpOutsideWithoutHim_AndWhenAllCampsAreDown_ItIsDoneOnlyOnceHeIsHome()
         {
             Job job = JobBook.Find("march_rome").With(30, null);
             yield return SetOut(job);
@@ -50,9 +50,9 @@ namespace MedievalCombat.Tests
             Assert.That(march.Mates.Count(man => man.IsArcher), Is.EqualTo((job.Mine - 1) / 3));
 
             MeleeCombatant player = Object.FindAnyObjectByType<PlayerCombatInput>().GetComponent<MeleeCombatant>();
-            yield return RideOut(player, RomanCityLayout.WallD + 60f);
-            int with = march.Mates.Count(man => Vector3.Distance(man.transform.position, player.transform.position) < 110f);
-            Assert.That(with, Is.GreaterThanOrEqualTo(march.Mates.Count * 4 / 5), "they keep up through the street and the gate");
+            yield return Until(() => march.AreDrawnUp, 180f);
+            Assert.That(march.Mates.Count(IsOutside), Is.GreaterThanOrEqualTo(march.Mates.Count * 4 / 5), "they ride out by themselves");
+            Assert.That(IsOutside(player), Is.False, "and he has not moved");
 
             foreach (MeleeCombatant man in march.Enemies.ToArray())
             {
@@ -60,31 +60,16 @@ namespace MedievalCombat.Tests
             }
 
             yield return new WaitForSeconds(1f);
-            Assert.That(march.IsOver, Is.False, "he is not home yet: he is outside the gate");
+            Assert.That(march.IsOver, Is.False, "he is not home yet: he stands in the plaza");
             player.Ride.Motor.Place(march.Home + Vector3.up * 0.1f, 0f);
             yield return Until(() => march.IsOver, 3f);
             Assert.That(PlayerCareer.Current.HasDone(job.Id), Is.True);
         }
 
-        /// <summary>At a canter down the main street and out at the gate, so far from the sand (m).</summary>
-        private static IEnumerator RideOut(MeleeCombatant player, float far)
+        private static bool IsOutside(MeleeCombatant man)
         {
-            float street = RomanCityLayout.MainStreets[0].Theta, end = Time.time + 90f;
-            for (float d = 60f; d <= far; )
-            {
-                Assert.That(Time.time, Is.LessThan(end), $"he got no further than {d} m");
-                Transform horse = player.Ride.transform;
-                Vector3 to = ColosseumLayout.Point(street, d) - horse.position;
-                to.y = 0f;
-                if (to.magnitude < 8f)
-                {
-                    d += 10f;
-                    continue;
-                }
-
-                player.Ride.Motor.Steer(0.8f, Mathf.Clamp(Vector3.SignedAngle(horse.forward, to, Vector3.up) / 25f, -1f, 1f), false);
-                yield return null;
-            }
+            RomanCityLayout.Locate(man.transform.position.x, man.transform.position.z, out _, out float far);
+            return far > RomanCityLayout.WallD;
         }
 
         private static void Fell(MeleeCombatant man) =>
