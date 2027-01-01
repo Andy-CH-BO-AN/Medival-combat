@@ -61,7 +61,7 @@ namespace MedievalCombat.Jobs
         public const float KeepsClear = C.SideWay + 1.5f;
 
         /// <summary>In the arena he stands so far before its middle, the officers on both sides of him and the heavy ones in rows behind (m).</summary>
-        private const float HeZ = 7f, Beside = 2.8f, FirstRowZ = -3.8f, RowsZ = 4.3f, InTheRow = 2.7f;
+        private const float HeZ = 8f, Beside = 2.8f, FirstRowZ = -2.6f, RowsZ = 4.7f, InTheRow = 2.7f;
         private static readonly int[] Rows = { 18, 18, 16 };
 
         /// <summary>On the plaza they stand in so many files round the arena, the first so far from the sand, the first rank so far from the street (m).</summary>
@@ -200,7 +200,6 @@ namespace MedievalCombat.Jobs
             seats.RemoveRange(Officers + heavy, seats.Count - Officers - heavy);
             Vector3 mouth = InTheStreet(0f);
             int[] turns = { 0, 3, 1, 4, 2, 5 }; // a band on the left, one on the right
-            var led = new Queue<Band>(_bands.Take(Columns));
             int next = 0;
             foreach ((Vector3 at, bool leads) in seats.OrderBy(seat => (seat.at - mouth).sqrMagnitude))
             {
@@ -208,6 +207,30 @@ namespace MedievalCombat.Jobs
                 FromTheArena.Add(rider);
                 _bands[turns[next++ % turns.Length]].Riders.Add(rider);
             }
+
+            OneOfficerEach();
+        }
+
+        /// <summary>The officers sit together, so some bands have got several and others none: each of those changes with the one who rides nearest to him.</summary>
+        private void OneOfficerEach()
+        {
+            List<Band> heavy = _bands.GetRange(0, Columns);
+            foreach (Band without in heavy.FindAll(band => !band.Riders.Exists(rider => rider.Leads)))
+            {
+                Band with = heavy.Find(band => band.Riders.Count(rider => rider.Leads) > 1);
+                if (with == null)
+                {
+                    return;
+                }
+
+                Rider officer = with.Riders.FindLast(rider => rider.Leads);
+                int place = FromTheArena.IndexOf(officer);
+                Rider other = without.Riders.OrderBy(rider => Mathf.Abs(FromTheArena.IndexOf(rider) - place)).First();
+                with.Riders[with.Riders.IndexOf(officer)] = other;
+                without.Riders[without.Riders.IndexOf(other)] = officer;
+            }
+
+            heavy.ForEach(band => band.Riders.Sort((a, b) => b.Leads.CompareTo(a.Leads)));
         }
 
         /// <summary>Those who go with him besides, hired men: from where they stand in the arena they ride behind the others, and draw up in the last row.</summary>

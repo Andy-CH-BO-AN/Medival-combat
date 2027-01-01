@@ -134,7 +134,7 @@ namespace MedievalCombat.Jobs
             float left = (MenuStyle.Width - wide) * 0.5f, top = MenuStyle.Height - 220f;
             MenuStyle.Word(new Rect(left, top, wide, 32f), line.Who, _name, MenuStyle.Gold, alpha);
             MenuStyle.Word(new Rect(left, top + 38f, wide, 90f), $"「{line.Says}」", _words, alpha);
-            MenuStyle.Word(new Rect(left, MenuStyle.Height - 60f, wide, 28f), "E　不聽了，出發", _skip, 0.6f);
+            MenuStyle.Word(new Rect(left, MenuStyle.Height - 60f, wide, 28f), (MenuInput.UsingPad ? "Y" : "E") + "　不聽了，出發", _skip, 0.6f);
         }
     }
 }

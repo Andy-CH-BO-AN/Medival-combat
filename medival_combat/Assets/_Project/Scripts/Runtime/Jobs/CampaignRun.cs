@@ -28,17 +28,19 @@ namespace MedievalCombat.Jobs
         public enum Stage { Speech, RidingOut, DrawnUp, Advancing, Charging, GoingHome }
 
         /// <summary>In the lanes one rides so long after the other (s), from the arena in pairs, and this fast (m/s).</summary>
-        private const float PairsEvery = 0.8f, EachEvery = 0.75f, LanePace = 6.5f;
+        private const float PairsEvery = 0.7f, EachEvery = 0.6f, LanePace = 7.5f;
         /// <summary>On his way through the city nobody minds anybody further off than this (m).</summary>
         private const float MindsWithin = 10f;
         /// <summary>Those of the plaza fall in when everybody from the arena is as far as this from the sand (m), or after so long (s).</summary>
         private const float PastThePlaza = 56f, WaitsForThem = 40f;
         /// <summary>They are drawn up when so many of them are this near to their places (m), or so long after the last has set out (s).</summary>
-        private const float NearlyAll = 0.92f, InPlace = 7f, LostAfter = 60f;
+        private const float NearlyAll = 0.92f, InPlace = 9f, LostAfter = 60f;
         /// <summary>Over land they ride in their ranks at this pace (m/s), one row so long after the other (s); and he comes to his place from behind (m).</summary>
         private const float TrotPace = 7.5f, AdvancePace = 8.5f, RowsEvery = 1.3f, FromBehind = 14f;
         /// <summary>He is before the gate when he is this far outside the wall, and home again this near to the middle of the street (m).</summary>
         private const float BeforeTheGate = 12f, IsHome = 16f, HomeD = 125f;
+        /// <summary>This near to the wall those who follow him fall in behind each other (m).</summary>
+        private const float NarrowsFrom = 45f;
 
         /// <summary>One of his three hundred.</summary>
         private sealed class Man
@@ -79,7 +81,8 @@ namespace MedievalCombat.Jobs
         /// <summary>How far it has come.</summary>
         public Stage Now { get; private set; }
         /// <summary>Everybody on both sides is there.</summary>
-        public bool IsRaised { get; private set; }
+        public override bool IsRaised => _isRaised;
+        private bool _isRaised;
 
         protected override bool TellsSides => true;
 
@@ -187,7 +190,7 @@ namespace MedievalCombat.Jobs
             {
                 Place = "Campaign", Mine = Mates.Count + 1, Theirs = Enemies.Count, MineLeft = MatesStanding + (Player.IsDead ? 0 : 1), TheirsLeft = EnemiesStanding, Over = IsOver,
             }, _thrift);
-            IsRaised = true;
+            _isRaised = true;
         }
 
         /// <summary>To the oath all who hear it lift their weapons, not quite as one.</summary>
@@ -231,6 +234,12 @@ namespace MedievalCombat.Jobs
                 default:
                     GoHome();
                     break;
+            }
+
+            if (_orders != null && _orders.enabled)
+            {
+                // Whoever follows him comes through the gate and the street two by two.
+                _orders.InColumn = CampaignPlan.Along(PlaceOf(Player)).d < C.WallD + NarrowsFrom;
             }
 
             FollowTheRoad();
@@ -363,6 +372,8 @@ namespace MedievalCombat.Jobs
                 float d = CampaignPlan.Along(at).d;
                 onThePlaza |= d < C.PlazaD;
                 inTheStreet |= d < C.WallD + BeforeTheGate;
+                const float onTheSand = -5f;
+                man.Road.IsInTheOpen = d < onTheSand; // there each turns out of his row round the others; from the tunnel on they wait for each other
                 if (man.Road.Pace > 0f && Player.Ride != null && Apart(at, PlaceOf(Player)) < MindsWithin)
                 {
                     man.Brain.Self.Ride.GoBy(Player.Ride.Health); // he stands in the gate, and they have to get out

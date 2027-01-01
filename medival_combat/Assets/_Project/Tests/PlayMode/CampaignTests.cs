@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using MedievalCombat.AI;
@@ -21,6 +22,14 @@ namespace MedievalCombat.Tests
     public class CampaignTests
     {
         private Scene _scene;
+        private string _career;
+
+        [SetUp]
+        public void OwnCareer()
+        {
+            _career = Path.Combine(Application.temporaryCachePath, "CampaignTests-" + System.Guid.NewGuid().ToString("N"));
+            PlayerCareer.Current = new PlayerCareer(new CareerFile(Path.Combine(_career, "career.json")));
+        }
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -36,8 +45,14 @@ namespace MedievalCombat.Tests
             }
 
             NavGround.Clear();
+            PlayerCareer.Current = null;
+            if (Directory.Exists(_career))
+            {
+                Directory.Delete(_career, true);
+            }
         }
 
+        // Long, but there is only one of it: sixty riders have to get out of the city through four lanes, and then 300 metres on.
         [UnityTest]
         public IEnumerator FromTheArenaOutOfTheGate_TheyDrawUp_GatherBeforeTheEnemyAndCharge_AndItIsDoneOnceHeIsHome()
         {

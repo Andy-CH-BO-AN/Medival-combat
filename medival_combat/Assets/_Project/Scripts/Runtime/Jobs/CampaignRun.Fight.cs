@@ -26,6 +26,8 @@ namespace MedievalCombat.Jobs
 
         /// <summary>At full gallop (m/s). Those who have gathered charge when so many are there, or so long after half of them or the first have come (s).</summary>
         private const float ChargePace = 12f, EnoughOfThem = 0.85f, WaitsForHalf = 20f, WaitsAtMost = 75f, AtHisPlace = 9f;
+        /// <summary>However far they have come, after so long they charge from where they are; and without him they have so long to end it (s).</summary>
+        private const float AdvancesAtMost = 180f, WithoutHim = 900f;
         /// <summary>The foot stand in their lines until ours are this near (m), or so long after the horn (s). Nobody of theirs lets anybody come nearer than the third before that (m).</summary>
         private const float FootLetsThemCome = 45f, FootWaits = 12f, NoticesAt = 40f;
         /// <summary>This near to where he rode he looks round for somebody (m), for so long (s).</summary>
@@ -38,7 +40,7 @@ namespace MedievalCombat.Jobs
 
         private readonly List<Troop> _troops = new List<Troop>();
         private bool _isRoused;
-        private float _advancedAt, _chargedAt, _looksAt, _halfThere, _firstThere;
+        private float _advancedAt, _chargedAt, _looksAt, _halfThere, _firstThere, _fellAt = float.PositiveInfinity;
         private int _nextWing;
 
         // ------------------------------------------------------------------ the enemy
@@ -100,7 +102,7 @@ namespace MedievalCombat.Jobs
             }
 
             _looksAt = Time.time + LooksEvery;
-            if (!_isRoused && (_theirs < Enemies.Count || (!Player.IsDead && _troops.Exists(troop => Apart(troop.Squad.Centre, PlaceOf(Player)) < NoticesAt))))
+            if (!_isRoused && (EnemiesStanding < Enemies.Count || (!Player.IsDead && _troops.Exists(troop => Apart(troop.Squad.Centre, PlaceOf(Player)) < NoticesAt))))
             {
                 Rouse();
                 if (Now is Stage.Advancing)
@@ -166,7 +168,7 @@ namespace MedievalCombat.Jobs
 
             _firstThere = there == 0 ? Time.time : _firstThere;
             _halfThere = there * 2 < all ? Time.time : _halfThere;
-            if (there >= all * EnoughOfThem || Time.time > _halfThere + WaitsForHalf || Time.time > _firstThere + WaitsAtMost)
+            if (there >= all * EnoughOfThem || Time.time > _halfThere + WaitsForHalf || Time.time > _firstThere + WaitsAtMost || Time.time > _advancedAt + AdvancesAtMost)
             {
                 Charge();
             }
@@ -201,9 +203,13 @@ namespace MedievalCombat.Jobs
 
         private void Fight()
         {
-            if (Player.IsDead && _orders != null && _orders.enabled)
+            if (Player.IsDead && float.IsPositiveInfinity(_fellAt))
             {
-                _orders.Dismiss(); // they go on by themselves
+                _fellAt = Time.time;
+                if (_orders != null)
+                {
+                    _orders.Dismiss(); // they go on by themselves
+                }
             }
 
             HaveAllSetOff(); // he was too quick for some of them
@@ -215,6 +221,10 @@ namespace MedievalCombat.Jobs
             if (IsRaised && _theirs == 0 && EnemiesStanding == 0)
             {
                 TurnHome();
+            }
+            else if (Time.time > _fellAt + WithoutHim)
+            {
+                Lose(); // the last of them cannot be found
             }
         }
 

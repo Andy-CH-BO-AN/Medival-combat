@@ -49,6 +49,8 @@ namespace MedievalCombat.Jobs
         public int EnemiesStanding => _enemies.Count(IsStanding);
         /// <summary>Everybody is in his place, and it goes on until <see cref="IsOver"/>.</summary>
         public bool IsReady { get; private set; }
+        /// <summary>All who take part have come; some may do so after it has begun.</summary>
+        public virtual bool IsRaised => true;
         public bool IsOver => _screen != null && _screen.Settlement != null;
 
         /// <summary>He is still there, and on his feet or in the saddle.</summary>
@@ -82,7 +84,7 @@ namespace MedievalCombat.Jobs
             Player.Health.Died += (_, _) => _fellAt = Time.time;
             _screen = gameObject.AddComponent<SettlementScreen>();
             _spectator = gameObject.AddComponent<Spectator>();
-            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders).With(() => job.HasMates && IsReady ? _mates : null);
+            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders).With(() => job.HasMates && IsReady && IsRaised ? _mates : null);
             Hold(true);
             for (int i = 0; i < 3; i++)
             {
