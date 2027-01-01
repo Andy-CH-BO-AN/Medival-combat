@@ -288,7 +288,7 @@ namespace MedievalCombat.Combat
                 + Mathf.Min(weapon.SwayRange.y, tired * weapon.SwayRange.y * 0.5f);
             float t = Time.time * (tired > 0f ? 2.2f : 1.1f);
             AimSway = new Vector2(Mathf.PerlinNoise(_swaySeed, t) * 2f - 1f, Mathf.PerlinNoise(t, _swaySeed + 31f) * 2f - 1f)
-                * (degrees * SwayScale * Practice.Sway / DrawEase);
+                * (degrees * SwayScale * Practice.Sway * Fare.Shake / DrawEase);
         }
 
         /// <summary>The string, the nocked arrow and the hand that draws them, after the bow itself was posed.</summary>

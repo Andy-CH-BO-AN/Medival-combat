@@ -45,6 +45,7 @@ namespace MedievalCombat.UI
             Orders,
             LookFar,
             Arrows,
+            Backpack,
         }
 
         private const string SeenKey = "MedievalCombat.HintsSeen";
@@ -225,6 +226,7 @@ namespace MedievalCombat.UI
             Hint.Scroll => _combat.Loadout.Length > 1 && !MenuInput.UsingPad, // a gamepad has no key for it
             Hint.LookFar => _fighter.HasBow && IsSeen(Hint.Draw),
             Hint.Arrows => _fighter.HasBow && _fighter.Arrows.HasChoice && !_combat.GripBusy && IsSeen(Hint.Draw),
+            Hint.Backpack => _fighter.Ride == null && !_near && _walked > 25f && TryGetComponent(out Jobs.Backpack _),
             Hint.Orders => !MenuInput.UsingPad && Orders != null && Orders.IsHeard, // a gamepad has no keys for it
             _ => !CueSettings.Words && FitsWithoutWords(hint),
         };
@@ -352,6 +354,7 @@ namespace MedievalCombat.UI
             Hint.Orders => "按 Tab 選一群人，再按 1 叫他們跟你走、2 守住、3 進攻、4 結陣",
             Hint.LookFar => pad ? "拉弓時按下左搖桿，拉近看遠方" : "拉弓時按住 Shift，拉近看遠方",
             Hint.Arrows => pad ? "LB 換一般箭或錐頭箭，錐頭箭破甲" : "F 換一般箭或錐頭箭，錐頭箭破甲",
+            Hint.Backpack => pad ? "十字鍵下，放下背包拿東西吃喝" : "B 放下背包拿東西吃喝",
             Hint.Counts => pad ? "按住 View 看兩邊還剩多少人" : "按住 Tab 看兩邊還剩多少人",
             _ => null,
         };

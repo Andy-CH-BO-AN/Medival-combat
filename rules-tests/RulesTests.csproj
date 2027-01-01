@@ -17,6 +17,8 @@
     <Compile Include="$(Runtime)/Arena/CampSite.cs" />
     <Compile Include="$(Runtime)/Arena/ColosseumLayout.cs" />
     <Compile Include="$(Runtime)/Arena/MedievalTownLayout.cs" />
+    <Compile Include="$(Runtime)/Career/Food.cs" />
+    <Compile Include="$(Runtime)/Career/Nourishment.cs" />
     <Compile Include="$(Runtime)/Combat/BodyZone.cs" />
     <Compile Include="$(Runtime)/Combat/HitReactionRules.cs" />
     <Compile Include="$(Runtime)/Combat/SwingDirection.cs" />
@@ -30,6 +32,7 @@
     <Compile Include="$(Tests)/HitReactionRulesTests.cs" />
     <Compile Include="$(Tests)/LayoutTests.cs" />
     <Compile Include="$(Tests)/MenuListTests.cs" />
+    <Compile Include="$(Tests)/NourishmentTests.cs" />
     <Compile Include="$(Tests)/RaceLaneTests.cs" />
   </ItemGroup>
   <ItemGroup>

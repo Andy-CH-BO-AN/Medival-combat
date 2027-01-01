@@ -23,6 +23,7 @@ namespace MedievalCombat.Jobs
             Goods.Weapon => Stock.Found.Weapons.ItemId(number),
             Goods.Shield => Stock.Found.Weapons.ShieldId(number),
             Goods.Arrow => ArrowRules.Id((ArrowKind)number),
+            Goods.Food => FoodRules.Id((Food)number),
             _ => Stock.Found.Mounts.Id(number),
         };
 
@@ -32,6 +33,7 @@ namespace MedievalCombat.Jobs
             Goods.Weapon => Stock.Found.Weapons.Find(id),
             Goods.Shield => Stock.Found.Weapons.FindShield(id),
             Goods.Arrow => ArrowRules.Find(id),
+            Goods.Food => FoodRules.Find(id),
             _ => Stock.Found.Mounts.Find(id),
         };
 
@@ -40,6 +42,7 @@ namespace MedievalCombat.Jobs
             Goods.Soldier => Stock.Found.Soldiers.Name(number),
             Goods.Weapon => Stock.Found.Weapons.Get(number).DisplayName,
             Goods.Arrow => ArrowRules.Name((ArrowKind)number),
+            Goods.Food => FoodRules.Name((Food)number),
             Goods.Shield => number == 0 ? "不拿盾" : Stock.Found.Weapons.Shield(number).DisplayName,
             _ => number == 0 ? "步行" : Stock.Found.Mounts.Name(number),
         };

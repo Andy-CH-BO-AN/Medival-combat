@@ -27,14 +27,14 @@ namespace MedievalCombat.Jobs
         /// <summary>Weapons, shields and arrows go together on one rack, known by their names.</summary>
         public string[] Ids;
 
-        private const float ArmsHeight = 1.4f, KeeperRoom = 1.1f;
+        private const float ArmsHeight = 1.4f, TableHeight = 0.86f, KeeperRoom = 1.1f;
 
         private float Depth => Kind == Goods.Mount ? 2.6f : 0.9f;
 
         /// <summary>Where a customer stands to see all of it, in the shop's own space.</summary>
         public Vector3 Front => new Vector3(0f, 0f, Depth * 0.5f + 1.3f);
 
-        private static float Room(Goods kind) => kind switch { Goods.Soldier => 0.95f, Goods.Mount => 2f, Goods.Shield => 0.85f, Goods.Arrow => 0.3f, _ => 0.5f };
+        private static float Room(Goods kind) => kind switch { Goods.Soldier => 0.95f, Goods.Mount => 2f, Goods.Shield => 0.85f, Goods.Arrow => 0.3f, Goods.Food => 0.5f, _ => 0.5f };
 
         public Goods KindOf(string id) => Kind != Goods.Weapon ? Kind : id.StartsWith("S_") ? Goods.Shield : id.StartsWith("A_") ? Goods.Arrow : Kind;
 
@@ -80,6 +80,25 @@ namespace MedievalCombat.Jobs
 
                 GameObject rack = Props.Piece(shop, "Rack", wood, stock.Materials.Wood);
                 Props.Solid(rack, new Vector3(0f, 0.9f, 0f), new Vector3(width + 0.3f, 1.8f, 0.36f), SurfaceKind.Wood);
+            }
+            else if (Kind == Goods.Food)
+            {
+                // A table, with a cloth over it.
+                wood.Box(new Vector3(0f, TableHeight - 0.03f, 0f), new Vector3(width + 0.3f, 0.06f, 0.62f));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    foreach (float deep in new[] { -0.24f, 0.24f })
+                    {
+                        wood.Box(new Vector3(side * (width * 0.5f + 0.06f), TableHeight * 0.5f - 0.03f, deep), new Vector3(0.08f, TableHeight - 0.06f, 0.08f));
+                    }
+                }
+
+                GameObject table = Props.Piece(shop, "Table", wood, stock.Materials.Wood);
+                Props.Solid(table, new Vector3(0f, TableHeight * 0.5f, 0f), new Vector3(width + 0.3f, TableHeight, 0.62f), SurfaceKind.Wood);
+                var cloth = new MeshBuilder { Vary = new System.Random(7), Tint = new Color(0.55f, 0.24f, 0.18f) };
+                cloth.Box(new Vector3(0f, TableHeight + 0.004f, 0f), new Vector3(width + 0.1f, 0.008f, 0.64f));
+                cloth.Box(new Vector3(0f, TableHeight - 0.13f, 0.318f), new Vector3(width + 0.1f, 0.27f, 0.008f));
+                Props.Piece(shop, "Cloth", cloth, stock.Materials.Cloth);
             }
             else if (Kind == Goods.Mount)
             {
@@ -140,6 +159,18 @@ namespace MedievalCombat.Jobs
                     Bundle(ware.transform, stock, (ArrowKind)index);
                     height = 0.95f;
                     size = 0.2f;
+                    break;
+                case Goods.Food:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        // Three of them, each a little turned.
+                        Victuals one = Victuals.Make((Food)index, ware.transform, stock.Materials);
+                        one.transform.localPosition = new Vector3(i == 2 ? 0.02f : (i - 0.5f) * 0.22f, TableHeight + 0.01f, i == 2 ? 0.16f : -0.08f);
+                        one.transform.localRotation = Quaternion.Euler(0f, (number * 53 + i * 71) % 60 - 30, 0f);
+                    }
+
+                    height = TableHeight + 0.1f;
+                    size = 0.22f;
                     break;
                 case Goods.Soldier:
                     Opponents.Figure(stock.Soldiers, index, ware.transform, null, number);

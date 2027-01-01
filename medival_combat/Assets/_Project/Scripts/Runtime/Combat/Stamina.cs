@@ -15,9 +15,9 @@ namespace MedievalCombat.Combat
 
         private float _lastSpendTime = float.NegativeInfinity;
 
-        private float _growth = 1f;
+        private float _growth = 1f, _fed = 1f;
 
-        public float Max => maxStamina * _growth;
+        public float Max => maxStamina * _growth * _fed;
         public float Current { get; private set; }
 
         private void Awake() => Current = Max;
@@ -42,11 +42,26 @@ namespace MedievalCombat.Combat
             }
         }
 
+        /// <summary>Times all that, for what he has eaten; it wears off. The share that is left stays.</summary>
+        public float Fed
+        {
+            get => _fed;
+            set
+            {
+                float share = Current / Max;
+                _fed = Mathf.Max(0.01f, value);
+                Current = Max * share;
+            }
+        }
+
+        /// <summary>How fast he gets it back for what he has drunk, on top of <see cref="RegenScale"/>.</summary>
+        public float Warmth { get; set; } = 1f;
+
         private void Update()
         {
             if (Time.time - _lastSpendTime >= regenDelay)
             {
-                Current = Mathf.Min(Max, Current + regenPerSecond * RegenScale * Time.deltaTime);
+                Current = Mathf.Min(Max, Current + regenPerSecond * RegenScale * Warmth * Time.deltaTime);
             }
         }
 

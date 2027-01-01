@@ -225,7 +225,7 @@ namespace MedievalCombat.Combat
 
             float speed = Velocity.magnitude;
             HitZone.Verdict verdict = zone.Judge(Weapon, AttackKind.Shot, point, along, arrow: Kind);
-            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) * Morale.Of(Shooter) : 1f;
+            float practice = Shooter != null ? Shooter.Practice.Damage(Weapon, AttackKind.Shot, Shooter.Ride != null) * Shooter.Fare.Damage * Morale.Of(Shooter) : 1f;
             float damage = verdict.Lethal
                 ? float.PositiveInfinity
                 : Weapon.ArrowDamage * ArrowRules.Damage(Kind) * verdict.Multiplier * Weapon.ArrowSpeedFactor(speed) * practice;

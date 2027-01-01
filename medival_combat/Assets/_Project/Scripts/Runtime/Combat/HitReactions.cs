@@ -76,9 +76,11 @@ namespace MedievalCombat.Combat
 
         /// <summary>How much harder than anybody else he has to be hit for the same reaction. A kick or a bash asks for none of it.</summary>
         public float Steadiness { get; set; } = 1f;
+        /// <summary>The same for what he has drunk, on top of it.</summary>
+        public float Nerve { get; set; } = 1f;
 
         /// <summary>A blow of this force does no more than make him flinch.</summary>
-        public bool IsLight(in HitInfo hit) => hit.Force < flinchBelow * Steadiness;
+        public bool IsLight(in HitInfo hit) => hit.Force < flinchBelow * Steadiness * Nerve;
 
         public float StaggerSeconds => staggerSeconds;
         public float DownSeconds => downSeconds;
@@ -157,7 +159,7 @@ namespace MedievalCombat.Combat
             }
 
             bool reeling = Time.time < _staggerUntil + comboGrace;
-            Apply(HitReactionRules.Classify(hit.Force, false, reeling, flinchBelow * Steadiness, knockdownAt * Steadiness), hit);
+            Apply(HitReactionRules.Classify(hit.Force, false, reeling, flinchBelow * Steadiness * Nerve, knockdownAt * Steadiness * Nerve), hit);
         }
 
         private void OnDied(Health health, HitInfo hit)

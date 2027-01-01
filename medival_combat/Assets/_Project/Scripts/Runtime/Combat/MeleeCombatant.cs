@@ -256,6 +256,8 @@ namespace MedievalCombat.Combat
         public SoldierTier Tier { get; set; } = SoldierTier.Soldier;
         /// <summary>What he has learnt; never null.</summary>
         public Practice Practice { get; set; } = Practice.None;
+        /// <summary>What he has eaten and drunk; never null.</summary>
+        public Fare Fare { get; set; } = Fare.None;
         /// <summary>How much more breath his blow takes from whoever stops it.</summary>
         private float Press => Practice.Press(weapon);
         public Health Health => _health;
@@ -2423,7 +2425,7 @@ namespace MedievalCombat.Combat
             float baseDamage = CurrentAttack == AttackKind.Lance ? weapon.LanceDamage : thrust ? weapon.ThrustDamage : weapon.CutDamage;
             bool shaft = CurrentAttack != AttackKind.Lance && candidate.AlongBlade < weapon.EdgeStart; // a lance strikes with its head only
             float strength = CurrentAttack == AttackKind.Lance ? 1f : Strength; // the mount drives a lance
-            strength *= Practice.Damage(weapon, CurrentAttack, Ride != null);
+            strength *= Practice.Damage(weapon, CurrentAttack, Ride != null) * (CurrentAttack == AttackKind.Lance ? 1f : Fare.Damage);
             HitZone.Verdict verdict = candidate.Zone.Judge(weapon, CurrentAttack, candidate.Point, travelWorld, shaft);
             bool crushed = _crushedThisSwing.Contains(owner);
             bool lethal = !crushed && verdict.Lethal;

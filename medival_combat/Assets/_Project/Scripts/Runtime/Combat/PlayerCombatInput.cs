@@ -91,6 +91,9 @@ namespace MedievalCombat.Combat
         /// <summary>When true the player cannot attack or block (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
+        /// <summary>When true his hands are busy with something else, whoever else may hold him back (<see cref="Suppressed"/>).</summary>
+        public bool HandsBusy { get; set; }
+
         /// <summary>The player changed his grip, or his weapon with the wheel, by the key for it.</summary>
         public event Action GripChanged;
         /// <summary>He took another kind of arrow.</summary>
@@ -178,7 +181,7 @@ namespace MedievalCombat.Combat
             // Use last frame's lock state: the click that re-locks the cursor must not also swing.
             bool cursorOk = !requireLockedCursor || _cursorWasLocked;
             _cursorWasLocked = Cursor.lockState == CursorLockMode.Locked;
-            if (Suppressed || !cursorOk)
+            if (Suppressed || HandsBusy || !cursorOk)
             {
                 _combatant.EndBlock();
                 _combatant.HoldShieldOverhead(false);

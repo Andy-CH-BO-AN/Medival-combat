@@ -12,9 +12,17 @@ namespace MedievalCombat.Combat
         public Vector3 Bar = Vector3.right;
         /// <summary>How thick it is to the hand (radius, m).</summary>
         public float Radius = 0.035f;
+        /// <summary>What the right hand has hold of runs another way, and is as thick as this; zero: it holds the same bar.</summary>
+        public Vector3 RightBar;
+        public float RightRadius;
+        /// <summary>He bends this far into it at the waist, and his thighs go down this far as he crouches over it (degrees).</summary>
+        public float Stoop = 13f, Crouch;
 
         public Vector3 At(bool right) => On.TransformPoint(right ? Right : Left);
+        public bool IsAnother(bool right) => right && RightBar != Vector3.zero;
         public Vector3 Along => On.TransformDirection(Bar);
+        public Vector3 AlongFor(bool right) => IsAnother(right) ? On.TransformDirection(RightBar) : Along;
+        public float Thick(bool right) => IsAnother(right) ? RightRadius : Radius;
     }
 
     /// <summary>Both hands on something else: his weapon hangs on his back meanwhile, as on a ladder.</summary>
