@@ -25,6 +25,8 @@ namespace MedievalCombat.AI
         public float Sight;
         /// <summary>On the road he rides no faster than this (m/s); 0: he stands and waits.</summary>
         public float Pace = float.PositiveInfinity;
+        /// <summary>His lane winds between walls and is known to be clear: he looks no further ahead than its next point, or he would turn away from what lies beyond the bend.</summary>
+        public bool Winds;
 
         /// <summary>He rides along a road with others before and behind him: the next point of his lane from here. False: straight to where he wants to go.</summary>
         public virtual bool TryLead(Vector3 at, out Vector3 next)
@@ -397,7 +399,7 @@ namespace MedievalCombat.AI
             }
 
             Vector3 way = Flat(next - mount.position);
-            Head(way, 1f, true, noFaster: Mathf.Min(most, SpeedToTurnTo(way, way.magnitude)));
+            Head(way, 1f, true, _errand is { Winds: true } ? way.magnitude : float.PositiveInfinity, Mathf.Min(most, SpeedToTurnTo(way, way.magnitude)));
         }
 
         /// <summary>What keeps him from getting on, for whoever wants to know; empty: nothing.</summary>

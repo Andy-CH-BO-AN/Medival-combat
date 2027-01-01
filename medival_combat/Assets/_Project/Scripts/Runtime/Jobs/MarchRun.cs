@@ -35,6 +35,8 @@ namespace MedievalCombat.Jobs
         private const float ApartOutside = 28f, RowsOutside = 15f, FrontD = 232f;
         /// <summary>In the column one pair stands so far behind the other (m), starts so long after it (s), and rides so fast (m/s).</summary>
         private const float Pairs = 5f, PairsEvery = 0.45f, Pace = 6.5f;
+        /// <summary>The people of the city leave so much room to either side of the column (m).</summary>
+        private const float KeepsClear = 3.5f;
         /// <summary>From here on each goes to his place in the line (m from the sand); and on the way he minds nobody further off than this (m).</summary>
         private const float FromTheGateD = RomanCityLayout.WallD + 12f, MindsWithin = 10f;
 
@@ -56,6 +58,7 @@ namespace MedievalCombat.Jobs
         private readonly List<(DuelistBrain man, Squad squad)> _riding = new List<(DuelistBrain, Squad)>();
         private bool _saidSo;
         private Onlookers _crowd;
+        private RomanStreetFolk _folk;
         private float _nextCheer;
         private bool _inTown, _goesHome;
 
@@ -118,7 +121,7 @@ namespace MedievalCombat.Jobs
 
         private void FallIn(DuelistBrain man, Squad squad, int number)
         {
-            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin };
+            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, Winds = true, PushesOn = true };
             _column.Add((man, squad));
             _riding.Add((man, squad));
         }
@@ -128,6 +131,12 @@ namespace MedievalCombat.Jobs
 
         protected override IEnumerator Prepare()
         {
+            _folk = FindAnyObjectByType<Colosseum>()?.Folk;
+            if (_folk != null)
+            {
+                _folk.Cleared = at => WayOut.IsOnIt(at, KeepsClear);
+            }
+
             if (Player.Ride != null)
             {
                 float beside = RomanCityLayout.Step(RomanCityLayout.MainStreets[WayOut.Street].Theta, HeBeside, HeD);
@@ -241,6 +250,11 @@ namespace MedievalCombat.Jobs
 
                 return true;
             });
+
+            if (_riding.Count == 0 && _folk != null)
+            {
+                _folk.Cleared = null; // the street is theirs again
+            }
 
             if (!_saidSo && AreDrawnUp)
             {

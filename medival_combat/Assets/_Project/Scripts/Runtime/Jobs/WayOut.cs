@@ -15,7 +15,7 @@ namespace MedievalCombat.Jobs
         /// <summary>The street of the gate they leave by.</summary>
         public const int Street = 0;
         /// <summary>So far to either side of the middle each of the two lanes runs (m): the arch is 4.6 m wide.</summary>
-        public const float Lane = 1.1f;
+        public const float Lane = 1f;
         /// <summary>On the plaza the line goes round so far from the sand; so far before the street it begins to turn into it; and it ends outside the gate (m).</summary>
         private const float RingD = 46f, Turn = 12f, EndD = RomanCityLayout.WallD + 25f;
         /// <summary>It reaches so far back round the arena (m).</summary>
@@ -39,6 +39,21 @@ namespace MedievalCombat.Jobs
             Lay();
             int at = Mathf.Clamp(_corner - Mathf.RoundToInt(metres), 0, _corner);
             return (_line[at] + RightAt(at) * aside, WayAt(at));
+        }
+
+        /// <summary>This place is on their way, or so near beside it (m).</summary>
+        public static bool IsOnIt(Vector3 at, float beside)
+        {
+            Lay();
+            for (int i = 0; i < _line.Count; i += 2)
+            {
+                if (new Vector2(_line[i].x - at.x, _line[i].z - at.z).sqrMagnitude < beside * beside)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override bool TryLead(Vector3 at, out Vector3 next)
