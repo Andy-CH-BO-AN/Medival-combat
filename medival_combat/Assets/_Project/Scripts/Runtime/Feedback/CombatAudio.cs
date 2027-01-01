@@ -56,6 +56,9 @@ namespace MedievalCombat.Feedback
             public Kind Kind;
             /// <summary>One of the player's own: the last to be cut short.</summary>
             public bool Matters;
+            /// <summary>How near the crowd is that makes it, as a share of its loudness at hand, and how loud it is there. Null: it is no crowd.</summary>
+            public Func<float> Near;
+            public float Loud;
         }
 
         private sealed class Fighter
@@ -88,6 +91,14 @@ namespace MedievalCombat.Feedback
         private readonly Dictionary<Mount, Animal> _mounts = new Dictionary<Mount, Animal>();
         private readonly List<Mount> _goneMounts = new List<Mount>();
         private AudioSource _crowd;
+        private float _crowdLoud;
+        private Colosseum _arena;
+        /// <summary>The public in the stands is as loud as it gets inside the building, and is not heard any more so far outside it (m).</summary>
+        private const float StandsSilentAt = 160f;
+        /// <summary>A crowd in the open is as loud as it gets this near, and is not heard any more from this far (m).</summary>
+        private const float CrowdAtHand = 12f, CrowdSilentAt = 120f;
+        /// <summary>Fainter than this it need not begin.</summary>
+        private const float Inaudible = 0.01f;
         private AudioSource _weatherLoop;
         private SoundId? _weatherSound;
         private DuelMatch _match;
@@ -188,7 +199,81 @@ namespace MedievalCombat.Feedback
 
             Footsteps();
             Breaths();
+            CrowdsFade();
         }
+
+        /// <summary>The further he gets from a crowd the less he hears of it, while it shouts too.</summary>
+        private void CrowdsFade()
+        {
+            if (_crowd != null)
+            {
+                _crowd.volume = _crowdLoud * StandsNear();
+            }
+
+            foreach (Voice voice in _voices)
+            {
+                if (voice.Near != null && voice.Source.isPlaying)
+                {
+                    voice.Source.volume = voice.Loud * voice.Near();
+                }
+            }
+        }
+
+        /// <summary>What is left of a crowd's noise at this distance (m): all of it at hand, less and less further off, and in the end nothing.</summary>
+        private static float Left(float metres, float atHand, float silentAt)
+        {
+            float left = 1f - Mathf.InverseLerp(atHand, silentAt, metres);
+            return left * left;
+        }
+
+        private static Vector3? Ear => Camera.main != null ? Camera.main.transform.position : (Vector3?)null;
+
+        /// <summary>So far outside the building of the arena (m); inside it less than nothing.</summary>
+        private float OutsideTheArena(Vector3 at)
+        {
+            Vector3 here = _arena.transform.InverseTransformPoint(at);
+            RomanCityLayout.Locate(here.x, here.z, out _, out float far);
+            return far - ColosseumLayout.OuterD;
+        }
+
+        private float StandsNear() => _arena == null || Ear is not Vector3 ear ? 1f : Left(OutsideTheArena(ear), 0f, StandsSilentAt);
+
+        /// <summary>People who stand along this line shout, heard from wherever along it they are nearest to him. False: he is too far off, or there is no clip.</summary>
+        public bool PlayCrowd(Vector3 from, Vector3 to, float loud)
+        {
+            Vector3 middle = (from + to) * 0.5f;
+            return PlayCrowd(middle, loud, () =>
+            {
+                if (Ear is not Vector3 ear)
+                {
+                    return 1f;
+                }
+
+                Vector3 along = to - from;
+                float share = along.sqrMagnitude > 0.01f ? Mathf.Clamp01(Vector3.Dot(ear - from, along) / along.sqrMagnitude) : 0f;
+                return Left(Vector3.Distance(ear, from + along * share), CrowdAtHand, CrowdSilentAt);
+            });
+        }
+
+        /// <summary>The public in the stands.</summary>
+        private bool StandsCheer(float loud) => PlayCrowd(transform.position, loud, StandsNear);
+
+        private bool PlayCrowd(Vector3 at, float loud, Func<float> near)
+        {
+            float now = near();
+            if (now < Inaudible || !Play(SoundId.CrowdCheer, at, loud))
+            {
+                return false;
+            }
+
+            _latest.Near = near;
+            _latest.Loud = _latest.Source.volume;
+            _latest.Source.volume = _latest.Loud * now;
+            return true;
+        }
+
+        /// <summary>The voice that began last.</summary>
+        private Voice _latest;
 
         /// <summary>Plays <paramref name="id"/> at <paramref name="position"/>; false when it has no clip, its kind is at its cap or it is too far off to be heard.</summary>
         public bool Play(SoundId id, Vector3 position) => Play(id, position, 1f);
@@ -219,6 +304,8 @@ namespace MedievalCombat.Feedback
 
             AudioSource source = voice.Source;
             voice.Kind = kind;
+            voice.Near = null;
+            _latest = voice;
             voice.Matters = matters;
             // His own breath goes where he goes.
             bool positional = kind != Kind.Cheer && kind != Kind.Result && !(kind == Kind.Breath && matters);
@@ -267,9 +354,10 @@ namespace MedievalCombat.Feedback
             Play(id, hit.Point);
             // Health has taken the blow before this event, so a kill reads as dead here.
             bool killed = zone != null && zone.Owner != null && zone.Owner.IsDead;
-            if ((zone == null || zone.Surface == SurfaceKind.Flesh) && (killed || hit.Damage >= BigHitDamage) && _crowd != null)
+            if ((zone == null || zone.Surface == SurfaceKind.Flesh) && (killed || hit.Damage >= BigHitDamage) && _crowd != null
+                && (_arena == null || OutsideTheArena(hit.Point) < 0f)) // what happens outside they do not see
             {
-                Play(SoundId.CrowdCheer, transform.position, 0.8f);
+                StandsCheer(0.8f);
             }
         }
 
@@ -355,7 +443,7 @@ namespace MedievalCombat.Feedback
             {
                 // The end of the duel gets the full roar, even over a cheer for an earlier blow.
                 Stop(Kind.Cheer);
-                Play(SoundId.CrowdCheer, transform.position);
+                StandsCheer(1f);
             }
         }
 
@@ -490,8 +578,8 @@ namespace MedievalCombat.Feedback
                 }
             }
 
-            var arena = FindAnyObjectByType<Colosseum>();
-            bool inColosseum = arena != null && arena.HasPublic;
+            _arena = FindAnyObjectByType<Colosseum>();
+            bool inColosseum = _arena != null && _arena.HasPublic;
             // While paused the crowd is only paused with the listener; don't restart it.
             if (inColosseum && !GamePause.IsPaused && (_crowd == null || !_crowd.isPlaying))
             {
@@ -658,7 +746,8 @@ namespace MedievalCombat.Feedback
             }
 
             _crowd.clip = clip;
-            _crowd.volume = volume;
+            _crowdLoud = volume;
+            _crowd.volume = volume * StandsNear();
             _crowd.Play();
             Played?.Invoke(SoundId.CrowdLoop, transform.position);
         }

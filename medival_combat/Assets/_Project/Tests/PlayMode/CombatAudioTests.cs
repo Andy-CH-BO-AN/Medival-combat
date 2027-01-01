@@ -97,6 +97,31 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator ACrowd_IsHeardLessTheFurtherHeGets_AndNotAtAllFarOff()
+        {
+            _audio.Library = Library(SoundId.CrowdCheer);
+            var ear = new GameObject("Ear") { tag = "MainCamera" };
+            ear.AddComponent<Camera>();
+            _spawned.Add(ear);
+            Assert.That(_audio.PlayCrowd(Vector3.zero, new Vector3(0f, 0f, 50f), 1f), Is.True);
+            AudioSource voice = _audio.GetComponentInChildren<AudioSource>();
+            float atHand = voice.volume, last = atHand;
+            foreach (float off in new[] { 40f, 80f })
+            {
+                ear.transform.position = new Vector3(off, 0f, 25f);
+                yield return null;
+                Assert.That(voice.volume, Is.LessThan(last * 0.7f).And.GreaterThan(0f), $"while it still plays, {off} m off");
+                last = voice.volume;
+            }
+
+            ear.transform.position = new Vector3(300f, 0f, 25f);
+            yield return null;
+            Assert.That(voice.volume, Is.Zero);
+            voice.Stop();
+            Assert.That(_audio.PlayCrowd(Vector3.zero, new Vector3(0f, 0f, 50f), 1f), Is.False, "nobody hears it");
+        }
+
+        [UnityTest]
         public IEnumerator HisOwnBlock_IsHeardThoughAllVoicesAreBusy()
         {
             _audio.Library = Library(SoundId.Block);
