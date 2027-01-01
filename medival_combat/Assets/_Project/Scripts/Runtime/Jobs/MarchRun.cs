@@ -265,6 +265,13 @@ namespace MedievalCombat.Jobs
                         r.man.Self.Ride.GoBy(Player.Ride.Health); // he stands in the gate, and they have to get out
                     }
 
+                    if (FarOf(PlaceOf(r.man.Self)) > RomanCityLayout.WallD && r.man.Errand != null)
+                    {
+                        // Some have their places close behind the gate: at full pace they would ride past and have to turn round.
+                        const float slowest = 3f, perMetre = 0.35f;
+                        r.man.Errand.Pace = Mathf.Min(Pace, slowest + perMetre * Apart(PlaceOf(r.man.Self), r.squad.PlaceOf(r.man)));
+                    }
+
                     return false;
                 }
 
@@ -391,6 +398,7 @@ namespace MedievalCombat.Jobs
                 if (rides)
                 {
                     g.man.Errand = null;
+                    g.squad.CatchUp(PlaceOf(g.man.Self), Flat(g.man.transform.forward).normalized);
                 }
 
                 return true;
@@ -411,6 +419,7 @@ namespace MedievalCombat.Jobs
             List<DuelistBrain> there = _camp.Men.FindAll(man => man != null && IsStanding(man.Self));
             foreach (Squad squad in Troop.FindAll(LeadsItself))
             {
+                var turns = new List<DuelistBrain>();
                 if (_ways.TryGetValue(squad, out (Vector3 from, DuelistBrain quarry, Vector3 to, List<Vector3> corners) way) && !there.Exists(one => Apart(PlaceOf(one.Self), way.to) < HasGone))
                 {
                     // Nobody is there any more, and they would all crowd together round nothing. They stay after the same one, or they would ride to and fro between those who flee.
@@ -420,14 +429,15 @@ namespace MedievalCombat.Jobs
                     {
                         if (g.squad == squad)
                         {
-                            g.man.Errand = null;
+                            turns.Add(g.man); // he keeps the old way until he has the new one
                         }
 
                         return g.squad == squad;
                     });
                 }
 
-                List<DuelistBrain> idle = RidersOf(squad).Where(man => man.Self.Ride != null && man.Errand == null && (man.Opponent == null || man.Opponent.IsDead) && !IsNearAnEnemy(PlaceOf(man.Self), RidesFrom)).ToList();
+                List<DuelistBrain> idle = RidersOf(squad).Where(man => turns.Contains(man)
+                    || (man.Self.Ride != null && man.Errand == null && (man.Opponent == null || man.Opponent.IsDead) && !IsNearAnEnemy(PlaceOf(man.Self), RidesFrom))).ToList();
                 if (idle.Count == 0)
                 {
                     continue;

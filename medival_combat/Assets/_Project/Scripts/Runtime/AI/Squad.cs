@@ -490,6 +490,24 @@ namespace MedievalCombat.AI
             _trail.Clear();
         }
 
+        /// <summary>One of its men comes back to it from an errand, there, looking that way. Its point has stayed behind meanwhile: he would turn round for it.</summary>
+        internal void CatchUp(Vector3 at, Vector3 facing)
+        {
+            const float behind = 30f;
+            if (_comesInOneByOne || Shell != null || Wedge != null || Flat(_point - at).sqrMagnitude < behind * behind)
+            {
+                return;
+            }
+
+            (_point, Facing) = (at, facing);
+            _trail.Clear();
+            _way.Clear(); // until its next plan
+            if (Order != SquadOrder.None)
+            {
+                FindWay(_post);
+            }
+        }
+
         private void FindWay(Vector3 goal)
         {
             if (_comesInOneByOne && Order == SquadOrder.Hold)

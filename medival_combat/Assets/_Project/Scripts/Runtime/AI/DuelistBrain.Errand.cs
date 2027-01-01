@@ -408,6 +408,12 @@ namespace MedievalCombat.AI
             }
 
             Vector3 way = Flat(next - mount.position);
+            const float sharp = 60f, turnsAt = 5f;
+            if (open && Vector3.Angle(mount.forward, way) > sharp)
+            {
+                most = Mathf.Min(most, turnsAt); // a wide turn would take him into whatever stands beside the road
+            }
+
             Head(way, 1f, true, _errand is { Winds: true } ? way.magnitude : float.PositiveInfinity, Mathf.Min(most, SpeedToTurnTo(way, way.magnitude)));
         }
 
