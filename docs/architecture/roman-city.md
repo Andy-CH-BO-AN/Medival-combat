@@ -1,6 +1,6 @@
 # 競技場外的羅馬城
 
-開場時從兩條隧道走出去，是一座有城牆的羅馬城：廣場和市集、32 個街區、北邊的論壇、五座城門。五座門外的路和南邊三塊空地都走得出去，跟入侵時一樣（見下面「城外的路」）；其他的河、高架水道、農田只是風景。騎馬可以逛街，進不了屋裡、城牆走道和樓梯（`RidingLimits`）。單挑時出不去，走到看台最上面往窗外看，城才會蓋起來。
+開場時從兩條隧道走出去，是一座有城牆的羅馬城：廣場和市集、32 個街區、北邊的論壇、五座城門。城外整片鄉間都走得到，一直到約 850 公尺外的山上（見下面「開放的鄉間」）；只有入侵時縮成五條路和南邊三塊空地。騎馬可以逛街，進不了屋裡、城牆走道和樓梯（`RidingLimits`）。單挑時出不去，走到看台最上面往窗外看，城才會蓋起來。
 
 配置全在 `RomanCityLayout`，用競技場的座標：角度，加上離沙地圍牆幾公尺（`ColosseumLayout.Point`）。街道從競技場往外放射，環路繞著它。
 
@@ -18,6 +18,7 @@
 | `.CityPeople` `RomanStreetFolk` | 誰站哪、誰走哪條路。遠處的人是錄好的頂點，沒有 Animator |
 | `RomanCloseUp` `RomanFigures` | 最近的 12 人換成完整模型和骨架；`RomanFigures` 讀錄好的檔案 |
 | `RomanMob` `RomanFighter` `RomanCitizens` | 打了路人之後的全城圍攻，見下面 |
+| `.OpenCountry` | 平常的城外：全部走得到，見下面 |
 | `InvasionRoads` `.Invasion` | 城外走得到的五條路，入侵時日耳曼人從那裡來，見下面 |
 | `RomanCityView` | 決定什麼要畫、什麼要動 |
 
@@ -60,9 +61,18 @@ F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
 
 - `InvasionRoads` 算帶子在哪：每 4 公尺一站，`From(門, 離門幾公尺)` 給位置和進城的方向，`Ground` 是整場要算路的範圍。
 - `Colosseum.Invasion` 把畫好的地形、路面和橋面同時放進碰撞，所以腳踩的就是看到的；兩邊和盡頭是看不見的牆，玩家也走得出去。帶子裡不種樹、不蓋農莊。
-- 地面、廣場和城外的 lot 依 `roadsOpen` 各存一份，城牆依 `_stormed` 各存一份，其他共用。
-- `RomanMob` 找路的地面包含城外的路，跑出城一樣被追。
+- 地面、廣場和城外的 lot 依 `roadsOpen` 和 `_stormed` 各存一份，城牆依 `_stormed` 各存一份，其他共用。
 - 路用 `NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true)`。`ducking` 讓騎兵過得了競技場隧道（口上只有 2.45 公尺高），`RiderPose` 在低的地方讓騎士趴到馬脖子上；第一人稱不趴。
+
+## 開放的鄉間
+
+`Colosseum.CountryOpen`（`roadsOpen` 而且沒有 `_stormed`）時整個城外都走得到，看不見的牆只剩 `RomanCityLayout.OpenD` 那一圈，外面是山和密林。
+
+- 地形的環每 8 公尺一圈，分成 16 塊（`BuildLand`）；城牆外最近的幾圈跟地面一起先蓋。畫的跟碰撞是同一份，田、路、橋也是。
+- 農莊、樹林、河邊的樹切成 150 公尺見方的 lot（`Pieces`），只有身邊的幾格畫細。每一格都把整個象限重算一遍再挑自己的，所以東西的位置跟怎麼切無關；挑掉的也要用掉一樣多的亂數（`_elsewhere`、每塊田自己的 `_luck`）。
+- 樹幹、農舍、院牆、石頭、高架水道的每個橋墩都擋人，灌木和葡萄藤不擋。
+- 河水 1.1 公尺深，人涉水過得去；馬不下水（`RidingLimits.Water`），走西門外的橋。
+- `RomanMob` 先算城裡和五條路，玩家出了城牆才在背後算整片鄉間（`NavGround.Prepare(..., meanwhile: true)`），算好前用原來的。其他模式要整片時用 `RomanCityLayout.Country`。
 
 ## 接活
 

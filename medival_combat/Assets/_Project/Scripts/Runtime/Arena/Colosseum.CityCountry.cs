@@ -7,8 +7,9 @@ using L = MedievalCombat.Arena.ColosseumLayout;
 namespace MedievalCombat.Arena
 {
     /// <summary>
-    /// What lies outside the city wall and is only looked at: roads, the river with its bridge, the aqueduct,
-    /// farms among their fields and vineyards, woods on the hills. Also the trees, in the town too.
+    /// What lies outside the city wall: roads, the river with its bridge, the aqueduct, farms among their fields
+    /// and vineyards, woods on the hills. It is only looked at, unless the country is open
+    /// (<c>Colosseum.OpenCountry</c>). Also the trees, in the town too.
     /// </summary>
     public sealed partial class Colosseum
     {
@@ -116,11 +117,20 @@ namespace MedievalCombat.Arena
             For(Detail.Far, () => Plant(kind, variant, 2, at, turn, new Vector3(scale, tall, scale), tint));
         }
 
-        /// <summary>A tree that nobody gets near; on the way of riders there is none.</summary>
+        /// <summary>A tree in the country: a rough one, unless one can go up to it. On the way of riders there is none.</summary>
         private void FarTree(Growth kind, Vector3 at, float scale)
         {
             (int variant, float yaw, float tall, float tint) = (_luck.Next(TreeVariants), Next(0f, 360f), Next(0.9f, 1.15f), Next(-0.14f, 0.14f));
-            if (!OnTheRoads(at, 1.5f))
+            if (_elsewhere)
+            {
+                return; // it stands in another piece of the country
+            }
+
+            if (CountryOpen)
+            {
+                PlantInTheOpen(kind, variant, at, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale * tall, scale), tint);
+            }
+            else if (!OnTheRoads(at, 1.5f))
             {
                 Plant(kind, variant, 2, at, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale * tall, scale), tint);
             }
@@ -217,6 +227,16 @@ namespace MedievalCombat.Arena
             yield return ("Roads", BuildRoads);
             yield return ("River", BuildRiver);
             yield return ("Aqueduct", BuildAqueduct);
+            if (CountryOpen)
+            {
+                foreach ((string, Action) piece in Pieces())
+                {
+                    yield return piece;
+                }
+
+                yield break;
+            }
+
             for (int i = 0; i < 4; i++)
             {
                 int quarter = i;
@@ -273,7 +293,7 @@ namespace MedievalCombat.Arena
                     {
                         ground.Triangle(b + k, b + k + 4, b + k + 5);
                         ground.Triangle(b + k, b + k + 5, b + k + 1);
-                        if (OnTheRoads(now[k], 4f))
+                        if (CountryOpen || OnTheRoads(now[k], 4f))
                         {
                             _collision.Triangle(before[k], now[k], now[k + 1], Vector3.up);
                             _collision.Triangle(before[k], now[k + 1], before[k + 1], Vector3.up);
@@ -285,9 +305,8 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void BuildRiver()
+        private static List<Vector2> AlongTheRiver()
         {
-            MeshBuilder water = Mesh(Part.Water);
             var way = new List<Vector2>();
             for (int i = 0; i < C.River.Length - 1; i++)
             {
@@ -298,6 +317,13 @@ namespace MedievalCombat.Arena
             }
 
             way.Add(C.River[C.River.Length - 1]);
+            return way;
+        }
+
+        private void BuildRiver()
+        {
+            MeshBuilder water = Mesh(Part.Water);
+            List<Vector2> way = AlongTheRiver();
             for (int i = 0; i < way.Count - 1; i++)
             {
                 Vector3 Edge(int k, float s)
@@ -311,8 +337,19 @@ namespace MedievalCombat.Arena
 
             // Where the western road crosses, a bridge of three arches.
             Bridge(C.Crossing.at, C.Crossing.way);
+            if (CountryOpen)
+            {
+                Ford(way);
+            }
+            else
+            {
+                Willows(way);
+            }
+        }
 
-            // Willows and reeds along the water.
+        /// <summary>Willows and reeds along the water.</summary>
+        private void Willows(List<Vector2> way)
+        {
             for (int i = 6; i < way.Count - 12; i++)
             {
                 if ((way[i] - new Vector2(0f, 0f)).magnitude > 520f)
@@ -325,7 +362,9 @@ namespace MedievalCombat.Arena
                     Vector2 along = (way[i + 1] - way[i]).normalized, p = way[i] + new Vector2(along.y, -along.x) * (s * (C.RiverHalf + Next(5f, 13f))) + along * Next(-6f, 6f);
                     if (Chance(0.6f))
                     {
+                        _elsewhere = !IsHere(p);
                         FarTree(Chance(0.5f) ? Growth.Fig : Growth.Bush, OnLand(p.x, p.y, -0.1f), Next(0.6f, 1.1f));
+                        _elsewhere = false;
                     }
                 }
             }
@@ -402,6 +441,23 @@ namespace MedievalCombat.Arena
             }
 
             road.Tint = Color.white;
+            if (CountryOpen) // else unseen walls keep everybody on it
+            {
+                Stop(new Bay(foot - side * half, along, side), 0f, length, -9f, 0.2f, half * 2f, arches);
+                for (int i = -ramp; i < 12 + ramp; i++)
+                {
+                    float x0 = length * i / 12f, x1 = length * (i + 1) / 12f, low = i < 0 || i >= 12 ? -4f : 0f;
+                    Vector3 On(float x, float across, float y) => foot + along * x + side * across + Vector3.up * y;
+                    void Mass(float s0, float s1, float under0, float under1, float over) => _collision.Block(
+                        On(x0, s0, under0), On(x1, s0, under1), On(x1, s1, under1), On(x0, s1, under0), On(x0, s0, Top(x0) + over), On(x1, s0, Top(x1) + over), On(x1, s1, Top(x1) + over), On(x0, s1, Top(x0) + over));
+                    Mass(-half, half, low < 0f ? Top(x0) + low : 0.2f, low < 0f ? Top(x1) + low : 0.2f, 0f);
+                    if (low == 0f)
+                    {
+                        Mass(half - 0.4f, half, Top(x0), Top(x1), 1.16f);
+                        Mass(-half, -half + 0.4f, Top(x0), Top(x1), 1.16f);
+                    }
+                }
+            }
         }
 
         /// <summary>Two rows of arches from the northern hills into the town, the water in a channel on top.</summary>
@@ -462,7 +518,7 @@ namespace MedievalCombat.Arena
                     stone.Box(up.At(span * 0.5f, C.AqueductTop, 0.1f), new Vector3(span, 0.25f, 0.55f), low.FacingOut);
                 }
 
-                if (off < C.WalkD + span) // as far as anybody can come
+                if (CountryOpen || off < C.WalkD + span) // as far as anybody can come
                 {
                     var solid = new Bay(at - side * (half + 0.25f), way, side);
                     float slim = overWall ? 0.25f : 0f;
@@ -513,13 +569,13 @@ namespace MedievalCombat.Arena
         private void BuildFarms(int quarter)
         {
             // Fields first: patches of plough land, stubble and green corn, each with its own grain.
-            var taken = new List<(Vector2 at, float size)>();
+            List<(Vector2 at, float size)> taken = _fields = new List<(Vector2 at, float size)>();
             for (int tries = 0; tries < 90 && taken.Count < 15; tries++)
             {
                 float a = (quarter + Next(0f, 1f)) * Mathf.PI * 0.5f, r = Next(225f, 540f);
                 var at = new Vector2(Mathf.Cos(a) * r * 1.05f, Mathf.Sin(a) * r);
                 float half = Next(17f, 34f);
-                bool free = Clear(at, half) && !OnTheRoads(new Vector3(at.x, 0f, at.y), Mathf.Max(half * 1.35f, 32f)); // to the corners of a field, or a farm's barn
+                bool free = Clear(at, CountryOpen ? Mathf.Max(half * 1.35f, 32f) : half) && !OnTheRoads(new Vector3(at.x, 0f, at.y), Mathf.Max(half * 1.35f, 32f)); // to the corners of a field, or a farm's barn
                 foreach ((Vector2 other, float size) in taken)
                 {
                     free &= (other - at).magnitude > half + size;
@@ -532,8 +588,12 @@ namespace MedievalCombat.Arena
 
                 taken.Add((at, half));
                 float yaw = Next(0f, 180f);
-                switch (taken.Count % 5)
+                System.Random luck = _luck;
+                _luck = new System.Random(luck.Next()); // its own, so that all is the same whoever leaves this one out
+                switch (IsHere(at) ? taken.Count % 5 : -1)
                 {
+                    case -1:
+                        break;
                     case 0:
                         Farm(at, yaw);
                         break;
@@ -545,6 +605,8 @@ namespace MedievalCombat.Arena
                         Field(at, half * 0.82f, yaw, _luck.Next(3));
                         break;
                 }
+
+                _luck = luck;
             }
         }
 
@@ -553,6 +615,7 @@ namespace MedievalCombat.Arena
             TownMesh ground = Grown(Part.Grass);
             const int steps = 9;
             int first = ground.VertexCount;
+            var points = new Vector3[(steps + 1) * (steps + 1)];
             Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
             Color colour = crop == 0 ? new Color(0.75f, 0.8f, 0f, 0.1f) : crop == 1 ? new Color(0.1f, 0f, 0f, 1f) : new Color(0f, 0f, 0f, 0.05f);
             for (int v = 0; v <= steps; v++)
@@ -561,7 +624,7 @@ namespace MedievalCombat.Arena
                 {
                     Vector3 p = turn * new Vector3((u / (float)steps - 0.5f) * 2.6f * half, 0f, (v / (float)steps - 0.5f) * 1.9f * half) + new Vector3(at.x, 0f, at.y);
                     bool edge = u == 0 || v == 0 || u == steps || v == steps;
-                    ground.Vertex(OnLand(p.x, p.z, edge ? -0.4f : 0.22f), Vector3.up, new Vector2(p.x, p.z), colour);
+                    ground.Vertex(points[v * (steps + 1) + u] = OnLand(p.x, p.z, edge ? -0.4f : 0.22f), Vector3.up, new Vector2(p.x, p.z), colour);
                 }
             }
 
@@ -569,9 +632,10 @@ namespace MedievalCombat.Arena
             {
                 for (int u = 0; u < steps; u++)
                 {
-                    int a = first + v * (steps + 1) + u;
+                    int at0 = v * (steps + 1) + u, a = first + at0;
                     ground.Triangle(a, a + steps + 2, a + 1);
                     ground.Triangle(a, a + steps + 1, a + steps + 2);
+                    BearRiders(points[at0], points[at0 + 1], points[at0 + steps + 2], points[at0 + steps + 1]);
                 }
             }
 
@@ -634,6 +698,11 @@ namespace MedievalCombat.Arena
 
                 wall.Tint = Color.white;
                 Gable(m + Vector3.up * high, deep, wide, deep * 0.5f * RoofSlope, q * Quaternion.Euler(0f, 90f, 0f), Part.Plaster, paint);
+                if (CountryOpen)
+                {
+                    _collision.Box(m + Vector3.up * (high * 0.5f - 1f), new Vector3(wide, high + 2f, deep), q);
+                    For(Detail.Near, () => FitOut(m, q, wide, deep, high));
+                }
             }
 
             Wing(new Vector3(0f, 0f, 8f), 24f, 7f, 6.6f, 0f);
@@ -644,6 +713,11 @@ namespace MedievalCombat.Arena
             wall.Box(middle + turn * new Vector3(-4.2f, 0.4f, -9f), new Vector3(5f, 3.2f, 0.4f), turn);
             wall.Box(middle + turn * new Vector3(4.2f, 0.4f, -9f), new Vector3(5f, 3.2f, 0.4f), turn);
             wall.Tint = Color.white;
+            if (CountryOpen)
+            {
+                Yard(middle, turn);
+            }
+
             for (int i = 0; i < 6; i++)
             {
                 foreach (float s in new[] { -1f, 1f })
@@ -674,8 +748,9 @@ namespace MedievalCombat.Arena
                     continue;
                 }
 
+                _elsewhere = !IsHere(at);
                 Growth kind = r > 420f ? (Chance(0.6f) ? Growth.Oak : Growth.Pine) : Any(Growth.Oak, Growth.Cypress, Growth.Pine, Growth.Cypress, Growth.Fig);
-                float scale = Next(0.75f, 1.15f) * (r > 480f ? 1.5f : 1f); // far off one crown stands for several
+                float scale = Next(0.75f, 1.15f) * (r > 480f && !CountryOpen ? 1.5f : 1f); // far off one crown stands for several
                 FarTree(kind, OnLand(at.x, at.y, -0.15f), scale);
                 if (kind == Growth.Cypress && r < 420f)
                 {
@@ -684,6 +759,8 @@ namespace MedievalCombat.Arena
                         FarTree(kind, OnLand(at.x + Next(-7f, 7f), at.y + Next(-7f, 7f), -0.15f), scale * Next(0.7f, 1.1f));
                     }
                 }
+
+                _elsewhere = false;
             }
         }
     }

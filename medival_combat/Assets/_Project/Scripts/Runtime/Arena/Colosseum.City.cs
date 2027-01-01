@@ -86,6 +86,11 @@ namespace MedievalCombat.Arena
             _view = _city.gameObject.AddComponent<RomanCityView>();
             _view.Watch(this);
             _limits = _city.gameObject.AddComponent<RidingLimits>();
+            if (CountryOpen)
+            {
+                _limits.Water(_city.TransformPoint(Vector3.up * C.RiverLevel).y); // men wade through the river, mounts take the bridge
+            }
+
             _raise = Raise().GetEnumerator();
             NextStep(); // the ground
             if (!Application.isPlaying)
@@ -219,6 +224,12 @@ namespace MedievalCombat.Arena
             var blocks = new List<C.Block>(C.Blocks);
             blocks.Sort((a, b) => a.D0 != b.D0 ? a.D0.CompareTo(b.D0) : a.Index.CompareTo(b.Index));
             yield return ("Plaza", 1, BuildPlaza);
+            for (int i = 0; CountryOpen && i < LandParts; i++)
+            {
+                int part = i;
+                yield return ("Land" + i, FirstLand + i, () => BuildLand(part));
+            }
+
             for (int i = 0; i < 4; i++)
             {
                 int quarter = i;
@@ -263,7 +274,7 @@ namespace MedievalCombat.Arena
         private IEnumerable<bool> PutUp(string name, int number, Action build, bool now = false)
         {
             bool open = roadsOpen && (name == "Ground" || name == "Plaza" || number >= 300 + WallStretches); // the country with its roads, and the plaza before the open arches
-            bool stormed = _stormed && number >= 300 && number < 300 + WallStretches; // the wall, whose gates have doors of their own then
+            bool stormed = _stormed && (name == "Ground" || number >= 300); // the wall, whose gates have doors of their own then, and the country, of which only strips are open
             string key = $"{name}/{treeSeed}/{sectors}/{_peopleRead}/{open}/{stormed}";
             if (!Lots.TryGetValue(key, out Lot lot) || lot.Lost)
             {

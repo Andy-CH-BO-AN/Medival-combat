@@ -19,7 +19,7 @@ namespace MedievalCombat.Arena
     ///
     /// North, behind the Imperial box, a wedge is left open for the forum. Beyond the wall lies the country:
     /// a river in the west and north with a bridge, an aqueduct from the northern hills, fields and farms.
-    /// One can walk as far as a few steps outside the gates.
+    /// How far one can walk outside the gates is up to the arena: a few steps, along the roads, or all over it.
     /// </summary>
     public static class RomanCityLayout
     {
@@ -33,6 +33,10 @@ namespace MedievalCombat.Arena
         public const float PlateauD = 176f;
         /// <summary>How far the land is drawn from the middle of the arena.</summary>
         public const float LandRadius = 920f;
+        /// <summary>Where the country ends for whoever may walk all over it: up in the hills, in the woods.</summary>
+        public const float OpenD = 850f;
+        /// <summary>All of the ground then, the city included.</summary>
+        public static Bounds Country => new Bounds(new Vector3(0f, 65f, 0f), new Vector3(2f * (L.ArenaA + OpenD + 3f), 160f, 2f * (L.ArenaB + OpenD + 3f)));
         /// <summary>The forum lies between these two angles.</summary>
         public const float ForumFrom = 52f, ForumTo = 128f;
 

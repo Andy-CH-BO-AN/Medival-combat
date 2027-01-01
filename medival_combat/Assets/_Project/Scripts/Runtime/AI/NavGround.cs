@@ -201,14 +201,23 @@ namespace MedievalCombat.AI
             return Current;
         }
 
-        /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done.</summary>
+        /// <summary>The same in the background, while the game goes on; <see cref="Current"/> is null until it is done, unless told otherwise.</summary>
         /// <param name="onFootOnly">Nobody will ask for a rider: half the work.</param>
         /// <param name="grain">How fine it is looked at for men on foot (m): coarser for a large place. 0: a third of a man's breadth.</param>
         /// <param name="ducking">Riders also go where they have to duck: through a low tunnel.</param>
         /// <param name="onFoot">More ground that is not there to bump into: slopes over steps that a man gets up, though they are higher than <see cref="Step"/>.</param>
-        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null)
+        /// <param name="meanwhile">They go by what is known until it is done, and only then by this.</param>
+        public static IEnumerator Prepare(Bounds bounds, bool onFootOnly = false, float grain = 0f, bool ducking = false, List<NavMeshBuildSource> onFoot = null, bool meanwhile = false)
         {
-            Clear();
+            if (meanwhile)
+            {
+                _coming?.Remove();
+            }
+            else
+            {
+                Clear();
+            }
+
             List<NavMeshBuildSource> sources = Sources(bounds);
             NavGround ground = _coming = new NavGround(null, bounds, onFootOnly, grain, ducking, onFoot);
             AsyncOperation foot = ground._foot.WorkOut(ground.Without(sources, bounds, false), bounds);
@@ -221,6 +230,8 @@ namespace MedievalCombat.AI
             if (_coming == ground) // not cleared away meanwhile
             {
                 _coming = null;
+                Current?.Unlink();
+                Current?.Remove();
                 Current = ground;
             }
         }

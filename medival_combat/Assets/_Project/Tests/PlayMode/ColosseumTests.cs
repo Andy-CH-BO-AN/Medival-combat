@@ -181,6 +181,37 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
+        public IEnumerator Country_BearsWhoeverGoesOutAllOverItAndMountsCrossTheRiverByTheBridge()
+        {
+            yield return Arena();
+            Colosseum colosseum = Object.FindAnyObjectByType<Colosseum>();
+            Assume.That(colosseum.CountryOpen, Is.True, "nobody storms the city");
+            colosseum.FinishCity();
+            yield return null;
+            foreach (float far in new[] { 190f, 420f, 700f })
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    Vector3 at = ColosseumLayout.Point(i * Mathf.PI / 6f, far);
+                    Assert.That(Physics.Raycast(at + Vector3.up * 200f, Vector3.down, 230f), Is.True, $"no ground {far} m out at {i * 30} degrees");
+                }
+            }
+
+            (Vector2 middle, Vector2 way) = RomanCityLayout.Crossing;
+            Vector3 On(float along, float aside)
+            {
+                Vector2 p = middle + way * along + new Vector2(way.y, -way.x) * aside;
+                return new Vector3(p.x, RomanCityLayout.Height(p.x, p.y), p.y);
+            }
+
+            yield return NavGround.Prepare(new Bounds(On(0f, 0f), new Vector3(200f, 60f, 200f)), ducking: true);
+            Vector3 near = On(-50f, 0f), over = On(50f, 0f);
+            Assert.That(NavGround.Current.IsReachable(near, over, riding: true), Is.True, "over the bridge");
+            Assert.That(NavGround.Current.IsStraight(On(-45f, 25f), On(45f, 25f), riding: true, out _), Is.False, "no horse goes into the water beside it");
+            NavGround.Clear();
+        }
+
+        [UnityTest]
         public IEnumerator Roads_BringRidersFromTheCountryToThePlazaAndTheSand()
         {
             yield return Arena();
