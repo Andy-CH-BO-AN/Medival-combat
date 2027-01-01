@@ -14,13 +14,16 @@ namespace MedievalCombat.Battles
         private const float Hard = 22f, ShoutEvery = 2.5f, Loud = 0.7f;
 
         private CombatAudio _audio;
-        private Vector3 _centre;
+        /// <summary>They see what happens this near to them (m).</summary>
+        private const float Sees = 60f;
+        /// <summary>They stand along this line, or round this place.</summary>
+        private Vector3 _from, _to;
         private float _nextShout;
 
         /// <summary>Puts them round it, each on ground one can walk to; where there is none, there is a gap in the ring.</summary>
         public void Gather(NavGround ground, Vector3 centre, float radius, SoldierRoster soldiers, int[] looks, Material shadow)
         {
-            _centre = centre;
+            _from = _to = centre;
             for (int i = 0; i < Many; i++)
             {
                 float a = (i + 0.3f * Mathf.Sin(i * 7.1f)) * Mathf.PI * 2f / Many;
@@ -40,7 +43,7 @@ namespace MedievalCombat.Battles
         /// <summary>Puts them along both sides of a way, looking across it: so far from its middle, and from one to the next (m).</summary>
         public void Line(NavGround ground, Vector3 from, Vector3 to, float aside, float apart, SoldierRoster soldiers, int[] looks, Material shadow)
         {
-            _centre = (from + to) * 0.5f;
+            (_from, _to) = (from, to);
             Vector3 way = Vector3.ProjectOnPlane(to - from, Vector3.up), right = Vector3.Cross(Vector3.up, way.normalized);
             int number = 0;
             for (float at = 0f; at <= way.magnitude; at += apart)
@@ -68,13 +71,20 @@ namespace MedievalCombat.Battles
 
         private void OnDamaged(Health health, HitInfo hit)
         {
-            if (health.IsDead || hit.Damage >= Hard)
+            if ((health.IsDead || hit.Damage >= Hard) && IsSeen(health.transform.position))
             {
                 Shout(health.IsDead ? 1f : Loud);
             }
         }
 
-        /// <summary>All of them at once.</summary>
+        private bool IsSeen(Vector3 at)
+        {
+            Vector3 along = _to - _from;
+            float share = along.sqrMagnitude > 0.01f ? Mathf.Clamp01(Vector3.Dot(at - _from, along) / along.sqrMagnitude) : 0f;
+            return Vector3.Distance(at, _from + along * share) < Sees;
+        }
+
+        /// <summary>All of them at once; he hears less of it the further off he is.</summary>
         public void Shout(float loud)
         {
             if (Time.time < _nextShout && loud < 1f)
@@ -86,7 +96,7 @@ namespace MedievalCombat.Battles
             _audio = _audio != null ? _audio : FindAnyObjectByType<CombatAudio>();
             if (_audio != null)
             {
-                _audio.Play(SoundId.CrowdCheer, _centre, loud);
+                _audio.PlayCrowd(_from, _to, loud);
             }
         }
     }
