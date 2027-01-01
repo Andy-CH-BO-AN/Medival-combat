@@ -14,7 +14,8 @@ namespace MedievalCombat.Jobs
 {
     /// <summary>
     /// A race from the square far outside and back, from corner to corner of the <see cref="Country.Round"/>. At
-    /// every corner a whole band of stragglers lies in wait for whoever comes by. Nobody may leave out a corner; whose mount is
+    /// every corner a whole band of stragglers lies in wait for whoever comes by. In the town the road is closed for it: soldiers
+    /// line it and nobody else sets foot on it (<see cref="Cordon"/>). Nobody may leave out a corner; whose mount is
     /// dead runs on, or takes one that has lost its rider. Prizes for the first three, and as always for what he strikes down.
     /// </summary>
     public sealed class RaceRun : Venture
@@ -29,6 +30,10 @@ namespace MedievalCombat.Jobs
         private const float StandsFrom = 3f, StandsTo = 17f;
         /// <summary>Whoever is home clears the square: he goes to a place about so far behind it (m), and never this near.</summary>
         private const float HomeBehind = 16f, KeepsClear = 11f;
+        /// <summary>A band keeps so far from the road that is lined (m), and two bands are never nearer to each other than this, or it is one.</summary>
+        private const float FromTheRoad = StandsTo + 12f, BandsApart = StandsTo;
+        /// <summary>The square is cleared this far round the start, and so far round everybody's place (m).</summary>
+        private const float SquareClear = KeepsClear, PlaceClear = 1.5f;
         /// <summary>One of so many stragglers sits on a horse, where the others do.</summary>
         private const int OneRides = 5;
         /// <summary>What the first three get of what the race pays; whoever comes later gets nothing for his place.</summary>
@@ -51,14 +56,19 @@ namespace MedievalCombat.Jobs
 
         private readonly List<Racer> _racers = new List<Racer>();
         private readonly List<Vector3> _corners = new List<Vector3>(), _homes = new List<Vector3>();
+        private readonly List<List<Vector3>> _ways = new List<List<Vector3>>();
         private readonly FightSignals _signals = new FightSignals();
         private float _startsAt = float.PositiveInfinity;
         private bool _off;
 
         /// <summary>The corner the player makes for, and how many there are, home being the last.</summary>
         public int Next { get; private set; }
+        protected override bool TellsSides => true;
+        protected override bool HasRivals => true;
         public int Corners => _corners.Count;
         public Vector3 CornerAt(int number) => _corners[number];
+        /// <summary>The road that is kept clear for it.</summary>
+        public RaceLane Lane { get; private set; }
         /// <summary>The gong has gone.</summary>
         public bool IsOff => _off;
         /// <summary>His place as they are now, the first being 1.</summary>
@@ -82,12 +92,14 @@ namespace MedievalCombat.Jobs
                 }
             }
 
+            List<Vector3> places = Rank(job.Racers, rides, 0f);
+            _homes.AddRange(BattleGround.Ranks(Ground, start - Ahead * HomeBehind, Ahead, start, job.Racers * 2, rides, new List<Vector3>()).Where(place => Apart(place, start) > KeepsClear));
+            CloseTheRoad(start, places, rides);
+            yield return gameObject.AddComponent<Cordon>().Draw(Lane, Ground, Player);
             yield return LieInWait(rides);
             _corners.Add(start);
             Squad field = Host.Raise(Sides.Townsfolk);
             Stock stock = Stock.Found;
-            List<Vector3> places = Rank(job.Racers, rides, 0f);
-            _homes.AddRange(BattleGround.Ranks(Ground, start - Ahead * HomeBehind, Ahead, start, job.Racers * 2, rides, new List<Vector3>()).Where(place => Apart(place, start) > KeepsClear));
             for (int i = 0; i < job.Racers; i++)
             {
                 (string weapon, string shield) = Arms[i % Arms.Length];
@@ -100,12 +112,86 @@ namespace MedievalCombat.Jobs
             Host.gameObject.AddComponent<Thrift>().Watch(Mates.Concat(Enemies)); // there are as many as in a battle
         }
 
+        /// <summary>The way all of them will take, from the square round all corners and back: out of the town and in again it is lined.</summary>
+        private void CloseTheRoad(Vector3 start, List<Vector3> places, bool rides)
+        {
+            Lane = new RaceLane((from, way, far) => Ground.TryPlace(from, false, out Vector3 on, 1f) ? Ground.ClearFor(on, way, far, false) : 0f,
+                at => Ground.TryPlace(at, false, out Vector3 on) ? on.y : at.y);
+            for (int c = 0; c <= _corners.Count; c++)
+            {
+                Vector3 from = c > 0 ? _corners[c - 1] : start, to = c < _corners.Count ? _corners[c] : start;
+                bool home = c == _corners.Count && c > 0;
+                var way = new List<Vector3>();
+                Ground.TryFindWay(home ? to : from, home ? from : to, rides, way); // from the square in either case
+                way.Insert(0, home ? to : from);
+                _ways.Add(way);
+                if (c > 0 && !home)
+                {
+                    Lane.Close(way);
+                }
+                else if (!Lane.CloseThrough(way, Country.Gates) && Country.Gates.Length > 0)
+                {
+                    Debug.LogWarning($"[RaceRun] the way {(home ? "back into" : "out of")} {Country.Name} goes through no gate");
+                }
+            }
+
+            Lane.CloseRound(start, SquareClear);
+            places.Concat(_homes).ToList().ForEach(place => Lane.CloseRound(place, PlaceClear));
+            Lane.LineUp();
+        }
+
+        /// <summary>
+        /// Where the band of this corner lies in wait: at the corner, but where that is too near to the soldiers by the gate, further out on
+        /// the way; null: there it would be on top of the next one.
+        /// </summary>
+        private Vector3? AmbushAt(int c)
+        {
+            bool first = c < _corners.Count - c - 1;
+            List<Vector3> way = _ways[first ? c + 1 : c];
+            for (float far = 0f; ; far += 1f)
+            {
+                Vector3? at = Along(way, far, backwards: !first);
+                if (at == null || _corners.Where((_, other) => other != c).Any(other => far > 0f && Apart(other, at.Value) < BandsApart))
+                {
+                    return null;
+                }
+
+                if (Lane.Ends.All(end => Apart(end, at.Value) >= FromTheRoad))
+                {
+                    return far > 0f ? at : _corners[c];
+                }
+            }
+        }
+
+        /// <summary>The place so many metres along this way, or from its end; null: it is not that long.</summary>
+        private static Vector3? Along(List<Vector3> way, float metres, bool backwards)
+        {
+            for (int i = 1; i < way.Count; i++)
+            {
+                Vector3 from = way[backwards ? way.Count - i : i - 1], to = way[backwards ? way.Count - i - 1 : i];
+                float length = Vector3.Distance(from, to);
+                if (metres <= length)
+                {
+                    return Vector3.Lerp(from, to, length > 0f ? metres / length : 0f);
+                }
+
+                metres -= length;
+            }
+
+            return null;
+        }
+
         /// <summary>At every corner outside, on foot most of them.</summary>
         private IEnumerator LieInWait(bool rides)
         {
             Foe[] kinds = Stragglers(Country);
             for (int c = 0; c < _corners.Count; c++)
             {
+                if (AmbushAt(c) is not Vector3 middle)
+                {
+                    continue;
+                }
+
                 Squad band = Host.Raise(Sides.Raiders);
                 int count = Rng.Next(FewestStragglers, MostStragglers + 1);
                 float turn = (float)Rng.NextDouble() * 360f;
@@ -116,18 +202,21 @@ namespace MedievalCombat.Jobs
                     bool mounted = rides && Rng.Next(OneRides) == 0;
                     // Evenly all over the ground about it, as the seeds lie in a sunflower.
                     float far = Mathf.Lerp(StandsFrom, StandsTo, Mathf.Sqrt((i + 0.5f) / count));
-                    Vector3 wanted = _corners[c] + Quaternion.Euler(0f, turn + i * 137.5f, 0f) * Vector3.forward * far;
+                    Vector3 wanted = middle + Quaternion.Euler(0f, turn + i * 137.5f, 0f) * Vector3.forward * far;
                     if (!Ground.TryPlace(wanted, mounted, out Vector3 place))
                     {
                         continue;
                     }
 
                     Raise(band, mounted ? new Foe(kind.Look, kind.Weapon, kind.Shield, "Horse") : kind, place, Flat(from - place).normalized, $"Straggler_{Enemies.Count + 1:00}")
-                        .Hold(new Station { Place = place, Facing = Flat(from - place).normalized, Leash = Minds });
+                        .Hold(new Station { Place = place, Facing = Flat(from - place).normalized, Leash = Mathf.Min(Minds, FromTheLined(place)) });
                     yield return null;
                 }
             }
         }
+
+        /// <summary>How far this is from where the soldiers stand: whoever runs there is safe.</summary>
+        private float FromTheLined(Vector3 place) => Lane.Ends.Count > 0 ? Lane.Ends.Min(end => Apart(end, place)) : Minds;
 
         private static readonly Foe[] Robbers =
         {

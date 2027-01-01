@@ -21,6 +21,7 @@
     <Compile Include="$(Runtime)/Combat/HitReactionRules.cs" />
     <Compile Include="$(Runtime)/Combat/SwingDirection.cs" />
     <Compile Include="$(Runtime)/Combat/SwingMath.cs" />
+    <Compile Include="$(Runtime)/Jobs/RaceLane.cs" />
     <Compile Include="$(Runtime)/Lobby/Gaze.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -29,6 +30,7 @@
     <Compile Include="$(Tests)/HitReactionRulesTests.cs" />
     <Compile Include="$(Tests)/LayoutTests.cs" />
     <Compile Include="$(Tests)/MenuListTests.cs" />
+    <Compile Include="$(Tests)/RaceLaneTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

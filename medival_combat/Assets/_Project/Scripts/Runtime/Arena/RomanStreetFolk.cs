@@ -33,6 +33,8 @@ namespace MedievalCombat.Arena
             public float Yaw, Seat;
             /// <summary>In a room: seen from close by only.</summary>
             public bool Indoors;
+            /// <summary>Nobody bumps into him: he steps back from the player.</summary>
+            public bool GivesWay;
         }
 
         /// <summary>A closed way that people walk round, always in the same direction.</summary>
@@ -187,6 +189,8 @@ namespace MedievalCombat.Arena
             public float Moment;
             /// <summary>His horse stands until its driver is back.</summary>
             public bool Held;
+            /// <summary>He gives way to the player, and comes back to this place.</summary>
+            public Vector3? Home;
             public Pose Pose;
         }
 
@@ -203,6 +207,8 @@ namespace MedievalCombat.Arena
         /// <summary>Whoever is whole already gives way only to somebody nearer by this much (m).</summary>
         private const float Stays = 0.7f;
         private const float QueueGap = 0.95f;
+        /// <summary>Whoever gives way to the player does so when he is this near (m), and steps this fast (m/s).</summary>
+        public const float GivesWayAt = 1.3f, GivesWayBy = 5f;
         /// <summary>So many get finer meshes in one frame, the others in the next ones: some have to be made first.</summary>
         private const int FinerAtOnce = 10;
 
@@ -296,6 +302,7 @@ namespace MedievalCombat.Arena
             person.At = post.At + Vector3.up * (post.Act == Act.Sit ? post.Seat - SeatHeight * person.Tall : post.Act == Act.Rest ? post.Seat - StepHeight * person.Tall : 0f);
             person.Yaw = post.Yaw;
             person.Range = post.Indoors ? IndoorsWithin : _reach[2];
+            person.Home = post.GivesWay ? person.At : (Vector3?)null;
             Place(person);
         }
 
@@ -457,6 +464,35 @@ namespace MedievalCombat.Arena
 
             person.Body.gameObject.SetActive(false);
             _people.Remove(person);
+        }
+
+        /// <summary>
+        /// The city keeps this ground free from now on: whoever stands there goes, and whoever would come across it on his
+        /// way, carts and queues too, for nobody waits at its edge until it is all over.
+        /// </summary>
+        internal void MakeWay(Func<Vector3, bool> closed)
+        {
+            var across = new Dictionary<Route, bool>();
+            bool Crosses(Route route)
+            {
+                if (!across.TryGetValue(route, out bool crosses))
+                {
+                    for (float at = 0f; at < route.Length && !crosses; at += 1f)
+                    {
+                        crosses = closed(route.At(at, out _));
+                    }
+
+                    across[route] = crosses;
+                }
+
+                return crosses;
+            }
+
+            _queues.RemoveAll(queue => Crosses(queue.Route));
+            foreach (Person person in _people.FindAll(one => one.Route != null ? Crosses(one.Route) : closed(one.At)))
+            {
+                StepAside(person);
+            }
         }
 
         /// <summary>Here he is again, among these.</summary>
@@ -656,6 +692,12 @@ namespace MedievalCombat.Arena
                 if (person.Route != null && !person.Halted)
                 {
                     Step(person, person.Moved, eye);
+                }
+
+                if (person.Home != null)
+                {
+                    Vector3 back = Jobs.RaceLane.StepBack(person.Home.Value, Quaternion.Euler(0f, person.Yaw, 0f) * Vector3.forward, eye, GivesWayAt);
+                    person.At = Vector3.MoveTowards(person.At, back, GivesWayBy * person.Moved);
                 }
 
                 person.Moved = 0f;

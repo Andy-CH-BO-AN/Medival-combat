@@ -8,7 +8,8 @@ namespace MedievalCombat.Lobby
     public static class Display
     {
         /// <summary>A copy of the model under <paramref name="parent"/>, at its origin.</summary>
-        public static GameObject Copy(GameObject model, Transform parent)
+        /// <param name="still">It never moves: of somebody who stands there it keeps the pose he has this moment.</param>
+        public static GameObject Copy(GameObject model, Transform parent, bool still = false)
         {
             // Stripped before anything on it wakes: under an object that is switched off.
             var holder = new GameObject("Copying");
@@ -23,6 +24,11 @@ namespace MedievalCombat.Lobby
             foreach (MonoBehaviour script in copy.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 Object.DestroyImmediate(script); // first, since some of them need their collider
+            }
+
+            foreach (Animator animator in still ? copy.GetComponentsInChildren<Animator>(true) : System.Array.Empty<Animator>())
+            {
+                Object.DestroyImmediate(animator); // before it wakes, or it would begin with its first pose
             }
 
             foreach (Collider collider in copy.GetComponentsInChildren<Collider>(true))

@@ -20,9 +20,9 @@
 
 - **亮度**都在材質 `M_AllegianceLight`：`_Strength` 是 5 m 內，`_FarStrength` 是 15 m 外（遠的人小，一樣淡會看不到；拉弓拉近時照看起來的距離算），`_AtNight` 是晚上剩幾成，`_Power` 越大光邊越窄，`_Cover` 是蓋過底色多少（太少在雪地和白衣上看不見）。
 - **誰是什麼顏色**每格都問 `Sides`，所以換邊、切磋打完變中立會跟著變。腦袋是 `TownVillagerBrain`（開著）的鎮民是中立，不發光；敲鐘後拿起武器的守衛才發藍光。
-- **誰要有**：一場打鬥裡同時有自己人和好幾個敵人就要。會戰和攻守城用 `Watch`，入侵由 `Levy` 一個一個 `Add`；其他用 `OnAll`，場上所有人、之後才來的也算：出城任務在 `Venture.TellsSides` 打開（`SweepRun`、`MarchRun`），營地和巡邏在 `Expedition`，逛街、守鎮和強盜來襲在 `TownRaids`。同一個場景只能有一個，不然光會疊兩層。
+- **誰要有**：一場打鬥裡同時有自己人和好幾個敵人就要。會戰和攻守城用 `Watch`，入侵由 `Levy` 一個一個 `Add`；其他用 `OnAll`，場上所有人、之後才來的也算：出城任務在 `Venture.TellsSides` 打開（`SweepRun`、`MarchRun`、`RaceRun`），營地和巡邏在 `Expedition`，逛街、守鎮和強盜來襲在 `TownRaids`。同一個場景只能有一個，不然光會疊兩層。
 - **故意沒有**：單挑、錦標賽、練武場和騎槍比武（只有一個對手），全城追打玩家（30 m 內每個人都是敵人，羅馬城後排的人也只是畫出來的，穿不上光）。
-- **還沒有**：比賽（`RaceRun`）路上也有攔路的散兵，要的話在裡面把 `TellsSides` 打開。
+- **只有敵人亮**：比賽（`Venture.HasRivals`、`EnemiesOnly`）。攔路的散兵發橘光；對手雖然同一邊，但不是幫手，不發光。
 
 `BattleHud` 顯示剩餘人數（沉浸模式要按住 Tab）。號角提示見 [feedback.md](feedback.md)。
 

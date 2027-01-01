@@ -48,6 +48,9 @@ namespace MedievalCombat.Battles
         /// <summary>Somebody glows before the player's eyes, near enough to be noticed.</summary>
         public static bool IsSeen => s_shown != null && s_shown._noticed > 0;
 
+        /// <summary>His own do not glow: they run against him.</summary>
+        public bool EnemiesOnly { get; set; }
+
         /// <summary>This man glows now, as one of his or as one of theirs.</summary>
         public bool IsLit(MeleeCombatant man, bool friend) => _men.Exists(m => m.Self == man && m.Light != null && m.Light == (friend ? _friend : _enemy));
 
@@ -158,7 +161,7 @@ namespace MedievalCombat.Battles
 
         private Material Of(Man man) =>
             Sides.AreEnemies(man.Self, _player) ? _enemy
-            : Sides.AreFriends(man.Self, _player) && (man.AtHome == null || !man.AtHome.enabled) ? _friend
+            : !EnemiesOnly && Sides.AreFriends(man.Self, _player) && (man.AtHome == null || !man.AtHome.enabled) ? _friend
             : null;
 
         private void Wear(Man man, Material light)
