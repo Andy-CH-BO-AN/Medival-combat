@@ -137,6 +137,7 @@ while (_contacts.Count == 0)
 | 比賽時封起來的路：士兵站哪裡、哪裡不能有人 | `RaceLaneTests` |
 | 帶騎兵掃蕩：城外的小隊、逃去報信、全倒下就贏 | `SweepTests` |
 | 護送商隊：貨車走的路線、有人擋路就停、搶走的貨打倒小偷就拿得回來、到了才付錢 | `CartWayTests`（路線）、`EscortTests` |
+| 弓箭：對決越過繩子算輸、打倒一個換下一個；比靶的分數和名次 | `BowDuelTests`、`ButtsTests` |
 | 騎槍比武：誰得幾分、第二次刺到馬就輸、沒人受傷 | `JoustTests` |
 | 羅馬騎兵出征：三種騎兵、自己出城列陣、到營地前集合才衝、全打倒後要回到城門才算贏 | `MarchTests` |
 | 大亂鬥：每個人都是每個人的敵人，站到最後才贏 | `FreeForAllTests` |

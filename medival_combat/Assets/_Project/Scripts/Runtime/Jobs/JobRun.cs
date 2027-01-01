@@ -81,6 +81,18 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
+            if (Duty.Job.Kind == JobKind.BowDuel)
+            {
+                gameObject.AddComponent<BowDuelRun>();
+                return;
+            }
+
+            if (Duty.Job.Kind == JobKind.Butts)
+            {
+                gameObject.AddComponent<ButtsRun>();
+                return;
+            }
+
             if (Duty.Job.Kind == JobKind.Joust)
             {
                 gameObject.AddComponent<JoustRun>();
