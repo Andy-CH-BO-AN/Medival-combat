@@ -20,10 +20,19 @@ namespace MedievalCombat.Tests
     public class SweepTests
     {
         private Scene _scene;
+        private bool _hardcore;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _hardcore = BattleSettings.Hardcore;
+            BattleSettings.Hardcore = false;
+        }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            BattleSettings.Hardcore = _hardcore;
             TestClock.Restore();
             GamePause.Reset();
             Duty.End();

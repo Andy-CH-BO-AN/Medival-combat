@@ -16,14 +16,21 @@ namespace MedievalCombat.Tests
     {
         private MountTestWorld _world;
         private GameObject _host;
+        private bool _hardcore;
         private readonly List<GameObject> _made = new List<GameObject>();
 
         [SetUp]
-        public void SetUp() => _world = new MountTestWorld();
+        public void SetUp()
+        {
+            _world = new MountTestWorld();
+            _hardcore = BattleSettings.Hardcore;
+            BattleSettings.Hardcore = false;
+        }
 
         [TearDown]
         public void TearDown()
         {
+            BattleSettings.Hardcore = _hardcore;
             if (_host != null)
             {
                 Object.Destroy(_host);
@@ -158,8 +165,11 @@ namespace MedievalCombat.Tests
 
             peace.enabled = false; // the bell has rung: he fights now
             MeleeCombatant late = Fighter(Sides.Raiders, new Vector3(-4f, 0f, 0f), 0f);
-            yield return new WaitForSeconds(0.5f);
-            Assert.That((light.IsLit(guard, friend: true), light.IsLit(late, friend: false)), Is.EqualTo((true, true)), "the guard who has taken up arms, and the raider who came later");
+            for (float end = Time.time + 1f; !light.IsLit(guard, friend: true) || !light.IsLit(late, friend: false);)
+            {
+                Assert.That(Time.time, Is.LessThan(end), "the guard who has taken up arms, or the raider who came later, stays dark");
+                yield return null;
+            }
 
             you.Side = Sides.None;
             yield return null;

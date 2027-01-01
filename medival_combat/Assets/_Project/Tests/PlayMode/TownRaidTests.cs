@@ -20,10 +20,19 @@ namespace MedievalCombat.Tests
 
         private Scene _scene;
         private RaidSettings _settings;
+        private bool _hardcore;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _hardcore = BattleSettings.Hardcore;
+            BattleSettings.Hardcore = false;
+        }
 
         [TearDown]
         public void TearDown()
         {
+            BattleSettings.Hardcore = _hardcore;
             TestClock.Restore();
             NavGround.Clear();
             Object.Destroy(_settings);
@@ -70,8 +79,12 @@ namespace MedievalCombat.Tests
             Assert.That(raiders.Length, Is.EqualTo(15));
 
             player.GetComponent<FirstPersonMotor>().Teleport(raiders[0].transform.position + Vector3.right * 6f, 0f);
-            yield return new WaitForSeconds(0.5f);
-            Assert.That(raids.GetComponent<AllegianceLight>().IsLit(raiders[0], friend: false), Is.True, "nobody tells the player that this is a raider");
+            var light = raids.GetComponent<AllegianceLight>();
+            for (float until = Time.time + 1f; !light.IsLit(raiders[0], friend: false);)
+            {
+                Assert.That(Time.time, Is.LessThan(until), "nobody tells the player that this is a raider");
+                yield return null;
+            }
 
             foreach (MeleeCombatant raider in raiders)
             {

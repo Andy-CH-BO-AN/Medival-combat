@@ -20,6 +20,8 @@ namespace MedievalCombat.Battles
         public const float Reach = 30f;
         /// <summary>So often it is looked who has come since, where it is on everybody there is (s).</summary>
         private const float LooksEvery = 0.25f;
+        /// <summary>So near it is noticed (m), and so far from the middle of the view (cosine).</summary>
+        private const float Noticed = 20f, InView = 0.85f;
 
         private static readonly int s_color = Shader.PropertyToID("_Color"), s_night = Shader.PropertyToID("_Night");
         private static AllegianceLight s_shown;
@@ -41,10 +43,10 @@ namespace MedievalCombat.Battles
         private MeleeCombatant _player;
         private bool _everybody, _night;
         private float _nextLook;
-        private int _lit;
+        private int _noticed;
 
-        /// <summary>Somebody glows just now.</summary>
-        public static bool IsSeen => s_shown != null && s_shown._lit > 0;
+        /// <summary>Somebody glows before the player's eyes, near enough to be noticed.</summary>
+        public static bool IsSeen => s_shown != null && s_shown._noticed > 0;
 
         /// <summary>This man glows now, as one of his or as one of theirs.</summary>
         public bool IsLit(MeleeCombatant man, bool friend) => _men.Exists(m => m.Self == man && m.Light != null && m.Light == (friend ? _friend : _enemy));
@@ -133,7 +135,8 @@ namespace MedievalCombat.Battles
                 _known.RemoveWhere(m => m == null);
             }
 
-            _lit = 0;
+            Vector3 ahead = view.transform.forward;
+            _noticed = 0;
             foreach (Man man in _men)
             {
                 if (man.Self == null)
@@ -141,14 +144,15 @@ namespace MedievalCombat.Battles
                     continue;
                 }
 
-                bool near = on && !man.Self.IsDead && (man.Self.transform.position - eye).sqrMagnitude < (Reach + 2f) * (Reach + 2f);
+                Vector3 to = man.Self.transform.position - eye;
+                bool near = on && !man.Self.IsDead && to.sqrMagnitude < (Reach + 2f) * (Reach + 2f);
                 Material light = near ? Of(man) : null;
                 if (light != man.Light)
                 {
                     Wear(man, light);
                 }
 
-                _lit += light != null ? 1 : 0;
+                _noticed += light != null && to.sqrMagnitude < Noticed * Noticed && Vector3.Dot(to, ahead) > InView * to.magnitude ? 1 : 0;
             }
         }
 
@@ -167,7 +171,11 @@ namespace MedievalCombat.Battles
                 }
 
                 part.GetSharedMaterials(_worn);
-                _worn.Remove(man.Light);
+                if (man.Light != null)
+                {
+                    _worn.Remove(man.Light);
+                }
+
                 if (light != null)
                 {
                     _worn.Add(light); // one more than the mesh has parts: drawn over its last, and a soldier is all one
