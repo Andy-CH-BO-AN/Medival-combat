@@ -222,6 +222,8 @@ namespace MedievalCombat.Arena
         private int _turn;
 
         public int Count => _people.Count;
+        /// <summary>Places that are kept free for somebody to come through (in the colosseum's space): who stood there has gone, and who comes to it waits. Null: nowhere.</summary>
+        public Func<Vector3, bool> Cleared { get; set; }
         /// <summary>How many were given a new pose in the last frame, and how many are drawn at all.</summary>
         public int Posed { get; private set; }
         public int Drawn { get; private set; }
@@ -659,7 +661,7 @@ namespace MedievalCombat.Arena
                 person.Moved = 0f;
                 Vector3 off = person.At + Vector3.up - eye;
                 float distance = person.Distance = FarSight.Seems(off, looking);
-                bool shown = distance < person.Range * (person.Shown ? 1.06f : 1f);
+                bool shown = distance < person.Range * (person.Shown ? 1.06f : 1f) && !(Cleared?.Invoke(person.At) ?? false);
                 if (shown != person.Shown)
                 {
                     person.Shown = shown;
@@ -720,6 +722,7 @@ namespace MedievalCombat.Arena
             float ahead = off.x * way.x + off.z * way.z, aside = Mathf.Abs(off.x * way.z - off.z * way.x);
             bool cart = person.Look == Look.Horse;
             person.Blocked = person.Held || (person.Beside?.Blocked ?? (Mathf.Abs(off.y) < 2.4f && ahead > 0f && ahead < (cart ? 2.6f : 1.1f) && aside < (cart ? 1.1f : 0.5f)));
+            person.Blocked |= Cleared != null && !Cleared(person.At) && Cleared(person.At + way * 0.9f);
             if (person.Blocked)
             {
                 return;

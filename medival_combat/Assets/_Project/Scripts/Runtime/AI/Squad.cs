@@ -633,7 +633,9 @@ namespace MedievalCombat.AI
         private float Spacing => Riding ? RidingSpacing : FootSpacing;
         /// <summary>The room it takes up in its ranks, from side to side and from front to back (m).</summary>
         public float Width => Shell != null ? Shell.Width + FootSpacing : Files * Spacing;
-        public float Depth => Shell != null ? Shell.Depth + FootSpacing : Mathf.Ceil(Standing / (float)Files) * Spacing;
+        public float Depth => Shell != null ? Shell.Depth + FootSpacing : DepthIn(Files);
+        /// <summary>The same in open ranks of so many files (m).</summary>
+        public float DepthIn(int files) => Mathf.Ceil(Standing / (float)files) * Spacing;
 
         /// <summary>How far along the way it came somebody stands here: the number of the nearest place; -1: he is not on it.</summary>
         private int AlongTheTrail(Vector3 at)

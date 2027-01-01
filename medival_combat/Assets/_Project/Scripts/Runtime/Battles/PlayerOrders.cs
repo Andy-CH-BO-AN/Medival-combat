@@ -48,7 +48,11 @@ namespace MedievalCombat.Battles
         private const float SightMetres = 220f, NothingInSight = 60f;
         private const int Abreast = 3;
         /// <summary>As many files as a squad has where there is room.</summary>
-        private const int FilesInTheOpen = 6;
+        private const int FilesInTheOpen = 6, FilesInColumn = 2;
+        /// <summary>In a column: from one squad to the next, and how closely his way is remembered and how much of it (m).</summary>
+        private const float ColumnGap = 2f, TrailStep = 1f, TrailMetres = 400f;
+        /// <summary>Whoever falls in waits no further than this behind where he set out (m).</summary>
+        private const float FallsInBehind = 8f;
         /// <summary>Where nobody can stand at what he points at, they stand up to this much nearer to him (m).</summary>
         private const float ShortOf = 14f;
 
@@ -94,17 +98,28 @@ namespace MedievalCombat.Battles
         /// <summary>One that has been told to close up can be told to open up anywhere.</summary>
         private bool CanForm(Squad squad) => !IsArchers(squad) && (squad.Formed == Forming.Close || _tactics.Allows(squad));
 
-        /// <summary>Those who follow ride or walk two by two, one squad behind the other: through a street and a gate.</summary>
+        /// <summary>
+        /// Those who follow ride or walk two by two, one squad behind the other, the way he has gone: through a street and a
+        /// gate. Each stays where it is until it is its turn to fall in.
+        /// </summary>
         public bool InColumn
         {
             get => _inColumn;
             set
             {
+                if (value == _inColumn)
+                {
+                    return;
+                }
+
                 _inColumn = value;
-                _squads.ForEach(s => s.FilesAtMost = value ? 2 : FilesInTheOpen);
+                _trail.Clear();
+                _squads.ForEach(s => s.FilesAtMost = FilesInTheOpen);
             }
         }
         private bool _inColumn;
+        /// <summary>The way he has gone since they ride in a column, oldest first.</summary>
+        private readonly List<Vector3> _trail = new List<Vector3>();
 
         public static readonly Group[] Groups = { Group.All, Group.Foot, Group.Archers, Group.Riders, Group.Mine };
 
@@ -319,8 +334,14 @@ namespace MedievalCombat.Battles
         {
             _nextFollow = Time.time + FollowEvery;
             List<Squad> squads = Of(Group.All).FindAll(s => s.Order == SquadOrder.Follow || (more != null && more.Contains(s)));
+            if (_inColumn)
+            {
+                FollowInColumn(squads);
+                return;
+            }
+
             Vector3 at = _player.transform.position;
-            foreach ((Squad squad, float aside, float back) in Rows(squads, _inColumn ? 1 : Abreast))
+            foreach ((Squad squad, float aside, float back) in Rows(squads))
             {
                 float gap = squad.Riding || _player.Ride != null ? RidingBehind : Behind;
                 if (squad.Shell != null && _player.Ride == null && Mathf.Approximately(back, 0f) && Mathf.Abs(aside) < 1f)
@@ -335,6 +356,61 @@ namespace MedievalCombat.Battles
             }
         }
 
+        /// <summary>One squad after the other on the way he has gone. Whoever is not on his way yet stands by until the one before him has gone past.</summary>
+        private void FollowInColumn(List<Squad> squads)
+        {
+            Remember();
+            float gone = (_trail.Count - 1) * TrailStep, back = _player.Ride != null ? RidingBehind : Behind;
+            foreach (Squad squad in squads.OrderBy(s => s.Riding ? 2 : IsArchers(s) ? 1 : 0))
+            {
+                float his = back;
+                back += squad.DepthIn(FilesInColumn) + ColumnGap;
+                if (squad.FilesAtMost > FilesInColumn && gone < his - Flat(squad.Centre - _trail[0]).magnitude)
+                {
+                    if (squad.Order != SquadOrder.Follow)
+                    {
+                        squad.Obey(SquadOrder.Follow, squad.Order == SquadOrder.Hold ? squad.Post : squad.Centre, squad.Facing); // he stands by
+                    }
+
+                    continue;
+                }
+
+                squad.FilesAtMost = FilesInColumn;
+                (Vector3 place, Vector3 way) = OnTheTrail(his);
+                if (NavGround.Current == null || NavGround.Current.TryPlace(place, squad.Riding, out place))
+                {
+                    squad.Obey(SquadOrder.Follow, place, way);
+                }
+            }
+        }
+
+        private void Remember()
+        {
+            Vector3 at = _player.transform.position;
+            if (_trail.Count == 0)
+            {
+                _trail.Add(at);
+            }
+
+            for (Vector3 on = at - _trail[^1]; Flat(on).magnitude >= TrailStep; on = at - _trail[^1])
+            {
+                _trail.Add(_trail[^1] + on * (TrailStep / Flat(on).magnitude));
+            }
+
+            if (_trail.Count > TrailMetres / TrailStep)
+            {
+                _trail.RemoveRange(0, _trail.Count - Mathf.RoundToInt(TrailMetres / TrailStep));
+            }
+        }
+
+        /// <summary>So far behind him on the way he has gone, and the way on from there. Before its beginning: a little behind that, in line with it.</summary>
+        private (Vector3 at, Vector3 way) OnTheTrail(float back)
+        {
+            int last = _trail.Count - 1, at = last - Mathf.RoundToInt(back / TrailStep), from = Mathf.Clamp(at, 0, last), to = Mathf.Min(from + 3, last);
+            Vector3 way = to > from ? Flat(_trail[to] - _trail[from]).normalized : _heading;
+            return (_trail[from] - way * (at < 0 ? Mathf.Min(-at * TrailStep, FallsInBehind) : 0f), way);
+        }
+
         private bool Hold(List<Squad> squads)
         {
             Transform eye = _player.ViewAnchor != null ? _player.ViewAnchor : _player.transform;
@@ -342,7 +418,7 @@ namespace MedievalCombat.Battles
             facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : _player.transform.forward;
             Vector3 aimed = InSight(eye);
             bool any = false;
-            foreach ((Squad squad, float aside, float back) in Rows(squads, Abreast))
+            foreach ((Squad squad, float aside, float back) in Rows(squads))
             {
                 if (!Before(aimed, facing, squad, out Vector3 middle) || !Reach(middle, Beside(middle, facing, aside, back), squad.Riding, out Vector3 place))
                 {
@@ -414,16 +490,16 @@ namespace MedievalCombat.Battles
         }
 
         /// <summary>Side by side, those on foot before the archers and the riders last, a few to a row.</summary>
-        private static List<(Squad squad, float aside, float back)> Rows(List<Squad> squads, int abreast)
+        private static List<(Squad squad, float aside, float back)> Rows(List<Squad> squads)
         {
             var places = new List<(Squad, float, float)>();
             float back = 0f;
             foreach (IGrouping<int, Squad> kind in squads.GroupBy(s => s.Riding ? 2 : IsArchers(s) ? 1 : 0).OrderBy(g => g.Key))
             {
                 List<Squad> all = kind.ToList();
-                for (int first = 0; first < all.Count; first += abreast)
+                for (int first = 0; first < all.Count; first += Abreast)
                 {
-                    List<Squad> row = all.GetRange(first, Mathf.Min(abreast, all.Count - first));
+                    List<Squad> row = all.GetRange(first, Mathf.Min(Abreast, all.Count - first));
                     float apart = row.Max(s => s.Width) + 2f;
                     for (int i = 0; i < row.Count; i++)
                     {

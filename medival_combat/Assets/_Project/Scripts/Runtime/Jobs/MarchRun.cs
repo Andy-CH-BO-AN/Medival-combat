@@ -21,25 +21,70 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class MarchRun : SweepRun
     {
-        /// <summary>The street of the gate they leave by.</summary>
-        private const int Street = 0;
         /// <summary>They ride two abreast as far as this outside the wall (m).</summary>
         private const float Clear = 45f;
         /// <summary>The crowd stands so far from the houses, and one from the next (m).</summary>
         private const float FromTheHouses = 1.9f, Apiece = 2.4f;
         private const float CheersEvery = 3.2f, IsHome = 16f;
         private const int PerCamp = 15;
+        /// <summary>He stands on the other side of the mouth of the street and sees them ride by: so far from its middle and from the sand (m).</summary>
+        private const float HeBeside = 15f, HeD = 50f;
 
+        /// <summary>Outside they draw up so many squads abreast, from the middle of one to the next, from one row to the next, and the first this far from the sand (m).</summary>
+        private const int AbreastOutside = 3;
+        private const float ApartOutside = 28f, RowsOutside = 15f, FrontD = 232f;
+        /// <summary>In the column one pair stands so far behind the other (m), starts so long after it (s), and rides so fast (m/s).</summary>
+        private const float Pairs = 5f, PairsEvery = 0.45f, Pace = 6.5f;
+        /// <summary>The people of the city leave so much room to either side of the column (m).</summary>
+        private const float KeepsClear = 3.5f;
+        /// <summary>From here on each goes to his place in the line (m from the sand); and on the way he minds nobody further off than this (m).</summary>
+        private const float FromTheGateD = RomanCityLayout.WallD + 12f, MindsWithin = 10f;
+
+        /// <summary>Back in town he is once he is as near to the wall as this; and a squad stands where it is to when it is this close (m).</summary>
+        private const float ComesBack = 15f, InPlace = 8f;
+
+        /// <summary>Those who still wait on the plaza for their turn, with the place they keep, and those who are on their way or stand outside already.</summary>
+        private readonly List<(Squad squad, Vector3 post)> _waiting = new List<(Squad, Vector3)>();
+        private readonly List<(Squad squad, Vector3 post)> _outside = new List<(Squad, Vector3)>();
+        /// <summary>He is at the gate this near to the wall (m); and for one who got lost on the way out they do not wait longer than this after the last has set out (s).</summary>
+        private const float AtTheGate = 10f, LostAfter = 90f;
+        /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
+        private const float StaysWith = 150f;
+        private Pack _camp;
+        /// <summary>Those on their way back, and the place of their squad.</summary>
+        private readonly List<(DuelistBrain man, Squad squad, Vector3 place)> _homing = new List<(DuelistBrain, Squad, Vector3)>();
+        /// <summary>They ride back this fast (m/s), three abreast so far apart, and this near to his squad's place each looks for his own (m).</summary>
+        private const float HomePace = 9f, HomeLanes = 2.4f, HomeFrom = 22f;
+        private int _sent;
+        private float _sentAt;
+        /// <summary>Those who stand in the column yet, the foremost first; and all who have not got to the gate.</summary>
+        private readonly List<(DuelistBrain man, Squad squad)> _column = new List<(DuelistBrain, Squad)>();
+        private readonly List<(DuelistBrain man, Squad squad)> _riding = new List<(DuelistBrain, Squad)>();
+        private bool _saidSo;
         private Onlookers _crowd;
+        private RomanStreetFolk _folk;
         private float _nextCheer;
         private bool _inTown, _goesHome;
+
+        /// <summary>All who went out by themselves stand in their ranks before the gate.</summary>
+        public bool AreDrawnUp => _waiting.Count == 0 && _outside.Count > 0 && _outside.All(s => !Keeps(s)
+            || (Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f && RidersOf(s.squad).All(man => FarOf(PlaceOf(man.Self)) > RomanCityLayout.WallD)));
+
+        /// <summary>He has come to the gate, and they ride from camp to camp by themselves.</summary>
+        public bool HasSetOut { get; private set; }
+
+        /// <summary>The camp they all go for; null: none is left.</summary>
+        public Vector3? GoesFor => _camp != null && _camp.Standing > 0 ? _camp.Squad.Centre : (Vector3?)null;
+
+        /// <summary>Just outside the gate.</summary>
+        public Vector3 Gate => Country.On(InTheStreet(RomanCityLayout.WallD + 8f));
 
         /// <summary>Within the gate, where the crowd waits for them.</summary>
         public Vector3 Home => Country.On(InTheStreet(125f));
 
         private static Vector2 InTheStreet(float metres)
         {
-            Vector3 p = L.Point(RomanCityLayout.MainStreets[Street].Theta, metres);
+            Vector3 p = L.Point(RomanCityLayout.MainStreets[WayOut.Street].Theta, metres);
             return new Vector2(p.x, p.z);
         }
 
@@ -63,28 +108,76 @@ namespace MedievalCombat.Jobs
 
         protected override bool Camps => true;
 
-        /// <summary>The arena lies behind him: they fill the plaza to both sides.</summary>
-        protected override float BackAtMost => 6f;
+        /// <summary>In pairs on the line they will ride along, round the arena, the first before the street.</summary>
+        protected override (Vector3 at, Vector3 facing)? StandsAt(int number)
+        {
+            (Vector3 at, Vector3 facing) = WayOut.Behind(number / 2 * Pairs, number % 2 == 0 ? -WayOut.Lane : WayOut.Lane);
+            if (!Ground.TryPlace(Country.On(new Vector2(at.x, at.z)), true, out Vector3 place, 2f))
+            {
+                Debug.LogWarning($"[{GetType().Name}] nobody can stand in the column at {at}");
+                place = Country.On(new Vector2(at.x, at.z));
+            }
+
+            return (place, facing);
+        }
+
+        protected override void Came(DuelistBrain man, Squad squad, int number) => FallIn(man, squad, number);
+
+        private void FallIn(DuelistBrain man, Squad squad, int number)
+        {
+            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, Winds = true, PushesOn = true, PassesBy = Player };
+            _column.Add((man, squad));
+            _riding.Add((man, squad));
+        }
 
         /// <summary>From one camp to the next is a long way.</summary>
         protected override float WithoutHim => 900f;
 
         protected override IEnumerator Prepare()
         {
+            _folk = FindAnyObjectByType<Colosseum>()?.Folk;
+            if (_folk != null)
+            {
+                _folk.Cleared = at => WayOut.IsOnIt(at, KeepsClear);
+            }
+
+            if (Player.Ride != null)
+            {
+                float beside = RomanCityLayout.Step(RomanCityLayout.MainStreets[WayOut.Street].Theta, HeBeside, HeD);
+                Vector3 at = L.Point(beside, HeD), to = -L.Tangent(beside);
+                Player.Ride.Motor.Place(Country.On(new Vector2(at.x, at.z)) + Vector3.up * 0.05f, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            }
+
             yield return base.Prepare();
             Stock stock = Stock.Found;
             int[] looks = Bouts.MenOf(Country.Town).Select(stock.Soldiers.Find).ToArray();
             _crowd = gameObject.AddComponent<Onlookers>();
-            float aside = RomanCityLayout.MainStreets[Street].Width * 0.5f - FromTheHouses;
+            float aside = RomanCityLayout.MainStreets[WayOut.Street].Width * 0.5f - FromTheHouses;
             _crowd.Line(Ground, Country.On(InTheStreet(RomanCityLayout.PlazaD + 2f)), Country.On(InTheStreet(RomanCityLayout.OuterD)), aside, Apiece, stock.Soldiers, looks, stock.Materials.Shadow);
         }
 
         protected override void Begin()
         {
-            base.Begin();
             RideInColumn(true);
+            Orders.enabled = true;
+            foreach (Squad squad in Troop)
+            {
+                if (squad.Order != SquadOrder.Hold)
+                {
+                    squad.Obey(SquadOrder.Hold, squad.Centre, Ahead); // whom he has hired: from beside him they close the column
+                    int number = 0;
+                    foreach (DuelistBrain man in RidersOf(squad).ToList())
+                    {
+                        FallIn(man, squad, number++);
+                    }
+                }
+
+                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other.Centre) : (Vector3?)null; // whenever they see to it themselves
+                _waiting.Add((squad, squad.Post));
+            }
+
             SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
-            Tell("帶他們從大街出東北門　　1 跟我走　2 守準心指的地方　3 進攻　4 楔形陣　Tab 分開指揮騎兵和弓手", 18f);
+            Tell("各隊自己走大街出東北門，在門外列陣，等你到門口就出征", 14f);
         }
 
         // ------------------------------------------------------------------ while it goes on
@@ -93,12 +186,15 @@ namespace MedievalCombat.Jobs
         {
             Vector3 at = PlaceOf(Player);
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
-            if (!Player.IsDead && far < RomanCityLayout.WallD + Clear != _inTown)
+            SendOut();
+            LeadThemselves(far);
+            RideHome();
+            if (!Player.IsDead && (_inTown ? far > RomanCityLayout.WallD + Clear && AreAllOut() : far < RomanCityLayout.WallD + ComesBack))
             {
                 RideInColumn(!_inTown);
             }
 
-            if (_inTown && far > RomanCityLayout.PlazaD - 10f && far < RomanCityLayout.WallD && Time.time > _nextCheer)
+            if (_inTown && far < RomanCityLayout.WallD && far > RomanCityLayout.PlazaD - 10f && Time.time > _nextCheer)
             {
                 _nextCheer = Time.time + CheersEvery;
                 _crowd.Shout(1f);
@@ -107,12 +203,252 @@ namespace MedievalCombat.Jobs
             base.Look();
         }
 
+        /// <summary>He still does as he was told when they set out, and nothing else since.</summary>
+        private static bool Keeps((Squad squad, Vector3 post) his) =>
+            his.squad.Standing > 0 && his.squad.Order == SquadOrder.Hold && Flat(his.squad.Post - his.post).sqrMagnitude < 1f;
+
+        private static float FarOf(Vector3 place)
+        {
+            RomanCityLayout.Locate(place.x, place.z, out _, out float far);
+            return far;
+        }
+
+        private static IEnumerable<DuelistBrain> RidersOf(Squad squad) => squad.Members.Where(man => man != null && IsStanding(man.Self));
+
+        /// <summary>
+        /// One squad after the other rides down the street two by two and out at the gate, without him, and draws up there. Each of them
+        /// keeps to his lane (<see cref="WayOut"/>): in ranks they would push each other into the arch. Whoever gets another order from him does that instead.
+        /// </summary>
+        private void SendOut()
+        {
+            _waiting.RemoveAll(s => !Keeps(s));
+            _column.RemoveAll(c => c.man == null || !IsStanding(c.man.Self) || c.man.Errand == null);
+            if (_column.Count > 0 && Time.time >= _sentAt + PairsEvery)
+            {
+                _sentAt = Time.time;
+                int pair = Mathf.Min(2, _column.Count);
+                _column.GetRange(0, pair).ForEach(c => c.man.Errand.Pace = Pace);
+                _column.RemoveRange(0, pair);
+            }
+
+            foreach ((Squad squad, Vector3 post) his in _waiting.Where(s => _column.All(c => c.squad != s.squad)).ToList())
+            {
+                _waiting.Remove(his);
+                (Vector3 place, Vector3 facing) = Outside(_sent++);
+                his.squad.Obey(SquadOrder.Hold, place, facing);
+                _outside.Add((his.squad, place));
+            }
+
+            _riding.RemoveAll(r =>
+            {
+                bool rides = r.man != null && IsStanding(r.man.Self);
+                bool told = r.squad.Order == SquadOrder.Follow || (r.squad.Order == SquadOrder.Hold && !_waiting.Concat(_outside).Any(s => s.squad == r.squad && Keeps(s)));
+                if (rides && !told && FarOf(PlaceOf(r.man.Self)) < FromTheGateD)
+                {
+                    if (Player.Ride != null && r.man.Self.Ride != null && Apart(PlaceOf(r.man.Self), PlaceOf(Player)) < MindsWithin)
+                    {
+                        r.man.Self.Ride.GoBy(Player.Ride.Health); // he stands in the gate, and they have to get out
+                    }
+
+                    return false;
+                }
+
+                if (rides)
+                {
+                    r.man.Errand = null; // he goes to his place among the others
+                }
+
+                return true;
+            });
+
+            if (_riding.Count == 0 && _folk != null)
+            {
+                _folk.Cleared = null; // the street is theirs again
+            }
+
+            if (!_saidSo && AreDrawnUp)
+            {
+                _saidSo = true;
+                Tell("門外列好陣了，你到門口他們就出征", 18f);
+            }
+        }
+
+        /// <summary>
+        /// Once he is at the gate and they stand in line they go for the nearest camp, all of them together, and when that is down for
+        /// the next, the one with the chief last. Whoever gets an order from him does that, until he is told to attack again.
+        /// </summary>
+        private void LeadThemselves(float far)
+        {
+            if (!HasSetOut && _waiting.Count == 0 && (AreDrawnUp || Time.time > _sentAt + LostAfter) && far > RomanCityLayout.WallD - AtTheGate && !Player.IsDead)
+            {
+                HasSetOut = true;
+                _camp = null; // the nearest from here, not from the plaza
+                ChooseCamp();
+                foreach ((Squad squad, Vector3 post) his in _outside.Where(Keeps).ToList())
+                {
+                    his.squad.Gallops = true; // it is a long way
+                    his.squad.Formed = Forming.AsItSees;
+                    his.squad.Release();
+                }
+
+                SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
+                Tell("出征！他們自己一個一個營地打　　1 跟我走　2 守準心指的地方　3 讓他們自己打　4 楔形陣　Tab 換一群人", 18f);
+            }
+
+            if (_camp != null && _camp.Standing > 0)
+            {
+                return;
+            }
+
+            bool hadOne = _camp != null;
+            ChooseCamp();
+            if (hadOne && HasSetOut && _camp != null && Troop.Any(LeadsItself))
+            {
+                Tell(_camp == Packs[^1] ? "這個營地清掉了，他們往最後一個去，頭子在那裡" : "這個營地清掉了，他們往下一個去", 8f);
+            }
+        }
+
+        private void ChooseCamp()
+        {
+            Vector3 from = Middle();
+            _camp = Packs.Where(pack => pack.Standing > 0).OrderBy(pack => pack == Packs[^1] ? 1 : 0).ThenBy(pack => Apart(pack.Squad.Centre, from)).FirstOrDefault();
+        }
+
+        /// <summary>From one place outside to another: where to ride first, so that they keep round the city and do not go in at one gate and out at another.</summary>
+        private Vector3 Around(Vector3 from, Vector3 to)
+        {
+            const int looks = 16;
+            const float keepsOff = 10f, roundD = RomanCityLayout.WallD + 22f, step = 27f, north = 90f; // on the road that goes round the wall, which has none in the north: there is the river
+            if (FarOf(from) < RomanCityLayout.WallD)
+            {
+                return Gate;
+            }
+
+            bool crosses = false;
+            for (int i = 1; i < looks && !crosses; i++)
+            {
+                crosses = FarOf(Vector3.Lerp(from, to, (float)i / looks)) < RomanCityLayout.WallD + keepsOff;
+            }
+
+            if (!crosses || FarOf(to) < RomanCityLayout.WallD)
+            {
+                return to;
+            }
+
+            RomanCityLayout.Locate(from.x, from.z, out float here, out _);
+            RomanCityLayout.Locate(to.x, to.z, out float there, out _);
+            float left = Mathf.Repeat(there * Mathf.Rad2Deg - north, 360f) - Mathf.Repeat(here * Mathf.Rad2Deg - north, 360f);
+            for (float turn = step; turn < Mathf.Abs(left); turn += step * 0.5f)
+            {
+                Vector3 at = L.Point(here + Mathf.Sign(left) * turn * Mathf.Deg2Rad, roundD);
+                if (Country.TryPlace(Ground, new Vector2(at.x, at.z), true, out Vector3 place))
+                {
+                    return place;
+                }
+            }
+
+            return to;
+        }
+
+        /// <summary>When all is done they ride back to their places before the gate, each for himself along the way of his squad.</summary>
+        private void SendHome()
+        {
+            int number = 0;
+            foreach (Squad squad in Troop.FindAll(LeadsItself))
+            {
+                (Vector3 place, Vector3 facing) = Outside(number++);
+                List<Vector3> corners = CornersTo(squad.Centre, place);
+                squad.Obey(SquadOrder.Hold, place, facing);
+                int rank = 0;
+                foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
+                {
+                    man.Errand = new WayHome(corners, (rank++ % 3 - 1) * HomeLanes) { Pace = HomePace, Sight = MindsWithin, PushesOn = true }; // past the horses that are left without a rider
+                    _homing.Add((man, squad, place));
+                }
+            }
+        }
+
+        /// <summary>All the corners of the way there, round the city.</summary>
+        private List<Vector3> CornersTo(Vector3 from, Vector3 place)
+        {
+            const int legs = 16;
+            var corners = new List<Vector3>();
+            var way = new List<Vector3>();
+            for (int i = 0; i < legs; i++)
+            {
+                Vector3 next = Around(from, place);
+                if (Ground.TryFindWay(from, next, true, way))
+                {
+                    corners.AddRange(way);
+                }
+
+                from = next;
+                if (Apart(next, place) < 1f)
+                {
+                    break;
+                }
+            }
+
+            corners.Add(place);
+            return corners;
+        }
+
+        private void RideHome() => _homing.RemoveAll(h =>
+        {
+            bool rides = h.man != null && IsStanding(h.man.Self);
+            if (rides && Keeps((h.squad, h.place)) && Apart(PlaceOf(h.man.Self), h.place) > HomeFrom)
+            {
+                return false;
+            }
+
+            if (rides)
+            {
+                h.man.Errand = null; // he takes his place among the others, or does as he has been told
+            }
+
+            return true;
+        });
+
+        private static bool LeadsItself(Squad squad) => squad.Standing > 0 && squad.Order == SquadOrder.None;
+
+        /// <summary>The middle of those who lead themselves, or before they do of all.</summary>
+        private Vector3 Middle()
+        {
+            List<Squad> squads = Troop.FindAll(LeadsItself);
+            squads = squads.Count > 0 ? squads : Troop.FindAll(squad => squad.Standing > 0);
+            return squads.Count == 0 ? PlaceOf(Player) : squads.Aggregate(Vector3.zero, (sum, squad) => sum + squad.Centre) / squads.Count;
+        }
+
+        /// <summary>It goes for the camp they all go for, or for one that it has to do with already.</summary>
+        private bool GoesAt(Squad squad, Squad other) =>
+            (_camp != null && other == _camp.Squad) || Packs.Any(pack => pack.Squad == other && pack.Roused && !pack.Beaten && Apart(squad.Centre, other.Centre) < StaysWith);
+
+        /// <summary>The place of this squad, by number, in the line before the gate: the first in the middle of the front, then right and left of it, then the next row.</summary>
+        private (Vector3 place, Vector3 facing) Outside(int number)
+        {
+            Vector2 gate = InTheStreet(RomanCityLayout.WallD), front = InTheStreet(FrontD), on = (front - gate).normalized;
+            int place = number % AbreastOutside;
+            float aside = (place + 1) / 2 * (place % 2 == 0 ? -1f : 1f) * ApartOutside;
+            Vector2 wanted = front - on * (number / AbreastOutside * RowsOutside) + new Vector2(on.y, -on.x) * aside;
+            if (!Country.TryPlace(Ground, wanted, true, out Vector3 at))
+            {
+                Debug.LogWarning($"[{GetType().Name}] no squad can stand at {wanted} before the gate");
+                at = Country.On(front);
+            }
+
+            return (at, new Vector3(on.x, 0f, on.y));
+        }
+
+        /// <summary>Nobody who follows him or is on his way out is still in the street or the gate.</summary>
+        private bool AreAllOut() => _waiting.Count == 0 && Troop.All(squad =>
+            squad.Standing == 0 || (squad.Order != SquadOrder.Follow && !_outside.Any(s => s.squad == squad && Keeps(s))) || FarOf(squad.Centre) > RomanCityLayout.WallD + squad.DepthIn(2));
+
         /// <summary>Through the street and the gate two by two; outside they spread, and the heavy ones close up in a wedge.</summary>
         private void RideInColumn(bool column)
         {
             _inTown = column;
             Orders.InColumn = column;
-            foreach (Squad squad in Heavy)
+            foreach (Squad squad in Heavy.Where(squad => squad.Order != SquadOrder.None)) // the others see for themselves
             {
                 squad.Formed = column ? Forming.Loose : Forming.Close;
             }
@@ -132,8 +468,8 @@ namespace MedievalCombat.Jobs
             else if (!_goesHome)
             {
                 _goesHome = true;
-                Orders.Give(PlayerOrders.Command.Follow);
-                Tell("都打完了。帶他們回東北門，讓大家看看你們", 10f);
+                SendHome();
+                Tell("都打完了，他們自己騎回東北門。你也回城裡，讓大家看看你們", 12f);
             }
         }
 

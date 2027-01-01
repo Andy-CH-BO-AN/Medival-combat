@@ -55,8 +55,12 @@ namespace MedievalCombat.Jobs
         protected List<Squad> Troop { get; } = new List<Squad>();
         /// <summary>Those of them who are to break a line.</summary>
         protected List<Squad> Heavy { get; } = new List<Squad>();
-        /// <summary>The last of his own stand no further than this behind him before they set out (m), and to the sides if there is no room.</summary>
-        protected virtual float BackAtMost => float.PositiveInfinity;
+        /// <summary>Where this man of his, by number, stands before they set out, and which way he looks. Null: with his squad, behind the one before it.</summary>
+        protected virtual (Vector3 at, Vector3 facing)? StandsAt(int number) => null;
+        /// <summary>He has come.</summary>
+        protected virtual void Came(DuelistBrain man, Squad squad, int number)
+        {
+        }
         /// <summary>How many bands there are, and how many still have somebody.</summary>
         public int Bands => _packs.Count;
         public int BandsLeft => _packs.Count(pack => pack.Standing > 0);
@@ -79,7 +83,7 @@ namespace MedievalCombat.Jobs
             return Enumerable.Range(0, bands).Select(i => round[Mathf.RoundToInt((i + 0.5f) * (round.Length - 1) / bands)]); // not the last: it lies before the gate
         }
 
-        /// <summary>They stay where they are until somebody comes, and do not ride to and fro.</summary>
+        /// <summary>They stay where they are until somebody comes, and do not ride to and fro; and they fight to the last man.</summary>
         protected virtual bool Camps => false;
 
         protected override IEnumerator Prepare()
@@ -144,6 +148,7 @@ namespace MedievalCombat.Jobs
 
             (int melee, int archers, int heavy) = Shares(men);
             float back = 6f;
+            int number = 0;
             foreach ((int count, Foe[] kinds) in new[] { (heavy, who.Heavy), (melee, who.Melee), (archers, who.Archers) })
             {
                 int squads = Mathf.CeilToInt(count / 10f);
@@ -151,14 +156,16 @@ namespace MedievalCombat.Jobs
                 {
                     int from = count * s / squads, size = count * (s + 1) / squads - from;
                     Squad squad = Host.Raise(Sides.Townsfolk);
-                    List<Vector3> places = Rank(size, true, Mathf.Min(back, BackAtMost));
+                    (Vector3 at, Vector3 facing)? first = StandsAt(number);
+                    List<Vector3> places = first == null ? Rank(size, true, back) : null;
                     for (int i = 0; i < size; i++)
                     {
-                        Raise(squad, kinds[(from + i) % kinds.Length], places[i], Ahead);
+                        (Vector3 at, Vector3 facing) = StandsAt(number) ?? (places[i], Ahead);
+                        Came(Raise(squad, kinds[(from + i) % kinds.Length], at, facing), squad, number++);
                         yield return null;
                     }
 
-                    squad.Obey(SquadOrder.Hold, places[0], Ahead);
+                    squad.Obey(SquadOrder.Hold, first?.at ?? places[0], first?.facing ?? Ahead);
                     Troop.Add(squad);
                     if (kinds == who.Heavy)
                     {
@@ -242,7 +249,7 @@ namespace MedievalCombat.Jobs
                 return;
             }
 
-            if (pack != Last && Last.Standing > 0 && standing <= pack.First * RunsAt)
+            if (!Camps && pack != Last && Last.Standing > 0 && standing <= pack.First * RunsAt)
             {
                 pack.Beaten = true;
                 Tell("剩下的逃去報信了！追上他們，不然下一隊會有更多人", 6f);
