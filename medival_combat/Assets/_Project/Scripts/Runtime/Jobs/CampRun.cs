@@ -84,7 +84,7 @@ namespace MedievalCombat.Jobs
         protected override string Says(out Vector3? goal)
         {
             goal = _known ? _chief.IsDead ? (Vector3?)null : _chief.transform.position : Site.Position;
-            return !_known ? "沿著路走，強盜的營地就在前面" : $"強盜 {BanditsStanding} / {Bandits.Count}　　{(_chief.IsDead ? "頭子死了" : "頭子還活著")}　　同伴 {PartyStanding}";
+            return !_known ? "沿著路走，強盜的營地就在前面" : $"強盜 {BanditsStanding} / {Bandits.Count}　　{(_chief.IsDead ? "頭子死了" : "頭子還活著")}";
         }
     }
 }

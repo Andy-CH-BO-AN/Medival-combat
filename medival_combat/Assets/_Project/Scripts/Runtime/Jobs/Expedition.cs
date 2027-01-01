@@ -83,7 +83,7 @@ namespace MedievalCombat.Jobs
             Player.Health.Died += (_, _) => _fellAt = Time.time;
             _screen = gameObject.AddComponent<SettlementScreen>();
             _spectator = gameObject.AddComponent<Spectator>();
-            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders);
+            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders).With(() => _ready ? _party : null);
 
             var raids = FindAnyObjectByType<TownRaids>(); // no raid comes while he is on duty, but it knows the ground
             _who = raids.Settings;
@@ -262,7 +262,7 @@ namespace MedievalCombat.Jobs
 
             MenuStyle.Fit();
             _line ??= new GUIStyle(MenuStyle.Row) { fontSize = 26, alignment = TextAnchor.MiddleCenter };
-            MenuStyle.Word(new Rect(0f, 40f, MenuStyle.Width, 36f), Says(out Vector3? goal), _line, 0.85f);
+            MenuStyle.Word(new Rect(0f, 40f, MenuStyle.Width, 36f), Says(out Vector3? goal) + $"　　同伴 {PartyStanding} / {_party.Count}", _line, 0.85f);
             if (_spectator.enabled)
             {
                 MenuStyle.Word(new Rect(0f, MenuStyle.Height - 80f, MenuStyle.Width, 36f), "你倒下了，正在看同伴作戰　　A、D 換人", _line, 0.7f);

@@ -121,6 +121,10 @@ namespace MedievalCombat.Jobs
             {
                 says.Add($"完成 {job.Completion} 枚，活著回來再加 {job.Survival} 枚；每 {Payslip.DamagePerCoin:0} 點傷害 1 枚，每殺一人 {Payslip.PerKill} 枚。");
                 says.Add("就算失敗，傷害和殺敵的錢照給。");
+                if (job.HasMates)
+                {
+                    small = $"完成時，友軍活得越多、隊友打得越好，報酬越高：最多再加 {Mathf.FloorToInt(job.Completion * (1f + Payslip.OfCompletion))} 枚。";
+                }
             }
 
             show(job.Title, says.ToArray(), new MenuList()
