@@ -25,10 +25,14 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _AtNight: 0.45
+    - _Cover: 0.6
     - _FadeFrom: 26
     - _FadeTo: 30
-    - _Power: 2.4
-    - _Strength: 1.6
+    - _FarStrength: 1.8
+    - _Night: 0
+    - _Power: 3.5
+    - _Strength: 0.8
     m_Colors:
     - _Color: {r: 0.24, g: 0.61, b: 1, a: 1}
   m_BuildTextureStacks: []

@@ -112,6 +112,7 @@ namespace MedievalCombat.Jobs
             _heading = Flat(Player.transform.forward).normalized;
             yield return Gather();
             yield return Prepare();
+            AllegianceLight.OnAll(gameObject, Player, Stock.Found.Soldiers.AllegianceLight);
             _ready = true;
         }
 

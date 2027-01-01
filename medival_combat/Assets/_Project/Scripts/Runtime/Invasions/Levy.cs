@@ -43,7 +43,7 @@ namespace MedievalCombat.Invasions
             (brain.Host, brain.Seed, brain.Profile, brain.ThinkEvery) = (Host, Random.Next(1, int.MaxValue), _profile, 0.1f);
             squad.Add(brain);
             _thrift.Watch(new[] { man });
-            _lights.Add(man, Sides.AreFriends(man, Player));
+            _lights.Add(man);
             man.Health.Died += (_, _) => _fallen.Add(man);
             return brain;
         }

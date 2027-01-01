@@ -130,6 +130,11 @@ namespace MedievalCombat.Raids
             yield return NavGround.Prepare(_plan.Ground);
             _preparing = false;
             _ground = NavGround.Current;
+            if (Jobs.Duty.Job == null || Jobs.Duty.Job.Kind == Jobs.JobKind.Defence) // every other job sees to it itself
+            {
+                AllegianceLight.OnAll(gameObject, _player, Jobs.Stock.Found.Soldiers.AllegianceLight);
+            }
+
             if (Jobs.Duty.Job == null)
             {
                 gameObject.AddComponent<CampDwellers>().Settle(this, _plan.Camp, _player);

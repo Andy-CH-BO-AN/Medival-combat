@@ -237,7 +237,7 @@ namespace MedievalCombat.UI
             Hint.Ladder => Climber.Find(_fighter) != null,
             Hint.Rungs => _fighter.OnLadder != null,
             Hint.Couch => _fighter.CanCouch,
-            Hint.Sides => _fighter.Side is Combat.Sides.First or Combat.Sides.Second && !BattleSettings.Hardcore,
+            Hint.Sides => AllegianceLight.IsSeen,
             Hint.Tired => !_fighter.HasBow && _fighter.Stamina != null && _fighter.Stamina.Current < _fighter.BlockStaminaCost,
             Hint.Hurt => _fighter.Health != null && _fighter.Health.Current < _fighter.Health.Max * 0.67f,
             Hint.Lean => CueSettings.Style == CueStyle.Body && IsSeen(Hint.Swing) && _fighter.Ride == null && _fighter.Weapon != null && _fighter.Weapon.AllowsSwings,
@@ -343,7 +343,7 @@ namespace MedievalCombat.UI
             Hint.Rungs => (pad ? "左搖桿上下爬，按 A 放手" : "W、S 上下爬，空白鍵放手")
                 + (!_fighter.ShieldActive ? "" : pad ? "，按住 LT 舉盾護頭" : "，按住右鍵舉盾護頭"),
             Hint.Couch => pad ? "按住 RB 把騎槍放平" : "按住 Q 把騎槍放平",
-            Hint.Sides => "發藍光的是自己人，發橘光的是敵人",
+            Hint.Sides => "邊緣發藍光的是自己人，發橘光的是敵人",
             Hint.Tired when CueSettings.Style == CueStyle.Signs || _fighter.Ride != null => "準心下的線斷開：快擋不住了",
             Hint.Tired => "刀往下垂、手在抖：快擋不住了",
             Hint.Lean => "刀往哪邊歪，下一刀就砍哪邊",
