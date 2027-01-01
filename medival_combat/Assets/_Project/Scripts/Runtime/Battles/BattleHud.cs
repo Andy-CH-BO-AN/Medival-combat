@@ -145,10 +145,11 @@ namespace MedievalCombat.Battles
         private void DrawCounts(bool words)
         {
             float middle = MenuStyle.Width * 0.5f;
+            bool alone = _match.Plan.Bout != null && _match.Plan.Bout.FreeForAll;
             bool civilians = _match.Civilians.Count > 0, ours = _match.GuardsCivilians;
             MenuStyle.Fill(new Rect(middle - (civilians && ours ? 380f : 190f), 20f, civilians ? 570f : 380f, 48f), new Color(0f, 0f, 0f, 0.5f));
-            Side(_wedge, words ? "我方" : null, _match.Standing(true), AllegianceLight.Friend, middle - 180f);
-            Side(_diamond, words ? "敵方" : null, _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
+            Side(_wedge, words ? alone ? "你" : "我方" : null, _match.Standing(true), AllegianceLight.Friend, middle - 180f);
+            Side(_diamond, words ? alone ? "對手" : "敵方" : null, _match.Standing(false), AllegianceLight.Enemy, middle + 10f);
             if (civilians)
             {
                 Side(_house, words ? "平民" : null, _match.CiviliansStanding, ours ? AllegianceLight.Friend : AllegianceLight.Enemy, middle + (ours ? -370f : 200f));
@@ -173,6 +174,11 @@ namespace MedievalCombat.Battles
 
         private string WhatToDo()
         {
+            if (_match.Plan.Bout != null && _match.Plan.Bout.FreeForAll)
+            {
+                return "每個人都是對手，站到最後的人贏";
+            }
+
             string tell = BattleSettings.Hardcore ? "看清楚再出手，" : "藍光是自己人，";
             return tell + (_match.Plan.IsSiege ? _match.GuardsCivilians ? "別讓敵人殺光城堡裡的平民" : "攻進城堡，一個平民都別留"
                 : BattleSettings.Hardcore ? "打倒所有敵人" : "打倒所有發橘光的人");

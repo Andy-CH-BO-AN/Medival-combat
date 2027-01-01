@@ -201,7 +201,7 @@ namespace MedievalCombat.Jobs
         }
 
         /// <summary>Nobody is paid for those who only live in the fortress.</summary>
-        private bool IsSoldierOfTheirs(MeleeCombatant man) => man.Side == Sides.Second && !_battle.Civilians.Contains(man);
+        private bool IsSoldierOfTheirs(MeleeCombatant man) => _battle.Men(false).Contains(man) && !_battle.Civilians.Contains(man);
 
         private void OnBattleDecided(bool won)
         {
@@ -214,7 +214,8 @@ namespace MedievalCombat.Jobs
                     PlayerCareer.Current.Beat(_battle.Plan.Bout.Rivals.Select(foe => foe.Look));
                 }
 
-                _battle.Settlement = Settlement.Of(won, alive, won ? "你們贏了" : "你們輸了", fists
+                bool free = _battle.Plan.Bout.FreeForAll;
+                _battle.Settlement = Settlement.Of(won, alive, free ? won ? "你站到了最後" : "你倒下了" : won ? "你們贏了" : "你們輸了", fists
                     ? won ? "酒館裡的人又叫又跳，有人請你喝一杯" : "你躺在地上，聽見別人在數你的賭注"
                     : won ? "他們拍拍身上的土站起來，記住了你的名字" : "有人伸手把你拉起來：「再練練。」");
                 return;
