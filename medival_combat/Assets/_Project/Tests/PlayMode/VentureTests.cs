@@ -56,7 +56,10 @@ namespace MedievalCombat.Tests
             Assert.That(cordon.Count, Is.EqualTo(race.Lane.Line.Count).And.GreaterThan(20), "soldiers line the road");
             string[] inTheWay = Object.FindObjectsByType<TownVillagerBrain>().Where(one => !one.HoldsPost && race.Lane.IsClosed(one.transform.position)).Select(one => one.name).ToArray();
             Assert.That(inTheWay, Is.Empty, "nobody of the town is on the road, nor has walked onto it since");
+            var light = race.GetComponent<AllegianceLight>();
+            Assert.That(race.Mates.Where(light.IsLit), Is.Empty, "whoever runs against him is not shown as his own");
 
+            bool warned = false;
             int before = PlayerCareer.Current.Money;
             for (int corner = 0; corner < race.Corners; corner++)
             {
@@ -64,8 +67,10 @@ namespace MedievalCombat.Tests
                 motor.Teleport(race.CornerAt(corner) + Vector3.up * 0.1f, 0f);
                 yield return null;
                 yield return null;
+                warned |= race.Enemies.Any(man => light.IsLit(man, friend: false));
             }
 
+            Assert.That(warned, Is.True, "the stragglers show as enemies");
             Assert.That(race.IsOver, Is.True);
             Assert.That(PlayerCareer.Current.Money - before, Is.EqualTo(job.Completion));
             Assert.That(PlayerCareer.Current.BestTime(job.Id), Is.GreaterThan(0f));

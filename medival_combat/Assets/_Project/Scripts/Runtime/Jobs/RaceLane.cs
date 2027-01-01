@@ -39,8 +39,10 @@ namespace MedievalCombat.Jobs
         private readonly List<Vector3> _ends = new List<Vector3>();
         /// <summary>How far one gets from here that way, at most so far (m).</summary>
         private readonly Func<Vector3, Vector3, float, float> _clear;
+        /// <summary>How high the ground lies there, on the floor nearest to this height.</summary>
+        private readonly Func<Vector3, float> _ground;
 
-        public RaceLane(Func<Vector3, Vector3, float, float> clear) => _clear = clear;
+        public RaceLane(Func<Vector3, Vector3, float, float> clear, Func<Vector3, float> ground) => (_clear, _ground) = (clear, ground);
 
         /// <summary>Where the soldiers stand, and where there is room behind them for people to watch; once <see cref="LineUp"/> has been called.</summary>
         public IReadOnlyList<Spot> Line => _line;
@@ -129,8 +131,11 @@ namespace MedievalCombat.Jobs
             return true;
         }
 
-        /// <summary>Corner by corner, and now step by step.</summary>
-        private static List<Vector3> Steps(IReadOnlyList<Vector3> way)
+        /// <summary>
+        /// Corner by corner, and now step by step, up and down with the ground: a way has corners only where it turns, and between
+        /// two of them a straight line goes through the hills. Each step asks from the height of the last, so it keeps to its floor.
+        /// </summary>
+        private List<Vector3> Steps(IReadOnlyList<Vector3> way)
         {
             var steps = new List<Vector3>();
             for (int i = 1; i < way.Count; i++)
@@ -138,7 +143,10 @@ namespace MedievalCombat.Jobs
                 int pieces = Mathf.Max(1, (int)(Vector3.Distance(way[i - 1], way[i]) / Grain));
                 for (int k = 0; k < pieces; k++)
                 {
-                    steps.Add(Vector3.Lerp(way[i - 1], way[i], (float)k / pieces));
+                    Vector3 at = Vector3.Lerp(way[i - 1], way[i], (float)k / pieces);
+                    at.y = k == 0 ? at.y : steps[steps.Count - 1].y;
+                    at.y = _ground(at);
+                    steps.Add(at);
                 }
             }
 
@@ -236,12 +244,15 @@ namespace MedievalCombat.Jobs
             return true;
         }
 
-        /// <summary>Somebody comes too near to one who lines the road: he steps back, no further than he has to. From where he belongs.</summary>
+        /// <summary>
+        /// Somebody on the road comes too near to one who lines it: he steps back, no further than he has to. From where he belongs. For
+        /// whoever comes up behind him he stays: a step back would take him right into that one.
+        /// </summary>
         public static Vector3 StepBack(Vector3 home, Vector3 facing, Vector3 from, float room)
         {
             const float most = 1f;
             float x = home.x - from.x, z = home.z - from.z, apart = Mathf.Sqrt(x * x + z * z);
-            return apart >= room ? home : home - facing * Mathf.Min(most, room - apart);
+            return apart >= room || x * facing.x + z * facing.z > 0f ? home : home - facing * Mathf.Min(most, room - apart);
         }
     }
 }

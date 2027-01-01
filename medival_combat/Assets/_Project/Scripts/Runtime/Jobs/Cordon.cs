@@ -33,8 +33,10 @@ namespace MedievalCombat.Jobs
         /// <summary>Nobody goes further than this to watch; whoever finds no place is sent home (m).</summary>
         private const float GoesTo = 60f;
 
-        /// <summary>Whoever stands this near to the road stands in the way (m): his own breadth, and that of a soldier.</summary>
-        private const float Breadth = 0.9f;
+        /// <summary>Whoever stands this near to the closed ground stands in the way (m): on it, or where a soldier is to stand.</summary>
+        private const float Breadth = 1.5f;
+        /// <summary>Two who watch do not stand nearer to each other than this (m).</summary>
+        private const float Elbows = 0.8f;
 
         private static readonly Chore[] Watching = { Chore.Wait, Chore.Listen, Chore.None, Chore.Talk };
 
@@ -61,7 +63,8 @@ namespace MedievalCombat.Jobs
         {
             (_lane, _player) = (lane, player);
             TownVillagerBrain[] people = FindObjectsByType<TownVillagerBrain>();
-            List<MeleeCombatant> models = people.Where(one => one.IsArmed && one.Errand == null).Select(one => one.GetComponent<MeleeCombatant>())
+            // There is only one knight. And always the same ones, in whatever order they are found.
+            List<MeleeCombatant> models = people.Where(one => one.IsArmed && one.Errand == null && !one.name.Contains(TownBook.Knight.Look)).OrderBy(one => one.name, StringComparer.Ordinal).Select(one => one.GetComponent<MeleeCombatant>())
                 .Where(one => !one.IsDead && !one.HasBow && one.Ride == null && one.TryGetComponent(out SoldierBody body) && body.Animator != null).Take(Kinds).ToList();
             MakeWay(people, ground);
             var city = FindAnyObjectByType<Colosseum>();
@@ -82,11 +85,13 @@ namespace MedievalCombat.Jobs
 
         // ------------------------------------------------------------------ everybody else
 
-        private void MakeWay(IEnumerable<TownVillagerBrain> people, NavGround ground)
+        private void MakeWay(TownVillagerBrain[] people, NavGround ground)
         {
-            List<RaceLane.Spot> free = _lane.Watchers.ToList();
+            ILookup<bool, TownVillagerBrain> inTheWay = people.ToLookup(IsInTheWay);
+            List<Vector3> others = inTheWay[false].Select(one => one.transform.position).ToList();
+            List<RaceLane.Spot> free = _lane.Watchers.Where(spot => others.All(other => (other - spot.At).sqrMagnitude > Elbows * Elbows)).ToList();
             int number = 0;
-            foreach (TownVillagerBrain one in people.Where(IsInTheWay))
+            foreach (TownVillagerBrain one in inTheWay[true])
             {
                 var man = one.GetComponent<MeleeCombatant>();
                 if (man.Ride != null || !TryTake(free, one.transform.position, ground, out Vector3 at, out Vector3 facing))
@@ -155,7 +160,7 @@ namespace MedievalCombat.Jobs
             foreach (RaceLane.Spot spot in free.OrderBy(one => (one.At - from).sqrMagnitude).TakeWhile(one => (one.At - from).sqrMagnitude < GoesTo * GoesTo).ToList())
             {
                 free.Remove(spot);
-                if (ground.TryPlace(spot.At, false, out at, 1f))
+                if (ground.TryPlace(spot.At, false, out at, 2f))
                 {
                     facing = spot.Facing;
                     return true;

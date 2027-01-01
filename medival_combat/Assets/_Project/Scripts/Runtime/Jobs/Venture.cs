@@ -114,7 +114,7 @@ namespace MedievalCombat.Jobs
             IsReady = true;
             if (TellsSides)
             {
-                AllegianceLight.OnAll(gameObject, Player, Stock.Found.Soldiers.AllegianceLight);
+                AllegianceLight.OnAll(gameObject, Player, Stock.Found.Soldiers.AllegianceLight).EnemiesOnly = HasRivals;
             }
 
             Hold(false);
@@ -155,6 +155,9 @@ namespace MedievalCombat.Jobs
 
         /// <summary>It is a fight of many: his own and the others glow, each in the colour of their side (<see cref="AllegianceLight"/>).</summary>
         protected virtual bool TellsSides => false;
+
+        /// <summary>Those on his side run against him, so they do not glow as his own.</summary>
+        protected virtual bool HasRivals => false;
 
         /// <summary>Puts everybody where he belongs.</summary>
         protected abstract IEnumerator Prepare();

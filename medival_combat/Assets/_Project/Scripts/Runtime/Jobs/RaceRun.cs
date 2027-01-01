@@ -63,6 +63,8 @@ namespace MedievalCombat.Jobs
 
         /// <summary>The corner the player makes for, and how many there are, home being the last.</summary>
         public int Next { get; private set; }
+        protected override bool TellsSides => true;
+        protected override bool HasRivals => true;
         public int Corners => _corners.Count;
         public Vector3 CornerAt(int number) => _corners[number];
         /// <summary>The road that is kept clear for it.</summary>
@@ -113,7 +115,8 @@ namespace MedievalCombat.Jobs
         /// <summary>The way all of them will take, from the square round all corners and back: out of the town and in again it is lined.</summary>
         private void CloseTheRoad(Vector3 start, List<Vector3> places, bool rides)
         {
-            Lane = new RaceLane((from, way, far) => Ground.TryPlace(from, false, out Vector3 on, 1f) ? Ground.ClearFor(on, way, far, false) : 0f);
+            Lane = new RaceLane((from, way, far) => Ground.TryPlace(from, false, out Vector3 on, 1f) ? Ground.ClearFor(on, way, far, false) : 0f,
+                at => Ground.TryPlace(at, false, out Vector3 on) ? on.y : at.y);
             for (int c = 0; c <= _corners.Count; c++)
             {
                 Vector3 from = c > 0 ? _corners[c - 1] : start, to = c < _corners.Count ? _corners[c] : start;
