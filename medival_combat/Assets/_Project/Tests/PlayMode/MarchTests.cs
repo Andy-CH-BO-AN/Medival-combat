@@ -39,7 +39,7 @@ namespace MedievalCombat.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheyDrawUpOutsideWithoutHim_AndWhenAllCampsAreDown_ItIsDoneOnlyOnceHeIsHome()
+        public IEnumerator TheyDrawUpOutside_RideOutOnceHeIsAtTheGate_AndWhenAllCampsAreDown_ItIsDoneOnlyOnceHeIsHome()
         {
             Job job = JobBook.Find("march_rome").With(30, null);
             yield return SetOut(job);
@@ -53,6 +53,12 @@ namespace MedievalCombat.Tests
             yield return Until(() => march.AreDrawnUp, 180f);
             Assert.That(march.Mates.Count(IsOutside), Is.GreaterThanOrEqualTo(march.Mates.Count * 4 / 5), "they ride out by themselves");
             Assert.That(IsOutside(player), Is.False, "and he has not moved");
+            Assert.That(march.HasSetOut, Is.False, "they wait for him");
+            player.Ride.Motor.Place(march.Gate + Vector3.up * 0.1f, 0f);
+            yield return Until(() => march.HasSetOut, 3f);
+            Vector3 camp = march.GoesFor.Value;
+            float before = march.Mates.Average(man => Vector3.Distance(man.transform.position, camp));
+            yield return Until(() => march.Mates.Average(man => Vector3.Distance(man.transform.position, camp)) < before - 40f, 20f); // they go for the nearest camp without an order
 
             foreach (MeleeCombatant man in march.Enemies.ToArray())
             {
@@ -60,7 +66,7 @@ namespace MedievalCombat.Tests
             }
 
             yield return new WaitForSeconds(1f);
-            Assert.That(march.IsOver, Is.False, "he is not home yet: he stands in the plaza");
+            Assert.That(march.IsOver, Is.False, "he is not home yet: he stands at the gate");
             player.Ride.Motor.Place(march.Home + Vector3.up * 0.1f, 0f);
             yield return Until(() => march.IsOver, 3f);
             Assert.That(PlayerCareer.Current.HasDone(job.Id), Is.True);

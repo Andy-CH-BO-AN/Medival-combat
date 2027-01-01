@@ -45,6 +45,11 @@ namespace MedievalCombat.Jobs
         /// <summary>Those who still wait on the plaza for their turn, with the place they keep, and those who are on their way or stand outside already.</summary>
         private readonly List<(Squad squad, Vector3 post)> _waiting = new List<(Squad, Vector3)>();
         private readonly List<(Squad squad, Vector3 post)> _outside = new List<(Squad, Vector3)>();
+        /// <summary>He is at the gate this near to the wall (m); and for one who got lost on the way out they do not wait longer than this after the last has set out (s).</summary>
+        private const float AtTheGate = 10f, LostAfter = 90f;
+        /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
+        private const float StaysWith = 150f;
+        private Pack _camp;
         private int _sent;
         private float _sentAt;
         private bool _saidSo;
@@ -53,7 +58,17 @@ namespace MedievalCombat.Jobs
         private bool _inTown, _goesHome;
 
         /// <summary>All who went out by themselves stand in their ranks before the gate.</summary>
-        public bool AreDrawnUp => _waiting.Count == 0 && _outside.Count > 0 && _outside.All(s => !Keeps(s) || Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f);
+        public bool AreDrawnUp => _waiting.Count == 0 && _outside.Count > 0 && _outside.All(s => !Keeps(s)
+            || (Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f && MenOf(s.squad).All(at => FarOf(at) > RomanCityLayout.WallD)));
+
+        /// <summary>He has come to the gate, and they ride from camp to camp by themselves.</summary>
+        public bool HasSetOut { get; private set; }
+
+        /// <summary>The camp they all go for; null: none is left.</summary>
+        public Vector3? GoesFor => _camp != null && _camp.Standing > 0 ? _camp.Squad.Centre : (Vector3?)null;
+
+        /// <summary>Just outside the gate.</summary>
+        public Vector3 Gate => Country.On(InTheStreet(RomanCityLayout.WallD + 8f));
 
         /// <summary>Within the gate, where the crowd waits for them.</summary>
         public Vector3 Home => Country.On(InTheStreet(125f));
@@ -116,11 +131,12 @@ namespace MedievalCombat.Jobs
                     squad.Obey(SquadOrder.Hold, squad.Centre, Ahead); // whom he has hired
                 }
 
+                squad.WayTo = other => GoesAt(squad, other) ? other.Centre : (Vector3?)null; // whenever they see to it themselves
                 _waiting.Add((squad, squad.Post));
             }
 
             SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
-            Tell("各隊自己走大街出東北門，在門外列陣等你", 14f);
+            Tell("各隊自己走大街出東北門，在門外列陣，等你到門口就出征", 14f);
         }
 
         // ------------------------------------------------------------------ while it goes on
@@ -130,6 +146,7 @@ namespace MedievalCombat.Jobs
             Vector3 at = PlaceOf(Player);
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
             SendOut();
+            LeadThemselves(far);
             if (!Player.IsDead && (_inTown ? far > RomanCityLayout.WallD + Clear && AreAllOut() : far < RomanCityLayout.WallD + ComesBack))
             {
                 RideInColumn(!_inTown);
@@ -196,9 +213,58 @@ namespace MedievalCombat.Jobs
             if (!_saidSo && AreDrawnUp)
             {
                 _saidSo = true;
-                Tell("門外列好陣了　　1 跟我走　2 守準心指的地方　3 進攻　4 楔形陣　Tab 分開指揮騎兵和弓手", 18f);
+                Tell("門外列好陣了，你到門口他們就出征", 18f);
             }
         }
+
+        /// <summary>
+        /// Once he is at the gate and they stand in line they go for the nearest camp, all of them together, and when that is down for
+        /// the next, the one with the chief last. Whoever gets an order from him does that, until he is told to attack again.
+        /// </summary>
+        private void LeadThemselves(float far)
+        {
+            if (!HasSetOut && _waiting.Count == 0 && (AreDrawnUp || Time.time > _sentAt + LostAfter) && far > RomanCityLayout.WallD - AtTheGate && !Player.IsDead)
+            {
+                HasSetOut = true;
+                foreach ((Squad squad, Vector3 post) his in _outside.Where(Keeps).ToList())
+                {
+                    his.squad.FilesAtMost = 6;
+                    his.squad.Gallops = true; // it is a long way
+                    his.squad.Formed = Forming.AsItSees;
+                    his.squad.Release();
+                }
+
+                SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
+                Tell("出征！他們自己一個一個營地打　　1 跟我走　2 守準心指的地方　3 讓他們自己打　4 楔形陣　Tab 換一群人", 18f);
+            }
+
+            if (_camp != null && _camp.Standing > 0 && !_camp.Beaten)
+            {
+                return;
+            }
+
+            bool hadOne = _camp != null;
+            Vector3 from = Middle();
+            _camp = Packs.Where(pack => pack.Standing > 0).OrderBy(pack => pack.Beaten ? 2 : pack == Packs[^1] ? 1 : 0).ThenBy(pack => Apart(pack.Squad.Centre, from)).FirstOrDefault();
+            if (hadOne && HasSetOut && _camp != null && !_camp.Beaten && Troop.Any(LeadsItself))
+            {
+                Tell(_camp == Packs[^1] ? "這個營地清掉了，他們往最後一個去，頭子在那裡" : "這個營地清掉了，他們往下一個去", 8f);
+            }
+        }
+
+        private static bool LeadsItself(Squad squad) => squad.Standing > 0 && squad.Order == SquadOrder.None;
+
+        /// <summary>The middle of those who lead themselves, or before they do of all.</summary>
+        private Vector3 Middle()
+        {
+            List<Squad> squads = Troop.FindAll(LeadsItself);
+            squads = squads.Count > 0 ? squads : Troop.FindAll(squad => squad.Standing > 0);
+            return squads.Count == 0 ? PlaceOf(Player) : squads.Aggregate(Vector3.zero, (sum, squad) => sum + squad.Centre) / squads.Count;
+        }
+
+        /// <summary>It goes for the camp they all go for, or for one that it has to do with already.</summary>
+        private bool GoesAt(Squad squad, Squad other) =>
+            (_camp != null && other == _camp.Squad) || Packs.Any(pack => pack.Squad == other && pack.Roused && !pack.Beaten && Apart(squad.Centre, other.Centre) < StaysWith);
 
         /// <summary>The place of this squad, by number, in the line before the gate: the first in the middle of the front, then right and left of it, then the next row.</summary>
         private (Vector3 place, Vector3 facing) Outside(int number)
@@ -225,7 +291,7 @@ namespace MedievalCombat.Jobs
         {
             _inTown = column;
             Orders.InColumn = column;
-            foreach (Squad squad in Heavy)
+            foreach (Squad squad in Heavy.Where(squad => squad.Order != SquadOrder.None)) // the others see for themselves
             {
                 squad.Formed = column ? Forming.Loose : Forming.Close;
             }
@@ -245,8 +311,14 @@ namespace MedievalCombat.Jobs
             else if (!_goesHome)
             {
                 _goesHome = true;
-                Orders.Give(PlayerOrders.Command.Follow);
-                Tell("都打完了。帶他們回東北門，讓大家看看你們", 10f);
+                int place = 0;
+                foreach (Squad squad in Troop.Where(LeadsItself))
+                {
+                    (Vector3 at, Vector3 facing) = Outside(place++);
+                    squad.Obey(SquadOrder.Hold, at, facing);
+                }
+
+                Tell("都打完了，他們自己騎回東北門。你也回城裡，讓大家看看你們", 12f);
             }
         }
 
