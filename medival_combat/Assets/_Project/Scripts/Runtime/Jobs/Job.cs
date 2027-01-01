@@ -28,6 +28,8 @@ namespace MedievalCombat.Jobs
         Bout,
         /// <summary>From the square far outside and back, against others, past those who lie in wait (see <see cref="RaceRun"/>).</summary>
         Race,
+        /// <summary>With a troop of riders after those who roam outside (see <see cref="SweepRun"/>).</summary>
+        Scouts,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -99,14 +101,26 @@ namespace MedievalCombat.Jobs
         /// <summary>And how many run against him.</summary>
         public int Racers;
         /// <summary>It sets out from the square of a place into all of its country (<see cref="Venture"/>).</summary>
-        public bool IsVenture => Kind is JobKind.Race;
+        public bool IsVenture => Kind is JobKind.Race or JobKind.Scouts;
         /// <summary>Nobody pays for wounds and killed men here.</summary>
         public bool IsFriendly => Bout != null;
+        /// <summary>Of a troop of riders: whom it rides against; null: whoever roams about there. Those who give it let him pick how many ride with him (<see cref="With"/>).</summary>
+        public Cavalry Against;
+        /// <summary>The same with so many riders, he among them. The others are more or fewer in the same measure, and so is what it pays.</summary>
+        public Job With(int riders, Cavalry against)
+        {
+            var other = (Job)MemberwiseClone();
+            float more = (float)riders / Mine;
+            (other.Mine, other.Theirs, other.Against) = (riders, Mathf.RoundToInt(Theirs * more), against);
+            (other.Completion, other.Survival) = (Mathf.RoundToInt(Completion * more), Mathf.RoundToInt(Survival * more));
+            return other;
+        }
+
         /// <summary>For doing it, and for being on one's feet at the end.</summary>
         public int Completion = 60, Survival = 20;
 
         /// <summary>Others fight beside him, and what becomes of them is paid for (<see cref="Payslip.ForMates"/>).</summary>
-        public bool HasMates => Kind is JobKind.Defence or JobKind.Battle or JobKind.Camp or JobKind.Patrol or JobKind.Invasion;
+        public bool HasMates => Kind is JobKind.Defence or JobKind.Battle or JobKind.Camp or JobKind.Patrol or JobKind.Invasion or JobKind.Scouts;
 
         /// <summary>The scene it is done in.</summary>
         public string Scene => Kind switch
@@ -114,7 +128,7 @@ namespace MedievalCombat.Jobs
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Invasion => InvasionPlan.Scene,
-            JobKind.Battle or JobKind.Bout or JobKind.Race => BattleSettings.SceneOf(Field),
+            JobKind.Battle or JobKind.Bout or JobKind.Race or JobKind.Scouts => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }

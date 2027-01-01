@@ -134,6 +134,7 @@ while (_contacts.Count == 0)
 | 日耳曼人入侵羅馬城：城門和雲梯、進城、計時、守軍和你的小隊、放棄、元老 | `InvasionTests`；城外的路和開放的鄉間在 `ColosseumTests` |
 | 切磋和拳賽：面對面開打，倒下的人只是出局，打完都站起來 | `FriendlyBoutTests` |
 | 從廣場出發到城外的任務：比賽的檢查點都到得了、其他人會跑、名次和獎金 | `VentureTests` |
+| 帶騎兵掃蕩：城外的小隊、逃去報信、全倒下就贏 | `SweepTests` |
 | 進城的步兵跟著一個人跑：什麼時候全隊開打、互相幫忙、換人帶頭、窄門和樓梯 | `PackTests` |
 | 小鎮居民記仇：打了一個，走到哪 30 公尺內都加入 | `MedievalTownTests` |
 | 強盜來襲：敲鐘、守軍就位、打完恢復原狀 | `TownRaidTests` |

@@ -175,10 +175,40 @@ namespace MedievalCombat.Jobs
                         return;
                     }
 
+                    if (job.Kind == JobKind.Scouts)
+                    {
+                        ChooseTroop(job, 10, 20, 5, show, () => Explain(person, job, show, back, leave), leave);
+                        return;
+                    }
+
                     leave();
                     Duty.Accept(job);
                 }))
                 .Add(MenuRow.Do(job.No, back)), small);
+        }
+
+        /// <summary>How many ride with him, and out on the grass against whom.</summary>
+        private static void ChooseTroop(Job job, int fewest, int most, int step, Page show, Action back, Action leave)
+        {
+            Cavalry[] others = { Cavalry.Bandits, Cavalry.Germans, Cavalry.Scouts, Cavalry.Vikings, Cavalry.Romans };
+            int riders = job.Mine, against = 0;
+            bool picks = job.Field == Modes.DuelField.Grassland;
+            Job Made() => job.With(riders, picks ? others[against] : null);
+            var answers = new MenuList().Add(MenuRow.Choose("連你一共", () => $"{riders} 騎", way => riders = Mathf.Clamp(riders + way * step, fewest, most)));
+            if (picks)
+            {
+                answers.Add(MenuRow.Choose("對手", () => others[against].Name, way => against = (against + way + others.Length) % others.Length));
+            }
+
+            answers.Add(MenuRow.Choose("敵人", () => $"大約 {Made().Theirs} 騎", _ => { }));
+            answers.Add(MenuRow.Choose("完成", () => $"{Made().Completion} 枚", _ => { }));
+            answers.Add(MenuRow.Do("出發", () =>
+            {
+                leave();
+                Duty.Accept(Made());
+            }, apart: true)).Add(MenuRow.Do("再想想", back));
+            answers.Select(answers.Rows.Count - 2);
+            show(job.Title, new[] { "你要帶多少人？帶得多，外面的人也會多，錢也多。" }, answers, "左右鍵更改。每個人都有馬，你沒有坐騎的話也借你一匹。");
         }
 
         /// <summary>Which place in the city he wants to hold; the gates are on a page of their own.</summary>
