@@ -5,10 +5,11 @@ using UnityEngine;
 namespace MedievalCombat.Jobs
 {
     /// <summary>
-    /// One rider on his way back to the gate, along corners that have been worked out once for his squad. In ranks six squads
-    /// that turn at the same corner hold each other up; like this each keeps behind the one before him.
+    /// One rider on a long way over land, to a camp or back to the gate, along corners that have been worked out once for his
+    /// squad. In ranks he would make for a place beside a point that waits, turns and jumps back: whenever it came to lie
+    /// behind him his horse had to go round in a circle. Like this each rides straight on behind the one before him.
     /// </summary>
-    internal sealed class WayHome : Errand
+    internal sealed class LongRide : Errand
     {
         /// <summary>He has been at a corner this near to it, and then makes for the next (m).</summary>
         private const float IsAtIt = 9f;
@@ -19,7 +20,7 @@ namespace MedievalCombat.Jobs
 
         /// <param name="corners">The last is his squad's place.</param>
         /// <param name="aside">How far to the right of them he rides (m).</param>
-        public WayHome(IReadOnlyList<Vector3> corners, float aside)
+        public LongRide(IReadOnlyList<Vector3> corners, float aside)
         {
             (_corners, _aside) = (corners, aside);
             Before = Place = corners[corners.Count - 1];
