@@ -18,6 +18,8 @@ namespace MedievalCombat.Jobs
         public const float Lane = 1f;
         /// <summary>On the plaza the line goes round so far from the sand; so far before the street it begins to turn into it; and it ends outside the gate (m).</summary>
         private const float RingD = 46f, Turn = 12f, EndD = RomanCityLayout.WallD + 25f;
+        /// <summary>Before the main entrance in the south it swings out so far, between the columns of the avenue and the stone posts round the plaza; all the way out so far to either side of the entrance, and none of it this far (m).</summary>
+        private const float SwingsOut = 1.5f, AllOut = 14f, NotOut = 26f;
         /// <summary>It reaches so far back round the arena (m).</summary>
         private const int Back = 280;
         /// <summary>A rider makes for a point of it so far ahead (m), and looks no further along it for where he is.</summary>
@@ -97,7 +99,9 @@ namespace MedievalCombat.Jobs
             _line = new List<Vector3>();
             for (int i = 0; i < Back; i++)
             {
-                _line.Add(L.Point(theta, RingD));
+                Vector3 at = L.Point(theta, RingD);
+                float swing = at.z < 0f ? Mathf.SmoothStep(SwingsOut, 0f, Mathf.InverseLerp(AllOut, NotOut, Mathf.Abs(at.x))) : 0f;
+                _line.Add(L.Point(theta, RingD + swing));
                 theta = RomanCityLayout.Step(theta, -1f, RingD);
             }
 
