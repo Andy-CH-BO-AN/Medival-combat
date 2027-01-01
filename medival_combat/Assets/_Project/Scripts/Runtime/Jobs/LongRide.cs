@@ -18,14 +18,20 @@ namespace MedievalCombat.Jobs
         private readonly float _aside;
         private int _next;
         /// <summary>He looks again so often whether the next corner lies free before him (s); if not, this is his own way to it.</summary>
-        private const float LooksEvery = 0.5f, IsAtHis = 3f;
+        private const float LooksEvery = 0.3f, IsAtHis = 6f;
+        /// <summary>Many find the same way round the same tent: each passes its corner so much further out than the next man, in so many lanes (m).</summary>
+        private const float LaneRound = 1.8f;
+        private const int LanesRound = 6;
+        private readonly float _out;
         private readonly List<Vector3> _his = new List<Vector3>();
         private float _looksAt, _off;
 
         /// <param name="corners">The last is his squad's place.</param>
         /// <param name="aside">How far to the right of them he rides (m).</param>
-        public LongRide(IReadOnlyList<Vector3> corners, float aside)
+        /// <param name="rank">The how many-th of his squad he is.</param>
+        public LongRide(IReadOnlyList<Vector3> corners, float aside, int rank)
         {
+            _out = rank % LanesRound * LaneRound;
             (_corners, _aside) = (corners, aside);
             Before = Place = corners[corners.Count - 1];
             _off = aside;
@@ -75,9 +81,33 @@ namespace MedievalCombat.Jobs
             {
                 _his.Clear();
             }
-            else if (_his.Count == 0 || !ground.IsStraight(at, _his[0], true, out _))
+            else
             {
-                ground.TryFindWay(at, _corners[_next], true, _his);
+                // He need not touch a corner, only get past it.
+                while (_his.Count > 1 && ground.IsStraight(at, _his[1], true, out _))
+                {
+                    _his.RemoveAt(0);
+                }
+
+                if (_his.Count == 0 || !ground.IsStraight(at, _his[0], true, out _))
+                {
+                    ground.TryFindWay(at, _corners[_next], true, _his);
+                    PassFurtherOut(at, ground);
+                }
+            }
+        }
+
+        private void PassFurtherOut(Vector3 at, NavGround ground)
+        {
+            Vector3 before = at;
+            for (int i = 0; i < _his.Count - 1; i++)
+            {
+                Vector3 corner = _his[i], away = Flat(corner - before).normalized - Flat(_his[i + 1] - corner).normalized; // what he goes round lies on the other side
+                before = corner;
+                if (away.sqrMagnitude > 0.01f && ground.IsStraight(corner, corner + away.normalized * _out, true, out _))
+                {
+                    _his[i] = corner + away.normalized * _out;
+                }
             }
         }
 

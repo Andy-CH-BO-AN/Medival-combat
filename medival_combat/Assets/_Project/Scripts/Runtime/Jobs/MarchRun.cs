@@ -312,6 +312,7 @@ namespace MedievalCombat.Jobs
 
             if (_camp != null && _camp.Standing > 0)
             {
+                _camp = HaveRunInto() ?? _camp;
                 return;
             }
 
@@ -321,6 +322,15 @@ namespace MedievalCombat.Jobs
             {
                 Tell(_camp == Packs[^1] ? "這個營地清掉了，他們往最後一個去，頭子在那裡" : "這個營地清掉了，他們往下一個去", 8f);
             }
+        }
+
+        /// <summary>The last few of a camp have run to another: then that one is what they are up against, and it comes first. Null: they have not.</summary>
+        private Pack HaveRunInto()
+        {
+            const int few = 3;
+            const float wakes = 75f;
+            List<DuelistBrain> left = _camp.Men.FindAll(man => man != null && IsStanding(man.Self));
+            return left.Count > few ? null : Packs.FirstOrDefault(pack => pack != _camp && pack.Standing > few && left.All(man => Apart(PlaceOf(man.Self), pack.Squad.Centre) < wakes));
         }
 
         private void ChooseCamp()
@@ -435,7 +445,7 @@ namespace MedievalCombat.Jobs
                 int rank = 0;
                 foreach (DuelistBrain man in idle.OrderBy(man => Apart(PlaceOf(man.Self), way.corners[0])))
                 {
-                    man.Errand = new LongRide(way.corners, (rank++ % 3 - 1) * HomeLanes) { Pace = LandPace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true };
+                    man.Errand = new LongRide(way.corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = LandPace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true };
                     _going.Add((man, squad));
                 }
             }
@@ -501,7 +511,7 @@ namespace MedievalCombat.Jobs
                 int rank = 0;
                 foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
                 {
-                    man.Errand = new LongRide(corners, (rank++ % 3 - 1) * HomeLanes) { Pace = HomePace, Sight = MindsWithin, PushesOn = true }; // past the horses that are left without a rider
+                    man.Errand = new LongRide(corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = HomePace, Sight = MindsWithin, PushesOn = true }; // past the horses that are left without a rider
                     _homing.Add((man, squad, place));
                 }
             }
