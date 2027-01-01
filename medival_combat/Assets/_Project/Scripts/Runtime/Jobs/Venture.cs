@@ -11,6 +11,7 @@ using MedievalCombat.Combat;
 using MedievalCombat.Modes;
 using MedievalCombat.Raids;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MedievalCombat.Jobs
 {
@@ -105,6 +106,7 @@ namespace MedievalCombat.Jobs
             yield return Country.Learn();
             Ground = NavGround.Current;
             GameObject folk = new GameObject(GetType().Name);
+            SceneManager.MoveGameObjectToScene(folk, gameObject.scene); // they go when the place goes
             Host = folk.AddComponent<Host>();
             _fallen = folk.AddComponent<Fallen>();
             SetOut(job);
