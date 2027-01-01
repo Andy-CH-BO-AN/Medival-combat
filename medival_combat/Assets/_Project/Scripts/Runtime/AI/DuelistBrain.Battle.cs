@@ -186,7 +186,12 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
-                GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
+                if (LetsItCome(place))
+                {
+                    return false;
+                }
+
+                GoTo(place, Station != null ? Station.Facing : _errand != null && _errand.Facing != Vector3.zero ? _errand.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
 
@@ -482,6 +487,47 @@ namespace MedievalCombat.AI
 
         // ------------------------------------------------------------------ on the way
 
+        /// <summary>
+        /// In the saddle behind somebody: his place moves and changes sides whenever that one turns. As long as it lies close behind him he
+        /// reins in until it has come up, and where he stands near enough to it he stays: a horse would have to go round in a circle for it.
+        /// </summary>
+        private bool LetsItCome(Vector3 place)
+        {
+            const float comesUp = 25f, nearEnough = 8f, stands = 1.5f;
+            if (Mine == null || Station != null || _errand != null || Squad.Order != SquadOrder.Follow)
+            {
+                return false;
+            }
+
+            Vector3 to = Flat(place - Mine.transform.position);
+            float far = to.magnitude, speed = Mine.Motor.Speed;
+            if (!(far < nearEnough && speed < stands) && !(far < comesUp && Vector3.Angle(Mine.transform.forward, to) > 90f))
+            {
+                return false;
+            }
+
+            const float makesRoom = 7f;
+            Crowd.Near(Mine.transform.position, makesRoom, Around);
+            foreach (MeleeCombatant one in Around)
+            {
+                if (one != _self && one.Ride != null && Sides.AreFriends(_self, one) && !one.TryGetComponent(out DuelistBrain _))
+                {
+                    return false; // the one he follows wants to get through here
+                }
+            }
+
+            Mine.Motor.Steer(speed > 1f ? -1f : 0f, 0f, false);
+            _self.LowerLance();
+            _stuckFor = 0f;
+            return true;
+        }
+
+        /// <summary>He comes to his place in a line no faster than this (m/s): at a gallop he rode past it and had to come round again.</summary>
+        private const float TakesHisPlaceAt = 5.5f;
+        /// <summary>Once he has come to it he stands, though his horse runs on a little: for so few metres he does not ride round in a circle.</summary>
+        private const float NearEnoughToStand = 6.5f;
+        private Vector3 _stoodFor = Vector3.positiveInfinity;
+
         /// <summary>Goes there, round what stands in between; once there he turns the way the others face.</summary>
         private void GoTo(Vector3 goal, Vector3 facing, float dt, bool hurry)
         {
@@ -542,9 +588,12 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
-                if (left < 3f && _straight && halts)
+                bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (_errand != null && _errand.Facing != Vector3.zero) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
+                bool inLine = (_errand != null && _errand.Facing != Vector3.zero) || (_errand == null && Squad != null && Squad.ComesInOneByOne);
+                halts |= inLine;
+                if (left < (inLine && (goal - _stoodFor).sqrMagnitude < 1f ? NearEnoughToStand : 3f) && _straight && halts)
                 {
+                    _stoodFor = goal;
                     _self.LowerLance();
                     StandInPlace(facing);
                 }
@@ -557,7 +606,7 @@ namespace MedievalCombat.AI
                 {
                     Head(alone ? RoundHisOwn(to, left) : to, hurry ? 0.9f : 0.6f, (UnderOrders && left > GallopsBack) || (races && left > 3f) || (Station == null && (_errand != null || (Squad != null && Squad.Gallops)) && left > 3f), left + 1f,
                         // to where he is to stand he comes so that he can stop there
-                        Mathf.Min(SpeedToTurnTo(to, left), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
+                        Mathf.Min(Mathf.Min(SpeedToTurnTo(to, left), Squad != null && _errand == null && Squad.ComesInOneByOne ? TakesHisPlaceAt : float.PositiveInfinity), halts && _straight ? Mathf.Sqrt(12f * Mathf.Max(0f, left - 2f)) + 1f : float.PositiveInfinity));
                 }
 
                 return;

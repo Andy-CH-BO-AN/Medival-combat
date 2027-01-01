@@ -108,6 +108,10 @@ namespace MedievalCombat.AI
 
         /// <summary>What it has been told to do. Men with a post of their own (<see cref="DuelistBrain.Station"/>) or up on a tower do not mind it.</summary>
         public SquadOrder Order { get; private set; }
+        /// <summary>Under no orders its riders have no places in it: between one errand and the next each rides straight on, and does not turn round for a point behind him.</summary>
+        public bool EachForHimself { get; set; }
+        /// <summary>Behind somebody in the saddle its point stays with him and does not wait for its riders: they rein in when it is behind them, and each would wait for the other.</summary>
+        private bool KeepsUp => Riding && Order == SquadOrder.Follow && Shell == null;
         /// <summary>Its archers do not draw their bows.</summary>
         public bool HoldsFire { get; set; }
         /// <summary>Where it has been told to stand: the middle of its front rank.</summary>
@@ -269,9 +273,15 @@ namespace MedievalCombat.AI
             }
         }
 
+        /// <summary>The places of its men are where it is to stand, from the start, also of those who are still on an errand: nobody's place moves as they come in one by one.</summary>
+        private bool _comesInOneByOne;
+        internal bool ComesInOneByOne => _comesInOneByOne && Order == SquadOrder.Hold;
+
         /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
-        public void Obey(SquadOrder order, Vector3 place, Vector3 facing)
+        /// <param name="oneByOne">Its men come there each by himself, and not behind its point.</param>
+        public void Obey(SquadOrder order, Vector3 place, Vector3 facing, bool oneByOne = false)
         {
+            _comesInOneByOne = oneByOne;
             bool isNew = order != Order || order == SquadOrder.Hold;
             _postFacing = facing;
             float slack = Shell != null ? SlackInRanks : Slack;
@@ -280,6 +290,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
+            bool follows = order == SquadOrder.Follow && Order != order && Riding;
             Order = order;
             _post = place;
             if (Standing == 0)
@@ -287,7 +298,7 @@ namespace MedievalCombat.AI
                 return;
             }
 
-            if (isNew && Engaged)
+            if ((isNew && Engaged) || follows)
             {
                 StartFromTheLeader();
             }
@@ -300,6 +311,7 @@ namespace MedievalCombat.AI
         public void Release()
         {
             Order = SquadOrder.None;
+            _comesInOneByOne = false;
             _way.Clear(); // until its next plan
         }
 
@@ -486,7 +498,15 @@ namespace MedievalCombat.AI
 
         private void FindWay(Vector3 goal)
         {
-            if ((_point - Centre).sqrMagnitude > 900f)
+            if (_comesInOneByOne && Order == SquadOrder.Hold)
+            {
+                (_point, Facing) = (goal, _postFacing);
+                _way.Clear();
+                _trail.Clear();
+                return;
+            }
+
+            if (!KeepsUp && (_point - Centre).sqrMagnitude > 900f)
             {
                 StartFromTheLeader(); // it has lost its men
             }
@@ -535,7 +555,7 @@ namespace MedievalCombat.AI
 
             float patience = (Riding ? 1.5f : 1f) * (Order == SquadOrder.Follow || Gallops ? 2f : 1f) * Patience; // further ahead of them, so that they run
             // Storming a place it waits for nobody, or its foremost would hold up everybody behind them in the gate; it only does not lose them.
-            bool waits = Presses ? Flat(_point - Centre).sqrMagnitude > GoesBefore * GoesBefore : _astray > patience;
+            bool waits = Presses ? Flat(_point - Centre).sqrMagnitude > GoesBefore * GoesBefore : _astray > patience && !KeepsUp;
             if (Standing == 0 || _nobodyFollows || (Engaged && !ordered && !GoesOn) || waits)
             {
                 _movedAt = Engaged ? _movedAt : Time.time; // it waits for its men, who are to run
@@ -658,6 +678,12 @@ namespace MedievalCombat.AI
         /// <summary>Where this one belongs now: in ranks behind the point, or where there is no room for them, one behind the other the way it came.</summary>
         internal Vector3 PlaceOf(DuelistBrain man)
         {
+            if (EachForHimself && Order == SquadOrder.None && man.Self.Ride != null)
+            {
+                const float on = 8f;
+                return man.transform.position + Flat(man.Self.Ride.transform.forward).normalized * on;
+            }
+
             int inShell = Shell != null ? Shell.PlaceOf(man) : -1;
             if (inShell >= 0)
             {
@@ -672,7 +698,7 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                rank += other != null && !other.Self.IsDead && !other.HasOwnTask ? 1 : 0;
+                rank += other != null && !other.Self.IsDead && (!other.HasOwnTask || (_comesInOneByOne && other.IsOnHisOwn)) ? 1 : 0;
             }
 
             int files = Files;

@@ -63,7 +63,8 @@ namespace MedievalCombat.Battles
         private PlayerCombatInput _hands;
         private Tactics _tactics;
         private float _touched = float.NegativeInfinity;
-        private float _nextFollow;
+        private float _nextFollow, _heldSince = float.PositiveInfinity;
+        private readonly List<MeleeCombatant> _closeBy = new List<MeleeCombatant>();
         private Vector3 _heading = Vector3.forward, _was;
 
         public Group Selected { get; private set; }
@@ -518,12 +519,36 @@ namespace MedievalCombat.Battles
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
+        /// <summary>Turning round he meets those who ride behind him, and they stand so close that none of them can get out of his way: when they hold up his horse it goes by them.</summary>
+        private void RideThroughThem()
+        {
+            const float holdsUp = 0.4f, near = 5f, slow = 1f;
+            Mounts.Mount ride = _player != null ? _player.Ride : null;
+            bool held = ride != null && ride.Motor.WantsOn && ride.Motor.Speed < slow && ride.Motor.HeldBy != null
+                && ride.Motor.HeldBy.GetComponentInParent<Mounts.Mount>() is { Rider: not null } other && Sides.AreFriends(_player, other.Rider.Fighter);
+            _heldSince = held ? Mathf.Min(_heldSince, Time.time) : float.PositiveInfinity;
+            if (Time.time < _heldSince + holdsUp)
+            {
+                return;
+            }
+
+            Crowd.Near(ride.transform.position, near, _closeBy);
+            foreach (MeleeCombatant one in _closeBy)
+            {
+                if (one != _player && one.Ride != null && Sides.AreFriends(_player, one))
+                {
+                    ride.GoBy(one.Ride.Health);
+                }
+            }
+        }
+
         // ------------------------------------------------------------------ keys
 
         private void Update()
         {
             TurnWithHim();
             StandAmongThem();
+            RideThroughThem();
             if (Time.time >= _nextFollow)
             {
                 Follow();

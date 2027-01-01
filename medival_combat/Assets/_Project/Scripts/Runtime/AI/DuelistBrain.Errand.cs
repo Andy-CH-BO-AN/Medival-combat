@@ -27,6 +27,10 @@ namespace MedievalCombat.AI
         public float Pace = float.PositiveInfinity;
         /// <summary>His lane winds between walls and is known to be clear: he looks no further ahead than its next point, or he would turn away from what lies beyond the bend.</summary>
         public bool Winds;
+        /// <summary>At the end of it he comes to a stand and waits, looking this way; zero: he does not.</summary>
+        public Vector3 Facing;
+        /// <summary>There is room on both sides of the road: behind one who has stopped he does not wait, whatever that one waits for.</summary>
+        public bool IsInTheOpen;
         /// <summary>On the road he does not wait behind this one, and his horse goes by him however narrow it is. Null: nobody.</summary>
         public MeleeCombatant PassesBy;
 
@@ -86,7 +90,7 @@ namespace MedievalCombat.AI
                 }
 
                 _errand = value;
-                _hasNoWay = _askedTheWay = false;
+                _hasNoWay = _askedTheWay = _queues = false;
                 if (value == null)
                 {
                     Pack?.Leave(this);
@@ -336,6 +340,8 @@ namespace MedievalCombat.AI
         private const float Lane = 1.1f, LeavesBetween = 1.2f;
         /// <summary>Waiting behind one of his own on the road.</summary>
         private bool _queues;
+        /// <summary>And behind whom.</summary>
+        private DuelistBrain _queuesBehind;
         /// <summary>Since when the one before him has stood there, though nobody is before that one (s).</summary>
         private float _heldSince = float.PositiveInfinity;
 
@@ -350,9 +356,11 @@ namespace MedievalCombat.AI
             }
 
             Transform mount = Mine.transform;
-            const float goesRoundAfter = 1.5f, roundHim = 3f;
+            bool open = _errand is { IsInTheOpen: true };
+            float goesRoundAfter = open ? 0.4f : 1.5f, roundHim = open ? 5f : 3f;
             float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = _errand?.Pace ?? float.PositiveInfinity;
             bool waitsToo = false;
+            DuelistBrain behind = null;
             Crowd.Near(mount.position, length + 4f + speed, Around);
             foreach (MeleeCombatant one in Around)
             {
@@ -380,7 +388,7 @@ namespace MedievalCombat.AI
                 if (lets < most)
                 {
                     most = lets;
-                    waitsToo = one.TryGetComponent(out DuelistBrain man) && man._queues;
+                    waitsToo = one.TryGetComponent(out behind) && behind._queues && !open && !WaitsForHim(behind);
                 }
             }
 
@@ -395,13 +403,36 @@ namespace MedievalCombat.AI
             _queues = most < 1f;
             if (_queues)
             {
+                _queuesBehind = behind;
                 Mine.Motor.Steer(speed > 1f ? -1f : 0f, 0f, false);
                 _stuckFor = 0f; // he does not back into those behind him
                 return;
             }
 
             Vector3 way = Flat(next - mount.position);
+            const float sharp = 60f, turnsAt = 5f;
+            if (open && Vector3.Angle(mount.forward, way) > sharp)
+            {
+                most = Mathf.Min(most, turnsAt); // a wide turn would take him into whatever stands beside the road
+            }
+
             Head(way, 1f, true, _errand is { Winds: true } ? way.magnitude : float.PositiveInfinity, Mathf.Min(most, SpeedToTurnTo(way, way.magnitude)));
+        }
+
+        /// <summary>This one waits behind another, and he behind the next, and so on round to himself: nobody in the ring would ever move.</summary>
+        private bool WaitsForHim(DuelistBrain one)
+        {
+            const int most = 12;
+            for (int i = 0; i < most && one != null && one._queues; i++)
+            {
+                one = one._queuesBehind;
+                if (one == this)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>What keeps him from getting on, for whoever wants to know; empty: nothing.</summary>

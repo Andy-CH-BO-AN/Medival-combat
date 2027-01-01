@@ -51,6 +51,27 @@ namespace MedievalCombat.Jobs
         /// <summary>Whoever is this near to a camp that fights already stays with it (m).</summary>
         private const float StaysWith = 150f;
         private Pack _camp;
+        /// <summary>Those on their way to a camp; and how far beside the others each squad rides (m), worked out anew for every camp.</summary>
+        private readonly List<(DuelistBrain man, Squad squad)> _going = new List<(DuelistBrain, Squad)>();
+        private readonly Dictionary<Squad, float> _beside = new Dictionary<Squad, float>();
+        private Pack _besideFor;
+        /// <summary>The way each squad rides, from where it was when that was worked out to where the nearest enemy was then.</summary>
+        private readonly Dictionary<Squad, (Vector3 from, DuelistBrain quarry, Vector3 to, List<Vector3> corners)> _ways = new Dictionary<Squad, (Vector3, DuelistBrain, Vector3, List<Vector3>)>();
+        /// <summary>Where everybody of the camps is who still stands; some have strayed far from theirs.</summary>
+        private readonly List<Vector3> _enemies = new List<Vector3>();
+        /// <summary>From further off than this it needs another, and so it does when he has gone so far (m).</summary>
+        private const float AnotherWay = 60f, HasGone = 40f;
+        /// <summary>They gather this far from any enemy (m): a camp wakes at 75. Nearer than the second to one a charging rider no longer shoves, and at the end of his way, or when he has had somebody, he looks round for so long (m, s).</summary>
+        private const float GathersAt = 115f, FightsFrom = 95f, IsAmongThem = 25f, LooksRound = 1f;
+        /// <summary>The middle of the line before the camp, where those who have lost their horse wait as well, or they would wake it; null: there is none.</summary>
+        private Vector3? _gather;
+        private readonly Dictionary<DuelistBrain, Vector3> _slots = new Dictionary<DuelistBrain, Vector3>();
+        private readonly Dictionary<DuelistBrain, float> _free = new Dictionary<DuelistBrain, float>();
+        private float _firstThere, _halfThere;
+        /// <summary>They have gathered before the camp, and ride at it.</summary>
+        public bool AreCharging { get; private set; }
+        /// <summary>Over land they ride this fast (m/s), one squad so far beside the other (m).</summary>
+        private const float LandPace = 10f, SquadsApart = 10f;
         /// <summary>Those on their way back, and the place of their squad.</summary>
         private readonly List<(DuelistBrain man, Squad squad, Vector3 place)> _homing = new List<(DuelistBrain, Squad, Vector3)>();
         /// <summary>They ride back this fast (m/s), three abreast so far apart, and this near to his squad's place each looks for his own (m).</summary>
@@ -172,7 +193,7 @@ namespace MedievalCombat.Jobs
                     }
                 }
 
-                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other.Centre) : (Vector3?)null; // whenever they see to it themselves
+                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other == _camp?.Squad && !AreCharging && _gather != null ? _gather.Value : other.Centre) : (Vector3?)null; // whenever they see to it themselves
                 _waiting.Add((squad, squad.Post));
             }
 
@@ -188,6 +209,7 @@ namespace MedievalCombat.Jobs
             RomanCityLayout.Locate(at.x, at.z, out _, out float far);
             SendOut();
             LeadThemselves(far);
+            RideToTheCamp();
             RideHome();
             if (!Player.IsDead && (_inTown ? far > RomanCityLayout.WallD + Clear && AreAllOut() : far < RomanCityLayout.WallD + ComesBack))
             {
@@ -235,7 +257,7 @@ namespace MedievalCombat.Jobs
             {
                 _waiting.Remove(his);
                 (Vector3 place, Vector3 facing) = Outside(_sent++);
-                his.squad.Obey(SquadOrder.Hold, place, facing);
+                his.squad.Obey(SquadOrder.Hold, place, facing, oneByOne: true);
                 _outside.Add((his.squad, place));
             }
 
@@ -266,7 +288,7 @@ namespace MedievalCombat.Jobs
                 _folk.Cleared = null; // the street is theirs again
             }
 
-            if (!_saidSo && AreDrawnUp)
+            if (!_saidSo && !HasSetOut && AreDrawnUp)
             {
                 _saidSo = true;
                 Tell("門外列好陣了，你到門口他們就出征", 18f);
@@ -284,19 +306,15 @@ namespace MedievalCombat.Jobs
                 HasSetOut = true;
                 _camp = null; // the nearest from here, not from the plaza
                 ChooseCamp();
-                foreach ((Squad squad, Vector3 post) his in _outside.Where(Keeps).ToList())
-                {
-                    his.squad.Gallops = true; // it is a long way
-                    his.squad.Formed = Forming.AsItSees;
-                    his.squad.Release();
-                }
-
+                Troop.ForEach(squad => squad.EachForHimself = true);
+                _outside.Where(Keeps).ToList().ForEach(his => LetGo(his.squad));
                 SiegeSounds.Play(SoundId.Horn, PlaceOf(Player) + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
                 Tell("出征！他們自己一個一個營地打　　1 跟我走　2 守準心指的地方　3 讓他們自己打　4 楔形陣　Tab 換一群人", 18f);
             }
 
             if (_camp != null && _camp.Standing > 0)
             {
+                _camp = HaveRunInto() ?? _camp;
                 return;
             }
 
@@ -306,6 +324,22 @@ namespace MedievalCombat.Jobs
             {
                 Tell(_camp == Packs[^1] ? "這個營地清掉了，他們往最後一個去，頭子在那裡" : "這個營地清掉了，他們往下一個去", 8f);
             }
+        }
+
+        private static void LetGo(Squad squad)
+        {
+            squad.Gallops = true; // it is a long way
+            squad.Formed = Forming.Loose; // to close up they would wait for each other
+            squad.Release();
+        }
+
+        /// <summary>The last few of a camp have run to another: then that one is what they are up against, and it comes first. Null: they have not.</summary>
+        private Pack HaveRunInto()
+        {
+            const int few = 3;
+            const float wakes = 75f;
+            List<DuelistBrain> left = _camp.Men.FindAll(man => man != null && IsStanding(man.Self));
+            return left.Count > few ? null : Packs.FirstOrDefault(pack => pack != _camp && pack.Standing > few && left.All(man => Apart(PlaceOf(man.Self), pack.Squad.Centre) < wakes));
         }
 
         private void ChooseCamp()
@@ -350,6 +384,213 @@ namespace MedievalCombat.Jobs
             return to;
         }
 
+        /// <summary>
+        /// Whoever leads himself and has nobody to fight rides to the camp on a way of his squad's own, beside the others, and waits for
+        /// nobody. Out of sight of it each takes his place in one long line; once they have come they all charge, each for himself.
+        /// </summary>
+        private void RideToTheCamp()
+        {
+            _enemies.Clear();
+            _enemies.AddRange(Packs.SelectMany(pack => pack.Men).Where(man => man != null && IsStanding(man.Self)).Select(man => PlaceOf(man.Self)));
+            bool goes = HasSetOut && _camp != null && _camp.Standing > 0, anew = false;
+            if (goes && _camp != _besideFor)
+            {
+                _besideFor = _camp;
+                SideBySide();
+                _gather = FindGathering();
+                AreCharging = _gather == null;
+                (_firstThere, _halfThere) = (float.PositiveInfinity, float.PositiveInfinity);
+                _slots.Clear();
+                _ways.Clear();
+                anew = true;
+            }
+            else if (goes && !AreCharging && MayCharge())
+            {
+                AreCharging = true;
+                _ways.Clear();
+                anew = true;
+                SiegeSounds.Play(SoundId.Horn, _gather.Value + Vector3.up * 3f, 1f, CueTuning.HornOfOurs, matters: true);
+                Tell("他們集合好了，衝鋒！", 5f);
+            }
+
+            var turns = new List<(DuelistBrain man, Squad squad)>(); // they keep the old way until they have the new one
+            _going.RemoveAll(g =>
+            {
+                if (g.man == null || !IsStanding(g.man.Self))
+                {
+                    return true;
+                }
+
+                bool rides = goes && g.man.Self.Ride != null && LeadsItself(g.squad), fights = HasSomebody(g.man);
+                if (rides && !fights && !anew && !(AreCharging && Apart(PlaceOf(g.man.Self), g.man.Errand.Place) < IsAmongThem))
+                {
+                    return false;
+                }
+
+                if (rides && !fights && anew)
+                {
+                    turns.Add(g);
+                    return true;
+                }
+
+                g.man.Errand = null;
+                _free[g.man] = Time.time + LooksRound;
+                return true;
+            });
+
+            if (!goes)
+            {
+                return;
+            }
+
+            List<DuelistBrain> there = _camp.Men.FindAll(man => man != null && IsStanding(man.Self));
+            foreach (Squad squad in Troop.FindAll(LeadsItself))
+            {
+                if (AreCharging && _ways.TryGetValue(squad, out (Vector3 from, DuelistBrain quarry, Vector3 to, List<Vector3> corners) way) && !there.Exists(one => Apart(PlaceOf(one.Self), way.to) < HasGone))
+                {
+                    // Nobody is there any more, and they would all crowd together round nothing.
+                    _ways[squad] = (Vector3.positiveInfinity, way.quarry, way.to, way.corners);
+                    turns.AddRange(_going.Where(g => g.squad == squad));
+                    _going.RemoveAll(g => g.squad == squad);
+                }
+
+                List<DuelistBrain> idle = RidersOf(squad).Where(man => turns.Exists(g => g.man == man)
+                    || (man.Self.Ride != null && man.Errand == null && !HasSomebody(man) && !(_free.TryGetValue(man, out float until) && Time.time < until))).ToList();
+                if (idle.Count == 0)
+                {
+                    continue;
+                }
+
+                Vector3 from = idle.Aggregate(Vector3.zero, (sum, man) => sum + PlaceOf(man.Self)) / idle.Count;
+                if (!_ways.TryGetValue(squad, out way) || Apart(from, way.from) > AnotherWay)
+                {
+                    // The last few flee: they stay after the same one, or they would ride to and fro between them.
+                    const int few = 3;
+                    DuelistBrain quarry = there.Count <= few && there.Contains(way.quarry) ? way.quarry : there.OrderBy(one => Apart(PlaceOf(one.Self), from)).First();
+                    Vector3 to = AreCharging ? PlaceOf(quarry.Self) : _gather.Value;
+                    _ways[squad] = way = (from, quarry, to, CornersBeside(from, to, _beside.TryGetValue(squad, out float beside) ? beside : 0f));
+                }
+
+                // At once, all of them: who waits for it turns back to his place in the ranks. Whoever is in front stays in front.
+                int rank = 0;
+                foreach (DuelistBrain man in idle.OrderBy(man => Apart(PlaceOf(man.Self), way.corners[0])))
+                {
+                    if (AreCharging)
+                    {
+                        man.Errand = new LongRide(way.corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = LandPace, PushesOn = !IsNearAnEnemy(PlaceOf(man.Self), FightsFrom), IsInTheOpen = true };
+                    }
+                    else
+                    {
+                        if (!_slots.TryGetValue(man, out Vector3 slot))
+                        {
+                            _slots[man] = slot = SlotOf(squad);
+                        }
+
+                        var corners = new List<Vector3>(way.corners) { [way.corners.Count - 1] = slot };
+                        man.Errand = new LongRide(corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = LandPace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true, Facing = Flat(_camp.Squad.Centre - _gather.Value).normalized };
+                    }
+
+                    _going.Add((man, squad));
+                }
+            }
+        }
+
+        private static bool HasSomebody(DuelistBrain man) => man.Opponent != null && !man.Opponent.IsDead;
+
+        private bool IsNearAnEnemy(Vector3 at, float near) => _enemies.Exists(one => Apart(one, at) < near);
+
+        /// <summary>On the way to the camp, the last place out of sight of everybody there. Null: they are too near already, and go for them as they are.</summary>
+        private Vector3? FindGathering()
+        {
+            const float step = 4f, offTheWall = 15f;
+            Vector3 from = FarOf(Middle()) < RomanCityLayout.WallD ? Gate : Middle();
+            List<Vector3> way = CornersBeside(from, _camp.Squad.Centre, 0f);
+            way.Insert(0, from);
+            for (int i = way.Count - 1; i > 0; i--)
+            {
+                float length = Apart(way[i], way[i - 1]);
+                for (float back = 0f; back < length; back += step)
+                {
+                    Vector3 at = Vector3.Lerp(way[i], way[i - 1], back / length);
+                    if (!IsNearAnEnemy(at, GathersAt) && FarOf(at) > RomanCityLayout.WallD + offTheWall && Ground.TryPlace(at, true, out Vector3 place))
+                    {
+                        return place;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The next free place of this squad in the line before the camp: four abreast, the squads side by side.</summary>
+        private Vector3 SlotOf(Squad squad)
+        {
+            const int files = 4;
+            const float beside = 3.2f, behind = 5.5f, apart = 16f;
+            int number = _slots.Keys.Count(man => squad.Members.Contains(man));
+            Vector3 on = Flat(_camp.Squad.Centre - _gather.Value).normalized, right = Vector3.Cross(Vector3.up, on);
+            float aside = (_beside.TryGetValue(squad, out float his) ? his / SquadsApart * apart : 0f) + (number % files - (files - 1) * 0.5f) * beside;
+            Vector3 wanted = _gather.Value + right * aside - on * (number / files * behind);
+            return Ground.TryPlace(wanted, true, out Vector3 place) && Ground.IsReachable(_gather.Value, place, true) ? place : _gather.Value;
+        }
+
+        /// <summary>They have come, or nearly all and the rest take too long; or somebody has seen them.</summary>
+        private bool MayCharge()
+        {
+            const float nearlyAll = 0.85f, hisPlace = 10f, waitsForHalf = 20f, waitsAtMost = 60f, isSeen = 75f;
+            int all = _going.Count + _riding.Count, there = _going.Count(g => g.man != null && _slots.TryGetValue(g.man, out Vector3 slot) && Apart(PlaceOf(g.man.Self), slot) < hisPlace);
+            _firstThere = there > 0 ? Mathf.Min(_firstThere, Time.time) : _firstThere;
+            _halfThere = there * 2 >= all && there > 0 ? Mathf.Min(_halfThere, Time.time) : _halfThere;
+            return (there > 0 && there >= all * nearlyAll) || Time.time > _halfThere + waitsForHalf || Time.time > _firstThere + waitsAtMost || _camp.Roused
+                || _going.Exists(g => g.man != null && (HasSomebody(g.man) || _camp.Men.Exists(one => one != null && IsStanding(one.Self) && Apart(PlaceOf(one.Self), PlaceOf(g.man.Self)) < isSeen)));
+        }
+
+        /// <summary>Who is on the left now rides on the left, so that no squad crosses the way of another.</summary>
+        private void SideBySide()
+        {
+            _beside.Clear();
+            Vector3 middle = Middle(), right = Vector3.Cross(Vector3.up, Flat(Around(middle, _camp.Here) - middle).normalized);
+            List<Squad> squads = Troop.FindAll(squad => squad.Standing > 0).OrderBy(squad => Vector3.Dot(squad.Centre, right)).ToList(); // some are still on their way out
+            for (int i = 0; i < squads.Count; i++)
+            {
+                _beside[squads[i]] = (i - (squads.Count - 1) * 0.5f) * SquadsApart;
+            }
+        }
+
+        /// <summary>The way to a camp round the city, so far to the right of where the middle of them rides (m); on the road round the wall they all keep outside it.</summary>
+        private List<Vector3> CornersBeside(Vector3 from, Vector3 goal, float beside)
+        {
+            const int legs = 16;
+            var corners = new List<Vector3>();
+            var way = new List<Vector3>();
+            Vector3 at = from, middle = from;
+            for (int i = 0; i < legs; i++)
+            {
+                Vector3 next = Around(middle, goal), right = Vector3.Cross(Vector3.up, Flat(next - middle).normalized);
+                bool last = Apart(next, goal) < 1f;
+                float outwards = last ? 0f : Mathf.Sign(Vector3.Dot(next, right)) * (Troop.Count - 1) * 0.5f * SquadsApart; // the arena is where all is counted from
+                if (!Ground.TryPlace(next + right * (beside + outwards), true, out Vector3 place) || !Ground.TryFindWay(at, place, true, way, out bool whole) || !whole)
+                {
+                    place = next;
+                    Ground.TryFindWay(at, place, true, way);
+                }
+
+                corners.AddRange(way);
+                (at, middle) = (place, next);
+                if (last)
+                {
+                    break;
+                }
+            }
+
+            if (corners.Count == 0)
+            {
+                corners.Add(goal);
+            }
+
+            return corners;
+        }
+
         /// <summary>When all is done they ride back to their places before the gate, each for himself along the way of his squad.</summary>
         private void SendHome()
         {
@@ -358,11 +599,11 @@ namespace MedievalCombat.Jobs
             {
                 (Vector3 place, Vector3 facing) = Outside(number++);
                 List<Vector3> corners = CornersTo(squad.Centre, place);
-                squad.Obey(SquadOrder.Hold, place, facing);
+                squad.Obey(SquadOrder.Hold, place, facing, oneByOne: true);
                 int rank = 0;
                 foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
                 {
-                    man.Errand = new WayHome(corners, (rank++ % 3 - 1) * HomeLanes) { Pace = HomePace, Sight = MindsWithin, PushesOn = true }; // past the horses that are left without a rider
+                    man.Errand = new LongRide(corners, (rank % 3 - 1) * HomeLanes, rank++) { Pace = HomePace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true }; // past the horses that are left without a rider
                     _homing.Add((man, squad, place));
                 }
             }

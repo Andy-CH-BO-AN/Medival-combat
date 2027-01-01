@@ -459,8 +459,7 @@ namespace MedievalCombat.AI
             if (NavGround.Current != null && NavGround.Current.TryPlace(from, true, out Vector3 start, 3f))
             {
                 // It knows more than there is to bump into: water, doorways too low, gaps too narrow.
-                NavGround.Current.IsStraight(start, start + way * far, true, out Vector3 until);
-                return Mathf.Min(far, Flat(until - start).magnitude);
+                return NavGround.Current.ClearFor(start, way, far, true);
             }
 
             float clear = RidingLimits.Clear(from, way, far);

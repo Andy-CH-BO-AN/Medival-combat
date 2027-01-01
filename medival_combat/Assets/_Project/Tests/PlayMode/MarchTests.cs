@@ -60,6 +60,10 @@ namespace MedievalCombat.Tests
             float before = march.Mates.Average(man => Vector3.Distance(man.transform.position, camp));
             yield return Until(() => march.Mates.Average(man => Vector3.Distance(man.transform.position, camp)) < before - 40f, 20f); // they go for the nearest camp without an order
 
+            yield return Until(() => march.AreCharging, 120f);
+            Assert.That(march.EnemiesStanding, Is.EqualTo(job.Theirs), "they gather out of sight of the camp, and nobody rides at it alone");
+            Assert.That(march.Mates.Count(man => Vector3.Distance(man.transform.position, camp) < 220f), Is.GreaterThanOrEqualTo(march.Mates.Count * 4 / 5), "most have come when they charge");
+
             foreach (MeleeCombatant man in march.Enemies.ToArray())
             {
                 Fell(man);
