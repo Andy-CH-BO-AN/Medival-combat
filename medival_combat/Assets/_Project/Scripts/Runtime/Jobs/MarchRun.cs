@@ -63,7 +63,7 @@ namespace MedievalCombat.Jobs
         private const float AnotherWay = 60f, HasGone = 40f;
         /// <summary>They gather this far from any enemy (m): a camp wakes at 75. Nearer than the second to one a charging rider no longer shoves, and at the end of his way, or when he has had somebody, he looks round for so long (m, s).</summary>
         private const float GathersAt = 115f, FightsFrom = 95f, IsAmongThem = 25f, LooksRound = 1f;
-        /// <summary>The middle of the line before the camp; null: there is none.</summary>
+        /// <summary>The middle of the line before the camp, where those who have lost their horse wait as well, or they would wake it; null: there is none.</summary>
         private Vector3? _gather;
         private readonly Dictionary<DuelistBrain, Vector3> _slots = new Dictionary<DuelistBrain, Vector3>();
         private readonly Dictionary<DuelistBrain, float> _free = new Dictionary<DuelistBrain, float>();
@@ -193,7 +193,7 @@ namespace MedievalCombat.Jobs
                     }
                 }
 
-                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other.Centre) : (Vector3?)null; // whenever they see to it themselves
+                squad.WayTo = other => GoesAt(squad, other) ? Around(squad.Centre, other == _camp?.Squad && !AreCharging && _gather != null ? _gather.Value : other.Centre) : (Vector3?)null; // whenever they see to it themselves
                 _waiting.Add((squad, squad.Post));
             }
 
