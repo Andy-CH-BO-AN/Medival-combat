@@ -56,7 +56,7 @@ namespace MedievalCombat.Jobs
         private readonly Dictionary<Squad, float> _beside = new Dictionary<Squad, float>();
         private Pack _besideFor;
         /// <summary>The way each squad rides, from where it was when that was worked out to where the nearest enemy was then.</summary>
-        private readonly Dictionary<Squad, (Vector3 from, Vector3 to, List<Vector3> corners)> _ways = new Dictionary<Squad, (Vector3, Vector3, List<Vector3>)>();
+        private readonly Dictionary<Squad, (Vector3 from, DuelistBrain quarry, Vector3 to, List<Vector3> corners)> _ways = new Dictionary<Squad, (Vector3, DuelistBrain, Vector3, List<Vector3>)>();
         /// <summary>Where everybody of the camps is who still stands; some have strayed far from theirs.</summary>
         private readonly List<Vector3> _enemies = new List<Vector3>();
         /// <summary>From further off than this it needs another, and so it does when he has gone so far (m).</summary>
@@ -250,7 +250,7 @@ namespace MedievalCombat.Jobs
             {
                 _waiting.Remove(his);
                 (Vector3 place, Vector3 facing) = Outside(_sent++);
-                his.squad.Obey(SquadOrder.Hold, place, facing);
+                his.squad.Obey(SquadOrder.Hold, place, facing, oneByOne: true);
                 _outside.Add((his.squad, place));
             }
 
@@ -398,13 +398,14 @@ namespace MedievalCombat.Jobs
                 SideBySide();
             }
 
-            List<Vector3> there = _camp.Men.Where(man => man != null && IsStanding(man.Self)).Select(man => PlaceOf(man.Self)).ToList();
+            List<DuelistBrain> there = _camp.Men.FindAll(man => man != null && IsStanding(man.Self));
             foreach (Squad squad in Troop.FindAll(LeadsItself))
             {
-                if (_ways.TryGetValue(squad, out (Vector3 from, Vector3 to, List<Vector3> corners) way) && !there.Exists(one => Apart(one, way.to) < HasGone))
+                if (_ways.TryGetValue(squad, out (Vector3 from, DuelistBrain quarry, Vector3 to, List<Vector3> corners) way) && !there.Exists(one => Apart(PlaceOf(one.Self), way.to) < HasGone))
                 {
-                    // Nobody is there any more, and they would all crowd together round nothing.
-                    _ways.Remove(squad);
+                    // Nobody is there any more, and they would all crowd together round nothing. They stay after the same one, or they would ride to and fro between those who flee.
+                    way.from = Vector3.positiveInfinity;
+                    _ways[squad] = way;
                     _going.RemoveAll(g =>
                     {
                         if (g.squad == squad)
@@ -425,15 +426,16 @@ namespace MedievalCombat.Jobs
                 Vector3 from = idle.Aggregate(Vector3.zero, (sum, man) => sum + PlaceOf(man.Self)) / idle.Count;
                 if (!_ways.TryGetValue(squad, out way) || Apart(from, way.from) > AnotherWay)
                 {
-                    Vector3 to = there.OrderBy(one => Apart(one, from)).First();
-                    _ways[squad] = way = (from, to, CornersBeside(from, to, _beside.TryGetValue(squad, out float beside) ? beside : 0f));
+                    DuelistBrain quarry = there.Contains(way.quarry) ? way.quarry : there.OrderBy(one => Apart(PlaceOf(one.Self), from)).First();
+                    Vector3 to = PlaceOf(quarry.Self);
+                    _ways[squad] = way = (from, quarry, to, CornersBeside(from, to, _beside.TryGetValue(squad, out float beside) ? beside : 0f));
                 }
 
                 // At once, all of them: who waits for it turns back to his place in the ranks. Whoever is in front stays in front.
                 int rank = 0;
                 foreach (DuelistBrain man in idle.OrderBy(man => Apart(PlaceOf(man.Self), way.corners[0])))
                 {
-                    man.Errand = new LongRide(way.corners, (rank++ % 3 - 1) * HomeLanes) { Pace = LandPace, Sight = MindsWithin, PushesOn = true };
+                    man.Errand = new LongRide(way.corners, (rank++ % 3 - 1) * HomeLanes) { Pace = LandPace, Sight = MindsWithin, PushesOn = true, IsInTheOpen = true };
                     _going.Add((man, squad));
                 }
             }
@@ -495,7 +497,7 @@ namespace MedievalCombat.Jobs
             {
                 (Vector3 place, Vector3 facing) = Outside(number++);
                 List<Vector3> corners = CornersTo(squad.Centre, place);
-                squad.Obey(SquadOrder.Hold, place, facing);
+                squad.Obey(SquadOrder.Hold, place, facing, oneByOne: true);
                 int rank = 0;
                 foreach (DuelistBrain man in RidersOf(squad).Where(man => man.Self.Ride != null))
                 {

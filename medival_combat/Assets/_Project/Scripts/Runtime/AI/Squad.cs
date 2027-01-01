@@ -269,9 +269,14 @@ namespace MedievalCombat.AI
             }
         }
 
+        /// <summary>The places of its men are where it is to stand, from the start, also of those who are still on an errand: nobody's place moves as they come in one by one.</summary>
+        private bool _comesInOneByOne;
+
         /// <summary>Told to stand there, looking that way. Again and again with a new place for a squad that follows somebody.</summary>
-        public void Obey(SquadOrder order, Vector3 place, Vector3 facing)
+        /// <param name="oneByOne">Its men come there each by himself, and not behind its point.</param>
+        public void Obey(SquadOrder order, Vector3 place, Vector3 facing, bool oneByOne = false)
         {
+            _comesInOneByOne = oneByOne;
             bool isNew = order != Order || order == SquadOrder.Hold;
             _postFacing = facing;
             float slack = Shell != null ? SlackInRanks : Slack;
@@ -300,6 +305,7 @@ namespace MedievalCombat.AI
         public void Release()
         {
             Order = SquadOrder.None;
+            _comesInOneByOne = false;
             _way.Clear(); // until its next plan
         }
 
@@ -486,6 +492,14 @@ namespace MedievalCombat.AI
 
         private void FindWay(Vector3 goal)
         {
+            if (_comesInOneByOne && Order == SquadOrder.Hold)
+            {
+                (_point, Facing) = (goal, _postFacing);
+                _way.Clear();
+                _trail.Clear();
+                return;
+            }
+
             if ((_point - Centre).sqrMagnitude > 900f)
             {
                 StartFromTheLeader(); // it has lost its men
@@ -672,7 +686,7 @@ namespace MedievalCombat.AI
                     break;
                 }
 
-                rank += other != null && !other.Self.IsDead && !other.HasOwnTask ? 1 : 0;
+                rank += other != null && !other.Self.IsDead && (!other.HasOwnTask || (_comesInOneByOne && other.IsOnHisOwn)) ? 1 : 0;
             }
 
             int files = Files;

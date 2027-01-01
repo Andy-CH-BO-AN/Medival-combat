@@ -17,6 +17,10 @@ namespace MedievalCombat.Jobs
         private readonly IReadOnlyList<Vector3> _corners;
         private readonly float _aside;
         private int _next;
+        /// <summary>He looks again so often whether the next corner lies free before him (s); if not, this is his own way to it.</summary>
+        private const float LooksEvery = 0.5f, IsAtHis = 3f;
+        private readonly List<Vector3> _his = new List<Vector3>();
+        private float _looksAt, _off;
 
         /// <param name="corners">The last is his squad's place.</param>
         /// <param name="aside">How far to the right of them he rides (m).</param>
@@ -24,6 +28,8 @@ namespace MedievalCombat.Jobs
         {
             (_corners, _aside) = (corners, aside);
             Before = Place = corners[corners.Count - 1];
+            _off = aside;
+            Winds = true; // behind a corner stands what the way goes round
         }
 
         public override bool TryLead(Vector3 at, out Vector3 next)
@@ -31,12 +37,48 @@ namespace MedievalCombat.Jobs
             while (_next < _corners.Count - 1 && (Flat(_corners[_next] - at).magnitude < IsAtIt || IsPast(at)))
             {
                 _next++;
+                _looksAt = 0f;
+                _his.Clear();
             }
 
             Vector3 way = Flat(_corners[_next] - (_next > 0 ? _corners[_next - 1] : at)).normalized;
-            next = _corners[_next] + Vector3.Cross(Vector3.up, way) * _aside;
+            Vector3 aside = Vector3.Cross(Vector3.up, way);
+            if (Time.time >= _looksAt)
+            {
+                _looksAt = Time.time + LooksEvery;
+                LookAhead(at, aside);
+            }
+
+            while (_his.Count > 1 && Flat(_his[0] - at).magnitude < IsAtHis)
+            {
+                _his.RemoveAt(0);
+            }
+
+            next = _his.Count > 0 ? _his[0] : _corners[_next] + aside * _off;
             next.y = at.y;
             return true;
+        }
+
+        /// <summary>The corners are those of his squad's middle. From where he is a tent or a tree may stand before them: then he goes round it by himself.</summary>
+        private void LookAhead(Vector3 at, Vector3 aside)
+        {
+            NavGround ground = NavGround.Current;
+            _off = _aside;
+            if (ground == null || ground.IsStraight(at, _corners[_next] + aside * _aside, true, out _))
+            {
+                _his.Clear();
+                return;
+            }
+
+            _off = 0f;
+            if (ground.IsStraight(at, _corners[_next], true, out _))
+            {
+                _his.Clear();
+            }
+            else if (_his.Count == 0 || !ground.IsStraight(at, _his[0], true, out _))
+            {
+                ground.TryFindWay(at, _corners[_next], true, _his);
+            }
         }
 
         /// <summary>He has cut the corner, or set out from beyond it.</summary>

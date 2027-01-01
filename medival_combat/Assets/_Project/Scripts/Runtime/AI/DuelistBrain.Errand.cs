@@ -27,6 +27,8 @@ namespace MedievalCombat.AI
         public float Pace = float.PositiveInfinity;
         /// <summary>His lane winds between walls and is known to be clear: he looks no further ahead than its next point, or he would turn away from what lies beyond the bend.</summary>
         public bool Winds;
+        /// <summary>There is room on both sides of the road: behind one who has stopped he does not wait, whatever that one waits for.</summary>
+        public bool IsInTheOpen;
         /// <summary>On the road he does not wait behind this one, and his horse goes by him however narrow it is. Null: nobody.</summary>
         public MeleeCombatant PassesBy;
 
@@ -352,7 +354,8 @@ namespace MedievalCombat.AI
             }
 
             Transform mount = Mine.transform;
-            const float goesRoundAfter = 1.5f, roundHim = 3f;
+            bool open = _errand is { IsInTheOpen: true };
+            float goesRoundAfter = open ? 0.4f : 1.5f, roundHim = open ? 5f : 3f;
             float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = _errand?.Pace ?? float.PositiveInfinity;
             bool waitsToo = false;
             DuelistBrain behind = null;
@@ -383,7 +386,7 @@ namespace MedievalCombat.AI
                 if (lets < most)
                 {
                     most = lets;
-                    waitsToo = one.TryGetComponent(out behind) && behind._queues && !WaitsForHim(behind);
+                    waitsToo = one.TryGetComponent(out behind) && behind._queues && !open && !WaitsForHim(behind);
                 }
             }
 
