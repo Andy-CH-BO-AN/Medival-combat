@@ -91,7 +91,7 @@ namespace MedievalCombat.Jobs
             if (_invasion != null)
             {
                 gameObject.AddComponent<Tally>().Keep(Duty.Score, _invasion.Player, man => man.Side == Sides.Second)
-                    .With(() => _invasion.Current == Invasion.State.DrawingUp ? null : _invasion.Garrison.His.Members.Select(brain => brain.GetComponent<MeleeCombatant>()));
+                    .With(() => _invasion.Current == Invasion.State.DrawingUp ? null : _invasion.Garrison.His.Members.Concat(_invasion.Garrison.Hired?.Members ?? new AI.DuelistBrain[0]).Select(brain => brain.GetComponent<MeleeCombatant>()));
                 _invasion.Decided += OnInvasionOver;
                 if (pause != null)
                 {

@@ -93,7 +93,7 @@ namespace MedievalCombat.Invasions
         private Levy _levy;
         private Horde _horde;
         private Citizens _citizens;
-        private Squad _gladiators, _his;
+        private Squad _gladiators, _his, _hired;
         private Held _need;
         /// <summary>Who goes from one enemy to the next.</summary>
         private readonly List<Squad> _hunting = new List<Squad>();
@@ -121,6 +121,8 @@ namespace MedievalCombat.Invasions
         public IEnumerable<MeleeCombatant> Fighters => _men.Where(m => m != null && !m.IsDead && !_women.Contains(m));
         /// <summary>The player's own.</summary>
         public Squad His => _his;
+        /// <summary>Those he has hired, who go with him; null: nobody.</summary>
+        public Squad Hired => _hired;
         /// <summary>The picked men, two squads of them, and where each stands at first.</summary>
         public IReadOnlyList<(Squad squad, Vector3 place, Vector3 facing)> PickedMen => _picked;
         /// <summary>The gladiators; null when their bodies could not be made.</summary>
@@ -157,6 +159,8 @@ namespace MedievalCombat.Invasions
                 _his.HoldsFire = true;
             }
 
+            CallTheHired(onTheWall ? post.Place : HisSquadsPlace, post, taken);
+
             foreach (Post one in Posts.All)
             {
                 if (!one.IsGate && one.Id != "wall" && one.Id != "arena")
@@ -178,9 +182,28 @@ namespace MedievalCombat.Invasions
             // Whom he orders about are his own; there is room to close up for anybody here.
             var tactics = gameObject.AddComponent<Tactics>().Take(levy.Host, levy.Player, squad => squad.Side == Sides.First);
             Orders = gameObject.AddComponent<PlayerOrders>();
-            Orders.Take(levy.Host, levy.Player, tactics, new[] { _his });
+            Orders.Take(levy.Host, levy.Player, tactics, _hired != null ? new[] { _his, _hired } : new[] { _his });
             gameObject.AddComponent<OrdersHud>().Show(Orders, asks: () => MenuInput.ListHeld);
             Raised = _men.Count;
+        }
+
+        /// <summary>Those he has hired, near him. Nobody comes for them when they fall.</summary>
+        private void CallTheHired(Vector3 about, Post post, List<Vector3> taken)
+        {
+            Jobs.Foe[] men = _levy.Plan.Hired;
+            if (men == null || men.Length == 0)
+            {
+                return;
+            }
+
+            _hired = _levy.Host.Raise(Sides.First);
+            List<Vector3> places = _levy.Places(about, post.Facing, men.Length, 1.5f, taken);
+            for (int i = 0; i < men.Length; i++)
+            {
+                MeleeCombatant man = _levy.Stand(men[i], _hired, i < places.Count ? places[i] : about, post.Facing, transform).Self;
+                _men.Add(man);
+                _levy.Plan.HiredCame?.Invoke(i, man);
+            }
         }
 
         /// <summary>Where the player's own stand at first: about him, but not in a tunnel, which others have to come through.</summary>
@@ -489,6 +512,7 @@ namespace MedievalCombat.Invasions
             }
 
             _his.Obey(SquadOrder.Hold, HisSquadsPlace, _levy.Plan.Post.Facing);
+            _hired?.Obey(SquadOrder.Follow, _hired.Centre, _levy.Plan.Post.Facing); // from now on he is followed
             Orders.enabled = true;
             if (_levy.Plan.MadeUp)
             {

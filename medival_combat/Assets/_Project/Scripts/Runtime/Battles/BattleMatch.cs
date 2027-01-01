@@ -42,6 +42,8 @@ namespace MedievalCombat.Battles
         private const float UpAfter = 1.3f, OnlookersStand = 10.5f;
         /// <summary>Men put on the field in one frame.</summary>
         private const int PerFrame = 6;
+        /// <summary>Those he has hired come after the first man of a squad, who leads it.</summary>
+        private const int AfterTheLeader = 1;
 
         private static BattlePlan _next;
 
@@ -318,8 +320,15 @@ namespace MedievalCombat.Battles
                 Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
             }
 
-            // First of all those he has hired, so that they are the squad behind him; riders and those on foot apart.
-            List<List<int>> hired = mine && _plan.Hired != null
+            // In a siege they go with the squad he belongs to: the squads are told off for the gates and walls by their number.
+            bool join = mine && _plan.Hired != null && _plan.IsSiege && squads.Count > 0;
+            if (join)
+            {
+                squads[0].InsertRange(AfterTheLeader, _plan.Hired.Select(foe => foe.Pick(_plan.Soldiers, _plan.Weapons, _plan.Mounts)));
+            }
+
+            // Elsewhere first of all those he has hired, so that they are the squad behind him; riders and those on foot apart.
+            List<List<int>> hired = mine && _plan.Hired != null && !join
                 ? Enumerable.Range(0, _plan.Hired.Length).GroupBy(i => _plan.Hired[i].Mount.Length > 0).Select(kind => kind.ToList()).ToList() : new List<List<int>>();
             squads.InsertRange(0, hired.Select(kind => kind.ConvertAll(i => _plan.Hired[i].Pick(_plan.Soldiers, _plan.Weapons, _plan.Mounts))));
 
@@ -349,9 +358,10 @@ namespace MedievalCombat.Battles
                         places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing), _plan.Mounts);
                     squad.Add(Brief(man, squad.Side, mine ? DuelSettings.Difficulty : _plan.Bout?.Difficulty ?? DuelSettings.Difficulty, rng));
                     _men[side].Add(man);
-                    if (s < hired.Count)
+                    int his = s < hired.Count ? hired[s][i] : join && s == 0 ? i - AfterTheLeader : -1;
+                    if (his >= 0 && his < _plan.Hired.Length)
                     {
-                        _plan.HiredCame?.Invoke(hired[s][i], man);
+                        _plan.HiredCame?.Invoke(his, man);
                     }
 
                     if (++made % PerFrame == 0)

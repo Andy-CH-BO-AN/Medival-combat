@@ -25,7 +25,7 @@ namespace MedievalCombat.Battles
         public FighterPick Player;
         /// <summary>No battle but a trial of strength among friends; null: a battle.</summary>
         public FriendlyBout Bout;
-        /// <summary>Whom the player has hired: they come besides, as his own squad. Null: nobody. And who is told, by number, when one of them stands there.</summary>
+        /// <summary>Whom the player has hired: they come besides, as his own squad, or in a siege with the squad he belongs to. Null: nobody. And who is told, by number, when one of them stands there.</summary>
         public Jobs.Foe[] Hired;
         public System.Action<int, MeleeCombatant> HiredCame;
         public GameObject FighterPrefab;
