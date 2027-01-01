@@ -37,11 +37,12 @@ namespace MedievalCombat.Arena
         private void BuildTriumphalArch()
         {
             C.Street street = C.MainStreets[0];
-            const float half = 7.1f, deep = 4.2f, attic = 8.6f, top = 11.6f;
+            // Three ways for the cavalry when it marches out: two columns through the middle, one through each side.
+            const float half = 10.4f, deep = 4.2f, attic = 8.6f, top = 11.6f, side = C.SideWay, pier = 4.2f, corner = 9.55f;
             // Seen from the arena; its depth runs away from there.
             var bay = new Bay(L.Point(street.Theta, ArchD), L.Tangent(street.Theta), L.Normal(street.Theta));
             var back = new Bay(bay.At(0f, 0f, deep), -bay.Along, -bay.Out);
-            var ways = new List<Hole> { new Hole(-4.75f, 2.2f, 0f, 3.2f, 1.1f), new Hole(0f, 4.6f, 0f, 4.7f, 2.3f), new Hole(4.75f, 2.2f, 0f, 3.2f, 1.1f) };
+            var ways = new List<Hole> { new Hole(-side, C.SideWayWide, 0f, 3.1f, 1.5f), new Hole(0f, 6.2f, 0f, 3.9f, 3.1f), new Hole(side, C.SideWayWide, 0f, 3.1f, 1.5f) };
             MeshBuilder stone = Mesh(Part.Marble), trim = Mesh(Part.Trim);
             stone.Tint = new Color(0.94f, 0.90f, 0.84f);
             foreach (Bay face in new[] { bay, back })
@@ -54,7 +55,7 @@ namespace MedievalCombat.Arena
                 }
 
                 // Four columns before each face, on pedestals, with the entablature breaking out over them.
-                foreach (float x in new[] { -6.6f, -3.0f, 3.0f, 6.6f })
+                foreach (float x in new[] { -corner, -pier, pier, corner })
                 {
                     trim.Box(face.At(x, 0.75f, -0.75f), new Vector3(1.05f, 1.5f, 1.05f), face.FacingOut);
                     trim.Box(face.At(x, 1.46f, -0.75f), new Vector3(1.2f, 0.14f, 1.2f), face.FacingOut);
@@ -72,19 +73,19 @@ namespace MedievalCombat.Arena
                 foreach (float s in new[] { -1f, 1f })
                 {
                     stone.Tint = new Color(0.80f, 0.74f, 0.68f);
-                    stone.Box(face.At(s * 4.8f, 6.7f, 0.0f), new Vector3(2.0f, 1.4f, 0.12f), face.FacingOut);
+                    stone.Box(face.At(s * side, 6.7f, 0.0f), new Vector3(2.8f, 1.4f, 0.12f), face.FacingOut);
                     stone.Tint = new Color(0.94f, 0.90f, 0.84f);
-                    for (int i = 0; i < 6; i++)
+                    for (int i = 0; i < 8; i++)
                     {
-                        stone.Ellipsoid(face.At(s * 4.8f - 0.78f + i * 0.31f, 6.6f + 0.12f * (i % 2), -0.06f), new Vector3(0.13f, 0.42f, 0.09f), 5, 7);
-                        stone.Ellipsoid(face.At(s * 4.8f - 0.78f + i * 0.31f, 7.12f + 0.12f * (i % 2), -0.07f), Vector3.one * 0.09f, 4, 6);
+                        stone.Ellipsoid(face.At(s * side - 1.09f + i * 0.31f, 6.6f + 0.12f * (i % 2), -0.06f), new Vector3(0.13f, 0.42f, 0.09f), 5, 7);
+                        stone.Ellipsoid(face.At(s * side - 1.09f + i * 0.31f, 7.12f + 0.12f * (i % 2), -0.07f), Vector3.one * 0.09f, 4, 6);
                     }
 
-                    Wreath(Mesh(Part.Bronze), face.At(s * 4.8f, 10.1f, -0.03f), face.Along, -face.Out, 0.75f);
+                    Wreath(Mesh(Part.Bronze), face.At(s * side, 10.1f, -0.03f), face.Along, -face.Out, 0.75f);
                 }
 
                 stone.Tint = new Color(0.86f, 0.80f, 0.73f);
-                stone.Box(face.At(0f, 10.1f, 0f), new Vector3(5.6f, 2.0f, 0.1f), face.FacingOut);
+                stone.Box(face.At(0f, 10.1f, 0f), new Vector3(7.4f, 2.0f, 0.1f), face.FacingOut);
                 stone.Tint = new Color(0.94f, 0.90f, 0.84f);
             }
 

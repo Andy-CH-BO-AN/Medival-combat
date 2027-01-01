@@ -19,7 +19,7 @@ namespace MedievalCombat.Arena
         public static float RingOut => L.OuterD - ArcadeDepth;
         /// <summary>The second corridor, under the walk behind the lowest seats.</summary>
         public const float InnerRingIn = 13f, InnerRingOut = 16.5f;
-        private const float InnerRingSpring = 3.5f, InnerRingRise = 0.9f;
+        private const float InnerRingSpring = 4.8f, InnerRingRise = 0.9f; // higher than the two tunnels that cross it
         /// <summary>Where the vault of the first springs, over the arches and the main gate, and how much higher it is in the middle (m).</summary>
         private const float RingSpring = 6f, RingRise = 0.85f;
         /// <summary>The walls reach up into the vault, and it out over them: no crack between them to see the sky through (m).</summary>
@@ -89,8 +89,13 @@ namespace MedievalCombat.Arena
             return d > 0f && d < L.OuterD && (!RingOpen || (local.y > L.StandHeight(d) - below && !IsBehindADoorway(local)));
         }
 
-        /// <summary>A tunnel or a way to the sand, where there is more room than under the terrace.</summary>
-        private static ArchLine HighVault => new ArchLine(L.TunnelHalfWidth * 2f, 0f, 1.95f, 1.3f);
+        /// <summary>A way to a gate of the sand, where there is more room than under the terrace.</summary>
+        private static ArchLine WayVault => new ArchLine(L.WayHalfWidth * 2f, 0f, 1.95f, L.WayVaultHeight - 1.95f);
+
+        /// <summary>One of the two broad tunnels out to the city.</summary>
+        private static ArchLine TunnelVault => new ArchLine(L.TunnelHalfWidth * 2f, 0f, 2.6f, L.TunnelVaultHeight - 2.6f);
+
+        private static bool IsTunnel(float degrees) => System.Array.IndexOf(L.ExitTunnelDegrees, degrees) >= 0;
 
         /// <summary>Where something opens into a corridor, and the line of its arch.</summary>
         private readonly struct Mouth
@@ -106,7 +111,7 @@ namespace MedievalCombat.Arena
             var mouths = new List<Mouth>();
             foreach (float degrees in OpenWays)
             {
-                mouths.Add(new Mouth(degrees, HighVault));
+                mouths.Add(new Mouth(degrees, IsTunnel(degrees) ? TunnelVault : WayVault));
             }
 
             foreach ((int tier, float degrees) in Stairways)
@@ -152,7 +157,7 @@ namespace MedievalCombat.Arena
             var tunnels = new List<Mouth>();
             foreach (float degrees in L.ExitTunnelDegrees)
             {
-                tunnels.Add(new Mouth(degrees, HighVault));
+                tunnels.Add(new Mouth(degrees, TunnelVault));
             }
 
             for (int pier = 0; pier < _piers.Length; pier += 3)

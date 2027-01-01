@@ -20,7 +20,7 @@ namespace MedievalCombat.Arena
             for (int k = 0; k < AisleCount / 2; k++)
             {
                 float degrees = (k * 2 + 1 - tier % 2) * 360f / AisleCount; // the bottom ones clear of the braziers
-                if (Mathf.Abs(Mathf.DeltaAngle(degrees, 90f)) > 22f)
+                if (Mathf.Abs(Mathf.DeltaAngle(degrees, 90f)) > 22f && !(tier == 0 && L.IsAtAPortal(L.Point(degrees * Mathf.Deg2Rad, L.TerraceDepth), DoorwayHalf)))
                 {
                     yield return degrees;
                 }
@@ -51,7 +51,12 @@ namespace MedievalCombat.Arena
             float y = L.PodiumHeight, d = L.TerraceDepth;
             // Each walk runs on under the lip of the bench behind it, the terrace also under its parapet: no slit to look down into.
             const float lip = 0.06f;
-            Sweep(Part.Walkway, 0f, y, d + lip, y, Vector2.up, collide: true);
+            foreach ((float from, float to) in BetweenTunnels(0f))
+            {
+                Sweep(Mesh(Part.Walkway), 0f, y, d + lip, y, Vector2.up, from, to);
+                Sweep(_collision, 0f, y, d + lip, y, Vector2.up, from, to);
+            }
+
             for (int tier = 0; tier < L.Tiers.Length; tier++)
             {
                 (int rows, float walkway) = L.Tiers[tier];
@@ -104,6 +109,13 @@ namespace MedievalCombat.Arena
                 edge.NewPiece();
                 tread.NewPiece();
                 float from = (w - 0.5f) * wedge, to = (w + 0.5f) * wedge, door = w * wedge;
+                foreach ((float begin, float end) in d < L.PortalBack - 0.1f ? TunnelGaps(d) : None)
+                {
+                    // The mouth of a tunnel lies on an aisle, between two wedges.
+                    from = from > begin && from < end ? end : from;
+                    to = to > begin && to < end ? begin : to;
+                }
+
                 if (doors.Exists(deg => Mathf.Abs(deg * Mathf.Deg2Rad - door) < 0.01f))
                 {
                     Piece(from, Along(door, -DoorwayHalf + 0.1f, d));

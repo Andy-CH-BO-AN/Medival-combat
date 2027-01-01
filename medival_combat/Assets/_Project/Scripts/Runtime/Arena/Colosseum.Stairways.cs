@@ -128,7 +128,7 @@ namespace MedievalCombat.Arena
         private List<float> HollowBehind(List<float> doors, int tier, float intoTier) =>
             doors.FindAll(degrees => intoTier < (IsStairway(tier, degrees) ? DoorwayHollow : DoorwayDepth));
 
-        /// <summary>What one bumps into and stands on in a row of seats, with a gap for every stairway.</summary>
+        /// <summary>What one bumps into and stands on in a row of seats, with a gap for every stairway and for the block over each tunnel.</summary>
         private void RowCollision(float d, float y, List<float> hollow, int tier)
         {
             void Piece(float from, float to)
@@ -137,17 +137,27 @@ namespace MedievalCombat.Arena
                 Sweep(_collision, d, y + L.RowRise, d + L.RowRun, y + L.RowRise, Vector2.up, from, to);
             }
 
-            List<float> gaps = hollow.FindAll(degrees => IsStairway(tier, degrees));
+            var gaps = new List<(float from, float to)>();
+            foreach (float degrees in hollow.FindAll(degrees => IsStairway(tier, degrees)))
+            {
+                gaps.Add((Along(degrees * Mathf.Deg2Rad, -DoorwayHalf + 0.1f, d), Along(degrees * Mathf.Deg2Rad, DoorwayHalf - 0.1f, d)));
+            }
+
+            if (d < L.PortalBack - 0.1f)
+            {
+                gaps.AddRange(TunnelGaps(d));
+            }
+
             if (gaps.Count == 0)
             {
                 Piece(0f, Mathf.PI * 2f);
                 return;
             }
 
+            gaps.Sort((a, b) => a.from.CompareTo(b.from));
             for (int i = 0; i < gaps.Count; i++)
             {
-                float next = i + 1 < gaps.Count ? gaps[i + 1] : gaps[0] + 360f;
-                Piece(Along(gaps[i] * Mathf.Deg2Rad, DoorwayHalf - 0.1f, d), Along(next * Mathf.Deg2Rad, -DoorwayHalf + 0.1f, d));
+                Piece(gaps[i].to, i + 1 < gaps.Count ? gaps[i + 1].from : gaps[0].from + Mathf.PI * 2f);
             }
         }
 
@@ -177,7 +187,7 @@ namespace MedievalCombat.Arena
                 (float d, float y) = FootOfTier(tier);
                 float begin = d - L.RowRun, end = begin + L.Tiers[tier].rows * L.RowRun, past = d + DoorwayBack + behindTheBlock;
                 float At(float at) => y + (at - begin) * L.RowRise / L.RowRun + above;
-                // Round the blocks of the doorways, and below also round the Imperial box; further back all the way round.
+                // Round the blocks of the doorways, and below also round those over the tunnels and the Imperial box; further back all the way round.
                 var gaps = new List<(float from, float to)>();
                 foreach (float degrees in Doorways(tier))
                 {
@@ -186,6 +196,12 @@ namespace MedievalCombat.Arena
 
                 if (tier == 0)
                 {
+                    past = Mathf.Max(past, L.PortalBack + 0.1f);
+                    foreach (float degrees in L.ExitTunnelDegrees)
+                    {
+                        gaps.Add((Along(degrees * Mathf.Deg2Rad, -L.PortalHalf, d), Along(degrees * Mathf.Deg2Rad, L.PortalHalf, d)));
+                    }
+
                     gaps.Add((Along(Mathf.PI * 0.5f, -boxHalf, d), Along(Mathf.PI * 0.5f, boxHalf, d)));
                 }
 

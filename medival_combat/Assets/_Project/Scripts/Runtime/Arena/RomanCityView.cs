@@ -270,7 +270,7 @@ namespace MedievalCombat.Arena
         }
 
         /// <summary>Low enough to be in a tunnel, and not on the benches above it.</summary>
-        private static bool InTunnel(Vector3 eye) => eye.y < L.TunnelVaultHeight + 3f;
+        private static bool InTunnel(Vector3 eye) => eye.y < L.TunnelVaultHeight + 2f;
 
         private static float Offset(Vector3 eye)
         {

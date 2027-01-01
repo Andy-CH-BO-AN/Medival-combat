@@ -22,10 +22,20 @@ namespace MedievalCombat.Arena
         public const float ParapetThickness = 0.6f;
         public const float ParapetHeight = 1.1f;
 
-        /// <summary>Half-width and clear height of the walk-through exit tunnels under the stands (m).</summary>
-        public const float TunnelHalfWidth = 1.85f;
-        public const float TunnelPodiumHeight = 2.45f;
-        public const float TunnelVaultHeight = 3.25f;
+        /// <summary>Half the width of the two tunnels out to the city and their height (m): two riders abreast with their lances up.</summary>
+        public const float TunnelHalfWidth = 3f;
+        public const float TunnelVaultHeight = 4.3f;
+        /// <summary>The same of the other ways under the stands, from the gates of the sand.</summary>
+        public const float WayHalfWidth = 1.85f;
+        public const float WayVaultHeight = 3.25f;
+
+        /// <summary>
+        /// So high a tunnel does not fit under the terrace: at the sand it runs through a block of masonry that stands across the
+        /// terrace and the first rows. Half the block's width, from where to where it reaches (m from the edge of the sand), and its flat top.
+        /// </summary>
+        public const float PortalHalf = 3.8f, PortalFront = -0.75f;
+        public const int PortalRows = 6;
+        public const float PortalBack = TerraceDepth + PortalRows * RowRun, PortalTop = PodiumHeight + PortalRows * RowRise;
 
         /// <summary>Compass angles (degrees) of the two walk-through exit tunnels to the city.</summary>
         public static readonly float[] ExitTunnelDegrees = { 22.5f, 157.5f };
@@ -36,8 +46,8 @@ namespace MedievalCombat.Arena
         /// </summary>
         public static readonly (float footDeg, float topDeg, float landingEndDeg)[] PodiumStairs =
         {
-            (32f, 46f, 51f),
-            (148f, 134f, 129f),
+            (37f, 51f, 56f),
+            (143f, 129f, 124f),
         };
 
         /// <summary>Width of the podium staircases inward from the podium wall (m).</summary>
@@ -114,6 +124,23 @@ namespace MedievalCombat.Arena
             }
 
             return GalleryY;
+        }
+
+        /// <summary>This place lies within the block round a tunnel's mouth, or so near beside it (m).</summary>
+        public static bool IsAtAPortal(Vector3 place, float beside = 0f)
+        {
+            foreach (float degrees in ExitTunnelDegrees)
+            {
+                float theta = degrees * Mathf.Deg2Rad;
+                Vector3 off = place - Point(theta, 0f);
+                float outward = Vector3.Dot(off, Normal(theta));
+                if (outward > PortalFront - beside && outward < PortalBack + beside && Mathf.Abs(Vector3.Dot(off, Tangent(theta))) < PortalHalf + beside)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

@@ -29,11 +29,11 @@ namespace MedievalCombat.Arena
             {
                 Theta = degrees * Mathf.Deg2Rad;
                 Tunnel = tunnel;
-                Arch = tunnel ? new ArchLine(L.TunnelHalfWidth * 2f, 0f, 1.6f, 0.74f) : new ArchLine(GateWidth, 0f, 1.5f, 0.68f);
+                Arch = tunnel ? TunnelVault : new ArchLine(GateWidth, 0f, 1.5f, 0.68f);
             }
 
             /// <summary>From its middle to where the plain wall goes on (m along the wall).</summary>
-            public float Reach => Arch.HalfWidth + 0.5f;
+            public float Reach => Tunnel ? BesideTheTunnel : Arch.HalfWidth + 0.5f;
         }
 
         /// <summary>
@@ -119,21 +119,32 @@ namespace MedievalCombat.Arena
             BuildFacing(openings);
             foreach (Opening opening in openings)
             {
-                WallWithArch(wall, opening.Theta, 0f, Along(opening.Theta, -opening.Reach, 0f), Along(opening.Theta, opening.Reach, 0f),
-                    0f, PodiumCornice, opening.Arch, -1f);
-                Portal(opening);
+                if (opening.Tunnel)
+                {
+                    TunnelPortal(opening);
+                }
+                else
+                {
+                    WallWithArch(wall, opening.Theta, 0f, Along(opening.Theta, -opening.Reach, 0f), Along(opening.Theta, opening.Reach, 0f),
+                        0f, PodiumCornice, opening.Arch, -1f);
+                    Portal(opening);
+                }
+
                 if (!opening.Tunnel || !gatesOpen)
                 {
                     Gateway(opening);
                 }
             }
 
-            const float full = Mathf.PI * 2f;
-            Cornice(Part.Trim, 0f, -1f, new[]
+            foreach ((float from, float to) in BetweenTunnels(0f))
             {
-                new Vector2(0f, PodiumCornice), new Vector2(0.05f, PodiumCornice + 0.03f), new Vector2(0.05f, PodiumCornice + 0.09f), new Vector2(0.14f, PodiumCornice + 0.15f),
-                new Vector2(0.18f, PodiumCornice + 0.15f), new Vector2(0.18f, L.PodiumHeight + 0.02f), new Vector2(0f, L.PodiumHeight + 0.02f),
-            }, 0f, full);
+                Cornice(Part.Trim, 0f, -1f, new[]
+                {
+                    new Vector2(0f, PodiumCornice), new Vector2(0.05f, PodiumCornice + 0.03f), new Vector2(0.05f, PodiumCornice + 0.09f), new Vector2(0.14f, PodiumCornice + 0.15f),
+                    new Vector2(0.18f, PodiumCornice + 0.15f), new Vector2(0.18f, L.PodiumHeight + 0.02f), new Vector2(0f, L.PodiumHeight + 0.02f),
+                }, from, to);
+            }
+
             BuildBalustrade();
             BuildPodiumCollision(openings);
         }
@@ -196,16 +207,16 @@ namespace MedievalCombat.Arena
             const float foot = L.PodiumHeight, top = foot + L.BalustradeHeight, back = L.BalustradeThickness;
             MeshBuilder stone = Mesh(Part.Trim);
             stone.NewPiece();
-            SweepSkipping(Part.Facade, 0.05f, foot, 0.05f, top - 0.12f, Vector2.left, SkipStairLandings);
-            SweepSkipping(Part.Facade, back - 0.05f, top - 0.12f, back - 0.05f, foot, Vector2.right, SkipStairLandings);
-            SweepSkipping(Part.Trim, -0.05f, top - 0.12f, -0.05f, top, Vector2.left, SkipStairLandings);
-            SweepSkipping(Part.Trim, 0.05f, top - 0.12f, -0.05f, top - 0.12f, Vector2.down, SkipStairLandings);
-            SweepSkipping(Part.Trim, -0.05f, top, back + 0.05f, top, Vector2.up, SkipStairLandings);
-            SweepSkipping(Part.Trim, back + 0.05f, top, back + 0.05f, top - 0.12f, Vector2.right, SkipStairLandings);
+            SweepSkipping(Part.Facade, 0.05f, foot, 0.05f, top - 0.12f, Vector2.left, NoBalustrade);
+            SweepSkipping(Part.Facade, back - 0.05f, top - 0.12f, back - 0.05f, foot, Vector2.right, NoBalustrade);
+            SweepSkipping(Part.Trim, -0.05f, top - 0.12f, -0.05f, top, Vector2.left, NoBalustrade);
+            SweepSkipping(Part.Trim, 0.05f, top - 0.12f, -0.05f, top - 0.12f, Vector2.down, NoBalustrade);
+            SweepSkipping(Part.Trim, -0.05f, top, back + 0.05f, top, Vector2.up, NoBalustrade);
+            SweepSkipping(Part.Trim, back + 0.05f, top, back + 0.05f, top - 0.12f, Vector2.right, NoBalustrade);
             float[] posts = L.ArcParameters(0f, 72, 0f);
             for (int i = 0; i < posts.Length - 1; i++)
             {
-                if (SkipStairLandings(posts[i]))
+                if (SkipStairLandings(posts[i]) || L.IsAtAPortal(L.Point(posts[i], 0f), 0.2f))
                 {
                     continue;
                 }
@@ -245,14 +256,14 @@ namespace MedievalCombat.Arena
                 }
 
                 solid.Add(opening);
-                float half = opening.Arch.HalfWidth, height = opening.Tunnel ? L.TunnelPodiumHeight : opening.Arch.Crown;
-                float a = Along(opening.Theta, -half, 0f), b = Along(opening.Theta, half, 0f);
-                Sweep(_collision, 0f, height, 0f, L.PodiumHeight, Vector2.left, a, b, 6);
                 if (opening.Tunnel)
                 {
-                    continue; // BuildExitTunnels goes on from here
+                    continue; // BuildExitTunnels and TunnelPortal go on from here
                 }
 
+                float half = opening.Arch.HalfWidth, height = opening.Arch.Crown;
+                float a = Along(opening.Theta, -half, 0f), b = Along(opening.Theta, half, 0f);
+                Sweep(_collision, 0f, height, 0f, L.PodiumHeight, Vector2.left, a, b, 6);
                 var bay = new Bay(opening.Theta, 0f);
                 foreach (float s in new[] { -1f, 1f })
                 {
@@ -277,11 +288,11 @@ namespace MedievalCombat.Arena
             {
                 Opening one = solid[i], other = solid[(i + 1) % solid.Count];
                 float next = other.Theta + (i == solid.Count - 1 ? Mathf.PI * 2f : 0f);
-                Sweep(_collision, 0f, 0f, 0f, L.PodiumHeight, Vector2.left, Along(one.Theta, one.Arch.HalfWidth, 0f), Along(next, -other.Arch.HalfWidth, 0f));
+                Sweep(_collision, 0f, 0f, 0f, L.PodiumHeight, Vector2.left, Along(one.Theta, one.Tunnel ? BesideTheTunnel : one.Arch.HalfWidth, 0f), Along(next, -(other.Tunnel ? BesideTheTunnel : other.Arch.HalfWidth), 0f));
             }
 
-            SweepSkipping(null, 0f, L.PodiumHeight, 0f, L.PodiumHeight + L.BalustradeHeight, Vector2.left, SkipStairLandings, collide: true);
-            SweepSkipping(null, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight, Vector2.right, SkipStairLandings, collide: true);
+            SweepSkipping(null, 0f, L.PodiumHeight, 0f, L.PodiumHeight + L.BalustradeHeight, Vector2.left, NoBalustrade, collide: true);
+            SweepSkipping(null, L.BalustradeThickness, L.PodiumHeight + L.BalustradeHeight, L.BalustradeThickness, L.PodiumHeight, Vector2.right, NoBalustrade, collide: true);
         }
 
         private static bool IsShut(Opening opening) => !opening.Tunnel && Mathf.Abs(opening.Theta - ShutGate * Mathf.Deg2Rad) < 0.01f;
