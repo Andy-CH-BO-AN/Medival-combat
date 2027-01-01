@@ -227,6 +227,17 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "日耳曼人的騎兵在山坡上看我們的城門什麼時候開。", "帶一隊騎兵出去，讓他們看清楚。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
                 Completion = 320, Survival = 106,
             },
+            new Job
+            {
+                Id = "march_rome", Title = "羅馬騎兵出征", Giver = Senator, Kind = JobKind.March, Field = DuelField.Colosseum, Mine = 60, Theirs = 75,
+                Brief = new[]
+                {
+                    "日耳曼人在城外遠處紮了好幾個營，等人到齊就要來攻城。我們不等。",
+                    "騎兵在廣場集合：近戰騎兵、騎弓兵，還有重騎兵。你帶他們走大街出東北門，全城的人都會來送行。",
+                    "先打哪個營你決定。全部打完，再帶他們回來。回來的人越多，錢越多。",
+                },
+                Completion = 900, Survival = 300,
+            },
             Race(true, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
             Race(false, Senator, DuelField.Colosseum, "rome", 6, 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
 

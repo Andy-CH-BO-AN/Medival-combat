@@ -185,6 +185,12 @@ namespace MedievalCombat.Jobs
                         return;
                     }
 
+                    if (job.Kind == JobKind.March)
+                    {
+                        ChooseTroop(job, 30, 90, 15, show, () => Explain(person, job, show, back, leave), leave);
+                        return;
+                    }
+
                     leave();
                     Duty.Accept(job);
                 }))

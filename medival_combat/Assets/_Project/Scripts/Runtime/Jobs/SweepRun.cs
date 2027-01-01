@@ -29,7 +29,7 @@ namespace MedievalCombat.Jobs
         private const float Told = 22f;
         private const int MoreForEach = 2;
         /// <summary>The fallen player's men have this long to end it without him (s).</summary>
-        private const float WithoutHim = 300f;
+        protected virtual float WithoutHim => 300f;
 
         /// <summary>One of the bands outside.</summary>
         protected sealed class Pack
@@ -53,6 +53,10 @@ namespace MedievalCombat.Jobs
         protected IReadOnlyList<Pack> Packs => _packs;
         protected PlayerOrders Orders => _orders;
         protected List<Squad> Troop { get; } = new List<Squad>();
+        /// <summary>Those of them who are to break a line.</summary>
+        protected List<Squad> Heavy { get; } = new List<Squad>();
+        /// <summary>The last of his own stand no further than this behind him before they set out (m), and to the sides if there is no room.</summary>
+        protected virtual float BackAtMost => float.PositiveInfinity;
         /// <summary>How many bands there are, and how many still have somebody.</summary>
         public int Bands => _packs.Count;
         public int BandsLeft => _packs.Count(pack => pack.Standing > 0);
@@ -147,7 +151,7 @@ namespace MedievalCombat.Jobs
                 {
                     int from = count * s / squads, size = count * (s + 1) / squads - from;
                     Squad squad = Host.Raise(Sides.Townsfolk);
-                    List<Vector3> places = Rank(size, true, back);
+                    List<Vector3> places = Rank(size, true, Mathf.Min(back, BackAtMost));
                     for (int i = 0; i < size; i++)
                     {
                         Raise(squad, kinds[(from + i) % kinds.Length], places[i], Ahead);
@@ -156,6 +160,11 @@ namespace MedievalCombat.Jobs
 
                     squad.Obey(SquadOrder.Hold, places[0], Ahead);
                     Troop.Add(squad);
+                    if (kinds == who.Heavy)
+                    {
+                        Heavy.Add(squad);
+                    }
+
                     back += 10f;
                 }
             }
