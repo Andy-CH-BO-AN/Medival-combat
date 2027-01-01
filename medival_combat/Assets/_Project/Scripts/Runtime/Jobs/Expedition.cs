@@ -135,6 +135,12 @@ namespace MedievalCombat.Jobs
                 _party.Add(man);
                 yield return null;
             }
+
+            var hired = Company.Muster(_host, Ground, Player, false, _heading, taken, _fallen, Rng, () => _spectator.enabled || _screen.Settlement != null);
+            if (hired != null)
+            {
+                _party.AddRange(hired.Men);
+            }
         }
 
         /// <summary>Puts the bandits where they belong.</summary>

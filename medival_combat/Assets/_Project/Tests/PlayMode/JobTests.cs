@@ -74,7 +74,7 @@ namespace MedievalCombat.Tests
                 CheckMan(person.Body);
             }
 
-            foreach (Foe man in Germans.Each().Concat(Romans.Each()).Concat(Bouts.Each()).Concat(RaceRun.Each()))
+            foreach (Foe man in Germans.Each().Concat(Romans.Each()).Concat(Bouts.Each()).Concat(RaceRun.Each()).Concat(Company.Kinds.Select(kind => kind.Body)))
             {
                 CheckMan(man);
             }
@@ -118,6 +118,33 @@ namespace MedievalCombat.Tests
             {
                 Object.DestroyImmediate(floor);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AHiredMan_StaysUntilHeFalls_AndCostsLessOnceOneLikeHimWasBeaten()
+        {
+            _world = new MountTestWorld();
+            MeleeCombatant lives = _world.Fighter(Vector3.zero, 0f), falls = _world.Fighter(new Vector3(6f, 0f, 0f), 0f);
+            yield return null;
+            PlayerCareer career = PlayerCareer.Current;
+            foreach (HiredMan man in career.Hired.ToArray())
+            {
+                career.Part(man);
+            }
+
+            Company.Kind kind = Company.Kinds[0];
+            int fee = Company.Fee(kind, career);
+            career.Earn(2 * fee);
+            int before = career.Money;
+            Assert.That(career.TryHire(kind.Id, "A", fee) && career.TryHire(kind.Id, "B", fee), Is.True);
+            Assert.That(career.Money, Is.EqualTo(before - 2 * fee));
+            Company.Came(career.Hired[0], lives);
+            Company.Came(career.Hired[1], falls);
+            falls.Health.ApplyHit(Blow(lives, float.PositiveInfinity, true));
+            Assert.That(Company.CountTheFallen(), Does.Contain("B"));
+            Assert.That(career.Hired.Select(man => man.name), Is.EqualTo(new[] { "A" }));
+            career.Beat(new[] { kind.Body.Look });
+            Assert.That(Company.Fee(kind, career), Is.LessThan(fee));
         }
 
         /// <summary>A blow that kills has no end of damage in it; only what the enemy had left is paid. His horse counts, but not as a kill.</summary>

@@ -9,7 +9,7 @@ using MedievalCombat.Career;
 using MedievalCombat.Characters;
 using MedievalCombat.Combat;
 using MedievalCombat.Modes;
-using MedievalCombat.Mounts;
+using MedievalCombat.Raids;
 using UnityEngine;
 
 namespace MedievalCombat.Jobs
@@ -29,7 +29,6 @@ namespace MedievalCombat.Jobs
         private readonly List<MeleeCombatant> _enemies = new List<MeleeCombatant>();
         private SettlementScreen _screen;
         private Spectator _spectator;
-        private Transform _folk;
         private Fallen _fallen;
         private PlayerInputReader _reader;
         private PlayerCombatInput _hands;
@@ -105,9 +104,9 @@ namespace MedievalCombat.Jobs
 
             yield return Country.Learn();
             Ground = NavGround.Current;
-            _folk = new GameObject(GetType().Name).transform;
-            Host = _folk.gameObject.AddComponent<Host>();
-            _fallen = _folk.gameObject.AddComponent<Fallen>();
+            GameObject folk = new GameObject(GetType().Name);
+            Host = folk.AddComponent<Host>();
+            _fallen = folk.AddComponent<Fallen>();
             SetOut(job);
             yield return Prepare();
             IsReady = true;
@@ -166,20 +165,8 @@ namespace MedievalCombat.Jobs
         /// <summary>One man with his arms, and his mount if he has one, in this squad.</summary>
         protected DuelistBrain Raise(Squad squad, Foe who, Vector3 place, Vector3 facing, string name = null)
         {
-            Stock stock = Stock.Found;
-            FighterPick pick = who.Pick(stock.Soldiers, stock.Weapons, stock.Mounts);
-            MeleeCombatant man = pick.Stand(stock.FighterPrefab, stock.Soldiers, stock.Weapons, _folk, place + Vector3.up * 0.05f, Quaternion.LookRotation(facing), stock.Mounts);
-            man.name = name ?? man.name;
-            man.Side = squad.Side;
-            man.Health.Died += (_, _) => _fallen.Add(man);
-            var brain = man.GetComponent<DuelistBrain>();
-            brain.Host = Host;
-            brain.Seed = Rng.Next(1, int.MaxValue);
-            brain.Profile = DuelSettings.Profile(squad.Side == Sides.Raiders ? Duty.Difficulty : DuelSettings.Difficulty);
-            brain.ThinkEvery = 0.1f;
-            squad.Add(brain);
-            brain.enabled = true;
-            (squad.Side == Sides.Raiders ? _enemies : _mates).Add(man);
+            DuelistBrain brain = Recruit.Stand(who, name, Host, squad, place, facing, _fallen, Rng);
+            (squad.Side == Sides.Raiders ? _enemies : _mates).Add(brain.Self);
             return brain;
         }
 

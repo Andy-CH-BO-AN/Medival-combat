@@ -314,6 +314,11 @@ namespace MedievalCombat.Battles
                 Army.AsBandits(squads, _plan.Soldiers, _plan.Weapons, _plan.Mounts);
             }
 
+            // First of all those he has hired, so that they are the squad behind him; riders and those on foot apart.
+            List<List<int>> hired = mine && _plan.Hired != null
+                ? Enumerable.Range(0, _plan.Hired.Length).GroupBy(i => _plan.Hired[i].Mount.Length > 0).Select(kind => kind.ToList()).ToList() : new List<List<int>>();
+            squads.InsertRange(0, hired.Select(kind => kind.ConvertAll(i => _plan.Hired[i].Pick(_plan.Soldiers, _plan.Weapons, _plan.Mounts))));
+
             Vector3 towards = Towards(mine);
             if (_siege != null && _plan.Storms(mine))
             {
@@ -338,6 +343,11 @@ namespace MedievalCombat.Battles
                         places[i] + Vector3.up * 0.05f, Quaternion.LookRotation(facing), _plan.Mounts);
                     squad.Add(Brief(man, squad.Side, mine ? DuelSettings.Difficulty : _plan.Bout?.Difficulty ?? DuelSettings.Difficulty, rng));
                     _men[side].Add(man);
+                    if (s < hired.Count)
+                    {
+                        _plan.HiredCame?.Invoke(hired[s][i], man);
+                    }
+
                     if (++made % PerFrame == 0)
                     {
                         yield return null;

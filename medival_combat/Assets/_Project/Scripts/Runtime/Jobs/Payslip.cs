@@ -109,7 +109,8 @@ namespace MedievalCombat.Jobs
         {
             Payslip pay = Payslip.For(Duty.Job, Duty.Score, done, alive);
             string learnt = Learn(pay.Total, done ? Duty.Job.Id : null, Duty.Score.Practice);
-            return new Settlement(title, says, done, Duty.Score, pay) { _learnt = learnt };
+            string lost = Company.CountTheFallen();
+            return new Settlement(title, lost != null ? $"{says}。{lost}" : says, done, Duty.Score, pay) { _learnt = learnt };
         }
 
         /// <summary>Puts it all into his career. In words, the skills that have risen a level; null: none.</summary>

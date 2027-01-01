@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using MedievalCombat.AI;
 using MedievalCombat.App;
 using MedievalCombat.Battles;
@@ -22,7 +23,9 @@ namespace MedievalCombat.Jobs
         private Spectator _spectator;
         private SettlementScreen _screen;
         private float _fellAt = float.PositiveInfinity, _rangAt = float.PositiveInfinity;
-        private bool _ready;
+        private bool _ready, _gathered;
+        /// <summary>Whom he has brought along himself.</summary>
+        private System.Collections.Generic.IReadOnlyList<MeleeCombatant> _hired = System.Array.Empty<MeleeCombatant>();
         private GUIStyle _line;
 
         private IEnumerator Start()
@@ -42,7 +45,7 @@ namespace MedievalCombat.Jobs
             _raids.Settings = _settings;
             _raids.Through = job.Gates;
             _raids.Decided += OnDecided;
-            gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => man.Side == Sides.Raiders).With(() => _ready ? _raids.Defenders : null);
+            gameObject.AddComponent<Tally>().Keep(Duty.Score, _player, man => man.Side == Sides.Raiders).With(() => _gathered ? _raids.Defenders.Concat(_hired) : null);
 
             for (int i = 0; i < 3; i++)
             {
@@ -61,6 +64,19 @@ namespace MedievalCombat.Jobs
             _settings.raidersPerGuard = (float)job.Raiders / Mathf.Max(1, CountGuards());
             _raids.RaidNow();
             _ready = true;
+            while (_raids.Current != TownRaids.State.Raided || _raids.Host == null)
+            {
+                yield return null;
+            }
+
+            Company hired = Company.Muster(_raids.Host, NavGround.Current, _player, false, _player.transform.forward, new System.Collections.Generic.List<Vector3> { _player.transform.position }, _raids.Host.GetComponent<Fallen>(),
+                new System.Random(), () => _spectator.enabled || _screen.Settlement != null);
+            if (hired != null)
+            {
+                _hired = hired.Men;
+            }
+
+            _gathered = true;
         }
 
         private void OnDestroy()
