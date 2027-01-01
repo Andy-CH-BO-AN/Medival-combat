@@ -38,9 +38,11 @@ namespace MedievalCombat.Jobs
             new Boxer { Id = "brawl_4", Name = "拳王", Says = "三年沒輸過。上次跟他打的人還躺著。", Look = "Soldier_VikingChampion", Difficulty = DuelDifficulty.Hard, Odds = 3f },
         };
 
-        /// <summary>All against all but for the two who stand with him; for whoever has beaten the last of them.</summary>
+        /// <summary>Six of them, each against all the others; for whoever has beaten the last of them.</summary>
         public const string Free = "brawl_free";
-        private const float FreeOdds = 2f;
+        /// <summary>The fifth of them, whom nobody meets otherwise: he throws people out of the tavern.</summary>
+        private const string AtTheDoor = "Soldier_Bandit";
+        private const float FreeOdds = 4f;
         public static readonly int[] Stakes = { 10, 30, 60 };
         /// <summary>Whom he has beaten before, people no longer bet much against him.</summary>
         private const float Known = 0.5f;
@@ -51,7 +53,7 @@ namespace MedievalCombat.Jobs
         private static readonly (string weapon, string shield)[] Arms = { ("W_ArmingSword", "S_Shield"), ("W_Spear_TwoHand", ""), ("W_ArmingSword", "S_EagleShield"), ("W_Longsword", ""), ("W_Mace", "S_Shield") };
 
         /// <summary>One of everybody whom he may meet or who may stand with him, but for the men of a town.</summary>
-        public static IEnumerable<Foe> Each() => Arms.Select(arms => new Foe(CareerData.FirstSoldier, arms.weapon, arms.shield)).Concat(Boxers.Select(one => new Foe(one.Look, FriendlyBout.BareHands)));
+        public static IEnumerable<Foe> Each() => Arms.Select(arms => new Foe(CareerData.FirstSoldier, arms.weapon, arms.shield)).Concat(Boxers.Select(one => one.Look).Append(AtTheDoor).Select(look => new Foe(look, FriendlyBout.BareHands)));
 
         /// <summary>The soldiers one meets in this town: those who can be hired there.</summary>
         public static string[] MenOf(string scene) => TownBook.Shops.Where(shop => shop.Scene == scene && shop.Kind == Goods.Soldier).SelectMany(shop => shop.Ids).Distinct().ToArray();
@@ -149,7 +151,7 @@ namespace MedievalCombat.Jobs
             if (career.HasDone(Boxers[Boxers.Length - 1].Id))
             {
                 bool known = career.HasDone(Free);
-                answers.Add(MenuRow.Choose(string.Empty, () => $"六個人的大亂鬥　贏 {Winnings(Stakes[stake], FreeOdds, known)} 枚{(known ? "（贏過）" : "")}", way => stake = Mathf.Clamp(stake + way, 0, Stakes.Length - 1),
+                answers.Add(MenuRow.Choose(string.Empty, () => $"六個人的大亂鬥，各打各的　贏 {Winnings(Stakes[stake], FreeOdds, known)} 枚{(known ? "（贏過）" : "")}", way => stake = Mathf.Clamp(stake + way, 0, Stakes.Length - 1),
                     () => Fight(keeper, Brawl(keeper.Scene, null, Stakes[stake], known), show, leave)));
             }
 
@@ -170,7 +172,7 @@ namespace MedievalCombat.Jobs
             Duty.Accept(job);
         }
 
-        /// <param name="boxer">Null: three against three, and he is one of them.</param>
+        /// <param name="boxer">Null: he and five others, everybody against everybody.</param>
         public static Job Brawl(string scene, Boxer boxer, int stake, bool known)
         {
             DuelField field = scene == GameScenes.TownExplore ? DuelField.MedievalTown : DuelField.Colosseum;
@@ -181,9 +183,8 @@ namespace MedievalCombat.Jobs
                 Completion = stake + Winnings(stake, boxer?.Odds ?? FreeOdds, known), Survival = 0,
                 Bout = new FriendlyBout
                 {
-                    Fists = true, Apart = 3f, Difficulty = boxer?.Difficulty ?? DuelDifficulty.Normal,
-                    Mates = boxer != null ? new Foe[0] : new[] { Bare(Boxers[0]), Bare(Boxers[1]) },
-                    Rivals = boxer != null ? new[] { Bare(boxer) } : new[] { Bare(Boxers[3]), Bare(Boxers[2]), Bare(Boxers[1]) },
+                    Fists = true, FreeForAll = boxer == null, Apart = boxer == null ? 4f : 3f, Difficulty = boxer?.Difficulty ?? DuelDifficulty.Normal,
+                    Rivals = boxer != null ? new[] { Bare(boxer) } : Boxers.Select(Bare).Append(new Foe(AtTheDoor, FriendlyBout.BareHands)).ToArray(),
                     Centre = field == DuelField.MedievalTown ? BeforeTheTavern : FriendlyBout.Place, Facing = field == DuelField.MedievalTown ? Vector3.left : Vector3.forward,
                 },
             };

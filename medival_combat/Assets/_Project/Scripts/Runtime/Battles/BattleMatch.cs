@@ -303,7 +303,11 @@ namespace MedievalCombat.Battles
             {
                 squads = new List<List<FighterPick>>();
                 Foe[] men = mine ? _plan.Bout.Mates : _plan.Bout.Rivals;
-                if (men.Length > 0)
+                if (_plan.Bout.FreeForAll)
+                {
+                    squads.AddRange(men.Select(foe => new List<FighterPick> { foe.Pick(_plan.Soldiers, _plan.Weapons, null) })); // each for himself
+                }
+                else if (men.Length > 0)
                 {
                     squads.Add(men.Select(foe => foe.Pick(_plan.Soldiers, _plan.Weapons, null)).ToList());
                 }
@@ -334,9 +338,11 @@ namespace MedievalCombat.Battles
             for (int s = 0; s < squads.Count; s++)
             {
                 List<FighterPick> picks = squads[s];
-                (Vector3 front, Vector3 facing) = Front(mine, s, squads.Count);
-                List<Vector3> places = BattleGround.Ranks(ground, front, facing, towards, picks.Count, picks[0].Mount > 0, taken);
-                Squad squad = _host.Raise(mine ? Sides.First : Sides.Second);
+                bool alone = _plan.Bout != null && _plan.Bout.FreeForAll;
+                (Vector3 front, Vector3 facing) = alone ? _plan.Bout.InTheRing(s + 1) : Front(mine, s, squads.Count);
+                List<Vector3> places = alone ? new List<Vector3> { InTheMiddle(ground, front, facing, towards, false, taken) }
+                    : BattleGround.Ranks(ground, front, facing, towards, picks.Count, picks[0].Mount > 0, taken);
+                Squad squad = _host.Raise(alone ? Sides.AloneAs(s + 1) : mine ? Sides.First : Sides.Second);
                 for (int i = 0; i < picks.Count; i++)
                 {
                     MeleeCombatant man = picks[i].Stand(_plan.FighterPrefab, _plan.Soldiers, _plan.Weapons, transform,
@@ -425,14 +431,18 @@ namespace MedievalCombat.Battles
         /// <summary>A place this side can walk to from wherever it is drawn up.</summary>
         private Vector3 Towards(bool mine) => _siege != null ? SiegeLayout.Anchor(_plan.Storms(mine)) : Middle(!mine);
 
+        /// <summary>The place for one man there, in the middle of where a rank would be.</summary>
+        private static Vector3 InTheMiddle(NavGround ground, Vector3 front, Vector3 facing, Vector3 towards, bool rides, List<Vector3> taken) =>
+            BattleGround.Ranks(ground, front, facing, towards, 3, rides, new List<Vector3>(taken))[2];
+
         /// <summary>A few steps before the first squad.</summary>
         private void PlacePlayer(NavGround ground, bool rides, List<Vector3> taken)
         {
             (Vector3 front, Vector3 facing) = Front(true, 0, 1);
-            Vector3 place = BattleGround.Ranks(ground, front + facing * (rides ? 5f : _plan.Bout != null ? 0f : 3f), facing, Towards(true), 3, rides, new List<Vector3>(taken))[2];
+            Vector3 place = InTheMiddle(ground, front + facing * (rides ? 5f : _plan.Bout != null ? 0f : 3f), facing, Towards(true), rides, taken);
             taken.Add(place);
             _player.GetComponent<FirstPersonMotor>().Teleport(place + Vector3.up * 0.05f, Quaternion.LookRotation(facing).eulerAngles.y);
-            _player.Side = Sides.First;
+            _player.Side = _plan.Bout != null && _plan.Bout.FreeForAll ? Sides.AloneAs(0) : Sides.First;
             PlayerKit.Arm(_player, _plan.Weapons, _plan.Player);
             if (_plan.Bout != null && _plan.Bout.Fists)
             {
@@ -502,7 +512,7 @@ namespace MedievalCombat.Battles
             }
             else if (Current == State.Fighting && !_civilians.Contains(man))
             {
-                bool mine = man.Side == Sides.First;
+                bool mine = _men[0].Contains(man);
                 _signals.Standing(mine, Standing(mine), _men[mine ? 0 : 1].Count, Amid(mine));
             }
         }
