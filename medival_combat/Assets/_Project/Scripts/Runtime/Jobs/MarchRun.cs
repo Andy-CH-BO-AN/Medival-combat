@@ -21,27 +21,20 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class MarchRun : SweepRun
     {
-        /// <summary>The street of the gate they leave by.</summary>
-        private const int Street = 0;
         /// <summary>They ride two abreast as far as this outside the wall (m).</summary>
         private const float Clear = 45f;
         /// <summary>The crowd stands so far from the houses, and one from the next (m).</summary>
         private const float FromTheHouses = 1.9f, Apiece = 2.4f;
         private const float CheersEvery = 3.2f, IsHome = 16f;
         private const int PerCamp = 15;
-        /// <summary>On the plaza the first squads look across so much of it from the middle of the street, the next stand so far behind them, and this far out from the sand (m).</summary>
-        private const float FirstBeside = 11f, NextBeside = 12f, DrawnUpD = 49f;
+        /// <summary>He stands on the other side of the mouth of the street and sees them ride by: so far from its middle and from the sand (m).</summary>
+        private const float HeBeside = 15f, HeD = 50f;
 
         /// <summary>Outside they draw up so many squads abreast, from the middle of one to the next, from one row to the next, and the first this far from the sand (m).</summary>
         private const int AbreastOutside = 3;
         private const float ApartOutside = 28f, RowsOutside = 15f, FrontD = 232f;
-        /// <summary>
-        /// They ride out two abreast, so far to either side of the middle of the street, which the arch at its mouth leaves room for (m), one
-        /// pair so long after the other (s), and so fast (m/s).
-        /// </summary>
-        private const float Beside = 1.1f, PairsEvery = 0.8f, Pace = 6.5f;
-        /// <summary>On the plaza they go round to the street this far from the sand, before whoever stands there. So near to the middle of the street they turn into it, and they are in line with the arch before this (m).</summary>
-        private const float RoundD = 56f, TurnsIn = 7f, InLineD = 62f, LooksAhead = 9f;
+        /// <summary>In the column one pair stands so far behind the other (m), starts so long after it (s), and rides so fast (m/s).</summary>
+        private const float Pairs = 5f, PairsEvery = 0.45f, Pace = 6.5f;
         /// <summary>From here on each goes to his place in the line (m from the sand); and on the way he minds nobody further off than this (m).</summary>
         private const float FromTheGateD = RomanCityLayout.WallD + 12f, MindsWithin = 10f;
 
@@ -58,6 +51,8 @@ namespace MedievalCombat.Jobs
         private Pack _camp;
         private int _sent;
         private float _sentAt;
+        /// <summary>Those who stand in the column yet, the foremost first; and all who have not got to the gate.</summary>
+        private readonly List<(DuelistBrain man, Squad squad)> _column = new List<(DuelistBrain, Squad)>();
         private readonly List<(DuelistBrain man, Squad squad)> _riding = new List<(DuelistBrain, Squad)>();
         private bool _saidSo;
         private Onlookers _crowd;
@@ -82,7 +77,7 @@ namespace MedievalCombat.Jobs
 
         private static Vector2 InTheStreet(float metres)
         {
-            Vector3 p = L.Point(RomanCityLayout.MainStreets[Street].Theta, metres);
+            Vector3 p = L.Point(RomanCityLayout.MainStreets[WayOut.Street].Theta, metres);
             return new Vector2(p.x, p.z);
         }
 
@@ -106,12 +101,26 @@ namespace MedievalCombat.Jobs
 
         protected override bool Camps => true;
 
-        /// <summary>The arena lies behind him: they stand on the plaza to both sides of the street by turns, and look at it. The mouth of the street stays clear.</summary>
-        protected override (Vector3 front, Vector3 facing)? DrawnUpAt(int number)
+        /// <summary>In pairs on the line they will ride along, round the arena, the first before the street.</summary>
+        protected override (Vector3 at, Vector3 facing)? StandsAt(int number)
         {
-            float side = number % 2 == 0 ? 1f : -1f, street = RomanCityLayout.MainStreets[Street].Theta;
-            float theta = RomanCityLayout.Step(street, side * (FirstBeside + number / 2 * NextBeside), DrawnUpD);
-            return (Country.On(new Vector2(L.Point(theta, DrawnUpD).x, L.Point(theta, DrawnUpD).z)), L.Tangent(theta) * -side);
+            (Vector3 at, Vector3 facing) = WayOut.Behind(number / 2 * Pairs, number % 2 == 0 ? -WayOut.Lane : WayOut.Lane);
+            if (!Ground.TryPlace(Country.On(new Vector2(at.x, at.z)), true, out Vector3 place, 2f))
+            {
+                Debug.LogWarning($"[{GetType().Name}] nobody can stand in the column at {at}");
+                place = Country.On(new Vector2(at.x, at.z));
+            }
+
+            return (place, facing);
+        }
+
+        protected override void Came(DuelistBrain man, Squad squad, int number) => FallIn(man, squad, number);
+
+        private void FallIn(DuelistBrain man, Squad squad, int number)
+        {
+            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin };
+            _column.Add((man, squad));
+            _riding.Add((man, squad));
         }
 
         /// <summary>From one camp to the next is a long way.</summary>
@@ -119,11 +128,18 @@ namespace MedievalCombat.Jobs
 
         protected override IEnumerator Prepare()
         {
+            if (Player.Ride != null)
+            {
+                float beside = RomanCityLayout.Step(RomanCityLayout.MainStreets[WayOut.Street].Theta, HeBeside, HeD);
+                Vector3 at = L.Point(beside, HeD), to = -L.Tangent(beside);
+                Player.Ride.Motor.Place(Country.On(new Vector2(at.x, at.z)) + Vector3.up * 0.05f, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
+            }
+
             yield return base.Prepare();
             Stock stock = Stock.Found;
             int[] looks = Bouts.MenOf(Country.Town).Select(stock.Soldiers.Find).ToArray();
             _crowd = gameObject.AddComponent<Onlookers>();
-            float aside = RomanCityLayout.MainStreets[Street].Width * 0.5f - FromTheHouses;
+            float aside = RomanCityLayout.MainStreets[WayOut.Street].Width * 0.5f - FromTheHouses;
             _crowd.Line(Ground, Country.On(InTheStreet(RomanCityLayout.PlazaD + 2f)), Country.On(InTheStreet(RomanCityLayout.OuterD)), aside, Apiece, stock.Soldiers, looks, stock.Materials.Shadow);
         }
 
@@ -135,7 +151,12 @@ namespace MedievalCombat.Jobs
             {
                 if (squad.Order != SquadOrder.Hold)
                 {
-                    squad.Obey(SquadOrder.Hold, squad.Centre, Ahead); // whom he has hired
+                    squad.Obey(SquadOrder.Hold, squad.Centre, Ahead); // whom he has hired: from beside him they close the column
+                    int number = 0;
+                    foreach (DuelistBrain man in RidersOf(squad).ToList())
+                    {
+                        FallIn(man, squad, number++);
+                    }
                 }
 
                 squad.WayTo = other => GoesAt(squad, other) ? other.Centre : (Vector3?)null; // whenever they see to it themselves
@@ -180,59 +201,28 @@ namespace MedievalCombat.Jobs
 
         private static IEnumerable<DuelistBrain> RidersOf(Squad squad) => squad.Members.Where(man => man != null && IsStanding(man.Self));
 
-        /// <summary>One of them on his way from the plaza through the arch, the street and the gate, in his lane.</summary>
-        private sealed class WayOut : Errand
-        {
-            public float Aside;
-
-            public override bool TryLead(Vector3 at, out Vector3 next)
-            {
-                float street = RomanCityLayout.MainStreets[Street].Theta;
-                RomanCityLayout.Locate(at.x, at.z, out float theta, out float d);
-                Vector3 right = Vector3.Cross(Vector3.up, (L.Point(street, RomanCityLayout.WallD) - L.Point(street, InLineD)).normalized);
-                float off = Mathf.Abs(Vector3.Dot(at - L.Point(street, d), right) - Aside);
-                if (d < InLineD && off > TurnsIn)
-                {
-                    float left = Vector3.Distance(L.Point(theta, RoundD), L.Point(street, RoundD));
-                    float turn = Mathf.DeltaAngle(theta * Mathf.Rad2Deg, street * Mathf.Rad2Deg);
-                    next = L.Point(RomanCityLayout.Step(theta, Mathf.Sign(turn) * Mathf.Min(LooksAhead, left), RoundD), RoundD);
-                }
-                else
-                {
-                    next = L.Point(street, d < InLineD && off > 0.7f ? InLineD : d + LooksAhead) + right * Aside;
-                }
-
-                next.y = at.y;
-                return true;
-            }
-        }
-
         /// <summary>
         /// One squad after the other rides down the street two by two and out at the gate, without him, and draws up there. Each of them
-        /// finds his own way in his lane (<see cref="WayOut"/>): in ranks they would push each other into the arch. Whoever gets another order from him does that instead.
+        /// keeps to his lane (<see cref="WayOut"/>): in ranks they would push each other into the arch. Whoever gets another order from him does that instead.
         /// </summary>
         private void SendOut()
         {
             _waiting.RemoveAll(s => !Keeps(s));
-            if (_waiting.Count > 0 && Time.time >= _sentAt + PairsEvery)
+            _column.RemoveAll(c => c.man == null || !IsStanding(c.man.Self) || c.man.Errand == null);
+            if (_column.Count > 0 && Time.time >= _sentAt + PairsEvery)
             {
                 _sentAt = Time.time;
-                Squad squad = _waiting[0].squad;
-                Vector3 mouth = L.Point(RomanCityLayout.MainStreets[Street].Theta, InLineD);
-                List<DuelistBrain> here = RidersOf(squad).Where(man => man.Errand == null).OrderBy(man => Apart(PlaceOf(man.Self), mouth)).ToList();
-                for (int i = 0; i < Mathf.Min(2, here.Count); i++)
-                {
-                    here[i].Errand = new WayOut { Before = Gate, Place = Gate, Aside = i == 0 ? -Beside : Beside, Pace = Pace, Sight = MindsWithin };
-                    _riding.Add((here[i], squad));
-                }
+                int pair = Mathf.Min(2, _column.Count);
+                _column.GetRange(0, pair).ForEach(c => c.man.Errand.Pace = Pace);
+                _column.RemoveRange(0, pair);
+            }
 
-                if (here.Count <= 2)
-                {
-                    _waiting.RemoveAt(0);
-                    (Vector3 place, Vector3 facing) = Outside(_sent++);
-                    squad.Obey(SquadOrder.Hold, place, facing);
-                    _outside.Add((squad, place));
-                }
+            foreach ((Squad squad, Vector3 post) his in _waiting.Where(s => _column.All(c => c.squad != s.squad)).ToList())
+            {
+                _waiting.Remove(his);
+                (Vector3 place, Vector3 facing) = Outside(_sent++);
+                his.squad.Obey(SquadOrder.Hold, place, facing);
+                _outside.Add((his.squad, place));
             }
 
             _riding.RemoveAll(r =>

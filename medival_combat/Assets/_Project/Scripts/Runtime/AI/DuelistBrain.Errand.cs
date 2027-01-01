@@ -23,7 +23,7 @@ namespace MedievalCombat.AI
         public bool Leaves;
         /// <summary>In the saddle he looks no further round for somebody than this (m); 0: as far as he sees.</summary>
         public float Sight;
-        /// <summary>On the road he rides no faster than this (m/s).</summary>
+        /// <summary>On the road he rides no faster than this (m/s); 0: he stands and waits.</summary>
         public float Pace = float.PositiveInfinity;
 
         /// <summary>He rides along a road with others before and behind him: the next point of his lane from here. False: straight to where he wants to go.</summary>
@@ -338,6 +338,13 @@ namespace MedievalCombat.AI
         /// <summary>In his lane, a horse's length behind the one before him and as fast as that lets him; at full gallop where it is free.</summary>
         private void RideTheRoad(Vector3 next)
         {
+            if (_errand is { Pace: <= 0f })
+            {
+                (_queues, _heldSince, _stuckFor) = (true, float.PositiveInfinity, 0f);
+                Mine.Motor.Steer(Mine.Motor.Speed > 1f ? -1f : 0f, 0f, false);
+                return;
+            }
+
             Transform mount = Mine.transform;
             const float goesRoundAfter = 1.5f, roundHim = 3f;
             float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = _errand?.Pace ?? float.PositiveInfinity;
