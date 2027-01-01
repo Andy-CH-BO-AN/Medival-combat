@@ -23,6 +23,8 @@ namespace MedievalCombat.AI
         public bool Leaves;
         /// <summary>In the saddle he looks no further round for somebody than this (m); 0: as far as he sees.</summary>
         public float Sight;
+        /// <summary>On the road he rides no faster than this (m/s).</summary>
+        public float Pace = float.PositiveInfinity;
 
         /// <summary>He rides along a road with others before and behind him: the next point of his lane from here. False: straight to where he wants to go.</summary>
         public virtual bool TryLead(Vector3 at, out Vector3 next)
@@ -338,7 +340,7 @@ namespace MedievalCombat.AI
         {
             Transform mount = Mine.transform;
             const float goesRoundAfter = 1.5f, roundHim = 3f;
-            float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = float.PositiveInfinity;
+            float speed = Mathf.Max(0f, Mine.Motor.Speed), length = Mine.Definition.Length, most = _errand?.Pace ?? float.PositiveInfinity;
             bool waitsToo = false;
             Crowd.Near(mount.position, length + 4f + speed, Around);
             foreach (MeleeCombatant one in Around)

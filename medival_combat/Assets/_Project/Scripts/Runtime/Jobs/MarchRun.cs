@@ -35,10 +35,16 @@ namespace MedievalCombat.Jobs
         /// <summary>Outside they draw up so many squads abreast, from the middle of one to the next, from one row to the next, and the first this far from the sand (m).</summary>
         private const int AbreastOutside = 3;
         private const float ApartOutside = 28f, RowsOutside = 15f, FrontD = 232f;
-        /// <summary>Through the arch at the mouth of the street only one horse fits at a time. So far from the sand it lies behind them, and the next squad keeps so far from the last man of the one before it (m).</summary>
-        private const float PastTheArch = 78f, KeepsBehind = 10f;
-        /// <summary>For one who got lost the next squad waits no longer than this (s).</summary>
-        private const float WaitsAtMost = 30f;
+        /// <summary>
+        /// They ride out two abreast, so far to either side of the middle of the street, which the arch at its mouth leaves room for (m), one
+        /// pair so long after the other (s), and so fast (m/s).
+        /// </summary>
+        private const float Beside = 1.1f, PairsEvery = 0.8f, Pace = 6.5f;
+        /// <summary>On the plaza they go round to the street this far from the sand, before whoever stands there. So near to the middle of the street they turn into it, and they are in line with the arch before this (m).</summary>
+        private const float RoundD = 56f, TurnsIn = 7f, InLineD = 62f, LooksAhead = 9f;
+        /// <summary>From here on each goes to his place in the line (m from the sand); and on the way he minds nobody further off than this (m).</summary>
+        private const float FromTheGateD = RomanCityLayout.WallD + 12f, MindsWithin = 10f;
+
         /// <summary>Back in town he is once he is as near to the wall as this; and a squad stands where it is to when it is this close (m).</summary>
         private const float ComesBack = 15f, InPlace = 8f;
 
@@ -52,6 +58,7 @@ namespace MedievalCombat.Jobs
         private Pack _camp;
         private int _sent;
         private float _sentAt;
+        private readonly List<(DuelistBrain man, Squad squad)> _riding = new List<(DuelistBrain, Squad)>();
         private bool _saidSo;
         private Onlookers _crowd;
         private float _nextCheer;
@@ -59,7 +66,7 @@ namespace MedievalCombat.Jobs
 
         /// <summary>All who went out by themselves stand in their ranks before the gate.</summary>
         public bool AreDrawnUp => _waiting.Count == 0 && _outside.Count > 0 && _outside.All(s => !Keeps(s)
-            || (Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f && MenOf(s.squad).All(at => FarOf(at) > RomanCityLayout.WallD)));
+            || (Apart(s.squad.Centre, s.post) < InPlace + s.squad.Depth * 0.5f && RidersOf(s.squad).All(man => FarOf(PlaceOf(man.Self)) > RomanCityLayout.WallD)));
 
         /// <summary>He has come to the gate, and they ride from camp to camp by themselves.</summary>
         public bool HasSetOut { get; private set; }
@@ -171,44 +178,79 @@ namespace MedievalCombat.Jobs
             return far;
         }
 
-        private static IEnumerable<Vector3> MenOf(Squad squad) => squad.Members.Where(man => man != null && IsStanding(man.Self)).Select(man => PlaceOf(man.Self));
+        private static IEnumerable<DuelistBrain> RidersOf(Squad squad) => squad.Members.Where(man => man != null && IsStanding(man.Self));
 
-        /// <summary>Everybody before it is through the arch, or nearer to it than its own foremost.</summary>
-        private static bool IsNext(Squad squad, Squad before)
+        /// <summary>One of them on his way from the plaza through the arch, the street and the gate, in his lane.</summary>
+        private sealed class WayOut : Errand
         {
-            Vector3 arch = L.Point(RomanCityLayout.MainStreets[Street].Theta, PastTheArch);
-            List<Vector3> ahead = MenOf(before).Where(at => FarOf(at) < PastTheArch).ToList();
-            return ahead.Count == 0 || ahead.Max(at => Apart(at, arch)) + KeepsBehind < MenOf(squad).Select(at => Apart(at, arch)).DefaultIfEmpty().Min();
+            public float Aside;
+
+            public override bool TryLead(Vector3 at, out Vector3 next)
+            {
+                float street = RomanCityLayout.MainStreets[Street].Theta;
+                RomanCityLayout.Locate(at.x, at.z, out float theta, out float d);
+                Vector3 right = Vector3.Cross(Vector3.up, (L.Point(street, RomanCityLayout.WallD) - L.Point(street, InLineD)).normalized);
+                float off = Mathf.Abs(Vector3.Dot(at - L.Point(street, d), right) - Aside);
+                if (d < InLineD && off > TurnsIn)
+                {
+                    float left = Vector3.Distance(L.Point(theta, RoundD), L.Point(street, RoundD));
+                    float turn = Mathf.DeltaAngle(theta * Mathf.Rad2Deg, street * Mathf.Rad2Deg);
+                    next = L.Point(RomanCityLayout.Step(theta, Mathf.Sign(turn) * Mathf.Min(LooksAhead, left), RoundD), RoundD);
+                }
+                else
+                {
+                    next = L.Point(street, d < InLineD && off > 0.7f ? InLineD : d + LooksAhead) + right * Aside;
+                }
+
+                next.y = at.y;
+                return true;
+            }
         }
 
         /// <summary>
-        /// One squad after the other rides down the street two by two and out at the gate, without him, and draws up there. The
-        /// next sets out so that it comes to the arch right after the last man of the one before it. Whoever gets another order from him does that instead.
+        /// One squad after the other rides down the street two by two and out at the gate, without him, and draws up there. Each of them
+        /// finds his own way in his lane (<see cref="WayOut"/>): in ranks they would push each other into the arch. Whoever gets another order from him does that instead.
         /// </summary>
         private void SendOut()
         {
             _waiting.RemoveAll(s => !Keeps(s));
-            if (_waiting.Count > 0 && (_outside.Count == 0 || !Keeps(_outside[^1]) || Time.time > _sentAt + WaitsAtMost || IsNext(_waiting[0].squad, _outside[^1].squad)))
+            if (_waiting.Count > 0 && Time.time >= _sentAt + PairsEvery)
             {
-                Squad next = _waiting[0].squad;
-                _waiting.RemoveAt(0);
                 _sentAt = Time.time;
-                (Vector3 place, Vector3 facing) = Outside(_sent++);
-                next.FilesAtMost = 1;
-                next.Obey(SquadOrder.Hold, place, facing);
-                _outside.Add((next, place));
-            }
-
-            foreach ((Squad squad, Vector3 post) his in _outside)
-            {
-                if (!Keeps(his) || his.squad.FilesAtMost > 2)
+                Squad squad = _waiting[0].squad;
+                Vector3 mouth = L.Point(RomanCityLayout.MainStreets[Street].Theta, InLineD);
+                List<DuelistBrain> here = RidersOf(squad).Where(man => man.Errand == null).OrderBy(man => Apart(PlaceOf(man.Self), mouth)).ToList();
+                for (int i = 0; i < Mathf.Min(2, here.Count); i++)
                 {
-                    continue;
+                    here[i].Errand = new WayOut { Before = Gate, Place = Gate, Aside = i == 0 ? -Beside : Beside, Pace = Pace, Sight = MindsWithin };
+                    _riding.Add((here[i], squad));
                 }
 
-                float last = MenOf(his.squad).Select(FarOf).DefaultIfEmpty().Min();
-                his.squad.FilesAtMost = last > RomanCityLayout.WallD + 4f ? 6 : last > PastTheArch ? 2 : his.squad.FilesAtMost;
+                if (here.Count <= 2)
+                {
+                    _waiting.RemoveAt(0);
+                    (Vector3 place, Vector3 facing) = Outside(_sent++);
+                    squad.Obey(SquadOrder.Hold, place, facing);
+                    _outside.Add((squad, place));
+                }
             }
+
+            _riding.RemoveAll(r =>
+            {
+                bool rides = r.man != null && IsStanding(r.man.Self);
+                bool told = r.squad.Order == SquadOrder.Follow || (r.squad.Order == SquadOrder.Hold && !_waiting.Concat(_outside).Any(s => s.squad == r.squad && Keeps(s)));
+                if (rides && !told && FarOf(PlaceOf(r.man.Self)) < FromTheGateD)
+                {
+                    return false;
+                }
+
+                if (rides)
+                {
+                    r.man.Errand = null; // he goes to his place among the others
+                }
+
+                return true;
+            });
 
             if (!_saidSo && AreDrawnUp)
             {
@@ -228,7 +270,6 @@ namespace MedievalCombat.Jobs
                 HasSetOut = true;
                 foreach ((Squad squad, Vector3 post) his in _outside.Where(Keeps).ToList())
                 {
-                    his.squad.FilesAtMost = 6;
                     his.squad.Gallops = true; // it is a long way
                     his.squad.Formed = Forming.AsItSees;
                     his.squad.Release();
