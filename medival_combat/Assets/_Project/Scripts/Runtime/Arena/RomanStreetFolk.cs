@@ -21,7 +21,7 @@ namespace MedievalCombat.Arena
     {
         // In the order of LOOKS and ACTS in the script.
         public enum Look { Man, Statesman, Woman, Guard, Fighter, Horse }
-        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard, Rest, Clap, Fist, Cheer, Draw, Run, Rage }
+        public enum Act { Idle, Talk, Sit, Sell, Walk, Carry, Strike, Guard, Rest, Clap, Fist, Cheer, Draw, Run, Rage, Applaud, Orate }
 
         /// <summary>A place where somebody does something, standing or sitting.</summary>
         public struct Post
@@ -295,8 +295,8 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ who is there
 
-        /// <summary>Somebody who stays where he is.</summary>
-        public void Stand(Post post, System.Random random)
+        /// <summary>Somebody who stays where he is. What he does there may change (<see cref="Person.Act"/>).</summary>
+        internal Person Stand(Post post, System.Random random)
         {
             Person person = Make(post.Look, post.Act, random);
             person.At = post.At + Vector3.up * (post.Act == Act.Sit ? post.Seat - SeatHeight * person.Tall : post.Act == Act.Rest ? post.Seat - StepHeight * person.Tall : 0f);
@@ -304,6 +304,7 @@ namespace MedievalCombat.Arena
             person.Range = post.Indoors ? IndoorsWithin : _reach[2];
             person.Home = post.GivesWay ? person.At : (Vector3?)null;
             Place(person);
+            return person;
         }
 
         /// <summary>

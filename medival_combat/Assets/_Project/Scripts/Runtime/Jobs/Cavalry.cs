@@ -15,6 +15,8 @@ namespace MedievalCombat.Jobs
         public Foe[] Heavy { get; private set; }
         /// <summary>He who leads the last of them.</summary>
         public Foe Chief { get; private set; }
+        /// <summary>Those at the head of an army's squads (<see cref="CampaignRun"/>).</summary>
+        public Foe Officer { get; private set; }
 
         private const string Horse = "Horse", Armoured = "ArmouredHorse";
 
@@ -28,6 +30,7 @@ namespace MedievalCombat.Jobs
             },
             Archers = new[] { new Foe("Soldier_RomanSoldierA", "W_Bow", "", Horse), new Foe("Soldier_RomanSoldierB", "W_Bow", "", Horse) },
             Heavy = new[] { new Foe("Soldier_ByzantineCataphract", "W_BannerLance", "", Armoured), new Foe("Soldier_MaskedRoman", "W_Spear_OneHand", "S_EagleShield", Armoured) },
+            Officer = new Foe("Soldier_RomanCenturion", "W_ArmingSword", "S_LaurelShield", Armoured),
         };
 
         public static readonly Cavalry Guards = new Cavalry
@@ -106,6 +109,6 @@ namespace MedievalCombat.Jobs
 
         /// <summary>One of each.</summary>
         public static IEnumerable<Foe> Each() => new[] { Romans, Guards, Vikings, Knights, Bandits, Germans, Scouts }
-            .SelectMany(one => one.Melee.Concat(one.Archers).Concat(one.Heavy ?? new Foe[0]).Append(one.Chief)).Where(foe => foe != null);
+            .SelectMany(one => one.Melee.Concat(one.Archers).Concat(one.Heavy ?? new Foe[0]).Append(one.Chief).Append(one.Officer)).Where(foe => foe != null);
     }
 }

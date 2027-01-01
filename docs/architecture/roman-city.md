@@ -84,6 +84,7 @@ F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
 - 石頭、灰泥、木頭都只畫正面，從背面看是洞。玩家走得近、或看得到上面、背面、底下的東西要畫滿：矮牆畫頂和兩端，屋頂用 `Roof(...)`（含底和邊），有厚度的用 `Box`。畫的牆留了口，碰撞也要留，反過來也是。
 - 新的室內：`Room(...)` 加 `_lot.Rooms.Add(範圍)`，家具放 `Detail.Inside`，人用 `Someone(...)`。室內顏色已經乘上 `Indoors`，因為天空光會照進屋裡。
 - 石雕：神廟山牆上的神是城裡的人換成大理石，`RomanFigures.Cut(...)` 取一個姿勢，`MeshBuilder.Shape(...)` 畫進大理石網格，不多一個物件。
+- 站著拍手（`Applaud`）和演講（`Orate`）給出征的送行用（`Sendoff`），`Clap` 和 `Fist` 是坐著的。
 - 新的動作或角色：改 `scripts/gen-street-folk.py`，重產 `Models/Spectators/` 裡的 `StreetFolk.bytes`、貼圖和看台用的 `Spectators.txt`。
 - 每個錄好的人除了 17 根骨頭，後面還記了手上和腰上東西的位置（劍鞘、劍、矛、布袋），`RomanCloseUp` 照著掛真的模型。骨架名稱和階層跟專案的士兵一樣。
 
