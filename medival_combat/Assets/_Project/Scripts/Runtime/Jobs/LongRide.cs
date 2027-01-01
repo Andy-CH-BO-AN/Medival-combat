@@ -39,11 +39,12 @@ namespace MedievalCombat.Jobs
             return true;
         }
 
-        /// <summary>He has cut the corner.</summary>
+        /// <summary>He has cut the corner, or set out from beyond it.</summary>
         private bool IsPast(Vector3 at)
         {
             Vector3 on = Flat(_corners[_next + 1] - _corners[_next]), off = Flat(at - _corners[_next]);
-            return off.magnitude < IsAtIt * 3f && Vector3.Dot(off, on.normalized) > 0f;
+            return Vector3.Dot(off, on.normalized) > 0f
+                && (off.magnitude < IsAtIt * 3f || (NavGround.Current != null && NavGround.Current.IsStraight(at, _corners[_next + 1], true, out _)));
         }
 
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

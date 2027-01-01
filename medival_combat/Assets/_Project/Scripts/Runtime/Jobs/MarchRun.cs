@@ -55,7 +55,10 @@ namespace MedievalCombat.Jobs
         private readonly List<(DuelistBrain man, Squad squad)> _going = new List<(DuelistBrain, Squad)>();
         private readonly Dictionary<Squad, float> _beside = new Dictionary<Squad, float>();
         private Pack _besideFor;
-        private float _nextRide;
+        /// <summary>The way each squad rides to it, from where it was when that was worked out.</summary>
+        private readonly Dictionary<Squad, (Vector3 from, List<Vector3> corners)> _ways = new Dictionary<Squad, (Vector3, List<Vector3>)>();
+        /// <summary>From further off than this it needs another (m).</summary>
+        private const float AnotherWay = 60f;
         /// <summary>Further than this from any camp each rides for himself, and this near to one they fight as they see fit (m); the camp wakes at 75.</summary>
         private const float RidesFrom = 130f, FightsFrom = 95f;
         /// <summary>Over land they ride this fast (m/s), one squad so far beside the other (m).</summary>
@@ -379,33 +382,37 @@ namespace MedievalCombat.Jobs
                 return true;
             });
 
-            if (!HasSetOut || _camp == null || _camp.Standing == 0 || (_camp == _besideFor && Time.time < _nextRide))
+            if (!HasSetOut || _camp == null || _camp.Standing == 0)
             {
                 return;
             }
 
-            _nextRide = Time.time + 2f;
             if (_camp != _besideFor)
             {
                 _besideFor = _camp;
+                _ways.Clear();
                 SideBySide();
             }
 
             foreach (Squad squad in Troop.FindAll(LeadsItself))
             {
-                List<DuelistBrain> idle = RidersOf(squad).Where(man => man.Self.Ride != null && man.Errand == null && man.Opponent == null && !IsNearACamp(PlaceOf(man.Self), RidesFrom)).ToList();
+                List<DuelistBrain> idle = RidersOf(squad).Where(man => man.Self.Ride != null && man.Errand == null && (man.Opponent == null || man.Opponent.IsDead) && !IsNearACamp(PlaceOf(man.Self), RidesFrom)).ToList();
                 if (idle.Count == 0)
                 {
                     continue;
                 }
 
                 Vector3 from = idle.Aggregate(Vector3.zero, (sum, man) => sum + PlaceOf(man.Self)) / idle.Count;
-                List<Vector3> corners = CornersBeside(from, _camp.Here, _beside.TryGetValue(squad, out float beside) ? beside : 0f);
-                // Whoever is in front stays in front.
-                int rank = 0;
-                foreach (DuelistBrain man in idle.OrderBy(man => Apart(PlaceOf(man.Self), corners[0])))
+                if (!_ways.TryGetValue(squad, out (Vector3 from, List<Vector3> corners) way) || Apart(from, way.from) > AnotherWay)
                 {
-                    man.Errand = new LongRide(corners, (rank++ % 3 - 1) * HomeLanes) { Pace = LandPace, Sight = MindsWithin, PushesOn = true };
+                    _ways[squad] = way = (from, CornersBeside(from, _camp.Here, _beside.TryGetValue(squad, out float beside) ? beside : 0f));
+                }
+
+                // At once, all of them: who waits for it turns back to his place in the ranks. Whoever is in front stays in front.
+                int rank = 0;
+                foreach (DuelistBrain man in idle.OrderBy(man => Apart(PlaceOf(man.Self), way.corners[0])))
+                {
+                    man.Errand = new LongRide(way.corners, (rank++ % 3 - 1) * HomeLanes) { Pace = LandPace, Sight = MindsWithin, PushesOn = true };
                     _going.Add((man, squad));
                 }
             }
