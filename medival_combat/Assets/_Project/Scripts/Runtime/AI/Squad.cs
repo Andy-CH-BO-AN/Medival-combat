@@ -108,6 +108,8 @@ namespace MedievalCombat.AI
 
         /// <summary>What it has been told to do. Men with a post of their own (<see cref="DuelistBrain.Station"/>) or up on a tower do not mind it.</summary>
         public SquadOrder Order { get; private set; }
+        /// <summary>Under no orders its riders have no places in it: between one errand and the next each rides straight on, and does not turn round for a point behind him.</summary>
+        public bool EachForHimself { get; set; }
         /// <summary>Its archers do not draw their bows.</summary>
         public bool HoldsFire { get; set; }
         /// <summary>Where it has been told to stand: the middle of its front rank.</summary>
@@ -490,24 +492,6 @@ namespace MedievalCombat.AI
             _trail.Clear();
         }
 
-        /// <summary>One of its men comes back to it from an errand, there, looking that way. Its point has stayed behind meanwhile: he would turn round for it.</summary>
-        internal void CatchUp(Vector3 at, Vector3 facing)
-        {
-            const float behind = 30f;
-            if (_comesInOneByOne || Shell != null || Wedge != null || Flat(_point - at).sqrMagnitude < behind * behind)
-            {
-                return;
-            }
-
-            (_point, Facing) = (at, facing);
-            _trail.Clear();
-            _way.Clear(); // until its next plan
-            if (Order != SquadOrder.None)
-            {
-                FindWay(_post);
-            }
-        }
-
         private void FindWay(Vector3 goal)
         {
             if (_comesInOneByOne && Order == SquadOrder.Hold)
@@ -690,6 +674,12 @@ namespace MedievalCombat.AI
         /// <summary>Where this one belongs now: in ranks behind the point, or where there is no room for them, one behind the other the way it came.</summary>
         internal Vector3 PlaceOf(DuelistBrain man)
         {
+            if (EachForHimself && Order == SquadOrder.None && man.Self.Ride != null)
+            {
+                const float on = 8f;
+                return man.transform.position + Flat(man.Self.Ride.transform.forward).normalized * on;
+            }
+
             int inShell = Shell != null ? Shell.PlaceOf(man) : -1;
             if (inShell >= 0)
             {

@@ -27,6 +27,8 @@ namespace MedievalCombat.AI
         public float Pace = float.PositiveInfinity;
         /// <summary>His lane winds between walls and is known to be clear: he looks no further ahead than its next point, or he would turn away from what lies beyond the bend.</summary>
         public bool Winds;
+        /// <summary>At the end of it he comes to a stand and waits, looking this way; zero: he does not.</summary>
+        public Vector3 Facing;
         /// <summary>There is room on both sides of the road: behind one who has stopped he does not wait, whatever that one waits for.</summary>
         public bool IsInTheOpen;
         /// <summary>On the road he does not wait behind this one, and his horse goes by him however narrow it is. Null: nobody.</summary>

@@ -186,7 +186,7 @@ namespace MedievalCombat.AI
                     return false;
                 }
 
-                GoTo(place, Station != null ? Station.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
+                GoTo(place, Station != null ? Station.Facing : _errand != null && _errand.Facing != Vector3.zero ? _errand.Facing : Squad.WaitsFacing ?? Squad.Facing, dt, hurry);
                 return false;
             }
 
@@ -542,7 +542,7 @@ namespace MedievalCombat.AI
             float left = to.magnitude;
             if (riding)
             {
-                bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
+                bool presses = PushesOn, races = Station is { Races: true }, halts = (Station != null && !races) || (_errand != null && _errand.Facing != Vector3.zero) || (Squad != null && _errand == null && Squad.Halts), alone = _errand is { MeetsShields: false };
                 if (left < 3f && _straight && halts)
                 {
                     _self.LowerLance();

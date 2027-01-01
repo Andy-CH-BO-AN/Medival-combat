@@ -11,6 +11,8 @@ namespace MedievalCombat.Jobs
     /// </summary>
     internal sealed class LongRide : Errand
     {
+        /// <summary>This near to where he is to stand he makes for his very place, and comes to a stop there (m).</summary>
+        private const float Stops = 40f;
         /// <summary>He has been at a corner this near to it, and then makes for the next (m).</summary>
         private const float IsAtIt = 9f;
 
@@ -47,12 +49,19 @@ namespace MedievalCombat.Jobs
                 _his.Clear();
             }
 
+            bool stands = Facing != Vector3.zero && _next == _corners.Count - 1;
+            if (stands && Flat(Place - at).magnitude < Stops)
+            {
+                next = Place;
+                return false;
+            }
+
             Vector3 way = Flat(_corners[_next] - (_next > 0 ? _corners[_next - 1] : at)).normalized;
             Vector3 aside = Vector3.Cross(Vector3.up, way);
             if (Time.time >= _looksAt)
             {
                 _looksAt = Time.time + LooksEvery;
-                LookAhead(at, aside);
+                LookAhead(at, stands ? Vector3.zero : aside);
             }
 
             while (_his.Count > 1 && Flat(_his[0] - at).magnitude < IsAtHis)
@@ -60,7 +69,7 @@ namespace MedievalCombat.Jobs
                 _his.RemoveAt(0);
             }
 
-            next = _his.Count > 0 ? _his[0] : _corners[_next] + aside * _off;
+            next = _his.Count > 0 ? _his[0] : _corners[_next] + (stands ? Vector3.zero : aside * _off);
             next.y = at.y;
             return true;
         }
