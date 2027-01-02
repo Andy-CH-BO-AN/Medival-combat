@@ -67,6 +67,11 @@ namespace MedievalCombat.Jobs
             List<MeleeCombatant> models = people.Where(one => one.IsArmed && one.Errand == null && !one.name.Contains(TownBook.Knight.Look)).OrderBy(one => one.name, StringComparer.Ordinal).Select(one => one.GetComponent<MeleeCombatant>())
                 .Where(one => !one.IsDead && !one.HasBow && one.Ride == null && one.TryGetComponent(out SoldierBody body) && body.Animator != null).Take(Kinds).ToList();
             MakeWay(people, ground);
+            foreach (TownVillagerBrain one in people)
+            {
+                one.KeepsPlace = true; // or they run out across the road after the first straggler who strikes one of them
+            }
+
             var city = FindAnyObjectByType<Colosseum>();
             if (city != null && city.Folk != null)
             {

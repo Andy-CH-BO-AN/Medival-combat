@@ -338,7 +338,7 @@ namespace MedievalCombat.Jobs
             Id = "escort_" + id, Title = "護送商隊", Giver = giver, Kind = JobKind.Escort, Field = field, Raiders = 36,
             Brief = new[]
             {
-                brief, "六個護衛跟著車走。有強盜靠近，車就停下來；你離太遠，他們會等你。",
+                brief, "十個護衛跟著車走。有強盜靠近，車就停下來；你離太遠，他們會等你。",
                 "有的強盜不打架，扛了貨就跑，打倒他就拿得回來。商人活著到才算完成，貨少了要扣錢。",
             },
             Completion = pays, Survival = pays / 3,

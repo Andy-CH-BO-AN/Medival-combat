@@ -123,11 +123,13 @@ namespace MedievalCombat.Tests
             }
 
             var motor = _player.GetComponent<FirstPersonMotor>();
-            Vector3 flat = Vector3.ProjectOnPlane(_pack.PointOf(Food.Bread) - motor.CameraAnchor.position, Vector3.up);
-            motor.AddLook(new Vector2(Vector3.SignedAngle(_player.transform.forward, flat, Vector3.up), 0f));
-            Vector3 way = _pack.PointOf(Food.Bread) - motor.CameraAnchor.position; // the eyes have gone round with him
-            motor.AddLook(new Vector2(0f, motor.Pitch - Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg));
-            yield return null;
+            for (int i = 0; i < 10; i++) // his eyes are before his feet as he crouches, and go round with him: nearer each time
+            {
+                Vector3 way = _pack.PointOf(Food.Bread) - motor.CameraAnchor.position;
+                float aside = Vector3.SignedAngle(_player.transform.forward, Vector3.ProjectOnPlane(way, Vector3.up), Vector3.up);
+                motor.AddLook(new Vector2(aside, motor.Pitch - Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg));
+                yield return null;
+            }
         }
     }
 #endif
