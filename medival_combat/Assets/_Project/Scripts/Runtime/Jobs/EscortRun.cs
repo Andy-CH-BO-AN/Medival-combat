@@ -371,11 +371,12 @@ namespace MedievalCombat.Jobs
             }
         }
 
+        /// <summary>The player has come upon him, or has hit him. What a guard does far from the wagons gives nobody away.</summary>
         private bool IsFound(Robber one)
         {
             const float sees = 18f;
-            return !IsStanding(one.Man) || one.Man.Health.Current < one.Man.Health.Max
-                || (!Player.IsDead && Apart(PlaceOf(one.Man), PlaceOf(Player)) < sees);
+            return (one.Man != null && one.Man.Health.HasLastHit && one.Man.Health.LastHit.Attacker == Player.gameObject)
+                || (IsStanding(one.Man) && !Player.IsDead && Apart(PlaceOf(one.Man), PlaceOf(Player)) < sees);
         }
 
         private void Send(Robber one)
