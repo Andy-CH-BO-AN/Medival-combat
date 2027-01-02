@@ -21,6 +21,16 @@ namespace MedievalCombat.Arena
 
         private readonly List<ColosseumSpectatorPool.Placement> _spectatorSeats = new List<ColosseumSpectatorPool.Placement>();
 
+        /// <summary>A whole spectator stands or sits so near to this place (m).</summary>
+        internal bool HasSpectatorNear(Vector3 at, float within) => _spectatorSeats.Exists(one => (one.Position - at).sqrMagnitude < within * within);
+
+        /// <summary>Somebody could lean on the balustrade of the terrace here: no stair, no box, no mouth of a tunnel and no fire is in the way.</summary>
+        internal static bool HasRoomAtTheRail(float theta)
+        {
+            const float beside = 2.5f;
+            return !NearAny(theta, 90f, 16f) && !SkipStairLandings(theta) && !L.IsAtAPortal(L.Point(theta, 1f), 0.5f) && !System.Array.Exists(Braziers, degrees => NearAny(theta, degrees, beside));
+        }
+
         private void PlanRealSpectators()
         {
             _spectatorSeats.Clear();
@@ -60,7 +70,7 @@ namespace MedievalCombat.Arena
             for (int i = 0; i < terraceCount && _spectatorSeats.Count < realSpectatorCount - 24; i++)
             {
                 float theta = terraceThetas[i];
-                if (NearAny(theta, 90f, 16f) || SkipStairLandings(theta))
+                if (NearAny(theta, 90f, 16f) || SkipStairLandings(theta) || L.IsAtAPortal(L.Point(theta, 1f), 0.5f))
                 {
                     continue;
                 }
@@ -100,7 +110,7 @@ namespace MedievalCombat.Arena
         {
             Vector3 at = L.Point(theta, d);
             bool behindBox = y < ImperialBoxRoofY && at.z > 0f && Mathf.Abs(at.x) < ImperialBoxHalfWidth + (d < L.TerraceDepth + 3.5f ? 1.9f : 0.8f);
-            return !behindBox && !NearAisle(theta, d) && !InDoorway(theta, tier, intoTier, d);
+            return !behindBox && !L.IsAtAPortal(at, 0.35f) && !NearAisle(theta, d) && !InDoorway(theta, tier, intoTier, d);
         }
 
         /// <summary>

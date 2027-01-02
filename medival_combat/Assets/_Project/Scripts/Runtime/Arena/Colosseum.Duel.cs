@@ -16,7 +16,7 @@ namespace MedievalCombat.Arena
         /// <summary>Unseen walls a little way into the two tunnels. (The gates of the sand end at their doors.)</summary>
         public void BarTheTunnels()
         {
-            const float thick = 0.4f, height = L.PodiumHeight - 0.1f; // below the floor of the terrace
+            const float thick = 0.4f, height = L.TunnelVaultHeight - 0.1f;
             foreach (float degrees in L.ExitTunnelDegrees)
             {
                 var bay = new Bay(degrees * Mathf.Deg2Rad, 0f);

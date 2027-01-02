@@ -96,14 +96,14 @@ namespace MedievalCombat.Arena
         /// </summary>
         private void WallWithArch(MeshBuilder wall, float center, float d, float from, float to, float y0, float y1, ArchLine arch, float facing, int steps = 10)
         {
+            float left = ArcLength(center, from, d), right = ArcLength(center, to, d);
             Vector3 P(float x, float y)
             {
-                Vector3 p = L.Point(Along(center, x, d), d);
+                Vector3 p = L.Point(x == left ? from : x == right ? to : Along(center, x, d), d); // at its ends exactly where the next piece begins
                 p.y = y;
                 return p;
             }
 
-            float left = ArcLength(center, from, d), right = ArcLength(center, to, d);
             Vector3 n = L.Normal(center) * facing;
             void Panel(float x0, float low0, float high0, float x1, float low1, float high1)
             {

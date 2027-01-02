@@ -31,8 +31,8 @@ namespace MedievalCombat.Arena
                 return;
             }
 
-            _collision.Triangle(a, b, c, Vector3.up);
-            _collision.Triangle(a, c, d, Vector3.up);
+            _earth.Triangle(a, b, c, Vector3.up);
+            _earth.Triangle(a, c, d, Vector3.up);
         }
 
         /// <summary>On the way of those who come at the city: nothing grows or is built there. Else nobody comes.</summary>

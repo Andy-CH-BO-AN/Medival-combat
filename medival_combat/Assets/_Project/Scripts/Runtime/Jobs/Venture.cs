@@ -34,7 +34,8 @@ namespace MedievalCombat.Jobs
         private PlayerInputReader _reader;
         private PlayerCombatInput _hands;
         private GUIStyle _line;
-        private float _fellAt;
+        private float _fellAt, _tellsUntil;
+        private string _tells;
 
         protected readonly System.Random Rng = new System.Random();
         protected Country Country { get; private set; }
@@ -48,6 +49,8 @@ namespace MedievalCombat.Jobs
         public int EnemiesStanding => _enemies.Count(IsStanding);
         /// <summary>Everybody is in his place, and it goes on until <see cref="IsOver"/>.</summary>
         public bool IsReady { get; private set; }
+        /// <summary>All who take part have come; some may do so after it has begun.</summary>
+        public virtual bool IsRaised => true;
         public bool IsOver => _screen != null && _screen.Settlement != null;
 
         /// <summary>He is still there, and on his feet or in the saddle.</summary>
@@ -81,7 +84,7 @@ namespace MedievalCombat.Jobs
             Player.Health.Died += (_, _) => _fellAt = Time.time;
             _screen = gameObject.AddComponent<SettlementScreen>();
             _spectator = gameObject.AddComponent<Spectator>();
-            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders).With(() => job.HasMates && IsReady ? _mates : null);
+            gameObject.AddComponent<Tally>().Keep(Duty.Score, Player, man => man.Side == Sides.Raiders).With(() => job.HasMates && IsReady && IsRaised ? _mates : null);
             Hold(true);
             for (int i = 0; i < 3; i++)
             {
@@ -179,10 +182,11 @@ namespace MedievalCombat.Jobs
         // ------------------------------------------------------------------ men
 
         /// <summary>Those he has hired, close behind him in a squad of their own; null: nobody.</summary>
+        /// <param name="facing">The way they look; null: as all do who set out.</param>
         /// <param name="hides">They are his to order about, and this tells when there is nothing to be seen of that; null: they have no orders yet.</param>
-        protected Company JoinsHim(System.Func<bool> hides = null)
+        protected Company JoinsHim(Vector3? facing = null, System.Func<bool> hides = null)
         {
-            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, Ahead, Taken, _fallen, Rng, hides);
+            Company hired = Company.Muster(Host, Ground, Player, !Duty.Job.OnFoot, facing ?? Ahead, Taken, _fallen, Rng, hides);
             if (hired != null)
             {
                 _mates.AddRange(hired.Men);
@@ -241,9 +245,16 @@ namespace MedievalCombat.Jobs
         /// <summary>It is decided, and he is paid.</summary>
         protected void End(bool won, string title, string says) => _screen.Show(Settlement.Of(won, !Player.IsDead, title, says));
 
+        /// <summary>A line under the first one, for so long (s).</summary>
+        protected void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
+
         /// <summary>More on the screen than the line above.</summary>
         protected virtual void Draw(GUIStyle line)
         {
+            if (Time.time < _tellsUntil)
+            {
+                MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), _tells, line, 0.75f);
+            }
         }
 
         private readonly List<Vector3> _goals = new List<Vector3>();

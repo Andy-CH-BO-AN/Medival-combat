@@ -40,7 +40,9 @@ namespace MedievalCombat.Arena
 
             basalt.Tint = Color.white;
             Sweep(_collision, L.OuterD - 0.25f, 0.02f, 51.4f, 0.02f, Vector2.up);
-            Sweep(_collision, 51.4f, 0f, C.PlateauD, 0f, Vector2.up);
+            float paved = rings[rings.Length - 1]; // beyond it grass is drawn
+            Sweep(_collision, 51.4f, 0f, paved, 0f, Vector2.up);
+            Sweep(_earth, paved, 0f, C.PlateauD, 0f, Vector2.up);
 
             Land();
 
@@ -189,12 +191,12 @@ namespace MedievalCombat.Arena
         {
             // The ring of stone posts that kept the carts off: ropes ran between them on the days of the games.
             MeshBuilder stone = Mesh(Part.Trim);
-            const float line = 49.6f;
+            const float line = 49.6f, beside = C.SideWay + C.SideWayWide * 0.5f + 0.8f; // nothing stands before the three ways of the arch
             float[] at = L.ArcParameters(line, 88, 0f);
             for (int i = 0; i < 88; i++)
             {
                 float degrees = Mathf.Repeat(at[i] * Mathf.Rad2Deg, 360f);
-                if (NearAny(at[i], 22.5f, 4.2f) || NearAny(at[i], 157.5f, 4.2f) || NearAny(at[i], 270f, 5.5f) || NearAny(at[i], 90f, 7f) || System.Array.Exists(EntranceDegrees, e => Mathf.Abs(Mathf.DeltaAngle(e, degrees)) < 2.6f))
+                if (L.Distance(at[i], C.MainStreets[0].Theta, line) < beside || NearAny(at[i], 157.5f, 4.2f) || NearAny(at[i], 270f, 5.5f) || NearAny(at[i], 90f, 7f) || System.Array.Exists(EntranceDegrees, e => Mathf.Abs(Mathf.DeltaAngle(e, degrees)) < 2.6f))
                 {
                     continue;
                 }
