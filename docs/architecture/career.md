@@ -42,6 +42,8 @@
     - 前進和衝鋒：各騎各的直線，到敵人前 115 公尺排好（八成五到了，或等太久）才吹號。敵人的騎兵聽到號角就迎上來，步兵等到 45 公尺內或 12 秒後才放開。玩家太早靠近或先殺了人，敵軍會全部動起來，我方也立刻衝。衝鋒以後才能用 `PlayerOrders` 下令。沒有對手的人自己找最近的一隊（`See`，一格只看四隊），不排隊形。
     - 一開始就用 `Thrift` 和 `Mount.MeetsOnlyFighters`。F3 的讀數和 `frame-times.csv` 也接上了（地點是 `Campaign`）。
   - 騎槍比武（`JoustRun`，`JobKind.Joust`）：目前只在草地。一道矮欄杆，兩個人左手邊對左手邊衝過來，一場三趟，平手加賽，連打四個人（`JoustRun.Knights`）。`MeleeCombatant.Blunt` 設了以後騎槍不傷人，由裁判（`Judge`）算分並決定會不會落馬：兩匹馬的相對速度，刺身體乘 0.8，跟 `Knight.Sits`、`Throws` 比。騎槍本來是雙手武器，`WeaponDefinition.InOneHand` 做一份單手的，才能同時拿盾。對手不用 `DuelistBrain`，由 `Jouster` 騎。中途輸了照贏的場數給錢。
+  - 弓箭對決（`BowDuelRun`，`JobKind.BowDuel`）：目前只在草地。對手是一般的 `DuelistBrain`，用 `Station.Rooted` 站定點射，`BowDuelRun` 每幾秒把定點換到木板後面或旁邊。對手在 `Archers`。輸了照贏的場數給錢（`Job.PaysForEach`，騎槍比武也是）。
+  - 射箭比賽（`ButtsRun`，`JobKind.Butts`）：目前只在草地。對手不用腦，由 `Marksman` 射，準不準只看 `Rival.Spread`（度）。箭插在哪一圈由 `ArcheryButt.Worth` 算。有地形擋住時靶會自己墊高。名次決定 `Score.Share`，跟比賽一樣。
   - 護送商隊（`EscortRun`，`JobKind.Escort`）：從廣場沿 `Country.Round` 走前半圈，到了就結束。`CartWay` 把 `NavGround` 找到的路移到中間、轉角磨圓（純規則，`CartWayTests`），`Wagon` 照著它走：馬在路線上，車軸跟在後面，不用物理。停車的理由都在 `WhyTheyStand`；強盜在 40 公尺內但 25 秒都沒人靠近時，車會繼續走，免得卡在到不了的人。埋伏在出城後平均分三段，每段一種（`Trap`），被發現或車到了才出來。偷貨的用 `Errand.Leaves`，扛走的箱子在 `Robber.Crate`，離車 75 公尺就算丟了。貨剩多少決定 `Score.Share`。商人和護衛用會移動的 `Station` 跟著車。
 - 錦標賽是有 `Rounds` 的單挑：每贏一場顯示 `Settlement.Between`，`Duty.NextRound` 重新載入，`Score` 一路累積到最後才付錢。
 - 羅馬城跟競技場同一個場景，所以 `RomanWork` 只在玩家走進城裡時放出元老和兩家店。這時 `OnDuty` 還是 `false`，買東西只改存檔，不影響競技場。

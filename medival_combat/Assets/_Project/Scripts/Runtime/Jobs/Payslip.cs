@@ -44,7 +44,7 @@ namespace MedievalCombat.Jobs
         /// <param name="alive">He is on his feet. That counts only if he has hit somebody.</param>
         public static Payslip For(Job job, Score score, bool done, bool alive) => new Payslip(
             job.IsFriendly ? 0 : Mathf.FloorToInt(score.Damage / DamagePerCoin), job.IsFriendly ? 0 : score.Kills * PerKill, Mathf.Min(score.Senators * PerSenator, MostForSenators),
-            done || job.Kind == JobKind.Joust ? Mathf.FloorToInt(job.Completion * score.Share) : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
+            done || job.PaysForEach ? Mathf.FloorToInt(job.Completion * score.Share) : 0, done && alive && score.Damage > 0f ? job.Survival : 0,
             done && job.HasMates && score.Damage > 0f ? ForMates(job.Completion, score.Mates.Count, score.MatesStanding, score.MatesKills, score.MatesDamage) : default);
 
         /// <summary>What the others are worth on a job that pays so much. Only if it is done, and he has not stood idle behind them.</summary>
@@ -92,7 +92,7 @@ namespace MedievalCombat.Jobs
             _senators = Duty.Job?.Kind == JobKind.Invasion ? score.Senators : (int?)null;
             _pay = pay;
             _completion = Duty.Job?.Completion ?? 0;
-            (_race, _joust) = (Duty.Job?.Kind == JobKind.Race, Duty.Job?.Kind == JobKind.Joust);
+            (_race, _joust) = (Duty.Job?.Kind is JobKind.Race or JobKind.Butts, Duty.Job != null && Duty.Job.PaysForEach);
             _stake = Duty.Job != null && Duty.Job.IsFriendly ? Duty.Job.Stake : (int?)null;
             _money = PlayerCareer.Current.Money;
             Answers = new MenuList().Add(MenuRow.Do("繼續", Duty.GoHome));

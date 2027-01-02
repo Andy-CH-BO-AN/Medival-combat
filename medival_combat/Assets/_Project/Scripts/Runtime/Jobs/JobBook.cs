@@ -97,6 +97,28 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 400, Survival = 0,
             },
+            new Job
+            {
+                Id = "bow_duel", Title = "弓箭對決", Giver = Drill, Kind = JobKind.BowDuel, Field = DuelField.Grassland, OnFoot = true,
+                Brief = new[]
+                {
+                    "草地中間拉一條繩子，你在這邊，他在那邊，兩個人都只有弓。先倒下的輸，這是真的箭。",
+                    "場上有幾塊木板可以躲，要射就得站出來。越過繩子或離開場地算輸。",
+                    "四個人，一個比一個準。一場打完有人幫你包紮。弓和箭都借你。",
+                },
+                Completion = 400, Survival = 0,
+            },
+            new Job
+            {
+                Id = "butts", Title = "射箭比賽", Giver = Drill, Kind = JobKind.Butts, Field = DuelField.Grassland, OnFoot = true,
+                Brief = new[]
+                {
+                    "四個人排成一排，各射各的靶，沒有人會受傷。一共五輪，每輪兩枝箭，靶從十二公尺一路退到七十公尺。",
+                    "紅心五分，越往外越少，第幾輪就乘幾倍，所以遠的靶最重要。箭會往下掉，遠的要瞄高一點。",
+                    "不要踩過線，踩過去那一箭不算。弓和箭都借你。",
+                },
+                Completion = 160, Survival = 0,
+            },
             Race(true, Drill, DuelField.Grassland, "grass", 120, "練武的草地，繞著外圍一整圈，回到中間。"),
             Race(false, Drill, DuelField.Grassland, "grass", 120, "練武的草地，繞著外圍一整圈，回到中間。"),
 

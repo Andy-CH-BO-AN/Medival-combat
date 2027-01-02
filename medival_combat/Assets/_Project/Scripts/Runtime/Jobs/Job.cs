@@ -38,6 +38,10 @@ namespace MedievalCombat.Jobs
         Campaign,
         /// <summary>With a merchant and his wagons from the square far outside, past those who lie in wait (see <see cref="EscortRun"/>).</summary>
         Escort,
+        /// <summary>With bows over a rope that nobody may cross, against one after the other (see <see cref="BowDuelRun"/>).</summary>
+        BowDuel,
+        /// <summary>At targets, each round further off, against three others (see <see cref="ButtsRun"/>).</summary>
+        Butts,
     }
 
     /// <summary>Somebody to fight, named by assets like everything a career knows. Empty: goes without.</summary>
@@ -109,7 +113,9 @@ namespace MedievalCombat.Jobs
         /// <summary>And how many run against him.</summary>
         public int Racers;
         /// <summary>It sets out from the square of a place into all of its country (<see cref="Venture"/>).</summary>
-        public bool IsVenture => Kind is JobKind.Race or JobKind.Scouts or JobKind.Joust or JobKind.March or JobKind.Campaign or JobKind.Escort;
+        public bool IsVenture => Kind is JobKind.Race or JobKind.Scouts or JobKind.Joust or JobKind.March or JobKind.Campaign or JobKind.Escort or JobKind.BowDuel or JobKind.Butts;
+        /// <summary>One opponent after the other: who loses to one is paid for those he has beaten (<see cref="Score.Share"/>).</summary>
+        public bool PaysForEach => Kind is JobKind.Joust or JobKind.BowDuel;
         /// <summary>Nobody pays for wounds and killed men here.</summary>
         public bool IsFriendly => Bout != null;
         /// <summary>Of a troop of riders: whom it rides against; null: whoever roams about there. Those who give it let him pick how many ride with him (<see cref="With"/>).</summary>
@@ -136,7 +142,7 @@ namespace MedievalCombat.Jobs
             JobKind.Defence or JobKind.Camp or JobKind.Patrol => Field == DuelField.VikingTown ? GameScenes.ExploreVikingTown : GameScenes.TownExplore,
             JobKind.Lesson => GameScenes.FieldTraining,
             JobKind.Invasion => InvasionPlan.Scene,
-            JobKind.Battle or JobKind.Bout or JobKind.Race or JobKind.Scouts or JobKind.Joust or JobKind.March or JobKind.Campaign or JobKind.Escort => BattleSettings.SceneOf(Field),
+            JobKind.Battle or JobKind.Bout or JobKind.Race or JobKind.Scouts or JobKind.Joust or JobKind.March or JobKind.Campaign or JobKind.Escort or JobKind.BowDuel or JobKind.Butts => BattleSettings.SceneOf(Field),
             _ => DuelSettings.SceneOf(Field),
         };
     }
