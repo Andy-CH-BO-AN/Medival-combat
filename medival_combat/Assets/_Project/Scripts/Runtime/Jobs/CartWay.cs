@@ -14,6 +14,8 @@ namespace MedievalCombat.Jobs
         private const float Step = 2f, Looks = 3.5f;
         /// <summary>So often every place is moved half way to where its neighbours are.</summary>
         private const int Bends = 3;
+        /// <summary>So often somebody looks to both sides between one place and the next.</summary>
+        private const int Probes = 3;
 
         private readonly List<Vector3> _points = new List<Vector3>();
         private readonly List<float> _far = new List<float>();
@@ -101,7 +103,14 @@ namespace MedievalCombat.Jobs
             for (int i = 1; i < _points.Count - 1; i++)
             {
                 Vector3 right = Right(Flat(_points[i + 1] - _points[i - 1]));
-                float onRight = clear(_points[i], right, Looks), onLeft = clear(_points[i], -right, Looks);
+                float onRight = Looks, onLeft = Looks;
+                for (int p = -Probes; p <= Probes; p++) // a post between two places stands in the way as well
+                {
+                    Vector3 from = Vector3.Lerp(_points[i], _points[i + (p < 0 ? -1 : 1)], Mathf.Abs(p) / (Probes + 1f));
+                    onRight = Mathf.Min(onRight, clear(from, right, Looks));
+                    onLeft = Mathf.Min(onLeft, clear(from, -right, Looks));
+                }
+
                 moved[i] = _points[i] + right * ((onRight - onLeft) * 0.5f);
             }
 

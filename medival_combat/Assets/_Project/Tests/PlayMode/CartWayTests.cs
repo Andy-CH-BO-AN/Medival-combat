@@ -41,6 +41,15 @@ namespace MedievalCombat.Tests
         }
 
         [Test]
+        public void APostBetweenTwoPlaces_IsGivenRoom()
+        {
+            // At (0.9, 31): right beside the line, and level with none of the places along it.
+            static float Clear(Vector3 from, Vector3 way, float most) => Mathf.Abs(from.z - 31f) < 0.6f && way.x > 0.5f && from.x < 0.9f ? Mathf.Min(most, 0.9f - from.x) : most;
+            var way = new CartWay(new[] { Vector3.zero, new Vector3(0f, 0f, 60f) }, Clear);
+            Assert.That(way.At(way.Length * 31f / 60f).x, Is.LessThan(-0.6f));
+        }
+
+        [Test]
         public void WhereAWallIsNear_ItKeepsToTheMiddle()
         {
             // A lane from -1 to 3 in X: the line that has been found runs close to its left wall.

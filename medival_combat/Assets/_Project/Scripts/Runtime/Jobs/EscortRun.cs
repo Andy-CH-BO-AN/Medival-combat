@@ -20,7 +20,7 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class EscortRun : Venture
     {
-        private const int Wagons = 3, Guards = 6, Ambushes = 3;
+        private const int Wagons = 3, Guards = 10, Ambushes = 3;
         /// <summary>From one wagon to the next, and how fast they go (m, m/s), and how fast they get going (m/s²).</summary>
         private const float Gap = 10f, Pace = 3.4f, Gathers = 1.6f;
         /// <summary>The last of them stands so far before the player when they set out (m).</summary>
@@ -36,7 +36,9 @@ namespace MedievalCombat.Jobs
         /// <summary>The thieves let the others begin, and come so long after them (s).</summary>
         private const float LetsThemBegin = 5f;
         /// <summary>One blow takes no more than this part of the merchant's life: the player can still get to him.</summary>
-        private const float SparesHim = 0.2f;
+        private const float SparesHim = 0.08f;
+        /// <summary>With no robbers about he binds his wounds: this part of his life comes back in a second.</summary>
+        private const float Recovers = 0.05f;
         /// <summary>A robber is told anew where the wagon is so often (s).</summary>
         private const float TellsEvery = 0.5f;
         /// <summary>Somebody in the way is waited for so long (s).</summary>
@@ -79,7 +81,7 @@ namespace MedievalCombat.Jobs
         private readonly List<MeleeCombatant> _around = new List<MeleeCombatant>();
         private CartWay _way;
         private DuelistBrain _merchant;
-        private float _speed, _closeAt = float.NegativeInfinity, _tellsAt, _blockedSince = float.PositiveInfinity;
+        private float _speed, _closeAt = float.NegativeInfinity, _tellsAt, _mendsAt, _blockedSince = float.PositiveInfinity;
         private string _stands = string.Empty;
 
         protected override bool TellsSides => true;
@@ -227,7 +229,7 @@ namespace MedievalCombat.Jobs
         private Vector3 PlaceOfGuard(int number)
         {
             Wagon wagon = _wagons[number / 2 % _wagons.Count];
-            return wagon.Beside(number % 2 == 0 ? 2.5f : -2.5f, 1.2f);
+            return wagon.Beside(number % 2 == 0 ? 2.5f : -2.5f, number < _wagons.Count * 2 ? 1.2f : -1.6f);
         }
 
         /// <summary>Beside his wagon on the way; in a fight with the wagon between him and this one.</summary>
@@ -259,6 +261,12 @@ namespace MedievalCombat.Jobs
             float gone = Mathf.Min(_speed * Time.deltaTime, Left);
             Head += gone;
             Roll(gone);
+            if (near >= Danger && Time.time >= _mendsAt)
+            {
+                _mendsAt = Time.time + 1f;
+                Merchant.Health.Mend(Merchant.Health.Max * Recovers);
+            }
+
             Keep(nearest != null && near < Danger ? nearest : null);
             if (Left <= 0.05f)
             {
@@ -312,7 +320,7 @@ namespace MedievalCombat.Jobs
         /// <summary>Before one of the horses.</summary>
         private bool IsSomebodyInTheWay()
         {
-            const float before = 3.4f, aside = 1.1f, tall = 2f;
+            const float before = 3.4f, close = 1.8f, aside = 1.1f, tall = 2f;
             foreach (Wagon wagon in _wagons)
             {
                 Transform horse = wagon.Horse;
@@ -320,7 +328,8 @@ namespace MedievalCombat.Jobs
                 foreach (MeleeCombatant one in _around)
                 {
                     Vector3 own = horse.InverseTransformPoint(PlaceOf(one));
-                    if (!one.IsDead && own.z > 0.8f && own.z < before && Mathf.Abs(own.x) < aside && Mathf.Abs(own.y) < tall) // not on the gate above
+                    float from = _guards.Exists(guard => guard != null && guard.Self == one) ? close : before; // his own men are on their way past
+                    if (!one.IsDead && own.z > 0.8f && own.z < from && Mathf.Abs(own.x) < aside && Mathf.Abs(own.y) < tall) // not on the gate above
                     {
                         return true;
                     }
