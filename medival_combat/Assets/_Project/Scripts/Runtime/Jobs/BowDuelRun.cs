@@ -81,8 +81,8 @@ namespace MedievalCombat.Jobs
             BuildRope(stock.Materials);
             foreach (Vector2 screen in Screens)
             {
-                BuildScreen(At(screen.x, -screen.y), Ahead, stock.Materials.Wood);
-                BuildScreen(At(-screen.x, screen.y), -Ahead, stock.Materials.Wood);
+                BuildScreen(At(screen.x, -screen.y), Ahead, stock.Materials.Planks);
+                BuildScreen(At(-screen.x, screen.y), -Ahead, stock.Materials.Planks);
             }
 
             _crowd = gameObject.AddComponent<Onlookers>();
@@ -114,13 +114,13 @@ namespace MedievalCombat.Jobs
                 if (x < Aside)
                 {
                     Vector3 from = foot + Vector3.up * high, to = At(x + piece, 0f) + Vector3.up * high, middle = (from + to) * 0.5f + Vector3.down * 0.08f;
-                    rope.Cylinder(from, middle - from, 0.018f, 0.018f, (middle - from).magnitude, 6);
-                    rope.Cylinder(middle, to - middle, 0.018f, 0.018f, (to - middle).magnitude, 6);
+                    rope.Cylinder(from, middle - from, 0.03f, 0.03f, (middle - from).magnitude, 6);
+                    rope.Cylinder(middle, to - middle, 0.03f, 0.03f, (to - middle).magnitude, 6);
                 }
             }
 
-            Props.Piece(transform, "Stakes", wood, materials.Wood);
-            Props.Piece(transform, "Rope", rope, materials.Cloth);
+            Props.Piece(transform, "Stakes", wood, materials.Planks);
+            Props.Piece(transform, "Rope", rope, materials.Painted);
         }
 
         private void BuildScreen(Vector3 foot, Vector3 facing, Material material)

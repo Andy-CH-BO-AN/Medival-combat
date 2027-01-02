@@ -18,6 +18,10 @@ namespace MedievalCombat.Lobby
         public Material Shadow;
         /// <summary>Additive, for flames.</summary>
         public Material Fire;
+        /// <summary>Plain white: it takes the tint of the mesh as it is. The ones above have a colour of their own. Only the sellsword's things have it.</summary>
+        public Material Painted;
+        /// <summary>Boards with a grain, which take the tint of the mesh as well. Only the sellsword's things have it.</summary>
+        public Material Planks;
     }
 
     /// <summary>Builds simple things from boxes and cylinders as the scene loads, like the arena itself.</summary>

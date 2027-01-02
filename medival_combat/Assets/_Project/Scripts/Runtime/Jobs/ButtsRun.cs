@@ -73,14 +73,14 @@ namespace MedievalCombat.Jobs
         protected override IEnumerator Prepare()
         {
             Stock stock = Stock.Found;
-            var mark = new MeshBuilder { Vary = new System.Random(4), Spread = 0.05f };
+            var mark = new MeshBuilder { Vary = new System.Random(4), Spread = 0.05f, Tint = new Color(0.92f, 0.90f, 0.84f) };
             for (int lane = 0; lane < _men.Length; lane++)
             {
                 Vector3 middle = At(lane, Line);
                 mark.Box(middle + Vector3.up * 0.04f, new Vector3(Lane - 0.3f, 0.1f, 0.1f), Quaternion.LookRotation(Ahead));
             }
 
-            Props.Piece(transform, "Line", mark, stock.Materials.Wood);
+            Props.Piece(transform, "Line", mark, stock.Materials.Painted);
             for (int lane = 0; lane < _men.Length; lane++)
             {
                 if (lane == His)

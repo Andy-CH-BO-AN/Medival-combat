@@ -30,7 +30,7 @@ namespace MedievalCombat.Jobs
         private static readonly Vector3 PurseAt = new Vector3(-0.44f, HideThick, 0.27f), ArrowsAt = new Vector3(0.42f, HideThick, 0.28f);
 
         /// <summary>His left hand holds the rim of the pack here, as it stands open (own space); the bar runs along X.</summary>
-        public static readonly Vector3 Rim = new Vector3(-0.13f, 0.34f, PackBack - 0.12f);
+        public static readonly Vector3 Rim = new Vector3(-0.17f, 0.34f, PackBack - 0.12f);
 
         public static PackModel Make(PropMaterials materials)
         {
@@ -123,7 +123,7 @@ namespace MedievalCombat.Jobs
                 }
             }
 
-            Props.Piece(_hide, "Skin", hide, _materials.Cloth);
+            Props.Piece(_hide, "Skin", hide, _materials.Painted);
 
             _pack = new GameObject("Pack").transform;
             _pack.SetParent(transform, false);
@@ -140,7 +140,7 @@ namespace MedievalCombat.Jobs
                 body.Box(new Vector3(side * 0.20f, 0.12f, -0.01f), new Vector3(0.06f, 0.15f, 0.13f)); // pockets
             }
 
-            Props.Piece(_pack, "Sack", body, _materials.Cloth);
+            Props.Piece(_pack, "Sack", body, _materials.Painted);
             MeshBuilder buckles = Stuff(6, Color.white);
             foreach (float side in new[] { -0.11f, 0.11f })
             {
@@ -156,21 +156,21 @@ namespace MedievalCombat.Jobs
                 roll.Cylinder(new Vector3(x, 0.40f, 0.10f), Vector3.right, 0.065f, 0.065f, 0.022f, 16, caps: false);
             }
 
-            Props.Piece(_pack, "Blanket", roll, _materials.Cloth);
+            Props.Piece(_pack, "Blanket", roll, _materials.Painted);
             _flap = new GameObject("Flap").transform;
             _flap.SetParent(_pack, false);
             _flap.localPosition = new Vector3(0f, 0.345f, 0.09f);
             MeshBuilder flap = Stuff(8, Leather);
             flap.Box(new Vector3(0f, 0.008f, -0.115f), new Vector3(0.36f, 0.012f, 0.24f));
             flap.Box(new Vector3(0f, -0.05f, -0.237f), new Vector3(0.36f, 0.12f, 0.012f));
-            Props.Piece(_flap, "Lid", flap, _materials.Cloth);
+            Props.Piece(_flap, "Lid", flap, _materials.Painted);
 
             _purse = new GameObject("Purse");
             _purse.transform.SetParent(_hide, false);
             _purse.transform.localPosition = PurseAt;
             MeshBuilder bag = Stuff(9, new Color(0.50f, 0.20f, 0.14f));
             bag.Lathe(Vector3.zero, new[] { new Vector2(0f, 0f), new Vector2(0.042f, 0.002f), new Vector2(0.055f, 0.025f), new Vector2(0.046f, 0.055f), new Vector2(0.018f, 0.075f), new Vector2(0.017f, 0.082f), new Vector2(0.034f, 0.10f) }, 16);
-            Props.Piece(_purse.transform, "Bag", bag, _materials.Cloth);
+            Props.Piece(_purse.transform, "Bag", bag, _materials.Painted);
             MeshBuilder coins = Stuff(10, new Color(1f, 0.85f, 0.45f));
             foreach ((float x, float z, float tilt) in new[] { (0.075f, -0.02f, 0f), (0.09f, 0.012f, 9f), (0.062f, -0.052f, 0f) })
             {

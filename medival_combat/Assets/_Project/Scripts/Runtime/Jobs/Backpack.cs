@@ -25,11 +25,11 @@ namespace MedievalCombat.Jobs
     {
         private const float OpensIn = 1f, ClosesIn = 0.4f;
         /// <summary>The middle of the hide before his feet (m), and his eyes once he crouches: forward and down.</summary>
-        private const float Before = 0.98f, EyesForward = 0.36f, EyesDown = 0.58f;
-        private const float LooksDown = 56f, TurnsAway = 75f;
+        private const float Before = 0.88f, EyesForward = 0.46f, EyesDown = 0.80f;
+        private const float LooksDown = 60f, TurnsAway = 75f;
         /// <summary>From the hide to his mouth (s), and back.</summary>
         private const float Lifts = 0.38f;
-        private const float HandAbove = 0.13f, Raised = 0.035f;
+        private const float HandAbove = 0.10f, Raised = 0.035f;
 
         private static readonly Vector3 AtTheMouth = new Vector3(0.015f, -0.085f, 0.175f); // before his eyes
 
@@ -42,7 +42,7 @@ namespace MedievalCombat.Jobs
         private TrainingLook _look;
         private InputAction _key, _interact, _attack, _block;
         private PackModel _model;
-        private readonly Handhold _hands = new Handhold { Stoop = 42f, Crouch = 56f, Radius = 0.02f, RightRadius = 0.045f };
+        private readonly Handhold _hands = new Handhold { Stoop = 58f, Crouch = 68f, Radius = 0.02f, RightRadius = 0.045f };
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
         private readonly List<(Food? food, int which)> _things = new List<(Food?, int)>();
         private Vector3 _eyes, _hand;

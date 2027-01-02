@@ -27,7 +27,7 @@ namespace MedievalCombat.Jobs
         private const float Wheel = 0.6f, Floor = 0.84f;
         /// <summary>Over a step it climbs no faster than this (m/s), or it would jump.</summary>
         private const float Climbs = 1.6f;
-        private static readonly Color Oak = new Color(0.62f, 0.50f, 0.38f), Pale = new Color(0.86f, 0.72f, 0.52f);
+        private static readonly Color Oak = new Color(0.80f, 0.72f, 0.64f), Pale = new Color(1.15f, 1.02f, 0.84f);
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
         private readonly List<GameObject> _crates = new List<GameObject>();
@@ -85,7 +85,7 @@ namespace MedievalCombat.Jobs
             iron.Box(new Vector3(0f, Wheel, 0f), new Vector3(1.9f, 0.08f, 0.08f));
             // The yoke over its back, and the strap about its breast.
             iron.Box(new Vector3(0f, 1.1f, Shafts + 0.72f), new Vector3(0.86f, 0.05f, 0.05f));
-            Props.Piece(transform, "Cart", wood, _materials.Wood);
+            Props.Piece(transform, "Cart", wood, _materials.Planks);
             Props.Piece(transform, "Fittings", iron, _materials.Iron);
             for (int i = 0; i < Crates; i++)
             {
@@ -140,7 +140,7 @@ namespace MedievalCombat.Jobs
             Transform wheel = new GameObject("Wheel").transform;
             wheel.SetParent(transform, false);
             wheel.localPosition = new Vector3(side * 0.92f, Wheel, 0f);
-            Props.Piece(wheel, "Spokes", wood, _materials.Wood);
+            Props.Piece(wheel, "Spokes", wood, _materials.Planks);
             Props.Piece(wheel, "Tyre", iron, _materials.Iron);
             return wheel;
         }
@@ -169,7 +169,7 @@ namespace MedievalCombat.Jobs
                 }
             }
 
-            return Props.Piece(parent, "Crate", wood, materials.Wood);
+            return Props.Piece(parent, "Crate", wood, materials.Planks);
         }
 
         // ------------------------------------------------------------------ on the way

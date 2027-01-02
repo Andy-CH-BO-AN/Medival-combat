@@ -11,7 +11,7 @@ namespace MedievalCombat.Jobs
         /// <summary>The rings from the middle outwards, as parts of its radius; what the first is worth, and one less for each after it.</summary>
         private static readonly float[] Rings = { 0.15f, 0.31f, 0.48f, 0.67f, 1f };
         private const float Thick = 0.12f;
-        private static readonly Color Straw = new Color(0.86f, 0.70f, 0.38f), Cream = new Color(0.93f, 0.89f, 0.78f), Red = new Color(0.66f, 0.13f, 0.10f), Oak = new Color(0.55f, 0.42f, 0.30f);
+        private static readonly Color Straw = new Color(0.86f, 0.70f, 0.38f), Cream = new Color(0.93f, 0.89f, 0.78f), Red = new Color(0.66f, 0.13f, 0.10f), Oak = new Color(0.80f, 0.72f, 0.64f);
 
         private Transform _face;
         private Collider _solid;
@@ -34,19 +34,20 @@ namespace MedievalCombat.Jobs
         {
             float high = lifted + Radius + 0.55f;
             var wood = new MeshBuilder { Vary = new System.Random(7), Spread = 0.08f, Tint = Oak };
-            foreach (Vector3 foot in new[] { new Vector3(-Radius * 0.75f, -0.3f, 0.1f), new Vector3(Radius * 0.75f, -0.3f, 0.1f), new Vector3(0f, -0.3f, -0.9f) })
+            // All of it behind the straw: nothing crosses the face.
+            foreach (Vector3 foot in new[] { new Vector3(-Radius * 0.75f, -0.3f, -Thick - 0.08f), new Vector3(Radius * 0.75f, -0.3f, -Thick - 0.08f), new Vector3(0f, -0.3f, -0.9f) })
             {
-                Vector3 top = new Vector3(foot.x * 0.3f, high + Radius * 0.9f, -Thick - 0.05f);
+                Vector3 top = new Vector3(foot.x * 0.3f, high + Radius * 0.9f, -Thick - 0.08f);
                 wood.Box((foot + top) * 0.5f, new Vector3(0.09f, 0.09f, (top - foot).magnitude), Quaternion.LookRotation(top - foot));
             }
 
-            Props.Piece(transform, "Stand", wood, materials.Wood);
+            Props.Piece(transform, "Stand", wood, materials.Planks);
             _face = new GameObject("Face").transform;
             _face.SetParent(transform, false);
             _face.localPosition = new Vector3(0f, high, 0f);
             var straw = new MeshBuilder { Vary = new System.Random(8), Spread = 0.12f, Tint = Straw };
             straw.Cylinder(Vector3.back * Thick, Vector3.forward, Radius, Radius, Thick, 32);
-            GameObject body = Props.Piece(_face, "Straw", straw, materials.Cloth);
+            GameObject body = Props.Piece(_face, "Straw", straw, materials.Painted);
             var solid = body.AddComponent<MeshCollider>();
             solid.convex = true;
             solid.sharedMesh = body.GetComponent<MeshFilter>().sharedMesh;
@@ -59,7 +60,7 @@ namespace MedievalCombat.Jobs
                 paint.Cylinder(Vector3.forward * (0.004f * (Rings.Length - 2 - ring)), Vector3.forward, Radius * Rings[ring], Radius * Rings[ring], 0.004f, 32);
             }
 
-            Props.Piece(_face, "Rings", paint, materials.Cloth);
+            Props.Piece(_face, "Rings", paint, materials.Painted);
         }
 
         /// <summary>This arrow sticks in it.</summary>
