@@ -40,7 +40,9 @@ namespace MedievalCombat.Arena
 
             basalt.Tint = Color.white;
             Sweep(_collision, L.OuterD - 0.25f, 0.02f, 51.4f, 0.02f, Vector2.up);
-            Sweep(_collision, 51.4f, 0f, C.PlateauD, 0f, Vector2.up);
+            float paved = rings[rings.Length - 1]; // beyond it grass is drawn
+            Sweep(_collision, 51.4f, 0f, paved, 0f, Vector2.up);
+            Sweep(_earth, paved, 0f, C.PlateauD, 0f, Vector2.up);
 
             Land();
 

@@ -188,16 +188,28 @@ namespace MedievalCombat.Tests
             Assume.That(colosseum.CountryOpen, Is.True, "nobody storms the city");
             colosseum.FinishCity();
             yield return null;
-            foreach (float far in new[] { 190f, 420f, 700f })
+            int land = 0;
+            foreach (float far in new[] { 168f, 190f, 420f, 700f })
             {
                 for (int i = 0; i < 12; i++)
                 {
                     Vector3 at = ColosseumLayout.Point(i * Mathf.PI / 6f, far);
-                    Assert.That(Physics.Raycast(at + Vector3.up * 200f, Vector3.down, 230f), Is.True, $"no ground {far} m out at {i * 30} degrees");
+                    Assert.That(Physics.Raycast(at + Vector3.up * 200f, Vector3.down, out RaycastHit ground, 230f), Is.True, $"no ground {far} m out at {i * 30} degrees");
+                    if (Mathf.Abs(ground.point.y - RomanCityLayout.Height(at.x, at.z)) < 0.5f) // and no roof, tree or boulder
+                    {
+                        land++;
+                        Assert.That(Surface.Of(ground.collider), Is.EqualTo(SurfaceKind.Dirt), $"hoofs ring as on stone {far} m out at {i * 30} degrees");
+                    }
                 }
             }
 
+            Assert.That(land, Is.GreaterThan(24), "most of it is open land");
             (Vector2 middle, Vector2 way) = RomanCityLayout.Crossing;
+            SurfaceKind Under(Vector3 at) => Physics.Raycast(at + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 20f) ? Surface.Of(hit.collider) : default;
+            Vector2 road = RomanCityLayout.Roads[0][3];
+            Assert.That(Under(new Vector3(road.x, RomanCityLayout.Height(road.x, road.y), road.y)), Is.EqualTo(SurfaceKind.Dirt), "the roads are of earth");
+            Assert.That(Under(ColosseumLayout.Point(RomanCityLayout.MainStreets[0].Theta, 130f)), Is.EqualTo(SurfaceKind.Stone), "the streets are paved");
+            Assert.That(Under(new Vector3(middle.x, 0f, middle.y)), Is.EqualTo(SurfaceKind.Stone), "the bridge is of stone");
             Vector3 On(float along, float aside)
             {
                 Vector2 p = middle + way * along + new Vector2(way.y, -way.x) * aside;

@@ -205,8 +205,8 @@ namespace MedievalCombat.Arena
 
             for (int i = 0; i < way.Count - 1; i++)
             {
-                _collision.Triangle(Edge(i, -1f), Edge(i, 1f), Edge(i + 1, 1f), Vector3.up);
-                _collision.Triangle(Edge(i, -1f), Edge(i + 1, 1f), Edge(i + 1, -1f), Vector3.up);
+                _earth.Triangle(Edge(i, -1f), Edge(i, 1f), Edge(i + 1, 1f), Vector3.up);
+                _earth.Triangle(Edge(i, -1f), Edge(i + 1, 1f), Edge(i + 1, -1f), Vector3.up);
             }
         }
 

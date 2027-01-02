@@ -32,6 +32,13 @@ namespace MedievalCombat.Feedback
         private const float Seen = 70f;
         /// <summary>So many of one kind at once; past that the oldest is cut short for the newest.</summary>
         private const int MostOfAKind = 32;
+        /// <summary>Dust lies in the air for about a second: of a whole cavalry only so many hoofs a quarter of a second raise any, or each would cut another's short.</summary>
+        private const int HoofsAQuarter = MostOfAKind / 4;
+        /// <summary>The player's own mount, and whoever rides beside it, always do (m).</summary>
+        private const float Beside = 6f;
+
+        private float _quarterEnds;
+        private int _hoofs;
 
         /// <summary>Number of effect instances started so far (for tests and debugging).</summary>
         public int PlayedCount { get; private set; }
@@ -100,13 +107,25 @@ namespace MedievalCombat.Feedback
         {
             Camera eye = Camera.main;
             bool wet = WeatherController.Active != null && WeatherController.Active.CurrentPreset.SuppressDust;
-            if (library == null || wet || step.Speed < DustFrom || (eye != null && Vector3.Distance(eye.transform.position, step.Point) > Seen)
+            float off = eye != null ? Vector3.Distance(eye.transform.position, step.Point) : 0f;
+            if (library == null || wet || step.Speed < DustFrom || off > Seen)
+            {
+                return;
+            }
+
+            if (Time.time >= _quarterEnds)
+            {
+                (_quarterEnds, _hoofs) = (Time.time + 0.25f, 0);
+            }
+
+            if ((off > Beside && _hoofs >= HoofsAQuarter) // asked before the ground is looked at: a cavalry has thousands of hoofs
                 || !Physics.Raycast(step.Point + Vector3.up * 0.25f, Vector3.down, out RaycastHit ground, 0.8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 || Surface.Of(ground.collider) != SurfaceKind.Dirt)
             {
                 return;
             }
 
+            _hoofs++;
             PlayAll(library.Hoof, ground.point, Vector3.up * 1.2f - step.Mount.transform.forward);
         }
 
