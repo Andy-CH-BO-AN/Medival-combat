@@ -106,7 +106,7 @@ namespace MedievalCombat.Jobs
         {
             const float piece = 4f, high = 0.5f;
             var wood = new MeshBuilder { Vary = new System.Random(2), Spread = 0.1f };
-            var rope = new MeshBuilder { Vary = new System.Random(3), Spread = 0.05f, Tint = new Color(0.9f, 0.82f, 0.62f) };
+            var rope = new MeshBuilder { Vary = new System.Random(3), Spread = 0.05f, Tint = new Color(0.50f, 0.37f, 0.18f) };
             for (float x = -Aside; x <= Aside; x += piece)
             {
                 Vector3 foot = At(x, 0f);

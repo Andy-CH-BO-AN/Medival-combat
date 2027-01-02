@@ -11,7 +11,7 @@ namespace MedievalCombat.Jobs
         /// <summary>The rings from the middle outwards, as parts of its radius; what the first is worth, and one less for each after it.</summary>
         private static readonly float[] Rings = { 0.15f, 0.31f, 0.48f, 0.67f, 1f };
         private const float Thick = 0.12f;
-        private static readonly Color Straw = new Color(0.86f, 0.70f, 0.38f), Cream = new Color(0.93f, 0.89f, 0.78f), Red = new Color(0.66f, 0.13f, 0.10f), Oak = new Color(0.80f, 0.72f, 0.64f);
+        private static readonly Color Straw = new Color(0.60f, 0.45f, 0.20f), Cream = new Color(0.74f, 0.66f, 0.50f), Red = new Color(0.45f, 0.06f, 0.05f), Oak = new Color(1.10f, 0.98f, 0.86f);
 
         private Transform _face;
         private Collider _solid;

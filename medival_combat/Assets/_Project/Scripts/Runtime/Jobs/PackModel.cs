@@ -14,7 +14,7 @@ namespace MedievalCombat.Jobs
     public sealed class PackModel : MonoBehaviour
     {
         /// <summary>The pack behind the hide (m).</summary>
-        private const float PackBack = 0.40f, Apart = 0.235f, Deep = 0.2f, HideThick = 0.012f;
+        private const float PackBack = 0.33f, Apart = 0.22f, Deep = 0.17f, HideThick = 0.012f;
         private static readonly Color Hide = new Color(0.58f, 0.42f, 0.27f), Dark = new Color(0.27f, 0.17f, 0.10f), Leather = new Color(0.42f, 0.25f, 0.13f),
             Strap = new Color(0.25f, 0.14f, 0.08f), Wool = new Color(0.46f, 0.47f, 0.40f);
 
@@ -31,6 +31,9 @@ namespace MedievalCombat.Jobs
 
         /// <summary>His left hand holds the rim of the pack here, as it stands open (own space); the bar runs along X.</summary>
         public static readonly Vector3 Rim = new Vector3(-0.17f, 0.34f, PackBack - 0.12f);
+
+        /// <summary>Or it holds down the edge of the hide here, out of the way of what lies on the left; the bar runs along Z.</summary>
+        public static readonly Vector3 Edge = new Vector3(-0.53f, 0.035f, 0.08f);
 
         public static PackModel Make(PropMaterials materials)
         {

@@ -27,7 +27,7 @@ namespace MedievalCombat.Jobs
         private const float Wheel = 0.6f, Floor = 0.84f;
         /// <summary>Over a step it climbs no faster than this (m/s), or it would jump.</summary>
         private const float Climbs = 1.6f;
-        private static readonly Color Oak = new Color(0.80f, 0.72f, 0.64f), Pale = new Color(1.15f, 1.02f, 0.84f);
+        private static readonly Color Oak = new Color(1.10f, 0.98f, 0.86f), Pale = new Color(1.15f, 1.02f, 0.84f);
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
         /// <summary>A wheel is so far from the middle (m). The cart leans no more than this (degrees), and comes to it so fast (degrees/s).</summary>

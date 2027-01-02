@@ -101,8 +101,8 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                // On the market, across from the one who sells arms.
-                Name = "麵包和酒", Scene = GameScenes.TownExplore, At = new Vector3(6.2f, 0f, -9.5f), Yaw = 250f, Kind = Goods.Food,
+                // On the market, beside the potter.
+                Name = "麵包和酒", Scene = GameScenes.TownExplore, At = new Vector3(6.319f, 0f, -4.729f), Yaw = 10f, Kind = Goods.Food,
                 Ids = Victual,
             },
             new Shop
@@ -119,8 +119,8 @@ namespace MedievalCombat.Jobs
             },
             new Shop
             {
-                // Beside the tavern.
-                Name = "羅馬的小吃攤", Scene = GameScenes.MainMenu, At = InRome(140f, 53.5f), Yaw = ToTheArena(140f), Keeper = "Soldier_RomanStatesman", Kind = Goods.Food,
+                // To the right of the potter, whom it leaves in sight.
+                Name = "羅馬的小吃攤", Scene = GameScenes.MainMenu, At = new Vector3(-52.262f, 0f, 57.944f), Yaw = 142f, Keeper = "Soldier_RomanStatesman", Kind = Goods.Food,
                 Ids = Victual,
             },
             new Shop

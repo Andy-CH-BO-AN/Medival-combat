@@ -25,13 +25,13 @@ namespace MedievalCombat.Jobs
     {
         private const float OpensIn = 1f, ClosesIn = 0.4f;
         /// <summary>The middle of the hide before his feet (m), and his eyes once he crouches: forward and down.</summary>
-        private const float Before = 0.88f, EyesForward = 0.46f, EyesDown = 0.80f;
-        private const float LooksDown = 60f, TurnsAway = 75f;
+        private const float Before = 0.63f, EyesForward = 0.14f, EyesDown = 0.81f;
+        private const float LooksDown = 52f, TurnsAway = 75f;
         /// <summary>From the hide to his mouth (s), and back.</summary>
         private const float Lifts = 0.38f;
         private const float HandAbove = 0.10f, Raised = 0.035f;
 
-        private static readonly Vector3 AtTheMouth = new Vector3(0.015f, -0.085f, 0.175f); // before his eyes
+        private static readonly Vector3 AtTheMouth = new Vector3(0.07f, -0.10f, 0.20f); // before his eyes
 
         private MeleeCombatant _self;
         private FirstPersonMotor _motor;
@@ -42,7 +42,7 @@ namespace MedievalCombat.Jobs
         private TrainingLook _look;
         private InputAction _key, _interact, _attack, _block;
         private PackModel _model;
-        private readonly Handhold _hands = new Handhold { Stoop = 58f, Crouch = 68f, Radius = 0.02f, RightRadius = 0.045f };
+        private readonly Handhold _hands = new Handhold { Stoop = 74f, Crouch = 47f, Radius = 0.02f, RightRadius = 0.045f };
         private readonly List<Gaze.Target> _targets = new List<Gaze.Target>();
         private readonly List<(Food? food, int which)> _things = new List<(Food?, int)>();
         private Vector3 _eyes, _hand;
@@ -396,6 +396,12 @@ namespace MedievalCombat.Jobs
                 }
             }
 
+            // His left hand makes way when the right one comes over to its side.
+            bool over = one != null && PackModel.PlaceOf(one.Kind, 0).x < 0f;
+            float gives = 1f - Mathf.Exp(-9f * Time.deltaTime);
+            _hands.Left = Vector3.Lerp(_hands.Left, over ? PackModel.Edge : PackModel.Rim, gives);
+            _hands.Bar = Vector3.Slerp(_hands.Bar, over ? Vector3.forward : Vector3.right, gives);
+
             if (_inHand == null)
             {
                 Vector3 hover = one != null ? on.InverseTransformPoint(one.transform.TransformPoint(one.Grip)) + new Vector3(0.02f, HandAbove, -0.03f)
@@ -403,7 +409,9 @@ namespace MedievalCombat.Jobs
                 hover.z = Mathf.Min(hover.z, 0.16f);
                 _hand = Vector3.Lerp(_hand, hover, 1f - Mathf.Exp(-9f * Time.deltaTime));
                 _hands.Right = _hand;
-                _hands.RightBar = Vector3.Slerp(_hands.RightBar, Vector3.right, 1f - Mathf.Exp(-9f * Time.deltaTime));
+                // The further to the left he reaches, the more his hand is turned in.
+                Vector3 across = Quaternion.Euler(0f, Mathf.Clamp((_hand.x - 0.25f) * 90f, -50f, 10f), 0f) * Vector3.right;
+                _hands.RightBar = Vector3.Slerp(_hands.RightBar, across, 1f - Mathf.Exp(-9f * Time.deltaTime));
                 return;
             }
 
@@ -412,7 +420,7 @@ namespace MedievalCombat.Jobs
             // A bottle is tipped further with every gulp; bread and meat come to the mouth end on, and go a little way off between two bites.
             float between = drinks ? 0f : Mathf.Abs(Mathf.Sin(share * FoodRules.Bites(_inHand.Kind) * Mathf.PI));
             Quaternion level = Quaternion.LookRotation(eyes.forward, eyes.up);
-            Quaternion held = drinks ? level * Quaternion.Euler(Mathf.Lerp(-35f, -100f, Mathf.Max(share, 0f)), 0f, 0f) : level * Quaternion.Euler(-12f, 62f, 8f);
+            Quaternion held = drinks ? level * Quaternion.Euler(Mathf.Lerp(-35f, -100f, Mathf.Max(share, 0f)), 0f, 0f) : level * Quaternion.Euler(-12f, 140f, 8f);
             int last = _model.Of(_inHand.Kind).Count - 1;
             Quaternion lay = on.rotation * PackModel.TurnOf(_inHand.Kind, last);
             Vector3 mouth = eyes.TransformPoint(AtTheMouth) + eyes.forward * (between * 0.06f) - eyes.up * (between * 0.03f);

@@ -12,8 +12,8 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class Victuals : MonoBehaviour
     {
-        private static readonly Color Crust = new Color(0.66f, 0.40f, 0.17f), Crumb = new Color(0.93f, 0.80f, 0.58f),
-            Brown = new Color(0.40f, 0.19f, 0.10f), Pink = new Color(0.66f, 0.36f, 0.27f), Bone = new Color(0.90f, 0.85f, 0.73f),
+        private static readonly Color Crust = new Color(0.66f, 0.40f, 0.17f), Crumb = new Color(0.80f, 0.66f, 0.45f),
+            Brown = new Color(0.40f, 0.19f, 0.10f), Pink = new Color(0.66f, 0.36f, 0.27f), Bone = new Color(0.78f, 0.70f, 0.56f),
             Oak = new Color(0.50f, 0.32f, 0.17f), Clay = new Color(0.60f, 0.36f, 0.22f), Cork = new Color(0.72f, 0.56f, 0.38f), Wax = new Color(0.86f, 0.62f, 0.16f);
 
         private readonly List<GameObject> _bites = new List<GameObject>(); // the first is the first to go
