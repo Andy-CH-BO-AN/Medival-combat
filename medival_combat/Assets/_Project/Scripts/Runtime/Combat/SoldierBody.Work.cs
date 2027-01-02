@@ -5,17 +5,19 @@ namespace MedievalCombat.Combat
     /// <summary>The soldier with both hands on something he pushes, carries or swings with others (<see cref="Handhold"/>).</summary>
     public sealed partial class SoldierBody
     {
-        /// <summary>He bends this far into it (degrees), at the waist.</summary>
-        private const float WorkStoop = 13f;
-
         private bool _works;
-        private float _stoop;
+        private float _stoop, _stoopsBy, _crouchesBy; // how far he has come down to it, and how far down that is (degrees)
         private int _armsKeptAt = -1;
 
         /// <summary>Notices that he lays his hands on something or lets go of it. After <see cref="LookForLadder"/>.</summary>
         private void LookForWork(bool standing)
         {
             bool works = standing && !_climbs && _combatant != null && _combatant.AtWork != null;
+            if (works)
+            {
+                (_stoopsBy, _crouchesBy) = (_combatant.AtWork.Stoop, _combatant.AtWork.Crouch);
+            }
+
             _stoop = Mathf.MoveTowards(_stoop, works ? 1f : 0f, _elapsed / HandsChange);
             if (works == _works)
             {
@@ -49,12 +51,41 @@ namespace MedievalCombat.Combat
                 return;
             }
 
+            float much = SwingMath.SmoothStep01(_stoop);
+            if (_crouchesBy > 0f)
+            {
+                CrouchBy(_crouchesBy * much);
+            }
+
             Quaternion looks = head != null ? head.rotation : Quaternion.identity;
-            spine.rotation = Quaternion.AngleAxis(WorkStoop * SwingMath.SmoothStep01(_stoop), transform.right) * spine.rotation;
+            spine.rotation = Quaternion.AngleAxis(_stoopsBy * much, transform.right) * spine.rotation;
             if (head != null)
             {
                 head.rotation = looks;
             }
+        }
+
+        /// <summary>His knees come forward and his hips go down between his heels; his feet stay where they are.</summary>
+        private void CrouchBy(float degrees)
+        {
+            Transform left = Bone(HumanBodyBones.LeftFoot), right = Bone(HumanBodyBones.RightFoot);
+            if (left == null || right == null)
+            {
+                return;
+            }
+
+            Vector3 stood = (left.position + right.position) * 0.5f;
+            foreach ((HumanBodyBones thigh, HumanBodyBones shin, Transform foot) in new[]
+                { (HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, left), (HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, right) })
+            {
+                Transform upper = Bone(thigh), lower = Bone(shin);
+                Quaternion flat = foot.rotation;
+                upper.rotation = Quaternion.AngleAxis(-degrees, transform.right) * upper.rotation;
+                lower.rotation = Quaternion.AngleAxis(degrees * 2f, transform.right) * lower.rotation;
+                foot.rotation = flat;
+            }
+
+            _hips.position += stood - (left.position + right.position) * 0.5f;
         }
 
         /// <summary>An arm on a bar he only just gets to is stretched so far (share of its length).</summary>
@@ -80,8 +111,8 @@ namespace MedievalCombat.Combat
                     continue;
                 }
 
-                Vector3 at = hold.At(side == 1), handle = hold.Along;
-                if (Vector3.Dot(handle, transform.right + transform.forward * 0.5f) < 0f)
+                Vector3 at = hold.At(side == 1), handle = hold.AlongFor(side == 1);
+                if (!hold.IsAnother(side == 1) && Vector3.Dot(handle, transform.right + transform.forward * 0.5f) < 0f)
                 {
                     handle = -handle; // thumbs inwards, whichever side of it he stands on
                 }
@@ -108,7 +139,7 @@ namespace MedievalCombat.Combat
                 }
 
                 arm.Reach(at, handle, Vector3.zero, transform, new Vector3(side == 0 ? -0.55f : 0.55f, -1f, -0.25f));
-                arm.Wrap(handle, hold.Radius, gripCurl);
+                arm.Wrap(handle, hold.Thick(side == 1), gripCurl);
             }
         }
     }

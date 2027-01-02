@@ -77,6 +77,8 @@ namespace MedievalCombat.Jobs
 
         private static Vector3 InViking(float x, float z) => new Vector3(x, TownLayout.Height(x, z), z);
 
+        private static readonly string[] Victual = { "F_Bread", "F_Roast", "F_Ale", "F_Mead" };
+
         public static readonly Shop[] Shops =
         {
             new Shop
@@ -96,6 +98,30 @@ namespace MedievalCombat.Jobs
                 // Before the barn, along the way from the gate to the market; the rider's round passes in front.
                 Name = "馬販", Scene = GameScenes.TownExplore, At = new Vector3(-4f, 0f, -18f), Yaw = 315f, Kind = Goods.Mount,
                 Ids = new[] { "Horse", "Corgi", "OrangeCat" },
+            },
+            new Shop
+            {
+                // On the market, across from the one who sells arms.
+                Name = "麵包和酒", Scene = GameScenes.TownExplore, At = new Vector3(6.2f, 0f, -9.5f), Yaw = 250f, Kind = Goods.Food,
+                Ids = Victual,
+            },
+            new Shop
+            {
+                // By the market, before one comes to the one with the beasts.
+                Name = "大會堂的酒窖", Scene = GameScenes.ExploreVikingTown, At = InViking(6.5f, -16f), Yaw = 320f, Keeper = "Soldier_VikingSoldierB", Kind = Goods.Food,
+                Ids = Victual,
+            },
+            new Shop
+            {
+                // In the yard, for those who keep watch.
+                Name = "堡壘廚房", Scene = GameScenes.ExploreFortress, At = new Vector3(13.5f, 0f, -14f), Yaw = 320f, Kind = Goods.Food,
+                Ids = Victual,
+            },
+            new Shop
+            {
+                // Beside the tavern.
+                Name = "羅馬的小吃攤", Scene = GameScenes.MainMenu, At = InRome(140f, 53.5f), Yaw = ToTheArena(140f), Keeper = "Soldier_RomanStatesman", Kind = Goods.Food,
+                Ids = Victual,
             },
             new Shop
             {

@@ -69,6 +69,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Backpack",
+                    "type": "Button",
+                    "id": "b7e4c1d2-58f3-4a60-9c1e-2d7a90f6e5b1",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "SwitchGrip",
                     "type": "Button",
                     "id": "229b5970-6919-438a-8a95-c4a07963fe05",
@@ -458,6 +467,28 @@
                     "processors": "",
                     "groups": ";Gamepad",
                     "action": "Kick",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "0d1f6a3b-7c42-4e8d-b5a9-61c3f2e87d04",
+                    "path": "<Keyboard>/b",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Backpack",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e92b5c77-1a3d-4f06-8b64-c5d0a7f13e28",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Gamepad",
+                    "action": "Backpack",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

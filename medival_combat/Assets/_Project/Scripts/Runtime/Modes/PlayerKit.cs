@@ -83,6 +83,7 @@ namespace MedievalCombat.Modes
             if (PlayerCareer.OnDuty && player.TryGetComponent(out PlayerCombatInput input))
             {
                 input.Loadout = PlayerCareer.Current.Carried(weapons);
+                Backpack.GiveTo(player);
             }
         }
     }

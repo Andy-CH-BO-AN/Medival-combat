@@ -69,6 +69,9 @@ namespace MedievalCombat.Career
         /// <summary>His arrows of each <see cref="Combat.ArrowKind"/>, by its number.</summary>
         public int[] arrows = { FirstArrows, 0 };
 
+        /// <summary>What there is to eat and drink in his pack, by the number of each <see cref="Food"/>: a loaf to begin with.</summary>
+        public int[] food = { 1, 0, 0, 0 };
+
         /// <summary>The jobs he has done at least once.</summary>
         public List<string> done = new List<string>();
         /// <summary>Points in each <see cref="Skill"/>, by its number.</summary>

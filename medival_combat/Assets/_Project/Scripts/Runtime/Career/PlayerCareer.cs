@@ -17,6 +17,8 @@ namespace MedievalCombat.Career
         Mount,
         /// <summary>Not owned once for all like the others: counted, and used up.</summary>
         Arrow,
+        /// <summary>The same, but there is only so much room in his pack.</summary>
+        Food,
     }
 
     /// <summary>
@@ -41,6 +43,13 @@ namespace MedievalCombat.Career
             for (int i = 0; i < ArrowRules.Kinds; i++)
             {
                 _data.arrows[i] = Math.Max(0, _data.arrows[i]); // below 0 would be without end
+            }
+
+            _data.food ??= new int[FoodRules.Kinds];
+            Array.Resize(ref _data.food, FoodRules.Kinds);
+            for (int i = 0; i < FoodRules.Kinds; i++)
+            {
+                _data.food[i] = Math.Min(FoodRules.Room, Math.Max(0, _data.food[i]));
             }
         }
 
@@ -263,13 +272,16 @@ namespace MedievalCombat.Career
             }
         }
 
+        /// <summary>It is counted, and bought again and again.</summary>
+        public static bool IsUsedUp(Goods kind) => kind is Goods.Arrow or Goods.Food;
+
         /// <param name="id">As the catalog or roster names it: a weapon by its ItemId, so both grips of a spear are one thing.</param>
-        public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && kind != Goods.Arrow && Owned(kind).Contains(id);
+        public bool Owns(Goods kind, string id) => !string.IsNullOrEmpty(id) && !IsUsedUp(kind) && Owned(kind).Contains(id);
 
         /// <summary>Pays for it and has it. False, and nothing paid, when he has it already or not the money.</summary>
         public bool TryBuy(Goods kind, string id, int price)
         {
-            if (kind == Goods.Arrow || string.IsNullOrEmpty(id) || price < 0 || Owns(kind, id) || _data.money < price)
+            if (IsUsedUp(kind) || string.IsNullOrEmpty(id) || price < 0 || Owns(kind, id) || _data.money < price)
             {
                 return false;
             }
@@ -297,6 +309,38 @@ namespace MedievalCombat.Career
             _data.money -= price;
             _data.arrows[(int)kind] = (int)Math.Min(int.MaxValue, (long)_data.arrows[(int)kind] + count);
             Save();
+            return true;
+        }
+
+        /// <summary>How many of these are in his pack.</summary>
+        public int InPack(Food food) => _data.food[(int)food];
+
+        public bool HasRoomFor(Food food) => InPack(food) < FoodRules.Room;
+
+        /// <summary>Pays for one and puts it into his pack. False, and nothing paid, without the money or the room.</summary>
+        public bool TryBuyFood(Food food, int price)
+        {
+            if (price < 0 || _data.money < price || !HasRoomFor(food))
+            {
+                return false;
+            }
+
+            _data.money -= price;
+            _data.food[(int)food]++;
+            Save();
+            return true;
+        }
+
+        /// <summary>He has eaten or drunk one: it is gone. It is written down with the arrows.</summary>
+        public bool TryEat(Food food)
+        {
+            if (InPack(food) <= 0)
+            {
+                return false;
+            }
+
+            _data.food[(int)food]--;
+            _unsaved = true;
             return true;
         }
 
@@ -357,7 +401,7 @@ namespace MedievalCombat.Career
             Goods.Weapon => _data.weapons,
             Goods.Shield => _data.shields,
             Goods.Mount => _data.mounts,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "arrows are counted, see Arrows"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "arrows and food are counted, see Arrows and InPack"),
         };
     }
 }

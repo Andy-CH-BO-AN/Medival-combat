@@ -56,6 +56,7 @@ namespace MedievalCombat.Jobs
         public static void End()
         {
             PlayerCareer.OnDuty = false;
+            Nourishment.Forget();
             Job = null;
             _place = _from = null;
             Await(null);

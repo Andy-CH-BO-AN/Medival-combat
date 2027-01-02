@@ -67,6 +67,11 @@ namespace MedievalCombat.Characters
         /// <summary>When true movement, jumping and looking are ignored (e.g. while dead).</summary>
         public bool Suppressed { get; set; }
 
+        /// <summary>When true he stays where he is and only looks about: he is busy with something before him.</summary>
+        public bool StaysPut { get; set; }
+        /// <summary>He presses a key to walk or to jump, whether he may or not.</summary>
+        public bool WantsAway => _move != null && !Suppressed && (_move.ReadValue<Vector2>().sqrMagnitude > 0.16f || _jump.IsPressed());
+
         private void Awake()
         {
             _motor = GetComponent<FirstPersonMotor>();
@@ -130,6 +135,13 @@ namespace MedievalCombat.Characters
             if (Suppressed)
             {
                 Hold();
+                return;
+            }
+
+            if (StaysPut)
+            {
+                Hold();
+                Look();
                 return;
             }
 

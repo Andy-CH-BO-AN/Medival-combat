@@ -118,7 +118,7 @@ namespace MedievalCombat.Jobs
             {
                 Add(new Goal
                 {
-                    What = shop.Kind switch { Goods.Soldier => "雇人", Goods.Mount => "買坐騎", _ => "買武器" }, Name = shop.Name,
+                    What = shop.Kind switch { Goods.Soldier => "雇人", Goods.Mount => "買坐騎", Goods.Food => "買吃的", _ => "買武器" }, Name = shop.Name,
                     At = () => stand != null ? stand.TransformPoint(shop.Front) : (Vector3?)null,
                 });
             }

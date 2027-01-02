@@ -61,6 +61,12 @@
 - 放棄任務，射掉的箭也不會回來。
 - 新兵訓練的弓是借的，箭不算。
 
+## 食物和背包
+
+- `Career/Food`：四種食物（麵包、烤肉、麥酒、蜂蜜酒），每種最多帶 `FoodRules.Room` 份，份數存在 `CareerData.food`。用 `Goods.Food` 在 `Shop` 賣，價錢在 `Prices`。
+- `Career/Nourishment`：吃喝後的效果和酒量，是純規則（`NourishmentTests`，不用開 Unity）。換場景會帶著走，`Duty.End` 清掉。`Jobs/Fed` 每幀把它套到玩家身上：補血、`Stamina.Fed`、`MeleeCombatant.Fare`、`HitReactions.Nerve`，喝多了鏡頭會晃。
+- `Jobs/Backpack`：背包是世界裡真的東西，不是選單，遊戲也不會暫停。`PlayerKit.Arm` 在接活時發給玩家。打開時用 `MeleeCombatant.Work` 的 `Handhold`（`Stoop`、`Crouch`）讓人蹲下、手伸過去；東西擺在哪裡由 `PackModel.PlaceOf` 決定，位置固定，缺的留空圈。模型都是程式算的（`PackModel`、`Victuals`）。
+
 ## 技能
 
 `Career/Skills`：單手、雙手、弓、盾、騎馬，各 30 級，總點數 `30 × (級−1)²`。單手和雙手每級傷害 +5%，5 級和 10 級各多一項小好處。格擋時機和打頭的規則不變，對手也不跟著變強。
