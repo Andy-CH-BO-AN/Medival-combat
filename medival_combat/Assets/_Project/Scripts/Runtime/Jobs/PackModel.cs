@@ -33,7 +33,7 @@ namespace MedievalCombat.Jobs
         public static readonly Vector3 Rim = new Vector3(-0.17f, 0.34f, PackBack - 0.12f);
 
         /// <summary>Or it holds down the edge of the hide here, out of the way of what lies on the left; the bar runs along Z.</summary>
-        public static readonly Vector3 Edge = new Vector3(-0.53f, 0.035f, 0.08f);
+        public static readonly Vector3 Edge = new Vector3(-0.475f, 0.035f, -0.10f);
 
         public static PackModel Make(PropMaterials materials)
         {

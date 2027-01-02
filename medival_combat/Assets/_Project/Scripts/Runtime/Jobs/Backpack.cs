@@ -420,7 +420,7 @@ namespace MedievalCombat.Jobs
             // A bottle is tipped further with every gulp; bread and meat come to the mouth end on, and go a little way off between two bites.
             float between = drinks ? 0f : Mathf.Abs(Mathf.Sin(share * FoodRules.Bites(_inHand.Kind) * Mathf.PI));
             Quaternion level = Quaternion.LookRotation(eyes.forward, eyes.up);
-            Quaternion held = drinks ? level * Quaternion.Euler(Mathf.Lerp(-35f, -100f, Mathf.Max(share, 0f)), 0f, 0f) : level * Quaternion.Euler(-12f, 140f, 8f);
+            Quaternion held = drinks ? level * Quaternion.Euler(Mathf.Lerp(-35f, -100f, Mathf.Max(share, 0f)), 0f, 0f) : level * Quaternion.Euler(-12f, 160f, 8f);
             int last = _model.Of(_inHand.Kind).Count - 1;
             Quaternion lay = on.rotation * PackModel.TurnOf(_inHand.Kind, last);
             Vector3 mouth = eyes.TransformPoint(AtTheMouth) + eyes.forward * (between * 0.06f) - eyes.up * (between * 0.03f);
