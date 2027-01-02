@@ -344,9 +344,11 @@ namespace MedievalCombat.Jobs
         /// <summary>They come out when the wagons are there, or when somebody has found them.</summary>
         private void Spring()
         {
+            // One band at a time: with the last one still at the wagons, a stray arrow does not call the next. They defend themselves where they are.
+            bool fights = _ambushes.Any(ambush => ambush.Sprung && ambush.Men.Any(one => one.Crate == null && IsStanding(one.Man) && FarFromAll(PlaceOf(one.Man)) < Danger));
             foreach (Ambush ambush in _ambushes)
             {
-                if (ambush.Sprung || (Head < ambush.At && !ambush.Men.Any(IsFound)))
+                if (ambush.Sprung || (Head < ambush.At && (fights || !ambush.Men.Any(IsFound))))
                 {
                     continue;
                 }
