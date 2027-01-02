@@ -30,13 +30,16 @@ namespace MedievalCombat.Jobs
         private static readonly Color Oak = new Color(0.80f, 0.72f, 0.64f), Pale = new Color(1.15f, 1.02f, 0.84f);
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
+        /// <summary>A wheel is so far from the middle (m). The cart leans no more than this (degrees), and comes to it so fast (degrees/s).</summary>
+        private const float WheelsApart = 0.92f, LeansAtMost = 25f, LeansBy = 30f;
+
         private readonly List<GameObject> _crates = new List<GameObject>();
         private readonly List<Transform> _wheels = new List<Transform>();
         private PropMaterials _materials;
         private Transform _horse;
         private Animator _animator;
         private MountDefinition _gait;
-        private float _axleAt, _horseAt, _creaksAt;
+        private float _axleAt, _horseAt, _leans, _creaksAt;
         private bool _stood;
 
         /// <summary>How many crates are on it.</summary>
@@ -139,7 +142,7 @@ namespace MedievalCombat.Jobs
             wood.Cylinder(Vector3.left * 0.13f, Vector3.right, 0.11f, 0.11f, 0.26f, 8);
             Transform wheel = new GameObject("Wheel").transform;
             wheel.SetParent(transform, false);
-            wheel.localPosition = new Vector3(side * 0.92f, Wheel, 0f);
+            wheel.localPosition = new Vector3(side * WheelsApart, Wheel, 0f);
             Props.Piece(wheel, "Spokes", wood, _materials.Planks);
             Props.Piece(wheel, "Tyre", iron, _materials.Iron);
             return wheel;
@@ -179,11 +182,17 @@ namespace MedievalCombat.Jobs
         {
             Vector3 horse = way.At(far), nose = way.At(far + 0.7f), axle = way.At(far - Shafts);
             float climbs = _stood ? Climbs * Mathf.Max(1f, speed * 0.5f) * dt : float.PositiveInfinity;
+            bool first = !_stood;
             _stood = true;
             horse.y = _horseAt = Mathf.MoveTowards(_horseAt, GroundAt(horse), climbs);
-            axle.y = _axleAt = Mathf.MoveTowards(_axleAt, GroundAt(axle), climbs);
+            // Each wheel stands on its own ground: across a slope the whole cart leans.
+            Vector3 aside = CartWay.Right(Vector3.ProjectOnPlane(horse - axle, Vector3.up)) * WheelsApart;
+            float middle = GroundAt(axle), right = UnderWheel(axle + aside, middle), left = UnderWheel(axle - aside, middle);
+            axle.y = _axleAt = Mathf.MoveTowards(_axleAt, (right + left) * 0.5f, climbs);
+            float leans = Mathf.Clamp(Mathf.Atan2(right - left, WheelsApart * 2f) * Mathf.Rad2Deg, -LeansAtMost, LeansAtMost);
+            _leans = first ? leans : Mathf.MoveTowards(_leans, leans, LeansBy * Mathf.Max(1f, speed * 0.5f) * dt);
             nose.y = horse.y + (horse.y - axle.y) * (0.7f / Shafts);
-            transform.SetPositionAndRotation(axle, Quaternion.LookRotation(horse - axle, Vector3.up));
+            transform.SetPositionAndRotation(axle, Quaternion.LookRotation(horse - axle, Vector3.up) * Quaternion.Euler(0f, 0f, _leans));
             _horse.SetPositionAndRotation(horse, Quaternion.LookRotation(nose - horse, Vector3.up));
             foreach (Transform wheel in _wheels)
             {
@@ -201,6 +210,13 @@ namespace MedievalCombat.Jobs
                 _creaksAt = Time.time + Random.Range(1.6f, 3f);
                 SiegeSounds.Play(SoundId.CartCreak, axle + Vector3.up * 0.6f, 0.55f, Random.Range(1f, 1.2f));
             }
+        }
+
+        /// <summary>The ground under a wheel; not the top of a wall it goes along, nor the ditch beside a bridge.</summary>
+        private static float UnderWheel(Vector3 at, float middle)
+        {
+            float y = GroundAt(at);
+            return Mathf.Abs(y - middle) > 0.6f ? middle : y;
         }
 
         /// <summary>The ground there, or a bridge laid over it; no man, mount or cart.</summary>
