@@ -76,6 +76,7 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "騎馬的強盜在城外繞，分成好幾隊，專搶商隊。", "我撥一隊騎兵給你，從廣場出發。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
                 Completion = 220, Survival = 73,
             },
+            Escort(Captain, DuelField.MedievalTown, "town", 300, "有個商人要往南走，三輛車，貨很值錢。最近那條路沒有人敢自己走。"),
             Race(true, Captain, DuelField.MedievalTown, "town", 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
             Race(false, Captain, DuelField.MedievalTown, "town", 160, "從廣場出發，出西南門，繞過強盜以前的營地和南邊的樹林，再從東邊的田跑回來。"),
             new Job
@@ -84,6 +85,7 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "想練帶騎兵？草地夠大，對手你自己挑。", "這不是演戲，他們是真的來殺你的。" },
                 Completion = 200, Survival = 66,
             },
+            Escort(Drill, DuelField.Grassland, "grass", 280, "有個商人要穿過草地。四周都看得到人，人家也看得到他。"),
             new Job
             {
                 Id = "joust", Title = "騎槍比武", Giver = Drill, Kind = JobKind.Joust, Field = DuelField.Grassland,
@@ -151,6 +153,7 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "雪地上有馬蹄印，很多。他們從山上下來探路。", "帶我的人騎出去，一隊一隊收拾掉。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
                 Completion = 240, Survival = 80,
             },
+            Escort(Jarl, DuelField.VikingTown, "viking", 320, "船還沒修好，這批毛皮和魚乾只能走陸路。林子裡的人聞得到。"),
             Race(true, Jarl, DuelField.VikingTown, "viking", 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
             Race(false, Jarl, DuelField.VikingTown, "viking", 180, "出西門，過雪地，到西北邊的樹林裡，再從北門回來。雪地裡看得到你，他們也是。"),
             new Job
@@ -159,6 +162,7 @@ namespace MedievalCombat.Jobs
                 Brief = new[] { "有人在數我的城牆有幾座塔。他們騎馬，分成好幾隊。", "帶騎士出去，一個都別放回去。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
                 Completion = 240, Survival = 80,
             },
+            Escort(Castellan, DuelField.Fortress, "fortress", 300, "城裡多出來的糧要賣到另一邊去。路要繞過城牆外面，牆上的弓手幫不了你。"),
             Race(true, Castellan, DuelField.Fortress, "fortress", 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
             Race(false, Castellan, DuelField.Fortress, "fortress", 120, "從院子出正門，繞城牆外一整圈，從東門進來。"),
 
@@ -243,6 +247,7 @@ namespace MedievalCombat.Jobs
                 },
                 Completion = 2000, Survival = 600,
             },
+            Escort(Senator, DuelField.Colosseum, "rome", 450, "有個商人要出東北門，往遠處的山坡去。日耳曼人在路上等的就是這種人。"),
             Race(true, Senator, DuelField.Colosseum, "rome", 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
             Race(false, Senator, DuelField.Colosseum, "rome", 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
 
@@ -303,6 +308,18 @@ namespace MedievalCombat.Jobs
                 riding ? "馬快就跑得贏，但越快的越不耐打。坐騎死了就用跑的，或搶一匹沒人騎的。沒有坐騎，我借你一匹馬。" : "全程用跑的。穿得重跑得慢，穿得輕挨不了幾刀。",
             },
             Completion = pays, Survival = 0,
+        };
+
+        /// <summary>With three wagons half way round outside a place; who has no mount is lent a horse.</summary>
+        private static Job Escort(string giver, DuelField field, string id, int pays, string brief) => new Job
+        {
+            Id = "escort_" + id, Title = "護送商隊", Giver = giver, Kind = JobKind.Escort, Field = field, Raiders = 36,
+            Brief = new[]
+            {
+                brief, "六個護衛跟著車走。有強盜靠近，車就停下來；你離太遠，他們會等你。",
+                "有的強盜不打架，扛了貨就跑，打倒他就拿得回來。商人活著到才算完成，貨少了要扣錢。",
+            },
+            Completion = pays, Survival = pays / 3,
         };
 
         public static Job Find(string id) => Array.Find(All, job => job.Id == id);

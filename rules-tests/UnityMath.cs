@@ -25,6 +25,7 @@ namespace UnityEngine
         public static int Clamp(int a, int min, int max) => a < min ? min : a > max ? max : a;
         public static float Clamp01(float a) => Clamp(a, 0f, 1f);
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static int CeilToInt(float f) => (int)Math.Ceiling(f);
         /// <summary>Halves go to the even number, as in Unity.</summary>
         public static int RoundToInt(float a) => (int)Math.Round(a);
         public static float Repeat(float t, float length) => Clamp(t - Floor(t / length) * length, 0f, length);
@@ -103,6 +104,7 @@ namespace UnityEngine
         public static Vector3 Cross(Vector3 a, Vector3 b) =>
             new Vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
         public static float Distance(Vector3 a, Vector3 b) => (a - b).magnitude;
+        public static Vector3 LerpUnclamped(Vector3 a, Vector3 b, float t) => a + (b - a) * t;
         public static Vector3 Lerp(Vector3 a, Vector3 b, float t) => a + (b - a) * Mathf.Clamp01(t);
 
         /// <summary>Round the arc between the two; between opposite ones there are many, and only Unity knows which.</summary>
