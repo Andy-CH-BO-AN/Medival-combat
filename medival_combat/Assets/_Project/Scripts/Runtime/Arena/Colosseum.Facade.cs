@@ -214,7 +214,7 @@ namespace MedievalCombat.Arena
                     if (mouth >= from && mouth < to)
                     {
                         TunnelMouth(mouth, left, right, y1);
-                        _archways.Add((mouth, HighVault, left, right));
+                        _archways.Add((mouth, TunnelVault, left, right));
                     }
                 }
 
@@ -277,7 +277,7 @@ namespace MedievalCombat.Arena
 
         private void TunnelMouth(float theta, float from, float to, float top)
         {
-            var arch = new ArchLine(L.TunnelHalfWidth * 2f, 0f, 1.95f, 1.3f);
+            ArchLine arch = TunnelVault;
             var bay = Outside(theta);
             WallWithArch(Mesh(Part.Facade), theta, L.OuterD, from, to, 0f, top, arch, 1f);
             ArchStones(Mesh(Part.Trim), bay, arch, 0f, 0.12f, 0.42f, 13);

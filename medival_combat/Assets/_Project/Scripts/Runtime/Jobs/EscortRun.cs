@@ -73,8 +73,8 @@ namespace MedievalCombat.Jobs
         private readonly List<MeleeCombatant> _around = new List<MeleeCombatant>();
         private CartWay _way;
         private DuelistBrain _merchant;
-        private float _speed, _closeAt = float.NegativeInfinity, _tellsAt, _blockedSince = float.PositiveInfinity, _tellsUntil;
-        private string _tells = string.Empty, _stands = string.Empty;
+        private float _speed, _closeAt = float.NegativeInfinity, _tellsAt, _blockedSince = float.PositiveInfinity;
+        private string _stands = string.Empty;
 
         protected override bool TellsSides => true;
         /// <summary>The horse of the first wagon is so far along the way (m).</summary>
@@ -107,7 +107,7 @@ namespace MedievalCombat.Jobs
 
             Roll(0f);
             yield return null;
-            JoinsHim(() => IsOver || Player.IsDead);
+            JoinsHim(hides: () => IsOver || Player.IsDead);
             Squad caravan = Host.Raise(Sides.Townsfolk);
             _merchant = Raise(caravan, Trader, Near(Hides(null)), Ahead, "Merchant");
             _merchant.Hold(new Station { Place = _merchant.transform.position, Facing = Ahead, Leash = 1f });
@@ -211,8 +211,6 @@ namespace MedievalCombat.Jobs
             Tell("商隊出發了，跟好他們　　離太遠他們會停下來等你", 9f);
             SiegeSounds.Play(SoundId.Horn, _wagons[0].transform.position, 0.8f, 1.1f, matters: true);
         }
-
-        private void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
 
         // ------------------------------------------------------------------ where everybody belongs
 
@@ -530,14 +528,6 @@ namespace MedievalCombat.Jobs
             }
 
             return $"貨 {Cargo} / {CargoAtFirst} 箱　　離目的地 {Left:0} 公尺" + (_stands.Length > 0 ? $"　　{_stands}" : "");
-        }
-
-        protected override void Draw(GUIStyle line)
-        {
-            if (Time.time < _tellsUntil)
-            {
-                MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), _tells, line, MenuStyle.Gold);
-            }
         }
     }
 }

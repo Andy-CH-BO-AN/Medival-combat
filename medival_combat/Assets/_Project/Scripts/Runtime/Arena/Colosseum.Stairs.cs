@@ -133,8 +133,20 @@ namespace MedievalCombat.Arena
                 foreach ((int rows, float walkwayDepth) in L.Tiers)
                 {
                     float tierStartD = dd, tierStartY = yy;
+                    if (dd < L.PortalBack && L.IsAtAPortal(L.Point(theta, dd)))
+                    {
+                        (tierStartD, tierStartY) = (L.PortalBack, L.PortalTop); // from the top of the block over the tunnel
+                    }
+
                     for (int r = 0; r < rows; r++)
                     {
+                        if (dd < tierStartD - 0.1f)
+                        {
+                            dd += L.RowRun;
+                            yy += L.RowRise;
+                            continue;
+                        }
+
                         // Two half-steps per seat row (0.225 m rise × 0.40 m run) so stairs read clearly.
                         float halfRise = L.RowRise * 0.5f;
                         float halfRun = L.RowRun * 0.5f;

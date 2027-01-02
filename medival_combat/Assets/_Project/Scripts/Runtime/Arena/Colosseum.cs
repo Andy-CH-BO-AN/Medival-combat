@@ -629,11 +629,13 @@ namespace MedievalCombat.Arena
 
         // ------------------------------------------------------------------ fire
 
+        private static readonly float[] Braziers = { 34f, 60f, 120f, 146f, 210f, 240f, 300f, 330f };
+
         private void BuildBraziers()
         {
             MeshBuilder bronze = Mesh(Part.Bronze), marble = Mesh(Part.Marble);
             int index = 0;
-            foreach (float degrees in new[] { 30f, 60f, 120f, 150f, 210f, 240f, 300f, 330f })
+            foreach (float degrees in Braziers)
             {
                 float theta = degrees * Mathf.Deg2Rad;
                 Vector3 p = L.Point(theta, L.BalustradeThickness + 1.05f, L.PodiumHeight);

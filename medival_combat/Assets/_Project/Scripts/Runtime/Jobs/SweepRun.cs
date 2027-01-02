@@ -47,8 +47,7 @@ namespace MedievalCombat.Jobs
         private readonly List<DuelistBrain> _runners = new List<DuelistBrain>();
         private PlayerOrders _orders;
         private Foe[] _foes;
-        private float _fell = float.PositiveInfinity, _tellsUntil;
-        private string _tells;
+        private float _fell = float.PositiveInfinity;
 
         protected override bool TellsSides => true;
         protected IReadOnlyList<Pack> Packs => _packs;
@@ -189,9 +188,6 @@ namespace MedievalCombat.Jobs
             Tell("他們跟著你　　1 跟我走　2 守準心指的地方　3 進攻　Tab 換一群人", 14f);
         }
 
-        /// <summary>A line under the first one, for so long (s).</summary>
-        protected void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
-
         // ------------------------------------------------------------------ while it goes on
 
         protected override void Look()
@@ -323,14 +319,6 @@ namespace MedievalCombat.Jobs
             }
 
             return $"敵人 {EnemiesStanding} 人，{BandsLeft} / {Bands} 隊　　同伴 {MatesStanding} / {Mates.Count}";
-        }
-
-        protected override void Draw(GUIStyle line)
-        {
-            if (Time.time < _tellsUntil)
-            {
-                MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), _tells, line, 0.75f);
-            }
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MedievalCombat.Combat;
 using UnityEngine;
 using UnityEngine.Rendering;
 using C = MedievalCombat.Arena.RomanCityLayout;
@@ -36,8 +37,8 @@ namespace MedievalCombat.Arena
         private sealed class Lot
         {
             public readonly List<(Detail detail, Part part, Mesh mesh)> Meshes = new List<(Detail, Part, Mesh)>();
-            public Mesh Collision, Unseen;
-            public bool Solid;
+            public Mesh Collision, Earth, Unseen;
+            public bool Solid, Soft;
             public readonly List<(Vector3 at, float radius, bool light)> Fires = new List<(Vector3, float, bool)>();
             public readonly List<RomanCityView.Box> Rooms = new List<RomanCityView.Box>();
             /// <summary>On foot only, besides the rooms: the walk on the wall and the stairs to it.</summary>
@@ -46,7 +47,7 @@ namespace MedievalCombat.Arena
             public readonly List<(Mesh mesh, Part part, Vector3 foot, Quaternion turn, float tall, bool mirror)> Figures = new List<(Mesh, Part, Vector3, Quaternion, float, bool)>();
 
             /// <summary>Its meshes were thrown away behind our back (the editor does that).</summary>
-            public bool Lost => (Meshes.Count > 0 && Meshes[0].mesh == null) || (Solid && Collision == null);
+            public bool Lost => (Meshes.Count > 0 && Meshes[0].mesh == null) || (Solid && Collision == null) || (Soft && Earth == null);
         }
 
         private const string CityName = "City";
@@ -64,6 +65,8 @@ namespace MedievalCombat.Arena
         private Task _drawing;
         private Dictionary<Part, MeshBuilder>[] _details;
         private MeshBuilder _unseen;
+        /// <summary>Solid like <see cref="_collision"/>, which counts as stone, but soft: where earth or grass is drawn underfoot.</summary>
+        private MeshBuilder _earth;
         private Dictionary<(Detail, Part), TownMesh> _grown;
         private Detail _detail;
         private Lot _lot;
@@ -333,6 +336,7 @@ namespace MedievalCombat.Arena
                 }
 
                 if (lot.Collision != null) DestroyAsset(lot.Collision);
+                if (lot.Earth != null) DestroyAsset(lot.Earth);
                 if (lot.Unseen != null) DestroyAsset(lot.Unseen);
             }
 
@@ -352,6 +356,7 @@ namespace MedievalCombat.Arena
 
             _parts = _details[(int)Detail.Always];
             _collision = new MeshBuilder();
+            _earth = new MeshBuilder();
             _unseen = new MeshBuilder();
             _grown = new Dictionary<(Detail, Part), TownMesh>();
             _detail = Detail.Always;
@@ -389,8 +394,10 @@ namespace MedievalCombat.Arena
             }
 
             lot.Collision = Bump(_collision, "Collision");
+            lot.Earth = Bump(_earth, "Earth");
             lot.Unseen = Bump(_unseen, "Unseen");
             lot.Solid = lot.Collision != null;
+            lot.Soft = lot.Earth != null;
 
             Mesh Bump(MeshBuilder solid, string called)
             {
@@ -405,7 +412,7 @@ namespace MedievalCombat.Arena
             }
         }
 
-        private void End() => (_parts, _collision, _unseen, _details, _grown, _lot, _luck, _lotSeed) = (null, null, null, null, null, null, null, 0);
+        private void End() => (_parts, _collision, _earth, _unseen, _details, _grown, _lot, _luck, _lotSeed) = (null, null, null, null, null, null, null, null, 0);
 
         /// <summary>What is drawn by <paramref name="build"/> belongs to this level of detail.</summary>
         private void For(Detail detail, Action build)
@@ -490,11 +497,12 @@ namespace MedievalCombat.Arena
                 }
             }
 
-            Solid("Collision", lot.Collision, false);
-            Solid("Unseen", lot.Unseen, true);
+            Solid("Collision", lot.Collision, SurfaceKind.Stone);
+            Solid("Earth", lot.Earth, SurfaceKind.Dirt);
+            Solid("Unseen", lot.Unseen, SurfaceKind.Stone, unseen: true);
             _view.Take(drawn);
 
-            void Solid(string called, Mesh mesh, bool unseen)
+            void Solid(string called, Mesh mesh, SurfaceKind kind, bool unseen = false)
             {
                 if (mesh == null)
                 {
@@ -504,6 +512,7 @@ namespace MedievalCombat.Arena
                 var go = new GameObject(called) { hideFlags = HideFlags.DontSave, layer = root.layer };
                 go.transform.SetParent(root.transform, false);
                 go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                go.AddComponent<Surface>().Kind = kind;
                 if (unseen)
                 {
                     go.AddComponent<InvisibleWall>();

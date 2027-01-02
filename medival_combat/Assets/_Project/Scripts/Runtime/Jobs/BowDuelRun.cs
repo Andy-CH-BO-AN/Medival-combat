@@ -53,8 +53,7 @@ namespace MedievalCombat.Jobs
         private Squad _his;
         private int _round, _screen;
         private bool _shoots, _hides;
-        private float _startsAt = float.PositiveInfinity, _movesAt, _outSince = float.PositiveInfinity, _tellsUntil;
-        private string _tells = string.Empty;
+        private float _startsAt = float.PositiveInfinity, _movesAt, _outSince = float.PositiveInfinity;
 
         /// <summary>Which opponent this is, from 0.</summary>
         public int Round => _round;
@@ -239,8 +238,6 @@ namespace MedievalCombat.Jobs
 
         private float Range(Vector2 between) => Mathf.Lerp(between.x, between.y, (float)Rng.NextDouble());
 
-        private void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
-
         protected override void Look()
         {
             if (!_shoots || !IsStanding(Opponent))
@@ -301,11 +298,6 @@ namespace MedievalCombat.Jobs
 
         protected override void Draw(GUIStyle line)
         {
-            if (Time.time < _tellsUntil)
-            {
-                MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), _tells, line, MenuStyle.Gold);
-            }
-
             if (!_shoots && Time.time < _startsAt && !Blink.IsBusy && !float.IsPositiveInfinity(_startsAt))
             {
                 MenuStyle.Word(new Rect(0f, MenuStyle.Height * 0.3f, MenuStyle.Width, 60f), Mathf.CeilToInt(_startsAt - Time.time).ToString(), line, MenuStyle.Gold);

@@ -51,8 +51,6 @@ namespace MedievalCombat.Jobs
         private Onlookers _crowd;
         private int _round;
         private bool _open;
-        private float _tellsUntil;
-        private string _tells = string.Empty;
 
         /// <summary>Which round this is, from 0; they may shoot; what somebody in a lane has.</summary>
         public int Round => _round;
@@ -208,8 +206,6 @@ namespace MedievalCombat.Jobs
 
         private IEnumerable<int> Order() => Enumerable.Range(0, _men.Length).OrderByDescending(lane => _points[lane]).ThenBy(lane => lane == His ? 0 : 1);
 
-        private void Tell(string what, float seconds) => (_tells, _tellsUntil) = (what, Time.time + seconds);
-
         protected override void Look()
         {
             for (int i = _flying.Count - 1; i >= 0; i--)
@@ -256,11 +252,7 @@ namespace MedievalCombat.Jobs
 
         protected override void Draw(GUIStyle line)
         {
-            MenuStyle.Word(new Rect(0f, 78f, MenuStyle.Width, 32f), string.Join("　　", Order().Select(lane => $"{NameOf(lane)} {_points[lane]}")), line, 0.7f);
-            if (Time.time < _tellsUntil)
-            {
-                MenuStyle.Word(new Rect(0f, 114f, MenuStyle.Width, 32f), _tells, line, MenuStyle.Gold);
-            }
+            MenuStyle.Word(new Rect(0f, 114f, MenuStyle.Width, 32f), string.Join("　　", Order().Select(lane => $"{NameOf(lane)} {_points[lane]}")), line, 0.7f);
         }
     }
 }

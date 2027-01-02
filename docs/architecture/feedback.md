@@ -6,7 +6,7 @@
 
 - `CombatFeedback`：hit stop 和鏡頭震動，事件越重停越久。
 - `HitStop`：凍結時間。
-- `ImpactEffects` / `ImpactEffectLibrary`：依材質噴血、草屑、木屑、火花、塵土。70 m 外不噴；同一種最多 32 個同時在噴，再多就拿最早的那個來用。
+- `ImpactEffects` / `ImpactEffectLibrary`：依材質噴血、草屑、木屑、火花、塵土。70 m 外不噴；同一種最多 32 個同時在噴，再多就拿最早的那個來用。馬蹄的塵土每 0.25 秒最多 8 下（離鏡頭 6 m 內的不限），整隊騎兵衝過去也一樣。
 - `SandMarks`：競技場沙地上的血跡和腳印。腳印只留離鏡頭 30 m 內的人的。
 - `Wounds`：打在哪裡留下傷口；依剩餘血量在固定部位加傷。關血跡或金屬擋住時改成擦傷刮痕。9 m 外不畫。門檻在 `CueTuning`，材質 `Resources/M_Wounds.mat`。
 - `BodyLanguage`：喘息、垂手等看得見的疲態。

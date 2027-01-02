@@ -41,7 +41,7 @@ namespace MedievalCombat.Tests
         [UnityTest]
         public IEnumerator TheyDrawUpOutside_RideOutOnceHeIsAtTheGate_AndWhenAllCampsAreDown_ItIsDoneOnlyOnceHeIsHome()
         {
-            Job job = JobBook.Find("march_rome").With(30, null);
+            Job job = JobBook.Find("scouts_rome").With(30, null);
             yield return SetOut(job);
             var march = Object.FindAnyObjectByType<MarchRun>();
             yield return Until(() => march.IsReady, 240f);

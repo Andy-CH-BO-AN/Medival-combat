@@ -67,17 +67,17 @@ CROWD_LEVELS = (1100, 440, 220)
 CROWD_HEAD = 0.004
 HEAD = 0.17  # the heads keep at least this share of the triangles
 LOOKS = ("man", "statesman", "woman", "guard", "fighter", "horse")
-ACTS = ("idle", "talk", "sit", "sell", "walk", "carry", "strike", "guard", "rest", "clap", "fist", "cheer", "draw", "run", "rage")
+ACTS = ("idle", "talk", "sit", "sell", "walk", "carry", "strike", "guard", "rest", "clap", "fist", "cheer", "draw", "run", "rage", "applaud", "orate")
 SITS, BONES = ("sit", "rest", "clap", "fist"), 24  # so many bones has every figure, needed or not
-FULL = ("walk", "carry", "strike", "clap", "fist", "cheer", "draw", "run", "rage")  # too quick to leave out every other pose
+FULL = ("walk", "carry", "strike", "clap", "fist", "cheer", "draw", "run", "rage", "applaud", "orate")  # too quick to leave out every other pose
 ARMED = ("man", "fighter")  # a short sword at the side
 WRIST = math.radians(38)  # no wrist bends further
 GRIP_IN_FIST = 0.08  # from the wrist to where the fist closes
 CLIPS = {
     "man": {"idle": (20, 4.2), "talk": (32, 3.6), "sit": (24, 4.4), "sell": (32, 3.8), "walk": (16, 1.08), "carry": (16, 1.12), "rest": (24, 4.6), "clap": (24, 2.2), "fist": (24, 2.6), "cheer": (24, 2.4),
-            "draw": (24, 0.95), "run": (16, 0.66), "rage": (28, 2.3)},
-    "statesman": {"rest": (24, 5.0), "clap": (24, 2.8), "idle": (20, 4.6), "talk": (32, 4.0), "sit": (24, 4.8), "walk": (16, 1.16), "run": (16, 0.72), "rage": (28, 2.6)},
-    "woman": {"idle": (20, 4.0), "talk": (32, 3.4), "sell": (32, 3.6), "walk": (16, 1.04), "carry": (16, 1.10), "sit": (24, 4.6), "clap": (24, 2.4), "cheer": (24, 2.6), "run": (16, 0.62), "rage": (28, 2.2)},
+            "draw": (24, 0.95), "run": (16, 0.66), "rage": (28, 2.3), "applaud": (24, 2.1)},
+    "statesman": {"rest": (24, 5.0), "clap": (24, 2.8), "idle": (20, 4.6), "talk": (32, 4.0), "sit": (24, 4.8), "walk": (16, 1.16), "run": (16, 0.72), "rage": (28, 2.6), "applaud": (24, 2.8), "orate": (32, 5.6)},
+    "woman": {"idle": (20, 4.0), "talk": (32, 3.4), "sell": (32, 3.6), "walk": (16, 1.04), "carry": (16, 1.10), "sit": (24, 4.6), "clap": (24, 2.4), "cheer": (24, 2.6), "run": (16, 0.62), "rage": (28, 2.2), "applaud": (24, 2.3)},
     "guard": {"guard": (20, 5.0), "walk": (16, 1.12), "run": (16, 0.68), "rage": (28, 2.4)},
     "fighter": {"idle": (20, 3.8), "sit": (24, 4.0), "strike": (24, 1.7), "draw": (24, 0.95), "run": (16, 0.64), "rage": (28, 2.1)},
     "horse": {"walk": (18, 1.25)},
@@ -496,6 +496,14 @@ def stance(t, w, wide=0.17):
     return pose
 
 
+def clapping(pose, t, w, high=0.0):
+    """The hands come together before the chest, or so much higher, six times over."""
+    apart = 0.5 - 0.5 * math.cos(2 * math.pi * 6 * t)
+    for side, s in (("l", 1), ("r", -1)):
+        pose[f"upper_arm_{side}"] = (s * (0.30 + 0.10 * apart), -0.85 + high, 0.62)
+        pose[f"lower_arm_{side}"] = (s * (-0.62 + 0.42 * apart), 0.62 + 0.1 * w(0.2), 0.8)
+
+
 def moved(look, act, t):
     """Directions of the bones (x to the figure's left, y up, z forward), and yaw of some in degrees."""
     w = lambda *s: wave(t, *s)
@@ -598,10 +606,7 @@ def moved(look, act, t):
         pose["spine"], pose["chest"] = (0.02 * w(0.2), 1, lean - 0.02 + 0.05 * w(0.0)), (0, 1, lean + 0.02 + 0.05 * w(0.1))
         rise = smooth(1.6 * math.sin(2 * math.pi * (t + 0.1)) - 0.3)
         if act == "clap":
-            apart = 0.5 - 0.5 * math.cos(2 * math.pi * 6 * t)
-            for side, s in (("l", 1), ("r", -1)):
-                pose[f"upper_arm_{side}"] = (s * (0.30 + 0.10 * apart), -0.85, 0.62)
-                pose[f"lower_arm_{side}"] = (s * (-0.62 + 0.42 * apart), 0.62 + 0.1 * w(0.2), 0.8)
+            clapping(pose, t, w)
         elif act == "fist":
             shake = math.sin(2 * math.pi * 4 * t)
             pose["upper_arm_r"], pose["lower_arm_r"] = (-0.50, 0.85 + 0.12 * shake, 0.35 + 0.15 * shake), (0.10, 1, 0.20 + 0.45 * shake)
@@ -618,6 +623,21 @@ def moved(look, act, t):
             pose[f"upper_arm_{side}"] = (s * (0.55 - 0.08 * shake), 0.9, 0.25 + 0.1 * w(0.3))
             pose[f"lower_arm_{side}"] = (s * (0.12 + 0.10 * shake), 1, 0.15 + 0.12 * shake)
         turn = {"head": 14 * w(0.1, 0.4), "chest": 5 * w(0.2)}
+    elif act == "applaud":  # the same as on his seat, but on his feet and leaning towards what he claps for
+        legs_apart(pose, 0.10, 0.03 * w(0.0))
+        pose["spine"], pose["chest"] = (0.03 * w(0.2), 1, 0.05 + 0.03 * w(0.5)), (0, 1, 0.07 + 0.03 * w(0.1))
+        clapping(pose, t, w, 0.12)
+        turn = {"head": 16 * w(0.05, 0.4), "chest": 6 * w(0.3)}
+    elif act == "orate":  # the left arm holds the toga; the right one goes up over the heads before him, and comes down on every point
+        legs_apart(pose, 0.11, 0.03 * w(0.1))
+        rise = smooth(1.3 * math.sin(2 * math.pi * t) + 0.45)
+        beat = rise * math.sin(2 * math.pi * 4 * t)
+        pose["upper_arm_r"] = (-0.34 - 0.16 * rise, -0.95 + 1.25 * rise + 0.10 * beat, 0.42 + 0.35 * rise)
+        pose["lower_arm_r"] = (0.16 - 0.26 * rise, 0.20 + 0.75 * rise + 0.14 * beat, 0.90 - 0.25 * rise)
+        pose["upper_arm_l"], pose["lower_arm_l"] = (0.22, -1, 0.10 + 0.04 * w(0.3)), (-0.42, 0.18 + 0.05 * w(0.6), 0.85)
+        pose["spine"], pose["chest"] = (0.02 * w(0.3), 1, 0.05 - 0.06 * rise), (0, 1, 0.05 - 0.05 * rise)
+        pose["neck"], pose["head"] = (0, 1, 0.12), (0.04 * w(0.4), 1, 0.05 - 0.05 * rise + 0.03 * beat)
+        turn = {"head": 20 * w(0.15, 0.5), "chest": 10 * w(0.2)}
     elif act == "guard":
         legs_apart(pose, 0.12)
         pose["upper_arm_r"], pose["lower_arm_r"] = (-0.42, -1, 0.10), (-0.10, 0.05, 1)

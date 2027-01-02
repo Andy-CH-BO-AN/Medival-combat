@@ -295,8 +295,8 @@ namespace MedievalCombat.Arena
                         ground.Triangle(b + k, b + k + 5, b + k + 1);
                         if (CountryOpen || OnTheRoads(now[k], 4f))
                         {
-                            _collision.Triangle(before[k], now[k], now[k + 1], Vector3.up);
-                            _collision.Triangle(before[k], now[k + 1], before[k + 1], Vector3.up);
+                            _earth.Triangle(before[k], now[k], now[k + 1], Vector3.up);
+                            _earth.Triangle(before[k], now[k + 1], before[k + 1], Vector3.up);
                         }
                     }
                 }
