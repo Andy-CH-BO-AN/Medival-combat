@@ -81,8 +81,8 @@ namespace MedievalCombat.Jobs
             BuildRope(stock.Materials);
             foreach (Vector2 screen in Screens)
             {
-                BuildScreen(At(screen.x, -screen.y), Ahead, stock.Materials.Wood);
-                BuildScreen(At(-screen.x, screen.y), -Ahead, stock.Materials.Wood);
+                BuildScreen(At(screen.x, -screen.y), Ahead, stock.Materials.Planks);
+                BuildScreen(At(-screen.x, screen.y), -Ahead, stock.Materials.Planks);
             }
 
             _crowd = gameObject.AddComponent<Onlookers>();
@@ -106,7 +106,7 @@ namespace MedievalCombat.Jobs
         {
             const float piece = 4f, high = 0.5f;
             var wood = new MeshBuilder { Vary = new System.Random(2), Spread = 0.1f };
-            var rope = new MeshBuilder { Vary = new System.Random(3), Spread = 0.05f, Tint = new Color(0.9f, 0.82f, 0.62f) };
+            var rope = new MeshBuilder { Vary = new System.Random(3), Spread = 0.05f, Tint = new Color(0.50f, 0.37f, 0.18f) };
             for (float x = -Aside; x <= Aside; x += piece)
             {
                 Vector3 foot = At(x, 0f);
@@ -114,13 +114,13 @@ namespace MedievalCombat.Jobs
                 if (x < Aside)
                 {
                     Vector3 from = foot + Vector3.up * high, to = At(x + piece, 0f) + Vector3.up * high, middle = (from + to) * 0.5f + Vector3.down * 0.08f;
-                    rope.Cylinder(from, middle - from, 0.018f, 0.018f, (middle - from).magnitude, 6);
-                    rope.Cylinder(middle, to - middle, 0.018f, 0.018f, (to - middle).magnitude, 6);
+                    rope.Cylinder(from, middle - from, 0.03f, 0.03f, (middle - from).magnitude, 6);
+                    rope.Cylinder(middle, to - middle, 0.03f, 0.03f, (to - middle).magnitude, 6);
                 }
             }
 
-            Props.Piece(transform, "Stakes", wood, materials.Wood);
-            Props.Piece(transform, "Rope", rope, materials.Cloth);
+            Props.Piece(transform, "Stakes", wood, materials.Planks);
+            Props.Piece(transform, "Rope", rope, materials.Painted);
         }
 
         private void BuildScreen(Vector3 foot, Vector3 facing, Material material)

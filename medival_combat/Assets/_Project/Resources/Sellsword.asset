@@ -24,3 +24,5 @@ MonoBehaviour:
     Cloth: {fileID: 2100000, guid: a4c14dc7a11554bbd92eddf92b0c30bc, type: 2}
     Shadow: {fileID: 2100000, guid: 74ba79bd7877a41528975be1fa4c7bff, type: 2}
     Fire: {fileID: 2100000, guid: d69c145101ec14cd79a44ad4c790dec5, type: 2}
+    Painted: {fileID: 2100000, guid: 5d0c7a1e94b84f6c8a2e3f71b6d09c35, type: 2}
+    Planks: {fileID: 2100000, guid: e566a6a795fbe453f96e1a2c39d57e0a, type: 2}

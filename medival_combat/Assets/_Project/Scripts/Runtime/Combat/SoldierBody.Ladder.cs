@@ -223,7 +223,9 @@ namespace MedievalCombat.Combat
                 Vector3 across = Vector3.ProjectOnPlane(_right.Shoulder - _left.Shoulder, Vector3.up).normalized;
                 Vector3 up = (shoulders - _hips.position).normalized;
                 Vector3 behind = Vector3.Cross(up, across).normalized;
-                _combatant.Sling(shoulders - up * 0.2f + behind * slingDepth, (-up - across * 0.42f).normalized, behind, SwingMath.SmoothStep01(_slung));
+                // Bent down over something he would see the hilt beside his own head: it hangs lower then.
+                float lower = firstPerson && _crouchesBy > 0f ? 0.4f * _stoop : 0f;
+                _combatant.Sling(shoulders - up * (0.2f + lower) + behind * slingDepth, (-up - across * 0.42f).normalized, behind, SwingMath.SmoothStep01(_slung));
                 if (_overhead > 0f && _combatant.ShieldActive)
                 {
                     _combatant.CarryShieldAt(OverheadPose(ShieldAhead), SwingMath.SmoothStep01(_overhead) * SwingMath.SmoothStep01(_slung));

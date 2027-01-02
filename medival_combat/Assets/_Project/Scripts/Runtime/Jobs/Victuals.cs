@@ -12,8 +12,8 @@ namespace MedievalCombat.Jobs
     /// </summary>
     public sealed class Victuals : MonoBehaviour
     {
-        private static readonly Color Crust = new Color(0.66f, 0.40f, 0.17f), Crumb = new Color(0.93f, 0.80f, 0.58f),
-            Brown = new Color(0.40f, 0.19f, 0.10f), Pink = new Color(0.66f, 0.36f, 0.27f), Bone = new Color(0.90f, 0.85f, 0.73f),
+        private static readonly Color Crust = new Color(0.66f, 0.40f, 0.17f), Crumb = new Color(0.80f, 0.66f, 0.45f),
+            Brown = new Color(0.40f, 0.19f, 0.10f), Pink = new Color(0.66f, 0.36f, 0.27f), Bone = new Color(0.78f, 0.70f, 0.56f),
             Oak = new Color(0.50f, 0.32f, 0.17f), Clay = new Color(0.60f, 0.36f, 0.22f), Cork = new Color(0.72f, 0.56f, 0.38f), Wax = new Color(0.86f, 0.62f, 0.16f);
 
         private readonly List<GameObject> _bites = new List<GameObject>(); // the first is the first to go
@@ -79,7 +79,7 @@ namespace MedievalCombat.Jobs
                 Vector3 back = Vector3.right * Mathf.Sign(from - to);
                 slice.Cylinder(new Vector3(a, height, 0f), back, radius(a) * 0.985f, radius(a) * 0.9f, 0.003f, Round);
                 slice.Cylinder(new Vector3(b, height, 0f), -back, radius(b) * 0.985f, radius(b) * 0.9f, 0.003f, Round);
-                _bites.Add(Props.Piece(transform, "Slice " + i, slice, materials.Stone));
+                _bites.Add(Props.Piece(transform, "Slice " + i, slice, materials.Painted));
             }
         }
 
@@ -98,7 +98,7 @@ namespace MedievalCombat.Jobs
             bone.Cylinder(new Vector3(-0.17f, High, 0f), Vector3.right, 0.011f, 0.011f, 0.27f, 10);
             bone.Ellipsoid(new Vector3(-0.172f, High, 0.009f), new Vector3(0.016f, 0.015f, 0.014f));
             bone.Ellipsoid(new Vector3(-0.172f, High, -0.009f), new Vector3(0.016f, 0.015f, 0.014f));
-            Props.Piece(transform, "Bone", bone, materials.Stone);
+            Props.Piece(transform, "Bone", bone, materials.Painted);
             static float Meat(float x) => x > 0.03f ? 0.055f * Mathf.Sqrt(Mathf.Max(0.05f, 1f - Mathf.Pow((x - 0.03f) / 0.092f, 2f))) : Mathf.Lerp(0.017f, 0.055f, SwingUp((x + 0.07f) / 0.10f));
             Slices(materials, FoodRules.Bites(Food.Roast), 0.12f, -0.07f, Meat, High, Brown, Pink);
             (Grip, Bar, Radius, Mouth) = (new Vector3(-0.125f, High, 0f), Vector3.right, 0.016f, new Vector3(0.11f, High, 0f));
@@ -116,7 +116,7 @@ namespace MedievalCombat.Jobs
                 iron.Cylinder(new Vector3(0f, y, 0f), Vector3.up, y < 0.05f ? 0.0462f : 0.0482f, y < 0.05f ? 0.0488f : 0.0455f, 0.014f, 16, caps: false);
             }
 
-            Props.Piece(transform, "Staves", wood, materials.Wood);
+            Props.Piece(transform, "Staves", wood, materials.Painted);
             Props.Piece(transform, "Hoops", iron, materials.Iron);
             (Grip, Bar, Radius, Mouth) = (new Vector3(0f, 0.075f, 0f), Vector3.up, 0.050f, new Vector3(0f, 0.205f, 0f));
         }
@@ -129,7 +129,7 @@ namespace MedievalCombat.Jobs
             clay.Cylinder(new Vector3(0f, 0.062f, 0f), Vector3.up, 0.0505f, 0.0495f, 0.012f, 18, caps: false);
             clay.Tint = Cork;
             clay.Cylinder(new Vector3(0f, 0.19f, 0f), Vector3.up, 0.012f, 0.014f, 0.022f, 10);
-            Props.Piece(transform, "Clay", clay, materials.Stone);
+            Props.Piece(transform, "Clay", clay, materials.Painted);
             (Grip, Bar, Radius, Mouth) = (new Vector3(0f, 0.075f, 0f), Vector3.up, 0.046f, new Vector3(0f, 0.2f, 0f));
         }
     }
