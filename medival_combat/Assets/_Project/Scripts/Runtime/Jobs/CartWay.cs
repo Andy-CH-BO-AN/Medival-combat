@@ -6,7 +6,7 @@ namespace MedievalCombat.Jobs
 {
     /// <summary>
     /// The way a cart takes, as a line with a length. A way that has been found for a man hugs every corner; a cart is
-    /// broad, so this one keeps to the middle where it is narrow, and goes round its corners in a bend.
+    /// broad, so this one keeps to the middle where it is narrow, goes round its corners in a bend, and up and down with the land.
     /// </summary>
     public sealed class CartWay
     {
@@ -22,7 +22,8 @@ namespace MedievalCombat.Jobs
 
         /// <param name="corners">Two at least.</param>
         /// <param name="clear">How far one gets from here that way, and no further than so far (m); null: it is open everywhere.</param>
-        public CartWay(IReadOnlyList<Vector3> corners, Func<Vector3, Vector3, float, float> clear = null)
+        /// <param name="ground">How high the ground lies here, on the floor nearest to this height; null: it is even from corner to corner.</param>
+        public CartWay(IReadOnlyList<Vector3> corners, Func<Vector3, Vector3, float, float> clear = null, Func<Vector3, float> ground = null)
         {
             if (corners.Count < 2)
             {
@@ -40,11 +41,28 @@ namespace MedievalCombat.Jobs
             }
 
             _points.Add(corners[corners.Count - 1]);
-            if (clear != null)
+            LieOn(ground);
+            for (int round = 0; round < (clear != null ? 2 : 1); round++) // a bend cuts its corner: back to the middle once more
             {
-                KeepToTheMiddle(clear);
+                if (clear != null)
+                {
+                    KeepToTheMiddle(clear);
+                    LieOn(ground);
+                }
+
+                Bend();
+                LieOn(ground);
             }
 
+            _far.Add(0f);
+            for (int i = 1; i < _points.Count; i++)
+            {
+                _far.Add(_far[i - 1] + Flat(_points[i] - _points[i - 1]).magnitude);
+            }
+        }
+
+        private void Bend()
+        {
             for (int b = 0; b < Bends; b++)
             {
                 Vector3 before = _points[0];
@@ -55,11 +73,25 @@ namespace MedievalCombat.Jobs
                     before = at;
                 }
             }
+        }
 
-            _far.Add(0f);
+        /// <summary>
+        /// Between two corners of the way found the land rises and falls, and nobody has said so. Each place is looked for from
+        /// the height of the one before it, so that it leads through under a gate and not over it.
+        /// </summary>
+        private void LieOn(Func<Vector3, float> ground)
+        {
+            if (ground == null)
+            {
+                return;
+            }
+
             for (int i = 1; i < _points.Count; i++)
             {
-                _far.Add(_far[i - 1] + Flat(_points[i] - _points[i - 1]).magnitude);
+                Vector3 at = _points[i];
+                at.y = _points[i - 1].y;
+                at.y = ground(at);
+                _points[i] = at;
             }
         }
 

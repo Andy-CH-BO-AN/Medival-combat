@@ -73,6 +73,8 @@ namespace MedievalCombat.AI
 
         /// <summary>How long the town stays roused after its enemy is down: less than the 3 s until a player is back on their feet.</summary>
         private const float CalmAfter = 2f;
+        /// <summary>Whoever keeps his place fights a robber as near as this, and lets him go when he is so far away again (m).</summary>
+        private const float AtHisThroat = 4f, LetsHimGo = 7f;
         private Vector3 _homeAt;
         private Quaternion _homeFacing;
         private float _wonAt = float.PositiveInfinity;
@@ -132,6 +134,16 @@ namespace MedievalCombat.AI
             _ringRadius = Mathf.Max(_ringRadius, Mathf.Max(_self.ApproximateReach, _self.ApproximateThrustReach) + 0.35f);
             SetWeaponRigVisible(true);
         }
+
+        /// <summary>
+        /// The road before him is kept clear for a race: he leaves robbers to those who meet them, unless one comes right up to him.
+        /// Whoever else strikes one of the town still has all of it against him.
+        /// </summary>
+        public bool KeepsPlace { get; set; }
+
+        /// <summary>He does not leave his place for this one, who is a robber and not at his throat.</summary>
+        private bool LeavesAlone(MeleeCombatant robber, float within) =>
+            KeepsPlace && robber != null && robber.Side == Sides.Raiders && (robber.transform.position - transform.position).sqrMagnitude > within * within;
 
         /// <summary>Where he stands when nothing is going on.</summary>
         public void SetHome(Vector3 at, Quaternion facing)
@@ -235,7 +247,7 @@ namespace MedievalCombat.AI
             for (int i = 0; i < Active.Count; i++)
             {
                 TownVillagerBrain villager = Active[i];
-                if (villager == null || villager._townScope != _townScope || villager._health.IsDead)
+                if (villager == null || villager._townScope != _townScope || villager._health.IsDead || villager.LeavesAlone(attacker, AtHisThroat))
                 {
                     continue;
                 }
@@ -294,6 +306,12 @@ namespace MedievalCombat.AI
             }
 
             _wonAt = float.PositiveInfinity;
+            if (LeavesAlone(_targetCombatant, LetsHimGo))
+            {
+                Calm();
+                return;
+            }
+
             float dt = Time.deltaTime;
             WatchTarget(dt);
             if (_self.Ride != null)

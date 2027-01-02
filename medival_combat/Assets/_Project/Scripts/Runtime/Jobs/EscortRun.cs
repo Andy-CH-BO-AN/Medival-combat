@@ -32,7 +32,11 @@ namespace MedievalCombat.Jobs
         /// <summary>The first who lie in wait are so far along the way where there is no gate (m), and the last so far before its end.</summary>
         private const float FirstAt = 70f, LastBefore = 35f;
         /// <summary>A thief stands so near the boards (m), for so long (s), and is gone once he is so far away with it (m).</summary>
-        private const float Reaches = 1.7f, Loads = 3.5f, Gone = 75f;
+        private const float Reaches = 1.7f, Loads = 2.5f, Gone = 75f;
+        /// <summary>The thieves let the others begin, and come so long after them (s).</summary>
+        private const float LetsThemBegin = 5f;
+        /// <summary>One blow takes no more than this part of the merchant's life: the player can still get to him.</summary>
+        private const float SparesHim = 0.2f;
         /// <summary>A robber is told anew where the wagon is so often (s).</summary>
         private const float TellsEvery = 0.5f;
         /// <summary>Somebody in the way is waited for so long (s).</summary>
@@ -65,6 +69,8 @@ namespace MedievalCombat.Jobs
             public float At;
             public readonly List<Robber> Men = new List<Robber>();
             public bool Sprung;
+            /// <summary>Then its thieves set out.</summary>
+            public float ThievesAt;
         }
 
         private readonly List<Wagon> _wagons = new List<Wagon>();
@@ -97,7 +103,8 @@ namespace MedievalCombat.Jobs
         protected override IEnumerator Prepare()
         {
             List<Vector3> corners = FindTheWay(out float outside);
-            _way = new CartWay(corners, (from, way, far) => Ground.TryPlace(from, true, out Vector3 on, 1f) ? Ground.ClearFor(on, way, far, true) : far);
+            _way = new CartWay(corners, (from, way, far) => Ground.TryPlace(from, true, out Vector3 on, 1f) ? Ground.ClearFor(on, way, far, true) : far,
+                at => Ground.TryPlace(at, true, out Vector3 on, 3f) ? on.y : at.y);
             Head = InFront + (Wagons - 1) * Gap + Wagon.Shafts;
             Stock stock = Stock.Found;
             for (int i = 0; i < Wagons; i++)
@@ -110,6 +117,7 @@ namespace MedievalCombat.Jobs
             JoinsHim(hides: () => IsOver || Player.IsDead);
             Squad caravan = Host.Raise(Sides.Townsfolk);
             _merchant = Raise(caravan, Trader, Near(Hides(null)), Ahead, "Merchant");
+            _merchant.Self.Health.MostAtOnce = SparesHim;
             _merchant.Hold(new Station { Place = _merchant.transform.position, Facing = Ahead, Leash = 1f });
             Cavalry ours = Cavalry.From(Duty.Job.Field);
             for (int i = 0; i < Guards; i++)
@@ -169,7 +177,7 @@ namespace MedievalCombat.Jobs
                 int count = Duty.Job.Raiders / Ambushes;
                 for (int m = 0; m < count; m++)
                 {
-                    bool steals = m % 4 == 3;
+                    bool steals = m % 3 == 2;
                     bool shoots = ambush.Kind == Trap.Bows && m % 2 == 0, rides = ambush.Kind == Trap.Riders && !steals;
                     Foe who = rides ? riders[m % riders.Length] : shoots ? bows[m % bows.Length] : foot[m % foot.Length];
                     if (!TryHide(ambush, m, count, shoots, rides, out Vector3 place))
@@ -304,7 +312,7 @@ namespace MedievalCombat.Jobs
         /// <summary>Before one of the horses.</summary>
         private bool IsSomebodyInTheWay()
         {
-            const float before = 3.4f, aside = 1.1f;
+            const float before = 3.4f, aside = 1.1f, tall = 2f;
             foreach (Wagon wagon in _wagons)
             {
                 Transform horse = wagon.Horse;
@@ -312,7 +320,7 @@ namespace MedievalCombat.Jobs
                 foreach (MeleeCombatant one in _around)
                 {
                     Vector3 own = horse.InverseTransformPoint(PlaceOf(one));
-                    if (!one.IsDead && own.z > 0.8f && own.z < before && Mathf.Abs(own.x) < aside)
+                    if (!one.IsDead && own.z > 0.8f && own.z < before && Mathf.Abs(own.x) < aside && Mathf.Abs(own.y) < tall) // not on the gate above
                     {
                         return true;
                     }
@@ -335,12 +343,16 @@ namespace MedievalCombat.Jobs
                 }
 
                 ambush.Sprung = true;
+                ambush.ThievesAt = Time.time + LetsThemBegin;
                 _closeAt = Time.time;
                 foreach (Robber one in ambush.Men.Where(one => IsStanding(one.Man)))
                 {
                     one.Wagon = one.Steals ? _wagons[Rng.Next(_wagons.Count)] : NearestTo(PlaceOf(one.Man));
-                    one.Brain.Hold(null);
-                    Send(one);
+                    if (!one.Steals)
+                    {
+                        one.Brain.Hold(null);
+                        Send(one);
+                    }
                 }
 
                 SiegeSounds.Play(SoundId.Horn, _way.At(ambush.At), 1f, CueTuning.HornOfTheirs, matters: true);
@@ -393,7 +405,7 @@ namespace MedievalCombat.Jobs
             near = float.PositiveInfinity;
             bool tells = Time.time >= _tellsAt;
             _tellsAt = tells ? Time.time + TellsEvery : _tellsAt;
-            foreach (Robber one in _ambushes.Where(ambush => ambush.Sprung).SelectMany(ambush => ambush.Men))
+            foreach ((Ambush ambush, Robber one) in _ambushes.Where(ambush => ambush.Sprung).SelectMany(ambush => ambush.Men, (ambush, one) => (ambush, one)))
             {
                 if (!IsStanding(one.Man))
                 {
@@ -401,7 +413,8 @@ namespace MedievalCombat.Jobs
                     continue;
                 }
 
-                if (one.Steals)
+                bool waits = one.Steals && Time.time < ambush.ThievesAt;
+                if (one.Steals && !waits)
                 {
                     Steal(one);
                 }
@@ -411,8 +424,13 @@ namespace MedievalCombat.Jobs
                     continue; // he has got away with it
                 }
 
-                if (tells)
+                if (tells && !waits)
                 {
+                    if (one.Brain.Station != null)
+                    {
+                        one.Brain.Hold(null);
+                    }
+
                     Send(one);
                 }
 

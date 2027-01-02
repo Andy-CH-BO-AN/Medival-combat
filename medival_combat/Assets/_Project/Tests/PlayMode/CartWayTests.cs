@@ -28,6 +28,19 @@ namespace MedievalCombat.Tests
             => Assert.That(Vector3.Distance(new CartWay(Corner).At(-5f), new Vector3(0f, 0f, -5f)), Is.LessThan(0.01f));
 
         [Test]
+        public void OverAHillBetweenTwoCorners_ItLiesOnTheGround_AndNotOnTheGateAboveIt()
+        {
+            static float Hill(Vector3 at) => 6f * Mathf.Sin(at.z / 60f * Mathf.PI);
+            static float Nearest(Vector3 at) // over the top of the hill there is a floor as well, 4 m up
+                => at.z > 25f && at.z < 35f && Mathf.Abs(at.y - Hill(at) - 4f) < Mathf.Abs(at.y - Hill(at)) ? Hill(at) + 4f : Hill(at);
+            var way = new CartWay(new[] { Vector3.zero, new Vector3(0f, 0f, 60f) }, (_, _, most) => most, Nearest);
+            for (float far = 0f; far <= way.Length; far += 1f)
+            {
+                Assert.That(way.At(far).y, Is.EqualTo(Hill(way.At(far))).Within(0.1f), $"at {far} m");
+            }
+        }
+
+        [Test]
         public void WhereAWallIsNear_ItKeepsToTheMiddle()
         {
             // A lane from -1 to 3 in X: the line that has been found runs close to its left wall.

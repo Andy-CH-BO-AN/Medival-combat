@@ -49,10 +49,23 @@ namespace MedievalCombat.Tests
             _player.Health.Revive();
             _escort.Merchant.Health.SetMax(100000f);
             _escort.Merchant.Health.Revive();
+            Strike(_escort.Merchant);
+            Assert.That(_escort.Merchant.IsDead, Is.False, "nobody kills him with one blow");
+            for (float far = 0f; far < _escort.Way.Length; far += 2f)
+            {
+                Vector3 at = _escort.Way.At(far);
+                Assert.That(NavGround.Current.TryPlace(at, true, out Vector3 on, 1.5f) ? Mathf.Abs(on.y - at.y) : float.NaN, Is.LessThan(0.5f), $"the way lies on the ground at {far} m");
+            }
+
             Assert.That(_escort.EnemiesStanding, Is.GreaterThan(job.Raiders * 2 / 3), "there is room for them beside the way");
 
             yield return Until(() => _escort.Sprung == 1, 120f, follows: true);
             float stood = _escort.Head;
+            foreach (MeleeCombatant guard in _escort.Mates.Where(man => man != _escort.Merchant).ToArray())
+            {
+                Strike(guard); // or the thieves may never get that far
+            }
+
             bool lost = false;
             yield return Until(() =>
             {
@@ -80,9 +93,11 @@ namespace MedievalCombat.Tests
         {
             foreach (MeleeCombatant man in _escort.Enemies.Where(man => man != null && !man.IsDead && which(man.GetComponent<DuelistBrain>())).ToArray())
             {
-                man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 10000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
+                Strike(man);
             }
         }
+
+        private static void Strike(MeleeCombatant man) => man.Health.ApplyHit(new HitInfo(BodyZone.Torso, 10000f, true, man.transform.position + Vector3.up, Vector3.back, 5f, null, null));
 
         /// <summary>He takes the job, and is where it is done.</summary>
         private IEnumerator SetOut(Job job)

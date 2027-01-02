@@ -18,6 +18,12 @@ namespace MedievalCombat.Combat
         /// <summary>What the last hit really took; a deadly one says only that it kills.</summary>
         public float LastLoss { get; private set; }
 
+        /// <summary>
+        /// No single blow takes more than this part of his whole life, not even a deadly one: for somebody who has to be looked
+        /// after, so that there is time to. 1 or more: nothing holds a blow back.
+        /// </summary>
+        public float MostAtOnce { get; set; } = 1f;
+
         public event Action<Health, HitInfo> Damaged;
         public event Action<Health, HitInfo> Died;
         public event Action<Health> Revived;
@@ -57,7 +63,9 @@ namespace MedievalCombat.Combat
             }
 
             float before = Current;
-            Current = hit.Lethal ? 0f : Mathf.Max(0f, Current - hit.Damage);
+            bool spared = MostAtOnce < 1f;
+            float loss = hit.Lethal ? Current : hit.Damage;
+            Current = Mathf.Max(0f, Current - (spared ? Mathf.Min(loss, Max * MostAtOnce) : loss));
             LastLoss = before - Current;
             LastHit = hit;
             HasLastHit = true;
