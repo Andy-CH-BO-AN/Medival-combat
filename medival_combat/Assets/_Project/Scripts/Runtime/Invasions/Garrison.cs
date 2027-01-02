@@ -36,7 +36,7 @@ namespace MedievalCombat.Invasions
         private static readonly (float[] before, float[] behind) GuardsOfABroadGate = (new[] { 1f, 3f, 5f, 7f, 12f }, new[] { 2f, 4f, 6f, 11f, 13f }), GuardsOfANarrowGate = (new[] { 1f, 3f, 5f, 12f }, new[] { 4f, 11f });
         private const float BehindTheArchers = 9f, StepIn = 1.1f, WallLeash = 12f;
         /// <summary>In each of the narrow ways beside the great one two stand abreast, so far to either side and so far in from the grating's slot (m).</summary>
-        private const float BesideEachOther = 0.42f, BehindTheSlot = 1.6f, DoorLeash = 3f;
+        private const float BesideEachOther = 0.42f, BesideInABroadOne = 0.52f, BehindTheSlot = 1.6f, DoorLeash = 3f;
         /// <summary>The front rank stands so far out from the middle of the city wall (m): in the gate's passage, which it fills.</summary>
         private const float InThePassage = 0.5f;
         /// <summary>The picked men stand on the plaza, in the south-east and the south-west (degrees), so far out from the edge of the sand (m). For so long they go to the gate that has broken first (s), and then to where it goes worst.</summary>
@@ -246,10 +246,11 @@ namespace MedievalCombat.Invasions
             float theta = C.MainStreets[gate].Theta;
             Vector3 outward = L.Normal(theta), place = L.Point(theta, C.WallD + InThePassage);
             Held held = Take(Posts.All[gate].Name, place, outward);
-            (held.Rally, held.Abreast) = (L.Point(theta, C.WallD - 8f), 6);
+            (held.Rally, held.Abreast) = (L.Point(theta, C.WallD - 8f), Colosseum.WaysOf(gate).Max(w => w.Wide) > 6f ? 8 : 6); // nobody gets past them at the sides
             Squad wall = _levy.Host.Raise(Sides.First);
             held.Squads.Add(wall);
-            yield return Fill(wall, _levy.Places(place - outward * 1f, outward, WallOfShields, 1.1f), outward, 0f);
+            int moreAtTheDoors = NarrowWays(gate).Sum(way => InADoor(way) - 2); // they come from the wall: a gate has as many men however broad its ways are
+            yield return Fill(wall, _levy.Places(place - outward * 1f, outward, WallOfShields - moreAtTheDoors, 1.1f), outward, 0f);
             HoldTheDoors(gate, wall);
             Set(held);
 
@@ -284,14 +285,23 @@ namespace MedievalCombat.Invasions
             held.Quota = wall.Members.Count + above.Members.Count;
         }
 
-        /// <summary>Two men in each of the narrow ways beside the great one. They belong to the shield wall, but do not stand in it.</summary>
-        private void HoldTheDoors(int gate, Squad wall)
+        private static IEnumerable<Colosseum.GateWay> NarrowWays(int gate)
         {
             float widest = Colosseum.WaysOf(gate).Max(w => w.Wide);
-            foreach (Colosseum.GateWay way in Colosseum.WaysOf(gate).Where(w => w.Wide < widest - 1f))
+            return Colosseum.WaysOf(gate).Where(w => w.Wide < widest - 1f);
+        }
+
+        /// <summary>So many stand abreast in one of them: two, and where riders fit through three.</summary>
+        private static int InADoor(Colosseum.GateWay way) => way.Wide > 3f ? 3 : 2;
+
+        /// <summary>Men in each of the narrow ways beside the great one, side by side. They belong to the shield wall, but do not stand in it.</summary>
+        private void HoldTheDoors(int gate, Squad wall)
+        {
+            foreach (Colosseum.GateWay way in NarrowWays(gate))
             {
-                Vector3 beside = Vector3.Cross(Vector3.up, way.Outward) * BesideEachOther;
-                foreach (float side in new[] { -1f, 1f })
+                int men = InADoor(way);
+                Vector3 beside = Vector3.Cross(Vector3.up, way.Outward) * (men == 2 ? BesideEachOther : BesideInABroadOne);
+                for (float side = 1 - men; side < men; side += 2f)
                 {
                     if (_levy.Ground.TryPlace(way.Foot - way.Outward * BehindTheSlot + beside * side, false, out Vector3 stand, 0.5f))
                     {

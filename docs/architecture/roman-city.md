@@ -10,8 +10,8 @@
 | --- | --- |
 | `Colosseum.City` | 一塊一塊（lot）蓋：先放地面，其他由另一條執行緒算點，主執行緒每格最多花 4 ms 做成網格。網格留著給下次載入用 |
 | `.CityStreets` `.CityHouses` `.CityMasonry` | 地面、廣場、攤位、房屋、牆和開口 |
-| `.CityForum` | 凱旋門、大神廟、小神廟、會堂、柱廊 |
-| `.CityWalls` | 城牆、走道、塔、城門、絞盤室 |
+| `.CityForum` | 凱旋門（三個門，中間過兩列騎兵，兩旁各過一列）、大神廟、小神廟、會堂、柱廊 |
+| `.CityWalls` | 城牆、走道、塔、城門、絞盤室。東北門最寬，兩旁的小門騎兵也過得去，和凱旋門的小門對齊（`RomanCityLayout.SideWay`） |
 | `.CityGatehouses` | 城門屋頂的垛牆、上去的兩座樓梯、弓手站的窗口和垛口。從走道進塔樓的守衛室，走後門出去，樓梯沿著塔樓背面上去，左右各一座 |
 | `.CityRooms` | 進得去的六棟：中庭住宅、酒館（有二樓）、角鬥士學校、浴場、大神廟、會堂 |
 | `.CityCountry` | 地形、樹、河、水道、農莊 |
@@ -62,7 +62,7 @@ F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
 - `InvasionRoads` 算帶子在哪：每 4 公尺一站，`From(門, 離門幾公尺)` 給位置和進城的方向，`Ground` 是整場要算路的範圍。
 - `Colosseum.Invasion` 把畫好的地形、路面和橋面同時放進碰撞，所以腳踩的就是看到的；兩邊和盡頭是看不見的牆，玩家也走得出去。帶子裡不種樹、不蓋農莊。
 - 地面、廣場和城外的 lot 依 `roadsOpen` 和 `_stormed` 各存一份，城牆依 `_stormed` 各存一份，其他共用。
-- 路用 `NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true)`。`ducking` 讓騎兵過得了競技場隧道（口上只有 2.45 公尺高），`RiderPose` 在低的地方讓騎士趴到馬脖子上；第一人稱不趴。
+- 路用 `NavGround.Prepare(InvasionRoads.Ground, grain: 0.19f, ducking: true)`。`ducking` 讓騎兵過得了低的地方（沙地閘門只有 2.2 公尺高），`RiderPose` 在低的地方讓騎士趴到馬脖子上；第一人稱不趴。
 
 ## 開放的鄉間
 
@@ -84,6 +84,7 @@ F3 多一段「追打 幾人（能出手 幾人）倒下 幾人」。
 - 石頭、灰泥、木頭都只畫正面，從背面看是洞。玩家走得近、或看得到上面、背面、底下的東西要畫滿：矮牆畫頂和兩端，屋頂用 `Roof(...)`（含底和邊），有厚度的用 `Box`。畫的牆留了口，碰撞也要留，反過來也是。
 - 新的室內：`Room(...)` 加 `_lot.Rooms.Add(範圍)`，家具放 `Detail.Inside`，人用 `Someone(...)`。室內顏色已經乘上 `Indoors`，因為天空光會照進屋裡。
 - 石雕：神廟山牆上的神是城裡的人換成大理石，`RomanFigures.Cut(...)` 取一個姿勢，`MeshBuilder.Shape(...)` 畫進大理石網格，不多一個物件。
+- 站著拍手（`Applaud`）和演講（`Orate`）給出征的送行用（`Sendoff`），`Clap` 和 `Fist` 是坐著的。
 - 新的動作或角色：改 `scripts/gen-street-folk.py`，重產 `Models/Spectators/` 裡的 `StreetFolk.bytes`、貼圖和看台用的 `Spectators.txt`。
 - 每個錄好的人除了 17 根骨頭，後面還記了手上和腰上東西的位置（劍鞘、劍、矛、布袋），`RomanCloseUp` 照著掛真的模型。骨架名稱和階層跟專案的士兵一樣。
 

@@ -223,20 +223,25 @@ namespace MedievalCombat.Jobs
             },
             new Job
             {
-                Id = "scouts_rome", Title = "掃蕩：日耳曼斥候", Giver = Senator, Kind = JobKind.Scouts, Field = DuelField.Colosseum, Mine = 15, Theirs = 20,
-                Brief = new[] { "日耳曼人的騎兵在山坡上看我們的城門什麼時候開。", "帶一隊騎兵出去，讓他們看清楚。剩兩三個人的時候他們會跑去找最後一隊。別讓他們跑掉。" },
-                Completion = 320, Survival = 106,
-            },
-            new Job
-            {
-                Id = "march_rome", Title = "羅馬騎兵出征", Giver = Senator, Kind = JobKind.March, Field = DuelField.Colosseum, Mine = 60, Theirs = 75,
+                Id = "scouts_rome", Title = "掃蕩：日耳曼斥候", Giver = Senator, Kind = JobKind.March, Field = DuelField.Colosseum, Mine = 60, Theirs = 75,
                 Brief = new[]
                 {
-                    "日耳曼人在城外遠處紮了好幾個營，等人到齊就要來攻城。我們不等。",
-                    "騎兵在廣場集合：近戰騎兵、騎弓兵，還有重騎兵。你帶他們走大街出東北門，全城的人都會來送行。",
+                    "日耳曼人的斥候在城外紮了好幾個營，天天數我們的城門開了幾次。",
+                    "騎兵在廣場集合：近戰騎兵、騎弓兵，還有重騎兵。你帶他們走大街出東北門，到營地前先集合，吹號再一起衝。",
                     "先打哪個營你決定。全部打完，再帶他們回來。回來的人越多，錢越多。",
                 },
                 Completion = 900, Survival = 300,
+            },
+            new Job
+            {
+                Id = "march_rome", Title = "羅馬騎兵出征", Giver = Senator, Kind = JobKind.Campaign, Field = DuelField.Colosseum, Mine = 300, Theirs = 500,
+                Brief = new[]
+                {
+                    "五百個日耳曼人就在東北門外，四百步兵、一百騎兵，都是正規的戰士。我們不等他們來。",
+                    "三百精銳騎兵給你。先到競技場來，我說幾句話，大家宣個誓，然後你帶他們走大街出城，在門外列陣。",
+                    "走到他們面前，集合，衝鋒。回來的人越多，錢越多。",
+                },
+                Completion = 2000, Survival = 600,
             },
             Race(true, Senator, DuelField.Colosseum, "rome", 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),
             Race(false, Senator, DuelField.Colosseum, "rome", 320, "從競技場前的廣場出東北門，到六百公尺外的山坡，再從東南門回來。全城的人都下了注。"),

@@ -146,7 +146,7 @@ namespace MedievalCombat.Jobs
 
         private void FallIn(DuelistBrain man, Squad squad, int number)
         {
-            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, Winds = true, PushesOn = true, PassesBy = Player };
+            man.Errand = new WayOut(number % 2 == 0 ? -WayOut.Lane : WayOut.Lane) { Before = Gate, Place = Gate, Pace = 0f, Sight = MindsWithin, PassesBy = Player };
             _column.Add((man, squad));
             _riding.Add((man, squad));
         }

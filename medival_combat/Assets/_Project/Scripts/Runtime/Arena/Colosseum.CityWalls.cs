@@ -571,10 +571,18 @@ namespace MedievalCombat.Arena
         /// <summary>The ways through a gate of this half width: for carts in the middle, and beside it for people.</summary>
         private static List<Hole> WaysThrough(float half)
         {
-            bool broad = half > 5f;
-            float wide = broad ? 5.4f : 5.0f, rise = wide * 0.5f;
+            bool broad = half > 5f, broadest = half > 10f;
+            float wide = broadest ? 6.4f : broad ? 5.4f : 5.0f, rise = wide * 0.5f;
             var holes = new List<Hole>();
-            if (broad)
+            if (broadest)
+            {
+                // Those at the sides are for riders too, two columns of them in the middle and one at each side.
+                const float spring = 2.9f, head = 1.3f;
+                holes.Add(new Hole(-C.SideWay, C.SideWayWide, 0f, spring, head));
+                holes.Add(new Hole(0f, wide, 0f, 3.2f, rise));
+                holes.Add(new Hole(C.SideWay, C.SideWayWide, 0f, spring, head));
+            }
+            else if (broad)
             {
                 float side = (half + wide * 0.5f) * 0.5f + 0.05f, narrow = Mathf.Min(1.9f, half - wide * 0.5f - 0.9f);
                 holes.Add(new Hole(-side, narrow, 0f, 2.3f, narrow * 0.5f));
